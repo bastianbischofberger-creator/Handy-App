@@ -153,7 +153,7 @@ function renderMf() {
     $('#mQr').innerHTML = `${svg}<div><div class="h">Anmelden im Depot</div><p>1. QR-Code mit dem Handy scannen<br>2. Diesen Code eingeben:</p><b class="c">${esc(m.code || '----')}</b></div>`; }
   // Laufschrift mit Infos aus dem Dashboard
   const inf = (m.infos || []).filter(Boolean), ik = inf.join('|'); if (ik !== mMarqKey) { mMarqKey = ik; $('#mMarq').hidden = !inf.length; $('#mMarqT').textContent = inf.join('   +++   ');
-    $('#mMarqT').style.animationDuration = Math.max(20, Math.round(inf.join('   +++   ').length * .35)) + 's'; }
+    $('#mMarqT').style.animationDuration = Math.max(20, Math.round(inf.join('   +++   ').length * .35)) + 's'; requestAnimationFrame(marqFit); }
   // Karte
   if (!mMap) { L.Control.Attribution.prototype.options.prefix = false; mMap = L.map('mMap', { zoomControl: false, attributionControl: true }); L.tileLayer(TILE, { maxZoom: 19, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(mMap); mLay = L.layerGroup().addTo(mMap);
     const leg = L.control({ position: 'bottomleft' }); leg.onAdd = () => { const d = L.DomUtil.create('div', 'mleg'); d.innerHTML = Object.values(MFC).map(([l, c]) => `<div><i style="background:${c}"></i>${l}</div>`).join(''); return d; }; leg.addTo(mMap); }
@@ -167,10 +167,15 @@ function renderMf() {
 }
 
 
-/* ---------- Wetterradar (Test): wechselt während eines Mehrfachereignisses mit der Auftragsübersicht ----------
+/* Laufschrift: kurzer Text steht still in der Mitte (immer sichtbar), langer Text läuft */
+function marqFit() { const b = $('#mMarq'), t = $('#mMarqT'); if (b.hidden) return; b.classList.add('fix'); const passt = t.scrollWidth <= b.clientWidth - 40; b.classList.toggle('fix', passt); }
+addEventListener('resize', () => requestAnimationFrame(marqFit));
+
+/* ---------- Wetterradar (Test): wechselt links mit den Zählern pro Status (Karte rechts und QR-Code bleiben) ----------
    Quelle RainViewer (frei, Radar der letzten 2 Std., max. Zoom 7 → vergrössert dargestellt). Region Thal SG. */
 const RV_URL = 'https://api.rainviewer.com/public/weather-maps.json', THAL = [47.4667, 9.5667];
-const WX_AUF = 30000, WX_RAD = 20000;      // 30 s Aufträge, 20 s Radar
+const WX_BOX = [[47.25, 9.25], [47.68, 9.88]];   // ca. ±25 km um Thal (Bodensee bis Appenzell/Vorarlberg)
+const WX_AUF = 30000, WX_RAD = 20000;      // 30 s Zähler, 20 s Radar
 let wxMap = null, wxLayers = [], wxFrames = [], wxAnim = null, wxLoadT = 0, wxCycle = 0, wxShown = false, wxErr = '';
 const radarOn = () => S.ruhe.radarOn !== false;
 async function wxLaden() {
@@ -179,24 +184,33 @@ async function wxLaden() {
     const host = j.host || 'https://tilecache.rainviewer.com', past = ((j.radar || {}).past || []).slice(-6);
     if (!past.length) { wxErr = 'Keine Radarbilder erhalten'; return; }
     wxErr = '';
-    if (!wxMap) { wxMap = L.map('wxMap', { zoomControl: false, attributionControl: true, zoomSnap: .25 }).setView(THAL, 9.25);
-      L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 19, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(wxMap);
+    if (!wxMap) { wxMap = L.map('wxMap', { zoomControl: false, attributionControl: true, zoomSnap: .25 }).fitBounds(WX_BOX);
+      L.tileLayer(TILE, { maxZoom: 19, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(wxMap);
       L.marker(THAL, { icon: L.divIcon({ className: '', iconSize: [1, 1], html: '<div class="wxpin"></div><span>Thal</span>' }) }).addTo(wxMap); }
     wxLayers.forEach(l => wxMap.removeLayer(l));
     wxFrames = past; wxLayers = past.map(f => L.tileLayer(`${host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, { opacity: 0, maxNativeZoom: 7, maxZoom: 19, zIndex: 5, attribution: 'Radar © <a href="https://www.rainviewer.com">RainViewer</a>' }).addTo(wxMap));
     $('#wxTl').innerHTML = past.map(() => '<i></i>').join('');
   } catch (e) { wxErr = 'Wetterradar zurzeit nicht erreichbar (Internet/Firewall?)'; wxLoadT = Date.now() - 8 * 60000; /* in ~1 Min. nochmals */ }
 }
+/* Niederschlag in Thal jetzt und in den nächsten 3 Std. (Open-Meteo) – damit «kein Regen» klar ist */
+let wxRegenT = 0;
+async function wxRegen() {
+  if (Date.now() - wxRegenT < 10 * 60000) return; wxRegenT = Date.now();
+  try { const w = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${THAL[0]}&longitude=${THAL[1]}&current=precipitation&hourly=precipitation&forecast_hours=3&timezone=Europe%2FZurich`).then(r => { if (!r.ok) throw 0; return r.json(); });
+    const jetzt = w.current.precipitation || 0, bald = (w.hourly.precipitation || []).reduce((a, b) => a + b, 0);
+    $('#wxNow').textContent = jetzt > 0 ? `Thal: es regnet (${jetzt.toFixed(1)} mm)` : bald > 0.1 ? `Thal: trocken · Regen in den nächsten 3 Std. möglich` : 'Thal: kein Niederschlag, auch nicht erwartet';
+  } catch (e) { wxRegenT = Date.now() - 8 * 60000; $('#wxNow').textContent = ''; }
+}
 function wxFrame(i) {
   wxLayers.forEach((l, k) => l.setOpacity(k === i ? .75 : 0));
-  const f = wxFrames[i]; if (f) $('#wxZeit').textContent = `Region Thal SG · ${hm(f.time * 1000)} Uhr${i === wxFrames.length - 1 ? ' (neustes Bild)' : ''}`;
+  const f = wxFrames[i]; if (f) $('#wxZeit').textContent = `Region Thal SG · ${hm(f.time * 1000)} Uhr${i === wxFrames.length - 1 ? ' (neustes)' : ''}`;
   [...$('#wxTl').children].forEach((x, k) => x.classList.toggle('on', k <= i));
 }
 function wxZeig(on) {
   if (on === wxShown) return; wxShown = on; $('#mWx').classList.toggle('on', on); clearInterval(wxAnim);
   if (!on) return;
   if (!wxLayers.length) { $('#wxZeit').textContent = wxErr || 'Radar wird geladen …'; $('#wxTl').innerHTML = ''; return; }
-  wxMap.invalidateSize(); wxMap.setView(THAL, 9.25);
+  wxMap.invalidateSize(); wxMap.fitBounds(WX_BOX); wxRegen();
   let i = 0; wxFrame(0); wxAnim = setInterval(() => { i = (i + 1) % (wxLayers.length + 3); wxFrame(Math.min(i, wxLayers.length - 1)); }, 700); // letztes Bild etwas länger
 }
 setInterval(() => {
