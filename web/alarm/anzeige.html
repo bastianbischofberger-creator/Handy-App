@@ -88,9 +88,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
 .mh .dur{text-align:right;font:700 6vh/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}.mh .dur small{display:block;font:600 2.2vh Barlow,sans-serif;opacity:.85}
 .mbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.8fr)}
 .mside{display:flex;flex-direction:column;gap:1.6vh;padding:2vh 1.6vw;min-height:0}
-.mk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1vh}
-.mk div{background:#121922;border-radius:1.2vh;padding:1vh 1vw;border-left:1vh solid var(--c)}
-.mk small{display:block;font:600 2vh/1.1 Barlow,sans-serif;color:#9aa7b4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mk b{font:700 4.4vh/1 "Barlow Condensed",sans-serif}
+.mk{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.4vh}
+.mk div{background:#121922;border-radius:1.2vh;padding:1.2vh 1.2vw;border-left:1.2vh solid var(--c);display:flex;flex-direction:column;justify-content:center}
+.mk small{display:block;font:600 2.6vh/1.1 Barlow,sans-serif;color:#9aa7b4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mk b{font:700 7vh/1 "Barlow Condensed",sans-serif}
 .ml{flex:1;min-height:0;overflow:hidden;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.8vh}
 .ml li{flex:none;display:flex;align-items:center;gap:1vw;background:#121922;border-radius:1vh;padding:.7vh 1vw;font-size:2.4vh}
 .ml li .n{flex:none;width:4.6vh;height:4.6vh;border-radius:50%;display:grid;place-items:center;font:700 2.6vh "Barlow Condensed",sans-serif;border:.3vh solid #fff}
@@ -143,7 +143,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
   <div class="mbody">
     <div class="mside">
       <div class="mk" id="mKpi"></div>
-      <ul class="ml" id="mList"></ul>
       <div class="mqr" id="mQr"></div>
     </div>
     <div id="mMap"></div>
@@ -158,6 +157,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="../shared/fwroute.js?v=1"></script>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
-<script type="module" src="anzeige.js?v=1.4.1"></script>
+<script type="module" src="anzeige.js?v=1.4.2"></script>
 </body>
 </html>
