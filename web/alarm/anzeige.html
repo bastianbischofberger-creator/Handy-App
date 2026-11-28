@@ -79,17 +79,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
 #st{position:fixed;top:.8vh;right:1.2vw;z-index:1600;display:flex;align-items:center;gap:.6vw;font:500 1.7vh Barlow,sans-serif;color:#9aa7b4;opacity:.75}
 #st i{width:1.2vh;height:1.2vh;border-radius:50%;background:#f2b705}#st.ok i{background:#2ecc71}#st.err i{background:#ff4d4d}#st.err{opacity:1;color:#ff8080}
 #off{position:fixed;right:2vw;bottom:2vh;z-index:1500;background:#f2b705;color:#111;font-weight:700;border-radius:1vh;padding:1vh 2vw;font-size:2.4vh}
-/* Wetterradar im Wechsel */
 .mtop{flex:1;min-height:0;position:relative;display:flex}
-#mWx{position:absolute;inset:0;z-index:10;isolation:isolate;border-radius:1.2vh;overflow:hidden;background:#0b0f14;opacity:0;pointer-events:none;transition:opacity .8s}
-#mWx.on{opacity:1}
-#wxMap{position:absolute;inset:0}
-.wxlab{position:absolute;left:1vw;top:1vh;right:1vw;z-index:1000;background:rgba(11,15,20,.88);border-radius:1.2vh;padding:1.1vh 1.2vw}
-.wxlab b{display:block;font:800 3.6vh/1 "Barlow Condensed",sans-serif;letter-spacing:.06em}.wxlab span{font:600 2.6vh Barlow,sans-serif;color:#9aa7b4}
-.wxlab .wxnow2{display:block;font:700 2.6vh/1.3 Barlow,sans-serif;color:#e8edf2;margin-top:.4vh}
-.wxlab .tl{display:flex;gap:.4vw;margin-top:1vh}.wxlab .tl i{width:2.2vw;height:.9vh;border-radius:.5vh;background:#3a4654}.wxlab .tl i.on{background:#f2b705}
-.wxpin{width:2.4vh;height:2.4vh;border-radius:50%;background:#c8102e;border:.4vh solid #fff;transform:translate(-50%,-50%);box-shadow:0 0 0 .6vh rgba(200,16,46,.35)}
-.wxpin+span{position:absolute;left:2vh;top:-1.6vh;font:700 2.8vh "Barlow Condensed",sans-serif;color:#111;text-shadow:0 0 .4vh #fff,0 0 .4vh #fff;white-space:nowrap}
 /* Mehrfachereignisse */
 #vMf{background:#0b0f14}
 .mh{display:flex;align-items:center;gap:2.5vw;padding:1.8vh 2.5vw;background:#1557c0}
@@ -154,8 +144,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
   <div class="mh"><img src="logo.png" alt=""><div class="tt"><small>MEHRFACHEREIGNISSE</small><b id="mName"></b></div><div class="dur"><span id="mDur">00:00</span><small id="mSeit"></small></div></div>
   <div class="mbody">
     <div class="mside">
-      <div class="mtop"><div class="mk" id="mKpi"></div>
-        <div id="mWx"><div id="wxMap"></div><div class="wxlab"><b>WETTERRADAR</b><span id="wxZeit">Region Thal SG</span><span id="wxNow" class="wxnow2"></span><div class="tl" id="wxTl"></div></div></div></div>
+      <div class="mtop"><div class="mk" id="mKpi"></div></div>
       <div class="mqr" id="mQr"></div>
     </div>
     <div id="mMap"></div>
@@ -170,6 +159,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="../shared/fwroute.js?v=1"></script>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
-<script type="module" src="anzeige.js?v=1.6.1"></script>
+<script type="module" src="anzeige.js?v=1.7.0"></script>
 </body>
 </html>
