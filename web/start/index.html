@@ -97,7 +97,7 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
           </form>
           <div id="eAct" hidden>
             <div class="act" id="eInfo"></div>
-            <div class="bt" style="margin-top:12px"><button type="button" id="eEdit">Bearbeiten</button><button type="button" class="sec" id="eEnd">Einsatz beenden</button></div>
+            <div class="bt" style="margin-top:12px"><button type="button" id="eEdit">Bearbeiten</button><button type="button" id="eArch" title="Alles zum Einsatz als ZIP herunterladen und auf allen Geräten abschliessen">Abschliessen &amp; archivieren</button><button type="button" class="sec" id="eEnd" title="Beendet den Einsatz nur auf diesem Gerät">Nur hier beenden</button></div>
           </div>
         </div>
         <div class="mapbox"><div id="eMap"></div><div class="mapempty" id="eMapEmpty">Adresse wählen oder Standort auf der Karte antippen</div></div>
@@ -233,13 +233,14 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
     damit sie auch offline laufen.
   </div>
 
-  <footer>Feuerwehr RTL · Startseite v1.17 · Testversionen</footer>
+  <footer>Feuerwehr RTL · Startseite v1.18 · Testversionen</footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="../asue/config.js"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwsync.js?v=2"></script>
+<script src="../shared/fwarchiv.js?v=1"></script>
 <script>
 // Uhr
 const clock = document.getElementById('clock');
@@ -355,7 +356,14 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   });
   $('eEdit').onclick = () => show(true);
   $('eCancel').onclick = () => show(false);
-  $('eEnd').onclick = () => { if (!confirm('Einsatz beenden?')) return; put(null); ['eBez', 'eAdr', 'eEl'].forEach(i => $(i).value = ''); $('eAdrOk').textContent = ''; pos = null; show(false); };
+  const reset = () => { ['eBez', 'eAdr', 'eEl'].forEach(i => $(i).value = ''); $('eAdrOk').textContent = ''; pos = null; show(false); };
+  $('eEnd').onclick = () => { if (!confirm('Einsatz nur auf diesem Gerät beenden? Journale, Mehrfachereignisse usw. bleiben offen. Für alles: «Abschliessen & archivieren».')) return; put(null); reset(); };
+  // Alles zum Einsatz als ZIP + auf allen Geräten abschliessen (shared/fwarchiv.js)
+  const fbCfg = () => window.ASUE_CONFIG && window.ASUE_CONFIG.firebase;
+  $('eArch').onclick = () => { if (!window.FWArchiv || !fbCfg()) return alert('Archivieren braucht die Synchronisation (Firebase).'); FWArchiv.open(fbCfg(), reset); };
+  // Wurde der Einsatz auf einem anderen Gerät abgeschlossen? Dann hier ebenfalls beenden.
+  const chk = () => { if (window.FWArchiv && fbCfg() && get()) FWArchiv.checkClosed(fbCfg(), e => { reset(); alert(`Einsatz «${e.bez}» wurde auf einem anderen Gerät abgeschlossen.`); }); };
+  setTimeout(chk, 1500); document.addEventListener('visibilitychange', () => { if (!document.hidden) chk(); });
   show(false);
   window.fwRefreshEinsatz = () => show(false);
 })();

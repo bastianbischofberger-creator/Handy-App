@@ -1,0 +1,263 @@
+/* Startseite: «Einsatz abschliessen & archivieren».
+   Sammelt alles zum aktiven Einsatz (Schlüssel «fw-<Zeit>» aus «fw-einsatz») aus Firebase:
+   Journale, Mehrfachereignisse, Atemschutz (ASÜ), Einsatzbilder, Teilen-Freigaben, Alarmdisplay.
+   → eine ZIP-Datei (Gesamtjournal, jedes Journal, Ereignisrapport, ASÜ-Protokoll als PDF, alle Fotos und Anhänge)
+   → auf Wunsch alles abschliessen, auf allen Geräten (Firestore), TV zurück auf Ruheanzeige.
+   Aufruf: FWArchiv.open(firebaseConfig, onClosed)   ·   FWArchiv.checkClosed(firebaseConfig, onClosedElsewhere) */
+(function () {
+'use strict';
+const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const JSPDF = '../journal/vendor/jspdf.umd.min.js', JSZIP = '../vendor/jszip/jszip.min.js';
+const KEY = 'fw-einsatz';
+const pad = n => String(n).padStart(2, '0');
+const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const dmy = t => { const d = new Date(t); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+const dt = t => t ? dmy(t) + ' ' + hm(t) : '-';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const slug = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'ohne-Name';
+const fwGet = () => { try { const e = JSON.parse(localStorage.getItem(KEY)); return e && e.bez ? e : null; } catch (e) { return null; } };
+const load = src => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`) && (src === JSPDF ? window.jspdf : window.JSZip)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Modul nicht geladen: ' + src)); document.head.appendChild(s); });
+
+/* ---------- Firebase: erste angemeldete App (ASÜ/Bilder, Journal oder Mehrfachereignisse) ---------- */
+let FB = null;
+async function fb(cfg) {
+  if (FB) return FB;
+  const [appM, Au, F] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]);
+  for (const name of ['[DEFAULT]', 'journal', 'mehrfach']) {
+    const app = appM.getApps().find(x => x.name === name) || (name === '[DEFAULT]' ? appM.initializeApp(cfg) : appM.initializeApp(cfg, name));
+    const auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
+    const user = await new Promise(r => { const u = Au.onAuthStateChanged(auth, x => { u(); r(x); }); });
+    if (user && !user.isAnonymous) { let fs; try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); } FB = { F, fs, user }; return FB; }
+  }
+  throw new Error('login');
+}
+
+/* ---------- Daten sammeln ---------- */
+async function collect(cfg, key, step) {
+  const { F, fs } = await fb(cfg), t0 = +key.replace('fw-', '');
+  const all = async (path) => (await F.getDocs(F.collection(fs, ...path))).docs.map(d => ({ id: d.id, ...d.data() }));
+  const byFw = async coll => (await F.getDocs(F.query(F.collection(fs, coll), F.where('fw', '==', key)))).docs.map(d => ({ id: d.id, ...d.data() }));
+  const D = { key, t0, journale: [], mf: [], asue: [], bilder: [], shares: [], alarm: null, adMf: null };
+  step('Journale …');
+  const jl = await byFw('journale');
+  if (!jl.some(j => j.id === 'fw' + t0)) { const d = await F.getDoc(F.doc(fs, 'journale', 'fw' + t0)); if (d.exists()) jl.push({ id: d.id, ...d.data() }); }
+  for (const j of jl) { j.eintraege = (await all(['journale', j.id, 'eintraege'])).sort((a, b) => a.t - b.t); D.journale.push(j); }
+  step('Mehrfachereignisse …');
+  for (const e of await byFw('mf_ereignisse')) {
+    e.auftraege = (await all(['mf_ereignisse', e.id, 'auftraege'])).sort((a, b) => a.nr - b.nr);
+    e.log = (await all(['mf_ereignisse', e.id, 'log'])).sort((a, b) => a.t - b.t);
+    e.files = await all(['mf_ereignisse', e.id, 'files']);
+    D.mf.push(e);
+  }
+  step('Atemschutz …');
+  for (const e of await byFw('einsaetze')) { e.teams = await all(['einsaetze', e.id, 'teams']); e.log = (await all(['einsaetze', e.id, 'log'])).sort((a, b) => a.t - b.t); D.asue.push(e); }
+  step('Einsatzbilder …');
+  for (const e of await byFw('bi_einsaetze')) { e.fotos = (await all(['bi_einsaetze', e.id, 'fotos'])).sort((a, b) => a.t - b.t); D.bilder.push(e); }
+  try { D.shares = (await byFw('sh_freigaben')).filter(s => s.aktiv); } catch (e) {}
+  try { const a = await F.getDoc(F.doc(fs, 'ad_state', 'current')); D.alarm = a.exists() ? a.data() : null; const m = await F.getDoc(F.doc(fs, 'ad_state', 'mf')); D.adMf = m.exists() ? m.data() : null; } catch (e) {}
+  return D;
+}
+const chunks = async (path) => { const { F, fs } = FB; const q = await F.getDocs(F.collection(fs, ...path)); return q.docs.sort((a, b) => a.id.localeCompare(b.id)).map(d => d.data().d).join(''); };
+const b64bin = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+
+/* ---------- PDF ---------- */
+const clean = s => String(s ?? '').replace(/[–—−]/g, '-').replace(/[«»„“”]/g, '"').replace(/[‘’]/g, "'").replace(/·/g, '-').replace(/→/g, '->').replace(/…/g, '...').replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
+const RED = '#c8102e', INK = '#16181a', MUTE = '#5b6166', LINE = '#cfcac3';
+function pdfDoc(title, sub, landscape) {
+  const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', orientation: landscape ? 'landscape' : 'portrait' });
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 36, CW = W - 2 * M;
+  const P = { doc, W, H, M, CW, y: M };
+  P.font = (s, b, c) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(s); doc.setTextColor(c || INK); };
+  P.t = (x, yy, s, size, b, c, o) => { P.font(size, b, c); doc.text(clean(s), x, yy, { baseline: 'top', ...(o || {}) }); };
+  P.wrap = (s, w, size, b) => { P.font(size, b); return doc.splitTextToSize(clean(s || '-'), w); };
+  P.need = h => { if (P.y + h > H - M - 16) { doc.addPage(); P.y = M; return true; } return false; };
+  P.h = s => { P.need(40); P.y += 6; P.t(M, P.y, s, 13, 1, RED); P.y += 18; };
+  P.t(M, P.y, title, 17, 1); P.y += 22; (sub || []).forEach(s => { P.t(M, P.y, s, 9.5, 0, MUTE); P.y += 13; });
+  P.y += 4; doc.setFillColor(RED); doc.rect(M, P.y, CW, 2, 'F'); P.y += 12;
+  // Zeitleiste: Zeit | (Quelle) | Text | von
+  P.rows = (rows, withSrc) => {
+    const wT = 58, wS = withSrc ? 92 : 0, wB = 110, wX = CW - wT - wS - wB; let day = '';
+    if (!rows.length) { P.t(M, P.y, 'Keine Einträge.', 9, 0, MUTE); P.y += 14; return; }
+    for (const r of rows) {
+      const d = dmy(r.t); if (d !== day) { day = d; P.need(30); P.t(M, P.y + 2, d, 9, 1, MUTE); P.y += 15; }
+      const L = P.wrap(r.text, wX - 6, 9, !!r.prio), h = L.length * 11.5 + 5; P.need(h);
+      P.t(M, P.y, hm(r.t) + ':' + pad(new Date(r.t).getSeconds()), 9, 1, MUTE);
+      if (withSrc) P.t(M + wT, P.y, r.srcL || '', 8, 1, r.srcC || MUTE);
+      L.forEach((ln, i) => P.t(M + wT + wS, P.y + i * 11.5, ln, 9, !!r.prio, r.prio ? RED : INK));
+      P.wrap(r.by || '', wB - 4, 8)[0] && P.t(M + wT + wS + wX, P.y, P.wrap(r.by || '', wB - 4, 8)[0], 8, 0, MUTE);
+      P.y += h; doc.setFillColor(LINE); doc.rect(M, P.y - 2, CW, .5, 'F'); P.y += 2;
+    }
+  };
+  P.kv = pairs => { pairs.forEach(([k, v]) => { const L = P.wrap(v || '-', CW - 130, 9.5); P.need(L.length * 12 + 4); P.t(M, P.y, k, 9, 0, MUTE); L.forEach((ln, i) => P.t(M + 130, P.y + i * 12, ln, 9.5, 1)); P.y += L.length * 12 + 4; }); P.y += 4; };
+  P.done = foot => { const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); P.font(7.5, 0, MUTE); doc.text(clean(foot), M, H - 22); doc.text(`Seite ${i} / ${n}`, W - M, H - 22, { align: 'right' }); } return doc.output('arraybuffer'); };
+  return P;
+}
+const SRC = { j: ['Journal', '#7a3db8'], asue: ['Atemschutz', '#c8102e'], mf: ['Mehrfachereignisse', '#1557c0'], bild: ['Einsatzbilder', '#b8860b'] };
+function gesamtRows(D) {
+  const out = [];
+  D.journale.forEach(j => j.eintraege.forEach(e => out.push({ t: e.t, src: e.src === 'asue' ? 'asue' : e.src === 'mf' ? 'mf' : 'j', text: e.text, by: e.src === 'mf' ? String(e.who || '').replace(/^Mehrfachereignisse \(?|\)$/g, '') : (e.who || ''), prio: !!e.prio })));
+  D.asue.forEach(e => e.log.forEach(l => out.push({ t: l.t, src: 'asue', text: l.text, by: l.dev, prio: !!l.prio })));
+  D.mf.forEach(e => e.log.forEach(l => out.push({ t: l.t, src: 'mf', text: l.text, by: l.dev })));
+  D.bilder.forEach(e => e.fotos.forEach(f => out.push({ t: f.t, src: 'bild', text: `Foto «${f.name}»${f.src === 'qr' ? ' (per QR)' : ''}`, by: f.by })));
+  const seen = new Set();
+  return out.filter(r => r.t && r.text).filter(r => { const k = r.prio ? 'prio' + Math.round(r.t / 5000) + r.text : r.src + r.t + r.text; if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => a.t - b.t).map(r => ({ ...r, srcL: SRC[r.src][0], srcC: SRC[r.src][1] }));
+}
+const STL = { offen: 'Offen', reko: 'Reko', pendent: 'Pendent', bew: 'In Bewältigung', nach: 'Nacharbeiten', abg: 'Abgeschlossen' };
+function mfPdf(e, foot) {
+  const P = pdfDoc('Ereignisrapport Mehrfachereignis', [e.name || '', `Beginn ${dt(e.start)} - Ende ${e.closed ? dt(e.end) : 'laufend'}`], true);
+  P.kv([['Einsatzleiter', e.el], ['Führungsunterstützung', e.fu], ['Standort KP', e.kp], ['Lage', e.lage], ['Aufträge', `${e.auftraege.length} total - ${e.auftraege.filter(a => a.status === 'abg').length} abgeschlossen`]]);
+  P.h('Aufträge');
+  const cols = [['Nr', 28], ['Eingang', 70], ['Art / Adresse / Text', 300], ['Prio', 50], ['Status', 90], ['Abschluss', 232]];
+  const sc = P.CW / cols.reduce((s, x) => s + x[1], 0); cols.forEach(x => x[1] *= sc);
+  const head = () => { P.doc.setFillColor('#f1efec'); P.doc.rect(P.M, P.y, P.CW, 15, 'F'); let x = P.M; cols.forEach(c => { P.t(x + 3, P.y + 4, c[0], 7.5, 1, MUTE); x += c[1]; }); P.y += 17; };
+  head();
+  for (const a of e.auftraege) {
+    const st = a.status === 'bew' ? (a.sub === 'vorort' ? 'Vor Ort tätig' : 'Disponiert') : STL[a.status] || a.status;
+    const cells = [String(a.nr), (a.tEin ? hm(a.tEin) : '') + ' ' + (a.quelle || ''), [a.art, a.adresse, a.text].filter(Boolean).join(' - '), a.prio === 'D' ? 'dringend' : (a.prio || '-'), st,
+      a.status === 'abg' ? (a.tAbg ? hm(a.tAbg) + ' ' : '') + (a.abschluss || '') : '-'].map((v, i) => P.wrap(v, cols[i][1] - 6, 8.5, i === 0));
+    const h = Math.max(...cells.map(l => l.length)) * 10.5 + 6; if (P.need(h)) head();
+    let x = P.M; cells.forEach((l, i) => { l.forEach((ln, j) => P.t(x + 3, P.y + 3 + j * 10.5, ln, 8.5, i === 0)); x += cols[i][1]; });
+    P.y += h; P.doc.setFillColor(LINE); P.doc.rect(P.M, P.y, P.CW, .6, 'F'); P.y += 2;
+  }
+  if (!e.auftraege.length) { P.t(P.M, P.y, 'Keine Aufträge.', 9, 0, MUTE); P.y += 14; }
+  P.h('Journal'); P.rows(e.log.map(l => ({ t: l.t, text: l.text, by: l.dev })));
+  return P.done(foot);
+}
+function asuePdf(e, foot) {
+  const P = pdfDoc('Atemschutzüberwachung - Protokoll', [e.ereignis || '', [e.ort, `Beginn ${dt(e.start || e.created)} - Ende ${e.closed ? dt(e.end) : 'laufend'}`].filter(Boolean).join('  -  ')]);
+  P.kv([['Einsatzleiter', e.el], ['ASÜ', e.asue], ['Atemschutz-Offizier', e.aso], ['Trupps', String(e.teams.length)]]);
+  if (e.teams.length) { P.h('Trupps');
+    for (const T of e.teams) { const leute = (T.members || []).map(m => { const r = m.readings || [], a = r[0], z = r[r.length - 1]; return (m.name || '?') + (a ? ` (${a.p}${z && z !== a ? ' -> ' + z.p : ''} bar)` : ''); }).join(', ');
+      const L = P.wrap(`Trupp ${T.nr || ''}: ${leute || '-'}${T.auftrag ? ' - ' + [T.auftrag, T.zusatz].filter(Boolean).join(' - ') : ''}`, P.CW, 9); P.need(L.length * 11.5 + 4); L.forEach((ln, i) => P.t(P.M, P.y + i * 11.5, ln, 9)); P.y += L.length * 11.5 + 4; } }
+  P.h('Protokoll'); P.rows(e.log.map(l => ({ t: l.t, text: l.text, by: l.dev, prio: !!l.prio })));
+  return P.done(foot);
+}
+
+/* ---------- ZIP ---------- */
+async function buildZip(D, E, step) {
+  await Promise.all([load(JSPDF), load(JSZIP)]);
+  const zip = new window.JSZip(), d = new Date(D.t0 || Date.now());
+  const root = `Einsatz_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${slug(E.bez)}`, z = zip.folder(root);
+  const foot = `${E.bez} - ${E.adr || ''} - archiviert ${dt(Date.now())}`;
+  const sub = [`${E.adr || ''}`, `Einsatzleiter: ${E.el || '-'}  -  eröffnet ${dt(D.t0)}  -  archiviert ${dt(Date.now())}`];
+  const list = [];
+  step('Gesamtjournal …');
+  { const P = pdfDoc('Gesamtjournal - ' + E.bez, sub); P.rows(gesamtRows(D), true); z.file('01_Gesamtjournal.pdf', P.done(foot)); list.push('01_Gesamtjournal.pdf'); }
+  D.journale.forEach((j, i) => { step('Journal ' + (j.title || '') + ' …');
+    const P = pdfDoc('Einsatzjournal - ' + (j.title || ''), [j.ort || '', `Einsatzleiter: ${j.el || '-'}  -  Journalführung: ${j.fu || '-'}  -  ${dt(j.start)} bis ${j.closed ? dt(j.end) : 'laufend'}`]);
+    P.rows(j.eintraege.map(e => ({ t: e.t, text: e.text, by: e.who, prio: !!e.prio }))); const n = `Journale/Journal_${pad(i + 1)}_${slug(j.title)}.pdf`; z.file(n, P.done(foot)); list.push(n); });
+  for (const [i, e] of D.mf.entries()) { step('Mehrfachereignis ' + (e.name || '') + ' …');
+    const n = `Mehrfachereignisse/Ereignisrapport_${pad(i + 1)}_${slug(e.name)}.pdf`; z.file(n, mfPdf(e, foot)); list.push(n);
+    for (const f of e.files) { try { const b = await chunks(['mf_ereignisse', e.id, 'files', f.id, 'chunks']); if (!b) continue; const fn = `Mehrfachereignisse/Anhaenge/${slug(e.name)}/${f.id.slice(-6)}_${String(f.name || 'Anhang').replace(/[\\/:*?"<>|]+/g, '_')}`; z.file(fn, b64bin(b)); list.push(fn); } catch (x) {} } }
+  D.asue.forEach((e, i) => { step('Atemschutz …'); const n = `Atemschutz/ASUE-Protokoll_${pad(i + 1)}_${slug(e.ereignis)}.pdf`; z.file(n, asuePdf(e, foot)); list.push(n); });
+  let nf = 0, tot = D.bilder.reduce((s, e) => s + e.fotos.length, 0);
+  for (const e of D.bilder) for (const f of e.fotos) { nf++; step(`Fotos ${nf} / ${tot} …`);
+    try { const b = await chunks(['bi_einsaetze', e.id, 'fotos', f.id, 'chunks']); if (!b) continue; const t = new Date(f.t);
+      const fn = `Bilder/${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}_${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}_${slug(f.name)}.jpg`; z.file(fn, b64bin(b)); list.push(fn); } catch (x) {} }
+  z.file('Inhalt.txt', [`Einsatz: ${E.bez}`, `Adresse: ${E.adr || '-'}`, `Einsatzleiter: ${E.el || '-'}`, `Eröffnet: ${dt(D.t0)}`, `Archiviert: ${dt(Date.now())}`, '', 'Dateien:', ...list.map(x => '  ' + x)].join('\r\n'));
+  step('ZIP wird erstellt …');
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } }, m => step(`ZIP wird erstellt … ${Math.round(m.percent)} %`));
+  return { blob, name: root + '.zip', n: list.length };
+}
+async function deliver(blob, name) {
+  const file = new File([blob], name, { type: 'application/zip' });
+  const touch = matchMedia('(pointer:coarse)').matches;
+  if (touch && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+/* ---------- Abschliessen (auf allen Geräten) ---------- */
+async function closeAll(D, E) {
+  const { F, fs, user } = FB, now = Date.now(), by = 'Startseite' + (user && user.email ? ' (' + user.email + ')' : ''), ops = [];
+  const uid = () => now.toString(36) + Math.random().toString(36).slice(2, 8);
+  D.journale.filter(j => !j.closed).forEach(j => { ops.push(F.setDoc(F.doc(fs, 'journale', j.id), { closed: true, end: now, closedBy: by }, { merge: true }));
+    const jx = 'abschluss-' + uid(); ops.push(F.setDoc(F.doc(fs, 'journale', j.id, 'eintraege', jx), { id: jx, t: now, text: 'Einsatz abgeschlossen und archiviert (Startseite)', src: 'auto', who: 'Startseite', created: now })); });
+  D.mf.filter(e => !e.closed).forEach(e => { ops.push(F.setDoc(F.doc(fs, 'mf_ereignisse', e.id), { closed: true, end: now }, { merge: true }));
+    ops.push(F.setDoc(F.doc(fs, 'mf_ereignisse', e.id, 'log', 'abschluss-' + uid()), { t: now, text: 'Ereignis abgeschlossen (Startseite: Einsatz abschliessen)', dev: 'Startseite' }));
+    ops.push((async () => { const p = await F.getDoc(F.doc(fs, 'mf_public', 'aktuell')); if (p.exists() && p.data().eid === e.id) await F.setDoc(F.doc(fs, 'mf_public', 'aktuell'), { eid: null, t: now }); })()); });
+  if (D.adMf && D.adMf.aktiv && D.mf.some(e => e.id === D.adMf.eid)) ops.push(F.setDoc(F.doc(fs, 'ad_state', 'mf'), { aktiv: false, eid: D.adMf.eid, t: now }));
+  D.asue.filter(e => !e.closed).forEach(e => { ops.push(F.setDoc(F.doc(fs, 'einsaetze', e.id), { closed: true, end: now }, { merge: true }));
+    ops.push(F.setDoc(F.doc(fs, 'einsaetze', e.id, 'log', 'abschluss-' + uid()), { t: now, text: 'Einsatz abgeschlossen (Startseite)', dev: 'Startseite' })); });
+  D.bilder.filter(e => !e.closed || e.offen).forEach(e => ops.push(F.setDoc(F.doc(fs, 'bi_einsaetze', e.id), { closed: true, offen: false, end: now }, { merge: true })));
+  D.shares.forEach(s => ops.push(F.setDoc(F.doc(fs, 'sh_freigaben', s.id), { aktiv: false, endGrund: 'Einsatz abgeschlossen', upd: now }, { merge: true })));
+  if (D.alarm && D.alarm.aktiv) ops.push(F.setDoc(F.doc(fs, 'ad_state', 'current'), { aktiv: false, ende: now }, { merge: true }));
+  // Merker für die Startseiten der anderen Geräte: dort wird der Einsatz beim nächsten Öffnen ebenfalls beendet
+  ops.push(F.setDoc(F.doc(fs, 'config', 'fw_abschluss'), { [D.key.replace('fw-', 'k')]: now, last: D.key, t: now, bez: E.bez || '' }, { merge: true }));
+  const r = await Promise.allSettled(ops);
+  return r.filter(x => x.status === 'rejected').length;
+}
+
+/* ---------- Fenster ---------- */
+const CSS = `
+.fwa{border:0;border-radius:14px;padding:18px 20px;width:min(560px,94vw);max-height:92vh;overflow:auto;background:#fff;color:#16181a;box-shadow:0 20px 60px rgba(0,0,0,.4);font:16px/1.45 Barlow,system-ui,sans-serif}
+.fwa::backdrop{background:rgba(0,0,0,.55)}
+.fwa h3{font:700 26px/1.1 "Barlow Condensed",Barlow,sans-serif;margin:0 0 4px}
+.fwa .sub{color:#5b6166;margin:0 0 12px}
+.fwa ul{list-style:none;margin:0 0 12px;padding:0;border:1px solid #e5e1dc;border-radius:10px}
+.fwa li{display:flex;gap:10px;padding:8px 12px;border-bottom:1px solid #eee}.fwa li:last-child{border:0}.fwa li b{flex:1}.fwa li span{color:#5b6166;text-align:right}
+.fwa .st{min-height:24px;font-weight:600;margin:6px 0 10px}.fwa .st.err{color:#c8102e}.fwa .st.ok{color:#1d7a46}
+.fwa .note{background:#fff6dc;border-left:4px solid #f2b705;padding:8px 12px;border-radius:6px;font-size:14.5px;margin:0 0 12px}
+.fwa .bt{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.fwa button{font:600 16px Barlow,sans-serif;min-height:46px;padding:8px 14px;border-radius:8px;border:1px solid #d8d4ce;background:#f7f6f4;color:#16181a;cursor:pointer}
+.fwa button.pri{background:#c8102e;border-color:#c8102e;color:#fff}.fwa button:disabled{opacity:.5;cursor:default}`;
+let dlg = null, ctx = null, busy = false;
+function ui() {
+  if (dlg) return;
+  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  dlg = document.createElement('dialog'); dlg.className = 'fwa';
+  dlg.innerHTML = `<h3>Einsatz abschliessen &amp; archivieren</h3><p class="sub"></p><ul></ul><p class="note">«Abschliessen» schliesst alles oben Aufgeführte auf <b>allen Geräten</b>: Journale, Mehrfachereignisse, Atemschutz, Einsatzbilder (QR-Hochladen), Teilen-Links und die Anzeige auf dem TV. Die Daten bleiben gespeichert.</p><p class="st"></p>
+    <div class="bt"><button type="button" data-a="x">Abbrechen</button><button type="button" data-a="zip">Nur ZIP herunterladen</button><button type="button" class="pri" data-a="all">Abschliessen &amp; ZIP</button></div>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || busy) return; if (b.dataset.a === 'x') dlg.close(); else run(b.dataset.a === 'all'); });
+  dlg.addEventListener('cancel', e => { if (busy) e.preventDefault(); });
+}
+const stat = (t, c) => { const s = dlg.querySelector('.st'); s.textContent = t; s.className = 'st' + (c ? ' ' + c : ''); };
+const btns = on => dlg.querySelectorAll('[data-a]').forEach(b => { b.disabled = b.dataset.a === 'x' ? false : !on; });
+function renderList(D) {
+  const nE = D.journale.reduce((s, j) => s + j.eintraege.length, 0), nF = D.bilder.reduce((s, e) => s + e.fotos.length, 0), nA = D.mf.reduce((s, e) => s + e.files.length, 0);
+  const open = a => a.filter(x => !x.closed).length;
+  const rows = [
+    ['Journale', D.journale.length ? `${D.journale.length} (${nE} Einträge)${open(D.journale) ? ' · ' + open(D.journale) + ' offen' : ''}` : 'keine'],
+    ['Mehrfachereignisse', D.mf.length ? `${D.mf.length} (${D.mf.reduce((s, e) => s + e.auftraege.length, 0)} Aufträge${nA ? ', ' + nA + ' Anhänge' : ''})${open(D.mf) ? ' · ' + open(D.mf) + ' offen' : ''}` : 'keine'],
+    ['Atemschutz (ASÜ)', D.asue.length ? `${D.asue.length}${open(D.asue) ? ' · ' + open(D.asue) + ' offen' : ''}` : 'keine'],
+    ['Einsatzbilder', D.bilder.length ? `${nF} Fotos` : 'keine'],
+    ['Teilen-Links aktiv', String(D.shares.length)],
+    ['Alarm auf dem TV', D.alarm && D.alarm.aktiv ? 'läuft' : 'nein']];
+  dlg.querySelector('ul').innerHTML = rows.map(r => `<li><b>${esc(r[0])}</b><span>${esc(r[1])}</span></li>`).join('');
+}
+async function run(close) {
+  const { D, E } = ctx; if (!D) return;
+  if (close && !confirm(`Einsatz «${E.bez}» wirklich auf allen Geräten abschliessen?`)) return;
+  busy = true; btns(false);
+  try {
+    // beim Abschliessen steht im Archiv schon das Ende (jetzt)
+    let DZ = D; if (close) { const now = Date.now(); DZ = JSON.parse(JSON.stringify(D)); [...DZ.journale, ...DZ.mf, ...DZ.asue].forEach(x => { if (!x.closed) { x.closed = true; x.end = now; } }); }
+    const z = await buildZip(DZ, E, t => stat(t));
+    stat('ZIP bereit – wird gespeichert …'); await deliver(z.blob, z.name);
+    if (close) { stat('Schliesse auf allen Geräten …'); const err = await closeAll(D, E);
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      stat(err ? `ZIP gespeichert. ${err} Teil(e) konnten nicht geschlossen werden – bitte Internet prüfen und nochmals.` : `✓ ZIP gespeichert (${z.n} Dateien) und Einsatz überall abgeschlossen.`, err ? 'err' : 'ok');
+      if (!err && ctx.onClosed) try { ctx.onClosed(); } catch (e) {} }
+    else stat(`✓ ZIP gespeichert (${z.n} Dateien). Nichts wurde geschlossen.`, 'ok');
+  } catch (e) { stat('Fehler: ' + (e && e.message || e), 'err'); }
+  busy = false; btns(true);
+}
+async function open(cfg, onClosed) {
+  ui(); const E = fwGet(); ctx = { E, D: null, onClosed };
+  dlg.querySelector('.sub').textContent = E ? `${E.bez} · ${E.adr || ''} · eröffnet ${dt(E.t)}` : '';
+  dlg.querySelector('ul').innerHTML = ''; btns(false); dlg.showModal();
+  if (!E) { stat('Kein aktiver Einsatz auf diesem Gerät.', 'err'); return; }
+  if (!navigator.onLine) { stat('Kein Internet – Archivieren braucht eine Verbindung.', 'err'); return; }
+  busy = true; stat('Daten werden gesammelt …');
+  try { ctx.D = await collect(cfg, 'fw-' + E.t, t => stat('Daten werden gesammelt: ' + t)); renderList(ctx.D); stat(''); busy = false; btns(true); }
+  catch (e) { busy = false;
+    stat(e && e.message === 'login' ? 'Dieses Gerät ist nicht angemeldet. Einmal in der ASÜ, im Journal oder in den Mehrfachereignissen mit dem Konto anmelden.' : e && e.code === 'permission-denied' ? 'Kein Zugriff (Konto nicht freigegeben).' : 'Daten konnten nicht geladen werden: ' + (e && (e.code || e.message)), 'err'); }
+}
+/* Andere Geräte: wurde der aktive Einsatz anderswo abgeschlossen? (nur wenn hier schon angemeldet) */
+async function checkClosed(cfg, cb) {
+  const E = fwGet(); if (!E || !navigator.onLine) return;
+  try { const { F, fs } = await fb(cfg); const d = await F.getDoc(F.doc(fs, 'config', 'fw_abschluss')); if (d.exists() && d.data()['k' + E.t]) { try { localStorage.removeItem(KEY); } catch (e) {} cb && cb(E); } } catch (e) {}
+}
+window.FWArchiv = { open, checkClosed, _t: { collect, buildZip, closeAll, gesamtRows, setFB: x => { FB = x; } } };
+})();
