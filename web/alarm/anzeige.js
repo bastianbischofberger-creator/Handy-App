@@ -171,20 +171,21 @@ function renderMf() {
    Quelle RainViewer (frei, Radar der letzten 2 Std., max. Zoom 7 → vergrössert dargestellt). Region Thal SG. */
 const RV_URL = 'https://api.rainviewer.com/public/weather-maps.json', THAL = [47.4667, 9.5667];
 const WX_AUF = 30000, WX_RAD = 20000;      // 30 s Aufträge, 20 s Radar
-let wxMap = null, wxLayers = [], wxFrames = [], wxAnim = null, wxLoadT = 0, wxCycle = 0, wxShown = false;
+let wxMap = null, wxLayers = [], wxFrames = [], wxAnim = null, wxLoadT = 0, wxCycle = 0, wxShown = false, wxErr = '';
 const radarOn = () => S.ruhe.radarOn !== false;
 async function wxLaden() {
   if (Date.now() - wxLoadT < 9 * 60000) return; wxLoadT = Date.now();
   try { const j = await fetch(RV_URL).then(r => { if (!r.ok) throw 0; return r.json(); });
     const host = j.host || 'https://tilecache.rainviewer.com', past = ((j.radar || {}).past || []).slice(-6);
-    if (!past.length) return;
+    if (!past.length) { wxErr = 'Keine Radarbilder erhalten'; return; }
+    wxErr = '';
     if (!wxMap) { wxMap = L.map('wxMap', { zoomControl: false, attributionControl: true, zoomSnap: .25 }).setView(THAL, 9.25);
       L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 19, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(wxMap);
       L.marker(THAL, { icon: L.divIcon({ className: '', iconSize: [1, 1], html: '<div class="wxpin"></div><span>Thal</span>' }) }).addTo(wxMap); }
     wxLayers.forEach(l => wxMap.removeLayer(l));
     wxFrames = past; wxLayers = past.map(f => L.tileLayer(`${host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, { opacity: 0, maxNativeZoom: 7, maxZoom: 19, zIndex: 5, attribution: 'Radar © <a href="https://www.rainviewer.com">RainViewer</a>' }).addTo(wxMap));
     $('#wxTl').innerHTML = past.map(() => '<i></i>').join('');
-  } catch (e) { wxLoadT = Date.now() - 7 * 60000; /* in ~2 Min. nochmals */ }
+  } catch (e) { wxErr = 'Wetterradar zurzeit nicht erreichbar (Internet/Firewall?)'; wxLoadT = Date.now() - 8 * 60000; /* in ~1 Min. nochmals */ }
 }
 function wxFrame(i) {
   wxLayers.forEach((l, k) => l.setOpacity(k === i ? .75 : 0));
@@ -193,14 +194,16 @@ function wxFrame(i) {
 }
 function wxZeig(on) {
   if (on === wxShown) return; wxShown = on; $('#mWx').classList.toggle('on', on); clearInterval(wxAnim);
-  if (!on) return; wxMap.invalidateSize(); wxMap.setView(THAL, 9.25);
+  if (!on) return;
+  if (!wxLayers.length) { $('#wxZeit').textContent = wxErr || 'Radar wird geladen …'; $('#wxTl').innerHTML = ''; return; }
+  wxMap.invalidateSize(); wxMap.setView(THAL, 9.25);
   let i = 0; wxFrame(0); wxAnim = setInterval(() => { i = (i + 1) % (wxLayers.length + 3); wxFrame(Math.min(i, wxLayers.length - 1)); }, 700); // letztes Bild etwas länger
 }
 setInterval(() => {
   const aktiv = !$('#vMf').hidden && radarOn();
   if (!aktiv) { wxZeig(false); wxCycle = 0; return; }
-  wxLaden(); if (!wxLayers.length) return;
-  if (!wxCycle) wxCycle = Date.now();
+  wxLaden();
+  if (!wxCycle) wxCycle = Date.now() - WX_AUF + 10000;   // erstes Radar schon nach 10 s
   wxZeig((Date.now() - wxCycle) % (WX_AUF + WX_RAD) >= WX_AUF);
 }, 1000);
 
