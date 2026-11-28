@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.12.1';
+const VERSION = '0.13.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -115,6 +115,14 @@ async function CloudBackend(fbConfig) {
     putPublic(o) { w(F.setDoc(F.doc(fs, 'mf_public', 'aktuell'), clone(o))); },
     /* Alarmdisplay (TV im Depot): laufendes Ereignis mit Aufträgen, Code und Infos */
     putAD(o) { w(F.setDoc(F.doc(fs, 'ad_state', 'mf'), clone(o))); },
+    /* Einsatzjournal (App «Journal»): Tätigkeiten der Mehrfachereignisse dort mitschreiben */
+    async journalInit(jid, meta) {
+      const J = F.doc(fs, 'journale', jid);
+      const d = await F.getDoc(J); if (!d.exists()) await F.setDoc(J, meta);
+      const q = await F.getDocs(F.query(F.collection(fs, 'journale', jid, 'eintraege'), F.where('src', '==', 'mf')));
+      return new Set(q.docs.map(x => x.id));
+    },
+    putJournal(jid, e) { w(F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', e.id), clone(e))); },
     async getAD() { const d = await F.getDoc(F.doc(fs, 'ad_state', 'mf')); return d.exists() ? d.data() : null; },
     async putFile(eid, fid, meta, parts) {
       await Promise.all(parts.map((d, i) => F.setDoc(F.doc(E, eid, 'files', fid, 'chunks', String(i).padStart(3, '0')), { d })));
@@ -184,7 +192,23 @@ function openE(id) {
     S.meta = st.meta || {}; S.A = st.auftraege || []; S.res = {}; (st.res || []).forEach(r => S.res[r.id] = r);
     S.ci = {}; (st.checkin || []).forEach(c => S.ci[c.id] = c); S.log = st.log || [];
     if (S.meta.created && !S.meta.closed && !S.meta.code) { S.meta.code = newCode(); saveMeta(); }
-    processCheckins(); render(); publish(); publishAD(); syncInbox(); });
+    processCheckins(); render(); publish(); publishAD(); journalSync(); syncInbox(); });
+}
+/* Tätigkeiten ins Einsatzjournal (App «Journal») übernehmen – auch nachträglich für ältere Einträge.
+   Verknüpft mit der Startseite → Journal dieses Einsatzes, sonst eigenes Journal für das Ereignis. */
+const JS = { key: '', ids: null, busy: false };
+const jHash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) | 0; return (h >>> 0).toString(36); };
+async function journalSync() {
+  if (SY.mode !== 'cloud' || !BE.journalInit || !S.eid || !S.meta.created || JS.busy) return;
+  const fw = S.meta.fw, t0 = fw ? +String(fw).replace('fw-', '') : 0, jid = fw && t0 ? 'fw' + t0 : 'mf' + S.eid;
+  if (JS.key !== jid) { JS.key = jid; JS.ids = null; }
+  if (!JS.ids) { JS.busy = true;
+    try { JS.ids = await BE.journalInit(jid, { title: S.meta.name || 'Mehrfachereignis', ort: S.meta.ort || '', el: S.meta.el || '', fu: '', start: (fw && t0) || S.meta.start || Date.now(), end: null, closed: false, createdBy: 'Mehrfachereignisse', ...(fw ? { fw } : {}) }); }
+    catch (e) { JS.busy = false; JS.key = ''; return; }
+    JS.busy = false; if (JS.key !== jid) return; }
+  for (const l of S.log) { if (!l || !l.t || !l.text) continue;
+    const id = 'mf-' + l.t + '-' + jHash(l.text); if (JS.ids.has(id)) continue; JS.ids.add(id);
+    BE.putJournal(jid, { id, t: l.t, text: l.text, src: 'mf', who: 'Mehrfachereignisse' + (l.dev ? ' (' + l.dev + ')' : ''), created: l.t }); }
 }
 const newCode = () => String(1000 + Math.floor(Math.random() * 9000));
 /* Öffentliche Angaben für die Anmeldeseite (nur mit Synchronisation) */
@@ -1166,5 +1190,5 @@ async function boot() {
 }
 boot();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-window.__MF = { S, A, go, put: (c, id, o) => BE.put(S.eid, c, id, o), openPick, renderPick, transportFrei, openAbg, resOf, personal, mittel, freeM, saveA, render, imDepot, pk: () => PK };
+window.__MF = { S, A, go, journalSync, JS, setBE: b => { BE = b; }, SY, put: (c, id, o) => BE.put(S.eid, c, id, o), openPick, renderPick, transportFrei, openAbg, resOf, personal, mittel, freeM, saveA, render, imDepot, pk: () => PK };
 })();
