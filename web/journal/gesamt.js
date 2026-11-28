@@ -23,7 +23,7 @@ let rows = [], note = '', loading = false;
 /* ---------- Daten sammeln ---------- */
 async function collect() {
   const S = J.S, key = S.meta && S.meta.fw, out = [];
-  (S.entries || []).forEach(e => out.push({ t: e.t, src: e.src === 'asue' ? 'asue' : 'j', text: e.text, by: e.who, prio: !!e.prio }));
+  (S.entries || []).forEach(e => out.push({ t: e.t, src: e.src === 'asue' ? 'asue' : e.src === 'mf' ? 'mf' : 'j', text: e.text, by: e.src === 'mf' ? (e.who || '').replace(/^Mehrfachereignisse \(?|\)$/g, '') : e.who, prio: !!e.prio }));
   note = '';
   if (!key) { note = 'Dieses Journal gehört zu keinem Einsatz von der Startseite – darum nur die Journal-Einträge.'; rows = out; return; }
   // auf diesem Gerät gespeichert
