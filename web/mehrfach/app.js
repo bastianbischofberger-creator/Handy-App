@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.11.0';
+const VERSION = '0.12.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -79,6 +79,7 @@ function LocalBackend() {
     putMeta(id, meta) { if (!db.ereignisse[id]) return; db.ereignisse[id].meta = clone(meta); ch(); },
     put(id, coll, did, o) { const e = db.ereignisse[id]; if (!e) return; (e[coll] = e[coll] || {})[did] = clone(o); ch(); },
     putPublic() {},
+    putAD() {},
     del(id, coll, did) { const e = db.ereignisse[id]; if (!e) return; delete e[coll][did]; ch(); },
     delEreignis(id) { delete db.ereignisse[id]; persist(); emitList(); },
     exportAll() { return clone(db); },
@@ -112,6 +113,9 @@ async function CloudBackend(fbConfig) {
     watchSettings(cb) { F.onSnapshot(F.doc(fs, 'config', 'mf_settings'), d => cb(d.exists() ? d.data() : {}), fail); },
     putSettings(s) { w(F.setDoc(F.doc(fs, 'config', 'mf_settings'), clone(s))); },
     putPublic(o) { w(F.setDoc(F.doc(fs, 'mf_public', 'aktuell'), clone(o))); },
+    /* Alarmdisplay (TV im Depot): laufendes Ereignis mit Aufträgen, Code und Infos */
+    putAD(o) { w(F.setDoc(F.doc(fs, 'ad_state', 'mf'), clone(o))); },
+    async getAD() { const d = await F.getDoc(F.doc(fs, 'ad_state', 'mf')); return d.exists() ? d.data() : null; },
     async putFile(eid, fid, meta, parts) {
       await Promise.all(parts.map((d, i) => F.setDoc(F.doc(E, eid, 'files', fid, 'chunks', String(i).padStart(3, '0')), { d })));
       await F.setDoc(F.doc(E, eid, 'files', fid), { ...meta, n: parts.length });
@@ -180,7 +184,7 @@ function openE(id) {
     S.meta = st.meta || {}; S.A = st.auftraege || []; S.res = {}; (st.res || []).forEach(r => S.res[r.id] = r);
     S.ci = {}; (st.checkin || []).forEach(c => S.ci[c.id] = c); S.log = st.log || [];
     if (S.meta.created && !S.meta.closed && !S.meta.code) { S.meta.code = newCode(); saveMeta(); }
-    processCheckins(); render(); publish(); syncInbox(); });
+    processCheckins(); render(); publish(); publishAD(); syncInbox(); });
 }
 const newCode = () => String(1000 + Math.floor(Math.random() * 9000));
 /* Öffentliche Angaben für die Anmeldeseite (nur mit Synchronisation) */
@@ -190,6 +194,20 @@ function publish() {
   const o = S.meta.closed ? { eid: null, t: Date.now() } : { eid: S.eid, name: S.meta.name || '', start: S.meta.start || null, org: S.settings.org || '',
   };
   const k = JSON.stringify(o); if (k === pubKey) return; pubKey = k; BE.putPublic({ ...o, t: Date.now() });
+}
+/* Alarmdisplay: Karte mit Aufträgen, Anmelde-Code und Infos (Laufschrift) auf dem TV im Depot */
+let adKey = '';
+function publishAD() {
+  if (SY.mode !== 'cloud' || !BE.putAD || !S.eid || !S.meta.created) return;
+  if (S.meta.closed) {            // nur vom Bildschirm nehmen, wenn genau dieses Ereignis angezeigt wird
+    const k = 'closed|' + S.eid; if (k === adKey) return; adKey = k;
+    BE.getAD().then(d => { if (d && d.aktiv && d.eid === S.eid) BE.putAD({ aktiv: false, eid: S.eid, t: Date.now() }); }).catch(() => {});
+    return;
+  }
+  const o = { aktiv: true, eid: S.eid, name: S.meta.name || '', start: S.meta.start || null, org: S.settings.org || '', code: S.meta.code || '', url: ciUrl(),
+    infos: (S.meta.infos || []).map(i => i.text),
+    A: S.A.map(a => ({ nr: a.nr, art: a.art || '', adr: a.adresse || '', lat: a.lat ?? null, lng: a.lng ?? null, st: subOf(a), d: blinkt(a), tEin: a.tEin || null })).sort((x, y) => x.nr - y.nr) };
+  const k = JSON.stringify(o); if (k === adKey) return; adKey = k; BE.putAD({ ...o, t: Date.now() });
 }
 /* Anmeldungen per QR-Code verarbeiten */
 const norm = s => String(s || '').trim().toLowerCase();
@@ -491,9 +509,17 @@ function renderDash() {
   const nci = Object.values(S.ci).filter(c => c.status === 'an').length;
   $('#ciBox').innerHTML = `<div><span class="flab">Anmeldung im Depot · Code</span><b class="bc" style="display:block;font-size:42px;line-height:1;letter-spacing:4px">${esc(S.meta.code || '----')}</b>
     <span class="hint" style="margin:0">${SY.mode === 'cloud' ? nci + ' per QR angemeldet' : 'QR-Anmeldung braucht die Synchronisation (config.js)'}</span></div><button id="bQR" class="dark" style="white-space:nowrap">QR-Code</button>`;
+  const inf = S.meta.infos || [];
+  $('#tvInfos').innerHTML = inf.length ? inf.map(i => `<li><time>${hm(i.t)}</time><span>${esc(i.text)}</span><button type="button" class="ghost" data-tvdel="${i.id}" title="Vom Bildschirm entfernen" aria-label="Entfernen">✕</button></li>`).join('')
+    : `<li class="empty">${SY.mode === 'cloud' ? 'Keine Infos. Text eingeben, z. B. «Verpflegung um 19:00 Uhr».' : 'Bildschirm braucht die Synchronisation (config.js).'}</li>`;
   $('#log').innerHTML = S.log.length ? [...S.log].reverse().map(l => `<li><time>${hm(l.t)}</time><span>${esc(l.text)}</span>${l.dev ? `<em>${esc(l.dev)}</em>` : ''}</li>`).join('') : '<li class="empty">Noch keine Einträge.</li>';
 }
 $('#urg').addEventListener('click', e => { const li = e.target.closest('[data-a]'); if (li) openDetail(li.dataset.a); });
+/* Infos für den Bildschirm (Laufschrift auf dem Alarmdisplay) */
+$('#fTvInfo').addEventListener('submit', e => { e.preventDefault(); const i = e.target.elements.t, v = i.value.trim(); if (!v || !S.eid) return;
+  S.meta.infos = [...(S.meta.infos || []), { id: uid(), t: Date.now(), text: v.slice(0, 200) }]; saveMeta(); log('Info auf Bildschirm: ' + v); i.value = ''; });
+$('#tvInfos').addEventListener('click', e => { const b = e.target.closest('[data-tvdel]'); if (!b) return; const x = (S.meta.infos || []).find(i => i.id === b.dataset.tvdel); if (!x) return;
+  S.meta.infos = S.meta.infos.filter(i => i.id !== x.id); saveMeta(); log('Info vom Bildschirm entfernt: ' + x.text); });
 $('#fJournal').addEventListener('submit', e => { e.preventDefault(); const i = e.target.elements.t, v = i.value.trim(); if (!v) return; log(v); i.value = ''; });
 
 /* ---------- 2 Auftragserfassung ---------- */
@@ -1009,7 +1035,7 @@ $('#bCloseE').onclick = () => {
   const open = S.A.filter(a => a.status !== 'abg').length; $('#dS').close();
   const bel = mittel().filter(m => resOf(m.id, 'm').status === 'belassen').map(m => m.name);
   confirmBox('Ereignis abschliessen?', (open ? `Achtung: ${open} Aufträge sind noch nicht abgeschlossen. ` : '') + (bel.length ? `Noch vor Ort belassen: ${bel.join(', ')}. ` : '') + 'Das Ereignis bleibt gespeichert und kann wieder geöffnet werden.', () => {
-    S.meta.closed = true; S.meta.end = Date.now(); saveMeta(); log('Ereignis abgeschlossen'); publish(); });
+    S.meta.closed = true; S.meta.end = Date.now(); saveMeta(); log('Ereignis abgeschlossen'); publish(); publishAD(); });
 };
 
 /* ---------- QR-Code für die Anmeldung ---------- */

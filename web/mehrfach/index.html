@@ -128,6 +128,7 @@ body.startmode .top{display:none}
 .jform{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
 .jform input{margin:0;min-height:42px}.jform button{min-height:42px}
 #log{list-style:none;margin:0;padding:0 0 6px;overflow:auto;font-size:14.5px}
+#tvInfos{list-style:none;margin:0;padding:0}#tvInfos li{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 14px;border-bottom:1px solid var(--line2)}#tvInfos li span{flex:1}#tvInfos li time{color:var(--mute);font-variant-numeric:tabular-nums}#tvInfos li button{min-height:34px;padding:0 10px}#tvInfos li.empty{color:var(--mute);font-size:14px}
 #log li{display:flex;gap:10px;padding:7px 14px;border-bottom:1px solid var(--line2)}
 #log time{font:600 16px "Barlow Condensed",sans-serif;color:var(--mute);white-space:nowrap}
 #log em{margin-left:auto;font-style:normal;color:var(--mute);font-size:12.5px;white-space:nowrap}
@@ -305,6 +306,11 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
       </div>
       <div style="display:flex;flex-direction:column;gap:12px">
       <div class="box" id="ciBox" style="display:flex;align-items:center;gap:12px;padding:12px 14px;justify-content:space-between"></div>
+      <div class="box tvbox">
+        <div class="boxh"><h2>Infos für den Bildschirm</h2><span class="hint" style="margin:0">Laufschrift im Depot</span></div>
+        <form class="jform" id="fTvInfo"><input name="t" placeholder="z. B. Verpflegung um 19:00 Uhr" maxlength="200" autocomplete="off"><button class="dark">+</button></form>
+        <ul id="tvInfos"></ul>
+      </div>
       <div class="box journal">
         <div class="boxh"><h2>Journal</h2><span class="hint" style="margin:0">neueste zuerst</span></div>
         <form class="jform" id="fJournal"><input name="t" placeholder="Eintrag ins Journal …" autocomplete="off"><button class="dark">+</button></form>
@@ -489,6 +495,6 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <script src="../shared/fwform.js?v=1"></script>
 <script src="../shared/fwsync.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
-<script src="app.js?v=0.11.0"></script>
+<script src="app.js?v=0.12.0"></script>
 </body>
 </html>

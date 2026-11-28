@@ -1,7 +1,7 @@
 /* Alarmdisplay – Verwaltung. Bildschirme koppeln (Code vom TV), Ansicht pro TV, Alarm auslösen / Test / beenden,
    Ruheanzeige (Infotext, Termine, Sperren). Zustand für die TVs: Firestore ad_state/current und ad_state/ruhe.
    Beim Alarm wird hier die Route ab Depot berechnet (inkl. Sperren/Bahnübergänge) und mitgegeben. */
-const VERSION = '1.3.3';
+const VERSION = '1.4.0';
 const CFG = window.AD_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const TILE = 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg';
@@ -45,7 +45,8 @@ function start() {
   if (started) return; started = true;
   F.onSnapshot(F.collection(fs, 'ad_screens'), q => { S.screens = q.docs.map(d => ({ id: d.id, ...d.data() })); S.err = ''; sync(); renderScreens(); }, fail);
   F.onSnapshot(F.doc(fs, 'ad_state', 'current'), d => { S.cur = d.exists() ? d.data() : null; renderState(); }, fail);
-  F.onSnapshot(F.doc(fs, 'ad_state', 'ruhe'), d => { S.ruhe = d.exists() ? d.data() : {}; renderRuhe(); }, fail);
+  F.onSnapshot(F.doc(fs, 'ad_state', 'ruhe'), d => { S.ruhe = d.exists() ? d.data() : {}; renderRuhe(); renderState(); }, fail);
+  F.onSnapshot(F.doc(fs, 'ad_state', 'mf'), d => { S.mf = d.exists() ? d.data() : null; renderState(); }, () => {});
   F.onSnapshot(F.collection(fs, 'ad_bilder'), q => { S.bilder = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.n || 0) - (b.n || 0)); renderGal(); }, fail);
   F.onSnapshot(F.doc(fs, 'config', 'routing'), d => { S.routing = d.exists() ? d.data() : {}; syncSperren(); }, () => {});
   setInterval(() => { renderScreens(); renderState(); }, 30000);
@@ -61,6 +62,14 @@ function renderState() {
     $('#bEnd').onclick = endAlarm;
   } else {
     el.className = 'card full state';
+    const m = S.mf;
+    if (m && m.aktiv && Date.now() - (m.t || 0) < 48 * 3600000 && (S.ruhe || {}).mfOn !== false) {
+      const offen = (m.A || []).filter(a => a.st !== 'abg').length;
+      el.innerHTML = `<div style="flex:1"><div class="big">Mehrfachereignis: ${esc(m.name || '')}</div><div class="mute">Die TVs zeigen Karte, Aufträge (${offen} offen) und QR-Code zur Anmeldung${(m.infos || []).length ? ' · Laufschrift mit ' + m.infos.length + ' Info(s)' : ''}</div></div><button type="button" id="bMfOff">Vom Bildschirm nehmen</button>`;
+      $('#bMfOff').onclick = async () => { if (!confirm('Mehrfachereignis auf allen Bildschirmen ausblenden? (Das Ereignis selbst läuft weiter.)')) return;
+        try { await F.updateDoc(F.doc(fs, 'ad_state', 'mf'), { aktiv: false }); msg('Ausgeblendet'); } catch (e) { fail(e); } };
+      return;
+    }
     const on = S.screens.filter(s => s.paired && Date.now() - (s.seen || 0) < 180000).length, all = S.screens.filter(s => s.paired).length;
     el.innerHTML = `<div style="flex:1"><div class="big">Ruheanzeige</div><div class="mute">${all ? `${on} von ${all} Bildschirm${all > 1 ? 'en' : ''} online` : 'Noch kein Bildschirm gekoppelt'}${c && c.t ? ' · letzter Alarm ' + hm(c.t) + ' (' + esc(c.stw) + ')' : ''}</div></div>`;
   }
@@ -200,7 +209,7 @@ let terms = [];
 let ruheGeladen = false;
 function renderRuhe() { // nur beim ersten Laden ins Formular übernehmen – sonst würde laufende Eingabe überschrieben
   if (ruheGeladen) return; ruheGeladen = true;
-  $('#info').value = S.ruhe.info || ''; $('#showSp').checked = S.ruhe.showSp !== false; $('#galOn').checked = S.ruhe.galOn !== false; galInt = S.ruhe.galInt || 10; renderInt(); $('#wxOn').checked = S.ruhe.wxOn !== false; $('#newsOn').checked = S.ruhe.newsOn !== false; wxOrt = S.ruhe.wxOrt || 'Thal'; renderOrt(); terms = [...(S.ruhe.termine || [])]; renderTerms();
+  $('#info').value = S.ruhe.info || ''; $('#showSp').checked = S.ruhe.showSp !== false; $('#galOn').checked = S.ruhe.galOn !== false; galInt = S.ruhe.galInt || 10; renderInt(); $('#wxOn').checked = S.ruhe.wxOn !== false; $('#newsOn').checked = S.ruhe.newsOn !== false; $('#mfOn').checked = S.ruhe.mfOn !== false; wxOrt = S.ruhe.wxOrt || 'Thal'; renderOrt(); terms = [...(S.ruhe.termine || [])]; renderTerms();
 }
 function renderTerms() {
   $('#terms').innerHTML = terms.sort((a, b) => a.d.localeCompare(b.d)).map((t, i) => `<div class="term"><span>${esc(t.d.split('-').reverse().join('.'))}</span><span>${esc(t.text)}</span><button type="button" class="danger" data-ti="${i}">Entfernen</button></div>`).join('') || '<p class="small mute" style="margin:0">Keine Termine.</p>';
@@ -208,7 +217,7 @@ function renderTerms() {
 $('#terms').addEventListener('click', e => { const b = e.target.closest('[data-ti]'); if (b) { terms.splice(+b.dataset.ti, 1); renderTerms(); } });
 $('#tAdd').onclick = () => { const d = $('#tDat').value, t = $('#tTxt').value.trim(); if (!d || !t) return msg('Datum und Text eingeben'); terms.push({ d, text: t }); $('#tTxt').value = ''; renderTerms(); };
 $('#bRuhe').onclick = () => { if (!S.user) return msg('Zuerst anmelden');
-  F.setDoc(F.doc(fs, 'ad_state', 'ruhe'), { info: $('#info').value.trim(), termine: terms, showSp: $('#showSp').checked, galOn: $('#galOn').checked, galInt, wxOn: $('#wxOn').checked, wxOrt, newsOn: $('#newsOn').checked, upd: Date.now() }, { merge: true }).then(() => msg('Ruheanzeige gespeichert')).catch(fail); };
+  F.setDoc(F.doc(fs, 'ad_state', 'ruhe'), { info: $('#info').value.trim(), termine: terms, showSp: $('#showSp').checked, galOn: $('#galOn').checked, galInt, wxOn: $('#wxOn').checked, wxOrt, newsOn: $('#newsOn').checked, mfOn: $('#mfOn').checked, upd: Date.now() }, { merge: true }).then(() => msg('Ruheanzeige gespeichert')).catch(fail); };
 // Aktive Sperren für die TVs kopieren (die TVs haben keinen Zugriff auf config/routing)
 let spLast = '';
 function syncSperren() {

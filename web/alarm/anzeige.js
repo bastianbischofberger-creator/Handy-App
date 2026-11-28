@@ -10,8 +10,8 @@ const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Quelle News: SRF – Anzeige mit schriftlicher Zusage */
 const VORSCHAU = new URLSearchParams(location.search).has('vorschau');
-const S = { scr: null, cur: null, ruhe: {}, staff: false, lastAlarm: 0 };
-const show = id => ['vPair', 'vRuhe', 'vAlarm'].forEach(v => $('#' + v).hidden = v !== id);
+const S = { scr: null, cur: null, ruhe: {}, mf: null, staff: false, lastAlarm: 0 };
+const show = id => ['vPair', 'vRuhe', 'vAlarm', 'vMf'].forEach(v => $('#' + v).hidden = v !== id);
 
 /* ---------- Ton (TV-Browser erlauben Ton erst nach einer Bedienung) ---------- */
 let ac = null;
@@ -25,6 +25,7 @@ const WT = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag'
 function tick() {
   const n = new Date(); $('#clock').textContent = hm(n); $('#date').textContent = `${WT[n.getDay()]}, ${n.getDate()}.${n.getMonth() + 1}.${n.getFullYear()}`;
   if (S.cur && S.cur.aktiv) { const s = Math.max(0, Math.floor((Date.now() - S.cur.t) / 1000)); $('#aSince').textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60); }
+  if (S.mf && S.mf.start && !$('#vMf').hidden) { const s = Math.max(0, Math.floor((Date.now() - S.mf.start) / 60000)); $('#mDur').textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60); }
   route();
 }
 setInterval(tick, 1000);
@@ -127,11 +128,61 @@ function renderAlarm() {
   if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(.12)); else if (pts.length) map.setView(pts[0], 16); else map.setView([47.4655, 9.5905], 13);
 }
 
+
+/* ---------- Mehrfachereignisse (aus der App «Mehrfachereignisse», Dokument ad_state/mf) ---------- */
+const MFC = { offen: ['Offen', '#c8102e'], reko: ['Reko', '#7a3db8'], pendent: ['Pendent', '#f2b705'], disp: ['Disponiert', '#16181a'], vorort: ['Vor Ort tätig', '#1557c0'], nach: ['Nacharbeiten', '#0f766e'], abg: ['Abgeschlossen', '#8f969c'] };
+const mfFg = st => st === 'pendent' ? '#1a1a1a' : '#fff';
+const mfOn = () => { const m = S.mf; return !!(m && m.aktiv && Date.now() - (m.t || 0) < 48 * 3600000 && S.ruhe.mfOn !== false); };
+let mMap = null, mLay = null, mFit = '', mQrKey = '', mMarqKey = '';
+function renderMf() {
+  const m = S.mf; if (!m) return; const A = m.A || [];
+  $('#mName').textContent = m.name || 'Mehrfachereignis';
+  $('#mSeit').textContent = m.start ? 'seit ' + hm(m.start) + ' Uhr' : '';
+  const cnt = k => A.filter(a => a.st === k).length;
+  $('#mKpi').innerHTML = [['offen', 'Offen', cnt('offen')], ['reko', 'Reko', cnt('reko')], ['pendent', 'Pendent', cnt('pendent')], ['vorort', 'In Bewältigung', cnt('disp') + cnt('vorort')], ['nach', 'Nacharbeiten', cnt('nach')], ['abg', 'Abgeschlossen', cnt('abg')]]
+    .map(([k, l, n]) => `<div style="--c:${MFC[k][1]}"><small>${l}</small><b>${n}</b></div>`).join('');
+  // Liste: nicht abgeschlossene Aufträge, dringende und offene zuerst
+  const ord = { offen: 0, pendent: 1, reko: 2, disp: 3, vorort: 4, nach: 5 };
+  const L1 = A.filter(a => a.st !== 'abg').sort((x, y) => (y.d - x.d) || (ord[x.st] - ord[y.st]) || (x.nr - y.nr)), max = 12;
+  $('#mList').innerHTML = L1.length ? L1.slice(0, max).map(a => `<li><span class="n" style="background:${MFC[a.st][1]};color:${mfFg(a.st)}">${esc(a.nr)}</span><span class="x"><b>${esc(a.art)}</b> · ${esc(a.adr)}</span><span class="s" style="background:${MFC[a.st][1]};color:${mfFg(a.st)}">${a.d ? 'DRINGEND · ' : ''}${MFC[a.st][0]}</span></li>`).join('')
+    + (L1.length > max ? `<li class="more">+ ${L1.length - max} weitere Aufträge</li>` : '') : '<li class="more">Keine offenen Aufträge</li>';
+  requestAnimationFrame(mfListFit);
+  // QR-Code zur Anmeldung (nur neu zeichnen, wenn sich Link oder Code ändern)
+  const qk = (m.url || '') + '|' + (m.code || ''); if (qk !== mQrKey) { mQrKey = qk; let svg = '';
+    try { if (window.qrcode && m.url) { const q = window.qrcode(0, 'M'); q.addData(m.url); q.make(); svg = q.createSvgTag(8, 2); } } catch (e) {}
+    $('#mQr').innerHTML = `${svg}<div><div class="h">Anmelden im Depot</div><p>1. QR-Code mit dem Handy scannen<br>2. Diesen Code eingeben:</p><b class="c">${esc(m.code || '----')}</b></div>`; }
+  // Laufschrift mit Infos aus dem Dashboard
+  const inf = (m.infos || []).filter(Boolean), ik = inf.join('|'); if (ik !== mMarqKey) { mMarqKey = ik; $('#mMarq').hidden = !inf.length; $('#mMarqT').textContent = inf.join('   +++   ');
+    $('#mMarqT').style.animationDuration = Math.max(20, Math.round(inf.join('   +++   ').length * .35)) + 's'; }
+  // Karte
+  if (!mMap) { L.Control.Attribution.prototype.options.prefix = false; mMap = L.map('mMap', { zoomControl: false, attributionControl: true }); L.tileLayer(TILE, { maxZoom: 19, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(mMap); mLay = L.layerGroup().addTo(mMap);
+    const leg = L.control({ position: 'bottomleft' }); leg.onAdd = () => { const d = L.DomUtil.create('div', 'mleg'); d.innerHTML = Object.values(MFC).map(([l, c]) => `<div><i style="background:${c}"></i>${l}</div>`).join(''); return d; }; leg.addTo(mMap); }
+  setTimeout(() => mMap.invalidateSize(), 50);
+  mLay.clearLayers(); const pts = [];
+  for (const a of A) { if (a.lat == null || a.lng == null) continue; pts.push([a.lat, a.lng]);
+    L.marker([a.lat, a.lng], { zIndexOffset: a.st === 'abg' ? -100 : a.d ? 500 : 0, icon: L.divIcon({ className: '', iconSize: [1, 1], html: `<div class="mpin${a.d ? ' blink' : ''}" style="transform:translate(-50%,-50%);background:${MFC[a.st][1]};color:${mfFg(a.st)};${a.st === 'abg' ? 'opacity:.75;' : ''}">${esc(a.nr)}</div>` }) }).addTo(mLay); }
+  // Ausschnitt nur anpassen, wenn Aufträge mit Ort dazukommen/wegfallen
+  const fk = m.eid + '|' + pts.map(p => p.join(',')).join(';');
+  if (fk !== mFit) { mFit = fk; setTimeout(() => { mMap.invalidateSize(); if (pts.length > 1) mMap.fitBounds(L.latLngBounds(pts).pad(.15), { maxZoom: 16 }); else if (pts.length) mMap.setView(pts[0], 16); else mMap.setView([47.4655, 9.5905], 13); }, 80); }
+}
+
+/* Liste kürzen, bis alles Platz hat (statt halb abgeschnittener Zeilen) */
+function mfListFit() {
+  const ul = $('#mList'); if (!ul || $('#vMf').hidden) return;
+  const total = ul.querySelectorAll('li:not(.more)').length + (+((ul.querySelector('li.more') || {}).textContent || '').replace(/\D/g, '') || 0);
+  while (ul.scrollHeight > ul.clientHeight + 1 && ul.querySelectorAll('li:not(.more)').length > 1) {
+    const li = [...ul.querySelectorAll('li:not(.more)')].pop(); li.remove();
+    let more = ul.querySelector('li.more'); if (!more) { more = document.createElement('li'); more.className = 'more'; ul.appendChild(more); }
+    more.textContent = `+ ${total - ul.querySelectorAll('li:not(.more)').length} weitere Aufträge`;
+  }
+}
+
 /* ---------- Was wird angezeigt? ---------- */
 function route() {
   if (!S.staff && !(S.scr && S.scr.paired)) { show('vPair'); return; }
   const c = S.cur, on = c && c.aktiv && Date.now() < c.bis && (!S.scr || S.scr.layout !== 'ruhe');
   if (on) { if ($('#vAlarm').hidden) { show('vAlarm'); renderAlarm(); } if (c.t !== S.lastAlarm) { S.lastAlarm = c.t; renderAlarm(); gong(); } }
+  else if (mfOn() && (!S.scr || S.scr.layout !== 'ruhe')) { if ($('#vMf').hidden) { show('vMf'); mFit = ''; renderMf(); setTimeout(mfListFit, 100); } }
   else if ($('#vRuhe').hidden) { show('vRuhe'); renderRuhe(); }
 }
 
@@ -180,7 +231,8 @@ async function boot() {
   function listen() {
     if (listen.on) return; listen.on = true;
     F.onSnapshot(F.doc(fs, 'ad_state', 'current'), { includeMetadataChanges: true }, d => { stat(d.metadata.fromCache ? 'cache' : 'ok'); if (d.metadata.hasPendingWrites) return; S.cur = d.exists() ? d.data() : null; $('#off').hidden = true; if (S.cur && !$('#vAlarm').hidden) renderAlarm(); route(); }, e => { $('#off').hidden = false; stat(e && e.code === 'permission-denied' ? 'denied' : 'err'); });
-    F.onSnapshot(F.doc(fs, 'ad_state', 'ruhe'), d => { S.ruhe = d.exists() ? d.data() : {}; renderRuhe(); galStart(); wetterStart(); newsStart(); }, () => {});
+    F.onSnapshot(F.doc(fs, 'ad_state', 'ruhe'), d => { S.ruhe = d.exists() ? d.data() : {}; renderRuhe(); galStart(); wetterStart(); newsStart(); route(); }, () => {});
+    F.onSnapshot(F.doc(fs, 'ad_state', 'mf'), d => { S.mf = d.exists() ? d.data() : null; if (mfOn() && !$('#vMf').hidden) renderMf(); route(); }, () => {});
     F.onSnapshot(F.collection(fs, 'ad_bilder'), q => { S.bilder = q.docs.map(d => d.data()).sort((a, b) => (a.n || 0) - (b.n || 0)).map(b => b.d); galStart(); }, () => {});
   }
   if (S.staff) { listen(); $('#tap').hidden = false; }
@@ -189,4 +241,4 @@ async function boot() {
 addEventListener('online', () => $('#off').hidden = true); addEventListener('offline', () => $('#off').hidden = false);
 setTimeout(() => location.reload(), 6 * 3600000 + Math.random() * 600000); // alle ~6 Std. frisch laden (Speicher, Updates)
 tick(); boot();
-window.AD_TEST = { S, route, renderAlarm, renderRuhe, galStart, wetter, newsStart };  // nur für automatische Tests
+window.AD_TEST = { S, route, renderAlarm, renderRuhe, renderMf, galStart, wetter, newsStart };  // nur für automatische Tests
