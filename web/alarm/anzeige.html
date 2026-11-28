@@ -79,6 +79,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
 #st{position:fixed;top:.8vh;right:1.2vw;z-index:1600;display:flex;align-items:center;gap:.6vw;font:500 1.7vh Barlow,sans-serif;color:#9aa7b4;opacity:.75}
 #st i{width:1.2vh;height:1.2vh;border-radius:50%;background:#f2b705}#st.ok i{background:#2ecc71}#st.err i{background:#ff4d4d}#st.err{opacity:1;color:#ff8080}
 #off{position:fixed;right:2vw;bottom:2vh;z-index:1500;background:#f2b705;color:#111;font-weight:700;border-radius:1vh;padding:1vh 2vw;font-size:2.4vh}
+/* Wetterradar im Wechsel */
+.mbody{position:relative}
+#mWx{position:absolute;inset:0;z-index:10;isolation:isolate;background:#0b0f14;opacity:0;pointer-events:none;transition:opacity .8s}
+#mWx.on{opacity:1}
+#wxMap{position:absolute;inset:0}
+.wxlab{position:absolute;left:2vw;top:2vh;z-index:1000;background:rgba(11,15,20,.88);border-radius:1.4vh;padding:1.4vh 1.6vw}
+.wxlab b{display:block;font:800 4.4vh/1 "Barlow Condensed",sans-serif;letter-spacing:.06em}.wxlab span{font:600 2.6vh Barlow,sans-serif;color:#9aa7b4}
+.wxlab .tl{display:flex;gap:.4vw;margin-top:1vh}.wxlab .tl i{width:2.2vw;height:.9vh;border-radius:.5vh;background:#3a4654}.wxlab .tl i.on{background:#f2b705}
+.wxpin{width:2.4vh;height:2.4vh;border-radius:50%;background:#c8102e;border:.4vh solid #fff;transform:translate(-50%,-50%);box-shadow:0 0 0 .6vh rgba(200,16,46,.35)}
+.wxpin+span{position:absolute;left:2vh;top:-1.6vh;font:700 2.8vh "Barlow Condensed",sans-serif;color:#111;text-shadow:0 0 .4vh #fff,0 0 .4vh #fff;white-space:nowrap}
 /* Mehrfachereignisse */
 #vMf{background:#0b0f14}
 .mh{display:flex;align-items:center;gap:2.5vw;padding:1.8vh 2.5vw;background:#1557c0}
@@ -101,7 +111,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
 .mqr svg{flex:none;width:18vh;height:18vh;display:block}
 .mqr p{margin:0;font:600 2.3vh/1.25 Barlow,sans-serif}.mqr b.c{display:block;font:800 8vh/1 "Barlow Condensed",sans-serif;letter-spacing:1vh;color:#c8102e}
 .mqr .h{font:800 3vh/1.1 "Barlow Condensed",sans-serif}
-#mMap{height:100%;min-height:0}
+#mMap{height:100%;min-height:0;isolation:isolate}
 .mpin{width:4.4vh;height:4.4vh;border-radius:50%;border:.4vh solid #fff;box-shadow:0 .3vh .8vh rgba(0,0,0,.5);display:grid;place-items:center;font:700 2.4vh "Barlow Condensed",sans-serif;color:#fff}
 .mpin.blink{animation:mpb 1s ease-in-out infinite}@keyframes mpb{50%{transform:scale(1.3);box-shadow:0 0 0 1.2vh rgba(200,16,46,.5)}}
 .mleg{background:rgba(11,15,20,.85);color:#e8edf2;border-radius:1vh;padding:1vh 1vw;font:600 2vh/1.6 Barlow,sans-serif}.mleg i{display:inline-block;width:1.8vh;height:1.8vh;border-radius:50%;border:.25vh solid #fff;margin-right:.6vw;vertical-align:-.3vh}
@@ -146,6 +156,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
       <div class="mqr" id="mQr"></div>
     </div>
     <div id="mMap"></div>
+    <div id="mWx"><div id="wxMap"></div><div class="wxlab"><b>WETTERRADAR</b><span id="wxZeit">Region Thal SG</span><div class="tl" id="wxTl"></div></div></div>
   </div>
   <div class="marq" id="mMarq" hidden><span id="mMarqT"></span></div>
 </div>
@@ -157,6 +168,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="../shared/fwroute.js?v=1"></script>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
-<script type="module" src="anzeige.js?v=1.4.2"></script>
+<script type="module" src="anzeige.js?v=1.5.0"></script>
 </body>
 </html>

@@ -166,6 +166,44 @@ function renderMf() {
   if (fk !== mFit) { mFit = fk; setTimeout(() => { mMap.invalidateSize(); if (pts.length > 1) mMap.fitBounds(L.latLngBounds(pts).pad(.15), { maxZoom: 16 }); else if (pts.length) mMap.setView(pts[0], 16); else mMap.setView([47.4655, 9.5905], 13); }, 80); }
 }
 
+
+/* ---------- Wetterradar (Test): wechselt während eines Mehrfachereignisses mit der Auftragsübersicht ----------
+   Quelle RainViewer (frei, Radar der letzten 2 Std., max. Zoom 7 → vergrössert dargestellt). Region Thal SG. */
+const RV_URL = 'https://api.rainviewer.com/public/weather-maps.json', THAL = [47.4667, 9.5667];
+const WX_AUF = 30000, WX_RAD = 20000;      // 30 s Aufträge, 20 s Radar
+let wxMap = null, wxLayers = [], wxFrames = [], wxAnim = null, wxLoadT = 0, wxCycle = 0, wxShown = false;
+const radarOn = () => S.ruhe.radarOn !== false;
+async function wxLaden() {
+  if (Date.now() - wxLoadT < 9 * 60000) return; wxLoadT = Date.now();
+  try { const j = await fetch(RV_URL).then(r => { if (!r.ok) throw 0; return r.json(); });
+    const host = j.host || 'https://tilecache.rainviewer.com', past = ((j.radar || {}).past || []).slice(-6);
+    if (!past.length) return;
+    if (!wxMap) { wxMap = L.map('wxMap', { zoomControl: false, attributionControl: true, zoomSnap: .25 }).setView(THAL, 9.25);
+      L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 19, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(wxMap);
+      L.marker(THAL, { icon: L.divIcon({ className: '', iconSize: [1, 1], html: '<div class="wxpin"></div><span>Thal</span>' }) }).addTo(wxMap); }
+    wxLayers.forEach(l => wxMap.removeLayer(l));
+    wxFrames = past; wxLayers = past.map(f => L.tileLayer(`${host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, { opacity: 0, maxNativeZoom: 7, maxZoom: 19, zIndex: 5, attribution: 'Radar © <a href="https://www.rainviewer.com">RainViewer</a>' }).addTo(wxMap));
+    $('#wxTl').innerHTML = past.map(() => '<i></i>').join('');
+  } catch (e) { wxLoadT = Date.now() - 7 * 60000; /* in ~2 Min. nochmals */ }
+}
+function wxFrame(i) {
+  wxLayers.forEach((l, k) => l.setOpacity(k === i ? .75 : 0));
+  const f = wxFrames[i]; if (f) $('#wxZeit').textContent = `Region Thal SG · ${hm(f.time * 1000)} Uhr${i === wxFrames.length - 1 ? ' (neustes Bild)' : ''}`;
+  [...$('#wxTl').children].forEach((x, k) => x.classList.toggle('on', k <= i));
+}
+function wxZeig(on) {
+  if (on === wxShown) return; wxShown = on; $('#mWx').classList.toggle('on', on); clearInterval(wxAnim);
+  if (!on) return; wxMap.invalidateSize(); wxMap.setView(THAL, 9.25);
+  let i = 0; wxFrame(0); wxAnim = setInterval(() => { i = (i + 1) % (wxLayers.length + 3); wxFrame(Math.min(i, wxLayers.length - 1)); }, 700); // letztes Bild etwas länger
+}
+setInterval(() => {
+  const aktiv = !$('#vMf').hidden && radarOn();
+  if (!aktiv) { wxZeig(false); wxCycle = 0; return; }
+  wxLaden(); if (!wxLayers.length) return;
+  if (!wxCycle) wxCycle = Date.now();
+  wxZeig((Date.now() - wxCycle) % (WX_AUF + WX_RAD) >= WX_AUF);
+}, 1000);
+
 /* ---------- Was wird angezeigt? ---------- */
 function route() {
   if (!S.staff && !(S.scr && S.scr.paired)) { show('vPair'); return; }
@@ -230,4 +268,4 @@ async function boot() {
 addEventListener('online', () => $('#off').hidden = true); addEventListener('offline', () => $('#off').hidden = false);
 setTimeout(() => location.reload(), 6 * 3600000 + Math.random() * 600000); // alle ~6 Std. frisch laden (Speicher, Updates)
 tick(); boot();
-window.AD_TEST = { S, route, renderAlarm, renderRuhe, renderMf, galStart, wetter, newsStart };  // nur für automatische Tests
+window.AD_TEST = { S, route, wxZeig, wxLaden, wxStart: v => { wxCycle = v; }, renderAlarm, renderRuhe, renderMf, galStart, wetter, newsStart };  // nur für automatische Tests
