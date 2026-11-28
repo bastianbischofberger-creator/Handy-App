@@ -20,12 +20,15 @@ function gong() { try { ac = ac || new (window.AudioContext || window.webkitAudi
 $('#tap').onclick = () => { $('#tap').hidden = true; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); } catch (e) {} };
 addEventListener('keydown', () => $('#tap').onclick()); addEventListener('click', () => $('#tap').onclick());
 
+/* Dauer verständlich: «45 min», «1 h 05 min», «3 Tage 22 h» */
+function dauer(ms) { const m = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mi = m % 60;
+  return d ? `${d} ${d === 1 ? 'Tag' : 'Tage'} ${h} h` : h ? `${h} h ${pad(mi)} min` : `${mi} min`; }
 /* ---------- Uhr & Ruheanzeige ---------- */
 const WT = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 function tick() {
   const n = new Date(); $('#clock').textContent = hm(n); $('#date').textContent = `${WT[n.getDay()]}, ${n.getDate()}.${n.getMonth() + 1}.${n.getFullYear()}`;
   if (S.cur && S.cur.aktiv) { const s = Math.max(0, Math.floor((Date.now() - S.cur.t) / 1000)); $('#aSince').textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60); }
-  if (S.mf && S.mf.start && !$('#vMf').hidden) { const s = Math.max(0, Math.floor((Date.now() - S.mf.start) / 60000)); $('#mDur').textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60); }
+  if (S.mf && S.mf.start && !$('#vMf').hidden) $('#mDur').textContent = dauer(Date.now() - S.mf.start);
   route();
 }
 setInterval(tick, 1000);
@@ -137,7 +140,9 @@ let mMap = null, mLay = null, mFit = '', mQrKey = '', mMarqKey = '';
 function renderMf() {
   const m = S.mf; if (!m) return; const A = m.A || [];
   $('#mName').textContent = m.name || 'Mehrfachereignis';
-  $('#mSeit').textContent = m.start ? 'seit ' + hm(m.start) + ' Uhr' : '';
+  const st = m.start ? new Date(m.start) : null, heute = st && st.toDateString() === new Date().toDateString();
+  $('#mSeit').textContent = st ? 'läuft seit ' + (heute ? '' : `${WT2[st.getDay()]} ${st.getDate()}.${st.getMonth() + 1}. `) + hm(m.start) + ' Uhr' : '';
+  $('#mDur').textContent = m.start ? dauer(Date.now() - m.start) : '';
   const cnt = k => A.filter(a => a.st === k).length;
   $('#mKpi').innerHTML = [['offen', 'Offen', cnt('offen')], ['reko', 'Reko', cnt('reko')], ['pendent', 'Pendent', cnt('pendent')], ['vorort', 'In Bewältigung', cnt('disp') + cnt('vorort')], ['nach', 'Nacharbeiten', cnt('nach')], ['abg', 'Abgeschlossen', cnt('abg')]]
     .map(([k, l, n]) => `<div style="--c:${MFC[k][1]}"><small>${l}</small><b>${n}</b></div>`).join('');
