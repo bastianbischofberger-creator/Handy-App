@@ -132,7 +132,8 @@ function renderAlarm() {
 }
 
 
-/* ---------- Mehrfachereignisse (aus der App «Mehrfachereignisse», Dokument ad_state/mf) ---------- */
+/* ---------- Mehrfachereignisse (aus der App «Mehrfachereignisse», Dokument ad_state/mf) ----------
+   Keine Auftragsdetails auf dem TV (Bastian 28.11.): nur Anzahl pro Status und Punkte mit Nummer auf der Karte. */
 const MFC = { offen: ['Offen', '#c8102e'], reko: ['Reko', '#7a3db8'], pendent: ['Pendent', '#f2b705'], disp: ['Disponiert', '#16181a'], vorort: ['Vor Ort tätig', '#1557c0'], nach: ['Nacharbeiten', '#0f766e'], abg: ['Abgeschlossen', '#8f969c'] };
 const mfFg = st => st === 'pendent' ? '#1a1a1a' : '#fff';
 const mfOn = () => { const m = S.mf; return !!(m && m.aktiv && Date.now() - (m.t || 0) < 48 * 3600000 && S.ruhe.mfOn !== false); };
@@ -146,12 +147,6 @@ function renderMf() {
   const cnt = k => A.filter(a => a.st === k).length;
   $('#mKpi').innerHTML = [['offen', 'Offen', cnt('offen')], ['reko', 'Reko', cnt('reko')], ['pendent', 'Pendent', cnt('pendent')], ['vorort', 'In Bewältigung', cnt('disp') + cnt('vorort')], ['nach', 'Nacharbeiten', cnt('nach')], ['abg', 'Abgeschlossen', cnt('abg')]]
     .map(([k, l, n]) => `<div style="--c:${MFC[k][1]}"><small>${l}</small><b>${n}</b></div>`).join('');
-  // Liste: nicht abgeschlossene Aufträge, dringende und offene zuerst
-  const ord = { offen: 0, pendent: 1, reko: 2, disp: 3, vorort: 4, nach: 5 };
-  const L1 = A.filter(a => a.st !== 'abg').sort((x, y) => (y.d - x.d) || (ord[x.st] - ord[y.st]) || (x.nr - y.nr)), max = 12;
-  $('#mList').innerHTML = L1.length ? L1.slice(0, max).map(a => `<li><span class="n" style="background:${MFC[a.st][1]};color:${mfFg(a.st)}">${esc(a.nr)}</span><span class="x"><b>${esc(a.art)}</b> · ${esc(a.adr)}</span><span class="s" style="background:${MFC[a.st][1]};color:${mfFg(a.st)}">${a.d ? 'DRINGEND · ' : ''}${MFC[a.st][0]}</span></li>`).join('')
-    + (L1.length > max ? `<li class="more">+ ${L1.length - max} weitere Aufträge</li>` : '') : '<li class="more">Keine offenen Aufträge</li>';
-  requestAnimationFrame(mfListFit);
   // QR-Code zur Anmeldung (nur neu zeichnen, wenn sich Link oder Code ändern)
   const qk = (m.url || '') + '|' + (m.code || ''); if (qk !== mQrKey) { mQrKey = qk; let svg = '';
     try { if (window.qrcode && m.url) { const q = window.qrcode(0, 'M'); q.addData(m.url); q.make(); svg = q.createSvgTag(8, 2); } } catch (e) {}
@@ -171,23 +166,12 @@ function renderMf() {
   if (fk !== mFit) { mFit = fk; setTimeout(() => { mMap.invalidateSize(); if (pts.length > 1) mMap.fitBounds(L.latLngBounds(pts).pad(.15), { maxZoom: 16 }); else if (pts.length) mMap.setView(pts[0], 16); else mMap.setView([47.4655, 9.5905], 13); }, 80); }
 }
 
-/* Liste kürzen, bis alles Platz hat (statt halb abgeschnittener Zeilen) */
-function mfListFit() {
-  const ul = $('#mList'); if (!ul || $('#vMf').hidden) return;
-  const total = ul.querySelectorAll('li:not(.more)').length + (+((ul.querySelector('li.more') || {}).textContent || '').replace(/\D/g, '') || 0);
-  while (ul.scrollHeight > ul.clientHeight + 1 && ul.querySelectorAll('li:not(.more)').length > 1) {
-    const li = [...ul.querySelectorAll('li:not(.more)')].pop(); li.remove();
-    let more = ul.querySelector('li.more'); if (!more) { more = document.createElement('li'); more.className = 'more'; ul.appendChild(more); }
-    more.textContent = `+ ${total - ul.querySelectorAll('li:not(.more)').length} weitere Aufträge`;
-  }
-}
-
 /* ---------- Was wird angezeigt? ---------- */
 function route() {
   if (!S.staff && !(S.scr && S.scr.paired)) { show('vPair'); return; }
   const c = S.cur, on = c && c.aktiv && Date.now() < c.bis && (!S.scr || S.scr.layout !== 'ruhe');
   if (on) { if ($('#vAlarm').hidden) { show('vAlarm'); renderAlarm(); } if (c.t !== S.lastAlarm) { S.lastAlarm = c.t; renderAlarm(); gong(); } }
-  else if (mfOn() && (!S.scr || S.scr.layout !== 'ruhe')) { if ($('#vMf').hidden) { show('vMf'); mFit = ''; renderMf(); setTimeout(mfListFit, 100); } }
+  else if (mfOn() && (!S.scr || S.scr.layout !== 'ruhe')) { if ($('#vMf').hidden) { show('vMf'); mFit = ''; renderMf(); } }
   else if ($('#vRuhe').hidden) { show('vRuhe'); renderRuhe(); }
 }
 

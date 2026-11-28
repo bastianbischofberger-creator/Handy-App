@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.12.0';
+const VERSION = '0.12.1';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -206,7 +206,8 @@ function publishAD() {
   }
   const o = { aktiv: true, eid: S.eid, name: S.meta.name || '', start: S.meta.start || null, org: S.settings.org || '', code: S.meta.code || '', url: ciUrl(),
     infos: (S.meta.infos || []).map(i => i.text),
-    A: S.A.map(a => ({ nr: a.nr, art: a.art || '', adr: a.adresse || '', lat: a.lat ?? null, lng: a.lng ?? null, st: subOf(a), d: blinkt(a), tEin: a.tEin || null })).sort((x, y) => x.nr - y.nr) };
+    // bewusst ohne Auftragsdetails (Art, Adresse, Text): nur Nummer, Ort und Status
+    A: S.A.map(a => ({ nr: a.nr, lat: a.lat ?? null, lng: a.lng ?? null, st: subOf(a), d: blinkt(a) })).sort((x, y) => x.nr - y.nr) };
   const k = JSON.stringify(o); if (k === adKey) return; adKey = k; BE.putAD({ ...o, t: Date.now() });
 }
 /* Anmeldungen per QR-Code verarbeiten */
