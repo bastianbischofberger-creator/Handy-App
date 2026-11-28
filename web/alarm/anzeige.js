@@ -171,12 +171,11 @@ function renderMf() {
 function marqFit() { const b = $('#mMarq'), t = $('#mMarqT'); if (b.hidden) return; b.classList.add('fix'); const passt = t.scrollWidth <= b.clientWidth - 40; b.classList.toggle('fix', passt); }
 addEventListener('resize', () => requestAnimationFrame(marqFit));
 
-/* ---------- Wetterradar (Test): wechselt links mit den Zählern pro Status (Karte rechts und QR-Code bleiben) ----------
+/* ---------- Wetterradar (Test): fest links anstelle der Zähler (Karte rechts und QR-Code bleiben) ----------
    Quelle RainViewer (frei, Radar der letzten 2 Std., max. Zoom 7 → vergrössert dargestellt). Region Thal SG. */
 const RV_URL = 'https://api.rainviewer.com/public/weather-maps.json', THAL = [47.4667, 9.5667];
 const WX_BOX = [[47.25, 9.25], [47.68, 9.88]];   // ca. ±25 km um Thal (Bodensee bis Appenzell/Vorarlberg)
-const WX_AUF = 30000, WX_RAD = 20000;      // 30 s Zähler, 20 s Radar
-let wxMap = null, wxLayers = [], wxFrames = [], wxAnim = null, wxLoadT = 0, wxCycle = 0, wxShown = false, wxErr = '';
+let wxMap = null, wxLayers = [], wxFrames = [], wxAnim = null, wxLoadT = 0, wxShown = false, wxShownK = null, wxErr = '';
 const radarOn = () => S.ruhe.radarOn !== false;
 async function wxLaden() {
   if (Date.now() - wxLoadT < 9 * 60000) return; wxLoadT = Date.now();
@@ -215,10 +214,10 @@ function wxZeig(on) {
 }
 setInterval(() => {
   const aktiv = !$('#vMf').hidden && radarOn();
-  if (!aktiv) { wxZeig(false); wxCycle = 0; return; }
+  if (!aktiv) { wxZeig(false); return; }
   wxLaden();
-  if (!wxCycle) wxCycle = Date.now() - WX_AUF + 10000;   // erstes Radar schon nach 10 s
-  wxZeig((Date.now() - wxCycle) % (WX_AUF + WX_RAD) >= WX_AUF);
+  const k = wxLayers.length > 0;            // Radar fest links (Bastian 28.11.); neu zeichnen, sobald die Bilder da sind
+  if (!wxShown || wxShownK !== k) { wxShown = false; wxShownK = k; wxZeig(true); }
 }, 1000);
 
 /* ---------- Was wird angezeigt? ---------- */
@@ -285,4 +284,4 @@ async function boot() {
 addEventListener('online', () => $('#off').hidden = true); addEventListener('offline', () => $('#off').hidden = false);
 setTimeout(() => location.reload(), 6 * 3600000 + Math.random() * 600000); // alle ~6 Std. frisch laden (Speicher, Updates)
 tick(); boot();
-window.AD_TEST = { S, route, wxZeig, wxLaden, wxStart: v => { wxCycle = v; }, renderAlarm, renderRuhe, renderMf, galStart, wetter, newsStart };  // nur für automatische Tests
+window.AD_TEST = { S, route, wxZeig, wxLaden, renderAlarm, renderRuhe, renderMf, galStart, wetter, newsStart };  // nur für automatische Tests
