@@ -298,6 +298,8 @@ function mehrfach(T, step, k) {
     mittel: MITT.map(([n, g], i) => ({ id: 'mm' + i, name: n, gattung: g, info: '', muster: true })) }); }]);
   // Grunddaten (Kachel «Einstellungen»): 60 Muster-AdF, Fahrzeuge und Geräte
   steps.push(['stamm', start - M, c => { if (window.FWStamm && !c.get('config/stammdaten')) c.set('config/stammdaten', FWStamm.musterDoc()); }]);
+  // Muster-AdF auf die neuen Namen bringen (Demo von früher)
+  steps.push(['stamm2', start - M, c => { const d = c.get('config/stammdaten'); if (window.FWStamm && d && d.personen) c.set('config/stammdaten', { ...d, personen: [...d.personen.filter(p => !p.muster), ...FWStamm.musterPersonen()] }); }]);
   emit(start, ['Ereignis eröffnet: ' + meta.name, 'KP im Depot Rheineck eingerichtet'], [], Object.keys(res), true);
   while (Q.length) {
     const ev = Q.shift(); const t = ev.t;

@@ -225,8 +225,8 @@ function boot() {
   ready = (async () => {
     if (!window.FWCL) await loadScript(base + 'fwcl.js?v=1');
     if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=1');
-    if (!window.FWStamm) await loadScript(base + 'fwstamm.js?v=2').catch(() => {});
-    await loadScript(base + 'fwdemo-szenario.js?v=3');
+    if (!window.FWStamm) await loadScript(base + 'fwstamm.js?v=3').catch(() => {});
+    await loadScript(base + 'fwdemo-szenario.js?v=4');
     if (window.FWDemoSzenario) { steps = window.FWDemoSzenario.build(cfg.t0, { base }).sort((a, b) => a.at - b.at); runDue(); setInterval(runDue, 5000); }
   })();
   return ready;

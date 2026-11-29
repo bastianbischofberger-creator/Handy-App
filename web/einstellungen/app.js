@@ -1,6 +1,6 @@
 /* Einstellungen – Feuerwehr RTL. Grunddaten (Personen, Fahrzeuge, Geräte, Feuerwehr-Name) für alle Apps.
    Firestore: config/stammdaten (nur Konten). Siehe shared/fwstamm.js. */
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -188,10 +188,12 @@ $('#fEd').addEventListener('submit', e => {
 /* ---------- Musterdaten ---------- */
 $('#bMuster').onclick = () => {
   if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
-  const key = p => norm(p.vorname) + '|' + norm(p.name), have = new Set(S.d.personen.map(key)), ids = new Set(S.d.personen.map(p => p.id)), nrs = new Set(S.d.personen.map(p => p.nr).filter(Boolean));
+  // Alte Muster-AdF ersetzen (bearbeitete sind keine Muster mehr und bleiben)
+  const own = S.d.personen.filter(p => !p.muster);
+  const key = p => norm(p.vorname) + '|' + norm(p.name), have = new Set(own.map(key)), ids = new Set(own.map(p => p.id)), nrs = new Set(own.map(p => p.nr).filter(Boolean));
   const add = FWStamm.musterPersonen().filter(p => !have.has(key(p))).map(p => ({ ...p, id: ids.has(p.id) ? uid('p') : p.id, nr: p.nr && nrs.has(p.nr) ? '' : p.nr }));
-  if (!add.length) return msg('Die Muster-AdF sind schon da.');
-  save({ ...S.d, personen: [...S.d.personen, ...add] }, `${add.length} Muster-AdF eingefügt`); S.tab = 'personen'; render();
+  if (!add.length) return msg('Nichts einzufügen.');
+  save({ ...S.d, personen: [...own, ...add] }, `${add.length} Muster-AdF eingefügt`); S.tab = 'personen'; render();
 };
 $('#bMusterDel').onclick = () => confirmBox('Musterdaten löschen?', 'Alle mit «Muster» markierten Einträge werden in allen Apps entfernt. Eigene Einträge bleiben.', () => {
   const k = l => l.filter(x => !x.muster);
