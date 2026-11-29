@@ -2,6 +2,7 @@
 <html lang="de-CH">
 <head>
   <meta charset="utf-8" />
+  <script src="shared/fwdemo.js?v=2"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Lagekarte</title>
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2661,6 +2662,19 @@
       ]);
     }
     document.getElementById('logo').onclick = () => { if (viewOnly || CFG.privat) return; showDash(); };
+
+    // Demo-Modus: das Demo-Szenario ergänzt die Lageskizze laufend → neu einlesen (nur im Ansehen-Modus)
+    function demoReload() {
+      if (viewOnly || CFG.privat || !activeId || mode.kind !== 'ansehen') return;
+      const d = lsGet(SK(activeId), null); if (!d || JSON.stringify(d) === JSON.stringify(drawing)) return;
+      drawing = normalize(d); try { localStorage.setItem(STORAGE_KEY, JSON.stringify(drawing)); } catch (e) {}
+      renderDrawing();
+    }
+    if (window.FWDemo && FWDemo.on) {
+      window.addEventListener('fw-demo-lage', demoReload);
+      window.addEventListener('storage', (e) => { if (activeId && e.key && e.key.endsWith(SK(activeId))) demoReload(); });
+      setInterval(demoReload, 15000);
+    }
 
     // ---------- Start ----------
     setBase((() => { try { const k = localStorage.getItem(BASE_KEY); return BASE_MAPS[k] ? k : 'luftbild'; } catch (e) { return 'luftbild'; } })());
