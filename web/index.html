@@ -2436,7 +2436,7 @@
       }
       files = files.filter(Boolean);
       const stamp = shots[0].stamp;
-      const link = (c, q) => 'https://maps.apple.com/?ll=' + c.latitude.toFixed(6) + ',' + c.longitude.toFixed(6) + '&q=' + encodeURIComponent(q);
+      const link = (c, q) => mapLink(c.latitude, c.longitude, q);
       const text = APP_NAME + ' ' + stamp + '\n' + items.map((it, i) => {
         const a = addr[i], title = it.title;
         if (it.axis) return title + ': von ' + (a[0] || '?') + ' bis ' + (a[1] || '?') + ' ' + link(it.at, it.t.name);
@@ -2474,6 +2474,12 @@
       ];
       first.reverse().forEach((b) => btns.insertBefore(b, btns.firstChild));
     }
+    // Karten-Link im geteilten Text: Polizei Lagekarte mit Google Maps, sonst Apple Karten
+    function mapLink(lat, lng, q) {
+      const ll = lat.toFixed(6) + ',' + lng.toFixed(6);
+      if (CFG.privat) return 'https://www.google.com/maps/search/?api=1&query=' + ll;
+      return 'https://maps.apple.com/?ll=' + ll + '&q=' + encodeURIComponent(q);
+    }
     function fileFromDataUrl(dataUrl, name) {
       try {
         const bin = atob(dataUrl.split(',')[1]);
@@ -2493,7 +2499,7 @@
         return;
       }
       const c = snap.center;
-      const text = APP_NAME + ' ' + snap.stamp + '\nKartenmitte: https://maps.apple.com/?ll=' + c.lat.toFixed(6) + ',' + c.lng.toFixed(6) + '&q=Einsatzort';
+      const text = APP_NAME + ' ' + snap.stamp + '\nKartenmitte: ' + mapLink(c.lat, c.lng, 'Einsatzort');
 
       // Datei schon jetzt vorbereiten, damit «Teilen» direkt beim Tippen öffnet
       const file = fileFromDataUrl(dataUrl, APP_FILE + '-' + snap.stamp.replace(/[ .:]/g, '-') + '.png');
