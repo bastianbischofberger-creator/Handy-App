@@ -975,7 +975,9 @@
     // Polizei Lagekarte: Eckpunkte einer ausgewählten Zone oder Rettungsachse bearbeiten.
     // Grosse Punkte ziehen = verschieben, antippen = auswählen (dann «Punkt löschen»),
     // kleine Punkte in der Mitte einer Seite ziehen oder antippen = neuen Punkt einfügen.
-    const vertexEditable = (t) => CFG.privat && !viewOnly && !!t && !t.freehand && !t.facade;
+    const vertexEditable = (t) => CFG.privat && !viewOnly && !!t && !t.freehand;
+    // Fassade hat immer genau 4 Ecken (Seite 1–4 farbig): nur verschieben, nicht einfügen oder löschen
+    const pointsFixed = (t) => !!t.facade;
     const minPoints = (t) => (t.closed ? 3 : 2);
     function renderHandles() {
       if (mode.kind !== 'edit' || mode.ref !== 'line') return;
@@ -993,9 +995,10 @@
         const m = L.marker([p.latitude, p.longitude], opts(mode.vIdx === i ? ' sel' : ''));
         m.on('drag', () => { line.points[i] = toPt(m.getLatLng()); redraw(); });
         m.on('dragend', () => done(i));
-        m.on('click', () => { mode.vIdx = mode.vIdx === i ? null : i; renderDraft(); renderUI(); });
+        m.on('click', () => { if (pointsFixed(t)) return; mode.vIdx = mode.vIdx === i ? null : i; renderDraft(); renderUI(); });
         m.addTo(draftLayer);
       });
+      if (pointsFixed(t)) return;
       // Mitte jeder Seite (bei Zonen auch die Seite vom letzten zurück zum ersten Punkt)
       const segs = t.closed && n >= 3 ? n : n - 1;
       for (let i = 0; i < segs; i++) {
@@ -1212,6 +1215,7 @@
       if (mode.kind === 'edit' && mode.ref === 'line') {
         const z = findZone(mode.selId);
         if (z && vertexEditable(findLine(z.typeId))) {
+          if (pointsFixed(findLine(z.typeId))) return 'Eckpunkte ziehen zum Verschieben.';
           return z.points[mode.vIdx]
             ? 'Punkt ausgewählt: ziehen zum Verschieben oder unten «Punkt löschen».'
             : 'Punkte ziehen zum Verschieben, antippen zum Löschen. Kleine Punkte dazwischen fügen einen Punkt ein.';
@@ -1492,14 +1496,14 @@
         panel.appendChild(title);
         if (t.text) textControls(item).forEach((el) => panel.appendChild(el));
         adjustControls(item, isLine).forEach((el) => panel.appendChild(el));
-        if (isLine && vertexEditable(t) && item.points[mode.vIdx]) {
+        if (isLine && vertexEditable(t) && !pointsFixed(t) && item.points[mode.vIdx]) {
           panel.appendChild(row([
             button('Punkt abwählen', '', () => { mode.vIdx = null; renderDraft(); renderUI(); }),
             button('Punkt löschen', 'danger', () => deleteVertex(item)),
           ]));
         }
         panel.appendChild(row([
-          button(isLine && vertexEditable(t) ? (t.axis ? 'Achse löschen' : 'Zone löschen') : 'Löschen', 'danger', () => askDelete(item, isLine)),
+          button(isLine && vertexEditable(t) ? (t.axis ? 'Achse löschen' : t.facade ? 'Fassade löschen' : 'Zone löschen') : 'Löschen', 'danger', () => askDelete(item, isLine)),
           button('Fertig', 'primary', () => setMode({ kind: 'ansehen' })),
         ]));
       }
@@ -1562,7 +1566,7 @@
       const item = isLine ? findZone(mode.selId) : selectedId() ? findItem(mode.selId) : null;
       if (!item) return;
       e.preventDefault();
-      if (isLine && vertexEditable(findLine(item.typeId)) && item.points[mode.vIdx]) deleteVertex(item);
+      if (isLine && vertexEditable(findLine(item.typeId)) && !pointsFixed(findLine(item.typeId)) && item.points[mode.vIdx]) deleteVertex(item);
       else askDelete(item, isLine);
     });
     // Höhe der Leiste kann sich nachträglich ändern (iPhone: Sicherheitsabstand unten, Schrift, Dashboard zu):
@@ -1986,13 +1990,14 @@
         'Neutrale Bezeichnungen verwenden, z.&nbsp;B. «Person 1» oder «Fahrzeug A».</div>' +
         '<h4>💡 Verbesserungsvorschläge</h4>' +
         '<p>Ideen, Wünsche und Fehlermeldungen sind sehr willkommen. Bitte direkt an Bastian Bischofberger.</p>' +
-        '<h4>✏️ Zonen und Rettungsachse ändern</h4>' +
+        '<h4>✏️ Zonen, Rettungsachse und Fassaden ändern</h4>' +
         '<ul>' +
         '<li>Zone oder Achse antippen: Sie leuchtet gelb, an den Ecken erscheinen Punkte.</li>' +
         '<li><b>Vergrössern / verkleinern / verschieben:</b> einen Eckpunkt ziehen.</li>' +
         '<li><b>Punkt einfügen:</b> den kleinen Punkt in der Mitte einer Seite ziehen oder antippen.</li>' +
         '<li><b>Punkt löschen:</b> Eckpunkt antippen (wird gelb), dann «Punkt löschen». Am PC geht auch die Taste Entf.</li>' +
         '<li>Eine Zone braucht mindestens 3 Punkte, eine Achse 2. Ganz entfernen mit «Zone löschen» bzw. «Achse löschen».</li>' +
+        '<li><b>Fassaden:</b> antippen und die 4 Ecken ziehen. Einfügen oder Löschen einzelner Ecken geht hier nicht, weil jede Seite ihre Farbe hat.</li>' +
         '<li>Mit «Grösse» werden Linienbreite und Beschriftung dicker oder dünner, nicht die Fläche.</li>' +
         '</ul>' +
         '<h4>📤 Teilen</h4>' +
