@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der ASÜ, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Kurzjournal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -84,7 +84,13 @@ async function openFw(FW) {
 }
 function openKey(key) {
   S.key = key; LP.set('cur', key); jMetaOk = false;
-  ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes'].forEach(k => unsub(k));
+  ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes', 'lk'].forEach(k => unsub(k));
+  S.lk = null; lkFit = true;
+  /* Lageskizze aus der Lagekarte (wird dort alle 30 Sek. hochgeladen, wenn geändert) */
+  subs.lk = F.onSnapshot(F.doc(fs, 'lk_skizzen', key), d => {
+    let dr = null; try { dr = d.exists() ? JSON.parse(d.data().d) : null; } catch (e) {}
+    S.lk = dr ? { ...d.data(), dr } : null; drawMap();
+  }, soft);
   subs.E = F.onSnapshot(F.doc(fs, 'el_einsaetze', key), { includeMetadataChanges: true }, d => {
     if (!d.exists()) { if (!d.metadata.fromCache) { S.E = null; renderNone(); } return; }
     const first = !S.E || S.E._key !== key; S.E = { ...d.data(), _key: key }; S.err = ''; sync();
@@ -118,7 +124,7 @@ function renderNone() {
   $('#noneList').innerHTML = open.length ? '<li class="sec">LAUFENDE EINSÄTZE</li>' + open.map(e => `<li><button type="button" data-k="${e.id}"><span><b>${esc(e.bez)}</b><small>${esc(e.adr || '')} · eröffnet ${dt(e.t)}</small></span></button></li>`).join('') : '';
 }
 $('#vNone').addEventListener('click', e => { if (e.target.id === 'bTake') return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
-$('#bSw').onclick = () => { ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes'].forEach(k => unsub(k)); S.E = null; S.key = null; LP.set('cur', null); renderNone(); };
+$('#bSw').onclick = () => { ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes', 'lk'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.key = null; LP.set('cur', null); renderNone(); };
 
 /* ---------- Darstellung ---------- */
 function render() {
@@ -252,19 +258,28 @@ function renderMittel() {
 }
 
 /* ---------- Lage-Karte ---------- */
-let map = null, lay = null, mapReset = false;
+let map = null, lay = null, mapReset = false, lkFit = false, lkInfo = null;
 function drawMap() {
   if (!S.E || !window.L) return;
   if (!map) { map = L.map('map', { zoomControl: true, attributionControl: false }).setView([47.4655, 9.5905], 14);
-    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 19 }).addTo(map); lay = L.layerGroup().addTo(map); }
+    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 19 }).addTo(map); lay = L.layerGroup().addTo(map);
+    map.on('zoomend', () => { if (S.lk) drawMap(); });   // Symbole der Skizze wachsen mit dem Zoom
+    const Info = L.Control.extend({ onAdd: () => { lkInfo = L.DomUtil.create('div', 'lkInfo'); return lkInfo; } });
+    new Info({ position: 'bottomleft' }).addTo(map); }
   lay.clearLayers();
   for (const o of curPlans()) {
     if (o.geo === 'linie' && o.pts.length > 1) L.polyline(o.pts, { color: '#44546a', weight: 5 }).bindTooltip(o.name).addTo(lay);
     else if (o.geo === 'flaeche' && o.pts.length > 2) L.polygon(o.pts, { color: '#44546a', weight: 2 }).bindTooltip(o.name).addTo(lay);
     else if (o.lat != null) L.circle([o.lat, o.lng], { radius: o.radius || 100, color: '#44546a', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
   }
+  const LT = window.LAGE_TYPEN, sk = S.lk && S.lk.dr;
+  if (sk && LT) LT.drawReadOnly(L, map, lay, sk, { noPin: S.E.lat != null });
+  if (lkInfo) { lkInfo.textContent = S.lk ? 'Lageskizze · Stand ' + hm(S.lk.t) : 'Noch keine Lageskizze'; lkInfo.classList.toggle('none', !S.lk); }
+  if (sk && LT && lkFit) { const b = LT.bounds(sk); if (b) { if (S.E.lat != null) { b[0] = [Math.min(b[0][0], S.E.lat), Math.min(b[0][1], S.E.lng)]; b[1] = [Math.max(b[1][0], S.E.lat), Math.max(b[1][1], S.E.lng)]; }
+    map.fitBounds(b, { padding: [24, 24], maxZoom: 18 }); lkFit = false; mapReset = false; } }
+  const pz = sk ? 18 : 26;   // mit Skizze kleiner, damit sie sichtbar bleibt
   if (S.E.lat != null) {
-    L.marker([S.E.lat, S.E.lng], { icon: L.divIcon({ className: '', html: '<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c8102e;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)"></div>', iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(lay);
+    L.marker([S.E.lat, S.E.lng], { icon: L.divIcon({ className: '', html: `<div style="width:${pz}px;height:${pz}px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c8102e;border:${sk ? 2 : 3}px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)"></div>`, iconSize: [pz, pz], iconAnchor: [pz / 2, pz] }) }).addTo(lay);
     if (S.wx) L.marker([S.E.lat, S.E.lng], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="wind" style="transform:translate(34px,-40px) rotate(${S.wx.dir}deg)" title="Wind">⬇</div>`, iconSize: [0, 0] }) }).addTo(lay);
     if (mapReset) { map.setView([S.E.lat, S.E.lng], 16); mapReset = false; }
   }
