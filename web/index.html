@@ -143,7 +143,7 @@
       align-items: center; justify-content: center; padding: 24px; }
     #dialog.open { display: flex; }
     #dialogButtons { flex-wrap: wrap; }
-    /* Polizei Lagekarte: dezenter Copyright-Vermerk (data-copy wird nur dort gesetzt) */
+    /* dezenter Copyright-Vermerk unter jedem Fenster */
     #dialogBox[data-copy]::after { content: attr(data-copy); display: block; margin-top: 10px; text-align: center; font-size: 10px; color: #999; }
     .btn.cancel { flex-basis: 100%; background: transparent; color: #555; padding: 10px 6px; }
     #dialogBox { background: #fff; border-radius: 14px; padding: 18px; width: 100%; max-width: 340px; }
@@ -305,8 +305,8 @@
     const CFG = Object.assign({ prefix: 'einsatzkarte.', privat: false }, window.LAGE_CFG || {});
     const PFX = CFG.prefix;
     const APP_NAME = CFG.name || 'Lagekarte'; // Polizei-Version: «Polizei Lagekarte»
-    // Polizei Lagekarte: Copyright-Vermerk auf der Karte, in Dialogen, in der Teilen-Ansicht und im geteilten Bild
-    const COPYRIGHT = CFG.privat ? '© 2026 Bastian Bischofberger' : '';
+    // Copyright-Vermerk auf der Karte, in Dialogen, in der Teilen-Ansicht und im geteilten Bild
+    const COPYRIGHT = '© 2026 Bastian Bischofberger';
     if (COPYRIGHT) {
       document.getElementById('attribution').textContent = '© swisstopo · ' + COPYRIGHT;
       document.getElementById('dialogBox').dataset.copy = COPYRIGHT;
@@ -527,7 +527,7 @@
       touchRotate: false,
       rotateControl: false,
       bearing: 0,
-    }).setView(CFG.privat ? [47.4245, 9.3767] : [46.8, 8.23], CFG.privat ? 14 : 8); // Polizei Lagekarte: Start in der Stadt St. Gallen, bis der Standort da ist
+    }).setView(CFG.privat ? [47.4245, 9.3767] : [47.4655, 9.5655], CFG.privat ? 14 : 13); // Start bis der Standort da ist: Polizei in der Stadt St. Gallen, Feuerwehr über Rheineck/Thal/Lutzenberg
 
     // Kartenausschnitt der aktiven Skizze merken
     map.on('moveend', () => {
@@ -669,9 +669,8 @@
     const draftLayer = L.layerGroup().addTo(map);
 
     // ---------- Standort ----------
-    // In der Lagekarte wird der eigene Standort nicht als Punkt gezeigt; der Knopf ◎ springt nur dorthin.
     let myPos = null, firstFix = true;
-    // Polizei Lagekarte: eigener Standort als roter Punkt, standardmässig zu 40 % sichtbar, damit er nichts verdeckt
+    // Eigener Standort als roter Punkt, standardmässig zu 40 % sichtbar, damit er nichts verdeckt
     let myDot = null;
     // Sichtbarkeit in Prozent, unter Optionen › Einstellungen änderbar, auf dem Gerät gespeichert
     const GPS_KEY = PFX + 'gpsSichtbarkeit2'; // «2»: Standard neu 40 %, alter Wert (oft nur 10 % vom Öffnen) zählt nicht mehr
@@ -682,20 +681,19 @@
     }
     setGpsPct(gpsPct());
     function showMyDot(ll) {
-      if (!CFG.privat) return;
       if (myDot) { myDot.setLatLng(ll); return; }
       myDot = L.marker(ll, { icon: L.divIcon({ className: 'symbolIcon', html: '<div class="myDot"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, keyboard: false, zIndexOffset: -1000 }).addTo(map);
     }
 
     const IOS_HILFE = 'Bitte erlaube den Zugriff auf deinen Standort. Auf dem iPhone: Einstellungen › Datenschutz › Ortungsdienste › Safari-Websites › «Beim Verwenden».';
-    // Polizei Lagekarte: Text je nach Gerät. Am PC keine Anleitung (Ortung ist dort vom Unternehmen gesperrt).
+    // Text je nach Gerät. Polizei am PC: keine Anleitung (Ortung ist dort von der Stadt gesperrt).
     function standortHilfe() {
-      if (!CFG.privat) return IOS_HILFE;
       const ua = navigator.userAgent || '';
       const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       if (ios) return IOS_HILFE;
       if (/Android/.test(ua)) return 'Bitte erlaube den Zugriff auf deinen Standort. In Chrome: Schloss-Symbol links in der Adressleiste › Berechtigungen › Standort › «Zulassen».';
-      return 'Die Ortung wird auf diesem Gerät von der Stadt St. Gallen blockiert.';
+      if (CFG.privat) return 'Die Ortung wird auf diesem Gerät von der Stadt St. Gallen blockiert.';
+      return 'Der Standort ist auf diesem Gerät nicht freigegeben. Erlaube ihn im Browser für diese Seite (meist Schloss-Symbol links in der Adressleiste › Standort › «Zulassen»). Ist der Standort vom Gerät oder von der Organisation gesperrt, verschiebe die Karte von Hand.';
     }
 
     function startWatching() {
@@ -974,10 +972,10 @@
       return L.divIcon({ className: 'symbolIcon', html: '<div class="pin">' + PIN_SVG + (label ? '<span>' + esc(label) + '</span>' : '') + '</div>', iconSize: [0, 0], iconAnchor: [0, 0] });
     }
 
-    // Polizei Lagekarte: Eckpunkte einer ausgewählten Zone oder Rettungsachse bearbeiten.
+    // Eckpunkte einer ausgewählten Zone oder Rettungsachse bearbeiten.
     // Grosse Punkte ziehen = verschieben, antippen = auswählen (dann «Punkt löschen»),
     // kleine Punkte in der Mitte einer Seite ziehen oder antippen = neuen Punkt einfügen.
-    const vertexEditable = (t) => CFG.privat && !viewOnly && !!t && !t.freehand;
+    const vertexEditable = (t) => !viewOnly && !!t && !t.freehand;
     // Fassade hat immer genau 4 Ecken (Seite 1–4 farbig): nur verschieben, nicht einfügen oder löschen
     const pointsFixed = (t) => !!t.facade;
     const minPoints = (t) => (t.closed ? 3 : 2);
@@ -1558,8 +1556,8 @@
       document.getElementById('northBtn').style.bottom = (h + 79) + 'px';
       document.getElementById('attribution').style.bottom = (h + 6) + 'px';
     }
-    // Polizei Lagekarte am PC: Entf/Backspace löscht den ausgewählten Punkt, sonst den ausgewählten Eintrag
-    if (CFG.privat) document.addEventListener('keydown', (e) => {
+    // Am PC: Entf/Backspace löscht den ausgewählten Punkt, sonst den ausgewählten Eintrag
+    document.addEventListener('keydown', (e) => {
       if ((e.key !== 'Delete' && e.key !== 'Backspace') || viewOnly) return;
       const tg = e.target;
       if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
@@ -1573,8 +1571,8 @@
     });
     // Höhe der Leiste kann sich nachträglich ändern (iPhone: Sicherheitsabstand unten, Schrift, Dashboard zu):
     // Knöpfe dann neu darüber setzen, damit sie nicht verdeckt werden
-    if (CFG.privat && window.ResizeObserver) new ResizeObserver(() => finishPanel(document.getElementById('panel'))).observe(document.getElementById('panel'), { box: 'border-box' });
-    if (CFG.privat) window.addEventListener('resize', () => finishPanel(document.getElementById('panel')));
+    if (window.ResizeObserver) new ResizeObserver(() => finishPanel(document.getElementById('panel'))).observe(document.getElementById('panel'), { box: 'border-box' });
+    window.addEventListener('resize', () => finishPanel(document.getElementById('panel')));
 
     // ---------- Ausschnitt als Bild teilen ----------
     // label: { title, lines } = Einzelbild eines Absprachepunkts (grössere Fusszeile, Punkt in der Mitte markiert)
@@ -1585,7 +1583,7 @@
       // möglichst scharf: mindestens doppelte, auf dem iPhone dreifache Auflösung
       // (aber unter der Grenze, die Safari für ein Bild erlaubt)
       let scale = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
-      const footer = (label ? 100 : 44) + (COPYRIGHT ? 16 : 0); // Polizei: eigene Zeile für den Copyright-Vermerk
+      const footer = (label ? 100 : 44) + (COPYRIGHT ? 16 : 0); // eigene Zeile für den Copyright-Vermerk
       scale = Math.min(scale, Math.sqrt(16e6 / (w * (h + footer))));
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(w * scale);
@@ -1790,8 +1788,8 @@
         }
       }
 
-      // Polizei Lagekarte: Logo oben links wie in der App, Nordpfeil dafür oben rechts (dort ist auch der Kompass)
-      const logoLeft = CFG.privat;
+      // Logo oben links wie in der App, Nordpfeil dafür oben rechts (dort ist auch der Kompass)
+      const logoLeft = true;
       // Nordpfeil, wenn die Karte gedreht ist
       if (bearingDeg() !== 0) {
         ctx.save();
@@ -1807,7 +1805,7 @@
         ctx.restore();
       }
 
-      // Logo (Feuerwehr: oben rechts, Polizei: oben links wie in der App)
+      // Logo oben links wie in der App
       const logo = document.getElementById('logo');
       if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, logoLeft ? 10 : w - 62, 10, 52, 52);
 
@@ -1947,8 +1945,8 @@
         { label: '📤  Teilen', primary: true, onClick: viewOnly ? shareSnapshot : shareMenu },
         { label: '🔍  Adresse suchen', primary: true, onClick: searchAddress },
         ...(viewOnly || CFG.privat ? [] : [{ label: '🏠  Dashboard (Skizzen)', primary: true, onClick: showDash }]),
-        ...(CFG.privat ? [{ label: '⚙️  Einstellungen', primary: true, onClick: () => setTimeout(settingsMenu) }] : []),
-        ...(CFG.privat ? [{ label: 'ℹ️  Infos / Anleitung', primary: true, onClick: () => setTimeout(infoMenu) }] : []),
+        { label: '⚙️  Einstellungen', primary: true, onClick: () => setTimeout(settingsMenu) },
+        { label: 'ℹ️  Infos / Anleitung', primary: true, onClick: () => setTimeout(infoMenu) },
       ], true);
       const box = document.getElementById('dialogButtons');
       box.classList.add('stack');
@@ -1967,8 +1965,8 @@
       });
       extra.appendChild(label);
       extra.appendChild(seg);
-      // Polizei Lagekarte: Stand der geladenen Version (wird beim Veröffentlichen eingesetzt)
-      if (CFG.privat && CFG.version) {
+      // Stand der geladenen Version (wird beim Veröffentlichen eingesetzt)
+      if (CFG.version) {
         const ver = document.createElement('div');
         ver.className = 'optLabel';
         ver.style.cssText = 'font-weight:normal;font-size:11px;text-align:center;margin-top:10px';
@@ -1981,7 +1979,7 @@
       dlgBox.appendChild(box.querySelector('.cancel'));
     }
 
-    // Polizei Lagekarte: Infos / Anleitung (Datenschutz, Bedienung, Teilen, Speicherort)
+    // Infos / Anleitung (Datenschutz, Bedienung, Teilen, Speicherort)
     function infoMenu() {
       dialog('Infos / Anleitung', '', [{ label: 'Schliessen', primary: true }]);
       const box = document.createElement('div');
@@ -2009,7 +2007,7 @@
         'Zusammen geschickt lässt Threema die Bilder weg.</li>' +
         '<li><b>Lage online › Nur ansehen:</b> Der Empfänger öffnet die Lage per Link oder QR-Code, kann aber nichts ändern.</li>' +
         '<li><b>Lage online › Bearbeiten:</b> Der Kollege öffnet den Link oder scannt den QR-Code und kann die Lage auf seinem Gerät weiterzeichnen. ' +
-        'Achtung: Die übernommene Lage ersetzt dort seine eigene Skizze.</li>' +
+        (CFG.privat ? 'Achtung: Die übernommene Lage ersetzt dort seine eigene Skizze.</li>' : 'Die übernommene Lage wird dort als neue Skizze angelegt.</li>') +
         '<li>Es gibt keine Live-Verbindung: Änderungen sieht der andere erst, wenn man die Lage wieder teilt. Für Zusammenarbeit also hin und her teilen.</li>' +
         '</ul>' +
         '<h4>🔒 Wo sind die Daten gespeichert?</h4>' +
@@ -2027,7 +2025,7 @@
       document.getElementById('dialogExtra').appendChild(box);
     }
 
-    // Polizei Lagekarte: Einstellungen (Sichtbarkeit des eigenen GPS-Punkts)
+    // Einstellungen (Sichtbarkeit des eigenen GPS-Punkts)
     function settingsMenu() {
       dialog('Einstellungen', '', [{ label: 'Fertig', primary: true }]);
       const extra = document.getElementById('dialogExtra');
@@ -2299,9 +2297,9 @@
           const place = [a.dplz4, a.dplzname || a.ggdename].filter(Boolean).join(' ');
           // Abstand in Metern (genug genau für kurze Strecken)
           const m = x == null ? 0 : Math.hypot((x - lng) * 111320 * Math.cos((lat * Math.PI) / 180), (y - lat) * 110540);
-          // Polizei Lagekarte: Nebengebäude haben im Register Nummern wie «3.02» (keine Postadresse);
+          // Nebengebäude haben im Register Nummern wie «3.02» (keine Postadresse);
           // eine richtige Hausnummer in der Nähe hat Vorrang (gilt als 20 m näher)
-          const rank = m + (CFG.privat && /\d\.\d+\s*$/.test(street) ? 20 : 0);
+          const rank = m + (/\d\.\d+\s*$/.test(street) ? 20 : 0);
           if (!best || rank < best.rank) best = { m, rank, text: street + (place ? ', ' + place : '') };
         });
         return best ? (best.m > 25 ? 'bei ' : '') + best.text : null;
@@ -2459,13 +2457,12 @@
       btns.classList.remove('wrap');
       btns.appendChild(button('‹', 'arrow', () => { at = (at + urls.length - 1) % urls.length; show(); }));
       btns.appendChild(button('Schliessen', '', closeShare));
-      if (canShare && CFG.privat) shareSplitButtons(btns, files, text);
-      else if (canShare) btns.appendChild(button('📤 Teilen (' + files.length + ')', 'primary', () => navigator.share({ files, text }).catch(() => {})));
+      if (canShare) shareSplitButtons(btns, files, text);
       btns.appendChild(button('›', 'arrow', () => { at = (at + 1) % urls.length; show(); }));
       show();
       document.getElementById('shareView').classList.add('open');
     }
-    // Polizei Lagekarte: Bilder und GPS-Punkte (Text mit Karten-Link) getrennt teilen. Threema (und andere Apps) nehmen bei Bild + Text
+    // Bilder und GPS-Punkte (Text mit Karten-Link) getrennt teilen. Threema (und andere Apps) nehmen bei Bild + Text
     // zusammen nur den Text und lassen die Bilder weg. Zwei Knöpfe oben, darunter Blättern und Schliessen.
     function shareSplitButtons(btns, files, text) {
       const gps = (text.match(/https:\/\//g) || []).length;
@@ -2477,11 +2474,9 @@
       ];
       first.reverse().forEach((b) => btns.insertBefore(b, btns.firstChild));
     }
-    // Karten-Link im geteilten Text: Polizei Lagekarte mit Google Maps, sonst Apple Karten
-    function mapLink(lat, lng, q) {
-      const ll = lat.toFixed(6) + ',' + lng.toFixed(6);
-      if (CFG.privat) return 'https://www.google.com/maps/search/?api=1&query=' + ll;
-      return 'https://maps.apple.com/?ll=' + ll + '&q=' + encodeURIComponent(q);
+    // Karten-Link im geteilten Text: Google Maps (öffnet auf iPhone und Android)
+    function mapLink(lat, lng) {
+      return 'https://www.google.com/maps/search/?api=1&query=' + lat.toFixed(6) + ',' + lng.toFixed(6);
     }
     function fileFromDataUrl(dataUrl, name) {
       try {
@@ -2516,12 +2511,8 @@
       btns.innerHTML = '';
       btns.classList.remove('wrap');
       btns.appendChild(button('Schliessen', '', closeShare));
-      if (canShareFile && CFG.privat) {
+      if (canShareFile) {
         shareSplitButtons(btns, [file], text);
-      } else if (canShareFile) {
-        btns.appendChild(button('📤 Teilen', 'primary', () => {
-          navigator.share({ files: [file], text }).catch(() => {});
-        }));
       }
       document.getElementById('shareView').classList.add('open');
     }
