@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der ASÜ, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Kurzjournal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -158,7 +158,7 @@ function renderCl() {
 $('#cls').addEventListener('toggle', e => { const d = e.target.closest('details[data-c]'); if (!d) return; const id = d.dataset.c; if (d.open) { open.add(id); open.delete('x' + id); } else { open.delete(id); open.add('x' + id); } }, true);
 $('#cls').addEventListener('click', e => {
   const h = e.target.closest('[data-hide]');
-  if (h) { const id = h.dataset.hide, c = S.cl.find(x => x.id === id); upd({ hidden: F.arrayUnion(id), extra: F.arrayRemove(id) }); jEntry(`Checkliste «${c ? c.name : id}» ausgeblendet`, 'checkliste'); return; }
+  if (h) { const id = h.dataset.hide; upd({ hidden: F.arrayUnion(id), extra: F.arrayRemove(id) }); return; }
   const b = e.target.closest('[data-i]'); if (!b || !S.E || S.E.closed) return;
   const cid = b.closest('[data-c]').dataset.c, c = S.cl.find(x => x.id === cid); if (!c) return;
   const it = FWCL.items(c.text).find(i => i.id === b.dataset.i); if (!it) return;
@@ -173,7 +173,7 @@ $('#cls').addEventListener('click', e => {
     jEntry(`☑ Checkliste ${c.name}: ${it.text}`, 'checkliste');
   }
 });
-$('#selCl').addEventListener('change', e => { const id = e.target.value; if (!id) return; const c = S.cl.find(x => x.id === id); upd({ extra: F.arrayUnion(id), hidden: F.arrayRemove(id) }); open.add(id); jEntry(`Checkliste «${c.name}» geöffnet`, 'checkliste'); e.target.value = ''; });
+$('#selCl').addEventListener('change', e => { const id = e.target.value; if (!id) return; upd({ extra: F.arrayUnion(id), hidden: F.arrayRemove(id) }); open.add(id); e.target.value = ''; });
 function renderClLog() {
   const t = Object.values(S.E.ticks || {}).sort((a, b) => b.t - a.t);
   $('#clLog').innerHTML = t.map(x => `<li><time>${hm(x.t)}</time><span>☑ <b>${esc(x.cl)}</b>: ${esc(x.txt)} <small>· ${esc(x.by || '')}</small></span></li>`).join('') || '<li class="empty" style="display:block">Noch nichts abgehakt.</li>';
