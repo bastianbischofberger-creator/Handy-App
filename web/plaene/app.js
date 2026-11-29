@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -37,7 +37,7 @@ const fail = e => { S.err = e && e.code === 'permission-denied' ? 'Kein Zugriff 
 
 async function boot() {
   try {
-    const [appM, Au, Fm] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]);
+    const [appM, Au, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
     F = Fm; A = Au;
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
@@ -162,6 +162,18 @@ $('#bOff').onclick = async () => {
   const l = S.list.filter(o => o.pdf); let n = 0;
   for (const o of l) { msg(`Lade ${++n} von ${l.length} …`); try { await loadPdf(o, false); S.off[o.id] = o.upd; } catch (e) {} }
   localStorage.setItem('pl-offline', JSON.stringify(S.off)); renderList(); msg(`${n} Pläne offline verfügbar`);
+};
+
+/* ---------- Musterpläne (frei erfunden, shared/fwmusterplaene.js) ---------- */
+$('#bMuster').onclick = async () => {
+  if (!S.user) return msg('Zuerst anmelden');
+  if (!window.FWMuster) return msg('Musterpläne nicht geladen');
+  const have = FWMuster.list.filter(o => S.list.some(x => x.id === o.id)).length;
+  if (!confirm(`${FWMuster.list.length} Musterpläne (frei erfunden, «MUSTER» im Namen) für Rheineck, Thal und Lutzenberg speichern?${have ? ' Bereits vorhandene Musterpläne werden ersetzt.' : ''} Sie lassen sich einzeln wieder löschen.`)) return;
+  $('#bMuster').disabled = true;
+  try { await FWMuster.saveAll((p, d) => F.setDoc(F.doc(fs, ...p.split('/')), d), S.user.email, (n, all) => msg(`Musterplan ${n} von ${all} wird gespeichert …`)); msg('Musterpläne gespeichert ✓'); }
+  catch (e) { fail(e); }
+  $('#bMuster').disabled = false;
 };
 
 /* ---------- Formular ---------- */

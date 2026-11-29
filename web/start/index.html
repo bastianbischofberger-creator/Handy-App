@@ -2,6 +2,7 @@
 <html lang="de-CH">
 <head>
 <meta charset="utf-8">
+<script src="../shared/fwdemo.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>FW RTL Einsatz</title>
 <meta name="theme-color" content="#c8102e">
@@ -25,6 +26,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system
 .top h1 small{display:block;font:500 14px Barlow,sans-serif;opacity:.9;margin-top:3px}
 #clock{font:700 clamp(30px,6vw,46px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .net{border:0;color:#fff;cursor:pointer;font-family:Barlow,sans-serif;min-height:0;font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap}
+.demo{border:2px solid #fff;color:#fff;background:rgba(0,0,0,.18);cursor:pointer;font:700 15px/1 Barlow,sans-serif;letter-spacing:.05em;padding:7px 14px;border-radius:20px;white-space:nowrap;min-height:36px}
+.demo.on{background:repeating-linear-gradient(-45deg,#f2b705 0 10px,#16181a 10px 20px);border-color:#f2b705;text-shadow:0 0 3px #000,0 0 3px #000}
+.demo-hint{background:#f2b705;color:#16181a;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-weight:600;border:3px solid #16181a}
+.demo-hint b{font-weight:800}
+@media(max-width:600px){.top{position:relative;padding-top:calc(48px + env(safe-area-inset-top))}.demo{position:absolute;top:calc(8px + env(safe-area-inset-top));right:max(4vw,16px);padding:5px 12px;font-size:14px;min-height:32px}}
 .net::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#5ee08f;vertical-align:1px}
 .net.off::before{background:var(--warn)}
 main{max-width:1100px;margin:0 auto;padding:22px max(4vw,16px) calc(24px + env(safe-area-inset-bottom))}
@@ -78,11 +84,13 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
 <header class="top">
   <img src="logo.png" alt="Feuerwehr RTL">
   <h1>FW RTL Einsatz<small>Feuerwehr Rheineck-Thal-Lutzenberg</small></h1>
+  <button type="button" id="demoBtn" class="demo" title="Demo mit Beispielfällen starten (nur auf diesem Gerät)">Demo</button>
   <button type="button" id="net" class="net" title="Antippen: alle Apps synchronisieren">Online</button>
   <div id="clock">--:--</div>
 </header>
 
 <main>
+  <div class="demo-hint" id="demoHint" hidden><b>DEMO läuft:</b> Alle Apps auf diesem Gerät zeigen Beispielfälle aus Rheineck, Thal und Lutzenberg – nichts ist echt, nichts wird an andere Geräte gesendet. Die Fälle laufen mit der Zeit weiter. Tipp: In der Kachel «Alarmdisplay» auf «Vorschau öffnen» tippen, um den TV-Bildschirm zu sehen.</div>
   <div class="grid">
     <section class="einsatz" id="einsatz" aria-label="Einsatz">
       <div class="cols">
@@ -251,7 +259,7 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
     damit sie auch offline laufen.
   </div>
 
-  <footer>Feuerwehr RTL · Startseite v1.19 · Testversionen</footer>
+  <footer>Feuerwehr RTL · Startseite v1.20 · Testversionen</footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -270,7 +278,12 @@ const net = document.getElementById('net');
 const upd = () => { const on = navigator.onLine; net.textContent = on ? 'Online' : 'Offline'; net.classList.toggle('off', !on); };
 addEventListener('online', upd); addEventListener('offline', upd); upd();
 // Antippen = alle Apps auf diesem Gerät synchronisieren (inkl. Index der Einsatzpläne für den Hinweis)
-net.addEventListener('click', () => { const c = window.ASUE_CONFIG && window.ASUE_CONFIG.firebase; if (!c || !window.FWSync) return; FWSync.openAll(c, () => { if (window.fwRefreshEinsatz) window.fwRefreshEinsatz(); }); });
+net.addEventListener('click', () => { if (window.FWDemo && FWDemo.on) return alert('Im Demo wird nichts synchronisiert – die Beispieldaten bleiben auf diesem Gerät.'); const c = window.ASUE_CONFIG && window.ASUE_CONFIG.firebase; if (!c || !window.FWSync) return; FWSync.openAll(c, () => { if (window.fwRefreshEinsatz) window.fwRefreshEinsatz(); }); });
+
+// Demo-Modus (shared/fwdemo.js): starten bzw. beenden
+{ const b = document.getElementById('demoBtn'), on = !!(window.FWDemo && FWDemo.on);
+  if (on) { b.textContent = 'DEMO beenden'; b.classList.add('on'); b.title = 'Demo beenden – Beispieldaten löschen, echte Daten wieder anzeigen'; document.getElementById('demoHint').hidden = false; }
+  b.onclick = () => { if (!window.FWDemo) return; on ? FWDemo.askStop() : FWDemo.askStart(); }; }
 
 // Installations-Hinweis ausblenden, wenn bereits als App geöffnet
 if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) document.getElementById('installHint').hidden = true;
@@ -378,12 +391,15 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   $('eEnd').onclick = () => { if (!confirm('Einsatz nur auf diesem Gerät beenden? Journale, Mehrfachereignisse usw. bleiben offen. Für alles: «Abschliessen & archivieren».')) return; put(null); reset(); };
   // Alles zum Einsatz als ZIP + auf allen Geräten abschliessen (shared/fwarchiv.js)
   const fbCfg = () => window.ASUE_CONFIG && window.ASUE_CONFIG.firebase;
+  const demo = !!(window.FWDemo && FWDemo.on);
+  if (demo) { $('eArch').hidden = true; $('eEnd').textContent = 'Demo beenden'; $('eEnd').title = 'Demo beenden, echte Daten wieder anzeigen'; $('eEnd').onclick = () => FWDemo.askStop(); }
   $('eArch').onclick = () => { if (!window.FWArchiv || !fbCfg()) return alert('Archivieren braucht die Synchronisation (Firebase).'); FWArchiv.open(fbCfg(), reset); };
   // Wurde der Einsatz auf einem anderen Gerät abgeschlossen? Dann hier ebenfalls beenden.
-  const chk = () => { if (window.FWArchiv && fbCfg() && get()) FWArchiv.checkClosed(fbCfg(), e => { reset(); alert(`Einsatz «${e.bez}» wurde auf einem anderen Gerät abgeschlossen.`); }); };
+  const chk = () => { if (demo) return; if (window.FWArchiv && fbCfg() && get()) FWArchiv.checkClosed(fbCfg(), e => { reset(); alert(`Einsatz «${e.bez}» wurde auf einem anderen Gerät abgeschlossen.`); }); };
   setTimeout(chk, 1500); document.addEventListener('visibilitychange', () => { if (!document.hidden) chk(); });
   show(false);
   window.fwRefreshEinsatz = () => show(false);
+  if (demo) FWDemo.ready().then(() => setTimeout(() => show(false), 150));   // Demo-Einsatz erscheint, sobald die Beispieldaten geladen sind
 })();
 </script>
 </body>

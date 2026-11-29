@@ -10,6 +10,13 @@ Alles hier wird beim nächsten Update gemeinsam aufgeschaltet (Zweig `naechstes-
   - Sofortige Neuverbindung, wenn das iPad zurück in die App kommt
   - Sync-Fehler bleiben sichtbar
 
+## Aufgeschaltet am 29.11.2026 (Startseite 1.20)
+
+- **Demo-Modus** – Knopf «Demo» oben im roten Bereich der Startseite
+  - Beispielfälle in Rheineck, Thal und Lutzenberg: Brand Mehrfamilienhaus (Atemschutz mit 6 Trupps, Checklisten, Journal, Einsatzbilder, Alarmdisplay) und Mehrfachereignis «Unwetter Rheintal» mit laufend neuen Aufträgen
+  - Läuft nur auf dem eigenen Gerät, nichts geht an den Server; echte Daten bleiben unverändert; gelb-schwarzer Rahmen + «DEMO beenden»
+- **Musterpläne** in der Kachel «Einsatzpläne» (6 erfundene Objekte mit PDF), auch im Demo verwendet
+
 ## Geplant
 
 - **Neue Kachel «Einsatzpläne» auf der Startseite** – Testversion aufgeschaltet 26.11. ✓ (nur Testdaten; Firestore-Regeln «Einsatzpläne» müssen in der Konsole veröffentlicht werden)
