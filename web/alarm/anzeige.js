@@ -9,7 +9,7 @@ const pad = n => String(n).padStart(2, '0');
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* Quelle News: SRF – Anzeige mit schriftlicher Zusage */
-const VORSCHAU = new URLSearchParams(location.search).has('vorschau');
+const VORSCHAU = new URLSearchParams(location.search).has('vorschau') || !!(window.FWDemo && FWDemo.on); // Demo: nur Vorschau, nie als TV registrieren
 const S = { scr: null, cur: null, ruhe: {}, mf: null, staff: false, lastAlarm: 0 };
 const show = id => ['vPair', 'vRuhe', 'vAlarm', 'vMf'].forEach(v => $('#' + v).hidden = v !== id);
 
@@ -190,7 +190,7 @@ addEventListener('online', () => stat()); addEventListener('offline', () => stat
 /* ---------- Firebase ---------- */
 async function boot() {
   let appM, Au, F;
-  try { [appM, Au, F] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]); }
+  try { [appM, Au, F] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')])); }
   catch (e) { $('#off').hidden = false; stat('err'); setTimeout(() => location.reload(), 60000); return; }
   // Vorschau auf einem Gerät mit Konto: Standard-App (gleiches Login wie die Verwaltung); TV: eigene anonyme App-Instanz
   const app = VORSCHAU ? (appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase)) : appM.initializeApp(CFG.firebase, 'alarmdisplay');

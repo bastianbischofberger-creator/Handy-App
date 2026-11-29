@@ -49,7 +49,7 @@ async function cloud(key) {
   if (!cfg || !cfg.apiKey) throw new Error('nofb');
   if (!FB) {
     const B = 'https://www.gstatic.com/firebasejs/10.12.2/';
-    const [appM, A, F] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
+    const [appM, A, F] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]));
     // gleiche App wie ASÜ/Mehrfachereignisse → gleiche Anmeldung auf diesem Gerät
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(cfg);
     const auth = A.getAuth(app);

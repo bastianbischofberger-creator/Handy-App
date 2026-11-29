@@ -94,7 +94,7 @@ function LocalBackend() {
 /* ================= Speicher: Firebase (offline + Sync) ================= */
 async function CloudBackend(fbConfig) {
   const B = `https://www.gstatic.com/firebasejs/${FB_VERSION}/`;
-  const [appM, Au, F] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
+  const [appM, Au, F] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]));
   const app = appM.initializeApp(fbConfig, 'mehrfach');
   const auth = Au.getAuth(app);
   await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});

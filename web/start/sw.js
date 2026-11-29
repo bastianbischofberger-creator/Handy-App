@@ -1,7 +1,7 @@
 /* Service Worker der Startseite: macht sie offline verfügbar.
    Nach jedem Update der Dateien hier die Versionsnummer erhöhen. */
-const CACHE = 'start-1.19.0';
-const SHELL = ['./', './index.html', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
+const CACHE = 'start-1.19.1';
+const SHELL = ['../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwcl.js', '../shared/fwmusterplaene.js', './', './index.html', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   '../asue/icon-192.png', '../mehrfach/icon-192.png', '../vendor/leaflet/leaflet.js', '../vendor/leaflet/leaflet.css', '../asue/config.js', '../shared/fwui.js', '../shared/fwsync.js', '../shared/fwarchiv.js'];
 
 self.addEventListener('install', e => {
