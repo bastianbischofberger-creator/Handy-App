@@ -92,3 +92,6 @@ Alles hier wird beim nächsten Update gemeinsam aufgeschaltet (Zweig `naechstes-
 - [x] Mehrfachereignisse 0.10.0: AdF-Handy – Ton (dringend: Sirenenton), Vibration, Vollbild-Hinweis und Mitteilung bei neuem Auftrag, Bildschirm bleibt an (solange Seite offen)
 - [ ] Echte Push-Nachricht auch bei gesperrtem Handy / geschlossener Seite → braucht Server (Web Push), mit Schweizer Server umsetzen
 - [x] Mehrfachereignisse 0.11.0: kompakte Ansicht Ereignisbewältigung (Umschalter ▦); Transport: pro Fahrzeug «Bleibt vor Ort» / «Nur Transport» mit Fahrer – nach «Vor Ort» Rückfahrt und sofort neu disponierbar, «Zurück im Depot»; Abholung nach «Erledigt» (Handy + KP) → Transportauftrag in Pendent
+- [x] Neue Kacheln «Einsatzleiter» 1.0.0 und «Checkliste» 1.0.0 (gemäss Entwurf): Checklisten Brand/BMA/Strassenrettung (Entwurf FKS-Basiswissen), Zuordnung über Stichwort/Alarmstufe, Haken mit Zeit ins Journal Checklisten + Einsatzjournal, Pflichtpunkte, Übergabe EL, Führungsrhythmus, Gebäude aus ASÜ, Einsatzdokumente (Ort + Stichwort), Mittel aus Mehrfachereignissen, Kurzjournal, Wind & Wetter, Mini-Karte
+- [x] Einsatzpläne 1.2.0: Feld «Auch zeigen bei Stichwort / Alarmstufe»
+- [ ] Firestore-Regeln neu veröffentlichen (cl_vorlagen, el_einsaetze)

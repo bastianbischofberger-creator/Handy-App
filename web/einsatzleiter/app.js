@@ -1,0 +1,317 @@
+/* Einsatzleiter – Feuerwehr RTL. Übersicht für den Einsatzleiter, führt Daten aus den anderen Apps zusammen:
+   Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der ASÜ, Einsatzdokumente (Ort + Stichwort),
+   Mittel (Mehrfachereignisse), Kurzjournal, Führungsrhythmus, Wind und Wetter.
+   Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
+const VERSION = '1.0.0';
+const CFG = window.FW_CONFIG || {};
+const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, '0');
+const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const dt = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '. ' + hm(t); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const LP = { get: k => { try { return localStorage.getItem('el-' + k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('el-' + k) : localStorage.setItem('el-' + k, v); } catch (e) {} } };
+function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
+const fwRead = () => { try { const e = JSON.parse(localStorage.getItem('fw-einsatz')); return e && e.bez ? e : null; } catch (e) { return null; } };
+const decL = a => (a || []).map(p => Array.isArray(p) ? p : [p.la, p.lo]);
+
+let F, fs, A, auth;
+const S = { user: null, err: '', key: LP.get('cur'), E: null, cl: FWCL.readCache() || [], jl: [], asue: null, teams: [], floorsDef: '', mf: null, mfRes: [], mfSet: {}, plans: null, list: [], wx: null };
+const subs = {}; const unsub = k => { if (subs[k]) { subs[k](); delete subs[k]; } };
+const who = () => LP.get('name') || (S.user ? S.user.email.split('@')[0] : 'Einsatzleiter');
+
+/* ---------- Status ---------- */
+function sync() {
+  const el = $('#sync'); let c = 'ok', t = 'Synchronisiert';
+  if (S.err) { c = 'err'; t = S.err; } else if (!navigator.onLine) { c = 'warn'; t = 'Offline'; } else if (!S.user) { c = 'warn'; t = 'Nicht angemeldet'; }
+  el.className = 'sync ' + c; el.textContent = t;
+}
+addEventListener('online', sync); addEventListener('offline', sync);
+$('#sync').addEventListener('click', () => { if (F && fs && S.user && window.FWSync) FWSync.open({ F, fs, user: S.user.email, onDone: () => { S.err = ''; sync(); } }); });
+const fail = e => { S.err = e && e.code === 'permission-denied' ? 'Kein Zugriff – Firestore-Regeln «Einsatzleiter» veröffentlichen' : 'Sync-Fehler: ' + (e && (e.code || e.message)); sync(); };
+const soft = () => {};   // Daten anderer Apps: fehlt der Zugriff, bleibt das Modul einfach leer
+
+/* ---------- Firebase ---------- */
+async function boot() {
+  try {
+    const [appM, Au, Fm] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]);
+    F = Fm; A = Au;
+    const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
+    auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
+    try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
+  } catch (e) { $('#sync').textContent = 'Keine Verbindung'; msg('Beim ersten Öffnen braucht es Internet.'); return; }
+  A.onAuthStateChanged(auth, u => { S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync(); if (S.user) start(); });
+}
+$('#fLogin').addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target; $('#lErr').textContent = '';
+  try { await A.signInWithEmailAndPassword(auth, f.email.value.trim(), f.pw.value); f.pw.value = ''; }
+  catch (err) { $('#lErr').textContent = !navigator.onLine ? 'Keine Internetverbindung.' : 'E-Mail oder Passwort falsch.'; }
+});
+
+let started = false;
+function start() {
+  if (started) return; started = true;
+  // Vorlagen der Kachel «Checkliste»
+  F.onSnapshot(F.collection(fs, 'cl_vorlagen'), q => { const l = q.docs.map(d => ({ id: d.id, ...d.data() })); if (l.length || !q.metadata.fromCache) { S.cl = l.length ? l : FWCL.DEFAULTS; FWCL.writeCache(S.cl); } render(); }, e => { if (!S.cl.length) S.cl = FWCL.DEFAULTS; render(); fail(e); });
+  // Einsatzpläne (Ort und Stichwort) – direkt aus der Datenbank, falls auf diesem Gerät noch kein Index liegt
+  F.onSnapshot(F.collection(fs, 'pl_objekte'), q => { S.plans = q.docs.map(d => { const o = d.data(); return { id: d.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || 100, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: decL(o.line), trig: o.trig || '', pdf: !!o.pdf }; }); renderDocs(); drawMap(); }, soft);
+  // laufende Einsätze (für «Einsatz wechseln»)
+  F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.E) renderNone(); }, fail);
+  // ASÜ-Standard-Stockwerke
+  F.onSnapshot(F.doc(fs, 'config', 'settings'), d => { S.floorsDef = (d.exists() && d.data().floors) || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach'; renderBau(); }, soft);
+  const FW = fwRead();
+  if (FW && (!S.key || S.key === 'fw' + FW.t)) return openFw(FW);
+  if (S.key) return openKey(S.key);
+  renderNone();
+}
+/* Einsatz von der Startseite (gleiches Gerät) übernehmen – einmalig anlegen */
+async function openFw(FW) {
+  const key = 'fw' + FW.t, ref = F.doc(fs, 'el_einsaetze', key);
+  let exists = false; try { exists = (await F.getDoc(ref)).exists(); } catch (e) { exists = false; }
+  if (!exists) F.setDoc(ref, { bez: FW.bez, adr: FW.adr || '', el: FW.el || '', lat: FW.lat ?? null, lng: FW.lng ?? null, t: FW.t, fw: 'fw-' + FW.t, stufe: '', closed: false, ticks: {}, extra: [], hidden: [], rh: { int: 10, last: Date.now() }, created: Date.now(), by: S.user.email }, { merge: true }).catch(fail);
+  openKey(key);
+}
+function openKey(key) {
+  S.key = key; LP.set('cur', key); jMetaOk = false;
+  ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes'].forEach(k => unsub(k));
+  subs.E = F.onSnapshot(F.doc(fs, 'el_einsaetze', key), { includeMetadataChanges: true }, d => {
+    if (!d.exists()) { if (!d.metadata.fromCache) { S.E = null; renderNone(); } return; }
+    const first = !S.E || S.E._key !== key; S.E = { ...d.data(), _key: key }; S.err = ''; sync();
+    if (first) { $('#eStufe').value = S.E.stufe || ''; watchOthers(); mapReset = true; }
+    render(); drawMap(); if (first) wetter();
+  }, fail);
+  subs.jl = F.onSnapshot(F.query(F.collection(fs, 'journale', key, 'eintraege'), F.orderBy('t', 'desc'), F.limit(10)), q => { S.jl = q.docs.map(d => d.data()); renderJ(); }, soft);
+}
+/* ASÜ-Einsatz und Mehrfachereignis zum gleichen Einsatz */
+function watchOthers() {
+  const fwk = S.E.fw || 'fw-' + S.E.t;
+  subs.asue = F.onSnapshot(F.query(F.collection(fs, 'einsaetze'), F.where('fw', '==', fwk), F.limit(1)), q => {
+    const d = q.docs[0]; unsub('teams'); S.asue = d ? { id: d.id, ...d.data() } : null; S.teams = [];
+    if (d) subs.teams = F.onSnapshot(F.collection(fs, 'einsaetze', d.id, 'teams'), qq => { S.teams = qq.docs.map(x => x.data()); renderBau(); }, soft);
+    renderBau();
+  }, soft);
+  subs.mf = F.onSnapshot(F.query(F.collection(fs, 'mf_ereignisse'), F.orderBy('created', 'desc'), F.limit(5)), q => {
+    const d = q.docs.find(x => !x.data().closed && (x.data().created || 0) > (S.E.t || 0) - 12 * 3600e3); unsub('mfRes'); S.mf = d ? { id: d.id, ...d.data() } : null; S.mfRes = [];
+    if (d) subs.mfRes = F.onSnapshot(F.collection(fs, 'mf_ereignisse', d.id, 'res'), qq => { S.mfRes = qq.docs.map(x => ({ id: x.id, ...x.data() })); renderMittel(); }, soft);
+    renderMittel();
+  }, soft);
+  if (!subs.mfSet) subs.mfSet = F.onSnapshot(F.doc(fs, 'config', 'mf_settings'), d => { S.mfSet = d.exists() ? d.data() : {}; renderMittel(); }, soft);
+}
+
+/* ---------- Kein Einsatz ---------- */
+function renderNone() {
+  if (S.E) return; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#sub').textContent = 'Übersicht für den Einsatzleiter';
+  const FW = fwRead();
+  $('#noneFw').innerHTML = FW ? `<button type="button" class="pri" id="bTake">Einsatz «${esc(FW.bez)}» von der Startseite übernehmen</button>` : '';
+  const open = S.list.filter(e => !e.closed);
+  $('#noneList').innerHTML = open.length ? '<li class="sec">LAUFENDE EINSÄTZE</li>' + open.map(e => `<li><button type="button" data-k="${e.id}"><span><b>${esc(e.bez)}</b><small>${esc(e.adr || '')} · eröffnet ${dt(e.t)}</small></span></button></li>`).join('') : '';
+}
+$('#vNone').addEventListener('click', e => { if (e.target.id === 'bTake') return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
+$('#bSw').onclick = () => { ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes'].forEach(k => unsub(k)); S.E = null; S.key = null; LP.set('cur', null); renderNone(); };
+
+/* ---------- Darstellung ---------- */
+function render() {
+  if (!S.E) return renderNone();
+  $('#vNone').hidden = true; $('#vMain').hidden = false; $('#bRh').hidden = false;
+  const E = S.E;
+  $('#eBez').textContent = E.bez; $('#eAdr').textContent = E.adr || 'ohne Adresse'; $('#sub').textContent = E.bez + (E.closed ? ' · beendet' : '');
+  $('#eEl').textContent = 'Einsatzleiter: ' + (E.el || '–') + ' · eröffnet ' + dt(E.t);
+  if (document.activeElement !== $('#eStufe')) $('#eStufe').value = E.stufe || '';
+  renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderJ(); rhTick();
+}
+const eText = () => S.E ? { bez: S.E.bez, stufe: S.E.stufe, lat: S.E.lat, lng: S.E.lng } : null;
+
+/* ---------- Checklisten ---------- */
+const tkey = (c, i) => c + '~' + i;
+function shownCl() {
+  const E = S.E, hid = new Set(E.hidden || []);
+  const auto = FWCL.match(S.cl, eText()).filter(x => !hid.has(x.c.id)).map(x => ({ c: x.c, why: x.kw.join(', ') }));
+  const man = (E.extra || []).filter(id => !auto.some(a => a.c.id === id)).map(id => S.cl.find(c => c.id === id)).filter(Boolean).map(c => ({ c, why: '' }));
+  return [...auto, ...man];
+}
+const open = new Set();
+function renderCl() {
+  const E = S.E, ticks = E.ticks || {}, list = shownCl();
+  $('#cls').innerHTML = list.map(({ c, why }) => {
+    const secs = FWCL.parse(c.text), all = secs.flatMap(s => s.items), done = all.filter(i => ticks[tkey(c.id, i.id)]).length, pfo = all.some(i => i.pflicht && !ticks[tkey(c.id, i.id)]);
+    const isOpen = open.has(c.id) || (!open.has('x' + c.id) && done < all.length);
+    return `<details class="ck${pfo ? ' pfo' : ''}" data-c="${c.id}"${isOpen ? ' open' : ''}><summary><b>${esc(c.name)}</b><span class="why${why ? '' : ' man'}" title="${why ? 'Treffer: ' + esc(why) : 'von Hand hinzugefügt'}">${why ? esc(why) : 'manuell'}</span><small>${done}/${all.length}</small></summary>
+      <div class="pbar"><i style="width:${all.length ? Math.round(done / all.length * 100) : 0}%"></i></div>
+      ${secs.map(s => `${s.title ? `<h4>${esc(s.title)}</h4>` : ''}${s.items.map(i => { const t = ticks[tkey(c.id, i.id)];
+        return `<button type="button" class="it${i.pflicht ? ' pf' : ''}${t ? ' on' : ''}" data-i="${i.id}"><span class="bx">${t ? '✓' : ''}</span><span class="tx">${esc(i.text)}</span>${t ? `<span class="tm">${hm(t.t)} ${esc(t.by || '')}</span>` : ''}</button>`; }).join('')}`).join('')}
+      <div class="ft"><button type="button" data-hide="${c.id}" class="ghost">Ausblenden</button></div></details>`;
+  }).join('') || `<p class="empty">Keine Checkliste passt zum Stichwort «${esc(FWMatch.einsatzText(eText()))}». Oben rechts eine Checkliste wählen oder die Alarmstufe ergänzen.</p>`;
+  const shown = new Set(list.map(x => x.c.id));
+  $('#selCl').innerHTML = '<option value="">+ Checkliste</option>' + S.cl.filter(c => !shown.has(c.id)).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+}
+$('#cls').addEventListener('toggle', e => { const d = e.target.closest('details[data-c]'); if (!d) return; const id = d.dataset.c; if (d.open) { open.add(id); open.delete('x' + id); } else { open.delete(id); open.add('x' + id); } }, true);
+$('#cls').addEventListener('click', e => {
+  const h = e.target.closest('[data-hide]');
+  if (h) { const id = h.dataset.hide, c = S.cl.find(x => x.id === id); upd({ hidden: F.arrayUnion(id), extra: F.arrayRemove(id) }); jEntry(`Checkliste «${c ? c.name : id}» ausgeblendet`, 'checkliste'); return; }
+  const b = e.target.closest('[data-i]'); if (!b || !S.E || S.E.closed) return;
+  const cid = b.closest('[data-c]').dataset.c, c = S.cl.find(x => x.id === cid); if (!c) return;
+  const it = FWCL.items(c.text).find(i => i.id === b.dataset.i); if (!it) return;
+  const k = tkey(cid, it.id), was = (S.E.ticks || {})[k];
+  if (was) {
+    if (!confirm(`Haken bei «${it.text}» zurücknehmen?`)) return;
+    F.updateDoc(F.doc(fs, 'el_einsaetze', S.key), new F.FieldPath('ticks', k), F.deleteField(), 'upd', Date.now()).catch(fail);
+    jEntry(`☐ Checkliste ${c.name}: «${it.text}» zurückgenommen`, 'checkliste');
+  } else {
+    const v = { t: Date.now(), by: who(), cl: c.name, txt: it.text, pf: !!it.pflicht, sec: it.sec || '' };
+    F.updateDoc(F.doc(fs, 'el_einsaetze', S.key), new F.FieldPath('ticks', k), v, 'upd', Date.now()).catch(fail);
+    jEntry(`☑ Checkliste ${c.name}: ${it.text}`, 'checkliste');
+  }
+});
+$('#selCl').addEventListener('change', e => { const id = e.target.value; if (!id) return; const c = S.cl.find(x => x.id === id); upd({ extra: F.arrayUnion(id), hidden: F.arrayRemove(id) }); open.add(id); jEntry(`Checkliste «${c.name}» geöffnet`, 'checkliste'); e.target.value = ''; });
+function renderClLog() {
+  const t = Object.values(S.E.ticks || {}).sort((a, b) => b.t - a.t);
+  $('#clLog').innerHTML = t.map(x => `<li><time>${hm(x.t)}</time><span>☑ <b>${esc(x.cl)}</b>: ${esc(x.txt)} <small>· ${esc(x.by || '')}</small></span></li>`).join('') || '<li class="empty" style="display:block">Noch nichts abgehakt.</li>';
+}
+const upd = patch => S.key && F.updateDoc(F.doc(fs, 'el_einsaetze', S.key), { ...patch, upd: Date.now() }).catch(fail);
+let stT = null;
+$('#eStufe').addEventListener('input', () => { clearTimeout(stT); stT = setTimeout(() => { const v = $('#eStufe').value.trim(); if (S.E && v !== (S.E.stufe || '')) { upd({ stufe: v }); jEntry(`Alarmstufe / Stichwort ergänzt: ${v || '–'}`, 'auto'); } }, 900); });
+
+/* ---------- Einsatzjournal (Gesamtjournal) ---------- */
+let jMetaOk = false;
+async function jEnsure() {
+  if (jMetaOk || !S.E) return; jMetaOk = true;
+  const ref = F.doc(fs, 'journale', S.key);
+  try { if ((await F.getDoc(ref)).exists()) return; } catch (e) {}
+  F.setDoc(ref, { title: S.E.bez, ort: S.E.adr || '', el: S.E.el || '', fu: who(), start: S.E.t, end: null, closed: false, createdBy: who(), fw: S.E.fw || 'fw-' + S.E.t }, { merge: true }).catch(soft);
+}
+function jEntry(text, src, prio) {
+  if (!S.key) return; jEnsure(); const now = Date.now(), id = uid();
+  F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', id), { id, t: now, text, src: src || 'text', who: who(), dev: 'Einsatzleiter', created: now, ...(prio ? { prio: true } : {}) }).catch(fail);
+}
+function renderJ() {
+  $('#jLog').innerHTML = S.jl.slice(0, 8).map(e => `<li class="${e.prio ? 'prio' : ''}"><time>${hm(e.t)}</time><span>${esc(e.text)} <small>· ${esc(e.who || '')}</small></span></li>`).join('') || '<li class="empty" style="display:block">Noch keine Einträge.</li>';
+}
+let qPrio = false;
+$('#qPrio').onclick = () => { qPrio = !qPrio; $('#qPrio').classList.toggle('on', qPrio); };
+const qAdd = () => { const t = $('#qTxt').value.trim(); if (!t) return; jEntry(t, 'text', qPrio); $('#qTxt').value = ''; qPrio = false; $('#qPrio').classList.remove('on'); msg('Eingetragen ✓'); };
+$('#qAdd').onclick = qAdd; $('#qTxt').addEventListener('keydown', e => { if (e.key === 'Enter') qAdd(); });
+
+/* ---------- Gebäude (ASÜ) ---------- */
+const isEG = f => /^(eg|erdgeschoss|parterre)$/i.test(f.replace(/\s+/g, ''));
+function tBadge(T) {
+  const ps = (T.members || []).map(m => m.readings && m.readings.length ? m.readings[m.readings.length - 1].p : null).filter(p => p != null);
+  const p = ps.length ? Math.min(...ps) : null, min = T.tIn ? Math.floor((Date.now() - T.tIn) / 60000) : null;
+  return `<span class="tb ${T.status}${p != null && p < 100 ? ' low' : ''}">${T.rett ? '🪓 ' : ''}${esc(T.nr)}${p != null ? ` <small>${p} bar</small>` : ''}${min != null && T.status !== 'bereit' ? ` <small>${min}'</small>` : ''}</span>`;
+}
+function renderBau() {
+  const el = $('#bau'); if (!S.E) return;
+  if (!S.asue) { el.innerHTML = '<p class="empty">Keine Atemschutzüberwachung zu diesem Einsatz. In der ASÜ den Einsatz von der Startseite öffnen.</p>'; return; }
+  const fl = String(S.asue.floors || S.floorsDef || '').split(',').map(f => f.trim()).filter(Boolean);
+  const vis = S.teams.filter(t => !t.hidden), inside = vis.filter(t => t.status === 'innen' || t.status === 'rueckzug'), nr = (a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true });
+  const cnt = s => vis.filter(t => t.status === s).length, egI = fl.findIndex(isEG);
+  let h = `<div class="sums"><div><span>Im Gebäude</span><b>${inside.length}</b></div><div><span>Bereit</span><b>${cnt('bereit')}</b></div><div><span>Draussen</span><b>${cnt('draussen')}</b></div></div><div class="bau">`;
+  for (let i = fl.length - 1; i >= 0; i--) {
+    const ts = inside.filter(t => t.stock === fl[i]).sort(nr);
+    h += `<div class="fl${egI >= 0 && i < egI ? ' ug' : ''}"><div class="fn">${esc(fl[i])}</div><div class="tm">${ts.map(tBadge).join('')}</div></div>`;
+    if (i === egI) h += '<div class="ground"></div>';
+  }
+  h += '</div>';
+  const other = inside.filter(t => !fl.includes(t.stock)).sort(nr), ready = vis.filter(t => t.status === 'bereit').sort(nr);
+  if (other.length) h += `<div class="zone">Anderer Ort / ohne Stockwerk<div class="tm">${other.map(tBadge).join('')}</div></div>`;
+  if (ready.length) h += `<div class="zone">Bereit<div class="tm">${ready.map(tBadge).join('')}</div></div>`;
+  el.innerHTML = h;
+}
+setInterval(() => { if (S.E && S.teams.length) renderBau(); }, 30000);
+
+/* ---------- Einsatzdokumente ---------- */
+function curPlans() { return FWMatch.plans(eText(), S.plans || FWMatch.readPlans()); }
+function renderDocs() {
+  if (!S.E) return; const hits = curPlans();
+  $('#docs').innerHTML = hits.map(o => `<a class="doc" href="../plaene/#o=${encodeURIComponent(o.id)}"><span class="pdf">${o.pdf === false ? '–' : 'PDF'}</span><span><b>${esc(o.name)}</b><small>${esc(o.why)}${o.tags && o.tags.length ? ' · ' + esc(o.tags.slice(0, 3).join(' · ')) : ''}</small></span></a>`).join('')
+    || '<p class="empty">Keine Einsatzpläne für diesen Ort oder dieses Stichwort.</p>';
+}
+
+/* ---------- Mittel (Mehrfachereignisse) ---------- */
+function renderMittel() {
+  const el = $('#mittel'); if (!S.E) return;
+  if (!S.mf) { el.innerHTML = '<p class="empty">Kein laufendes Mehrfachereignis. Atemschutztrupps siehe Gebäude.</p>'; return; }
+  const ms = Array.isArray(S.mfSet.mittel) ? S.mfSet.mittel : [], ps = Array.isArray(S.mfSet.personal) ? S.mfSet.personal : [];
+  const r = id => S.mfRes.find(x => x.id === id) || { status: 'verfuegbar' };
+  const pc = s => S.mfRes.filter(x => x.kind === 'p' && x.status === s).length;
+  const lab = x => x.status === 'verfuegbar' && x.unterwegs ? 'rueck' : x.status;
+  el.innerHTML = `<p class="mute" style="margin:0 0 6px">${esc(S.mf.name || 'Mehrfachereignis')}</p><div class="sums"><div><span>AdF verfügbar</span><b>${pc('verfuegbar')}</b></div><div><span>Im Einsatz</span><b>${pc('einsatz')}</b></div><div><span>Fahrzeuge frei</span><b>${ms.filter(m => r(m.id).status === 'verfuegbar').length}/${ms.length}</b></div></div>
+    <div class="mtl">${ms.map(m => { const x = r(m.id); return `<span class="${lab(x)}" title="${esc({ verfuegbar: 'verfügbar', einsatz: 'im Einsatz', rueck: 'Rückfahrt', belassen: 'vor Ort belassen', ausser: 'ausser Betrieb' }[lab(x)] || x.status)}">${esc(m.name)}</span>`; }).join('')}</div>`;
+  $('#aMf').href = '../mehrfach/';
+  void ps;
+}
+
+/* ---------- Lage-Karte ---------- */
+let map = null, lay = null, mapReset = false;
+function drawMap() {
+  if (!S.E || !window.L) return;
+  if (!map) { map = L.map('map', { zoomControl: true, attributionControl: false }).setView([47.4655, 9.5905], 14);
+    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 19 }).addTo(map); lay = L.layerGroup().addTo(map); }
+  lay.clearLayers();
+  for (const o of curPlans()) {
+    if (o.geo === 'linie' && o.pts.length > 1) L.polyline(o.pts, { color: '#44546a', weight: 5 }).bindTooltip(o.name).addTo(lay);
+    else if (o.geo === 'flaeche' && o.pts.length > 2) L.polygon(o.pts, { color: '#44546a', weight: 2 }).bindTooltip(o.name).addTo(lay);
+    else if (o.lat != null) L.circle([o.lat, o.lng], { radius: o.radius || 100, color: '#44546a', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
+  }
+  if (S.E.lat != null) {
+    L.marker([S.E.lat, S.E.lng], { icon: L.divIcon({ className: '', html: '<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c8102e;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)"></div>', iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(lay);
+    if (S.wx) L.marker([S.E.lat, S.E.lng], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="wind" style="transform:translate(34px,-40px) rotate(${S.wx.dir}deg)" title="Wind">⬇</div>`, iconSize: [0, 0] }) }).addTo(lay);
+    if (mapReset) { map.setView([S.E.lat, S.E.lng], 16); mapReset = false; }
+  }
+  setTimeout(() => map.invalidateSize(), 50);
+}
+
+/* ---------- Wind und Wetter (Open-Meteo, ohne Schlüssel) ---------- */
+const DIRS = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
+async function wetter() {
+  if (!S.E) return; const la = S.E.lat ?? 47.4667, lo = S.E.lng ?? 9.5667;
+  try {
+    const w = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation&timezone=Europe%2FZurich`).then(r => { if (!r.ok) throw 0; return r.json(); });
+    const c = w.current; S.wx = { dir: c.wind_direction_10m, v: c.wind_speed_10m, g: c.wind_gusts_10m, t: c.temperature_2m };
+    $('#wxA').style.transform = `rotate(${c.wind_direction_10m}deg)`; $('#wxA').textContent = '↓';
+    $('#wxV').textContent = `${Math.round(c.wind_speed_10m)} km/h aus ${DIRS[Math.round(c.wind_direction_10m / 45) % 8]}`;
+    $('#wxD').textContent = `Böen ${Math.round(c.wind_gusts_10m)} km/h · ${Math.round(c.temperature_2m)} °C${c.precipitation > 0 ? ' · Niederschlag' : ''}`;
+    $('#wx').hidden = false; drawMap();
+  } catch (e) { /* ohne Wetter weiter */ }
+}
+setInterval(wetter, 10 * 60000);
+
+/* ---------- Führungsrhythmus ---------- */
+const RH = [5, 10, 15, 20, 30];
+function rhTick() {
+  if (!S.E) return; const r = S.E.rh || { int: 10, last: S.E.t }, b = $('#bRh');
+  if (!r.int) { b.classList.remove('due'); $('#rhT').textContent = 'aus'; return; }
+  const left = Math.round(((r.last || S.E.t) + r.int * 60000 - Date.now()) / 1000), a = Math.abs(left);
+  $('#rhT').textContent = (left < 0 ? '+' : '') + pad(Math.floor(a / 60)) + ':' + pad(a % 60);
+  b.firstElementChild.textContent = left < 0 ? 'Lage fällig' : 'Lage in'; b.classList.toggle('due', left < 0 && !S.E.closed);
+}
+setInterval(rhTick, 1000);
+let rhInt = 10;
+const renderRhInt = () => { $('#rhInt').innerHTML = [...RH, 0].map(n => `<button type="button" data-n="${n}" class="${rhInt === n ? 'on' : ''}">${n ? n + ' Min.' : 'Aus'}</button>`).join(''); };
+$('#bRh').onclick = () => { if (!S.E) return; rhInt = (S.E.rh || {}).int ?? 10; renderRhInt(); $('#dRh').querySelector('form').reset(); $('#dRh').showModal(); };
+$('#rhInt').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) { rhInt = +b.dataset.n; renderRhInt(); } });
+$('#dRh').addEventListener('close', () => {
+  if ($('#dRh').returnValue !== 'ok' || !S.E) return; const t = $('#dRh').querySelector('[name=txt]').value.trim();
+  upd({ rh: { int: rhInt, last: Date.now() } }); jEntry('Lagebeurteilung' + (t ? ': ' + t : ' erfolgt') + (rhInt ? ` (nächste in ${rhInt} Min.)` : ''), 'text');
+});
+
+/* ---------- Übergabe / Ende ---------- */
+$('#bUeb').onclick = () => {
+  if (!S.E) return; const n = prompt('Neuer Einsatzleiter (Name):', ''); if (!n || !n.trim()) return;
+  const offen = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => i.pflicht ? '! ' + i.text : null)).filter(Boolean);
+  upd({ el: n.trim() }); jEntry(`Übergabe Einsatzleitung von ${S.E.el || '–'} an ${n.trim()}` + (offen.length ? ` · offene Pflichtpunkte: ${offen.map(x => x.slice(2)).join('; ')}` : ''), 'text', true);
+  msg('Übergabe eingetragen');
+};
+$('#bEnd').onclick = () => {
+  if (!S.E) return;
+  const pf = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => i.pflicht && !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => c.name + ': ' + i.text));
+  if (!confirm((pf.length ? `Noch offene Pflichtpunkte:\n- ${pf.join('\n- ')}\n\n` : '') + 'Einsatz in der Kachel «Einsatzleiter» beenden?')) return;
+  upd({ closed: true, end: Date.now() }); jEntry('Einsatzleiter-Übersicht beendet' + (pf.length ? ` (offen: ${pf.join('; ')})` : ''), 'auto');
+  $('#bSw').click();
+};
+
+const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+boot();
+window.EL_TEST = { S, render, renderBau, renderDocs, renderMittel, drawMap, wetter };
+window.EL_VERSION = VERSION;

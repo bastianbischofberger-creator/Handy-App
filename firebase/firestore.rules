@@ -31,6 +31,10 @@ service cloud.firestore {
     }
 
     // ---------- Einsatzjournal ----------
+    // ---------- Checklisten / Einsatzleiter ----------
+    match /cl_vorlagen/{cid} { allow read, write: if staff(); }
+    match /el_einsaetze/{eid} { allow read, write: if staff(); }
+
     match /journale/{jid} {
       allow read, write: if staff();
       match /{path=**} { allow read, write: if staff(); }

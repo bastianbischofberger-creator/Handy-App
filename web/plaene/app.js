@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -62,7 +62,7 @@ function start() {
 }
 // kleiner Index für den Hinweis auf der Startseite (gleiche Herkunft → gleicher Speicher)
 function writeIndex() {
-  const idx = S.list.filter(o => o.lat != null).map(o => ({ id: o.id, name: o.name, adr: o.adr || '', lat: o.lat, lng: o.lng, radius: o.radius || 100, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: ptsOf(o) }));
+  const idx = S.list.filter(o => o.lat != null || o.trig).map(o => ({ id: o.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || 100, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: ptsOf(o), trig: o.trig || '', pdf: !!o.pdf }));
   try { localStorage.setItem('fw-plaene', JSON.stringify({ t: Date.now(), list: idx })); } catch (e) {}
 }
 
@@ -209,7 +209,7 @@ function openForm(o) {
   ftags = o ? [...(o.tags || [])] : []; renderTags();
   fpos = o && o.lat != null ? { lat: o.lat, lng: o.lng } : null;
   fline = o ? ptsOf(o) : []; setGeo(o && o.geo ? o.geo : 'punkt', true);
-  if (o) { for (const k of ['name', 'typ', 'adr', 'stand', 'pruef', 'bem']) if (o[k] != null) f.elements[k].value = o[k]; f.elements.radius.value = o.radius || 100; }
+  if (o) { for (const k of ['name', 'typ', 'adr', 'stand', 'pruef', 'bem', 'trig']) if (o[k] != null) f.elements[k].value = o[k]; f.elements.radius.value = o.radius || 100; }
   $('#pdfN').textContent = o && o.pdf ? o.pdf.name : 'Noch kein PDF'; $('#pdfI').textContent = o && o.pdf ? Math.round(o.pdf.size / 1024) + ' KB · neues PDF wählen zum Ersetzen' : 'max. 8 MB';
   $('#dF').showModal();
   if (!fmap) {
@@ -259,7 +259,7 @@ f.addEventListener('submit', async e => {
   const repr = fgeo === 'punkt' ? fpos : (c => ({ lat: c[0], lng: c[1] }))(fgeo === 'linie' ? fline[Math.floor(fline.length / 2)] : center(fline));
   const id = edit ? edit.id : uid(), now = Date.now();
   const data = { name: v('name'), typ: v('typ'), adr: v('adr'), gemeinde: (v('adr').match(/\d{4}\s+([^,]+)$/) || [])[1] || '', lat: repr.lat, lng: repr.lng, radius: +f.elements.radius.value, geo: fgeo, line: fgeo === 'punkt' ? [] : encL(fline),
-    stand: v('stand'), pruef: v('pruef'), tags: ftags, bem: v('bem'), upd: now, by: S.user.email, test: true, created: edit ? (edit.created || now) : now, pdf: edit ? (edit.pdf || null) : null };
+    stand: v('stand'), pruef: v('pruef'), tags: ftags, bem: v('bem'), trig: v('trig'), upd: now, by: S.user.email, test: true, created: edit ? (edit.created || now) : now, pdf: edit ? (edit.pdf || null) : null };
   $('#bSave').disabled = true;
   try {
     if (pdfFile) {
