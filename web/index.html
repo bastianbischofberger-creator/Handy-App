@@ -506,7 +506,7 @@
       touchRotate: false,
       rotateControl: false,
       bearing: 0,
-    }).setView([46.8, 8.23], 8);
+    }).setView(CFG.privat ? [47.4245, 9.3767] : [46.8, 8.23], CFG.privat ? 14 : 8); // Polizei Lagekarte: Start in der Stadt St. Gallen, bis der Standort da ist
 
     // Kartenausschnitt der aktiven Skizze merken
     map.on('moveend', () => {
@@ -651,6 +651,17 @@
     // Der eigene Standort wird nicht als Punkt gezeigt; der Knopf ◎ springt nur dorthin.
     let myPos = null, firstFix = true;
 
+    const IOS_HILFE = 'Bitte erlaube den Zugriff auf deinen Standort. Auf dem iPhone: Einstellungen › Datenschutz › Ortungsdienste › Safari-Websites › «Beim Verwenden».';
+    // Polizei Lagekarte: Text je nach Gerät. Am PC keine Anleitung (Ortung ist dort vom Unternehmen gesperrt).
+    function standortHilfe() {
+      if (!CFG.privat) return IOS_HILFE;
+      const ua = navigator.userAgent || '';
+      const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      if (ios) return IOS_HILFE;
+      if (/Android/.test(ua)) return 'Bitte erlaube den Zugriff auf deinen Standort. In Chrome: Schloss-Symbol links in der Adressleiste › Berechtigungen › Standort › «Zulassen».';
+      return 'Die Ortung wird auf diesem Gerät von der Stadt St. Gallen blockiert.';
+    }
+
     function startWatching() {
       if (!navigator.geolocation) return;
       navigator.geolocation.watchPosition(
@@ -661,7 +672,7 @@
         },
         (err) => {
           if (err.code === 1) {
-            dialog('Kein Standort', 'Bitte erlaube den Zugriff auf deinen Standort. Auf dem iPhone: Einstellungen › Datenschutz › Ortungsdienste › Safari-Websites › «Beim Verwenden».', [{ label: 'OK', primary: true }]);
+            dialog('Kein Standort', standortHilfe(), [{ label: 'OK', primary: true }]);
           }
         },
         { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 },
