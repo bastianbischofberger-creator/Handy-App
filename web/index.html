@@ -117,6 +117,11 @@
     .badge { display: flex; align-items: center; justify-content: center; border-radius: 50%;
       border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); color: #fff; font-weight: 800; }
     .symbolIcon { background: none; border: 0; }
+    .myDot { width: 22px; height: 22px; border-radius: 50%; background: #1E88E5; border: 3px solid #fff; box-sizing: border-box; opacity: 0.1; pointer-events: none; }
+    .vtx { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; }
+    .vtx i { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid; box-sizing: border-box; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+    .vtx.sel i { width: 22px; height: 22px; background: #FFD600; border-color: #000 !important; }
+    .vtx.mid i { width: 12px; height: 12px; border-width: 2px; opacity: 0.75; }
     .draftDot { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid; }
 
     #shareView { position: fixed; inset: 0; z-index: 1900; background: rgba(0,0,0,.85); display: none;
@@ -648,8 +653,15 @@
     const draftLayer = L.layerGroup().addTo(map);
 
     // ---------- Standort ----------
-    // Der eigene Standort wird nicht als Punkt gezeigt; der Knopf ◎ springt nur dorthin.
+    // In der Lagekarte wird der eigene Standort nicht als Punkt gezeigt; der Knopf ◎ springt nur dorthin.
     let myPos = null, firstFix = true;
+    // Polizei Lagekarte: eigener Standort als blauer Punkt, nur zu 10 % sichtbar, damit er nichts verdeckt
+    let myDot = null;
+    function showMyDot(ll) {
+      if (!CFG.privat) return;
+      if (myDot) { myDot.setLatLng(ll); return; }
+      myDot = L.marker(ll, { icon: L.divIcon({ className: 'symbolIcon', html: '<div class="myDot"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, keyboard: false, zIndexOffset: -1000 }).addTo(map);
+    }
 
     function startWatching() {
       if (!navigator.geolocation) return;
@@ -657,6 +669,7 @@
         (pos) => {
           const ll = [pos.coords.latitude, pos.coords.longitude];
           myPos = ll;
+          showMyDot(ll);
           if (firstFix) { firstFix = false; map.flyTo(ll, 17, { duration: 0.8 }); }
         },
         (err) => {
@@ -926,8 +939,59 @@
       return L.divIcon({ className: 'symbolIcon', html: '<div class="pin">' + PIN_SVG + (label ? '<span>' + esc(label) + '</span>' : '') + '</div>', iconSize: [0, 0], iconAnchor: [0, 0] });
     }
 
+    // Polizei Lagekarte: Eckpunkte einer ausgewählten Zone oder Rettungsachse bearbeiten.
+    // Grosse Punkte ziehen = verschieben, antippen = auswählen (dann «Punkt löschen»),
+    // kleine Punkte in der Mitte einer Seite ziehen oder antippen = neuen Punkt einfügen.
+    const vertexEditable = (t) => CFG.privat && !viewOnly && !!t && !t.freehand && !t.facade;
+    const minPoints = (t) => (t.closed ? 3 : 2);
+    function renderHandles() {
+      if (mode.kind !== 'edit' || mode.ref !== 'line') return;
+      const line = findZone(mode.selId);
+      const t = line && findLine(line.typeId);
+      if (!vertexEditable(t)) return;
+      const n = line.points.length;
+      const icon = (cls) => L.divIcon({ className: 'symbolIcon', html: '<div class="vtx' + cls + '"><i style="border-color:' + t.color + '"></i></div>', iconSize: [30, 30], iconAnchor: [15, 15] });
+      const toPt = (ll) => ({ latitude: ll.lat, longitude: ll.lng });
+      let raf = 0;
+      const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderDrawing(); }); };
+      const done = (idx) => { mode.vIdx = idx; save(); renderDrawing(); renderDraft(); renderUI(); };
+      const opts = (cls) => ({ icon: icon(cls), draggable: true, autoPan: true, keyboard: false, zIndexOffset: cls === ' mid' ? 1500 : 2000 });
+      line.points.forEach((p, i) => {
+        const m = L.marker([p.latitude, p.longitude], opts(mode.vIdx === i ? ' sel' : ''));
+        m.on('drag', () => { line.points[i] = toPt(m.getLatLng()); redraw(); });
+        m.on('dragend', () => done(i));
+        m.on('click', () => { mode.vIdx = mode.vIdx === i ? null : i; renderDraft(); renderUI(); });
+        m.addTo(draftLayer);
+      });
+      // Mitte jeder Seite (bei Zonen auch die Seite vom letzten zurück zum ersten Punkt)
+      const segs = t.closed && n >= 3 ? n : n - 1;
+      for (let i = 0; i < segs; i++) {
+        const a = line.points[i], b = line.points[(i + 1) % n];
+        const m = L.marker([(a.latitude + b.latitude) / 2, (a.longitude + b.longitude) / 2], opts(' mid'));
+        m.on('dragstart', () => { line.points.splice(i + 1, 0, toPt(m.getLatLng())); });
+        m.on('drag', () => { line.points[i + 1] = toPt(m.getLatLng()); redraw(); });
+        m.on('dragend', () => done(i + 1));
+        m.on('click', () => { line.points.splice(i + 1, 0, toPt(m.getLatLng())); done(i + 1); });
+        m.addTo(draftLayer);
+      }
+    }
+    function deleteVertex(line) {
+      const t = findLine(line.typeId);
+      if (line.points.length <= minPoints(t)) {
+        dialog('Punkt löschen', (t.axis ? 'Eine Rettungsachse braucht mindestens 2 Punkte.' : 'Eine Zone braucht mindestens 3 Punkte.') + ' Mit «Löschen» kannst du sie ganz entfernen.', [{ label: 'OK', primary: true }]);
+        return;
+      }
+      line.points.splice(mode.vIdx, 1);
+      mode.vIdx = null;
+      save();
+      renderDrawing();
+      renderDraft();
+      renderUI();
+    }
+
     function renderDraft() {
       draftLayer.clearLayers();
+      renderHandles();
       if (mode.kind !== 'linie' || !mode.typeId || mode.points.length === 0) return;
       const t = findLine(mode.typeId);
       if (t.facade) addFacade(draftLayer, mode.points, 1, true);
@@ -1111,6 +1175,14 @@
         return mode.points.length === 0
           ? 'Tippe Punkt für Punkt auf die Karte, um die ' + t.name + ' zu zeichnen.' + (t.axis ? ' Der Pfeil zeigt zum letzten Punkt.' : '')
           : mode.points.length + ' Punkt(e) gesetzt. Weiter tippen oder «' + (t.axis ? 'Achse' : 'Zone') + ' fertig» drücken.';
+      }
+      if (mode.kind === 'edit' && mode.ref === 'line') {
+        const z = findZone(mode.selId);
+        if (z && vertexEditable(findLine(z.typeId))) {
+          return z.points[mode.vIdx]
+            ? 'Punkt ausgewählt: ziehen zum Verschieben oder unten «Punkt löschen».'
+            : 'Punkte ziehen zum Verschieben, antippen zum Löschen. Kleine Punkte dazwischen fügen einen Punkt ein.';
+        }
       }
       // Empfänger einer geteilten Lage soll wissen, dass er nur schaut
       if (viewOnly) return 'Geteilte Lage: nur ansehen. Deine eigene Zeichnung bleibt unverändert.';
@@ -1387,8 +1459,14 @@
         panel.appendChild(title);
         if (t.text) textControls(item).forEach((el) => panel.appendChild(el));
         adjustControls(item, isLine).forEach((el) => panel.appendChild(el));
+        if (isLine && vertexEditable(t) && item.points[mode.vIdx]) {
+          panel.appendChild(row([
+            button('Punkt abwählen', '', () => { mode.vIdx = null; renderDraft(); renderUI(); }),
+            button('Punkt löschen', 'danger', () => deleteVertex(item)),
+          ]));
+        }
         panel.appendChild(row([
-          button('Löschen', 'danger', () => askDelete(item, isLine)),
+          button(isLine && vertexEditable(t) ? (t.axis ? 'Achse löschen' : 'Zone löschen') : 'Löschen', 'danger', () => askDelete(item, isLine)),
           button('Fertig', 'primary', () => setMode({ kind: 'ansehen' })),
         ]));
       }
