@@ -134,6 +134,8 @@
       flex-direction: column; padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px); gap: 12px; }
     #shareView.open { display: flex; }
     #shareButtons .btn.arrow { flex: 0 0 52px; font-size: 26px; padding-left: 0; padding-right: 0; }
+    #shareButtons.wrap { flex-wrap: wrap; }
+    #shareButtons .btn.half { flex: 1 1 calc(50% - 4px); }
     #shareImg { flex: 1; min-height: 0; width: 100%; object-fit: contain; -webkit-touch-callout: default; }
     #shareNote { color: #fff; font-size: 14px; text-align: center; }
     #shareImg.qr { image-rendering: pixelated; }
@@ -2183,6 +2185,7 @@
         + (url.length > 700 ? ' Der Code ist sehr fein: Kamera nah und ruhig halten. Klappt es nicht, schicke den Link.' : '');
       const btns = document.getElementById('shareButtons');
       btns.innerHTML = '';
+      btns.classList.remove('wrap');
       btns.appendChild(button('Schliessen', '', closeShare));
       btns.appendChild(button('🔗 Link senden', 'primary', () => sendLage(editable)));
       document.getElementById('shareView').classList.add('open');
@@ -2289,7 +2292,10 @@
           const place = [a.dplz4, a.dplzname || a.ggdename].filter(Boolean).join(' ');
           // Abstand in Metern (genug genau für kurze Strecken)
           const m = x == null ? 0 : Math.hypot((x - lng) * 111320 * Math.cos((lat * Math.PI) / 180), (y - lat) * 110540);
-          if (!best || m < best.m) best = { m, text: street + (place ? ', ' + place : '') };
+          // Polizei Lagekarte: Nebengebäude haben im Register Nummern wie «3.02» (keine Postadresse);
+          // eine richtige Hausnummer in der Nähe hat Vorrang (gilt als 20 m näher)
+          const rank = m + (CFG.privat && /\d\.\d+\s*$/.test(street) ? 20 : 0);
+          if (!best || rank < best.rank) best = { m, rank, text: street + (place ? ', ' + place : '') };
         });
         return best ? (best.m > 25 ? 'bei ' : '') + best.text : null;
       }).catch(() => null);
@@ -2443,12 +2449,25 @@
       };
       const btns = document.getElementById('shareButtons');
       btns.innerHTML = '';
+      btns.classList.remove('wrap');
       btns.appendChild(button('‹', 'arrow', () => { at = (at + urls.length - 1) % urls.length; show(); }));
       btns.appendChild(button('Schliessen', '', closeShare));
-      if (canShare) btns.appendChild(button('📤 Teilen (' + files.length + ')', 'primary', () => navigator.share({ files, text }).catch(() => {})));
+      if (canShare && CFG.privat) shareSplitButtons(btns, files, text);
+      else if (canShare) btns.appendChild(button('📤 Teilen (' + files.length + ')', 'primary', () => navigator.share({ files, text }).catch(() => {})));
       btns.appendChild(button('›', 'arrow', () => { at = (at + 1) % urls.length; show(); }));
       show();
       document.getElementById('shareView').classList.add('open');
+    }
+    // Polizei Lagekarte: Bilder und Text getrennt teilen. Threema (und andere Apps) nehmen bei Bild + Text
+    // zusammen nur den Text und lassen die Bilder weg. Zwei Knöpfe oben, darunter Blättern und Schliessen.
+    function shareSplitButtons(btns, files, text) {
+      btns.classList.add('wrap');
+      const n = files.length;
+      const first = [
+        button(n > 1 ? '🖼 ' + n + ' Bilder teilen' : '🖼 Bild teilen', 'primary half', () => navigator.share({ files }).catch(() => {})),
+        button('📝 Text teilen', 'primary half', () => navigator.share({ text }).catch(() => {})),
+      ];
+      first.reverse().forEach((b) => btns.insertBefore(b, btns.firstChild));
     }
     function fileFromDataUrl(dataUrl, name) {
       try {
@@ -2481,8 +2500,11 @@
         : 'Halte das Bild gedrückt und wähle «In Fotos sichern» oder «Teilen».';
       const btns = document.getElementById('shareButtons');
       btns.innerHTML = '';
+      btns.classList.remove('wrap');
       btns.appendChild(button('Schliessen', '', closeShare));
-      if (canShareFile) {
+      if (canShareFile && CFG.privat) {
+        shareSplitButtons(btns, [file], text);
+      } else if (canShareFile) {
         btns.appendChild(button('📤 Teilen', 'primary', () => {
           navigator.share({ files: [file], text }).catch(() => {});
         }));
