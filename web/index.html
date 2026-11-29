@@ -1954,6 +1954,14 @@
       });
       extra.appendChild(label);
       extra.appendChild(seg);
+      // Polizei Lagekarte: Stand der geladenen Version (wird beim Veröffentlichen eingesetzt)
+      if (CFG.privat && CFG.version) {
+        const ver = document.createElement('div');
+        ver.className = 'optLabel';
+        ver.style.cssText = 'font-weight:normal;font-size:11px;text-align:center;margin-top:10px';
+        ver.textContent = 'Version vom ' + CFG.version;
+        extra.appendChild(ver);
+      }
       // Kartenart unter den Knöpfen, «Abbrechen» ganz unten
       const dlgBox = document.getElementById('dialogBox');
       dlgBox.insertBefore(extra, box.nextSibling);
