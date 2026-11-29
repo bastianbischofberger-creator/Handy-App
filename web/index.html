@@ -136,7 +136,9 @@
     #shareView.open { display: flex; }
     #shareButtons .btn.arrow { flex: 0 0 52px; font-size: 26px; padding-left: 0; padding-right: 0; }
     #shareButtons.wrap { flex-wrap: wrap; }
+    svg.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
     #shareButtons .btn.half { flex: 1 1 calc(50% - 4px); }
+    #shareButtons .btn.third { flex: 1 1 calc(33.3% - 6px); }
     #shareImg { flex: 1; min-height: 0; width: 100%; object-fit: contain; -webkit-touch-callout: default; }
     #shareNote { color: #fff; font-size: 14px; text-align: center; }
     #shareImg.qr { image-rendering: pixelated; }
@@ -1944,8 +1946,10 @@
         '<h4>📤 Teilen</h4>' +
         '<ul>' +
         '<li><b>Lage als Foto:</b> ein Bild der Karte. Der Empfänger kann es nur ansehen.</li>' +
-        '<li><b>Bilder und GPS-Punkte getrennt schicken:</b> zuerst «🖼 Bilder teilen», dann «📍 GPS-Punkt teilen» (Text mit Google-Maps-Link). ' +
+        '<li><b>Bilder und GPS-Punkte getrennt schicken:</b> zuerst «' + ICON_BILD + ' Bilder teilen», dann «📍 GPS-Punkt teilen» (Text mit Google-Maps-Link). ' +
         'Zusammen geschickt lässt Threema die Bilder weg.</li>' +
+        (CFG.privat ? '<li><b>Am PC per Outlook:</b> «' + ICON_MAIL + ' Per Outlook senden» lädt die Bilder in den Download-Ordner und öffnet eine neue Mail mit Betreff, Adressen und Google-Maps-Links. ' +
+        'Die Bilder dann aus «Downloads» in die Mail ziehen. Sie sind verkleinert (JPEG, meist unter 1 MB pro Bild).</li>' : '') +
         '<li><b>Lage online › Nur ansehen:</b> Der Empfänger öffnet die Lage per Link oder QR-Code, kann aber nichts ändern.</li>' +
         '<li><b>Lage online › Bearbeiten:</b> Der Kollege öffnet den Link oder scannt den QR-Code und kann die Lage auf seinem Gerät weiterzeichnen. ' +
         (CFG.privat ? 'Achtung: Die übernommene Lage ersetzt dort seine eigene Skizze.</li>' : 'Die übernommene Lage wird dort als neue Skizze angelegt.</li>') +
@@ -2064,7 +2068,7 @@
         { label: '🚒 Fahrzeuge', primary: true, onClick: () => shareItems('fahrzeuge') },
         { label: '⚠️ Zonen', primary: true, onClick: () => shareItems('zonen') },
         { label: '🏢 Fassaden', primary: true, onClick: () => shareItems('fassaden') },
-        { label: '🗂 Alles als Details', primary: true, onClick: () => shareItems('alle') },
+        { label: (CFG.privat ? '📋' : '🗂') + ' Alles als Details', primary: true, onClick: () => shareItems('alle') },
         { label: '📷 Lage als Foto', primary: true, onClick: shareSnapshot },
         { label: '🔗 Lage online', primary: true, onClick: shareLage },
       ], true);
@@ -2366,10 +2370,10 @@
       const titleOf = (i) => (i === 0 ? 'Übersicht' : items[i - 1].title);
       try {
         shots.forEach((sh, i) => {
-          const url = sh.canvas.toDataURL('image/png');
+          const url = exportImage(sh.canvas);
           urls.push(url);
           const name = i === 0 ? 'Uebersicht' : titleOf(i).replace(/[^A-Za-z0-9äöüÄÖÜ]+/g, '-');
-          files.push(fileFromDataUrl(url, APP_FILE + '-' + name + '.png'));
+          files.push(fileFromDataUrl(url, APP_FILE + '-' + name + extOf(url)));
         });
       } catch (e) {
         dialog('Bild geht gerade nicht', 'Die Bilder konnten nicht erstellt werden. Mach stattdessen Bildschirmfotos.', [{ label: 'OK', primary: true }]);
@@ -2398,33 +2402,92 @@
       btns.classList.remove('wrap');
       btns.appendChild(button('‹', 'arrow', () => { at = (at + urls.length - 1) % urls.length; show(); }));
       btns.appendChild(button('Schliessen', '', closeShare));
-      if (canShare) shareSplitButtons(btns, files, text);
+      if (canShare || (CFG.privat && onPc() && files.length)) shareSplitButtons(btns, files, text, canShare);
       btns.appendChild(button('›', 'arrow', () => { at = (at + 1) % urls.length; show(); }));
       show();
       document.getElementById('shareView').classList.add('open');
     }
     // Bilder und GPS-Punkte (Text mit Karten-Link) getrennt teilen. Threema (und andere Apps) nehmen bei Bild + Text
     // zusammen nur den Text und lassen die Bilder weg. Zwei Knöpfe oben, darunter Blättern und Schliessen.
-    function shareSplitButtons(btns, files, text) {
+    // Bild-Symbol als SVG: das Emoji 🖼 fehlt auf manchen Windows-PCs (leeres Kästchen)
+    const ICON_BILD = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+      + '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg>';
+    const ICON_MAIL = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+      + '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>';
+    // Am PC: Bilder in den Download-Ordner laden und eine neue Mail öffnen (Betreff, Adressen, Google-Maps-Links).
+    // Anhängen kann eine Webseite nicht selbst: die Bilder aus «Downloads» in die Mail ziehen.
+    function sendOutlook(files, text) {
+      saveFiles(files);
+      const nl = text.indexOf('\n');
+      const subject = nl < 0 ? text : text.slice(0, nl);
+      const body = (nl < 0 ? '' : text.slice(nl + 1)) + '\n\n(Bilder im Anhang)';
+      setTimeout(() => {
+        const a = document.createElement('a');
+        a.href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+        a.click();
+      }, files.length * 400 + 200);
+      document.getElementById('shareNote').textContent = (files.length > 1 ? 'Die Bilder sind' : 'Das Bild ist')
+        + ' im Download-Ordner. Bitte in die neue Mail ziehen.';
+    }
+    function iconButton(svg, label, cls, onClick) {
+      const b = button(label, cls, onClick);
+      b.insertAdjacentHTML('afterbegin', svg + ' ');
+      return b;
+    }
+    function shareSplitButtons(btns, files, text, canShare = true) {
       const gps = (text.match(/https:\/\//g) || []).length;
       btns.classList.add('wrap');
       const n = files.length;
-      const first = [
-        button(n > 1 ? '🖼 ' + n + ' Bilder teilen' : '🖼 Bild teilen', 'primary half', () => navigator.share({ files }).catch(() => {})),
-        button(gps > 1 ? '📍 GPS-Punkte teilen' : '📍 GPS-Punkt teilen', 'primary half', () => navigator.share({ text }).catch(() => {})),
+      const save = CFG.privat && onPc();
+      const cls = 'primary ' + (!canShare ? '' : save ? 'third' : 'half');
+      const first = !canShare ? [] : [
+        iconButton(ICON_BILD, n > 1 ? n + ' Bilder teilen' : 'Bild teilen', cls, () => navigator.share({ files }).catch(() => {})),
+        button(gps > 1 ? '📍 GPS-Punkte teilen' : '📍 GPS-Punkt teilen', cls, () => navigator.share({ text }).catch(() => {})),
       ];
+      if (save) first.push(iconButton(ICON_MAIL, 'Per Outlook senden', cls, () => sendOutlook(files, text)));
       first.reverse().forEach((b) => btns.insertBefore(b, btns.firstChild));
     }
     // Karten-Link im geteilten Text: Google Maps (öffnet auf iPhone und Android)
     function mapLink(lat, lng) {
       return 'https://www.google.com/maps/search/?api=1&query=' + lat.toFixed(6) + ',' + lng.toFixed(6);
     }
+    // Polizei Lagekarte: Bilder als JPEG und höchstens 2048 Pixel breit/hoch (statt PNG mit über 15 MB pro Bild),
+    // damit sie auch per Mail (Outlook, ~20 MB) durchgehen; Beschriftungen bleiben gut lesbar
+    const EXPORT_MAX = 2048;
+    function exportImage(canvas) {
+      if (!CFG.privat) return canvas.toDataURL('image/png');
+      let c = canvas;
+      const k = EXPORT_MAX / Math.max(canvas.width, canvas.height);
+      if (k < 1) {
+        c = document.createElement('canvas');
+        c.width = Math.round(canvas.width * k);
+        c.height = Math.round(canvas.height * k);
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(canvas, 0, 0, c.width, c.height);
+      }
+      return c.toDataURL('image/jpeg', 0.8);
+    }
+    const extOf = (dataUrl) => (dataUrl.startsWith('data:image/jpeg') ? '.jpg' : '.png');
+    // Am PC: Bilder herunterladen (das Windows-Teilen-Fenster zeigt das klassische Outlook nicht)
+    const onPc = () => !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+    function saveFiles(files) {
+      files.forEach((f, i) => setTimeout(() => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(f);
+        a.download = f.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      }, i * 400));
+    }
     function fileFromDataUrl(dataUrl, name) {
       try {
         const bin = atob(dataUrl.split(',')[1]);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        return new File([bytes], name, { type: 'image/png' });
+        return new File([bytes], name, { type: dataUrl.slice(5, dataUrl.indexOf(';')) });
       } catch (e) { return null; }
     }
 
@@ -2432,7 +2495,7 @@
       let snap, dataUrl;
       try {
         snap = snapshotCanvas();
-        dataUrl = snap.canvas.toDataURL('image/png');
+        dataUrl = exportImage(snap.canvas);
       } catch (e) {
         dialog('Bild geht gerade nicht', 'Das Bild konnte nicht erstellt werden. Mach stattdessen ein Bildschirmfoto: Seitentaste und Lauter-Taste gleichzeitig drücken.', [{ label: 'OK', primary: true }]);
         return;
@@ -2441,7 +2504,7 @@
       const text = APP_NAME + ' ' + snap.stamp + '\nKartenmitte: ' + mapLink(c.lat, c.lng, 'Einsatzort');
 
       // Datei schon jetzt vorbereiten, damit «Teilen» direkt beim Tippen öffnet
-      const file = fileFromDataUrl(dataUrl, APP_FILE + '-' + snap.stamp.replace(/[ .:]/g, '-') + '.png');
+      const file = fileFromDataUrl(dataUrl, APP_FILE + '-' + snap.stamp.replace(/[ .:]/g, '-') + extOf(dataUrl));
       const canShareFile = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
 
       document.getElementById('shareImg').src = dataUrl;
@@ -2452,8 +2515,8 @@
       btns.innerHTML = '';
       btns.classList.remove('wrap');
       btns.appendChild(button('Schliessen', '', closeShare));
-      if (canShareFile) {
-        shareSplitButtons(btns, [file], text);
+      if (canShareFile || (CFG.privat && onPc() && file)) {
+        shareSplitButtons(btns, [file], text, canShareFile);
       }
       document.getElementById('shareView').classList.add('open');
     }
