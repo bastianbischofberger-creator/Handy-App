@@ -2005,6 +2005,8 @@
         '<h4>📤 Teilen</h4>' +
         '<ul>' +
         '<li><b>Lage als Foto:</b> ein Bild der Karte. Der Empfänger kann es nur ansehen.</li>' +
+        '<li><b>Bilder und GPS-Punkte getrennt schicken:</b> zuerst «🖼 Bilder teilen», dann «📍 GPS-Punkt teilen» (Text mit Google-Maps-Link). ' +
+        'Zusammen geschickt lässt Threema die Bilder weg.</li>' +
         '<li><b>Lage online › Nur ansehen:</b> Der Empfänger öffnet die Lage per Link oder QR-Code, kann aber nichts ändern.</li>' +
         '<li><b>Lage online › Bearbeiten:</b> Der Kollege öffnet den Link oder scannt den QR-Code und kann die Lage auf seinem Gerät weiterzeichnen. ' +
         'Achtung: Die übernommene Lage ersetzt dort seine eigene Skizze.</li>' +
@@ -2463,14 +2465,15 @@
       show();
       document.getElementById('shareView').classList.add('open');
     }
-    // Polizei Lagekarte: Bilder und Text getrennt teilen. Threema (und andere Apps) nehmen bei Bild + Text
+    // Polizei Lagekarte: Bilder und GPS-Punkte (Text mit Karten-Link) getrennt teilen. Threema (und andere Apps) nehmen bei Bild + Text
     // zusammen nur den Text und lassen die Bilder weg. Zwei Knöpfe oben, darunter Blättern und Schliessen.
     function shareSplitButtons(btns, files, text) {
+      const gps = (text.match(/https:\/\//g) || []).length;
       btns.classList.add('wrap');
       const n = files.length;
       const first = [
         button(n > 1 ? '🖼 ' + n + ' Bilder teilen' : '🖼 Bild teilen', 'primary half', () => navigator.share({ files }).catch(() => {})),
-        button('📝 Text teilen', 'primary half', () => navigator.share({ text }).catch(() => {})),
+        button(gps > 1 ? '📍 GPS-Punkte teilen' : '📍 GPS-Punkt teilen', 'primary half', () => navigator.share({ text }).catch(() => {})),
       ];
       first.reverse().forEach((b) => btns.insertBefore(b, btns.firstChild));
     }
