@@ -262,6 +262,8 @@ function mehrfach(T, step, k) {
   steps.push(['mfset', start - M, c => { if (!c.get('config/mf_settings')) c.set('config/mf_settings', { org: 'Feuerwehr Rheineck-Thal-Lutzenberg',
     personal: PERS.map(([v, n, r], i) => ({ id: 'mp' + i, vorname: v, name: n, rang: r, fkt: ['Einsatzleiter', 'Führungsunterstützung', 'Gruppenführer', 'Maschinistin', 'Gruppenführer', '', '', 'Motorsäge', '', '', '', ''][i], muster: true })),
     mittel: MITT.map(([n, g], i) => ({ id: 'mm' + i, name: n, gattung: g, info: '', muster: true })) }); }]);
+  // Grunddaten (Kachel «Einstellungen»): 60 Muster-AdF, Fahrzeuge und Geräte
+  steps.push(['stamm', start - M, c => { if (window.FWStamm && !c.get('config/stammdaten')) c.set('config/stammdaten', FWStamm.musterDoc()); }]);
   emit(start, ['Ereignis eröffnet: ' + meta.name, 'KP im Depot Rheineck eingerichtet'], [], Object.keys(res), true);
   while (Q.length) {
     const ev = Q.shift(); const t = ev.t;

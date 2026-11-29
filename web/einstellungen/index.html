@@ -74,6 +74,7 @@ dialog form{padding:18px}
 .lst .gr{flex:none;min-width:46px;font-weight:700;font-size:13px;color:var(--mute)}
 .lst .nr{flex:none;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
 .lst li button{min-height:40px;padding:4px 10px}
+.mu{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--old);border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:6px;vertical-align:2px}
 .info{font-size:14px;color:var(--mute);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px}
 .info b{color:var(--ink)}
 dialog{width:min(520px,96vw)}
@@ -114,6 +115,9 @@ dialog{width:min(520px,96vw)}
     <div class="sec" style="margin-top:18px">AUS DEN APPS ÜBERNEHMEN</div>
     <p class="mute" style="margin:0 0 10px;font-size:14.5px">Holt Personen, Fahrzeuge und Geräte, die noch in der ASÜ oder bei den Mehrfachereignissen erfasst sind und hier fehlen. Musterdaten werden übersprungen.</p>
     <button type="button" id="bImp">Fehlende übernehmen</button>
+    <div class="sec" style="margin-top:18px">MUSTERDATEN ZUM AUSPROBIEREN</div>
+    <p class="mute" style="margin:0 0 10px;font-size:14.5px">60 erfundene AdF mit Grad, Funktion und Atemschutz-Nr. Sie sind mit «Muster» markiert und lassen sich jederzeit mit einem Tipp wieder entfernen. Eigene Einträge bleiben dabei erhalten.</p>
+    <div class="bar"><button type="button" id="bMuster">60 Muster-AdF einfügen</button><button type="button" class="danger" id="bMusterDel">Musterdaten löschen <span id="cM"></span></button></div>
     <p class="mute" id="meta" style="margin:16px 0 0;font-size:13px"></p>
   </section>
 </main>
@@ -146,7 +150,7 @@ dialog{width:min(520px,96vw)}
 <script src="config.js?v=1"></script>
 <script src="../shared/fwsync.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
-<script src="../shared/fwstamm.js?v=1"></script>
-<script type="module" src="app.js?v=1.0.0"></script>
+<script src="../shared/fwstamm.js?v=2"></script>
+<script type="module" src="app.js?v=1.1.0"></script>
 </body>
 </html>

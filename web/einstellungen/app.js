@@ -1,6 +1,6 @@
 /* Einstellungen – Feuerwehr RTL. Grunddaten (Personen, Fahrzeuge, Geräte, Feuerwehr-Name) für alle Apps.
    Firestore: config/stammdaten (nur Konten). Siehe shared/fwstamm.js. */
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -135,6 +135,8 @@ function render() {
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pList').hidden = S.tab === 'allg';
   if (S.tab === 'allg') {
     const f = $('#fOrg'); if (document.activeElement !== f.elements.org) f.elements.org.value = d.org || '';
+    const nM = ['personen', 'fahrzeuge', 'geraete'].reduce((n, k) => n + d[k].filter(x => x.muster).length, 0);
+    $('#cM').textContent = nM ? `(${nM})` : ''; $('#bMusterDel').disabled = !nM;
     $('#meta').textContent = `Version ${VERSION}` + (d.upd ? ` · zuletzt geändert ${dt(d.upd)}${d.by ? ' von ' + d.by : ''}` : '') + (S.user ? ` · angemeldet als ${S.user.email}` : '');
     return;
   }
@@ -143,8 +145,8 @@ function render() {
   const q = norm(S.q);
   const hit = x => !q || norm(Object.values(x).join(' ')).includes(q);
   const rows = l.filter(hit).map(x => S.tab === 'personen'
-    ? `<li><span class="gr">${esc(x.grad || '')}</span><span class="tx"><b>${esc(x.name)} ${esc(x.vorname)}</b>${x.fkt ? `<small>${esc(x.fkt)}</small>` : ''}</span>${x.nr ? `<span class="nr" title="Atemschutz-Nr.">Nr. ${esc(x.nr)}</span>` : ''}<button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`
-    : `<li><span class="tx"><b>${esc(x.name)}</b>${x.typ || x.info ? `<small>${esc([x.typ, x.info].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`);
+    ? `<li><span class="gr">${esc(x.grad || '')}</span><span class="tx"><b>${esc(x.name)} ${esc(x.vorname)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.fkt || x.nr ? `<small>${esc([x.fkt, x.nr ? 'Atemschutz-Nr. ' + x.nr : ''].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`
+    : `<li><span class="tx"><b>${esc(x.name)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.typ || x.info ? `<small>${esc([x.typ, x.info].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`);
   $('#list').innerHTML = rows.join('') || `<li class="empty" style="justify-content:center">${l.length ? 'Nichts gefunden.' : `Noch keine ${T.t}. Mit «+ Hinzufügen» erfassen.`}</li>`;
 }
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; S.tab = b.dataset.t; S.q = ''; $('#q').value = ''; try { localStorage.setItem('es-tab', S.tab); } catch (x) {} render(); });
@@ -179,9 +181,21 @@ $('#fEd').addEventListener('submit', e => {
     o = { name: f.mname.value.trim(), typ: f.typ.value.trim(), info: f.info.value.trim() };
     if (!o.name) { e.preventDefault(); $('#edErr').textContent = 'Bitte einen Namen eingeben.'; return; }
   }
-  if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o); else l.push({ id: uid(P ? 'p' : 'm'), ...o });
+  if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o, { muster: false }); else l.push({ id: uid(P ? 'p' : 'm'), ...o });
   if (!fs || !S.user) { e.preventDefault(); $('#edErr').textContent = 'Bitte zuerst anmelden.'; return; }
   save({ ...S.d, [E.tab]: l }, 'Gespeichert');
+});
+/* ---------- Musterdaten ---------- */
+$('#bMuster').onclick = () => {
+  if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
+  const key = p => norm(p.vorname) + '|' + norm(p.name), have = new Set(S.d.personen.map(key)), ids = new Set(S.d.personen.map(p => p.id)), nrs = new Set(S.d.personen.map(p => p.nr).filter(Boolean));
+  const add = FWStamm.musterPersonen().filter(p => !have.has(key(p))).map(p => ({ ...p, id: ids.has(p.id) ? uid('p') : p.id, nr: p.nr && nrs.has(p.nr) ? '' : p.nr }));
+  if (!add.length) return msg('Die Muster-AdF sind schon da.');
+  save({ ...S.d, personen: [...S.d.personen, ...add] }, `${add.length} Muster-AdF eingefügt`); S.tab = 'personen'; render();
+};
+$('#bMusterDel').onclick = () => confirmBox('Musterdaten löschen?', 'Alle mit «Muster» markierten Einträge werden in allen Apps entfernt. Eigene Einträge bleiben.', () => {
+  const k = l => l.filter(x => !x.muster);
+  save({ ...S.d, personen: k(S.d.personen), fahrzeuge: k(S.d.fahrzeuge), geraete: k(S.d.geraete) }, 'Musterdaten gelöscht');
 });
 function confirmBox(title, text, ok) { $('#cTitle').textContent = title; $('#cText').textContent = text; const d = $('#dC'); d.returnValue = ''; d.onclose = () => { if (d.returnValue === 'ok') ok(); }; d.showModal(); }
 
