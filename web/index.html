@@ -130,6 +130,8 @@
       align-items: center; justify-content: center; padding: 24px; }
     #dialog.open { display: flex; }
     #dialogButtons { flex-wrap: wrap; }
+    /* Polizei Lagekarte: dezenter Copyright-Vermerk (data-copy wird nur dort gesetzt) */
+    #dialogBox[data-copy]::after { content: attr(data-copy); display: block; margin-top: 10px; text-align: center; font-size: 10px; color: #999; }
     .btn.cancel { flex-basis: 100%; background: transparent; color: #555; padding: 10px 6px; }
     #dialogBox { background: #fff; border-radius: 14px; padding: 18px; width: 100%; max-width: 340px; }
     #dialogTitle { font-weight: 700; font-size: 17px; margin-bottom: 6px; }
@@ -290,6 +292,12 @@
     const CFG = Object.assign({ prefix: 'einsatzkarte.', privat: false }, window.LAGE_CFG || {});
     const PFX = CFG.prefix;
     const APP_NAME = CFG.name || 'Lagekarte'; // Polizei-Version: «Polizei Lagekarte»
+    // Polizei Lagekarte: Copyright-Vermerk auf der Karte, in Dialogen, in der Teilen-Ansicht und im geteilten Bild
+    const COPYRIGHT = CFG.privat ? '© 2026 Bastian Bischofberger' : '';
+    if (COPYRIGHT) {
+      document.getElementById('attribution').textContent = '© swisstopo · ' + COPYRIGHT;
+      document.getElementById('dialogBox').dataset.copy = COPYRIGHT;
+    }
     const APP_FILE = APP_NAME.replace(/ /g, '-');
     const BASE_MAPS = {
       // SWISSIMAGE gibt es bis Zoomstufe 20 (ca. 15 cm pro Bildpunkt); bisher wurde ab 18 nur vergrössert
@@ -1462,7 +1470,7 @@
       // möglichst scharf: mindestens doppelte, auf dem iPhone dreifache Auflösung
       // (aber unter der Grenze, die Safari für ein Bild erlaubt)
       let scale = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
-      const footer = label ? 100 : 44;
+      const footer = (label ? 100 : 44) + (COPYRIGHT ? 16 : 0); // Polizei: eigene Zeile für den Copyright-Vermerk
       scale = Math.min(scale, Math.sqrt(16e6 / (w * (h + footer))));
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(w * scale);
@@ -1714,7 +1722,8 @@
         label.lines.forEach((ln, i) => ctx.fillText(ln, 16, h + 50 + i * 20));
         ctx.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
         ctx.fillStyle = '#555';
-        ctx.fillText(APP_NAME + ' · ' + stamp + ' · © swisstopo', 16, h + footer - 12);
+        ctx.fillText(APP_NAME + ' · ' + stamp + ' · © swisstopo', 16, h + footer - 12 - (COPYRIGHT ? 16 : 0));
+        if (COPYRIGHT) ctx.fillText(COPYRIGHT, 16, h + footer - 12);
         return { canvas, stamp, center: c };
       }
       ctx.fillStyle = '#222';
@@ -1725,6 +1734,7 @@
       ctx.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.fillStyle = '#555';
       ctx.fillText('Kartenmitte ' + c.lat.toFixed(5) + ', ' + c.lng.toFixed(5) + ' · © swisstopo', 10, h + 32);
+      if (COPYRIGHT) ctx.fillText(COPYRIGHT, 10, h + 48);
       return { canvas, stamp, center: c };
     }
 
