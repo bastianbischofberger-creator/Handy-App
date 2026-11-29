@@ -165,6 +165,40 @@ function build(T, opt) {
   /* ---------- Alarmdisplay: zweiter Alarm später ---------- */
   step('ad2', T + 40 * M, c => c.set('ad_state/current', { aktiv: true, test: false, t: T + 40 * M, bis: T + 52 * M, stw: 'DEMO Verkehrsunfall, eingeklemmte Person', stufe: 'Stufe 1', adr: 'Haufen, 9426 Lutzenberg', bem: 'PW gegen Baum, 1 Person eingeklemmt', lat: 47.4618, lng: 9.5795, plaene: window.FWMuster ? FWMuster.hits('muster-schule-lutzenberg') : [], route: { dep: 'Depot Rheineck', depPos: { la: 47.4655, lo: 9.5905 }, min: 6.8, km: 3.1, path: '47.46550,9.59050;47.46480,9.58700;47.46420,9.58300;47.46350,9.58000;47.46180,9.57950', sperrBahn: 0 }, by: 'demo@fw-rtl.demo' }));
 
+  /* ---------- Lagekarte: Lageskizze zum Brand, wird laufend ergänzt ---------- */
+  const LK = 'einsatzkarte.', SKID = 'demo-lage';
+  const P = (dx, dy) => ({ latitude: +(E.lat + dy / 111320).toFixed(6), longitude: +(E.lng + dx / 75250).toFixed(6) });   // Meter Ost/Nord ab Brandobjekt
+  const sym = (id, typeId, dx, dy, x) => ({ id, typeId, coordinate: P(dx, dy), rotation: 0, scale: 1, z: 18, ...(x || {}) });
+  const poly = (id, typeId, pts) => ({ id, typeId, points: pts.map(([x, y]) => P(x, y)) });
+  const lage = (id, t, fn) => step('lage-' + id, t, () => {
+    const ls = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+    const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+    const d = ls(LK + 'skizze.' + SKID, { symbols: [], lines: [] }); fn(d);
+    const idx = ls(LK + 'skizzen.v1', []), n = d.symbols.length + d.lines.length + (d.pin ? 1 : 0);
+    let sk = idx.find(x => x.id === SKID);
+    if (!sk) { sk = { id: SKID, name: E.bez, ort: E.adr, created: tA + 6 * M, fw: FWK, view: [E.lat, E.lng, 17] }; idx.push(sk); put(LK + 'aktiv', SKID); }
+    sk.updated = t; sk.n = n; put(LK + 'skizzen.v1', idx); put(LK + 'skizze.' + SKID, d);
+    if (ls(LK + 'aktiv', null) === SKID) put(LK + 'zeichnung.v1', d);
+    try { window.dispatchEvent(new Event('fw-demo-lage')); } catch (e) {}
+  });
+  const addS = (...a) => d => a.forEach(x => { if (!d.symbols.some(y => y.id === x.id)) d.symbols.push(x); });
+  const addL = (...a) => d => a.forEach(x => { if (!d.lines.some(y => y.id === x.id)) d.lines.push(x); });
+  lage('1', tA + 6 * M, d => { d.pin = { latitude: E.lat, longitude: E.lng, label: E.adr };
+    addS(sym('l-el', 'einsatzleitung', -70, -75), sym('l-tlf', 'sig_tlf', -30, -42), sym('l-f', 'sig_f', 4, 6), sym('l-r', 'sig_r', -6, 10),
+      sym('l-wind', 'sig_wind', 40, 40, { rotation: 225 }), sym('l-rauch', 'sig_rauch', 18, 24))(d);
+    addL(poly('l-gz', 'gefahrenzone', [[-14, -10], [14, -10], [14, 14], [-14, 14]]),
+      poly('l-ra', 'rettungsachse', [[-160, -30], [-80, -28], [0, -26], [90, -24]]))(d); });
+  lage('2', tA + 10 * M, addS(sym('l-adl', 'sig_adl', 30, -42), sym('l-txt1', 'text', 85, 12, { text: 'Person 2. OG', color: '#D32F2F' })));
+  lage('3', tA + 13 * M, addL(poly('l-sz', 'sperrzone', [[-60, -45], [60, -45], [60, 50], [-60, 50]])));
+  lage('4', tA + 15 * M, addS(sym('l-psa', 'patientensammelstelle', -110, -60), sym('l-hlf', 'sig_hlf', -90, -42)));
+  lage('5', T + 3 * M, d => { d.symbols = d.symbols.filter(x => x.id !== 'l-txt1'); addS(sym('l-txt2', 'text', 85, 12, { text: 'Person gerettet ' + hm(T + M), color: '#2E7D32' }))(d); });
+  lage('6', T + 9 * M, addS(sym('l-lue', 'sig_luefter', -2, -17, { rotation: 90 })));
+  lage('7', T + 12 * M, addS(sym('l-sus', 'sammelstelle', -95, 30), sym('l-txt3', 'text', -95, 48, { text: '6 Bewohner', color: '#000000' })));
+  lage('8', T + 16 * M, d => { d.symbols = d.symbols.filter(x => x.id !== 'l-f' && x.id !== 'l-rauch'); addS(sym('l-txt4', 'text', 85, -2, { text: 'Feuer aus ' + hm(T + 16 * M), color: '#2E7D32' }))(d); });
+  lage('9', T + 22 * M, addL(poly('l-vu', 'verkehrsumleitung', [[-220, -70], [160, -70], [160, -10], [-220, -10]])));
+  lage('10', T + 30 * M, addS(sym('l-mt', 'sig_mt', -150, -42), sym('l-wr', 'warteraum', -170, -45)));
+  lage('11', T + 58 * M, d => { d.lines = d.lines.filter(x => x.id !== 'l-gz'); d.symbols = d.symbols.filter(x => x.id !== 'l-lue' && x.id !== 'l-adl'); addS(sym('l-txt5', 'text', 85, -16, { text: 'Brandwache', color: '#1565C0' }))(d); });
+
   /* ---------- Mehrfachereignis: läuft immer weiter ---------- */
   mehrfach(T, step, { MF, MFJ, mfUrl });
   return S;
