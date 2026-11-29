@@ -1,6 +1,6 @@
 /* Checklisten – Feuerwehr RTL. Vorlagen (Firestore «cl_vorlagen», nur Konten) für die Kachel «Einsatzleiter».
    Jede Vorlage hat Auslöser (Stichworte / Alarmstufen): passt die Alarmmeldung, erscheint die Checkliste beim Einsatzleiter. */
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -19,9 +19,17 @@ function sync() {
   el.className = 'sync ' + c; el.textContent = t;
 }
 addEventListener('online', sync); addEventListener('offline', sync);
-$('#sync').addEventListener('click', () => { if (F && fs && S.user && window.FWSync) FWSync.open({ F, fs, user: S.user.email, onDone: () => { S.err = ''; sync(); } }); });
+$('#sync').addEventListener('click', () => { if (!F) return location.reload(); if (F && fs && S.user && window.FWSync) FWSync.open({ F, fs, user: S.user.email, onDone: () => { S.err = ''; sync(); } }); });
 const fail = e => { S.err = e && e.code === 'permission-denied' ? 'Kein Zugriff – Firestore-Regeln «Checklisten» veröffentlichen' : 'Sync-Fehler: ' + (e && (e.code || e.message)); sync(); msg(S.err); };
 
+/* Firebase lädt nicht (kein Netz, Zwischenspeicher veraltet …): echten Grund zeigen, antippen = neu laden */
+function bootFail(e) {
+  console.error('Firebase-Start fehlgeschlagen', e);
+  const el = $('#sync'); el.className = 'sync err'; el.textContent = 'Keine Verbindung – antippen';
+  el.title = 'Antippen: neu laden';
+  msg(navigator.onLine ? 'Firebase lädt nicht (' + ((e && (e.code || e.message)) || 'unbekannt') + '). Antippen lädt neu.' : 'Kein Internet. Beim ersten Öffnen braucht es Internet.');
+}
+addEventListener('online', () => { if (!F) location.reload(); });
 async function boot() {
   try {
     const [appM, Au, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
@@ -30,7 +38,7 @@ async function boot() {
     auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
     try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
     C = F.collection(fs, 'cl_vorlagen');
-  } catch (e) { $('#sync').textContent = 'Keine Verbindung'; msg('Beim ersten Öffnen braucht es Internet.'); renderList(); return; }
+  } catch (e) { bootFail(e); renderList(); return; }
   A.onAuthStateChanged(auth, u => { S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync(); if (S.user) start(); });
 }
 $('#fLogin').addEventListener('submit', async e => {
