@@ -117,7 +117,7 @@
     .badge { display: flex; align-items: center; justify-content: center; border-radius: 50%;
       border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); color: #fff; font-weight: 800; }
     .symbolIcon { background: none; border: 0; }
-    .myDot { width: 22px; height: 22px; border-radius: 50%; background: #E53935; border: 3px solid #fff; box-sizing: border-box; opacity: var(--gpsOp, 0.1); pointer-events: none; }
+    .myDot { width: 22px; height: 22px; border-radius: 50%; background: #E53935; border: 3px solid #fff; box-sizing: border-box; opacity: var(--gpsOp, 0.4); pointer-events: none; }
     .vtx { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; }
     .vtx i { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid; box-sizing: border-box; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
     .vtx.sel i { width: 22px; height: 22px; background: #FFD600; border-color: #000 !important; }
@@ -663,11 +663,11 @@
     // ---------- Standort ----------
     // In der Lagekarte wird der eigene Standort nicht als Punkt gezeigt; der Knopf ◎ springt nur dorthin.
     let myPos = null, firstFix = true;
-    // Polizei Lagekarte: eigener Standort als roter Punkt, standardmässig nur zu 10 % sichtbar, damit er nichts verdeckt
+    // Polizei Lagekarte: eigener Standort als roter Punkt, standardmässig zu 40 % sichtbar, damit er nichts verdeckt
     let myDot = null;
     // Sichtbarkeit in Prozent, unter Optionen › Einstellungen änderbar, auf dem Gerät gespeichert
-    const GPS_KEY = PFX + 'gpsSichtbarkeit';
-    function gpsPct() { try { const v = parseInt(localStorage.getItem(GPS_KEY), 10); return isNaN(v) ? 10 : Math.max(0, Math.min(100, v)); } catch (e) { return 10; } }
+    const GPS_KEY = PFX + 'gpsSichtbarkeit2'; // «2»: Standard neu 40 %, alter Wert (oft nur 10 % vom Öffnen) zählt nicht mehr
+    function gpsPct() { try { const v = parseInt(localStorage.getItem(GPS_KEY), 10); return isNaN(v) ? 40 : Math.max(0, Math.min(100, v)); } catch (e) { return 40; } }
     function setGpsPct(v, keep) {
       document.documentElement.style.setProperty('--gpsOp', String(v / 100));
       if (keep) try { localStorage.setItem(GPS_KEY, String(v)); } catch (e) {}
@@ -1973,20 +1973,20 @@
       const [minus, plus] = r.querySelectorAll('button');
       const slider = r.querySelector('input');
       const val = r.querySelector('.adjVal');
-      const set = (v) => {
+      const set = (v, keep) => {
         v = Math.max(0, Math.min(100, Math.round(v / 5) * 5));
         slider.value = v;
         val.textContent = v + ' %';
-        setGpsPct(v, true);
+        setGpsPct(v, keep);
       };
-      slider.oninput = () => set(+slider.value);
-      minus.onclick = () => set(+slider.value - 10);
-      plus.onclick = () => set(+slider.value + 10);
+      slider.oninput = () => set(+slider.value, true);
+      minus.onclick = () => set(+slider.value - 10, true);
+      plus.onclick = () => set(+slider.value + 10, true);
       set(gpsPct());
       const note = document.createElement('div');
       note.className = 'optLabel';
       note.style.fontWeight = 'normal';
-      note.textContent = '0 % = unsichtbar, 100 % = voll sichtbar. Standard: 10 %.';
+      note.textContent = '0 % = unsichtbar, 100 % = voll sichtbar. Standard: 40 %.';
       extra.appendChild(label);
       extra.appendChild(r);
       extra.appendChild(note);
