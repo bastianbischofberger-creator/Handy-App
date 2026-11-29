@@ -511,7 +511,7 @@
       touchRotate: false,
       rotateControl: false,
       bearing: 0,
-    }).setView([46.8, 8.23], 8);
+    }).setView(CFG.privat ? [47.4245, 9.3767] : [46.8, 8.23], CFG.privat ? 14 : 8); // Polizei Lagekarte: Start in der Stadt St. Gallen, bis der Standort da ist
 
     // Kartenausschnitt der aktiven Skizze merken
     map.on('moveend', () => {
@@ -663,6 +663,17 @@
       myDot = L.marker(ll, { icon: L.divIcon({ className: 'symbolIcon', html: '<div class="myDot"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, keyboard: false, zIndexOffset: -1000 }).addTo(map);
     }
 
+    const IOS_HILFE = 'Bitte erlaube den Zugriff auf deinen Standort. Auf dem iPhone: Einstellungen › Datenschutz › Ortungsdienste › Safari-Websites › «Beim Verwenden».';
+    // Polizei Lagekarte: Text je nach Gerät. Am PC keine Anleitung (Ortung ist dort vom Unternehmen gesperrt).
+    function standortHilfe() {
+      if (!CFG.privat) return IOS_HILFE;
+      const ua = navigator.userAgent || '';
+      const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      if (ios) return IOS_HILFE;
+      if (/Android/.test(ua)) return 'Bitte erlaube den Zugriff auf deinen Standort. In Chrome: Schloss-Symbol links in der Adressleiste › Berechtigungen › Standort › «Zulassen».';
+      return 'Die Ortung wird auf diesem Gerät von der Stadt St. Gallen blockiert.';
+    }
+
     function startWatching() {
       if (!navigator.geolocation) return;
       navigator.geolocation.watchPosition(
@@ -674,7 +685,7 @@
         },
         (err) => {
           if (err.code === 1) {
-            dialog('Kein Standort', 'Bitte erlaube den Zugriff auf deinen Standort. Auf dem iPhone: Einstellungen › Datenschutz › Ortungsdienste › Safari-Websites › «Beim Verwenden».', [{ label: 'OK', primary: true }]);
+            dialog('Kein Standort', standortHilfe(), [{ label: 'OK', primary: true }]);
           }
         },
         { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 },
@@ -1734,10 +1745,12 @@
         }
       }
 
-      // Nordpfeil oben links, wenn die Karte gedreht ist
+      // Polizei Lagekarte: Logo oben links wie in der App, Nordpfeil dafür oben rechts (dort ist auch der Kompass)
+      const logoLeft = CFG.privat;
+      // Nordpfeil, wenn die Karte gedreht ist
       if (bearingDeg() !== 0) {
         ctx.save();
-        ctx.translate(34, 34);
+        ctx.translate(logoLeft ? w - 34 : 34, 34);
         ctx.fillStyle = 'rgba(255,255,255,.9)';
         ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
         ctx.rotate((bearingDeg() * Math.PI) / 180);
@@ -1749,9 +1762,9 @@
         ctx.restore();
       }
 
-      // Logo oben rechts
+      // Logo (Feuerwehr: oben rechts, Polizei: oben links wie in der App)
       const logo = document.getElementById('logo');
-      if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, w - 62, 10, 52, 52);
+      if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, logoLeft ? 10 : w - 62, 10, 52, 52);
 
       // Fusszeile mit Datum, Kartenmitte und Quelle
       ctx.fillStyle = '#fff';
