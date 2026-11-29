@@ -7,6 +7,13 @@ set -e
 cd "$(dirname "$0")/../web"
 python3 - <<'PY'
 src = open('index.html', encoding='utf-8').read()
+# Versions-Stand (Zeit und Kennung des letzten Commits, Schweizer Zeit) für die Anzeige unter Optionen
+import subprocess, os
+try:
+    VERSION = subprocess.check_output(['git', 'log', '-1', '--date=format-local:%d.%m.%Y %H:%M', '--format=%cd · %h'],
+                                      env=dict(os.environ, TZ='Europe/Zurich'), text=True).strip()
+except Exception:
+    VERSION = ''
 def rep(a, b):
     global src
     if a not in src:
@@ -16,7 +23,7 @@ def rep(a, b):
 rep('<title>Lagekarte</title>', '<title>Polizei Lagekarte</title>')
 rep('name="apple-mobile-web-app-title" content="Lagekarte"', 'name="apple-mobile-web-app-title" content="Polizei Lagekarte"')
 # Alle relativen Pfade (vendor/, shared/, ...) zeigen weiter auf den Hauptordner
-rep('<head>\n', '<head>\n  <!-- automatisch erzeugt aus web/index.html durch tools/build-privat.sh, nicht von Hand ändern -->\n  <base href="../" />\n  <script>window.LAGE_CFG = { prefix: \'privatkarte.\', privat: true, name: \'Polizei Lagekarte\' };</script>\n')
+rep('<head>\n', '<head>\n  <!-- automatisch erzeugt aus web/index.html durch tools/build-privat.sh, nicht von Hand ändern -->\n  <base href="../" />\n  <script>window.LAGE_CFG = { prefix: \'privatkarte.\', privat: true, name: \'Polizei Lagekarte\', version: \'' + VERSION + '\' };</script>\n')
 # ?v=<Prüfsumme>: neues Bild = neue Adresse, damit Handys kein altes Logo aus dem Zwischenspeicher zeigen
 import hashlib
 v = lambda f: f + '?v=' + hashlib.md5(open(f, 'rb').read()).hexdigest()[:8]
