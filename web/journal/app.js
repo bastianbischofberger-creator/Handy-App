@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie ASÜ und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.7.1';
+const VERSION = '1.7.4';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -196,7 +196,7 @@ function renderEntries() {
       <div class="t">${hm(e.t)}<small>:${pad(new Date(e.t).getSeconds())}</small></div>
       <div class="x">${e.prio ? `<span class="hl">${esc(e.text)}</span>` : esc(e.text)}</div>
       <div class="act">
-        <span class="src" title="${e.src === 'voice' ? 'gesprochen' : 'geschrieben'}${e.edited ? ' · bearbeitet' + (e.editedBy && e.editedBy !== e.who ? ' von ' + esc(e.editedBy) : '') : ''}">${e.src === 'voice' ? ICO_MIC : ''}<span class="by">${esc(e.who || 'unbekannt')}</span>${e.edited ? ' ✎' : ''}</span>
+        <span class="src" title="${e.src === 'voice' ? 'gesprochen' : 'geschrieben'}${e.edited ? ' · bearbeitet' + (e.editedBy && e.editedBy !== e.who ? ' von ' + esc(e.editedBy) : '') : ''}">${e.src === 'voice' ? ICO_MIC : e.src === 'checkliste' ? '<span title="aus Checkliste (Einsatzleiter)">☑ </span>' : ''}<span class="by">${esc(e.who || 'unbekannt')}</span>${e.edited ? ' ✎' : ''}</span>
         ${S.meta && S.meta.closed ? '' : `<button class="ib${e.prio ? ' on' : ''}" data-a="prio" title="${e.prio ? 'Prio-Markierung entfernen' : 'Als Prio-Meldung markieren'}" aria-label="Prio">🖍️</button><button class="ib" data-a="edit" title="Bearbeiten" aria-label="Bearbeiten">✏️</button><button class="ib" data-a="del" title="Löschen" aria-label="Löschen">🗑</button>`}
       </div>
     </li>`).join('') : '<li class="empty">Noch keine Einträge. Schreib oder sprich den ersten Eintrag.</li>';
