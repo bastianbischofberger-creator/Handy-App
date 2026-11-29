@@ -453,10 +453,12 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
     <div class="row"><button type="button" id="bSwitch">Anderes Ereignis öffnen</button><button type="button" id="bCloseE" class="warnb">Ereignis abschliessen</button></div>
   </div>
   <p class="hint" id="sInfo" style="margin-top:12px"></p>
-  <button type="button" id="bAdm" style="width:100%">Stammdaten bearbeiten (Personal, Fahrzeuge, Auftragsarten)</button>
+  <button type="button" id="bAdm" style="width:100%">Stammdaten bearbeiten (Auftragsarten, Personal, Fahrzeuge)</button>
   <div id="sAdm" class="adm" hidden>
-    <label>Feuerwehr (erscheint im Rapport)<input name="org"></label>
+    <p class="hint" id="sStamm" hidden>Feuerwehr-Name, Personal, Fahrzeuge und Geräte werden zentral in der Kachel <b>«Einstellungen»</b> gepflegt und gelten für alle Apps. <a href="../einstellungen/">Einstellungen öffnen →</a></p>
+    <label id="sOrg">Feuerwehr (erscheint im Rapport)<input name="org"></label>
     <label>Auftragsarten (mit Komma getrennt)<input name="arten"></label>
+    <div id="sLists">
     <h4>Personal <small class="hint" id="spCount"></small></h4>
     <div class="sform"><input id="spV" placeholder="Vorname"><input id="spN" placeholder="Name"><select id="spR" style="margin:0"><option>Soldat</option><option>Uof</option><option>Of</option></select><input id="spF" placeholder="Funktion"><button type="button" class="pri" id="spAdd">+</button></div>
     <ul class="slist" id="spList"></ul>
@@ -464,6 +466,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
     <p class="hint">«Gattung» fasst gleiche Mittel zusammen, z. B. Wassersauger 1 und 2 → Wassersauger. Sie erscheint bei «Benötigte Mittel».</p>
     <div class="sform" style="grid-template-columns:repeat(3,minmax(0,1fr)) auto"><input id="smN" placeholder="Name, z. B. TLF"><input id="smG" placeholder="Gattung"><input id="smI" placeholder="Info, z. B. Funk K 6"><button type="button" class="pri" id="smAdd">+</button></div>
     <ul class="slist" id="smList"></ul>
+    </div>
   </div>
   <div class="dbtn"><button value="logout" id="bLogout" class="ghost" formnovalidate>Abmelden</button><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok">Speichern</button></div>
 </form></dialog>
@@ -496,6 +499,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <script src="../shared/fwform.js?v=1"></script>
 <script src="../shared/fwsync.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
-<script src="app.js?v=0.13.0"></script>
+<script src="../shared/fwstamm.js?v=1"></script>
+<script src="app.js?v=0.14.0"></script>
 </body>
 </html>

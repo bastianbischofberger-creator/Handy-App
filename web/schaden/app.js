@@ -41,7 +41,9 @@ function openForm(k) {
   $('#gFz').hidden = k !== 'fz'; $('#gAl').hidden = k !== 'al'; $('#gPa').hidden = k !== 'pa';
   for (const id of ['fzName', 'fzKm', 'alWas', 'alWo', 'paAnder', 'paGr', 'besch']) $('#' + id).value = '';
   $('#paAnder').hidden = true;
-  $('#fzList').innerHTML = (CFG.fahrzeuge || []).map(f => `<option value="${esc(f)}">`).join('');
+  /* Fahrzeuge aus der Kachel «Einstellungen» (auf diesem Gerät zwischengespeichert) + config.js */
+  const st = window.FWStamm && FWStamm.read();
+  $('#fzList').innerHTML = [...new Set([...(window.FWStamm && FWStamm.active(st) ? FWStamm.fahrzeugNamen(st) : []), ...(CFG.fahrzeuge || [])])].map(f => `<option value="${esc(f)}">`).join('');
   $('#paTeil').innerHTML = TEILE.map(t => `<button type="button" data-v="${t}">${t}</button>`).join('');
   $('#who').value = LP.o.who || ''; $('#tel').value = LP.o.tel || '';
   $('#toAddr').textContent = CFG.sendUrl ? TO + ' (direkt)' : TO;
