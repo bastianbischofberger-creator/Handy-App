@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der ASÜ, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Kurzjournal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -66,6 +66,8 @@ function start() {
   F.onSnapshot(F.collection(fs, 'pl_objekte'), q => { S.plans = q.docs.map(d => { const o = d.data(); return { id: d.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || 100, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: decL(o.line), trig: o.trig || '', pdf: !!o.pdf }; }); renderDocs(); drawMap(); }, soft);
   // laufende Einsätze (für «Einsatz wechseln»)
   F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.E) renderNone(); }, fail);
+  // Grunddaten (Kachel «Einstellungen»): Fahrzeuge und Geräte
+  if (window.FWStamm) FWStamm.watch(F, fs, d => { S.stamm = d; renderMittel(); });
   // ASÜ-Standard-Stockwerke
   F.onSnapshot(F.doc(fs, 'config', 'settings'), d => { S.floorsDef = (d.exists() && d.data().floors) || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach'; renderBau(); }, soft);
   const FW = fwRead();
@@ -239,7 +241,7 @@ function renderDocs() {
 function renderMittel() {
   const el = $('#mittel'); if (!S.E) return;
   if (!S.mf) { el.innerHTML = '<p class="empty">Kein laufendes Mehrfachereignis. Atemschutztrupps siehe Gebäude.</p>'; return; }
-  const ms = Array.isArray(S.mfSet.mittel) ? S.mfSet.mittel : [], ps = Array.isArray(S.mfSet.personal) ? S.mfSet.personal : [];
+  const ms = S.stamm ? FWStamm.mfMittel(S.stamm) : Array.isArray(S.mfSet.mittel) ? S.mfSet.mittel : [], ps = Array.isArray(S.mfSet.personal) ? S.mfSet.personal : [];
   const r = id => S.mfRes.find(x => x.id === id) || { status: 'verfuegbar' };
   const pc = s => S.mfRes.filter(x => x.kind === 'p' && x.status === s).length;
   const lab = x => x.status === 'verfuegbar' && x.unterwegs ? 'rueck' : x.status;

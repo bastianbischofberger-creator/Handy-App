@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.8.0';
+const VERSION = '3.9.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -45,6 +45,7 @@ function LocalBackend() {
     mode: 'local',
     has: eid => !!db.einsaetze[eid],
     watchSettings(cb) { setCb = cb; cb(clone(db.settings || {})); },
+    watchStamm(cb) { cb(null); },
     putSettings(s) { db.settings = clone(s); persist(); setCb && setCb(clone(s)); },
     watchList(cb) { listCb = cb; emitList(); },
     open(eid, cb) { cur = eid; curCb = cb; emitCur(); },
@@ -89,6 +90,8 @@ async function CloudBackend(fbConfig) {
     login: (e, p) => A.signInWithEmailAndPassword(auth, e, p),
     logout: () => A.signOut(auth),
     watchSettings(cb) { F.onSnapshot(F.doc(fs, 'config', 'settings'), d => cb(d.exists() ? d.data() : {}), fail); },
+    /* Grunddaten aus der Kachel «Einstellungen» */
+    watchStamm(cb) { window.FWStamm ? FWStamm.watch(F, fs, cb) : cb(null); },
     putSettings(s) { w(F.setDoc(F.doc(fs, 'config', 'settings'), clone(s))); },
     watchList(cb) { F.onSnapshot(F.query(E, F.orderBy('created', 'desc'), F.limit(60)), { includeMetadataChanges: true }, q => cb(q.docs.map(d => ({ id: d.id, ...d.data() })), q.metadata.fromCache), fail); },
     open(eid, cb) {
@@ -207,7 +210,7 @@ for (const id of ['kChips', 'sChips']) document.getElementById(id).addEventListe
 $('#fTeam').elements.aufSel.addEventListener('change', () => selChanged('aufSel', 'auftrag'));
 const RT_AUF = 'Rettungstrupp / Sicherheitstrupp';
 const p0t = m => m.full !== false && m.p0 >= (S.settings.defP0 || 300) ? m.p0 + '+' : String(m.p0);
-const personal = () => Array.isArray(S.settings.personal) ? S.settings.personal : [];
+const personal = () => S.stamm ? FWStamm.asuePersonal(S.stamm) : Array.isArray(S.settings.personal) ? S.settings.personal : [];
 const pName = p => `${p.name} ${p.vorname}`;
 function persByCode(raw) { const t = String(raw || '').trim().replace(/^(ASUE|ASÜ|AdA)\s*[:;]\s*/i, ''); const p = personal().find(p => p.nr && p.nr === t); return p ? pName(p) : null; }
 const aufText = T => [T.auftrag, T.zusatz].filter(Boolean).join(' – ');
@@ -747,6 +750,9 @@ let pEdit = null;
 function renderPers() {
   const ul = $('#pList'); if (!ul || $('#sAdmin').hidden) return;
   const l = personal(); $('#pCount').textContent = `(${l.length})`;
+  $('#pList').previousElementSibling.hidden = !!S.stamm;
+  if (S.stamm) { $('#pHint').innerHTML = 'Das Personal wird zentral in der Kachel <b>«Einstellungen»</b> gepflegt und gilt für alle Apps. <a href="../einstellungen/">Einstellungen öffnen →</a>';
+    ul.innerHTML = l.length ? l.map(p => `<li><span class="pn"><span class="pr">${esc(p.rang || '')}</span>${esc(p.name)} ${esc(p.vorname)}<span class="pnr">${p.nr ? 'Nr. ' + esc(p.nr) : ''}</span></span></li>`).join('') : '<li><span>Noch keine Personen erfasst.</span></li>'; return; }
   $('#pHint').textContent = l.some(p => p.muster) ? 'Musterdaten – bitte durch eure Leute ersetzen. Die Liste gilt für alle Geräte.' : 'Gilt für alle Geräte. Beim Trupp erfassen werden die Namen vorgeschlagen; der QR-Code kann Name oder Nummer enthalten.';
   ul.innerHTML = l.length ? l.map(p => `<li><span class="pn"><span class="pr">${esc(p.rang || '')}</span>${esc(p.name)} ${esc(p.vorname)}<span class="pnr">${p.nr ? 'Nr. ' + esc(p.nr) : ''}</span></span><button type="button" class="ghost" data-pe="${esc(p.id)}">Bearbeiten</button><button type="button" class="ghost" data-pd="${esc(p.id)}">Löschen</button></li>`).join('') : '<li><span>Noch keine Personen erfasst.</span></li>';
   $('#pfAdd').textContent = pEdit ? 'Speichern' : 'Hinzufügen';
@@ -1131,6 +1137,7 @@ let started = false;
 function start() {
   if (started) return; started = true;
   BE.watchSettings(s => { S.settings = { ...DEF, ...s }; render(); });
+  BE.watchStamm(d => { S.stamm = d; render(); renderPers(); });
   const FW = fwRead(), key = FW && 'fw-' + FW.t;
   let linked = !FW;
   if (FW) showBoard(); else showDash();

@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.13.0';
+const VERSION = '0.14.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -72,6 +72,7 @@ function LocalBackend() {
     mode: 'local',
     has: id => !!db.ereignisse[id],
     watchSettings(cb) { setCb = cb; cb(clone(db.settings || {})); },
+    watchStamm(cb) { cb(null); },
     putSettings(s) { db.settings = clone(s); persist(); setCb && setCb(clone(s)); },
     watchList(cb) { listCb = cb; emitList(); },
     open(id, cb) { cur = id; curCb = cb; emitCur(); },
@@ -111,6 +112,8 @@ async function CloudBackend(fbConfig) {
     login: (e, p) => Au.signInWithEmailAndPassword(auth, e, p),
     logout: () => Au.signOut(auth),
     watchSettings(cb) { F.onSnapshot(F.doc(fs, 'config', 'mf_settings'), d => cb(d.exists() ? d.data() : {}), fail); },
+    /* Grunddaten aus der Kachel «Einstellungen» */
+    watchStamm(cb) { window.FWStamm ? FWStamm.watch(F, fs, cb) : cb(null); },
     putSettings(s) { w(F.setDoc(F.doc(fs, 'config', 'mf_settings'), clone(s))); },
     putPublic(o) { w(F.setDoc(F.doc(fs, 'mf_public', 'aktuell'), clone(o))); },
     /* Alarmdisplay (TV im Depot): laufendes Ereignis mit Aufträgen, Code und Infos */
@@ -1027,6 +1030,7 @@ function openSettings() {
   $('#sEreignis').hidden = !S.eid; if (S.eid) { f.elements.eName.value = S.meta.name || ''; f.elements.eEl.value = S.meta.el || ''; $('#bCloseE').hidden = !!S.meta.closed; }
   $('#sAdm').hidden = true; $('#bAdm').hidden = false; $('#bLogout').hidden = SY.mode !== 'cloud' || !SY.user;
   $('#sInfo').textContent = `Version ${VERSION} · ${SY.mode === 'cloud' ? 'Synchronisation über Firebase' + (SY.user ? ' · ' + SY.user.email : '') : 'Nur lokal auf diesem Gerät (keine Synchronisation)'}`;
+  $('#sStamm').hidden = !S.stamm; $('#sOrg').hidden = $('#sLists').hidden = !!S.stamm;
   renderStamm(); $('#dS').showModal();
 }
 function renderStamm() {
@@ -1051,7 +1055,8 @@ $('#fS').addEventListener('submit', e => {
   if (S.eid && (f.elements.eName.value.trim() !== (S.meta.name || '') || f.elements.eEl.value.trim() !== (S.meta.el || ''))) {
     S.meta.name = f.elements.eName.value.trim() || S.meta.name; S.meta.el = f.elements.eEl.value.trim() || S.meta.el; saveMeta(); log(`Ereignis: ${S.meta.name}, Einsatzleiter ${S.meta.el}`); }
   if (!$('#sAdm').hidden) {
-    BE.putSettings({ ...S.settings, org: f.elements.org.value.trim(), arten: f.elements.arten.value.trim(), personal: ST.personal, mittel: ST.mittel });
+    if (S.stamm) BE.putSettings({ ...DEF, ...(S.raw || {}), arten: f.elements.arten.value.trim() });
+    else BE.putSettings({ ...S.settings, org: f.elements.org.value.trim(), arten: f.elements.arten.value.trim(), personal: ST.personal, mittel: ST.mittel });
   }
   render();
 });
@@ -1164,11 +1169,17 @@ $('#bExp').onclick = async () => {
   catch (e) { alert('PDF fehlgeschlagen: ' + (e && e.message || e)); }
 };
 
+/* Eigene Einstellungen (mf_settings) + zentrale Grunddaten (Kachel «Einstellungen»), falls vorhanden */
+function mergeSettings() {
+  const r = S.raw || {}, st = S.stamm;
+  S.settings = { ...DEF, ...r, ...(st ? { org: st.org || r.org || DEF.org, personal: FWStamm.mfPersonal(st), mittel: FWStamm.mfMittel(st) } : {}) };
+}
 /* ================= Start ================= */
 let started = false;
 function start() {
   if (started) return; started = true;
-  BE.watchSettings(s => { S.settings = { ...DEF, ...s }; processCheckins(); render(); publish(); });
+  BE.watchSettings(s => { S.raw = s || {}; mergeSettings(); processCheckins(); render(); publish(); });
+  BE.watchStamm(d => { S.stamm = d; mergeSettings(); processCheckins(); render(); publish(); });
   BE.watchList(l => { S.list = l; if (S.view === 'start') renderStart(); });
   const last = LP.get('eid');
   if (last && (!BE.has || BE.has(last))) { openE(last); go(LP.get('view') || 'dash'); } else go('start');
