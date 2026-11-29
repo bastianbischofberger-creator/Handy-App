@@ -117,7 +117,7 @@
     .badge { display: flex; align-items: center; justify-content: center; border-radius: 50%;
       border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); color: #fff; font-weight: 800; }
     .symbolIcon { background: none; border: 0; }
-    .myDot { width: 22px; height: 22px; border-radius: 50%; background: #1E88E5; border: 3px solid #fff; box-sizing: border-box; opacity: 0.1; pointer-events: none; }
+    .myDot { width: 22px; height: 22px; border-radius: 50%; background: #E53935; border: 3px solid #fff; box-sizing: border-box; opacity: var(--gpsOp, 0.1); pointer-events: none; }
     .vtx { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; }
     .vtx i { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid; box-sizing: border-box; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
     .vtx.sel i { width: 22px; height: 22px; background: #FFD600; border-color: #000 !important; }
@@ -663,8 +663,16 @@
     // ---------- Standort ----------
     // In der Lagekarte wird der eigene Standort nicht als Punkt gezeigt; der Knopf ◎ springt nur dorthin.
     let myPos = null, firstFix = true;
-    // Polizei Lagekarte: eigener Standort als blauer Punkt, nur zu 10 % sichtbar, damit er nichts verdeckt
+    // Polizei Lagekarte: eigener Standort als roter Punkt, standardmässig nur zu 10 % sichtbar, damit er nichts verdeckt
     let myDot = null;
+    // Sichtbarkeit in Prozent, unter Optionen › Einstellungen änderbar, auf dem Gerät gespeichert
+    const GPS_KEY = PFX + 'gpsSichtbarkeit';
+    function gpsPct() { try { const v = parseInt(localStorage.getItem(GPS_KEY), 10); return isNaN(v) ? 10 : Math.max(0, Math.min(100, v)); } catch (e) { return 10; } }
+    function setGpsPct(v, keep) {
+      document.documentElement.style.setProperty('--gpsOp', String(v / 100));
+      if (keep) try { localStorage.setItem(GPS_KEY, String(v)); } catch (e) {}
+    }
+    setGpsPct(gpsPct());
     function showMyDot(ll) {
       if (!CFG.privat) return;
       if (myDot) { myDot.setLatLng(ll); return; }
@@ -1538,6 +1546,23 @@
       document.getElementById('northBtn').style.bottom = (h + 79) + 'px';
       document.getElementById('attribution').style.bottom = (h + 6) + 'px';
     }
+    // Polizei Lagekarte am PC: Entf/Backspace löscht den ausgewählten Punkt, sonst den ausgewählten Eintrag
+    if (CFG.privat) document.addEventListener('keydown', (e) => {
+      if ((e.key !== 'Delete' && e.key !== 'Backspace') || viewOnly) return;
+      const tg = e.target;
+      if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
+      if (document.getElementById('dialog').classList.contains('open')) return;
+      const isLine = mode.kind === 'edit' && mode.ref === 'line';
+      const item = isLine ? findZone(mode.selId) : selectedId() ? findItem(mode.selId) : null;
+      if (!item) return;
+      e.preventDefault();
+      if (isLine && vertexEditable(findLine(item.typeId)) && item.points[mode.vIdx]) deleteVertex(item);
+      else askDelete(item, isLine);
+    });
+    // Höhe der Leiste kann sich nachträglich ändern (iPhone: Sicherheitsabstand unten, Schrift, Dashboard zu):
+    // Knöpfe dann neu darüber setzen, damit sie nicht verdeckt werden
+    if (CFG.privat && window.ResizeObserver) new ResizeObserver(() => finishPanel(document.getElementById('panel'))).observe(document.getElementById('panel'), { box: 'border-box' });
+    if (CFG.privat) window.addEventListener('resize', () => finishPanel(document.getElementById('panel')));
 
     // ---------- Ausschnitt als Bild teilen ----------
     // label: { title, lines } = Einzelbild eines Absprachepunkts (grössere Fusszeile, Punkt in der Mitte markiert)
@@ -1910,6 +1935,7 @@
         { label: '📤  Teilen', primary: true, onClick: viewOnly ? shareSnapshot : shareMenu },
         { label: '🔍  Adresse suchen', primary: true, onClick: searchAddress },
         ...(viewOnly || CFG.privat ? [] : [{ label: '🏠  Dashboard (Skizzen)', primary: true, onClick: showDash }]),
+        ...(CFG.privat ? [{ label: '⚙️  Einstellungen', primary: true, onClick: () => setTimeout(settingsMenu) }] : []),
       ], true);
       const box = document.getElementById('dialogButtons');
       box.classList.add('stack');
@@ -1932,6 +1958,38 @@
       const dlgBox = document.getElementById('dialogBox');
       dlgBox.insertBefore(extra, box.nextSibling);
       dlgBox.appendChild(box.querySelector('.cancel'));
+    }
+
+    // Polizei Lagekarte: Einstellungen (Sichtbarkeit des eigenen GPS-Punkts)
+    function settingsMenu() {
+      dialog('Einstellungen', '', [{ label: 'Fertig', primary: true }]);
+      const extra = document.getElementById('dialogExtra');
+      const label = document.createElement('div');
+      label.className = 'optLabel';
+      label.textContent = 'Sichtbarkeit GPS-Punkt (eigener Standort)';
+      const r = document.createElement('div');
+      r.className = 'adjRow';
+      r.innerHTML = '<button class="mini">−</button><input type="range" min="0" max="100" step="5" /><button class="mini">+</button><span class="adjVal"></span>';
+      const [minus, plus] = r.querySelectorAll('button');
+      const slider = r.querySelector('input');
+      const val = r.querySelector('.adjVal');
+      const set = (v) => {
+        v = Math.max(0, Math.min(100, Math.round(v / 5) * 5));
+        slider.value = v;
+        val.textContent = v + ' %';
+        setGpsPct(v, true);
+      };
+      slider.oninput = () => set(+slider.value);
+      minus.onclick = () => set(+slider.value - 10);
+      plus.onclick = () => set(+slider.value + 10);
+      set(gpsPct());
+      const note = document.createElement('div');
+      note.className = 'optLabel';
+      note.style.fontWeight = 'normal';
+      note.textContent = '0 % = unsichtbar, 100 % = voll sichtbar. Standard: 10 %.';
+      extra.appendChild(label);
+      extra.appendChild(r);
+      extra.appendChild(note);
     }
 
     // Adresse oder Ort suchen (kostenlose Suche von swisstopo) und dort die rote Nadel setzen
