@@ -1675,10 +1675,12 @@
         }
       }
 
-      // Nordpfeil oben links, wenn die Karte gedreht ist
+      // Polizei Lagekarte: Logo oben links wie in der App, Nordpfeil dafür oben rechts (dort ist auch der Kompass)
+      const logoLeft = CFG.privat;
+      // Nordpfeil, wenn die Karte gedreht ist
       if (bearingDeg() !== 0) {
         ctx.save();
-        ctx.translate(34, 34);
+        ctx.translate(logoLeft ? w - 34 : 34, 34);
         ctx.fillStyle = 'rgba(255,255,255,.9)';
         ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
         ctx.rotate((bearingDeg() * Math.PI) / 180);
@@ -1690,9 +1692,9 @@
         ctx.restore();
       }
 
-      // Logo oben rechts
+      // Logo (Feuerwehr: oben rechts, Polizei: oben links wie in der App)
       const logo = document.getElementById('logo');
-      if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, w - 62, 10, 52, 52);
+      if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, logoLeft ? 10 : w - 62, 10, 52, 52);
 
       // Fusszeile mit Datum, Kartenmitte und Quelle
       ctx.fillStyle = '#fff';
