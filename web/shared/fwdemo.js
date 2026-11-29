@@ -15,7 +15,7 @@ const rset = (k, v) => { try { RAW.set.call(LS, k, v); return true; } catch (e) 
 const rrem = k => { try { RAW.rem.call(LS, k); } catch (e) {} };
 const K = { on: 'fw-demo', db: 'fw-demo-db', lock: 'fw-demo-lock' }, NS = 'demo:';
 let cfg = null; try { cfg = JSON.parse(rget(K.on)); } catch (e) {}
-const ON = !!(cfg && cfg.t0);
+const ON = !!(cfg && cfg.t0) && !(window.LAGE_CFG && window.LAGE_CFG.privat);   // Polizei-Lagekarte nie im Demo
 const here = document.currentScript ? document.currentScript.src : location.href;
 const base = new URL('./', here).href;          // …/shared/
 
@@ -225,7 +225,7 @@ function boot() {
   ready = (async () => {
     if (!window.FWCL) await loadScript(base + 'fwcl.js?v=1');
     if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=1');
-    await loadScript(base + 'fwdemo-szenario.js?v=1');
+    await loadScript(base + 'fwdemo-szenario.js?v=2');
     if (window.FWDemoSzenario) { steps = window.FWDemoSzenario.build(cfg.t0, { base }).sort((a, b) => a.at - b.at); runDue(); setInterval(runDue, 5000); }
   })();
   return ready;
@@ -234,8 +234,8 @@ function boot() {
 /* ---------- 4. Sichtbar machen: Rahmen + Knopf ---------- */
 const CSS = `
 #fwDemoFrame{position:fixed;inset:0;z-index:2147483646;pointer-events:none;border:6px solid transparent;border-image:repeating-linear-gradient(-45deg,#f2b705 0 14px,#16181a 14px 28px) 6}
-#fwDemoBtn{position:fixed;z-index:2147483647;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));border:3px solid #16181a;background:#f2b705;color:#16181a;font:800 15px/1 Barlow,system-ui,sans-serif;letter-spacing:.04em;padding:9px 16px;border-radius:30px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
-#fwDemoBtn small{font-weight:600;letter-spacing:0;margin-left:6px}
+#fwDemoBtn{position:fixed;z-index:2147483647;left:50%;transform:translateX(-50%);top:calc(1px + env(safe-area-inset-top));border:2px solid #16181a;background:#f2b705;color:#16181a;font:800 12px/1 Barlow,system-ui,sans-serif;letter-spacing:.04em;padding:4px 12px;min-height:0!important;height:auto;margin:0;border-radius:0 0 12px 12px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
+#fwDemoBtn small{font-weight:600;letter-spacing:0;margin-left:5px}
 #fwDemoDlg{border:0;border-radius:14px;padding:18px 20px;width:min(440px,94vw);background:#fff;color:#16181a;box-shadow:0 20px 60px rgba(0,0,0,.4);font:16px/1.45 Barlow,system-ui,sans-serif}
 #fwDemoDlg::backdrop{background:rgba(0,0,0,.55)}
 #fwDemoDlg h3{font:700 24px/1.1 "Barlow Condensed",Barlow,sans-serif;margin:0 0 8px}
@@ -264,6 +264,7 @@ function decorate() {
   if (!ON || document.getElementById('fwDemoFrame')) return;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const f = document.createElement('div'); f.id = 'fwDemoFrame'; document.body.appendChild(f);
+  if (document.getElementById('demoBtn')) return;   // Startseite hat einen eigenen Knopf
   const b = document.createElement('button'); b.type = 'button'; b.id = 'fwDemoBtn'; b.innerHTML = 'DEMO<small>· beenden</small>'; b.title = 'Demo-Modus: nur Beispieldaten auf diesem Gerät'; b.onclick = askStop; document.body.appendChild(b);
   if (!/^DEMO/.test(document.title)) document.title = 'DEMO · ' + document.title;
 }
