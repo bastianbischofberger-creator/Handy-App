@@ -1,5 +1,5 @@
 #!/bin/sh
-# Erzeugt web/privat/index.html aus web/index.html («Polizei Lagekarte»: Zweit-App mit Polizei-Symbol).
+# Erzeugt web/privat/index.html aus web/index.html (und setzt beim Veröffentlichen die Version in beide ein) («Polizei Lagekarte»: Zweit-App mit Polizei-Symbol).
 # Gleicher Code wie die Lagekarte, aber eigenes Symbol, nur eine Skizze und eigener Speicher (Präfix «privatkarte.»),
 # damit die privaten Skizzen nie mit den Feuerwehr-Skizzen gemischt werden.
 # Läuft automatisch beim Veröffentlichen (.github/workflows/pages.yml). Zum lokalen Testen von Hand starten.
@@ -39,4 +39,14 @@ for ic in m['icons']:
     ic['src'] = v('privat/' + ic['src'].split('?')[0])[len('privat/'):]
 json.dump(m, open('privat/manifest.webmanifest', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
 print('web/privat/index.html erzeugt')
+# Feuerwehr-Lagekarte (web/index.html) bekommt den gleichen Versions-Stand für «Version vom …» unter Optionen.
+# Nur im Build-Ordner des Veröffentlichens geändert, nicht im Repository.
+if VERSION and os.environ.get('CI'):
+    fw = open('index.html', encoding='utf-8').read()
+    alt = "{ prefix: 'einsatzkarte.', privat: false }"
+    if alt not in fw:
+        raise SystemExit('build-privat: CFG-Zeile nicht gefunden')
+    fw = fw.replace(alt, "{ prefix: 'einsatzkarte.', privat: false, version: '" + VERSION + "' }", 1)
+    open('index.html', 'w', encoding='utf-8').write(fw)
+    print('Version in web/index.html eingesetzt: ' + VERSION)
 PY
