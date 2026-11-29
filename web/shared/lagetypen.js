@@ -1,0 +1,133 @@
+/* Symbole, Signaturen, Fahrzeuge und Zonen der Lagekarte – gemeinsam für die Lagekarte (web/index.html)
+   und die Anzeige der Lageskizze im Einsatzleiter. Nur Daten und Zeichen-Hilfen, keine App-Logik. */
+(function () {
+'use strict';
+// Die 6 Absprachepunkte nach FKS (Feuerwehr Koordination Schweiz)
+const FKS_BLUE = '#2F6DB5';
+const RA_GREEN = '#00A651'; // Rettungsachse: grün, damit sie sich von Wasser und blauen Symbolen abhebt
+const FKS_RECT = '<rect x="6" y="6" width="28" height="28"/>';
+const SYMBOL_TYPES = [
+  { id: 'patientensammelstelle', nr: 1, name: 'Patientensammelstelle', svg: FKS_RECT + '<path d="M20 6V34M6 20H34"/>' },
+  { id: 'sanhist', nr: 2, name: 'San Hist', svg: FKS_RECT + '<path d="M20 6V34M6 18H34M6 22.5H34"/>' },
+  { id: 'rettungsachse', nr: 3, name: 'Rettungsachse', zone: 'rettungsachse', stroke: RA_GREEN,
+    svg: '<path d="M20 2V9M20 24V29"/><text x="20" y="21" text-anchor="middle" font-size="13" font-weight="800" font-family="Arial, Helvetica, sans-serif" fill="' + RA_GREEN + '" stroke="none">R</text><path d="M14 29H26L20 38Z" fill="' + RA_GREEN + '" stroke="none"/>' },
+  { id: 'einsatzleitung', nr: 4, name: 'Einsatzleitung', svg: '<path d="M15 3V25M13.3 4.7H31M15 13H29"/><circle cx="15" cy="31" r="6"/>' },
+  { id: 'sammelstelle', nr: 5, name: 'Sammelstelle Unverletzte', svg: FKS_RECT + '<path d="M6 18H34M6 22.5H34"/>' },
+  { id: 'warteraum', nr: 6, name: 'Warteraum', svg: FKS_RECT + '<text x="20" y="28" text-anchor="middle" font-size="21" font-weight="800" font-family="Arial, Helvetica, sans-serif" fill="' + FKS_BLUE + '" stroke="none">W</text>' },
+];
+const PLACEABLE = SYMBOL_TYPES.filter((t) => !t.zone);
+// Signaturen (drehbar). w/h = Grösse in Bildschirmpunkten bei 100 %
+const SIGN_BLUE = '#2E9BE0';
+const SIGN_TEXT = '#1B75BB';
+const FONT = 'font-family="Arial, Helvetica, sans-serif" font-weight="800" text-anchor="middle"';
+const circleSign = (id, letter, name, color) => ({ id, name, sign: true, w: 40, h: 40,
+  svg: '<circle cx="20" cy="20" r="17" fill="' + color + '" stroke="#000" stroke-width="2.5"/><text x="20" y="27.5" font-size="21" ' + FONT + ' fill="#000">' + letter + '</text>' });
+const VEHICLE_FRAME = '<rect x="1.5" y="1.5" width="69" height="29" rx="2" fill="#fff" stroke="' + SIGN_BLUE + '" stroke-width="3"/>'
+  + '<path d="M54 1.5V30.5" stroke="' + SIGN_BLUE + '" stroke-width="3"/><path d="M58 8L67 16L58 24Z" fill="' + SIGN_BLUE + '"/>';
+// lange Namen (z. B. «Vadiana») werden schmaler gesetzt, damit sie in das Feld vor dem Pfeil passen
+const vehicle = (id, name, label) => ({ id, name, sign: true, vehicle: true, w: 72, h: 32,
+  svg: VEHICLE_FRAME + '<text x="27.5" y="' + (label.length > 4 ? 20.5 : 21.5) + '" font-size="' + (label.length > 4 ? 13 : 15) + '" ' + FONT
+    + (label.length > 4 ? ' textLength="46" lengthAdjust="spacingAndGlyphs"' : '') + ' fill="' + SIGN_TEXT + '">' + label + '</text>' });
+const SIGN_TYPES = [
+  circleSign('sig_r', 'R', 'Rettung Mensch/Tier', '#FFD600'),
+  circleSign('sig_f', 'F', 'Feuer / Brandherd', '#E53935'),
+  circleSign('sig_u', 'U', 'Unfall', '#43A047'),
+  circleSign('sig_c', 'C', 'Gefährliche Stoffe', '#FB8C00'),
+  circleSign('sig_w', 'W', 'Wasser', '#1E88E5'),
+  { id: 'sig_rauch', name: 'Rauch', sign: true, w: 44, h: 32,
+    svg: '<path d="M11 29C3 29 2 19 9 17C8 9 17 5 22 11C25 3 37 5 36 13C44 13 44 26 36 29Z" fill="#fff" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/>'
+      + '<path d="M13 22C16 19 20 24 23 21C26 18 30 23 33 20" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round"/>' },
+  { id: 'sig_wind', name: 'Windrichtung', sign: true, w: 40, h: 40,
+    svg: '<path d="M20 2L33 17H24.5V38H15.5V17H7Z" fill="#000" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>' },
+  vehicle('sig_tlf', 'TLF', 'TLF'),
+  vehicle('sig_hlf', 'HLF', 'HLF'),
+  vehicle('sig_mt', 'MT', 'MT'),
+  vehicle('sig_rw', 'RW', 'RW'),
+  vehicle('sig_elw', 'ELW', 'ELW'),
+  { id: 'sig_adl', name: 'Autodrehleiter', sign: true, vehicle: true, w: 72, h: 32,
+    svg: VEHICLE_FRAME + '<path d="M7 10H49M7 22H49M11 10V22M17 10V22M23 10V22M29 10V22M35 10V22M41 10V22M47 10V22" stroke="' + SIGN_BLUE + '" stroke-width="2.5"/>' },
+  { id: 'sig_luefter', name: 'Lüfter', sign: true, w: 72, h: 32,
+    svg: '<path d="M3 11H12L23 3V29L12 21H3Z" fill="' + SIGN_BLUE + '"/><path d="M29 4V28M34 4V28" stroke="' + SIGN_BLUE + '" stroke-width="3"/>'
+      + '<path d="M39 11H52V4L69 16L52 28V21H39Z" fill="' + SIGN_BLUE + '"/>' },
+  { id: 'sig_ms', name: 'Motorspritze', sign: true, w: 36, h: 36,
+    svg: '<rect x="1.5" y="1.5" width="33" height="33" fill="#fff" stroke="' + SIGN_BLUE + '" stroke-width="3"/><text x="18" y="23.5" font-size="15" ' + FONT + ' fill="' + SIGN_TEXT + '">MS</text>' },
+];
+// Zonen wie im FKS-Schema: Gefahrenzone rot, Sperrzone gelb (beide mit rot-weisser Absperrung),
+// Verkehrsumleitzone nur als Umriss. «order» bestimmt, was oben liegt.
+const LINE_TYPES = [
+  { id: 'rettungsachse', name: 'Rettungsachse', color: RA_GREEN, width: 6, closed: false, dashed: true, axis: true, casing: true, order: 3 },
+  { id: 'gefahrenzone', name: 'Gefahrenzone', color: '#D32F2F', width: 4, closed: true, dashed: true, barrier: true, fill: '#E8603C', fillOpacity: 0.45, order: 2 },
+  { id: 'sperrzone', name: 'Sperrzone', color: '#D32F2F', width: 4, closed: true, dashed: true, barrier: true, fill: '#FFE45C', fillOpacity: 0.32, order: 1 },
+  { id: 'verkehrsumleitung', name: 'Verkehrsumleitzone', color: '#F57C00', width: 4, closed: true, dashed: true, order: 0 },
+  // Fassade: 4 Punkte, jede Seite in eigener Farbe (1 weiss, 2 grün, 3 schwarz, 4 rot)
+  { id: 'fassade', name: 'Fassade', color: '#2E7D32', width: 7, closed: true, facade: true, order: 4 },
+  // Freihand mit dem Stift; Farbe pro Strich gespeichert
+  { id: 'stift', name: 'Freihand', color: '#D32F2F', width: 4, closed: false, freehand: true, order: 5 },
+];
+const FACADE_COLORS = ['#FFFFFF', '#2E7D32', '#000000', '#D32F2F'];
+function svgDoc(t, size, height) {
+  if (t.sign) return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + (height || size) + '" viewBox="0 0 ' + t.w + ' ' + t.h + '">' + t.svg + '</svg>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 40 40" fill="none" stroke="' + (t.stroke || FKS_BLUE) + '" stroke-width="4">' + t.svg + '</svg>';
+}
+
+/* Nur-Ansicht einer Lageskizze auf einer Leaflet-Karte (Einsatzleiter). d = Zeichnung aus der Lagekarte
+   {symbols, lines, pin}. Symbole wachsen mit dem Zoom wie in der Lagekarte (16–240 Punkte). */
+const REF_ZOOM = 17;
+const needsCasing = c => c === '#FFFFFF' || c === '#FFD600';
+const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function drawReadOnly(L, map, layer, d, opt) {
+  if (!d) return;
+  const z = map.getZoom(), lt = id => LINE_TYPES.find(t => t.id === id) || LINE_TYPES[0];
+  const items = PLACEABLE.concat(SIGN_TYPES);
+  (d.lines || []).slice().sort((a, b) => lt(a.typeId).order - lt(b.typeId).order).forEach(line => {
+    const t = lt(line.typeId), pts = (line.points || []).map(p => [p.latitude, p.longitude]), k = line.scale || 1;
+    if (pts.length < 2) return;
+    const poly = (o) => (t.closed && pts.length >= 3 ? L.polygon(pts, o) : L.polyline(pts, o)).addTo(layer);
+    const base = { interactive: false, lineJoin: 'round', lineCap: 'round' };
+    if (t.facade) {
+      const sides = []; for (let i = 1; i < pts.length; i++) sides.push([pts[i - 1], pts[i]]); if (pts.length === 4) sides.push([pts[3], pts[0]]);
+      sides.forEach((sg, i) => L.polyline(sg, { ...base, color: i === 0 ? '#000' : '#fff', weight: 7 * k + 4 }).addTo(layer));
+      sides.forEach((sg, i) => L.polyline(sg, { ...base, color: FACADE_COLORS[i], weight: 7 * k }).addTo(layer));
+    } else if (t.freehand) {
+      const c = line.color || t.color;
+      if (needsCasing(c)) L.polyline(pts, { ...base, color: '#333', weight: t.width * k + 2 }).addTo(layer);
+      L.polyline(pts, { ...base, color: c, weight: t.width * k }).addTo(layer);
+    } else {
+      if (t.barrier) poly({ ...base, color: '#fff', weight: (t.width + 2) * k, fill: false });
+      if (t.casing) L.polyline(pts, { ...base, color: '#fff', weight: t.width * k + 5 }).addTo(layer);
+      const dash = t.dashed ? (t.axis ? [14, 10] : [12, 8]).map(x => x * k).join(' ') : null;
+      poly({ ...base, color: t.color, weight: t.width * k, dashArray: dash, lineCap: t.barrier ? 'butt' : 'round', fill: !!t.fill, fillColor: t.fill || t.color, fillOpacity: t.fill ? t.fillOpacity : 0 });
+    }
+  });
+  (d.symbols || []).forEach(s => {
+    const c = s.coordinate; if (!c) return;
+    const ll = [c.latitude, c.longitude], f = Math.pow(2, z - (s.z != null ? s.z : REF_ZOOM)) * (s.scale || 1);
+    let html, box;
+    if (s.typeId === 'text') {
+      const px = Math.round(Math.max(8, Math.min(120, 20 * f))), col = s.color || '#000', halo = needsCasing(col) ? '#000' : '#fff';
+      box = px * 2;
+      html = `<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(${s.rotation || 0}deg);white-space:nowrap;font:800 ${px}px Arial,Helvetica,sans-serif;color:${col};text-shadow:-1px -1px 0 ${halo},1px -1px 0 ${halo},-1px 1px 0 ${halo},1px 1px 0 ${halo},0 0 3px ${halo}">${escH(s.text || '')}</div>`;
+    } else {
+      const t = items.find(x => x.id === s.typeId); if (!t) return;
+      const b = t.sign ? Math.max(t.w, t.h) : 46, k = Math.max(16 / b, Math.min(240 / b, f)); box = Math.round(b * k);
+      html = t.sign
+        ? `<div style="width:${box}px;height:${box}px;display:flex;align-items:center;justify-content:center;transform:rotate(${s.rotation || 0}deg)">${svgDoc(t, Math.round(t.w * k), Math.round(t.h * k))}</div>`
+        : `<div style="width:${box}px;height:${box}px;background:#fff;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center">${svgDoc(t, box - 4)}</div>`;
+    }
+    L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html, iconSize: [box, box], iconAnchor: [box / 2, box / 2] }) }).addTo(layer);
+  });
+  if (d.pin && d.pin.latitude != null && !(opt && opt.noPin)) {
+    L.marker([d.pin.latitude, d.pin.longitude], { interactive: false, icon: L.divIcon({ className: '', html: '<div style="width:18px;height:18px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#d32f2f;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)"></div>', iconSize: [18, 18], iconAnchor: [9, 18] }) }).addTo(layer);
+  }
+}
+/* Umgrenzung aller Einträge einer Skizze: [[s,w],[n,o]] oder null */
+function bounds(d) {
+  const p = []; if (!d) return null;
+  (d.symbols || []).forEach(s => s.coordinate && p.push([s.coordinate.latitude, s.coordinate.longitude]));
+  (d.lines || []).forEach(l => (l.points || []).forEach(q => p.push([q.latitude, q.longitude])));
+  if (d.pin && d.pin.latitude != null) p.push([d.pin.latitude, d.pin.longitude]);
+  if (!p.length) return null;
+  return [[Math.min(...p.map(x => x[0])), Math.min(...p.map(x => x[1]))], [Math.max(...p.map(x => x[0])), Math.max(...p.map(x => x[1]))]];
+}
+window.LAGE_TYPEN = { drawReadOnly, bounds,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
+})();

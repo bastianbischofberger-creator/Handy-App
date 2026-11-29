@@ -34,6 +34,8 @@ service cloud.firestore {
     // ---------- Checklisten / Einsatzleiter ----------
     match /cl_vorlagen/{cid} { allow read, write: if staff(); }
     match /el_einsaetze/{eid} { allow read, write: if staff(); }
+    // Lageskizze aus der Lagekarte für den Einsatzleiter (gleiche ID wie el_einsaetze)
+    match /lk_skizzen/{eid} { allow read, write: if staff(); }
 
     match /journale/{jid} {
       allow read, write: if staff();

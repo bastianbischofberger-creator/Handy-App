@@ -170,7 +170,7 @@ function build(T, opt) {
   const P = (dx, dy) => ({ latitude: +(E.lat + dy / 111320).toFixed(6), longitude: +(E.lng + dx / 75250).toFixed(6) });   // Meter Ost/Nord ab Brandobjekt
   const sym = (id, typeId, dx, dy, x) => ({ id, typeId, coordinate: P(dx, dy), rotation: 0, scale: 1, z: 18, ...(x || {}) });
   const poly = (id, typeId, pts) => ({ id, typeId, points: pts.map(([x, y]) => P(x, y)) });
-  const lage = (id, t, fn) => step('lage-' + id, t, () => {
+  const lage = (id, t, fn) => step('lage-' + id, t, c => {
     const ls = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
     const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
     const d = ls(LK + 'skizze.' + SKID, { symbols: [], lines: [] }); fn(d);
@@ -179,6 +179,8 @@ function build(T, opt) {
     if (!sk) { sk = { id: SKID, name: E.bez, ort: E.adr, created: tA + 6 * M, fw: FWK, view: [E.lat, E.lng, 17] }; idx.push(sk); put(LK + 'aktiv', SKID); }
     sk.updated = t; sk.n = n; put(LK + 'skizzen.v1', idx); put(LK + 'skizze.' + SKID, d);
     if (ls(LK + 'aktiv', null) === SKID) put(LK + 'zeichnung.v1', d);
+    // wie die Lagekarte: Skizze für den Einsatzleiter (Karte «Lage»)
+    c.set('lk_skizzen/' + JID, { d: JSON.stringify({ symbols: d.symbols, lines: d.lines, pin: d.pin || null }), t, name: E.bez, n, by: 'Demo-AdF' });
     try { window.dispatchEvent(new Event('fw-demo-lage')); } catch (e) {}
   });
   const addS = (...a) => d => a.forEach(x => { if (!d.symbols.some(y => y.id === x.id)) d.symbols.push(x); });

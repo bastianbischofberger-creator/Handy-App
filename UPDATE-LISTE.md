@@ -10,6 +10,14 @@ Alles hier wird beim nächsten Update gemeinsam aufgeschaltet (Zweig `naechstes-
   - Sofortige Neuverbindung, wenn das iPad zurück in die App kommt
   - Sync-Fehler bleiben sichtbar
 
+## Aufgeschaltet am 29.11.2026 (Einsatzleiter 1.2.0)
+
+- **Lageskizze im Einsatzleiter** – die Karte «Lage» zeigt die Lageskizze des aktiven Einsatzes
+  - Lagekarte lädt die Skizze alle 30 Sekunden hoch (nur wenn geändert, nur mit Konto), Firestore `lk_skizzen`
+  - Hinweis «Lageskizze · Stand hh:mm» unten links, Karte auf dem iPad etwas höher
+  - Auch im Demo-Modus
+  - Firestore-Regel `lk_skizzen` muss in der Konsole veröffentlicht werden
+
 ## Aufgeschaltet am 29.11.2026 (Startseite 1.20)
 
 - **Demo-Modus** – Knopf «Demo» oben im roten Bereich der Startseite

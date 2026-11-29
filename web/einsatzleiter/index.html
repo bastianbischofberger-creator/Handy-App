@@ -2,7 +2,7 @@
 <html lang="de-CH">
 <head>
 <meta charset="utf-8">
-<script src="../shared/fwdemo.js?v=2"></script>
+<script src="../shared/fwdemo.js?v=3"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Einsatzleiter</title>
 <meta name="theme-color" content="#c8102e">
@@ -123,6 +123,8 @@ main{max-width:1600px}
 .mtl{display:flex;flex-wrap:wrap;gap:6px}.mtl span{font-size:13.5px;font-weight:700;padding:4px 10px;border-radius:8px;border:1px solid var(--line)}
 .mtl .verfuegbar{background:color-mix(in srgb,var(--ok) 18%,transparent)}.mtl .einsatz{background:color-mix(in srgb,var(--c) 22%,transparent)}.mtl .rueck{background:color-mix(in srgb,#0f766e 25%,transparent)}.mtl .ausser{opacity:.55;text-decoration:line-through}
 #map{height:260px;border-radius:10px;border:1px solid var(--line)}
+@media(min-width:700px){#map{height:340px}}
+.lkInfo{background:rgba(255,255,255,.9);border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;color:#16181a;box-shadow:0 1px 3px rgba(0,0,0,.3)}.lkInfo.none{font-weight:400;color:#5b6166}
 .wind{font-size:30px;color:#1557c0;text-shadow:0 0 3px #fff}
 .qj{display:flex;gap:6px;margin-top:8px}.qj input{margin:0;flex:1}.qj button{flex:none}.qj button.on{background:var(--warn);border-color:var(--warn);color:#16181a}
 /* kein Einsatz */
@@ -192,11 +194,12 @@ main{max-width:1600px}
 <div id="msg"></div>
 <script src="config.js?v=1.0.2"></script>
 <script src="../vendor/leaflet/leaflet.js"></script>
+<script src="../shared/lagetypen.js?v=1"></script>
 <script src="../shared/fwsync.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwmatch.js?v=1"></script>
 <script src="../shared/fwcl.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=3"></script>
-<script type="module" src="app.js?v=1.1.1"></script>
+<script type="module" src="app.js?v=1.2.0"></script>
 </body>
 </html>
