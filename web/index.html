@@ -173,6 +173,9 @@
     .segment button { flex: 1; border: 0; background: none; padding: 11px 4px; border-radius: 10px;
       font-weight: 600; font-size: 15px; color: #333; }
     .segment button.active { background: #D32F2F; color: #fff; }
+    .segment.tools { flex-wrap: wrap; }
+    .segment.tools button { flex: 1 0 30%; font-size: 14px; padding: 10px 2px; }
+    .segment.tools button.active { background: #1565C0; }
     /* Adresssuche */
     .searchInput { width: 100%; font-size: 17px; padding: 11px 12px; border: 2px solid #1565C0; border-radius: 10px; -webkit-appearance: none; }
     .results { border: 1px solid #ddd; border-radius: 10px; overflow: hidden; max-height: 46vh; overflow-y: auto; }
@@ -398,9 +401,17 @@
       { id: 'stift', name: '✏️ Frei zeichnen', mode: () => ({ kind: 'stift' }) },
     ];
     // Polizei Lagekarte: Radius-Kreise (werden gespeichert) und Distanz messen (nur Werkzeug, nichts gespeichert)
-    if (CFG.privat) RUBRICS.push(
-      { id: 'radius', name: '⭕ Radius', mode: () => ({ kind: 'radius', selId: null }) },
-      { id: 'messen', name: '📏 Distanz messen', mode: () => ({ kind: 'messen', points: [] }) });
+    // Polizei Lagekarte: Frei zeichnen, Radius und Distanz messen liegen zusammen unter «Werkzeug»
+    const TOOLS = [
+      { id: 'stift', icon: '✏️', name: 'Frei zeichnen', mode: () => ({ kind: 'stift' }) },
+      { id: 'radius', icon: '⭕', name: 'Radius', mode: () => ({ kind: 'radius', selId: null }) },
+      { id: 'messen', icon: '📏', name: 'Distanz messen', mode: () => ({ kind: 'messen', points: [] }) },
+    ];
+    const isTool = (m) => TOOLS.some((t) => t.id === m.kind);
+    if (CFG.privat) {
+      RUBRICS.splice(RUBRICS.findIndex((r) => r.id === 'stift'), 1);
+      RUBRICS.push({ id: 'werkzeug', name: '🧰 Werkzeug', mode: () => ({ kind: 'werkzeug' }) });
+    }
     const RADII = [25, 50, 100, 200, 300, 500, 1000];
     const RADIUS_KEY = PFX + 'radien';
     const fmtDist = (m) => (m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(m < 10000 ? 2 : 1).replace('.', ',') + ' km');
@@ -413,7 +424,7 @@
       return [c.latitude + dLat, c.longitude + dLng];
     };
     const tagIcon = (cls, text) => L.divIcon({ className: 'symbolIcon', html: '<div class="mapTag ' + cls + '">' + esc(text) + '</div>', iconSize: [0, 0], iconAnchor: [0, 0] });
-    const rubricOf = (m) => (m.kind === 'linie'
+    const rubricOf = (m) => (CFG.privat && (isTool(m) || m.kind === 'werkzeug') ? 'werkzeug' : m.kind === 'linie'
       ? (m.typeId === 'fassade' ? 'fassade' : m.typeId === 'rettungsachse' ? 'symbol' : 'zone')
       : m.kind === 'signatur' ? m.group : m.kind);
     // Signaturen und Fahrzeuge teilen sich die gleiche Technik (drehbar), aber getrennte Auswahl
@@ -1237,6 +1248,7 @@
       if (mode.kind === 'messen') return mode.points.length < 2
         ? 'Tippe Punkt für Punkt auf die Karte. Die Distanz steht unten.'
         : 'Weiter tippen für eine weitere Strecke. Wird nicht gespeichert.';
+      if (mode.kind === 'werkzeug') return 'Wähle unten ein Werkzeug aus.';
       if (mode.kind === 'stift') return 'Mit dem Finger zeichnen. Die Karte ist fest; zum Verschieben «Fertig» tippen.';
       if (mode.kind === 'symbol') {
         return mode.typeId ? 'Tippe auf die Karte, um «' + findSymbol(mode.typeId).name + '» zu setzen.' : 'Wähle unten einen Absprachepunkt aus.';
@@ -1429,13 +1441,40 @@
       panel.innerHTML = '';
 
       // Auswahlfeld oben: zwischen den Rubriken wechseln
-      if (mode.kind === 'symbol' || mode.kind === 'signatur' || mode.kind === 'linie' || mode.kind === 'stift' || mode.kind === 'text' || mode.kind === 'radius' || mode.kind === 'messen') {
+      if (mode.kind === 'symbol' || mode.kind === 'signatur' || mode.kind === 'linie' || mode.kind === 'text' || mode.kind === 'werkzeug' || isTool(mode)) {
         const sel = document.createElement('select');
         sel.className = 'rubric';
         sel.innerHTML = RUBRICS.map((r) => '<option value="' + r.id + '">' + esc(r.name) + ' ▾</option>').join('');
         sel.value = rubricOf(mode);
         sel.onchange = () => setMode(RUBRICS.find((r) => r.id === sel.value).mode());
         panel.appendChild(sel);
+      }
+
+      // Werkzeug: Auswahl als Kacheln, danach oben zwischen den Werkzeugen umschalten
+      if (CFG.privat && mode.kind === 'werkzeug') {
+        const pal = document.createElement('div');
+        pal.className = 'palette';
+        TOOLS.forEach((t) => {
+          const item = document.createElement('div');
+          item.className = 'palItem';
+          item.innerHTML = '<div class="palPic" style="font-size:34px;line-height:54px">' + t.icon + '</div><span>' + esc(t.name) + '</span>';
+          item.onclick = () => setMode(t.mode());
+          pal.appendChild(item);
+        });
+        panel.appendChild(pal);
+        panel.appendChild(row([button('Fertig', 'primary', () => setMode({ kind: 'ansehen' }))]));
+      }
+      if (CFG.privat && isTool(mode)) {
+        const seg = document.createElement('div');
+        seg.className = 'segment tools';
+        TOOLS.forEach((t) => {
+          const b = document.createElement('button');
+          b.textContent = t.icon + ' ' + t.name;
+          if (mode.kind === t.id) b.className = 'active';
+          b.onclick = () => { if (mode.kind !== t.id) setMode(t.mode()); };
+          seg.appendChild(b);
+        });
+        panel.appendChild(seg);
       }
 
       if (mode.kind === 'ansehen' && viewOnly) {
