@@ -2073,7 +2073,7 @@
     function shareMenu() {
       dialog('Teilen', 'Was möchtest du teilen?', [
         { label: '📍 Absprachepunkte', primary: true, onClick: () => shareItems('punkte') },
-        { label: '🚒 Fahrzeuge', primary: true, onClick: () => shareItems('fahrzeuge') },
+        { label: (CFG.privat ? '🚓' : '🚒') + ' Fahrzeuge', primary: true, onClick: () => shareItems('fahrzeuge') },
         { label: '⚠️ Zonen', primary: true, onClick: () => shareItems('zonen') },
         { label: '🏢 Fassaden', primary: true, onClick: () => shareItems('fassaden') },
         { label: (CFG.privat ? '📋' : '🗂') + ' Alles als Details', primary: true, onClick: () => shareItems('alle') },
