@@ -1959,7 +1959,7 @@
         '<li><b>Bilder und GPS-Punkte getrennt schicken:</b> zuerst «' + ICON_BILD + ' Bilder teilen», dann «📍 GPS-Punkt teilen» (Text mit Google-Maps-Link). ' +
         'Zusammen geschickt lässt Threema die Bilder weg.</li>' +
         (CFG.privat ? '<li><b>Am PC:</b> «Bilder herunterladen», «GPS-Punkt per Outlook» (neue Mail mit Adressen, bei Zonen die Gemeinde, und Google-Maps-Links) ' +
-        'und «Bilder per Outlook» (Bilder in den Download-Ordner, neue Mail mit Hinweis, sie einzufügen). Am Handy: Bilder teilen, GPS-Punkt teilen, Bilder speichern (im Fenster «Bilder sichern» wählen, dann sind sie im Fotoalbum). ' +
+        'und «Bilder per Outlook» (Bilder in den Download-Ordner, neue Mail mit Hinweis, sie einzufügen). Am Handy: Bilder teilen und GPS-Punkt teilen (im Teilen-Fenster «Bilder sichern» legt sie ins Fotoalbum). ' +
         'Die Bilder sind verkleinert (JPEG, meist unter 1 MB pro Bild).</li>' : '') +
         '<li><b>Lage online › Nur ansehen:</b> Der Empfänger öffnet die Lage per Link oder QR-Code, kann aber nichts ändern.</li>' +
         '<li><b>Lage online › Bearbeiten:</b> Der Kollege öffnet den Link oder scannt den QR-Code und kann die Lage auf seinem Gerät weiterzeichnen. ' +
@@ -2501,7 +2501,7 @@
       return b;
     }
     // Polizei Lagekarte (Wunsch Bastian 30.11.2026):
-    //   Handy: Bilder teilen · GPS-Punkt teilen · Bilder speichern (Teilen-Fenster › «Bilder sichern» → Fotoalbum)
+    //   Handy: Bilder teilen · GPS-Punkt teilen
     //   PC:    Bilder herunterladen · GPS-Punkt per Outlook · Bilder per Outlook
     // Feuerwehr: wie bisher Bilder teilen und GPS-Punkt teilen
     function shareSplitButtons(btns, files, text, canShare = true) {
@@ -2527,14 +2527,9 @@
           iconButton(ICON_MAIL, (n > 1 ? 'Bilder' : 'Bild') + ' per Outlook', cls, () => sendOutlook(files, text, 'bilder')),
         ];
       } else {
-        const cls = 'primary ' + (canShare ? 'third' : '');
-        // Handy: «Bilder speichern» öffnet das Teilen-Fenster; dort «Bilder sichern» legt sie ins Fotoalbum.
-        // Direkt in Fotos speichern darf eine Webseite auf dem iPhone nicht.
-        const store = !canShare ? download(cls) : iconButton(ICON_BILD, n > 1 ? n + ' Bilder speichern' : 'Bild speichern', cls, () => {
-          document.getElementById('shareNote').textContent = 'Im Fenster «' + (n > 1 ? n + ' Bilder sichern' : 'Bild sichern') + '» wählen, dann ' + (n > 1 ? 'sind sie' : 'ist es') + ' im Fotoalbum.';
-          navigator.share({ files }).catch(() => {});
-        });
-        first = shareBtns(cls).concat([store]);
+        // Handy: nur Bilder teilen und GPS-Punkt teilen (Speichern ins Fotoalbum geht übers Teilen-Fenster).
+        // Nur wenn Teilen gar nicht geht: Bilder herunterladen als Ersatz.
+        first = canShare ? shareBtns('primary half') : [download('primary')];
       }
       first.reverse().forEach((b) => btns.insertBefore(b, btns.firstChild));
     }
