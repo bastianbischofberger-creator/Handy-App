@@ -2195,7 +2195,9 @@
     function shareSnapshot() {
       const pts = allPoints();
       if (pts.length === 0) { shareNow(); return; }
-      dialog('Was soll aufs Bild?', 'Wähle den Ausschnitt für das Bild.', [
+      dialog('Was soll aufs Bild?', CFG.privat
+        ? 'Wähle den Ausschnitt für das Bild.\n\nAktueller Ausschnitt: genau die Ansicht, die jetzt auf dem Bildschirm offen ist.\nAlles zeigen: die Karte so verkleinert, dass alle Einträge drauf sind.'
+        : 'Wähle den Ausschnitt für das Bild.', [
         { label: 'Aktueller Ausschnitt', onClick: shareNow },
         { label: 'Alles zeigen', primary: true, onClick: () => shareAll(pts) },
       ], true);
