@@ -1948,7 +1948,7 @@
         '<li><b>Lage als Foto:</b> ein Bild der Karte. Der Empfänger kann es nur ansehen.</li>' +
         '<li><b>Bilder und GPS-Punkte getrennt schicken:</b> zuerst «' + ICON_BILD + ' Bilder teilen», dann «📍 GPS-Punkt teilen» (Text mit Google-Maps-Link). ' +
         'Zusammen geschickt lässt Threema die Bilder weg.</li>' +
-        (CFG.privat ? '<li><b>Am PC per Outlook:</b> «' + ICON_MAIL + ' Per Outlook senden» fragt nach dem Betreff, lädt die Bilder in den Download-Ordner und öffnet eine neue Mail mit Adressen (bei Zonen die Gemeinde) und Google-Maps-Links. ' +
+        (CFG.privat ? '<li><b>Am PC per Outlook:</b> «' + ICON_MAIL + ' Per Outlook senden» lädt die Bilder in den Download-Ordner und öffnet eine neue Mail mit Adressen (bei Zonen die Gemeinde) und Google-Maps-Links. ' +
         'Die Bilder dann aus «Downloads» in die Mail ziehen. Sie sind verkleinert (JPEG, meist unter 1 MB pro Bild).</li>' : '') +
         '<li><b>Lage online › Nur ansehen:</b> Der Empfänger öffnet die Lage per Link oder QR-Code, kann aber nichts ändern.</li>' +
         '<li><b>Lage online › Bearbeiten:</b> Der Kollege öffnet den Link oder scannt den QR-Code und kann die Lage auf seinem Gerät weiterzeichnen. ' +
@@ -2438,24 +2438,16 @@
       + '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg>';
     const ICON_MAIL = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
       + '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>';
-    // Am PC: Betreff abfragen, Bilder in den Download-Ordner laden und eine neue Mail öffnen (Adressen, Google-Maps-Links).
+    // Am PC: Bilder in den Download-Ordner laden und eine neue Mail öffnen (Adressen, Google-Maps-Links).
     // Anhängen kann eine Webseite nicht selbst: darum steht in der Mail ein Hinweis, die Bilder aus «Downloads» einzufügen.
     function sendOutlook(files, text) {
       const nl = text.indexOf('\n');
       const defSubject = nl < 0 ? text : text.slice(0, nl);
       const body = nl < 0 ? '' : text.slice(nl + 1);
-      // Betreff vor dem Senden anpassen (vorbelegt mit Name + Zeit)
-      dialog('Per Outlook senden', 'Betreff der Mail:', [{ label: 'Mail öffnen', primary: true, onClick: () => go(inp.value.trim() || defSubject) }], true);
-      const inp = document.createElement('input');
-      inp.className = 'searchInput';
-      inp.value = defSubject;
-      inp.placeholder = 'Betreff';
-      inp.onkeydown = (e) => { if (e.key === 'Enter') { document.getElementById('dialog').classList.remove('open'); go(inp.value.trim() || defSubject); } };
-      document.getElementById('dialogExtra').appendChild(inp);
-      inp.focus(); inp.select();
       // Hinweis steht in der Mail selbst (vor dem Senden löschen), nicht am Bildschirm
       const hint = '[Hinweis: ' + (files.length > 1 ? 'Die ' + files.length + ' Bilder befinden sich' : 'Das Bild befindet sich')
         + ' im Download-Ordner und ' + (files.length > 1 ? 'müssen' : 'muss') + ' noch in diese Mail eingefügt werden.]';
+      go(defSubject);
       function go(subject) {
         saveFiles(files);
         setTimeout(() => {
