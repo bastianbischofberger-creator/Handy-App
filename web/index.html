@@ -340,6 +340,12 @@
       const POL_HIDE = ['sig_rauch', 'sig_luefter', 'sig_ms'];
       SIGN_TYPES.forEach((t) => { if ((t.vehicle && t.id !== 'sig_elw') || POL_HIDE.includes(t.id)) t.hidden = true; });
       SIGN_TYPES.splice(SIGN_TYPES.findIndex((t) => t.id === 'sig_elw') + 1, 0, vehicle('sig_vadiana', 'Vadiana', 'Vadiana'));
+      // Polizei-Symbol: Absperrung (rot-weisse Schranke), drehbar wie die anderen Signaturen
+      SIGN_TYPES.splice(SIGN_TYPES.findIndex((t) => t.id === 'sig_wind') + 1, 0, { id: 'sig_absperrung', name: 'Absperrung', sign: true, w: 60, h: 30,
+        svg: '<path d="M10 17V29M50 17V29" stroke="#000" stroke-width="3" stroke-linecap="round"/>'
+          + '<rect x="2" y="3" width="56" height="14" rx="1.5" fill="#fff" stroke="#000" stroke-width="2"/>'
+          + '<path d="M3 16L15 4H22L10 16ZM17 16L29 4H36L24 16ZM31 16L43 4H50L38 16ZM45 16L57 4V9L52 16Z" fill="#D32F2F"/>'
+          + '<rect x="2" y="3" width="56" height="14" rx="1.5" fill="none" stroke="#000" stroke-width="2"/>' });
     }
     // Freier Text: Grösse und Bild hängen vom Text ab (siehe typeOf)
     const TEXT_TYPE = { id: 'text', name: 'Text', sign: true, text: true, w: 40, h: 28, svg: '' };
