@@ -2395,12 +2395,14 @@
     function showShots(shots, items, addr) {
       let files = [], urls = [];
       const titleOf = (i) => (i === 0 ? 'Übersicht' : items[i - 1].title);
+      // Polizei: Datum und Uhrzeit im Dateinamen («30.11.2026 07:37» → «2026-11-30_07-37»), sortiert richtig
+      const fstamp = ((m) => (m ? m[3] + '-' + m[2] + '-' + m[1] + '_' + m[4] + '-' + m[5] : ''))(/(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d)/.exec(shots[0].stamp || ''));
       try {
         shots.forEach((sh, i) => {
           const url = exportImage(sh.canvas);
           urls.push(url);
           const name = i === 0 ? 'Uebersicht' : titleOf(i).replace(/[^A-Za-z0-9äöüÄÖÜ]+/g, '-');
-          files.push(fileFromDataUrl(url, APP_FILE + '-' + name + extOf(url)));
+          files.push(fileFromDataUrl(url, APP_FILE + '-' + (CFG.privat && fstamp ? fstamp + '-' : '') + name + extOf(url)));
         });
       } catch (e) {
         dialog('Bild geht gerade nicht', 'Die Bilder konnten nicht erstellt werden. Mach stattdessen Bildschirmfotos.', [{ label: 'OK', primary: true }]);
