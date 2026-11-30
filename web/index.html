@@ -155,6 +155,9 @@
     #dialogText:empty { display: none; }
     #dialogButtons.stack { flex-direction: column; margin-bottom: 14px; }
     #dialogButtons.stack .btn { flex: 0 0 auto; }
+    /* Polizei: «Lage online» im Teilen-Fenster abgesetzt */
+    #dialogButtons .sepLabel { border-top: 1px solid #ddd; margin-top: 8px; padding-top: 12px; font-size: 13px; color: #666; text-align: center; }
+    #dialogButtons .btn.online { background: #1f2a44; color: #fff; }
     /* Polizei: Auswahl «Was soll aufs Bild?» als zwei farbige Blöcke mit Erklärung */
     .choice { display: block; width: 100%; border: 0; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; color: #fff;
       text-align: left; font: inherit; cursor: pointer; }
@@ -2080,7 +2083,19 @@
         { label: '📷 Lage als Foto', primary: true, onClick: shareSnapshot },
         { label: '🔗 Lage online', primary: true, onClick: shareLage },
       ], true);
-      document.getElementById('dialogButtons').classList.add('stack');
+      const box = document.getElementById('dialogButtons');
+      box.classList.add('stack');
+      // Polizei: «Lage online» (Link/QR-Code statt Bilder) abgesetzt mit Trennlinie und eigener Farbe
+      if (CFG.privat) {
+        const online = [...box.querySelectorAll('.btn')].find((b) => b.textContent.includes('Lage online'));
+        if (online) {
+          online.classList.add('online');
+          const sep = document.createElement('div');
+          sep.className = 'sepLabel';
+          sep.textContent = 'Per Link oder QR-Code';
+          box.insertBefore(sep, online);
+        }
+      }
     }
     function shareLage() {
       if (!drawing.symbols.length && !drawing.lines.length && !drawing.pin) {
