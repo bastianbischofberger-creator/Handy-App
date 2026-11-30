@@ -155,6 +155,13 @@
     #dialogText:empty { display: none; }
     #dialogButtons.stack { flex-direction: column; margin-bottom: 14px; }
     #dialogButtons.stack .btn { flex: 0 0 auto; }
+    /* Polizei: Auswahl «Was soll aufs Bild?» als zwei farbige Blöcke mit Erklärung */
+    .choice { display: block; width: 100%; border: 0; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; color: #fff;
+      text-align: left; font: inherit; cursor: pointer; }
+    .choice b { display: block; font-size: 17px; margin-bottom: 3px; }
+    .choice span { display: block; font-size: 14px; opacity: .92; }
+    .choice.blue { background: #1565C0; }
+    .choice.green { background: #2E7D32; }
     #dialogBox > .btn.cancel { width: 100%; margin-top: 4px; }
     #dialogExtra:not(:empty) { margin-bottom: 10px; display: flex; flex-direction: column; gap: 10px; }
     /* Optionen: Kartenart */
@@ -2066,7 +2073,7 @@
     function shareMenu() {
       dialog('Teilen', 'Was möchtest du teilen?', [
         { label: '📍 Absprachepunkte', primary: true, onClick: () => shareItems('punkte') },
-        { label: '🚒 Fahrzeuge', primary: true, onClick: () => shareItems('fahrzeuge') },
+        { label: (CFG.privat ? '🚓' : '🚒') + ' Fahrzeuge', primary: true, onClick: () => shareItems('fahrzeuge') },
         { label: '⚠️ Zonen', primary: true, onClick: () => shareItems('zonen') },
         { label: '🏢 Fassaden', primary: true, onClick: () => shareItems('fassaden') },
         { label: (CFG.privat ? '📋' : '🗂') + ' Alles als Details', primary: true, onClick: () => shareItems('alle') },
@@ -2195,9 +2202,21 @@
     function shareSnapshot() {
       const pts = allPoints();
       if (pts.length === 0) { shareNow(); return; }
-      dialog('Was soll aufs Bild?', CFG.privat
-        ? 'Wähle den Ausschnitt für das Bild.\n\nAktueller Ausschnitt: genau die Ansicht, die jetzt auf dem Bildschirm offen ist.\nAlles zeigen: die Karte so verkleinert, dass alle Einträge drauf sind.'
-        : 'Wähle den Ausschnitt für das Bild.', [
+      if (CFG.privat) {
+        dialog('Was soll aufs Bild?', 'Wähle den Ausschnitt für das Bild:', [], true);
+        const extra = document.getElementById('dialogExtra');
+        const choice = (cls, title, text, onClick) => {
+          const b = document.createElement('button');
+          b.className = 'choice ' + cls;
+          b.innerHTML = '<b>' + esc(title) + '</b><span>' + esc(text) + '</span>';
+          b.onclick = () => { document.getElementById('dialog').classList.remove('open'); onClick(); };
+          extra.appendChild(b);
+        };
+        choice('blue', 'Aktueller Ausschnitt', 'Genau die Ansicht, die jetzt auf dem Bildschirm offen ist.', shareNow);
+        choice('green', 'Alles zeigen', 'Die Karte so verkleinert, dass alle Einträge drauf sind.', () => shareAll(pts));
+        return;
+      }
+      dialog('Was soll aufs Bild?', 'Wähle den Ausschnitt für das Bild.', [
         { label: 'Aktueller Ausschnitt', onClick: shareNow },
         { label: 'Alles zeigen', primary: true, onClick: () => shareAll(pts) },
       ], true);
