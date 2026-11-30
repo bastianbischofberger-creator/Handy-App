@@ -251,6 +251,29 @@
       border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 3px; }
     .pin span { position: absolute; left: 0; bottom: 48px; transform: translateX(-50%); background: #fff; border: 2px solid #D32F2F;
       border-radius: 8px; padding: 3px 8px; font-size: 14px; font-weight: 700; color: #222; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+    /* Polizei Lagekarte: Radius-Kreise und Distanz messen */
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { flex: 1 0 auto; min-width: 62px; padding: 11px 6px; border-radius: 12px; border: 2px solid transparent; background: #f1f1f1; font: inherit; font-weight: 700; font-size: 16px; color: #222; cursor: pointer; }
+    .chip.on { border-color: #1565C0; background: #e3f0fd; color: #0d47a1; }
+    .measure { display: flex; justify-content: space-between; align-items: baseline; color: #555; font-size: 15px; padding: 0 2px; }
+    .measure b { font-size: 26px; color: #111; }
+    .mapTag { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font: 800 12px -apple-system, BlinkMacSystemFont, sans-serif; padding: 2px 7px; border-radius: 10px; pointer-events: none; }
+    .mapTag.r { background: #D32F2F; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+    .mapTag.m { background: #fff; color: #1f2a44; border: 2px solid #1f2a44; }
+    .rCenter { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #D32F2F; border: 3px solid #fff; box-shadow: 0 0 0 1px #D32F2F; }
+    .rCenter.sel { width: 22px; height: 22px; margin: -11px 0 0 -11px; box-shadow: 0 0 0 4px #FFD600; }
+    .mDot { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; border: 3px solid #1f2a44; }
+    /* Polizei Lagekarte: Schadenplatzorganisation (FKS) unter Optionen */
+    .spoCard { display: flex; align-items: center; gap: 12px; padding: 8px; margin-bottom: 12px; border-radius: 14px; background: #f1f4f9; border: 1px solid #dbe2ee; cursor: pointer; }
+    .spoCard img { width: 88px; height: 58px; object-fit: cover; object-position: top; border-radius: 8px; border: 1px solid #ccd; flex: none; }
+    .spoCard b { display: block; font-size: 15px; color: #1f2a44; }
+    .spoCard span { font-size: 12.5px; color: #555; }
+    #spoView { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.92); display: flex; flex-direction: column; }
+    #spoView .bar { display: flex; justify-content: space-between; align-items: center; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px; color: #fff; font: 600 15px -apple-system, BlinkMacSystemFont, sans-serif; }
+    #spoView .bar button { background: #fff; color: #111; border: 0; border-radius: 20px; padding: 8px 16px; font: 700 16px -apple-system, BlinkMacSystemFont, sans-serif; }
+    #spoView .scroll { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y pinch-zoom; }
+    #spoView img { display: block; width: 100%; height: auto; background: #fff; }
+    #spoView.zoom img { width: 230%; max-width: none; }
   </style>
 </head>
 <body>
@@ -374,6 +397,22 @@
       { id: 'text', name: '🔤 Text', mode: () => ({ kind: 'text', armed: true, selId: null }) },
       { id: 'stift', name: '✏️ Frei zeichnen', mode: () => ({ kind: 'stift' }) },
     ];
+    // Polizei Lagekarte: Radius-Kreise (werden gespeichert) und Distanz messen (nur Werkzeug, nichts gespeichert)
+    if (CFG.privat) RUBRICS.push(
+      { id: 'radius', name: '⭕ Radius', mode: () => ({ kind: 'radius', selId: null }) },
+      { id: 'messen', name: '📏 Distanz messen', mode: () => ({ kind: 'messen', points: [] }) });
+    const RADII = [25, 50, 100, 200, 300, 500, 1000];
+    const RADIUS_KEY = PFX + 'radien';
+    const fmtDist = (m) => (m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(m < 10000 ? 2 : 1).replace('.', ',') + ' km');
+    const circlesOf = (d) => d.circles || (d.circles = []);
+    const findCircle = (id) => (drawing.circles || []).find((c) => c.id === id);
+    // Punkt im Abstand r (Meter) nordöstlich der Mitte: dort steht die Meter-Angabe
+    const ringPoint = (c, r) => {
+      const dLat = (r * Math.SQRT1_2) / 111320;
+      const dLng = (r * Math.SQRT1_2) / (111320 * Math.cos((c.latitude * Math.PI) / 180));
+      return [c.latitude + dLat, c.longitude + dLng];
+    };
+    const tagIcon = (cls, text) => L.divIcon({ className: 'symbolIcon', html: '<div class="mapTag ' + cls + '">' + esc(text) + '</div>', iconSize: [0, 0], iconAnchor: [0, 0] });
     const rubricOf = (m) => (m.kind === 'linie'
       ? (m.typeId === 'fassade' ? 'fassade' : m.typeId === 'rettungsachse' ? 'symbol' : 'zone')
       : m.kind === 'signatur' ? m.group : m.kind);
@@ -433,7 +472,7 @@
     const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
     const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
     const nE = (n) => (n || 0) + ((n || 0) === 1 ? ' Eintrag' : ' Einträge');
-    const countOf = (d) => d.symbols.length + d.lines.length + (d.pin ? 1 : 0);
+    const countOf = (d) => d.symbols.length + d.lines.length + (d.circles || []).length + (d.pin ? 1 : 0);
     const pad2 = (n) => String(n).padStart(2, '0');
     const fmtDT = (t) => { const d = new Date(t); return pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
     let sketches = lsGet(IDX_KEY, null);
@@ -894,6 +933,27 @@
         (t.closed && pts.length >= 3 ? L.polygon(pts, hitOpts) : L.polyline(pts, hitOpts)).on('click', onTap).addTo(drawLayer);
         if (t.axis) addAxisDecor(drawLayer, line.points.map((p) => L.latLng(p.latitude, p.longitude)), t, k);
       });
+      (drawing.circles || []).forEach((c) => {
+        const center = [c.coordinate.latitude, c.coordinate.longitude];
+        const sel = mode.kind === 'radius' && mode.selId === c.id;
+        const radii = c.radii.slice().sort((a, b) => a - b);
+        const onTap = (e) => {
+          if (mode.kind === 'ansehen' || mode.kind === 'edit' || (mode.kind === 'radius' && mode.selId !== c.id)) {
+            if (!viewOnly) setMode({ kind: 'radius', selId: c.id });
+          } else onMapClick(e);
+        };
+        if (sel && radii.length) L.circle(center, { radius: radii[radii.length - 1], color: '#FFD600', opacity: 0.6, weight: 12, fill: false, interactive: false }).addTo(drawLayer);
+        radii.forEach((r, i) => {
+          L.circle(center, { radius: r, color: '#D32F2F', weight: 2.5, dashArray: '8 6', fillColor: '#D32F2F', fillOpacity: i === 0 ? 0.12 : 0.06, bubblingMouseEvents: false })
+            .on('click', onTap).addTo(drawLayer);
+          L.marker(ringPoint(c.coordinate, r), { icon: tagIcon('r', fmtDist(r)), interactive: false, keyboard: false }).addTo(drawLayer);
+        });
+        const dot = L.marker(center, { icon: L.divIcon({ className: 'symbolIcon', html: '<div class="rCenter' + (sel ? ' sel' : '') + '"></div>', iconSize: [0, 0], iconAnchor: [0, 0] }),
+          draggable: sel && !viewOnly, keyboard: false, zIndexOffset: 500 });
+        dot.on('click', onTap);
+        dot.on('dragend', () => { const ll = dot.getLatLng(); c.coordinate = { latitude: ll.lat, longitude: ll.lng }; save(); renderDrawing(); });
+        dot.addTo(drawLayer);
+      });
       drawing.symbols.forEach((s) => {
         const t = typeOf(s);
         const m = L.marker([s.coordinate.latitude, s.coordinate.longitude], { icon: iconFor(s), draggable: mode.kind !== 'stift' && !viewOnly, autoPan: true, zIndexOffset: t.sign ? 0 : 100, rotateWithView: !!t.sign });
@@ -908,7 +968,7 @@
           else if (mode.kind === 'text' && t.text) { mode.selId = s.id; mode.armed = false; renderDrawing(); renderUI(); }
           else if (mode.kind === 'ansehen' || mode.kind === 'edit') setMode({ kind: 'edit', ref: 'symbol', selId: s.id });
           // beim Zeichnen zählt ein Tipp auf einen Eintrag wie ein Tipp auf die Karte
-          else if (mode.kind === 'linie' || mode.kind === 'symbol' || mode.kind === 'text') onMapClick({ latlng: m.getLatLng() });
+          else if (mode.kind === 'linie' || mode.kind === 'symbol' || mode.kind === 'text' || mode.kind === 'radius' || mode.kind === 'messen') onMapClick({ latlng: m.getLatLng() });
         });
         m.addTo(drawLayer);
         markers[s.id] = m;
@@ -987,6 +1047,18 @@
     function renderDraft() {
       draftLayer.clearLayers();
       renderHandles();
+      if (mode.kind === 'messen') {
+        const pts = mode.points;
+        if (pts.length > 1) {
+          L.polyline(pts, { color: '#fff', weight: 7, opacity: 0.9, interactive: false }).addTo(draftLayer);
+          L.polyline(pts, { color: '#1f2a44', weight: 3.5, dashArray: '9 7', interactive: false }).addTo(draftLayer);
+        }
+        pts.forEach((p, i) => {
+          L.marker(p, { icon: L.divIcon({ className: 'symbolIcon', html: '<div class="mDot"></div>', iconSize: [0, 0], iconAnchor: [0, 0] }), interactive: false, keyboard: false }).addTo(draftLayer);
+          if (i) L.marker([(p[0] + pts[i - 1][0]) / 2, (p[1] + pts[i - 1][1]) / 2], { icon: tagIcon('m', fmtDist(map.distance(pts[i - 1], p))), interactive: false, keyboard: false }).addTo(draftLayer);
+        });
+        return;
+      }
       if (mode.kind !== 'linie' || !mode.typeId || mode.points.length === 0) return;
       const t = findLine(mode.typeId);
       if (t.facade) addFacade(draftLayer, mode.points, 1, true);
@@ -1045,6 +1117,20 @@
         mode.points.push([ll.lat, ll.lng]);
         // Fassade ist nach dem 4. Punkt automatisch fertig
         if (mode.typeId === 'fassade' && mode.points.length === 4) { finishLine(); return; }
+        renderDraft();
+        renderUI();
+      } else if (mode.kind === 'radius') {
+        if (mode.selId) { mode.selId = null; renderDrawing(); renderUI(); return; }
+        // neuer Kreis übernimmt die zuletzt gewählten Radien
+        const last = (() => { try { const v = JSON.parse(localStorage.getItem(RADIUS_KEY)); return Array.isArray(v) && v.length ? v : null; } catch (e) { return null; } })();
+        const c = { id: newId(), coordinate: { latitude: ll.lat, longitude: ll.lng }, radii: last || [100] };
+        circlesOf(drawing).push(c);
+        mode.selId = c.id;
+        save();
+        renderDrawing();
+        renderUI();
+      } else if (mode.kind === 'messen') {
+        mode.points.push([ll.lat, ll.lng]);
         renderDraft();
         renderUI();
       } else if (mode.kind === 'edit') {
@@ -1145,6 +1231,12 @@
         if (mode.armed) return 'Tippe auf die Karte, wo der Text hin soll.';
         return mode.selId && findItem(mode.selId) ? 'Unten Farbe, Drehen und Grösse anpassen.' : 'Text antippen zum Ändern, oder «Neuer Text».';
       }
+      if (mode.kind === 'radius') return mode.selId && findCircle(mode.selId)
+        ? 'Unten Radien wählen (mehrere möglich). Mittelpunkt ziehen zum Verschieben.'
+        : 'Tippe auf die Karte, wo die Mitte des Kreises hin soll.';
+      if (mode.kind === 'messen') return mode.points.length < 2
+        ? 'Tippe Punkt für Punkt auf die Karte. Die Distanz steht unten.'
+        : 'Weiter tippen für eine weitere Strecke. Wird nicht gespeichert.';
       if (mode.kind === 'stift') return 'Mit dem Finger zeichnen. Die Karte ist fest; zum Verschieben «Fertig» tippen.';
       if (mode.kind === 'symbol') {
         return mode.typeId ? 'Tippe auf die Karte, um «' + findSymbol(mode.typeId).name + '» zu setzen.' : 'Wähle unten einen Absprachepunkt aus.';
@@ -1320,13 +1412,24 @@
       ]);
     }
 
+    function askDeleteCircle(c) {
+      dialog('Radius', 'Möchtest du diesen Kreis löschen?', [
+        { label: 'Abbrechen' },
+        { label: 'Löschen', danger: true, onClick: () => {
+          drawing.circles = (drawing.circles || []).filter((x) => x.id !== c.id);
+          save();
+          setMode({ kind: 'radius', selId: null });
+        } },
+      ]);
+    }
+
     function renderUI() {
       document.getElementById('hint').textContent = hintText();
       const panel = document.getElementById('panel');
       panel.innerHTML = '';
 
       // Auswahlfeld oben: zwischen den Rubriken wechseln
-      if (mode.kind === 'symbol' || mode.kind === 'signatur' || mode.kind === 'linie' || mode.kind === 'stift' || mode.kind === 'text') {
+      if (mode.kind === 'symbol' || mode.kind === 'signatur' || mode.kind === 'linie' || mode.kind === 'stift' || mode.kind === 'text' || mode.kind === 'radius' || mode.kind === 'messen') {
         const sel = document.createElement('select');
         sel.className = 'rubric';
         sel.innerHTML = RUBRICS.map((r) => '<option value="' + r.id + '">' + esc(r.name) + ' ▾</option>').join('');
@@ -1361,8 +1464,8 @@
         const plusBtn = button('＋', 'add plus', () => { menuOpen = true; renderUI(); });
         plusBtn.setAttribute('aria-label', 'Einfügen');
         const clearBtn = button('', 'danger icon', () => {
-          if (!drawing.symbols.length && !drawing.lines.length && !drawing.pin) return;
-          dialog('Alles löschen?', 'Alle Absprachepunkte, Signaturen, Fahrzeuge, Zonen, Fassaden, Texte, Zeichnungen und die Adress-Nadel werden entfernt.', [
+          if (!countOf(drawing)) return;
+          dialog('Alles löschen?', 'Alle Absprachepunkte, Signaturen, Fahrzeuge, Zonen, Fassaden, Texte, Zeichnungen' + (CFG.privat ? ', Radius-Kreise' : '') + ' und die Adress-Nadel werden entfernt.', [
             { label: 'Abbrechen' },
             { label: 'Alles löschen', danger: true, onClick: () => { drawing = { symbols: [], lines: [] }; save(); renderDrawing(); } },
           ]);
@@ -1418,6 +1521,45 @@
         const done = button('Fertig', 'primary', () => setMode({ kind: 'ansehen' }));
         const more = button('➕ Neuer Text', mode.armed ? 'primary' : '', () => { mode.armed = true; mode.selId = null; renderDrawing(); renderUI(); });
         panel.appendChild(row(sel ? [button('Löschen', 'danger', () => askDelete(sel, false)), more, done] : mode.armed ? [done] : [more, done]));
+      }
+
+      if (mode.kind === 'radius') {
+        const c = findCircle(mode.selId);
+        if (c) {
+          const chips = document.createElement('div');
+          chips.className = 'chips';
+          RADII.forEach((r) => {
+            const b = document.createElement('button');
+            b.className = 'chip' + (c.radii.includes(r) ? ' on' : '');
+            b.textContent = fmtDist(r);
+            b.onclick = () => {
+              const on = c.radii.includes(r);
+              if (on && c.radii.length === 1) return; // mindestens ein Radius
+              c.radii = on ? c.radii.filter((x) => x !== r) : c.radii.concat(r).sort((a, b2) => a - b2);
+              try { localStorage.setItem(RADIUS_KEY, JSON.stringify(c.radii)); } catch (e) {}
+              save(); renderDrawing(); renderUI();
+            };
+            chips.appendChild(b);
+          });
+          panel.appendChild(chips);
+        }
+        const done = button('Fertig', 'primary', () => setMode({ kind: 'ansehen' }));
+        panel.appendChild(row(c ? [button('Kreis löschen', 'danger', () => askDeleteCircle(c)), done] : [done]));
+      }
+
+      if (mode.kind === 'messen') {
+        const pts = mode.points;
+        let total = 0;
+        for (let i = 1; i < pts.length; i++) total += map.distance(pts[i - 1], pts[i]);
+        const m = document.createElement('div');
+        m.className = 'measure';
+        m.innerHTML = '<span>' + (pts.length < 2 ? 'Gesamt' : 'Gesamt (' + pts.length + ' Punkte)') + '</span><b>' + fmtDist(total) + '</b>';
+        panel.appendChild(m);
+        panel.appendChild(row([
+          button('Letzter Punkt weg', '', () => { pts.pop(); renderDraft(); renderUI(); }),
+          button('Neu', '', () => { mode.points = []; renderDraft(); renderUI(); }),
+          button('Fertig', 'primary', () => setMode({ kind: 'ansehen' })),
+        ]));
       }
 
       if (mode.kind === 'stift') {
@@ -1521,6 +1663,7 @@
       const tg = e.target;
       if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
       if (document.getElementById('dialog').classList.contains('open')) return;
+      if (mode.kind === 'radius' && findCircle(mode.selId)) { e.preventDefault(); askDeleteCircle(findCircle(mode.selId)); return; }
       const isLine = mode.kind === 'edit' && mode.ref === 'line';
       const item = isLine ? findZone(mode.selId) : selectedId() ? findItem(mode.selId) : null;
       if (!item) return;
@@ -1670,6 +1813,48 @@
           ctx.stroke();
           ctx.restore();
         }
+      });
+
+      // Radius-Kreise (Polizei Lagekarte)
+      (drawing.circles || []).forEach((c) => {
+        const p = pt(c.coordinate.latitude, c.coordinate.longitude);
+        const radii = c.radii.slice().sort((a, b) => a - b);
+        radii.forEach((r, i) => {
+          const q = pt(c.coordinate.latitude + r / 111320, c.coordinate.longitude);
+          const rad = Math.hypot(q.x - p.x, q.y - p.y);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+          ctx.globalAlpha = i === 0 ? 0.12 : 0.06;
+          ctx.fillStyle = '#D32F2F';
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.setLineDash([8, 6]);
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#D32F2F';
+          ctx.stroke();
+          ctx.setLineDash([]);
+        });
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#D32F2F';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#fff';
+        ctx.stroke();
+        ctx.font = '800 12px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        radii.forEach((r) => {
+          const [la, lo] = ringPoint(c.coordinate, r);
+          const q = pt(la, lo);
+          const txt = fmtDist(r), w = ctx.measureText(txt).width + 14;
+          ctx.fillStyle = '#D32F2F';
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(q.x - w / 2, q.y - 10, w, 20, 10); else ctx.rect(q.x - w / 2, q.y - 10, w, 20);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.fillText(txt, q.x, q.y + 1);
+        });
       });
 
       // Signaturen zuerst, Absprachepunkte darüber (wie auf der Karte)
@@ -1861,6 +2046,7 @@
           return [x.typeId, flat, x.scale || 1, x.color || 0];
         }),
       };
+      if ((drawing.circles || []).length) data.r = drawing.circles.map((x) => [toInt(x.coordinate.latitude), toInt(x.coordinate.longitude), x.radii]);
       if (drawing.pin) data.p = [toInt(drawing.pin.latitude), toInt(drawing.pin.longitude), drawing.pin.label || ''];
       const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       return location.origin + location.pathname + '#lage=' + b64;
@@ -1891,6 +2077,11 @@
         return ln;
       });
       const d = { symbols, lines };
+      if (Array.isArray(data.r)) {
+        d.circles = data.r.filter((x) => Array.isArray(x) && typeof x[0] === 'number' && typeof x[1] === 'number' && Array.isArray(x[2]))
+          .map((x) => ({ id: newId(), coordinate: { latitude: x[0] / 1e5, longitude: x[1] / 1e5 }, radii: x[2].filter((r) => typeof r === 'number' && r > 0 && r <= 50000).slice(0, 10) }))
+          .filter((c) => c.radii.length);
+      }
       if (Array.isArray(data.p) && typeof data.p[0] === 'number' && typeof data.p[1] === 'number') {
         d.pin = { latitude: data.p[0] / 1e5, longitude: data.p[1] / 1e5, label: String(data.p[2] || '').slice(0, 120) };
       }
@@ -1922,6 +2113,14 @@
         b.onclick = () => { setBase(key); document.getElementById('dialog').classList.remove('open'); };
         seg.appendChild(b);
       });
+      // Polizei Lagekarte: Grafik «Schadenplatzorganisation» der FKS als Nachschlag-Hilfe
+      if (CFG.privat) {
+        const card = document.createElement('div');
+        card.className = 'spoCard';
+        card.innerHTML = '<img src="privat/schadenplatz.webp" alt=""><div><b>Schadenplatzorganisation</b><span>Übersicht der FKS. Antippen zum Vergrössern.</span></div>';
+        card.onclick = () => { document.getElementById('dialog').classList.remove('open'); showSpo(); };
+        extra.appendChild(card);
+      }
       extra.appendChild(label);
       extra.appendChild(seg);
       // Stand der geladenen Version (wird beim Veröffentlichen eingesetzt)
@@ -1936,6 +2135,24 @@
       const dlgBox = document.getElementById('dialogBox');
       dlgBox.insertBefore(extra, box.nextSibling);
       dlgBox.appendChild(box.querySelector('.cancel'));
+    }
+
+    // Grafik «Schadenplatzorganisation» gross anzeigen: Antippen vergrössert, Zoomen mit zwei Fingern
+    function showSpo() {
+      const v = document.createElement('div');
+      v.id = 'spoView';
+      v.innerHTML = '<div class="bar"><span>Schadenplatzorganisation · Quelle: FKS</span><button>Schliessen</button></div>'
+        + '<div class="scroll"><img src="privat/schadenplatz.webp" alt="Schadenplatzorganisation (FKS)"></div>';
+      v.querySelector('button').onclick = () => v.remove();
+      const sc = v.querySelector('.scroll');
+      v.querySelector('img').onclick = (e) => {
+        const r = sc.getBoundingClientRect(), fx = (e.clientX - r.left + sc.scrollLeft) / sc.scrollWidth, fy = (e.clientY - r.top + sc.scrollTop) / sc.scrollHeight;
+        v.classList.toggle('zoom');
+        // auf die angetippte Stelle vergrössern
+        sc.scrollLeft = fx * sc.scrollWidth - (e.clientX - r.left);
+        sc.scrollTop = fy * sc.scrollHeight - (e.clientY - r.top);
+      };
+      document.body.appendChild(v);
     }
 
     // Infos / Anleitung (Datenschutz, Bedienung, Teilen, Speicherort)
@@ -2265,6 +2482,7 @@
     }
     const allPoints = () => drawing.symbols.map((s) => s.coordinate)
       .concat(...drawing.lines.map((l) => l.points))
+      .concat(...(drawing.circles || []).map((c) => [c.coordinate].concat(c.radii.length ? [ringPoint(c.coordinate, Math.max(...c.radii)), ringPoint(c.coordinate, -Math.max(...c.radii))].map(([a, o]) => ({ latitude: a, longitude: o })) : [])))
       .concat(drawing.pin ? [drawing.pin] : [])
       .map((c) => [c.latitude, c.longitude]);
 
