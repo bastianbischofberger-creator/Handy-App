@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<script src="../shared/fwdemo.js?v=3"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Handy-Alarm</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Handy-Alarm">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--field:light-dark(#f7f6f4,#24282c);--red:#c8102e;--warn:#f2b705;--ok:light-dark(#1d7a46,#45c47a);--no:light-dark(#8a8f94,#7d848a);--c:#d9480f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+.top{position:sticky;top:0;z-index:1000;background:var(--red);color:#fff;display:flex;align-items:center;gap:10px 16px;padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}
+.top a.logo{flex:none;width:52px;height:54px;display:grid;place-items:center}
+.top a.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+.top h1{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1}
+.top h1 small{display:block;font:500 14px Barlow,sans-serif;opacity:.9;margin-top:2px}
+#clock{font:700 clamp(28px,5vw,42px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sync{font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap}
+.sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb;vertical-align:1px}
+.sync.ok::before{background:#5ee08f}.sync.warn::before{background:var(--warn)}.sync.err::before{background:#fff;outline:2px solid #000}
+button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button.pri{background:var(--c);border-color:var(--c);color:#fff}
+button.alarm{background:var(--red);border-color:var(--red);color:#fff;font-size:20px;min-height:56px;padding:8px 26px;letter-spacing:.03em}
+button.danger{color:var(--red)}
+button:disabled{opacity:.5}
+main{max-width:1100px;margin:0 auto;padding:14px max(2vw,12px) calc(30px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.test{background:var(--warn);color:#1a1a1a;border-radius:10px;padding:10px 14px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.mute{color:var(--mute)}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:12px}
+input,textarea{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px}
+textarea{min-height:60px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.chips button{min-height:40px;padding:4px 12px;border-radius:999px}
+.chips button.on{background:var(--c);border-color:var(--c);color:#fff}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:500;font-size:15.5px}
+.chk input{width:22px;height:22px;min-height:0;margin:0;flex:none}
+.addr{position:relative}
+#sug{position:absolute;left:0;right:0;top:100%;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.25);max-height:260px;overflow:auto}
+#sug button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;font-weight:500;background:var(--card)}
+.err{color:var(--red);font-weight:600;margin:0 0 10px}.err:empty{display:none}
+/* Laufender Alarm */
+.run{border:8px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,repeating-linear-gradient(-45deg,#f2b705 0 14px,#16181a 14px 28px) border-box}
+.run .hd{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.run .hd>div{flex:1 1 280px}
+.run .stw{font:700 34px/1 "Barlow Condensed",sans-serif;color:var(--red)}
+.run .stw .tst{font-size:18px;background:var(--warn);color:#16181a;border-radius:6px;padding:2px 8px;vertical-align:6px;margin-left:6px}
+.cnt{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.cnt div{border-radius:12px;padding:10px 12px;text-align:center;font-weight:600;border:2px solid var(--line)}
+.cnt b{display:block;font:700 46px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.cnt .k{border-color:var(--ok);color:var(--ok)}.cnt .n{color:var(--mute)}.cnt .o{border-style:dashed;color:var(--mute)}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.cols h3{font:700 15px Barlow,sans-serif;letter-spacing:.05em;text-transform:uppercase;margin:0 0 6px;color:var(--mute)}
+.ppl{list-style:none;margin:0;padding:0}
+.ppl li{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)}
+.ppl li:last-child{border-bottom:0}
+.ppl li span{flex:1}.ppl li em{font-style:normal;font-weight:700;color:var(--ok);white-space:nowrap}.ppl li small{color:var(--mute);white-space:nowrap}
+.ppl .none{color:var(--mute);border:0}
+/* Mitglieder */
+.lst{list-style:none;margin:0;padding:0}
+.lst li{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 2px;min-height:58px;flex-wrap:wrap}
+.lst li:last-child{border-bottom:0}
+.lst .tx{flex:1 1 200px}.lst .tx b{font-size:17px}.lst .tx small{display:block;color:var(--mute);font-size:13.5px}
+.lst li button{min-height:40px;padding:4px 12px}
+.st{font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.st.ok{color:var(--ok);border-color:var(--ok)}.st.inv{color:#b26a00;border-color:#e0a030}
+.info{font-size:14.5px;color:var(--mute);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px}
+.info b{color:var(--ink)}
+.hist li{min-height:48px}
+dialog{border:0;border-radius:14px;padding:0;width:min(520px,96vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog form{padding:18px}
+.dbtn{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.code{font:700 40px/1 "Barlow Condensed",monospace;letter-spacing:.12em;text-align:center;background:var(--field);border:2px dashed var(--line);border-radius:12px;padding:12px;margin:8px 0 12px}
+.qr{display:grid;place-items:center;margin:6px 0 10px}.qr svg{width:220px;height:220px;background:#fff;border-radius:8px}
+ol.steps{margin:0 0 6px;padding-left:22px;font-size:15px}ol.steps li{margin:3px 0}
+#login{position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:16px}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:4000;max-width:90vw}
+#msg:empty{display:none}
+@media(max-width:520px){.top h1 small{display:none}#clock{display:none}.cnt b{font-size:38px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" alt="FW RTL"></a>
+  <h1>Handy-Alarm<small>Aufgebot aufs Handy · komme / komme nicht</small></h1>
+  <span class="sync" id="sync">Startet …</span>
+  <div id="clock">--:--</div>
+</header>
+<main>
+  <div class="test">Testversion: Die Meldung erscheint auf den Handys, solange die App dort offen ist. Bei geschlossener App kommt sie erst, wenn «Push» eingerichtet ist – und ein stummes Handy klingelt erst mit der späteren richtigen App.</div>
+
+  <section class="card run" id="run" hidden></section>
+
+  <section class="card" id="form">
+    <h2>Alarm auslösen</h2>
+    <div class="bar" style="margin-bottom:8px"><button type="button" id="bEins" hidden>Aktiven Einsatz übernehmen</button></div>
+    <label>Stichwort<input id="stw" placeholder="z. B. Brand Wohnhaus" autocomplete="off"></label>
+    <div class="chips" id="cStw"></div>
+    <label class="addr">Adresse<input id="adr" placeholder="Strasse Nr. oder Ort …" autocomplete="off"><div id="sug" hidden></div></label>
+    <label>Zusatz (freiwillig)<textarea id="bem" placeholder="z. B. Rauch aus Dachstock, Personen evtl. im Gebäude"></textarea></label>
+    <label class="chk"><input type="checkbox" id="adOn"> Auch auf den TV-Bildschirmen im Depot (Alarmdisplay) anzeigen</label>
+    <p class="err" id="aErr"></p>
+    <div class="bar"><button type="button" class="alarm" id="bAlarm">🚨 Alarm senden</button><button type="button" id="bTest">Test-Alarm</button></div>
+  </section>
+
+  <section class="card">
+    <div class="bar" style="margin-bottom:10px"><h2 style="margin:0;flex:1">Handys der AdF</h2><span class="mute" id="mCnt"></span></div>
+    <p class="info">Jede Person bekommt einen <b>Code</b> (oder Link/QR-Code). Damit meldet sie ihr Handy einmal an. Personen kommen aus der Kachel <b>Einstellungen</b>.</p>
+    <input id="q" type="search" placeholder="Person suchen …" autocomplete="off" style="margin:0 0 8px">
+    <ul class="lst" id="mList"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Letzte Alarme</h2>
+    <ul class="lst hist" id="hList"></ul>
+  </section>
+  <p class="mute" style="text-align:center;font-size:13px;margin:0">Handy-Seite für die AdF: <span id="hUrl"></span> · Version <span id="ver"></span></p>
+</main>
+
+<dialog id="dInv"><form method="dialog">
+  <h2 id="iName">Einladung</h2>
+  <p class="mute" style="margin:0">Code fürs Handy:</p>
+  <div class="code" id="iCode"></div>
+  <div class="qr" id="iQr"></div>
+  <ol class="steps">
+    <li>QR-Code scannen oder Link aufs Handy schicken.</li>
+    <li>iPhone: in Safari <b>Teilen → Zum Home-Bildschirm</b>, dann die App öffnen und den Code eingeben.</li>
+    <li>Android: Link öffnen, <b>App installieren</b>, fertig.</li>
+  </ol>
+  <div class="dbtn" style="justify-content:flex-start"><button type="button" id="iShare">Link senden</button><button type="button" id="iCopy">Link kopieren</button><button type="button" class="danger" id="iNew">Neuer Code</button></div>
+  <div class="dbtn"><button value="ok" class="pri">Fertig</button></div>
+</form></dialog>
+<dialog id="dC"><form method="dialog"><h2 id="cTitle"></h2><p id="cText"></p><div class="dbtn"><button value="cancel">Abbrechen</button><button class="pri" value="ok" id="cOk" style="background:var(--red);border-color:var(--red)">OK</button></div></form></dialog>
+
+<div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
+  <img src="logo.png" alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center">Anmelden</h2>
+  <p class="mute" style="margin:0 0 12px;font-size:14px">Alarm auslösen dürfen nur Konten (gleiches Konto wie ASÜ und Einstellungen). AdF benutzen die <a href="handy.html">Handy-Seite</a>.</p>
+  <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
+  <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
+  <p class="err" id="lErr"></p>
+  <button class="pri" style="width:100%">Anmelden</button>
+</form></div>
+<div id="msg"></div>
+<script src="config.js?v=1"></script>
+<script src="../shared/fwsync.js?v=2"></script>
+<script src="../shared/fwui.js?v=1"></script>
+<script src="../shared/fwstamm.js?v=3"></script>
+<script src="../shared/fwalarm.js?v=1"></script>
+<script src="../vendor/qrcode-generator/qrcode.js"></script>
+<script type="module" src="app.js?v=1.0.0"></script>
+</body>
+</html>
