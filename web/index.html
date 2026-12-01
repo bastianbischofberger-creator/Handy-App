@@ -274,9 +274,12 @@
     #spoView { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.92); display: flex; flex-direction: column; }
     #spoView .bar { display: flex; justify-content: space-between; align-items: center; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px; color: #fff; font: 600 15px -apple-system, BlinkMacSystemFont, sans-serif; }
     #spoView .bar button { background: #fff; color: #111; border: 0; border-radius: 20px; padding: 8px 16px; font: 700 16px -apple-system, BlinkMacSystemFont, sans-serif; }
-    #spoView .scroll { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y pinch-zoom; }
-    #spoView img { display: block; width: 100%; height: auto; background: #fff; }
-    #spoView.zoom img { width: 230%; max-width: none; }
+    #spoView .scroll { flex: 1; position: relative; overflow: hidden; touch-action: none; cursor: grab; }
+    #spoView .scroll.drag { cursor: grabbing; }
+    #spoView img { position: absolute; left: 0; top: 0; max-width: none; background: #fff; transform-origin: 0 0; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; pointer-events: none; }
+    #spoView .zb { display: flex; gap: 6px; }
+    #spoView .zb button.z { width: 40px; padding: 8px 0; }
+    #spoView .hint { color: #bbb; font: 12.5px -apple-system, BlinkMacSystemFont, sans-serif; text-align: center; padding: 6px 12px calc(env(safe-area-inset-bottom) + 8px); }
   </style>
 </head>
 <body>
@@ -2176,22 +2179,111 @@
       dlgBox.appendChild(box.querySelector('.cancel'));
     }
 
-    // Grafik «Schadenplatzorganisation» gross anzeigen: Antippen vergrössert, Zoomen mit zwei Fingern
+    // Grafik «Schadenplatzorganisation» gross anzeigen: mit zwei Fingern (Handy) oder Mausrad / + − (PC) zoomen,
+    // mit einem Finger bzw. der Maus verschieben, Antippen / Doppelklick springt zwischen ganzem Bild und Vergrösserung
     function showSpo() {
       const v = document.createElement('div');
       v.id = 'spoView';
-      v.innerHTML = '<div class="bar"><span>Schadenplatzorganisation · Quelle: FKS</span><button>Schliessen</button></div>'
-        + '<div class="scroll"><img src="privat/schadenplatz.webp" alt="Schadenplatzorganisation (FKS)"></div>';
-      v.querySelector('button').onclick = () => v.remove();
-      const sc = v.querySelector('.scroll');
-      v.querySelector('img').onclick = (e) => {
-        const r = sc.getBoundingClientRect(), fx = (e.clientX - r.left + sc.scrollLeft) / sc.scrollWidth, fy = (e.clientY - r.top + sc.scrollTop) / sc.scrollHeight;
-        v.classList.toggle('zoom');
-        // auf die angetippte Stelle vergrössern
-        sc.scrollLeft = fx * sc.scrollWidth - (e.clientX - r.left);
-        sc.scrollTop = fy * sc.scrollHeight - (e.clientY - r.top);
+      const touch = matchMedia('(pointer: coarse)').matches;
+      v.innerHTML = '<div class="bar"><span>Schadenplatzorganisation · Quelle: FKS</span><div class="zb">'
+        + (touch ? '' : '<button class="z" data-z="-1" title="Verkleinern">−</button><button class="z" data-z="1" title="Vergrössern">+</button>')
+        + '<button class="close">Schliessen</button></div></div>'
+        + '<div class="scroll"><img src="privat/schadenplatz.webp" alt="Schadenplatzorganisation (FKS)" draggable="false"></div>'
+        + '<div class="hint">' + (touch ? 'Mit zwei Fingern zoomen, mit einem Finger verschieben, Antippen vergrössert.' : 'Mausrad oder + / − zum Zoomen, mit der Maus ziehen zum Verschieben, Doppelklick vergrössert.') + '</div>';
+      const sc = v.querySelector('.scroll'), img = v.querySelector('img');
+      const MAX = 8;
+      let w0 = 0, h0 = 0, s = 1, tx = 0, ty = 0;
+      // Grundgrösse: ganzes Bild sichtbar (s = 1)
+      function fit() {
+        const cw = sc.clientWidth, ch = sc.clientHeight, nw = img.naturalWidth || 846, nh = img.naturalHeight || 1055;
+        const k = Math.min(cw / nw, ch / nh);
+        w0 = nw * k; h0 = nh * k;
+        img.style.width = w0 + 'px'; img.style.height = h0 + 'px';
+        clamp(); draw();
+      }
+      // nicht über den Rand hinaus schieben; kleiner als der Bildschirm = mittig
+      function clamp() {
+        const cw = sc.clientWidth, ch = sc.clientHeight, w = w0 * s, h = h0 * s;
+        tx = w <= cw ? (cw - w) / 2 : Math.min(0, Math.max(cw - w, tx));
+        ty = h <= ch ? (ch - h) / 2 : Math.min(0, Math.max(ch - h, ty));
+      }
+      function draw() { img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')'; }
+      // Zoom um einen Punkt (px, py im Bildbereich), dieser Punkt bleibt unter dem Finger / der Maus
+      function zoomAt(px, py, ns) {
+        ns = Math.min(MAX, Math.max(1, ns));
+        tx = px - (px - tx) * ns / s; ty = py - (py - ty) * ns / s; s = ns;
+        clamp(); draw();
+      }
+      function anim(px, py, ns) {
+        img.style.transition = 'transform .2s ease-out';
+        zoomAt(px, py, ns);
+        setTimeout(() => { img.style.transition = ''; }, 220);
+      }
+      const pos = (e) => { const r = sc.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+      const toggle = (e) => { const [x, y] = pos(e); anim(x, y, s > 1.05 ? 1 : 2.5); };
+      // Finger / Maus: ein Zeiger verschiebt, zwei Zeiger zoomen und verschieben zugleich
+      const pts = new Map();
+      let last = null, moved = 0, downAt = 0, lastTap = 0;
+      const pair = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+      sc.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        try { sc.setPointerCapture(e.pointerId); } catch (_) {}
+        const [x, y] = pos(e);
+        pts.set(e.pointerId, { x, y });
+        if (pts.size === 1) { moved = 0; downAt = Date.now(); }
+        else moved = 99; // zwei Finger: kein Antippen mehr
+        last = pts.size >= 2 ? pair() : { x, y };
+        sc.classList.add('drag');
+      });
+      sc.addEventListener('pointermove', (e) => {
+        if (!pts.has(e.pointerId)) return;
+        const [x, y] = pos(e);
+        pts.set(e.pointerId, { x, y });
+        if (pts.size >= 2) {
+          const p = pair();
+          tx += p.x - last.x; ty += p.y - last.y;
+          if (last.d > 0) zoomAt(p.x, p.y, s * p.d / last.d); else { clamp(); draw(); }
+          last = p;
+        } else {
+          moved += Math.abs(x - last.x) + Math.abs(y - last.y);
+          tx += x - last.x; ty += y - last.y; clamp(); draw();
+          last = { x, y };
+        }
+      });
+      const up = (e) => {
+        if (!pts.has(e.pointerId)) return;
+        pts.delete(e.pointerId);
+        if (pts.size === 1) { const q = [...pts.values()][0]; last = { x: q.x, y: q.y }; }
+        if (pts.size === 0) {
+          sc.classList.remove('drag');
+          // kurzes Antippen am Handy: vergrössern / zurück zum ganzen Bild
+          if (e.type === 'pointerup' && e.pointerType !== 'mouse' && moved < 10 && Date.now() - downAt < 350) {
+            lastTap = Date.now(); toggle(e);
+          }
+        }
       };
+      sc.addEventListener('pointerup', up);
+      sc.addEventListener('pointercancel', up);
+      sc.addEventListener('dblclick', (e) => { if (Date.now() - lastTap > 500) toggle(e); });
+      // Mausrad / Touchpad am PC
+      sc.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const [x, y] = pos(e);
+        const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+        zoomAt(x, y, s * Math.exp(-dy * 0.0025));
+      }, { passive: false });
+      // iOS Safari: eigenes Zoomen der ganzen Seite verhindern
+      ['gesturestart', 'gesturechange'].forEach((t) => v.addEventListener(t, (e) => e.preventDefault()));
+      v.querySelectorAll('button.z').forEach((b) => b.onclick = () => anim(sc.clientWidth / 2, sc.clientHeight / 2, s * (b.dataset.z > 0 ? 1.6 : 1 / 1.6)));
+      const onResize = () => fit();
+      const close = () => { window.removeEventListener('resize', onResize); document.removeEventListener('keydown', onKey); v.remove(); };
+      const onKey = (e) => { if (e.key === 'Escape') close(); };
+      v.querySelector('button.close').onclick = close;
+      window.addEventListener('resize', onResize);
+      document.addEventListener('keydown', onKey);
       document.body.appendChild(v);
+      if (img.complete && img.naturalWidth) fit(); else img.onload = fit;
+      fit();
     }
 
     // Infos / Anleitung (Datenschutz, Bedienung, Teilen, Speicherort)
