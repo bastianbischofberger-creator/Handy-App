@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Firestore-Regeln für ASÜ-App, Mehrfachereignisse, Einsatzjournal, Schichtplanung, Einsatzbilder, Einsatzpläne, Einsatzdaten teilen, RTLWiki und Alarmdisplay (Projekt asue-e0f21)
+// Firestore-Regeln für ASÜ-App, Mehrfachereignisse, Einsatzjournal, Schichtplanung, Einsatzbilder, Einsatzpläne, Einsatzdaten teilen, RTLWiki, Alarmdisplay und Handy-Alarm (Projekt asue-e0f21)
 // In der Firebase-Konsole unter Firestore > Regeln einfügen und «Veröffentlichen».
 // WICHTIG: Zuerst diese Regeln veröffentlichen, erst danach die anonyme Anmeldung einschalten.
 // «staff» = angemeldet mit E-Mail/Passwort (eure Konten). Anonyme Anmeldung (QR-Code im Depot)
@@ -130,6 +130,44 @@ service cloud.firestore {
       allow read: if staff() || (request.auth != null
         && get(/databases/$(database)/documents/ad_screens/$(request.auth.uid)).data.paired == true);
       allow write: if staff();
+    }
+
+    // ---------- Handy-Alarm ----------
+    // Konten lösen Alarme aus und erstellen Einladungs-Codes. Ein Handy meldet sich anonym mit einem gültigen
+    // Code an (al_geraete/{uid}); danach darf es Alarme lesen und für SEINE Person «komme / komme nicht» melden.
+    function alDev() {
+      return request.auth != null && exists(/databases/$(database)/documents/al_geraete/$(request.auth.uid));
+    }
+    match /al_einladungen/{code} {
+      allow get: if staff() || (request.auth != null && resource.data.aktiv == true);
+      allow list, write: if staff();
+    }
+    match /al_geraete/{uid} {
+      allow get: if staff() || (request.auth != null && request.auth.uid == uid);
+      allow list: if staff();
+      allow delete: if staff() || (request.auth != null && request.auth.uid == uid);
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['inv', 'pid', 'name', 't', 'ua', 'seen'])
+        && request.resource.data.inv is string
+        && get(/databases/$(database)/documents/al_einladungen/$(request.resource.data.inv)).data.aktiv == true
+        && request.resource.data.pid == get(/databases/$(database)/documents/al_einladungen/$(request.resource.data.inv)).data.pid
+        && request.resource.data.name == get(/databases/$(database)/documents/al_einladungen/$(request.resource.data.inv)).data.name;
+      allow update: if staff() || (request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen', 'ua', 'push']));
+    }
+    match /al_alarme/{aid} {
+      allow read: if staff() || alDev();
+      allow write: if staff();
+      match /antw/{pid} {
+        allow read: if staff() || alDev();
+        allow create, update: if staff() || (alDev()
+          && get(/databases/$(database)/documents/al_geraete/$(request.auth.uid)).data.pid == pid
+          && request.resource.data.keys().hasOnly(['st', 'eta', 'pid', 'name', 't'])
+          && request.resource.data.st in ['komme', 'nicht']
+          && request.resource.data.pid == pid
+          && request.resource.data.name == get(/databases/$(database)/documents/al_geraete/$(request.auth.uid)).data.name
+          && get(/databases/$(database)/documents/al_alarme/$(aid)).data.aktiv == true);
+      }
     }
 
     // ---------- RTLWiki ----------
