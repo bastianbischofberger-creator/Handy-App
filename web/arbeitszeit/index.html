@@ -349,7 +349,9 @@ const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.
 if(/Stempelungen/.test(t)&&/Istzeit/.test(t)){E=E3.parse(t);nightFix(E);showE3()}else{$('#i_txt').value=t;$('#i_txt').closest('details').open=true;show()}}
 catch(err){$('#i_prev').innerHTML=`<div class="hint er">${esc(err.message)}</div>`;$('#i_ok').classList.add('hide')}};
 const nightFix=E=>{const NE=D.settings.nightEnd||'06:45',ne=toMin(NE);for(const d of E.days){d.info=[];d.blocks=d.blocks.map(b=>{const a=toMin(b.start),e=toMin(b.end);
-if(!b.off&&a>=17*60&&e<a&&e>ne){d.info.push(`Nachtdienst-Ende ${NE} statt ausgestempelt ${b.end}`);return{...b,end:NE,orig:b.end}}return b})}};
+if(!b.off&&a>=17*60&&e<a&&e>ne){d.info.push(`Nachtdienst-Ende ${NE} statt ausgestempelt ${b.end}`);return{...b,end:NE,orig:b.end}}return b});
+if(d.blocks.length===1&&d.blocks[0].start==='08:00'&&d.blocks[0].end==='16:24'&&d.ist){const m=d.ist;d.blocks=m>285?[{start:'07:15',end:'12:00',off:0},{start:'13:00',end:plusT('13:00',m-285),off:0}]:[{start:'07:15',end:plusT('07:15',m),off:0}];
+d.info.push(`Tagesdienst ${hm(m)} h: 07:15 mit Pause 12–13 (e3: 08:00–16:24)`)}}};
 const ABS={F:['Ferien','paid'],K:['Krankheit','paid'],BU:['Berufsunfall','paid'],GLKO:['GLAZ-Kompensation','free'],MP:['Pausenabzug','free'],GUP:['Gutschrift Pause','free'],GA:['Teamanlass','ask'],DA:['Dienstliche Abwesenheit','ask']};
 const absInfo=d=>{if(d.blocks.length)return null;const paid=[],ask=[];for(const x of (d.abs||'').split(',')){const a=x.trim().match(/^([A-Za-zÄÖÜäöü]+)\s*(\d+:\d{2})?$/);if(!a)continue;
 const c=a[1].toUpperCase(),m=a[2]?toMin(a[2]):0,def=ABS[c]||[`Unbekannt (${a[1]})`,'ask'];
@@ -366,7 +368,7 @@ const badge=d.warn.length?['wa','prüfen']:w?['wa','Angaben?']:ai?['','Absenz']:
 return`<div class="chk" style="align-items:flex-start"><input type="checkbox" data-d="${d.date}" ${old.length&&!fromE3?'':'checked'} style="margin-top:4px"><span style="flex:1">${fmtD(d.date)} · <b>${esc(d.plan)}</b> ${d.blocks.length?d.blocks.map(b=>b.start+'–'+b.end).join(', '):esc(d.abs)}
 ${ai?ai.paid.map(x=>`<div class="sub">${esc(x.label)} ${x.min?hm(x.min)+' h':''} · zählt als Arbeitszeit</div>`).join('')+ai.ask.map((x,k)=>`<div style="margin-top:6px;padding:6px 8px;border:1px dashed var(--bd);border-radius:8px"><div class="sub">e3: «${esc(x.raw)}» – was war das?</div>
 <input data-gadesc="${d.date}|${k}" value="${esc(x.label.startsWith('Unbekannt')?'':x.label)}" placeholder="z. B. Teamanlass, Kurs" style="margin-top:4px;padding:6px">
-<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="sub">Beginn</span><input type="time" data-ga="${d.date}|${k}" data-min="${x.min}" value="${x.code==='DA'?(D.settings.daStart||'07:15'):''}" style="width:120px;padding:6px"><span class="sub" data-gaend="${d.date}|${k}">${x.min?(x.code==='DA'?'bis '+plusT(D.settings.daStart||'07:15',x.min):'bis –'):'Ende'}</span>${x.min?'':`<input type="time" data-gaende="${d.date}|${k}" style="width:120px;padding:6px">`}</div></div>`).join(''):`<div class="sub">Dienst ${hm(st)} · Istzeit e3 ${d.ist!=null?hm(d.ist):'–'}</div>`}
+<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="sub">Beginn</span><input type="time" data-ga="${d.date}|${k}" data-min="${x.min}" data-da="${x.code==='DA'?1:0}" value="${x.code==='DA'?(D.settings.daStart||'07:15'):''}" style="width:120px;padding:6px"><span class="sub" data-gaend="${d.date}|${k}">${x.min?(x.code==='DA'?'bis '+plusT(D.settings.daStart||'07:15',x.min+60)+' (Pause 12–13)':'bis –'):'Ende'}</span>${x.min?'':`<input type="time" data-gaende="${d.date}|${k}" style="width:120px;padding:6px">`}</div></div>`).join(''):`<div class="sub">Dienst ${hm(st)} · Istzeit e3 ${d.ist!=null?hm(d.ist):'–'}</div>`}
 ${d.info&&d.info.length?`<div class="sub" style="color:var(--pri)">🌙 ${esc(d.info.join(', '))}</div>`:''}${d.warn.length?`<div class="sub" style="color:var(--wa)">⚠ ${esc(d.warn.join(', '))}</div>`:''}</span><span class="badge ${badge[0]}">${badge[1]}</span></div>`};
 const rowsH=E.months.map(mo=>{const L=E.days.filter(d=>d.date.startsWith(mo)&&(d.blocks.length||absInfo(d)));const[yy,mm]=mo.split('-').map(Number);
 const h=L.filter(d=>d.blocks.length).reduce((a,d)=>a+d.blocks.reduce((b,x)=>b+dur(x.start,x.end,0),0),0);const w=L.filter(d=>d.warn.length||workAbs(d)).length;
@@ -378,7 +380,7 @@ $('#i_prev').innerHTML=`<label>Zeitnachweis ${multi?MN[t0[1]-1]+' '+t0[0]+' – 
 ${ga.length?`<div class="hint wa">Bei ${ga.length} Tag${ga.length>1?'en':''} ohne Stempelung (z. B. Teamanlass, dienstliche Abwesenheit) bitte angeben, was es war und wann es begann.</div>`:''}
 ${nWarn?`<div class="hint wa">⚠ ${nWarn} Tage mit Hinweis (manuell, gelöscht oder Regelverletzung). Bitte kurz prüfen.</div>`:''}
 <div class="sub" style="margin-top:8px">Übernommen werden Arbeitszeiten sowie Ferien und Krankheit (mit Dauer). GLKO gilt als frei, Zulagen werden nicht gespeichert. Bereits importierte e3-Tage werden ersetzt.${multi?' Monat antippen, um die Tage zu sehen.':''}</div><div id="i_err" class="hint er hide"></div>${rowsH}`;
-$('#i_prev').querySelectorAll('[data-ga]').forEach(inp=>inp.oninput=()=>{if(+inp.dataset.min)$(`[data-gaend="${inp.dataset.ga}"]`).textContent=inp.value?'bis '+plusT(inp.value,+inp.dataset.min):'bis –';$('#i_err').classList.add('hide')});
+$('#i_prev').querySelectorAll('[data-ga]').forEach(inp=>inp.oninput=()=>{const mn=+inp.dataset.min,da=inp.dataset.da==='1',sp=da&&inp.value&&toMin(inp.value)<720&&toMin(inp.value)+mn>720;if(mn)$(`[data-gaend="${inp.dataset.ga}"]`).textContent=inp.value?'bis '+plusT(inp.value,mn+(sp?60:0))+(sp?' (Pause 12–13)':''):'bis –';$('#i_err').classList.add('hide')});
 $('#i_ok').textContent='Ausgewählte Tage übernehmen';$('#i_ok').classList.remove('hide')};
 $('#i_ok').onclick=()=>{if(mode==='e3'){const dates=[...$('#i_prev').querySelectorAll('input[type=checkbox]:checked')].map(c=>c.dataset.d);if(!dates.length)return toast('Nichts ausgewählt.');
 const q=sel=>$('#i_prev').querySelector(sel);
@@ -386,9 +388,11 @@ const miss=dates.filter(dt=>[...$('#i_prev').querySelectorAll(`[data-ga^="${dt}|
 if(miss.length){$('#i_err').textContent=`Angaben fehlen bei ${miss.map(fmtD).join(', ')} – was es war und Beginn eintragen oder Häkchen entfernen.`;$('#i_err').classList.remove('hide');const f=q(`[data-ga^="${miss[0]}|"]`);f.closest('details').open=true;f.focus();return}
 const inFile=new Set(E.days.map(d=>d.date));for(const p of D.police)if(p.src==='e3'&&!p.del&&inFile.has(p.e3day||p.date)){p.del=true;p.upd=now()}
 let n=0;for(const date of dates){const d=E.days.find(x=>x.date===date);const ai=absInfo(d);
-if(d.blocks.length)d.blocks.forEach((b,i)=>D.police.push({id:uid(),date:b.off?addD(date,1):date,e3day:date,start:b.start,end:b.end,pause:0,kind:d.plan,note:i===0?(d.info||[]).join(' · '):'',ist:i===0?d.ist:null,src:'e3',upd:now()}));
+if(d.blocks.length)d.blocks.forEach((b,i)=>D.police.push({id:uid(),date:b.off?addD(date,1):date,e3day:date,start:b.start,end:b.end,pause:0,kind:d.plan,note:b.orig?`Nachtdienst-Ende 06:45 (ausgestempelt ${b.orig})`:(i===0?(d.info||[]).filter(x=>!x.startsWith('Nachtdienst')).join(' · '):''),ist:i===0?d.ist:null,src:'e3',upd:now()}));
 else if(ai){ai.ask.forEach((x,k)=>{const key=date+'|'+k,st=q(`[data-ga="${key}"]`).value,en=x.min?plusT(st,x.min):q(`[data-gaende="${key}"]`).value;
-D.police.push({id:uid(),date,e3day:date,start:st,end:en,pause:0,kind:d.plan,note:q(`[data-gadesc="${key}"]`).value.trim(),ist:null,src:'e3',upd:now()})});
+const note=q(`[data-gadesc="${key}"]`).value.trim();
+if(x.code==='DA'&&x.min&&toMin(st)<720&&toMin(st)+x.min>720){const first=720-toMin(st);D.police.push({id:uid(),date,e3day:date,start:st,end:'12:00',pause:0,kind:d.plan,note,ist:null,src:'e3',upd:now()});D.police.push({id:uid(),date,e3day:date,start:'13:00',end:plusT('13:00',x.min-first),pause:0,kind:d.plan,note:'',ist:null,src:'e3',upd:now()})}
+else D.police.push({id:uid(),date,e3day:date,start:st,end:en,pause:0,kind:d.plan,note,ist:null,src:'e3',upd:now()})});
 ai.paid.forEach(x=>D.police.push({id:uid(),date,e3day:date,start:'',end:'',pause:0,kind:d.plan,note:x.label,absMin:x.min,ist:null,src:'e3',upd:now()}))}
 n++}
 ym=E.months.at(-1);changed();close();toast(n+' Tage übernommen.');return}
@@ -412,7 +416,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div id="l_err" class="hint er hide"></div>
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 2.5</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 2.6</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
