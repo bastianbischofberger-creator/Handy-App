@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-title" content="Arbeitszeit">
 <meta name="theme-color" content="#1f3a5f">
 <title>Arbeitszeit</title>
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--tx:#1b1d21;--tx2:#5d6470;--bd:#dde0e5;--pri:#1f3a5f;--ok:#1d7a46;--okbg:#e3f4ea;--wa:#8a5a00;--wabg:#fdf1d8;--er:#b42318;--erbg:#fde8e6;--r:10px}
 @media (prefers-color-scheme:dark){:root{--bg:#121417;--card:#1c1f24;--tx:#eceef1;--tx2:#9aa2ad;--bd:#2e333a;--pri:#7fa7d9;--ok:#5fcf8d;--okbg:#173524;--wa:#f0c060;--wabg:#3a2e12;--er:#ff8a80;--erbg:#3d1c1a}}
@@ -52,6 +55,16 @@ h2{font-size:16px;margin:0 0 8px}
 #modalBox{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 @media (min-width:700px){#modal{align-items:center}#modalBox{border-radius:14px}}
 .hide{display:none!important}
+.hero{text-align:center;padding:18px 8px 6px}.hero img{width:88px;height:88px;border-radius:20px}
+.hero .sub{margin-top:10px}.hero h1{font-size:24px;line-height:1.25;margin:6px 0 4px}
+.big{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px;margin-bottom:12px;border-radius:14px;background:var(--card);border:1px solid var(--bd);color:var(--tx);font:inherit;cursor:pointer}
+.big .ic{font-size:30px;width:52px;height:52px;border-radius:12px;background:var(--bg);display:flex;align-items:center;justify-content:center;flex:none}
+.big b{display:block;font-size:17px}.big small{color:var(--tx2);font-size:13px}
+.day{padding:9px 0;border-top:1px solid var(--bd)}.day:first-child{border-top:0}.day .d{font-weight:600}
+.day .l{font-size:14px;margin-top:2px}.day.free .d{color:var(--tx2);font-weight:400}
+.qr svg{width:100%;height:auto;display:block;background:#fff;border-radius:8px}
+body.viewer nav,body.viewer #sync,body.viewer #homeBtn{display:none}
+#homeBtn{border:0;background:var(--bg);font-size:20px;width:40px;height:40px;padding:0;border-radius:10px;flex:none}
 #report{display:none}
 #dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:none;align-items:center;justify-content:center;padding:20px}#dlg.open{display:flex}#dlgBox{background:var(--card);border-radius:14px;padding:16px;max-width:380px;width:100%}#dlgMsg{margin:0}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}#toast.on{opacity:1}
@@ -59,10 +72,11 @@ h2{font-size:16px;margin:0 0 8px}
 </style>
 </head>
 <body>
-<header><h1 id="title">Arbeitszeit</h1><span id="sync" onclick="App.syncNow()">● lokal</span></header>
+<header><button id="homeBtn" aria-label="Startseite" onclick="App.go('home')">🏠</button><h1 id="title">Arbeitszeit</h1><span id="sync" onclick="App.syncNow()">● lokal</span></header>
 <main id="view"></main>
 <nav>
-<button data-t="drive" class="on"><span>🚚</span>Chauffeur</button>
+<button data-t="home" class="on"><span>🏠</span>Start</button>
+<button data-t="drive"><span>🚚</span>Chauffeur</button>
 <button data-t="pay"><span>💰</span>Lohn</button>
 <button data-t="police"><span>👮</span>Polizei</button>
 <button data-t="set"><span>⚙️</span>Einstellungen</button>
@@ -131,7 +145,7 @@ let tT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on
 function ask(m){return new Promise(r=>{$('#dlgMsg').textContent=m;$('#dlg').classList.add('open');const done=v=>{$('#dlg').classList.remove('open');r(v)};$('#dlgOk').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false)})}
 const today=()=>new Date().toLocaleDateString('sv-SE');
 
-let D=load(),tab='drive',ym=today().slice(0,7);
+let D=load(),tab='home',ym=today().slice(0,7);
 function empty(){return{employers:[],drives:[],police:[],payments:[],settings:{rest:11,restOn:true,upd:''}}}
 function load(){try{const d=JSON.parse(localStorage.getItem(LS));if(d)return Object.assign(empty(),d)}catch(e){}return empty()}
 function persist(){try{localStorage.setItem(LS,JSON.stringify(D))}catch(e){}}
@@ -189,7 +203,7 @@ function restAfter(dr){const e=endDT(dr);let best=null;for(const p of live('poli
 /* ---------- Render ---------- */
 function monthNav(){const[y,m]=ym.split('-').map(Number);return`<div class="mon"><button onclick="App.mon(-1)">‹</button><b>${MN[m-1]} ${y}</b><button onclick="App.mon(1)">›</button></div>`}
 function render(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
-const v=$('#view');({drive:rDrive,pay:rPay,police:rPolice,set:rSet})[tab](v)}
+const v=$('#view');({home:rHome,ctrl:rCtrl,drive:rDrive,pay:rPay,police:rPolice,set:rSet})[tab](v)}
 function drivesOfMonth(){return live('drives').filter(d=>d.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date)||(a.start||'').localeCompare(b.start||''))}
 const empName=id=>byId('employers',id)?.name||'–';
 const isPaid=d=>d.paymentId&&byId('payments',d.paymentId)&&!byId('payments',d.paymentId).del;
@@ -335,7 +349,8 @@ for(const r of sel)D.police.push({id:uid(),date:r.date,start:r.start,end:r.end,p
 
 /* ---------- Einstellungen ---------- */
 function rSet(v){const E=live('employers');
-v.innerHTML=`<div class="card"><h2>Arbeitgeber</h2>${E.length?E.map(e=>`<div class="row" onclick="App.editEmp('${e.id}')"><span>${esc(e.name)}</span><span class="sub">Pauschale ${chf(e.pauschale)}</span></div>`).join(''):'<div class="empty">Noch kein Arbeitgeber.</div>'}
+v.innerHTML=`<div class="card"><h2>Name</h2><input id="s_name" value="${esc(myName())}"><div class="sub" style="margin-top:6px">Erscheint in der Begrüssung und auf dem Nachweis für die Polizeikontrolle.</div></div>
+<div class="card"><h2>Arbeitgeber</h2>${E.length?E.map(e=>`<div class="row" onclick="App.editEmp('${e.id}')"><span>${esc(e.name)}</span><span class="sub">Pauschale ${chf(e.pauschale)}</span></div>`).join(''):'<div class="empty">Noch kein Arbeitgeber.</div>'}
 <div class="actions"><button class="pri grow" onclick="App.editEmp()">＋ Arbeitgeber</button></div></div>
 <div class="card"><h2>Ruhezeit-Hinweis</h2><label class="chk" style="border:0"><input type="checkbox" id="s_on" ${D.settings.restOn?'checked':''}> Hinweis anzeigen</label>
 <label>Warnen unter (Stunden)</label><input type="number" step="0.5" id="s_rest" value="${D.settings.rest}">
@@ -349,13 +364,67 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div id="l_err" class="hint er hide"></div>
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup speichern</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">Version 1.3</div></div>`;
+<div class="sub" style="margin-top:6px">Version 1.4</div></div>`;
+$('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
 open(`<h2>${id?'Arbeitgeber bearbeiten':'Arbeitgeber erfassen'}</h2><label>Name</label><input id="e_name" value="${esc(e.name)}"><label>Standard-Pauschale pro Einsatz (CHF)</label><input type="number" step="0.05" inputmode="decimal" id="e_p" value="${e.pauschale}">
 <div class="actions"><button class="pri grow" id="e_save">Speichern</button><button onclick="App.close()">Abbrechen</button>${id?'<button class="del" id="e_del">Löschen</button>':''}</div>`);
 $('#e_save').onclick=()=>{if(!$('#e_name').value.trim())return toast('Name fehlt.');upsert('employers',{...e,name:$('#e_name').value.trim(),pauschale:+$('#e_p').value||0});close()};
 if(id)$('#e_del').onclick=async()=>{if(live('drives').some(d=>d.employerId===id))return toast('Es gibt noch Einsätze bei diesem Arbeitgeber.');if(await ask('Arbeitgeber löschen?')){remove('employers',id);close()}}}
+
+/* ---------- Startseite ---------- */
+const myName=()=>D.settings.name||'Bastian Bischofberger';
+function greet(){const h=new Date().getHours();return h>=5&&h<11?'Willkommen':h>=11&&h<14?'Mahlzeit':h>=18&&h<23?'Guten Abend':'Hallo'}
+function rHome(v){const op=live('drives').filter(d=>!isPaid(d)).reduce((s,d)=>s+(+d.amount||0),0);const dt=new Date();
+v.innerHTML=`<div class="hero"><img src="logo.svg" alt=""><div class="sub">${['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][dt.getDay()]}, ${dt.getDate()}. ${MN[dt.getMonth()]} ${dt.getFullYear()}</div><h1>${greet()}<br>${esc(myName())}</h1></div>
+<button class="big" onclick="App.go('drive')"><span class="ic">✏️</span><span><b>Eintrag</b><small>Einsatz erfassen, Lohn quittieren, Polizeidienst</small></span></button>
+<button class="big" onclick="App.go('ctrl')"><span class="ic">🛑</span><span><b>Polizeikontrolle</b><small>Arbeits- und Ruhezeiten der letzten 56 Tage zeigen oder per QR-Code teilen</small></span></button>
+${op>0?`<div class="hint wa">Noch nicht bezahlt: ${chf(op)} · <a href="#" onclick="App.go('pay');return false" style="color:inherit">Lohn ansehen</a></div>`:''}`}
+setInterval(()=>{if(tab==='home'&&!document.hidden&&!$('#modal').classList.contains('open'))render()},60000);
+
+/* ---------- Polizeikontrolle (56 Tage) ---------- */
+const NDAYS=56;
+const addD=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return x.toLocaleDateString('sv-SE')};
+function ctrlModel(){const t=today(),f=addD(t,-(NDAYS-1));const days=[];
+for(let i=0;i<NDAYS;i++){const date=addD(f,i);
+const c=live('drives').filter(d=>d.date===date&&d.start&&d.end).sort((a,b)=>a.start.localeCompare(b.start)).map(d=>{const r=restBefore(d);return{s:d.start,e:d.end,p:+d.pause||0,v:d.vehicle||'',r:r?Math.round(r.min):null}});
+const h=live('police').filter(p=>p.date===date&&p.start&&p.end).sort((a,b)=>a.start.localeCompare(b.start)).map(p=>({s:p.start,e:p.end}));
+days.push({date,c,h})}
+return{n:myName(),g:Date.now(),f,t,days}}
+function ctrlHTML(M){const tc=M.days.reduce((s,d)=>s+d.c.reduce((a,x)=>a+dur(x.s,x.e,x.p),0),0),th=M.days.reduce((s,d)=>s+d.h.reduce((a,x)=>a+dur(x.s,x.e,0),0),0);
+const nc=M.days.filter(d=>d.c.length).length,nh=M.days.filter(d=>d.h.length).length;
+return`<div class="card"><h2>Arbeitszeitnachweis Chauffeur</h2><div><b>${esc(M.n)}</b></div><div class="sub">Zeitraum ${fmtDL(M.f)} – ${fmtDL(M.t)} (${M.days.length} Tage) · erstellt ${new Date(M.g).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})}</div>
+<div class="grid2" style="margin-top:10px"><div class="met"><small>Chauffeur · ${nc} Tage</small><b>${hm(tc)} h</b></div><div class="met"><small>Hauptberuf · ${nh} Tage</small><b>${hm(th)} h</b></div></div>
+<div class="sub" style="margin-top:8px">Selbst erfasste Angaben. Hauptberuf = Arbeitszeit bei einem anderen Arbeitgeber.</div></div>
+<div class="card">${[...M.days].reverse().map(d=>{const any=d.c.length||d.h.length;return`<div class="day${any?'':' free'}"><div class="d">${fmtD(d.date)}${d.date.slice(0,4)}${any?'':' · frei'}</div>
+${d.c.map(x=>`<div class="l">🚚 ${x.s}–${x.e}${x.p?' · Pause '+x.p+' Min.':''} · <b>${hm(dur(x.s,x.e,x.p))} h</b>${x.v?' · '+esc(x.v):''}${x.r!=null?`<div class="sub" style="margin-left:22px">Ruhezeit davor: ${hm(x.r)} h</div>`:''}</div>`).join('')}
+${d.h.length?`<div class="l">👮 Hauptberuf ${d.h.map(x=>x.s+'–'+x.e).join(', ')} · ${hm(d.h.reduce((a,x)=>a+dur(x.s,x.e,0),0))} h</div>`:''}</div>`}).join('')}</div>`}
+function rCtrl(v){const M=ctrlModel();v.innerHTML=`<div class="actions" style="margin:0 0 12px"><button class="pri grow" onclick="App.qr()">QR-Code zeigen</button><button onclick="App.shareCtrl()">Link teilen</button><button onclick="App.printCtrl()">Drucken</button></div>`+ctrlHTML(M)}
+const b64u=u8=>{let s='';u8.forEach(b=>s+=String.fromCharCode(b));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const ub64u=t=>{const s=atob(t.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(s,c=>c.charCodeAt(0))};
+async function pack(M){const o={n:M.n,g:M.g,f:M.f,t:M.t,d:M.days.map((d,i)=>d.c.length||d.h.length?[i,d.c.map(x=>[x.s,x.e,x.p,x.v,x.r]),d.h.map(x=>[x.s,x.e])]:null).filter(Boolean)};
+const raw=new TextEncoder().encode(JSON.stringify(o));
+if(window.CompressionStream){const st=new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'));return'z'+b64u(new Uint8Array(await new Response(st).arrayBuffer()))}
+return'j'+b64u(raw)}
+async function unpack(t){let u=ub64u(t.slice(1));if(t[0]==='z'){const st=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));u=new Uint8Array(await new Response(st).arrayBuffer())}
+const o=JSON.parse(new TextDecoder().decode(u));const n=Math.round((new Date(o.t+'T12:00')-new Date(o.f+'T12:00'))/864e5)+1;
+const days=[];for(let i=0;i<n;i++)days.push({date:addD(o.f,i),c:[],h:[]});
+for(const[i,c,h]of o.d){days[i].c=c.map(x=>({s:x[0],e:x[1],p:x[2],v:x[3],r:x[4]}));days[i].h=h.map(x=>({s:x[0],e:x[1]}))}
+return{n:o.n,g:o.g,f:o.f,t:o.t,days}}
+const ctrlUrl=async()=>location.origin+location.pathname+'#v='+await pack(ctrlModel());
+function loadQR(){return new Promise((res,rej)=>{if(window.qrcode)return res();const s=document.createElement('script');s.src='../vendor/qrcode-generator/qrcode.js';s.onload=res;s.onerror=()=>rej(new Error('QR-Code-Bibliothek nicht geladen (offline?)'));document.head.appendChild(s)})}
+async function showQR(){try{const u=await ctrlUrl();await loadQR();const q=qrcode(0,'L');q.addData(u,'Byte');q.make();
+open(`<h2>Polizeikontrolle</h2><div class="sub" style="margin-bottom:10px">Die kontrollierende Person scannt den Code mit der Handykamera und sieht die Arbeits- und Ruhezeiten der letzten ${NDAYS} Tage (ohne Lohnangaben).</div>
+<div class="qr">${q.createSvgTag(4,4)}</div><div class="sub" style="margin-top:8px">Bildschirm hell stellen. Die Daten stecken im Code selbst und werden nirgends gespeichert.</div>
+<div class="actions"><button class="grow" onclick="App.close()">Schliessen</button></div>`)}catch(e){toast(/overflow/i.test(e&&e.message||'')?'Zu viele Einträge für einen QR-Code. Bitte «Link teilen» nutzen.':(e.message||'QR-Code nicht möglich.'))}}
+async function shareCtrl(){const u=await ctrlUrl();const t='Arbeitszeitnachweis '+myName();
+try{if(navigator.share){await navigator.share({title:t,url:u});return}}catch(e){if(e&&e.name==='AbortError')return}
+try{await navigator.clipboard.writeText(u);toast('Link kopiert')}catch(e){toast('Teilen nicht möglich')}}
+function printCtrl(M){M=M||ctrlModel();$('#report').innerHTML=`<style>#report .card{border:1px solid #999;padding:8px;margin:0 0 8px;border-radius:0}#report .day{page-break-inside:avoid}#report .grid2{display:flex;gap:20px}#report .sub{color:#333}</style>`+ctrlHTML(M);window.print()}
+async function viewer(){document.body.classList.add('viewer');$('#title').textContent='Arbeitszeitnachweis';
+try{const M=await unpack(location.hash.slice(3));$('#view').innerHTML=`<div class="actions" style="margin:0 0 12px"><button class="grow" id="vPrint">Drucken</button></div>`+ctrlHTML(M);$('#vPrint').onclick=()=>printCtrl(M)}
+catch(e){$('#view').innerHTML='<div class="card"><div class="hint er">Der Link ist unvollständig oder beschädigt.</div></div>'}}
 
 /* ---------- Export ---------- */
 function dl(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -375,11 +444,11 @@ function open(h){$('#modalBox').innerHTML=h;$('#modal').classList.add('open')}
 function close(){$('#modal').classList.remove('open')}
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render();scrollTo(0,0)});
-render();try{Sync.init()}catch(e){}
+if(location.hash.startsWith('#v='))viewer();else{render();try{Sync.init()}catch(e){}}
 ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 let lastT=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastT<300&&!e.target.closest('input,select,textarea,button,label'))e.preventDefault();lastT=n},{passive:false});
 
-return{editDrive,editPay,editPolice,editEmp,importDlg,close,csv,backup,restore,print,
+return{go(t){tab=t;render();scrollTo(0,0)},qr:showQR,shareCtrl,printCtrl:()=>printCtrl(),editDrive,editPay,editPolice,editEmp,importDlg,close,csv,backup,restore,print,
 mon(n){const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render()},
 async login(){const m=$('#l_mail').value.trim(),p=$('#l_pw').value,e=$('#l_err');e.classList.add('hide');
 if(!m||!p){e.textContent='E-Mail und Passwort eingeben.';e.classList.remove('hide');return}
