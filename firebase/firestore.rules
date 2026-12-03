@@ -25,8 +25,9 @@ service cloud.firestore {
       allow read, write: if staff();
     }
     // Geteilte Lage (QR-Code im Tableau): nur Gebäude + Trupps, ohne Namen; lesen mit Link (anonym)
+    // nur einzeln abrufen (Schlüssel aus dem QR-Code), kein Auflisten
     match /asue_public/{k} {
-      allow read: if request.auth != null;
+      allow get: if request.auth != null;
       allow write: if staff();
     }
 
@@ -45,7 +46,7 @@ service cloud.firestore {
     // ---------- Mehrfachereignisse ----------
     // Laufendes Ereignis für die Anmeldeseite
     match /mf_public/{doc} {
-      allow read: if request.auth != null;
+      allow get: if request.auth != null;
       allow write: if staff();
     }
     function checkedIn(eid) {
