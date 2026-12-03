@@ -87,7 +87,7 @@ body.viewer nav,body.viewer #sync,body.viewer #homeBtn{display:none}
 <div id="report"></div>
 
 <script>
-/* e3-Zeitnachweis (CSV-Export) einlesen */
+/* e3-Zeitnachweis (CSV-Export) einlesen – ein Monat oder ein ganzer Zeitraum (z. B. 12 Monate) */
 const E3=(()=>{
 function csvRows(t){t=t.replace(/^﻿/,'');const rows=[];let row=[],f='',q=false;
 for(let i=0;i<t.length;i++){const c=t[i];
@@ -96,34 +96,45 @@ else if(c==='"')q=true;else if(c===';'){row.push(f);f=''}
 else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}
 else f+=c}
 if(f||row.length){row.push(f);rows.push(row)}return rows}
-const tm=s=>{const m=String(s||'').trim().match(/^(-?)(\d{1,3}):(\d{2})$/);return m?(m[1]?-1:1)*(+m[2]*60+ +m[3]):null};
+const tm=s=>{const m=String(s||'').trim().match(/^(-?)(\d{1,4}):(\d{2})$/);return m?(m[1]?-1:1)*(+m[2]*60+ +m[3]):null};
 const MON={januar:1,februar:2,'märz':3,maerz:3,april:4,mai:5,juni:6,juli:7,august:8,september:9,oktober:10,november:11,dezember:12};
+const toM=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
 function parse(text){const R=csvRows(text).map(r=>r.map(x=>x.replace(/\s+/g,' ').trim()));
-let y=null,m=null;
-for(const r of R.slice(0,12)){const s=r.join(' ');let a=s.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/);if(a&&!y){y=+a[3];m=+a[2]}
-a=s.toLowerCase().match(/\b(januar|februar|märz|maerz|april|mai|juni|juli|august|september|oktober|november|dezember)\s+(\d{4})\b/);if(a){m=MON[a[1]];y=+a[2];break}}
-if(!y)throw new Error('Monat/Jahr nicht gefunden. Ist das ein e3-Zeitnachweis?');
+let y=null,m=null,d0=null;
+for(const r of R.slice(0,12)){const s=r.join(' ');
+let a=s.match(/\bVon\b.*?(\d{1,2})\.(\d{1,2})\.(\d{4}).*?\bbis\b/i);if(a){d0=+a[1];m=+a[2];y=+a[3];break}
+a=s.toLowerCase().match(/\b(januar|februar|märz|maerz|april|mai|juni|juli|august|september|oktober|november|dezember)\s+(\d{4})\b/);if(a){m=MON[a[1]];y=+a[2];d0=1;break}}
+if(!y)for(const r of R.slice(0,12)){const a=r.join(' ').match(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/);if(a){y=+a[3];m=+a[2];d0=1;break}}
+if(!y)throw new Error('Zeitraum nicht gefunden. Ist das ein e3-Zeitnachweis?');
 const hi=R.findIndex(r=>r[0]==='Datum');if(hi<0)throw new Error('Kopfzeile «Datum» nicht gefunden.');
 const H=R[hi].map(x=>x.toLowerCase());const col=k=>H.findIndex(h=>h.startsWith(k));
 const C={plan:col('plan'),zk:col('zk'),st:col('stempel'),soll:col('soll'),ist:col('istzeit'),glaz:col('glaz'),zul:col('zulagen'),abs:col('absenzen')};
 if(C.st<0||C.ist<0)throw new Error('Spalten «Stempelungen»/«Istzeit» nicht gefunden.');
-const days=[];let bew=null,end=null;
+const days=[];let bew=null,end=null,prev=null;
 for(const r of R.slice(hi+1)){
 if(r[0]==='Bewegung')bew={soll:tm(r[C.soll]),ist:tm(r[C.ist])};
 if(r[0]==='Endwert')end={glaz:tm(r[C.glaz])};
 if(!/^(Mo|Di|Mi|Do|Fr|Sa|So)\.?$/.test(r[0])||!/^\d{1,2}$/.test(r[1]))continue;
-const date=`${y}-${String(m).padStart(2,'0')}-${r[1].padStart(2,'0')}`;
+const day=+r[1];
+if(prev!==null&&day<=prev){m++;if(m>12){m=1;y++}}       // Tageszahl springt zurück → neuer Monat
+prev=day;
+const date=`${y}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
 const raw=r[C.st]||'';const blocks=[];const warn=[];
 const clean=raw.replace(/\[[^\]]*\]/g,' ');
 if(/\[/.test(raw))warn.push('gelöschte Stempelung ignoriert');
+let off=0,last=null;
 for(const b of clean.split(/\s+/).filter(Boolean)){const a=b.match(/^(\d{1,2}:\d{2})(m?)-(\d{1,2}:\d{2})?(m?)$/);
 if(!a){warn.push('unklar: '+b);continue}
 if(!a[3]){warn.push('Ende fehlt: '+b);continue}
 if(a[2]||a[4])warn.push('manuelle Stempelung');
-blocks.push({start:a[1].padStart(5,'0'),end:a[3].padStart(5,'0')})}
-const zk=(r[C.zk]||'').trim();if(zk)warn.push('Regelverletzung (ZK)');
+const s=a[1].padStart(5,'0'),e=a[3].padStart(5,'0');
+if(last!==null&&toM(s)<last)off=1;               // Block beginnt nach Mitternacht → Folgetag
+blocks.push({start:s,end:e,off});
+last=toM(e)<toM(s)?-1:toM(e);if(last===-1){off=1;last=0}}
+const zk=(r[C.zk]||'').trim();if(/[«*★★]/.test(zk))warn.push('Regelverletzung (ZK)');
 days.push({date,wd:r[0].replace('.',''),plan:r[C.plan]||'',blocks,soll:tm(r[C.soll]),ist:tm(r[C.ist]),zul:C.zul>=0?r[C.zul]:'',abs:C.abs>=0?r[C.abs]:'',warn:[...new Set(warn)]})}
-return{year:y,month:m,days,bew,end}}
+const months=[...new Set(days.map(d=>d.date.slice(0,7)))];
+return{year:y,month:m,months,days,bew,end}}
 return{parse,csvRows,tm}})();
 const App=(()=>{
 const LS='az_data_v1';
@@ -305,28 +316,32 @@ const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.
 if(/Stempelungen/.test(t)&&/Istzeit/.test(t)){E=E3.parse(t);nightFix(E);showE3()}else{$('#i_txt').value=t;$('#i_txt').closest('details').open=true;show()}}
 catch(err){$('#i_prev').innerHTML=`<div class="hint er">${esc(err.message)}</div>`;$('#i_ok').classList.add('hide')}};
 const nightFix=E=>{const NE=D.settings.nightEnd||'06:45',ne=toMin(NE);for(const d of E.days){d.info=[];d.blocks=d.blocks.map(b=>{const a=toMin(b.start),e=toMin(b.end);
-if(a>=17*60&&e<a&&e>ne){d.info.push(`Nachtdienst-Ende ${NE} statt ausgestempelt ${b.end}`);return{...b,end:NE,orig:b.end}}return b})}};
+if(!b.off&&a>=17*60&&e<a&&e>ne){d.info.push(`Nachtdienst-Ende ${NE} statt ausgestempelt ${b.end}`);return{...b,end:NE,orig:b.end}}return b})}};
 const showE3=()=>{mode='e3';const work=E.days.filter(d=>d.blocks.length),absOnly=E.days.filter(d=>!d.blocks.length&&d.abs),free=E.days.length-work.length-absOnly.length;
 const sumIst=E.days.reduce((a,d)=>a+(d.ist||0),0),sumSt=work.reduce((a,d)=>a+d.blocks.reduce((b,x)=>b+dur(x.start,x.end,0),0),0);
 const okAll=E.bew&&E.bew.ist===sumIst;const nWarn=E.days.filter(d=>d.warn.length).length;
-const rowsH=E.days.filter(d=>d.blocks.length||d.abs).map((d,i)=>{const old=live('police').filter(p=>p.date===d.date);const fromE3=old.length&&old.every(p=>p.src==='e3');
+const multi=E.months.length>1;const rowOf=d=>{const old=live('police').filter(p=>(p.e3day||p.date)===d.date);const fromE3=old.length&&old.every(p=>p.src==='e3');
 const st=d.blocks.reduce((b,x)=>b+dur(x.start,x.end,0),0);
 const badge=d.warn.length?['wa','prüfen']:old.length?(fromE3?['','ersetzt']:['er','schon erfasst']):['ok','neu'];
 return`<label class="chk" style="align-items:flex-start"><input type="checkbox" data-d="${d.date}" ${old.length&&!fromE3?'':'checked'} style="margin-top:4px"><span style="flex:1">${fmtD(d.date)} · <b>${esc(d.plan)}</b> ${d.blocks.map(b=>b.start+'–'+b.end).join(', ')||esc(d.abs)}
-<div class="sub">${d.blocks.length?'Dienst '+hm(st)+' · ':''}Istzeit ${d.ist!=null?hm(d.ist):'–'}${d.abs&&d.blocks.length?' · '+esc(d.abs):''}${d.zul?' · '+esc(d.zul):''}</div>${d.info&&d.info.length?`<div class="sub" style="color:var(--pri)">🌙 ${esc(d.info.join(', '))}</div>`:''}${d.warn.length?`<div class="sub" style="color:var(--wa)">⚠ ${esc(d.warn.join(', '))}</div>`:''}</span><span class="badge ${badge[0]}">${badge[1]}</span></label>`}).join('');
-$('#i_prev').innerHTML=`<label>Zeitnachweis ${MN[E.month-1]} ${E.year}</label>
-<div class="hint ${okAll?'ok':'er'}">${okAll?'✓':'✗'} Istzeit aller Tage ${hm(sumIst)} ${okAll?'=':'≠'} Monatstotal e3 ${E.bew?hm(E.bew.ist):'?'}${okAll?' · Datei vollständig gelesen':' · bitte Datei prüfen'}</div>
+<div class="sub">${d.blocks.length?'Dienst '+hm(st)+' · ':''}Istzeit ${d.ist!=null?hm(d.ist):'–'}${d.abs&&d.blocks.length?' · '+esc(d.abs):''}${d.zul?' · '+esc(d.zul):''}</div>${d.info&&d.info.length?`<div class="sub" style="color:var(--pri)">🌙 ${esc(d.info.join(', '))}</div>`:''}${d.warn.length?`<div class="sub" style="color:var(--wa)">⚠ ${esc(d.warn.join(', '))}</div>`:''}</span><span class="badge ${badge[0]}">${badge[1]}</span></label>`};
+const rowsH=E.months.map(mo=>{const L=E.days.filter(d=>d.date.startsWith(mo)&&(d.blocks.length||d.abs));const[yy,mm]=mo.split('-').map(Number);
+const h=L.filter(d=>d.blocks.length).reduce((a,d)=>a+d.blocks.reduce((b,x)=>b+dur(x.start,x.end,0),0),0);const w=L.filter(d=>d.warn.length).length;
+return`<details ${multi?'':'open'} style="border-top:1px solid var(--bd);padding:6px 0"><summary style="cursor:pointer;padding:6px 0"><b>${MN[mm-1]} ${yy}</b> <span class="sub">· ${L.filter(d=>d.blocks.length).length} Diensttage · ${hm(h)} h${w?' · ⚠ '+w:''}</span></summary>${L.map(rowOf).join('')}</details>`}).join('');
+const t0=E.months[0].split('-').map(Number),t1=E.months.at(-1).split('-').map(Number);
+$('#i_prev').innerHTML=`<label>Zeitnachweis ${multi?MN[t0[1]-1]+' '+t0[0]+' – '+MN[t1[1]-1]+' '+t1[0]+' ('+E.months.length+' Monate)':MN[t1[1]-1]+' '+t1[0]}</label>
+<div class="hint ${okAll?'ok':'er'}">${okAll?'✓':'✗'} Istzeit aller Tage ${hm(sumIst)} ${okAll?'=':'≠'} Total e3 ${E.bew?hm(E.bew.ist):'?'}${okAll?' · Datei vollständig gelesen':' · bitte Datei prüfen'}</div>
 <div class="grid2" style="margin-top:8px"><div class="met"><small>Diensttage</small><b>${work.length}</b></div><div class="met"><small>Dienstzeit</small><b>${hm(sumSt)} h</b></div><div class="met"><small>Nur Absenz</small><b>${absOnly.length}</b></div><div class="met"><small>Frei, übersprungen</small><b>${free}</b></div></div>
 ${nWarn?`<div class="hint wa">⚠ ${nWarn} Tage mit Hinweis (manuell, gelöscht oder Regelverletzung). Bitte kurz prüfen.</div>`:''}
-<div class="sub" style="margin-top:8px">Istzeit kann höher sein als gestempelt (Zeitgutschriften, Ferien). Bereits importierte e3-Tage werden ersetzt.</div>${rowsH}`;
+<div class="sub" style="margin-top:8px">Istzeit kann höher sein als gestempelt (Zeitgutschriften, Ferien). Bereits importierte e3-Tage werden ersetzt.${multi?' Monat antippen, um die Tage zu sehen.':''}</div>${rowsH}`;
 $('#i_ok').textContent='Ausgewählte Tage übernehmen';$('#i_ok').classList.remove('hide')};
 $('#i_ok').onclick=()=>{if(mode==='e3'){const dates=[...$('#i_prev').querySelectorAll('input:checked')].map(c=>c.dataset.d);if(!dates.length)return toast('Nichts ausgewählt.');
 let n=0;for(const date of dates){const d=E.days.find(x=>x.date===date);
-for(const p of D.police)if(p.date===date&&!p.del&&p.src==='e3'){p.del=true;p.upd=now()}
+for(const p of D.police)if((p.e3day||p.date)===date&&!p.del&&p.src==='e3'){p.del=true;p.upd=now()}
 const note=[d.abs,d.zul,...(d.info||[])].filter(Boolean).join(' · ');
-if(d.blocks.length)d.blocks.forEach((b,i)=>D.police.push({id:uid(),date,start:b.start,end:b.end,pause:0,kind:d.plan,note:i===0?note:'',ist:i===0?d.ist:null,src:'e3',upd:now()}));
-else D.police.push({id:uid(),date,start:'',end:'',pause:0,kind:d.plan,note,ist:d.ist,src:'e3',upd:now()});n++}
-ym=`${E.year}-${String(E.month).padStart(2,'0')}`;changed();close();toast(n+' Tage übernommen.');return}
+if(d.blocks.length)d.blocks.forEach((b,i)=>D.police.push({id:uid(),date:b.off?addD(date,1):date,e3day:date,start:b.start,end:b.end,pause:0,kind:d.plan,note:i===0?note:'',ist:i===0?d.ist:null,src:'e3',upd:now()}));
+else D.police.push({id:uid(),date,e3day:date,start:'',end:'',pause:0,kind:d.plan,note,ist:d.ist,src:'e3',upd:now()});n++}
+ym=E.months.at(-1);changed();close();toast(n+' Tage übernommen.');return}
 const sel=[...$('#i_prev').querySelectorAll('input:checked')].map(c=>rows[+c.dataset.i]);if(!sel.length)return toast('Nichts ausgewählt.');
 for(const r of sel)D.police.push({id:uid(),date:r.date,start:r.start,end:r.end,pause:0,kind:'',note:'Import',upd:now()});changed();close();toast(sel.length+' Diensttage übernommen.')}}
 
@@ -347,7 +362,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div id="l_err" class="hint er hide"></div>
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 1.7</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 1.8</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
