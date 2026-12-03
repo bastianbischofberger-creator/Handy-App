@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arbeitszeit">
+<meta name="theme-color" content="#1f3a5f">
+<title>Arbeitszeit</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#1b1d21;--tx2:#5d6470;--bd:#dde0e5;--pri:#1f3a5f;--ok:#1d7a46;--okbg:#e3f4ea;--wa:#8a5a00;--wabg:#fdf1d8;--er:#b42318;--erbg:#fde8e6;--r:10px}
+@media (prefers-color-scheme:dark){:root{--bg:#121417;--card:#1c1f24;--tx:#eceef1;--tx2:#9aa2ad;--bd:#2e333a;--pri:#7fa7d9;--ok:#5fcf8d;--okbg:#173524;--wa:#f0c060;--wabg:#3a2e12;--er:#ff8a80;--erbg:#3d1c1a}}
+*{box-sizing:border-box}
+html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx);font-size:15px;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--bd);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;margin:0;flex:1}
+#sync{font-size:12px;color:var(--tx2);cursor:pointer;white-space:nowrap}
+main{max-width:720px;margin:0 auto;padding:12px}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;border:0;background:none;padding:10px 4px;font-size:12px;color:var(--tx2)}
+nav button.on{color:var(--pri);font-weight:600}
+nav button span{display:block;font-size:19px;line-height:1.2}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:12px 14px;margin-bottom:12px}
+.mon{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.mon b{font-size:17px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.met{background:var(--bg);border-radius:8px;padding:8px 10px}
+.met small{display:block;color:var(--tx2);font-size:12px}
+.met b{font-size:18px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--bd);cursor:pointer}
+.row:first-child{border-top:0}
+.sub{color:var(--tx2);font-size:13px}
+.badge{font-size:12px;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.ok{background:var(--okbg);color:var(--ok)}.wa{background:var(--wabg);color:var(--wa)}.er{background:var(--erbg);color:var(--er)}
+button,.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;padding:8px 12px;cursor:pointer}
+.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+@media (prefers-color-scheme:dark){.pri{color:#10151c}}
+.del{color:var(--er)}
+label{display:block;font-size:13px;color:var(--tx2);margin:10px 0 4px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:9px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx)}
+textarea{min-height:120px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.hint{font-size:13px;padding:8px 10px;border-radius:8px;margin-top:10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.actions .grow{flex:1}
+.empty{color:var(--tx2);text-align:center;padding:16px 0}
+h2{font-size:16px;margin:0 0 8px}
+.chk{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--bd)}
+.chk input{width:auto}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;display:none;align-items:flex-end;justify-content:center}
+#modal.open{display:flex}
+#modalBox{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+@media (min-width:700px){#modal{align-items:center}#modalBox{border-radius:14px}}
+.hide{display:none!important}
+#report{display:none}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:none;align-items:center;justify-content:center;padding:20px}#dlg.open{display:flex}#dlgBox{background:var(--card);border-radius:14px;padding:16px;max-width:380px;width:100%}#dlgMsg{margin:0}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}#toast.on{opacity:1}
+@media print{body{background:#fff;padding:0}header,nav,main,#modal{display:none!important}#report{display:block;color:#000;font-size:12px}#report table{width:100%;border-collapse:collapse}#report td,#report th{border:1px solid #999;padding:4px 6px;text-align:left}}
+</style>
+</head>
+<body>
+<header><h1 id="title">Arbeitszeit</h1><span id="sync" onclick="App.syncNow()">● lokal</span></header>
+<main id="view"></main>
+<nav>
+<button data-t="drive" class="on"><span>🚚</span>Chauffeur</button>
+<button data-t="pay"><span>💰</span>Lohn</button>
+<button data-t="police"><span>👮</span>Polizei</button>
+<button data-t="set"><span>⚙️</span>Einstellungen</button>
+</nav>
+<div id="modal" onclick="if(event.target===this)App.close()"><div id="modalBox"></div></div>
+<div id="dlg"><div id="dlgBox"><p id="dlgMsg"></p><div class="actions"><button class="pri grow" id="dlgOk">OK</button><button id="dlgNo">Abbrechen</button></div></div></div>
+<div id="toast"></div>
+<div id="report"></div>
+
+<script>
+/* e3-Zeitnachweis (CSV-Export) einlesen */
+const E3=(()=>{
+function csvRows(t){t=t.replace(/^﻿/,'');const rows=[];let row=[],f='',q=false;
+for(let i=0;i<t.length;i++){const c=t[i];
+if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+else if(c==='"')q=true;else if(c===';'){row.push(f);f=''}
+else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}
+else f+=c}
+if(f||row.length){row.push(f);rows.push(row)}return rows}
+const tm=s=>{const m=String(s||'').trim().match(/^(-?)(\d{1,3}):(\d{2})$/);return m?(m[1]?-1:1)*(+m[2]*60+ +m[3]):null};
+const MON={januar:1,februar:2,'märz':3,maerz:3,april:4,mai:5,juni:6,juli:7,august:8,september:9,oktober:10,november:11,dezember:12};
+function parse(text){const R=csvRows(text).map(r=>r.map(x=>x.replace(/\s+/g,' ').trim()));
+let y=null,m=null;
+for(const r of R.slice(0,12)){const s=r.join(' ');let a=s.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/);if(a&&!y){y=+a[3];m=+a[2]}
+a=s.toLowerCase().match(/\b(januar|februar|märz|maerz|april|mai|juni|juli|august|september|oktober|november|dezember)\s+(\d{4})\b/);if(a){m=MON[a[1]];y=+a[2];break}}
+if(!y)throw new Error('Monat/Jahr nicht gefunden. Ist das ein e3-Zeitnachweis?');
+const hi=R.findIndex(r=>r[0]==='Datum');if(hi<0)throw new Error('Kopfzeile «Datum» nicht gefunden.');
+const H=R[hi].map(x=>x.toLowerCase());const col=k=>H.findIndex(h=>h.startsWith(k));
+const C={plan:col('plan'),zk:col('zk'),st:col('stempel'),soll:col('soll'),ist:col('istzeit'),glaz:col('glaz'),zul:col('zulagen'),abs:col('absenzen')};
+if(C.st<0||C.ist<0)throw new Error('Spalten «Stempelungen»/«Istzeit» nicht gefunden.');
+const days=[];let bew=null,end=null;
+for(const r of R.slice(hi+1)){
+if(r[0]==='Bewegung')bew={soll:tm(r[C.soll]),ist:tm(r[C.ist])};
+if(r[0]==='Endwert')end={glaz:tm(r[C.glaz])};
+if(!/^(Mo|Di|Mi|Do|Fr|Sa|So)\.?$/.test(r[0])||!/^\d{1,2}$/.test(r[1]))continue;
+const date=`${y}-${String(m).padStart(2,'0')}-${r[1].padStart(2,'0')}`;
+const raw=r[C.st]||'';const blocks=[];const warn=[];
+const clean=raw.replace(/\[[^\]]*\]/g,' ');
+if(/\[/.test(raw))warn.push('gelöschte Stempelung ignoriert');
+for(const b of clean.split(/\s+/).filter(Boolean)){const a=b.match(/^(\d{1,2}:\d{2})(m?)-(\d{1,2}:\d{2})?(m?)$/);
+if(!a){warn.push('unklar: '+b);continue}
+if(!a[3]){warn.push('Ende fehlt: '+b);continue}
+if(a[2]||a[4])warn.push('manuelle Stempelung');
+blocks.push({start:a[1].padStart(5,'0'),end:a[3].padStart(5,'0')})}
+const zk=(r[C.zk]||'').trim();if(zk)warn.push('Regelverletzung (ZK)');
+days.push({date,wd:r[0].replace('.',''),plan:r[C.plan]||'',blocks,soll:tm(r[C.soll]),ist:tm(r[C.ist]),zul:C.zul>=0?r[C.zul]:'',abs:C.abs>=0?r[C.abs]:'',warn:[...new Set(warn)]})}
+return{year:y,month:m,days,bew,end}}
+return{parse,csvRows,tm}})();
+const App=(()=>{
+const LS='az_data_v1',LSC='az_client_id',FILE='arbeitszeit.json';
+const $=s=>document.querySelector(s);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const now=()=>new Date().toISOString();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const chf=n=>'CHF '+(Math.round((+n||0)*100)/100).toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const MN=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const fmtD=d=>{const x=new Date(d+'T00:00');return WD[x.getDay()]+' '+d.slice(8,10)+'.'+d.slice(5,7)+'.'};
+const fmtDL=d=>d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4);
+const toMin=t=>{if(!t)return null;const[a,b]=t.split(':').map(Number);return a*60+b};
+const hm=m=>{m=Math.round(m);const s=m<0?'-':'';m=Math.abs(m);return s+Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+const dur=(s,e,p)=>{let a=toMin(s),b=toMin(e);if(a==null||b==null)return 0;if(b<=a)b+=1440;return b-a-(+p||0)};
+const startDT=x=>new Date(x.date+'T'+(x.start||'00:00'));
+const endDT=x=>{const d=new Date(x.date+'T'+(x.end||'00:00'));if(toMin(x.end)<=toMin(x.start))d.setDate(d.getDate()+1);return d};
+let tT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2800)}
+function ask(m){return new Promise(r=>{$('#dlgMsg').textContent=m;$('#dlg').classList.add('open');const done=v=>{$('#dlg').classList.remove('open');r(v)};$('#dlgOk').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false)})}
+const today=()=>new Date().toLocaleDateString('sv-SE');
+
+let D=load(),tab='drive',ym=today().slice(0,7);
+function empty(){return{employers:[],drives:[],police:[],payments:[],settings:{rest:11,restOn:true,upd:''}}}
+function load(){try{const d=JSON.parse(localStorage.getItem(LS));if(d)return Object.assign(empty(),d)}catch(e){}return empty()}
+function persist(){try{localStorage.setItem(LS,JSON.stringify(D))}catch(e){}}
+const live=k=>D[k].filter(x=>!x.del);
+const byId=(k,id)=>D[k].find(x=>x.id===id);
+function upsert(k,o){o.upd=now();const i=D[k].findIndex(x=>x.id===o.id);if(i<0)D[k].push(o);else D[k][i]=o;changed()}
+function remove(k,id){const o=byId(k,id);if(o){o.del=true;o.upd=now();changed()}}
+function changed(){persist();render();Sync.schedule()}
+
+function merge(a,b){const r=empty();for(const k of['employers','drives','police','payments']){const m=new Map();for(const x of[...(a[k]||[]),...(b[k]||[])]){const y=m.get(x.id);if(!y||(x.upd||'')>(y.upd||''))m.set(x.id,x)}r[k]=[...m.values()]}
+const sa=a.settings||{},sb=b.settings||{};r.settings=Object.assign({},r.settings,(sa.upd||'')>=(sb.upd||'')?sa:sb);return r}
+
+/* ---------- OneDrive Sync ---------- */
+const Sync=(()=>{let msal=null,acct=null,timer=null,state='lokal';
+const scopes=['Files.ReadWrite.AppFolder','User.Read'];
+const URL_='https://graph.microsoft.com/v1.0/me/drive/special/approot:/'+FILE+':/content';
+function setS(s,c){state=s;const el=$('#sync');el.textContent='● '+s;el.style.color=c||''}
+function loadLib(){return new Promise((res,rej)=>{if(window.msal)return res();const s=document.createElement('script');s.src='https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js';s.onload=res;s.onerror=()=>rej(new Error('MSAL konnte nicht geladen werden'));document.head.appendChild(s)})}
+async function init(){const cid=localStorage.getItem(LSC);if(!cid){setS('lokal');return}
+try{await loadLib();msal=new window.msal.PublicClientApplication({auth:{clientId:cid,authority:'https://login.microsoftonline.com/consumers',redirectUri:location.origin+location.pathname},cache:{cacheLocation:'localStorage'}});
+const r=await msal.handleRedirectPromise();acct=r?.account||msal.getAllAccounts()[0]||null;
+if(acct){await pull()}else setS('nicht angemeldet','var(--wa)')}catch(e){console.error(e);setS('Fehler','var(--er)')}}
+async function token(){try{return(await msal.acquireTokenSilent({scopes,account:acct})).accessToken}catch(e){await msal.acquireTokenRedirect({scopes,account:acct});throw e}}
+async function login(){if(!msal){await init();if(!msal)return toast('Zuerst die Client-ID eintragen.')}await msal.loginRedirect({scopes})}
+async function logout(){if(msal&&acct){await msal.logoutRedirect({account:acct})}}
+async function pull(){if(!acct)return;if(!navigator.onLine){setS('offline','var(--wa)');return}
+setS('synchronisiere…');try{const t=await token();const r=await fetch(URL_,{headers:{Authorization:'Bearer '+t}});
+let remote=empty();if(r.ok)remote=await r.json();else if(r.status!==404)throw new Error('GET '+r.status);
+D=merge(D,remote);persist();render();
+if(JSON.stringify(remote)!==JSON.stringify(D))await put(t);setS('OneDrive synchron','var(--ok)')}catch(e){console.error(e);setS('Sync-Fehler','var(--er)')}}
+async function put(t){const r=await fetch(URL_,{method:'PUT',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(D)});if(!r.ok)throw new Error('PUT '+r.status)}
+function schedule(){if(!acct)return;clearTimeout(timer);setS('ungespeichert','var(--wa)');timer=setTimeout(pull,1500)}
+window.addEventListener('online',()=>acct&&pull());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&acct)pull()});
+return{init,login,logout,pull,schedule,get acct(){return acct},get state(){return state}}})();
+
+/* ---------- Ruhezeit ---------- */
+function restBefore(dr){const s=startDT(dr);let best=null,src='';
+for(const p of live('police')){if(!p.start||!p.end)continue;const e=endDT(p);if(e<=s&&(!best||e>best)){best=e;src='Polizeidienst'}}
+for(const d of live('drives')){if(d.id===dr.id||!d.start||!d.end)continue;const e=endDT(d);if(e<=s&&(!best||e>best)){best=e;src='Chauffeur'}}
+if(!best)return null;const min=(s-best)/60000;if(min>48*60)return null;return{min,src,end:best}}
+function restAfter(dr){const e=endDT(dr);let best=null;for(const p of live('police')){if(!p.start)continue;const s=startDT(p);if(s>=e&&(!best||s<best))best=s}if(!best)return null;const min=(best-e)/60000;return min>48*60?null:{min}}
+
+/* ---------- Render ---------- */
+function monthNav(){const[y,m]=ym.split('-').map(Number);return`<div class="mon"><button onclick="App.mon(-1)">‹</button><b>${MN[m-1]} ${y}</b><button onclick="App.mon(1)">›</button></div>`}
+function render(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+const v=$('#view');({drive:rDrive,pay:rPay,police:rPolice,set:rSet})[tab](v)}
+function drivesOfMonth(){return live('drives').filter(d=>d.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date)||(a.start||'').localeCompare(b.start||''))}
+const empName=id=>byId('employers',id)?.name||'–';
+const isPaid=d=>d.paymentId&&byId('payments',d.paymentId)&&!byId('payments',d.paymentId).del;
+
+function rDrive(v){const L=drivesOfMonth();const tot=L.reduce((s,d)=>s+dur(d.start,d.end,d.pause),0);
+const exp=L.reduce((s,d)=>s+(+d.amount||0),0);const got=L.filter(isPaid).reduce((s,d)=>s+(+d.amount||0),0);
+v.innerHTML=`<div class="card">${monthNav()}<div class="grid2">
+<div class="met"><small>Einsätze</small><b>${L.length} · ${hm(tot)} h</b></div>
+<div class="met"><small>Erwartet</small><b>${chf(exp)}</b></div>
+<div class="met"><small>Bezahlt</small><b>${chf(got)}</b></div>
+<div class="met"><small>Offen</small><b style="color:${exp-got>0?'var(--wa)':'inherit'}">${chf(exp-got)}</b></div></div></div>
+<div class="card">${L.length?L.map(d=>{const r=D.settings.restOn?restBefore(d):null;const warn=r&&r.min<D.settings.rest*60;
+return`<div class="row" onclick="App.editDrive('${d.id}')"><div>${fmtD(d.date)} · ${esc(d.start)}–${esc(d.end)} <span class="sub">(${hm(dur(d.start,d.end,d.pause))} h)</span><div class="sub">${esc(empName(d.employerId))}${d.vehicle?' · '+esc(d.vehicle):''}${warn?' · <span style="color:var(--wa)">⚠ Ruhezeit '+hm(r.min)+'</span>':''}</div></div>
+<span class="badge ${isPaid(d)?'ok':'wa'}">${isPaid(d)?'bezahlt':'offen'} ${chf(d.amount).replace('CHF ','')}</span></div>`}).join(''):'<div class="empty">Noch keine Einsätze in diesem Monat.</div>'}</div>
+<div class="actions"><button class="pri grow" onclick="App.editDrive()">＋ Einsatz erfassen</button><button onclick="App.print()">Nachweis drucken</button></div>`}
+
+function editDrive(id){const emps=live('employers');if(!emps.length){toast('Bitte zuerst unter Einstellungen einen Arbeitgeber mit Pauschale erfassen.');tab='set';render();return}
+const d=id?{...byId('drives',id)}:{id:uid(),date:today(),start:'',end:'',pause:0,employerId:emps[0].id,amount:emps[0].pauschale,vehicle:'',note:''};
+open(`<h2>${id?'Einsatz bearbeiten':'Einsatz erfassen'}</h2>
+<label>Datum</label><input type="date" id="f_date" value="${d.date}">
+<div class="grid2"><div><label>Beginn</label><input type="time" id="f_start" value="${d.start}"></div><div><label>Ende</label><input type="time" id="f_end" value="${d.end}"></div></div>
+<div class="grid2"><div><label>Pause (Min.)</label><input type="number" inputmode="numeric" id="f_pause" value="${d.pause||0}"></div><div><label>Arbeitszeit</label><input id="f_dur" disabled></div></div>
+<label>Arbeitgeber</label><select id="f_emp">${emps.map(e=>`<option value="${e.id}" ${e.id===d.employerId?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+<label>Pauschale / Betrag (CHF)</label><input type="number" step="0.05" inputmode="decimal" id="f_amt" value="${d.amount??''}">
+<label>Fahrzeug</label><input id="f_veh" value="${esc(d.vehicle)}" placeholder="SG 12345">
+<label>Bemerkung</label><input id="f_note" value="${esc(d.note)}">
+<div id="f_rest"></div>
+${isPaid(d)?`<div class="hint ok">Quittiert mit Zahlung vom ${fmtDL(byId('payments',d.paymentId).date)}</div>`:''}
+<div class="actions"><button class="pri grow" id="f_save">Speichern</button><button onclick="App.close()">Abbrechen</button>${id?`<button class="del" id="f_del">Löschen</button>`:''}</div>`);
+const upd=()=>{const t={...d,date:$('#f_date').value,start:$('#f_start').value,end:$('#f_end').value,pause:+$('#f_pause').value||0};
+$('#f_dur').value=t.start&&t.end?hm(dur(t.start,t.end,t.pause))+' h':'';
+let h='';if(D.settings.restOn&&t.start&&t.end){const r=restBefore(t),a=restAfter(t),lim=D.settings.rest*60;
+if(r)h+=`<div class="hint ${r.min<lim?'wa':'ok'}">${r.min<lim?'⚠ ':''}Ruhezeit seit ${r.src} (Ende ${r.end.toLocaleString('de-CH',{weekday:'short',hour:'2-digit',minute:'2-digit'})}): ${hm(r.min)} h</div>`;
+if(a)h+=`<div class="hint ${a.min<lim?'wa':'ok'}">${a.min<lim?'⚠ ':''}Ruhezeit bis nächstem Polizeidienst: ${hm(a.min)} h</div>`}$('#f_rest').innerHTML=h};
+['f_date','f_start','f_end','f_pause'].forEach(i=>$('#'+i).addEventListener('input',upd));upd();
+$('#f_emp').onchange=()=>{const e=byId('employers',$('#f_emp').value);if(e)$('#f_amt').value=e.pauschale};
+$('#f_save').onclick=()=>{if(!$('#f_date').value||!$('#f_start').value||!$('#f_end').value)return toast('Datum, Beginn und Ende sind nötig.');
+upsert('drives',{...d,date:$('#f_date').value,start:$('#f_start').value,end:$('#f_end').value,pause:+$('#f_pause').value||0,employerId:$('#f_emp').value,amount:+$('#f_amt').value||0,vehicle:$('#f_veh').value.trim(),note:$('#f_note').value.trim()});close()};
+if(id)$('#f_del').onclick=async()=>{if(await ask('Einsatz löschen?')){remove('drives',id);close()}}}
+
+function rPay(v){const P=live('payments').sort((a,b)=>b.date.localeCompare(a.date));const open_=live('drives').filter(d=>!isPaid(d));
+v.innerHTML=`<div class="card"><h2>Offene Einsätze</h2>${open_.length?`<div class="sub">${open_.length} Einsätze · ${chf(open_.reduce((s,d)=>s+(+d.amount||0),0))}</div>`:'<div class="sub">Alles quittiert.</div>'}
+<div class="actions"><button class="pri grow" onclick="App.editPay()">＋ Lohnabrechnung quittieren</button></div></div>
+<div class="card"><h2>Erfasste Zahlungen</h2>${P.length?P.map(p=>{const L=live('drives').filter(d=>d.paymentId===p.id);const sum=L.reduce((s,d)=>s+(+d.amount||0),0);const diff=Math.round((p.amount-sum)*100)/100;
+return`<div class="row" onclick="App.editPay('${p.id}')"><div>${fmtDL(p.date)} · ${esc(empName(p.employerId))}<div class="sub">${esc(p.label||'')} ${L.length} Einsätze</div></div><div style="text-align:right">${chf(p.amount)}<br><span class="badge ${diff===0?'ok':'er'}">${diff===0?'stimmt':'Diff. '+chf(diff)}</span></div></div>`}).join(''):'<div class="empty">Noch keine Zahlung erfasst.</div>'}</div>`}
+
+function editPay(id){const emps=live('employers');if(!emps.length){toast('Bitte zuerst einen Arbeitgeber erfassen.');return}
+const p=id?{...byId('payments',id)}:{id:uid(),employerId:emps[0].id,date:today(),amount:'',label:''};
+open(`<h2>${id?'Zahlung bearbeiten':'Lohnabrechnung quittieren'}</h2>
+<label>Arbeitgeber</label><select id="p_emp">${emps.map(e=>`<option value="${e.id}" ${e.id===p.employerId?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+<label>Bezeichnung</label><input id="p_lbl" value="${esc(p.label)}" placeholder="Abrechnung November">
+<div class="grid2"><div><label>Zahlungsdatum</label><input type="date" id="p_date" value="${p.date}"></div><div><label>Erhaltener Betrag (CHF)</label><input type="number" step="0.05" inputmode="decimal" id="p_amt" value="${p.amount}"></div></div>
+<label>Diese Einsätze deckt die Zahlung ab</label><div id="p_list"></div><div id="p_sum" class="hint"></div>
+<div class="actions"><button class="pri grow" id="p_save">Quittieren</button><button onclick="App.close()">Abbrechen</button>${id?'<button class="del" id="p_del">Löschen</button>':''}</div>`);
+const list=()=>{const eid=$('#p_emp').value;const L=live('drives').filter(d=>d.employerId===eid&&(!isPaid(d)||d.paymentId===p.id)).sort((a,b)=>a.date.localeCompare(b.date));
+$('#p_list').innerHTML=L.length?L.map(d=>`<label class="chk"><input type="checkbox" value="${d.id}" ${d.paymentId===p.id?'checked':''}> ${fmtD(d.date)} ${d.date.slice(0,4)} · ${esc(d.start)}–${esc(d.end)} · ${chf(d.amount)}</label>`).join(''):'<div class="sub">Keine offenen Einsätze für diesen Arbeitgeber.</div>';
+$('#p_list').querySelectorAll('input').forEach(c=>c.onchange=sum);sum()};
+const sum=()=>{const ids=[...$('#p_list').querySelectorAll('input:checked')].map(c=>c.value);const s=ids.reduce((a,i)=>a+(+byId('drives',i).amount||0),0);const amt=+$('#p_amt').value||0;const diff=Math.round((amt-s)*100)/100;
+$('#p_sum').className='hint '+(ids.length&&diff===0?'ok':ids.length?'er':'');$('#p_sum').textContent=`Markiert: ${ids.length} Einsätze = ${chf(s)}`+(ids.length?(diff===0?' · stimmt überein':` · Differenz ${chf(diff)}`):'')};
+$('#p_emp').onchange=list;$('#p_amt').oninput=sum;list();
+$('#p_save').onclick=async()=>{const amt=+$('#p_amt').value;if(!amt||!$('#p_date').value)return toast('Datum und Betrag sind nötig.');
+const ids=[...$('#p_list').querySelectorAll('input:checked')].map(c=>c.value);if(!ids.length&&!(await ask('Keine Einsätze markiert. Trotzdem speichern?')))return;
+const np={...p,employerId:$('#p_emp').value,date:$('#p_date').value,amount:amt,label:$('#p_lbl').value.trim()};np.upd=now();
+const i=D.payments.findIndex(x=>x.id===np.id);if(i<0)D.payments.push(np);else D.payments[i]=np;
+for(const d of D.drives){if(d.paymentId===np.id&&!ids.includes(d.id)){d.paymentId=null;d.upd=now()}if(ids.includes(d.id)&&d.paymentId!==np.id){d.paymentId=np.id;d.upd=now()}}
+changed();close()};
+if(id)$('#p_del').onclick=async()=>{if(!(await ask('Zahlung löschen? Die Einsätze werden wieder offen.')))return;for(const d of D.drives)if(d.paymentId===id){d.paymentId=null;d.upd=now()}remove('payments',id);close()}}
+
+function rPolice(v){const L=live('police').filter(p=>p.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date));const tot=L.reduce((s,p)=>s+dur(p.start,p.end,p.pause),0);const days=new Set(L.filter(p=>p.start).map(p=>p.date)).size;const ist=L.reduce((s,p)=>s+(+p.ist||0),0);
+v.innerHTML=`<div class="card">${monthNav()}<div class="grid2"><div class="met"><small>Diensttage</small><b>${days}</b></div><div class="met"><small>Gestempelt</small><b>${hm(tot)} h</b></div>${ist?`<div class="met"><small>Istzeit e3</small><b>${hm(ist)} h</b></div>`:''}</div></div>
+<div class="card">${L.length?L.map(p=>`<div class="row" onclick="App.editPolice('${p.id}')"><div>${fmtD(p.date)} · ${p.start?esc(p.start)+'–'+esc(p.end):'Absenz'}<div class="sub">${esc(p.kind||'')}${p.note?' · '+esc(p.note):''}${p.src==='e3'?' · e3':''}</div></div><span class="sub">${p.start?hm(dur(p.start,p.end,p.pause))+' h':''}</span></div>`).join(''):'<div class="empty">Keine Diensttage in diesem Monat.</div>'}</div>
+<div class="actions"><button class="pri grow" onclick="App.editPolice()">＋ Diensttag</button><button onclick="App.importDlg()">Importieren</button></div>`}
+
+function editPolice(id){const p=id?{...byId('police',id)}:{id:uid(),date:today(),start:'',end:'',pause:0,kind:'',note:''};
+open(`<h2>${id?'Diensttag bearbeiten':'Diensttag erfassen'}</h2>
+<label>Datum</label><input type="date" id="q_date" value="${p.date}">
+<div class="grid2"><div><label>Beginn</label><input type="time" id="q_start" value="${p.start}"></div><div><label>Ende</label><input type="time" id="q_end" value="${p.end}"></div></div>
+<div class="grid2"><div><label>Pause (Min.)</label><input type="number" id="q_pause" value="${p.pause||0}"></div><div><label>Art</label><input id="q_kind" list="kinds" value="${esc(p.kind)}"><datalist id="kinds"><option>Frühdienst</option><option>Spätdienst</option><option>Nachtdienst</option><option>Tagdienst</option><option>Kurs</option><option>Pikett</option></datalist></div></div>
+<label>Bemerkung</label><input id="q_note" value="${esc(p.note)}">
+<div class="actions"><button class="pri grow" id="q_save">Speichern</button><button onclick="App.close()">Abbrechen</button>${id?'<button class="del" id="q_del">Löschen</button>':''}</div>`);
+$('#q_save').onclick=()=>{if(!$('#q_date').value||(!$('#q_start').value)!==(!$('#q_end').value))return toast('Datum sowie Beginn und Ende (oder beides leer) sind nötig.');
+upsert('police',{...p,date:$('#q_date').value,start:$('#q_start').value,end:$('#q_end').value,pause:+$('#q_pause').value||0,kind:$('#q_kind').value.trim(),note:$('#q_note').value.trim()});close()};
+if(id)$('#q_del').onclick=async()=>{if(await ask('Diensttag löschen?')){remove('police',id);close()}}}
+
+/* ---------- Import ---------- */
+function parse(text){const out=[];const seen=new Set();
+for(const raw of text.split(/\r?\n/)){const line=raw.trim();if(!line)continue;
+const dm=line.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{2,4})\b/)||line.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);if(!dm)continue;
+let date;if(dm[0].includes('-'))date=dm[0];else{let y=dm[3];if(y.length===2)y='20'+y;date=`${y}-${dm[2].padStart(2,'0')}-${dm[1].padStart(2,'0')}`}
+const rest=line.slice(line.indexOf(dm[0])+dm[0].length);
+const times=[...rest.matchAll(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/g)].map(m=>m[1].padStart(2,'0')+':'+m[2]);
+if(times.length<2)continue;
+for(let i=0;i+1<times.length;i+=2){const k=date+times[i]+times[i+1];if(seen.has(k))continue;seen.add(k);out.push({date,start:times[i],end:times[i+1]})}}
+return out}
+function status(x){const s=startDT(x),e=endDT(x);for(const p of live('police')){if(!p.start||!p.end)continue;if(p.date===x.date&&p.start===x.start&&p.end===x.end)return'dup';if(s<endDT(p)&&e>startDT(p))return'over'}return'new'}
+async function pdfText(file){await new Promise((res,rej)=>{if(window.pdfjsLib)return res();const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=res;s.onerror=()=>rej(new Error('PDF-Leser konnte nicht geladen werden (offline?)'));document.head.appendChild(s)});
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let txt='';
+for(let n=1;n<=pdf.numPages;n++){const c=await(await pdf.getPage(n)).getTextContent();const rows=new Map();
+for(const it of c.items){const y=Math.round(it.transform[5]/3);if(!rows.has(y))rows.set(y,[]);rows.get(y).push(it)}
+[...rows.entries()].sort((a,b)=>b[0]-a[0]).forEach(([,its])=>{txt+=its.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ')+'\n'})}return txt}
+function importDlg(){open(`<h2>Polizeizeiten importieren</h2>
+<div class="sub">In e3 beim Zeitnachweis auf Export → <b>CSV</b> und die Datei hier wählen. Du siehst zuerst eine Kontrolle, eingetragen wird erst nach dem Bestätigen.</div>
+<label class="btn pri" style="display:block;text-align:center;margin-top:12px;color:#fff">e3-Datei wählen (CSV)<input type="file" id="i_file" accept=".csv,text/csv,.txt,text/plain,application/pdf,.pdf" class="hide"></label>
+<details style="margin-top:12px"><summary class="sub">Andere Quelle: Text einfügen</summary>
+<div class="sub" style="margin-top:6px">Pro Zeile Datum (TT.MM.JJJJ) und die ersten zwei Uhrzeiten als Beginn und Ende.</div>
+<textarea id="i_txt" placeholder="02.11.2026  06:30  16:54"></textarea></details>
+<div id="i_prev"></div>
+<div class="actions"><button class="pri grow hide" id="i_ok">Übernehmen</button><button onclick="App.close()">Schliessen</button></div>`);
+let rows=[],mode='txt',E=null;
+const show=()=>{mode='txt';rows=parse($('#i_txt').value);const lab={new:['ok','neu'],dup:['','bereits vorhanden'],over:['er','überschneidet']};
+$('#i_prev').innerHTML=rows.length?`<label>Vorschau · ${rows.length} Einträge erkannt</label>`+rows.map((r,i)=>{const st=status(r);r.st=st;return`<label class="chk"><input type="checkbox" data-i="${i}" ${st==='new'?'checked':''} ${st==='dup'?'disabled':''}> <span style="flex:1">${fmtD(r.date)} ${r.date.slice(0,4)} · ${r.start}–${r.end}</span><span class="badge ${lab[st][0]}">${lab[st][1]}</span></label>`}).join(''):($('#i_txt').value.trim()?'<div class="hint wa">Nichts erkannt. Jede Zeile braucht ein Datum und zwei Uhrzeiten.</div>':'');
+$('#i_ok').textContent='Übernehmen';$('#i_ok').classList.toggle('hide',!rows.length)};
+$('#i_txt').oninput=show;
+$('#i_file').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#i_prev').innerHTML='<div class="sub">Datei wird gelesen…</div>';
+try{if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){$('#i_txt').value=await pdfText(f);$('#i_txt').closest('details').open=true;show();return}
+const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.includes('\uFFFD'))t=new TextDecoder('windows-1252').decode(buf);
+if(/Stempelungen/.test(t)&&/Istzeit/.test(t)){E=E3.parse(t);showE3()}else{$('#i_txt').value=t;$('#i_txt').closest('details').open=true;show()}}
+catch(err){$('#i_prev').innerHTML=`<div class="hint er">${esc(err.message)}</div>`;$('#i_ok').classList.add('hide')}};
+const showE3=()=>{mode='e3';const work=E.days.filter(d=>d.blocks.length),absOnly=E.days.filter(d=>!d.blocks.length&&d.abs),free=E.days.length-work.length-absOnly.length;
+const sumIst=E.days.reduce((a,d)=>a+(d.ist||0),0),sumSt=work.reduce((a,d)=>a+d.blocks.reduce((b,x)=>b+dur(x.start,x.end,0),0),0);
+const okAll=E.bew&&E.bew.ist===sumIst;const nWarn=E.days.filter(d=>d.warn.length).length;
+const rowsH=E.days.filter(d=>d.blocks.length||d.abs).map((d,i)=>{const old=live('police').filter(p=>p.date===d.date);const fromE3=old.length&&old.every(p=>p.src==='e3');
+const st=d.blocks.reduce((b,x)=>b+dur(x.start,x.end,0),0);
+const badge=d.warn.length?['wa','prüfen']:old.length?(fromE3?['','ersetzt']:['er','schon erfasst']):['ok','neu'];
+return`<label class="chk" style="align-items:flex-start"><input type="checkbox" data-d="${d.date}" ${old.length&&!fromE3?'':'checked'} style="margin-top:4px"><span style="flex:1">${fmtD(d.date)} · <b>${esc(d.plan)}</b> ${d.blocks.map(b=>b.start+'–'+b.end).join(', ')||esc(d.abs)}
+<div class="sub">${d.blocks.length?'gestempelt '+hm(st)+' · ':''}Istzeit ${d.ist!=null?hm(d.ist):'–'}${d.abs&&d.blocks.length?' · '+esc(d.abs):''}${d.zul?' · '+esc(d.zul):''}</div>${d.warn.length?`<div class="sub" style="color:var(--wa)">⚠ ${esc(d.warn.join(', '))}</div>`:''}</span><span class="badge ${badge[0]}">${badge[1]}</span></label>`}).join('');
+$('#i_prev').innerHTML=`<label>Zeitnachweis ${MN[E.month-1]} ${E.year}</label>
+<div class="hint ${okAll?'ok':'er'}">${okAll?'✓':'✗'} Istzeit aller Tage ${hm(sumIst)} ${okAll?'=':'≠'} Monatstotal e3 ${E.bew?hm(E.bew.ist):'?'}${okAll?' · Datei vollständig gelesen':' · bitte Datei prüfen'}</div>
+<div class="grid2" style="margin-top:8px"><div class="met"><small>Diensttage</small><b>${work.length}</b></div><div class="met"><small>Gestempelt</small><b>${hm(sumSt)} h</b></div><div class="met"><small>Nur Absenz</small><b>${absOnly.length}</b></div><div class="met"><small>Frei, übersprungen</small><b>${free}</b></div></div>
+${nWarn?`<div class="hint wa">⚠ ${nWarn} Tage mit Hinweis (manuell, gelöscht oder Regelverletzung). Bitte kurz prüfen.</div>`:''}
+<div class="sub" style="margin-top:8px">Istzeit kann höher sein als gestempelt (Zeitgutschriften, Ferien). Bereits importierte e3-Tage werden ersetzt.</div>${rowsH}`;
+$('#i_ok').textContent='Ausgewählte Tage übernehmen';$('#i_ok').classList.remove('hide')};
+$('#i_ok').onclick=()=>{if(mode==='e3'){const dates=[...$('#i_prev').querySelectorAll('input:checked')].map(c=>c.dataset.d);if(!dates.length)return toast('Nichts ausgewählt.');
+let n=0;for(const date of dates){const d=E.days.find(x=>x.date===date);
+for(const p of D.police)if(p.date===date&&!p.del&&p.src==='e3'){p.del=true;p.upd=now()}
+const note=[d.abs,d.zul].filter(Boolean).join(' · ');
+if(d.blocks.length)d.blocks.forEach((b,i)=>D.police.push({id:uid(),date,start:b.start,end:b.end,pause:0,kind:d.plan,note:i===0?note:'',ist:i===0?d.ist:null,src:'e3',upd:now()}));
+else D.police.push({id:uid(),date,start:'',end:'',pause:0,kind:d.plan,note,ist:d.ist,src:'e3',upd:now()});n++}
+ym=`${E.year}-${String(E.month).padStart(2,'0')}`;changed();close();toast(n+' Tage übernommen.');return}
+const sel=[...$('#i_prev').querySelectorAll('input:checked')].map(c=>rows[+c.dataset.i]);if(!sel.length)return toast('Nichts ausgewählt.');
+for(const r of sel)D.police.push({id:uid(),date:r.date,start:r.start,end:r.end,pause:0,kind:'',note:'Import',upd:now()});changed();close();toast(sel.length+' Diensttage übernommen.')}}
+
+/* ---------- Einstellungen ---------- */
+function rSet(v){const E=live('employers');const cid=localStorage.getItem(LSC)||'';
+v.innerHTML=`<div class="card"><h2>Arbeitgeber</h2>${E.length?E.map(e=>`<div class="row" onclick="App.editEmp('${e.id}')"><span>${esc(e.name)}</span><span class="sub">Pauschale ${chf(e.pauschale)}</span></div>`).join(''):'<div class="empty">Noch kein Arbeitgeber.</div>'}
+<div class="actions"><button class="pri grow" onclick="App.editEmp()">＋ Arbeitgeber</button></div></div>
+<div class="card"><h2>Ruhezeit-Hinweis</h2><label class="chk" style="border:0"><input type="checkbox" id="s_on" ${D.settings.restOn?'checked':''}> Hinweis anzeigen</label>
+<label>Warnen unter (Stunden)</label><input type="number" step="0.5" id="s_rest" value="${D.settings.rest}">
+<div class="sub" style="margin-top:6px">Nur ein Hinweis zur eigenen Kontrolle. Massgebend sind die geltenden Vorschriften (ARV 1).</div></div>
+<div class="card"><h2>OneDrive</h2>
+<label>Client-ID der Microsoft-App-Registrierung</label><input id="s_cid" value="${esc(cid)}" placeholder="00000000-0000-0000-0000-000000000000">
+<div class="sub" style="margin-top:6px">Status: ${esc(Sync.state)}${Sync.acct?' · '+esc(Sync.acct.username):''}<br>Datei: OneDrive › Apps › (App-Name) › ${FILE}</div>
+<div class="actions"><button onclick="App.saveCid()">Client-ID speichern</button>${Sync.acct?'<button onclick="App.syncNow()">Jetzt synchronisieren</button><button class="del" onclick="App.logout()">Abmelden</button>':'<button class="pri" onclick="App.login()">Mit Microsoft anmelden</button>'}</div></div>
+<div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup speichern</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
+<div class="sub" style="margin-top:6px">Version 1.2</div></div>`;
+$('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
+function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
+open(`<h2>${id?'Arbeitgeber bearbeiten':'Arbeitgeber erfassen'}</h2><label>Name</label><input id="e_name" value="${esc(e.name)}"><label>Standard-Pauschale pro Einsatz (CHF)</label><input type="number" step="0.05" inputmode="decimal" id="e_p" value="${e.pauschale}">
+<div class="actions"><button class="pri grow" id="e_save">Speichern</button><button onclick="App.close()">Abbrechen</button>${id?'<button class="del" id="e_del">Löschen</button>':''}</div>`);
+$('#e_save').onclick=()=>{if(!$('#e_name').value.trim())return toast('Name fehlt.');upsert('employers',{...e,name:$('#e_name').value.trim(),pauschale:+$('#e_p').value||0});close()};
+if(id)$('#e_del').onclick=async()=>{if(live('drives').some(d=>d.employerId===id))return toast('Es gibt noch Einsätze bei diesem Arbeitgeber.');if(await ask('Arbeitgeber löschen?')){remove('employers',id);close()}}}
+
+/* ---------- Export ---------- */
+function dl(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function csv(){const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';let r=['Bereich;Datum;Beginn;Ende;Pause;Arbeitszeit;Arbeitgeber/Art;Betrag;Status;Fahrzeug;Bemerkung'];
+for(const d of drivesOfMonth())r.push(['Chauffeur',fmtDL(d.date),d.start,d.end,d.pause,hm(dur(d.start,d.end,d.pause)),empName(d.employerId),(+d.amount).toFixed(2),isPaid(d)?'bezahlt':'offen',d.vehicle,d.note].map(q).join(';'));
+for(const p of live('police').filter(p=>p.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date)))r.push(['Polizei',fmtDL(p.date),p.start,p.end,p.pause,hm(dur(p.start,p.end,p.pause)),p.kind,'','','',p.note].map(q).join(';'));
+dl(`arbeitszeit_${ym}.csv`,'﻿'+r.join('\r\n'),'text/csv')}
+function backup(){dl(`arbeitszeit_backup_${today()}.json`,JSON.stringify(D,null,1),'application/json')}
+function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(async t=>{const x=JSON.parse(t);if(!x.drives)throw 0;if(!(await ask('Backup mit den aktuellen Daten zusammenführen?')))return;D=merge(D,x);changed();toast('Backup geladen.')}).catch(()=>toast('Ungültige Datei.'))}
+function print(){const L=drivesOfMonth();const[y,m]=ym.split('-').map(Number);const tot=L.reduce((s,d)=>s+dur(d.start,d.end,d.pause),0);
+$('#report').innerHTML=`<h2>Arbeitszeitnachweis Chauffeur · ${MN[m-1]} ${y}</h2><table><tr><th>Datum</th><th>Beginn</th><th>Ende</th><th>Pause</th><th>Arbeitszeit</th><th>Arbeitgeber</th><th>Fahrzeug</th><th>Betrag</th><th>Status</th></tr>
+${L.map(d=>`<tr><td>${fmtD(d.date)}${d.date.slice(0,4)}</td><td>${d.start}</td><td>${d.end}</td><td>${d.pause} Min.</td><td>${hm(dur(d.start,d.end,d.pause))}</td><td>${esc(empName(d.employerId))}</td><td>${esc(d.vehicle)}</td><td>${chf(d.amount)}</td><td>${isPaid(d)?'bezahlt '+fmtDL(byId('payments',d.paymentId).date):'offen'}</td></tr>`).join('')}
+<tr><th colspan="4">Total</th><th>${hm(tot)}</th><th colspan="2"></th><th>${chf(L.reduce((s,d)=>s+(+d.amount||0),0))}</th><th></th></tr></table><p>Erstellt am ${new Date().toLocaleDateString('de-CH')}</p>`;window.print()}
+
+/* ---------- Modal ---------- */
+function open(h){$('#modalBox').innerHTML=h;$('#modal').classList.add('open')}
+function close(){$('#modal').classList.remove('open')}
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render();scrollTo(0,0)});
+render();try{Sync.init()}catch(e){}
+['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+let lastT=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastT<300&&!e.target.closest('input,select,textarea,button,label'))e.preventDefault();lastT=n},{passive:false});
+
+return{editDrive,editPay,editPolice,editEmp,importDlg,close,csv,backup,restore,print,
+mon(n){const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render()},
+saveCid(){const v=$('#s_cid').value.trim();if(v)localStorage.setItem(LSC,v);else localStorage.removeItem(LSC);toast('Gespeichert. Jetzt mit Microsoft anmelden.');Sync.init().then(render)},
+login:()=>Sync.login(),logout:()=>Sync.logout(),syncNow:()=>Sync.acct?Sync.pull():(tab='set',render()),
+_parse:parse,_dur:dur}
+})();
+</script>
+</body>
+</html>
