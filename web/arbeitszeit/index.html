@@ -290,7 +290,7 @@ async function unpaid(id){const d=byId('drives',id);if(!d)return;if(!(await ask(
 
 function rPolice(v){const L=live('police').filter(p=>p.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date));const tot=L.reduce((s,p)=>s+dur(p.start,p.end,p.pause),0);const days=new Set(L.filter(p=>p.start).map(p=>p.date)).size;const ist=L.reduce((s,p)=>s+(+p.ist||0),0);
 v.innerHTML=`<div class="card">${monthNav()}<div class="grid2"><div class="met"><small>Diensttage</small><b>${days}</b></div><div class="met"><small>Gestempelt</small><b>${hm(tot)} h</b></div>${ist?`<div class="met"><small>Istzeit e3</small><b>${hm(ist)} h</b></div>`:''}</div></div>
-<div class="card">${L.length?L.map(p=>`<div class="row" onclick="App.editPolice('${p.id}')"><div>${fmtD(p.date)} · ${p.start?esc(p.start)+'–'+esc(p.end):'Absenz'}<div class="sub">${esc(p.kind||'')}${p.note?' · '+esc(p.note):''}${p.src==='e3'?' · e3':''}</div></div><span class="sub">${p.start?hm(dur(p.start,p.end,p.pause))+' h':''}</span></div>`).join(''):'<div class="empty">Keine Diensttage in diesem Monat.</div>'}</div>
+<div class="card">${L.length?L.map(p=>`<div class="row" onclick="App.editPolice('${p.id}')"><div>${fmtD(p.date)} · ${p.start?esc(p.start)+'–'+esc(p.end):esc(p.note||'Absenz')}<div class="sub">${esc(p.kind||'')}${p.note?' · '+esc(p.note):''}${p.src==='e3'?' · e3':''}</div></div><span class="sub">${p.start?hm(dur(p.start,p.end,p.pause))+' h':p.absMin?hm(p.absMin)+' h':''}</span></div>`).join(''):'<div class="empty">Keine Diensttage in diesem Monat.</div>'}</div>
 <div class="actions"><button class="pri grow" onclick="App.editPolice()">＋ Diensttag</button><button onclick="App.importDlg()">Importieren</button></div>`}
 
 function editPolice(id){const p=id?{...byId('police',id)}:{id:uid(),date:today(),start:'',end:'',pause:0,kind:'',note:''};
@@ -341,37 +341,46 @@ if(/Stempelungen/.test(t)&&/Istzeit/.test(t)){E=E3.parse(t);nightFix(E);showE3()
 catch(err){$('#i_prev').innerHTML=`<div class="hint er">${esc(err.message)}</div>`;$('#i_ok').classList.add('hide')}};
 const nightFix=E=>{const NE=D.settings.nightEnd||'06:45',ne=toMin(NE);for(const d of E.days){d.info=[];d.blocks=d.blocks.map(b=>{const a=toMin(b.start),e=toMin(b.end);
 if(!b.off&&a>=17*60&&e<a&&e>ne){d.info.push(`Nachtdienst-Ende ${NE} statt ausgestempelt ${b.end}`);return{...b,end:NE,orig:b.end}}return b})}};
-const WORKABS={GA:'Teamanlass',DA:'Dienstliche Abwesenheit'};
-const workAbs=d=>{if(d.blocks.length)return null;let m=0,k=[];for(const x of (d.abs||'').split(',')){const a=x.trim().match(/^([A-Za-z]+)\s+(\d+:\d{2})$/);if(a&&WORKABS[a[1].toUpperCase()]){m+=toMin(a[2]);k.push(WORKABS[a[1].toUpperCase()]+' '+a[2])}}return m?{min:m,label:k.join(', ')}:null};
+const ABS={F:['Ferien','paid'],K:['Krankheit','paid'],BU:['Berufsunfall','paid'],GLKO:['GLAZ-Kompensation','free'],MP:['Pausenabzug','free'],GUP:['Gutschrift Pause','free'],GA:['Teamanlass','ask'],DA:['Dienstliche Abwesenheit','ask']};
+const absInfo=d=>{if(d.blocks.length)return null;const paid=[],ask=[];for(const x of (d.abs||'').split(',')){const a=x.trim().match(/^([A-Za-zÄÖÜäöü]+)\s*(\d+:\d{2})?$/);if(!a)continue;
+const c=a[1].toUpperCase(),m=a[2]?toMin(a[2]):0,def=ABS[c]||[`Unbekannt (${a[1]})`,'ask'];
+if(def[1]==='paid')paid.push({code:c,label:def[0],min:m});else if(def[1]==='ask')ask.push({code:c,label:def[0],min:m,raw:x.trim()})}
+return paid.length||ask.length?{paid,ask}:null};
+const workAbs=d=>{const i=absInfo(d);return i&&i.ask.length?i:null};
 const plusT=(t,m)=>{let x=(toMin(t)+m)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
-const showE3=()=>{mode='e3';const work=E.days.filter(d=>d.blocks.length),ga=E.days.filter(d=>workAbs(d)),free=E.days.length-work.length-ga.length;
+const showE3=()=>{mode='e3';const work=E.days.filter(d=>d.blocks.length),ga=E.days.filter(d=>workAbs(d)),pa=E.days.filter(d=>{const i=absInfo(d);return i&&!i.ask.length}),free=E.days.length-work.length-ga.length-pa.length;
 const sumIst=E.days.reduce((a,d)=>a+(d.ist||0),0),sumSt=work.reduce((a,d)=>a+d.blocks.reduce((b,x)=>b+dur(x.start,x.end,0),0),0);
 const okAll=E.bew&&E.bew.ist===sumIst;const nWarn=E.days.filter(d=>d.warn.length).length;
 const multi=E.months.length>1;const rowOf=d=>{const old=live('police').filter(p=>(p.e3day||p.date)===d.date);const fromE3=old.length&&old.every(p=>p.src==='e3');
-const st=d.blocks.reduce((b,x)=>b+dur(x.start,x.end,0),0);const w=workAbs(d);
-const badge=d.warn.length?['wa','prüfen']:w?['wa','Beginn?']:old.length?(fromE3?['','ersetzt']:['er','schon erfasst']):['ok','neu'];
-return`<div class="chk" style="align-items:flex-start"><input type="checkbox" data-d="${d.date}" ${old.length&&!fromE3?'':'checked'} style="margin-top:4px"><span style="flex:1">${fmtD(d.date)} · <b>${esc(d.plan)}</b> ${w?esc(w.label):d.blocks.map(b=>b.start+'–'+b.end).join(', ')}
-${w?`<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="sub">Beginn</span><input type="time" data-ga="${d.date}" data-min="${w.min}" style="width:120px;padding:6px"><span class="sub" data-gaend="${d.date}">bis –</span></div>`:`<div class="sub">Dienst ${hm(st)} · Istzeit e3 ${d.ist!=null?hm(d.ist):'–'}</div>`}
+const st=d.blocks.reduce((b,x)=>b+dur(x.start,x.end,0),0);const ai=absInfo(d);const w=ai&&ai.ask.length?ai:null;
+const badge=d.warn.length?['wa','prüfen']:w?['wa','Angaben?']:ai?['','Absenz']:old.length?(fromE3?['','ersetzt']:['er','schon erfasst']):['ok','neu'];
+return`<div class="chk" style="align-items:flex-start"><input type="checkbox" data-d="${d.date}" ${old.length&&!fromE3?'':'checked'} style="margin-top:4px"><span style="flex:1">${fmtD(d.date)} · <b>${esc(d.plan)}</b> ${d.blocks.length?d.blocks.map(b=>b.start+'–'+b.end).join(', '):esc(d.abs)}
+${ai?ai.paid.map(x=>`<div class="sub">${esc(x.label)} ${x.min?hm(x.min)+' h':''} · zählt als Arbeitszeit</div>`).join('')+ai.ask.map((x,k)=>`<div style="margin-top:6px;padding:6px 8px;border:1px dashed var(--bd);border-radius:8px"><div class="sub">e3: «${esc(x.raw)}» – was war das?</div>
+<input data-gadesc="${d.date}|${k}" value="${esc(x.label.startsWith('Unbekannt')?'':x.label)}" placeholder="z. B. Teamanlass, Kurs" style="margin-top:4px;padding:6px">
+<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="sub">Beginn</span><input type="time" data-ga="${d.date}|${k}" data-min="${x.min}" style="width:120px;padding:6px"><span class="sub" data-gaend="${d.date}|${k}">${x.min?'bis –':'Ende'}</span>${x.min?'':`<input type="time" data-gaende="${d.date}|${k}" style="width:120px;padding:6px">`}</div></div>`).join(''):`<div class="sub">Dienst ${hm(st)} · Istzeit e3 ${d.ist!=null?hm(d.ist):'–'}</div>`}
 ${d.info&&d.info.length?`<div class="sub" style="color:var(--pri)">🌙 ${esc(d.info.join(', '))}</div>`:''}${d.warn.length?`<div class="sub" style="color:var(--wa)">⚠ ${esc(d.warn.join(', '))}</div>`:''}</span><span class="badge ${badge[0]}">${badge[1]}</span></div>`};
-const rowsH=E.months.map(mo=>{const L=E.days.filter(d=>d.date.startsWith(mo)&&(d.blocks.length||workAbs(d)));const[yy,mm]=mo.split('-').map(Number);
+const rowsH=E.months.map(mo=>{const L=E.days.filter(d=>d.date.startsWith(mo)&&(d.blocks.length||absInfo(d)));const[yy,mm]=mo.split('-').map(Number);
 const h=L.filter(d=>d.blocks.length).reduce((a,d)=>a+d.blocks.reduce((b,x)=>b+dur(x.start,x.end,0),0),0);const w=L.filter(d=>d.warn.length||workAbs(d)).length;
 return`<details ${multi&&!L.some(workAbs)?'':'open'} style="border-top:1px solid var(--bd);padding:6px 0"><summary style="cursor:pointer;padding:6px 0"><b>${MN[mm-1]} ${yy}</b> <span class="sub">· ${L.filter(d=>d.blocks.length).length} Diensttage · ${hm(h)} h${w?' · ⚠ '+w:''}</span></summary>${L.map(rowOf).join('')}</details>`}).join('');
 const t0=E.months[0].split('-').map(Number),t1=E.months.at(-1).split('-').map(Number);
 $('#i_prev').innerHTML=`<label>Zeitnachweis ${multi?MN[t0[1]-1]+' '+t0[0]+' – '+MN[t1[1]-1]+' '+t1[0]+' ('+E.months.length+' Monate)':MN[t1[1]-1]+' '+t1[0]}</label>
 <div class="hint ${okAll?'ok':'er'}">${okAll?'✓':'✗'} Istzeit aller Tage ${hm(sumIst)} ${okAll?'=':'≠'} Total e3 ${E.bew?hm(E.bew.ist):'?'}${okAll?' · Datei vollständig gelesen':' · bitte Datei prüfen'}</div>
-<div class="grid2" style="margin-top:8px"><div class="met"><small>Diensttage</small><b>${work.length}</b></div><div class="met"><small>Dienstzeit</small><b>${hm(sumSt)} h</b></div><div class="met"><small>Teamanlass u. ä.</small><b>${ga.length}</b></div><div class="met"><small>Frei (inkl. F, GLKO, K)</small><b>${free}</b></div></div>
-${ga.length?`<div class="hint wa">Bei ${ga.length} Tag${ga.length>1?'en':''} ohne Stempelung (Teamanlass, dienstliche Abwesenheit) liefert e3 nur die Dauer. Bitte den Beginn eintragen.</div>`:''}
+<div class="grid2" style="margin-top:8px"><div class="met"><small>Diensttage</small><b>${work.length}</b></div><div class="met"><small>Dienstzeit</small><b>${hm(sumSt)} h</b></div><div class="met"><small>Ferien / Krankheit</small><b>${pa.length}</b></div><div class="met"><small>Frei (inkl. GLKO)</small><b>${free}</b></div></div>
+${ga.length?`<div class="hint wa">Bei ${ga.length} Tag${ga.length>1?'en':''} ohne Stempelung (z. B. Teamanlass, dienstliche Abwesenheit) bitte angeben, was es war und wann es begann.</div>`:''}
 ${nWarn?`<div class="hint wa">⚠ ${nWarn} Tage mit Hinweis (manuell, gelöscht oder Regelverletzung). Bitte kurz prüfen.</div>`:''}
-<div class="sub" style="margin-top:8px">Übernommen werden nur Arbeitszeiten. Ferien, GLKO und Krankheit gelten als frei, Zulagen werden nicht gespeichert. Bereits importierte e3-Tage werden ersetzt.${multi?' Monat antippen, um die Tage zu sehen.':''}</div><div id="i_err" class="hint er hide"></div>${rowsH}`;
-$('#i_prev').querySelectorAll('[data-ga]').forEach(inp=>inp.oninput=()=>{$(`[data-gaend="${inp.dataset.ga}"]`).textContent=inp.value?'bis '+plusT(inp.value,+inp.dataset.min):'bis –';$('#i_err').classList.add('hide')});
+<div class="sub" style="margin-top:8px">Übernommen werden Arbeitszeiten sowie Ferien und Krankheit (mit Dauer). GLKO gilt als frei, Zulagen werden nicht gespeichert. Bereits importierte e3-Tage werden ersetzt.${multi?' Monat antippen, um die Tage zu sehen.':''}</div><div id="i_err" class="hint er hide"></div>${rowsH}`;
+$('#i_prev').querySelectorAll('[data-ga]').forEach(inp=>inp.oninput=()=>{if(+inp.dataset.min)$(`[data-gaend="${inp.dataset.ga}"]`).textContent=inp.value?'bis '+plusT(inp.value,+inp.dataset.min):'bis –';$('#i_err').classList.add('hide')});
 $('#i_ok').textContent='Ausgewählte Tage übernehmen';$('#i_ok').classList.remove('hide')};
 $('#i_ok').onclick=()=>{if(mode==='e3'){const dates=[...$('#i_prev').querySelectorAll('input[type=checkbox]:checked')].map(c=>c.dataset.d);if(!dates.length)return toast('Nichts ausgewählt.');
-const miss=dates.filter(dt=>{const i=$(`[data-ga="${dt}"]`);return i&&!i.value});
-if(miss.length){$('#i_err').textContent=`Beginn fehlt bei ${miss.map(fmtD).join(', ')} – eintragen oder Häkchen entfernen.`;$('#i_err').classList.remove('hide');$(`[data-ga="${miss[0]}"]`).closest('details').open=true;$(`[data-ga="${miss[0]}"]`).focus();return}
+const q=sel=>$('#i_prev').querySelector(sel);
+const miss=dates.filter(dt=>[...$('#i_prev').querySelectorAll(`[data-ga^="${dt}|"]`)].some(i=>{const k=i.dataset.ga;return!i.value||!(q(`[data-gadesc="${k}"]`).value.trim())||(!+i.dataset.min&&!q(`[data-gaende="${k}"]`).value)}));
+if(miss.length){$('#i_err').textContent=`Angaben fehlen bei ${miss.map(fmtD).join(', ')} – was es war und Beginn eintragen oder Häkchen entfernen.`;$('#i_err').classList.remove('hide');const f=q(`[data-ga^="${miss[0]}|"]`);f.closest('details').open=true;f.focus();return}
 const inFile=new Set(E.days.map(d=>d.date));for(const p of D.police)if(p.src==='e3'&&!p.del&&inFile.has(p.e3day||p.date)){p.del=true;p.upd=now()}
-let n=0;for(const date of dates){const d=E.days.find(x=>x.date===date);const w=workAbs(d);
+let n=0;for(const date of dates){const d=E.days.find(x=>x.date===date);const ai=absInfo(d);
 if(d.blocks.length)d.blocks.forEach((b,i)=>D.police.push({id:uid(),date:b.off?addD(date,1):date,e3day:date,start:b.start,end:b.end,pause:0,kind:d.plan,note:i===0?(d.info||[]).join(' · '):'',ist:i===0?d.ist:null,src:'e3',upd:now()}));
-else if(w){const st=$(`[data-ga="${date}"]`).value;D.police.push({id:uid(),date,e3day:date,start:st,end:plusT(st,w.min),pause:0,kind:d.plan,note:w.label,ist:d.ist,src:'e3',upd:now()})}
+else if(ai){ai.ask.forEach((x,k)=>{const key=date+'|'+k,st=q(`[data-ga="${key}"]`).value,en=x.min?plusT(st,x.min):q(`[data-gaende="${key}"]`).value;
+D.police.push({id:uid(),date,e3day:date,start:st,end:en,pause:0,kind:d.plan,note:q(`[data-gadesc="${key}"]`).value.trim(),ist:null,src:'e3',upd:now()})});
+ai.paid.forEach(x=>D.police.push({id:uid(),date,e3day:date,start:'',end:'',pause:0,kind:d.plan,note:x.label,absMin:x.min,ist:null,src:'e3',upd:now()}))}
 n++}
 ym=E.months.at(-1);changed();close();toast(n+' Tage übernommen.');return}
 const sel=[...$('#i_prev').querySelectorAll('input:checked')].map(c=>rows[+c.dataset.i]);if(!sel.length)return toast('Nichts ausgewählt.');
@@ -394,7 +403,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div id="l_err" class="hint er hide"></div>
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 2.0</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 2.1</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
@@ -420,27 +429,28 @@ function ctrlModel(){const t=today(),f=addD(t,-(NDAYS-1));const days=[];
 for(let i=0;i<NDAYS;i++){const date=addD(f,i);
 const c=live('drives').filter(d=>d.date===date&&d.start&&d.end).sort((a,b)=>a.start.localeCompare(b.start)).map(d=>{const r=restBefore(d);return{s:d.start,e:d.end,p:+d.pause||0,v:[d.vehicle,d.branch].filter(Boolean).join(' · '),r:r?Math.round(r.min):null}});
 const h=live('police').filter(p=>p.date===date&&p.start&&p.end).sort((a,b)=>a.start.localeCompare(b.start)).map(p=>({s:p.start,e:p.end}));
-days.push({date,c,h})}
+const ab=live('police').filter(p=>p.date===date&&!p.start&&p.absMin).map(p=>({l:p.note||'Absenz',m:p.absMin}));
+days.push({date,c,h,a:ab})}
 return{n:myName(),g:Date.now(),f,t,days}}
-function ctrlHTML(M){const tc=M.days.reduce((s,d)=>s+d.c.reduce((a,x)=>a+dur(x.s,x.e,x.p),0),0),th=M.days.reduce((s,d)=>s+d.h.reduce((a,x)=>a+dur(x.s,x.e,0),0),0);
-const nc=M.days.filter(d=>d.c.length).length,nh=M.days.filter(d=>d.h.length).length;
+function ctrlHTML(M){const tc=M.days.reduce((s,d)=>s+d.c.reduce((a,x)=>a+dur(x.s,x.e,x.p),0),0),th=M.days.reduce((s,d)=>s+d.h.reduce((a,x)=>a+dur(x.s,x.e,0),0)+(d.a||[]).reduce((a,x)=>a+x.m,0),0);
+const nc=M.days.filter(d=>d.c.length).length,nh=M.days.filter(d=>d.h.length||(d.a||[]).length).length;
 return`<div class="card"><h2>Arbeitszeitnachweis Chauffeur</h2><div><b>${esc(M.n)}</b></div><div class="sub">Zeitraum ${fmtDL(M.f)} – ${fmtDL(M.t)} (${M.days.length} Tage) · erstellt ${new Date(M.g).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})}</div>
 <div class="grid2" style="margin-top:10px"><div class="met"><small>Chauffeur · ${nc} Tage</small><b>${hm(tc)} h</b></div><div class="met"><small>Hauptberuf · ${nh} Tage</small><b>${hm(th)} h</b></div></div>
 <div class="sub" style="margin-top:8px">Selbst erfasste Angaben. Hauptberuf = Arbeitszeit bei einem anderen Arbeitgeber.</div></div>
-<div class="card">${[...M.days].reverse().map(d=>{const any=d.c.length||d.h.length;return`<div class="day${any?'':' free'}"><div class="d">${fmtD(d.date)}${d.date.slice(0,4)}${any?'':' · frei'}</div>
+<div class="card">${[...M.days].reverse().map(d=>{const any=d.c.length||d.h.length||(d.a||[]).length;return`<div class="day${any?'':' free'}"><div class="d">${fmtD(d.date)}${d.date.slice(0,4)}${any?'':' · frei'}</div>
 ${d.c.map(x=>`<div class="l">🚚 ${x.s}–${x.e}${x.p?' · Pause '+x.p+' Min.':''} · <b>${hm(dur(x.s,x.e,x.p))} h</b>${x.v?' · '+esc(x.v):''}${x.r!=null?`<div class="sub" style="margin-left:22px">Ruhezeit davor: ${hm(x.r)} h</div>`:''}</div>`).join('')}
-${d.h.length?`<div class="l">👮 Hauptberuf ${d.h.map(x=>x.s+'–'+x.e).join(', ')} · ${hm(d.h.reduce((a,x)=>a+dur(x.s,x.e,0),0))} h</div>`:''}</div>`}).join('')}</div>`}
+${d.h.length?`<div class="l">👮 Hauptberuf ${d.h.map(x=>x.s+'–'+x.e).join(', ')} · ${hm(d.h.reduce((a,x)=>a+dur(x.s,x.e,0),0))} h</div>`:''}${(d.a||[]).map(x=>`<div class="l">👮 Hauptberuf · ${esc(x.l)} ${hm(x.m)} h (ohne Uhrzeit)</div>`).join('')}</div>`}).join('')}</div>`}
 function rCtrl(v){const M=ctrlModel();v.innerHTML=`<div class="actions" style="margin:0 0 12px"><button class="pri grow" onclick="App.qr()">QR-Code zeigen</button><button onclick="App.shareCtrl()">Link teilen</button><button onclick="App.printCtrl()">Drucken</button></div>`+ctrlHTML(M)}
 const b64u=u8=>{let s='';u8.forEach(b=>s+=String.fromCharCode(b));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const ub64u=t=>{const s=atob(t.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(s,c=>c.charCodeAt(0))};
-async function pack(M){const o={n:M.n,g:M.g,f:M.f,t:M.t,d:M.days.map((d,i)=>d.c.length||d.h.length?[i,d.c.map(x=>[x.s,x.e,x.p,x.v,x.r]),d.h.map(x=>[x.s,x.e])]:null).filter(Boolean)};
+async function pack(M){const o={n:M.n,g:M.g,f:M.f,t:M.t,d:M.days.map((d,i)=>d.c.length||d.h.length||(d.a||[]).length?[i,d.c.map(x=>[x.s,x.e,x.p,x.v,x.r]),d.h.map(x=>[x.s,x.e]),(d.a||[]).map(x=>[x.l,x.m])]:null).filter(Boolean)};
 const raw=new TextEncoder().encode(JSON.stringify(o));
 if(window.CompressionStream){const st=new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'));return'z'+b64u(new Uint8Array(await new Response(st).arrayBuffer()))}
 return'j'+b64u(raw)}
 async function unpack(t){let u=ub64u(t.slice(1));if(t[0]==='z'){const st=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));u=new Uint8Array(await new Response(st).arrayBuffer())}
 const o=JSON.parse(new TextDecoder().decode(u));const n=Math.round((new Date(o.t+'T12:00')-new Date(o.f+'T12:00'))/864e5)+1;
 const days=[];for(let i=0;i<n;i++)days.push({date:addD(o.f,i),c:[],h:[]});
-for(const[i,c,h]of o.d){days[i].c=c.map(x=>({s:x[0],e:x[1],p:x[2],v:x[3],r:x[4]}));days[i].h=h.map(x=>({s:x[0],e:x[1]}))}
+for(const[i,c,h,a]of o.d){days[i].c=c.map(x=>({s:x[0],e:x[1],p:x[2],v:x[3],r:x[4]}));days[i].h=h.map(x=>({s:x[0],e:x[1]}));days[i].a=(a||[]).map(x=>({l:x[0],m:x[1]}))}
 return{n:o.n,g:o.g,f:o.f,t:o.t,days}}
 const ctrlUrl=async()=>location.origin+location.pathname+'#v='+await pack(ctrlModel());
 function loadQR(){return new Promise((res,rej)=>{if(window.qrcode)return res();const s=document.createElement('script');s.src='../vendor/qrcode-generator/qrcode.js';s.onload=res;s.onerror=()=>rej(new Error('QR-Code-Bibliothek nicht geladen (offline?)'));document.head.appendChild(s)})}
