@@ -2,6 +2,8 @@
   <defs><clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath></defs>
   <g clip-path="url(#r)">
   <rect width="512" height="512" fill="#DA291C"/>
+  <!-- Schweizerkreuz im Hintergrund -->
+  <path d="M103.0 50h58v67.0h67.0v58h-67.0v67.0h-58v-67.0h-67.0v-58h67.0z" fill="#fff"/>
   <rect x="0" y="404" width="512" height="108" fill="#B31F15"/>
   <!-- Lastwagen -->
   <rect x="58" y="248" width="236" height="136" rx="16" fill="#f4f6f9"/>
@@ -10,9 +12,20 @@
   <rect x="58" y="370" width="378" height="18" rx="6" fill="#d6dce4"/>
   <circle cx="128" cy="392" r="36" fill="#0f2238"/><circle cx="128" cy="392" r="15" fill="#d6dce4"/>
   <circle cx="370" cy="392" r="36" fill="#0f2238"/><circle cx="370" cy="392" r="15" fill="#d6dce4"/>
-  <!-- Polizei-Abzeichen auf dem Aufbau -->
-  <path d="M176 270l46 16v34c0 28-20 46-46 56-26-10-46-28-46-56v-34z" fill="#DA291C"/>
-  <path d="M168 294h16v16h16v16h-16v16h-16v-16h-16v-16h16z" fill="#fff"/>
+  <!-- Polizist auf dem Aufbau -->
+  <g transform="translate(0 -7)">
+  <g fill="#1b2430">
+    <path d="M134 372c0-22 14-34 30-38l12 14 12-14c16 4 30 16 30 38z"/>
+    <path d="M168 334h16l-8 10z" fill="#f4f6f9"/>
+    <path d="M176 344l-5 6 5 20 5-20z" fill="#f4f6f9"/>
+    <rect x="146" y="352" width="14" height="5" rx="2" fill="#f4f6f9"/>
+    <circle cx="196" cy="356" r="4" fill="#f4f6f9"/>
+  </g>
+  <circle cx="176" cy="308" r="22" fill="#f4f6f9" stroke="#1b2430" stroke-width="7"/>
+  <path d="M140 286c6-18 22-28 36-28s30 10 36 28z" fill="#1b2430"/>
+  <path d="M146 288h60c0 7-6 11-30 11s-30-4-30-11z" fill="#1b2430"/>
+  <path d="M176 266l7 3v6c0 5-3 8-7 10-4-2-7-5-7-10v-6z" fill="#f4f6f9"/>
+  </g>
   <!-- Uhr -->
   <circle cx="352" cy="176" r="108" fill="#f2b544" stroke="#f4f6f9" stroke-width="16"/>
   <g stroke="#1f3a5f" stroke-width="10" stroke-linecap="round">
