@@ -462,6 +462,7 @@
     let viewOnly = false; // geteilte Lage «Nur ansehen»: nichts ändern, nichts speichern
     // Kachel «Kartendruck» auf der Startseite (Link …/#druck): nur Karte mit Einsatzort, nichts speichern
     let printOnly = false;
+    let printAuto = false; // PDF wurde beim Öffnen automatisch erstellt
 
     function load() {
       try {
@@ -3039,6 +3040,9 @@
         drawing.pin = { latitude: FW.lat, longitude: FW.lng, label: FW.adr || '' };
         map.setView([FW.lat, FW.lng], 17, { animate: false });
         startPrint();
+        // Einsatz mit Adresse: PDF gleich erstellen (zuletzt gewähltes Format und Massstab)
+        printAuto = true;
+        setTimeout(makePrintPdf, 400);
       } else {
         // Rahmen schon zeigen, darüber die Adresssuche (Adresse des Einsatzes schon eingetragen)
         startPrint();
@@ -3311,8 +3315,10 @@
       const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
       const mb = (file.size / 1e6).toFixed(1).replace('.', ',');
       document.getElementById('shareImg').src = previewUrl;
-      document.getElementById('shareNote').textContent = 'A1-PDF (' + mb + ' MB). Zum Drucken an einen Plotter oder Copy-Shop schicken und «Tatsächliche Grösse / 100 %» wählen.'
+      document.getElementById('shareNote').textContent = (printAuto ? 'Automatisch vorbereitet für den Einsatz (' + (printOpts.quer ? 'quer' : 'hoch') + ', 1:' + printOpts.scale + '). Ändern: «Schliessen». ' : '')
+        + 'A1-PDF (' + mb + ' MB). Zum Drucken an einen Plotter oder Copy-Shop schicken und «Tatsächliche Grösse / 100 %» wählen.'
         + (missing ? ' Achtung: ' + missing + ' Kartenstücke fehlen (grau).' : '');
+      printAuto = false;
       const btns = document.getElementById('shareButtons');
       btns.innerHTML = '';
       btns.classList.remove('wrap');
