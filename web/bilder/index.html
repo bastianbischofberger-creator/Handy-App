@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=3"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="../shared/nozoom.js?v=1"></script>
 <title>Einsatzbilder</title>
 <meta name="theme-color" content="#c8102e">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -149,7 +150,7 @@ dialog h2{margin-bottom:8px}
 </main>
 
 <!-- Grossansicht -->
-<div id="lb" hidden>
+<div id="lb" hidden data-zoom-ok>
   <div class="lbtop"><b id="lbName"></b>
     <button id="lbRen">Umbenennen</button><button id="lbDl">Herunterladen</button><button id="lbShare">Teilen</button><button id="lbDel">Löschen</button><button id="lbX">✕</button></div>
   <div class="lbimg"><img id="lbImg" alt=""><div class="ld" id="lbLd">Lädt …</div>
