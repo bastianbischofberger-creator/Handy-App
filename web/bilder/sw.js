@@ -1,6 +1,6 @@
 /* Service Worker: macht die App offline verfügbar.
    Nach jedem Update der App-Dateien hier die Versionsnummer erhöhen. */
-const CACHE = 'bilder-1.0.3';
+const CACHE = 'bilder-1.0.4';
 const SHELL = ['../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwcl.js', '../shared/fwmusterplaene.js', './', './index.html', './app.js', './config.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './foto.js', './upload.html', './upload.js', '../vendor/qrcode-generator/qrcode.js', '../shared/fwform.js', '../shared/fwsync.js', '../shared/fwui.js'];
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const EXTRA = [];
