@@ -750,10 +750,10 @@
     // Grösse eines gesetzten Eintrags auf der Karte (Rahmen, in dem er gedreht wird)
     // Symbole wachsen und schrumpfen mit der Karte: Grösse gilt für die Zoomstufe beim Setzen (z)
     const REF_ZOOM = 17;
-    function viewK(t, s) {
+    function viewK(t, s, zoom) {
       // Text: die Schrifthöhe zählt, nicht die Länge
       const base = t.text ? t.h * 2 : t.sign ? Math.max(t.w, t.h) : 46;
-      let k = scaleOf(s) * Math.pow(2, map.getZoom() - (s.z != null ? s.z : REF_ZOOM));
+      let k = scaleOf(s) * Math.pow(2, (zoom != null ? zoom : map.getZoom()) - (s.z != null ? s.z : REF_ZOOM));
       // nie ganz verschwinden und nicht riesig werden
       k = Math.max(16 / base, Math.min(240 / base, k));
       return k;
@@ -1251,6 +1251,8 @@
       if (mode.kind === 'messen') return mode.points.length < 2
         ? 'Tippe Punkt für Punkt auf die Karte. Die Distanz steht unten.'
         : 'Weiter tippen für eine weitere Strecke. Wird nicht gespeichert.';
+      if (mode.kind === 'druck') return mode.onOrt ? 'Der rote Rahmen zeigt, was aufs A1-Blatt kommt. Einsatzort ist in der Mitte.'
+        : 'Der rote Rahmen zeigt, was aufs A1-Blatt kommt. Karte verschieben und nochmals «Mitte: Kartenmitte» tippen.';
       if (mode.kind === 'werkzeug') return 'Wähle unten ein Werkzeug aus.';
       if (mode.kind === 'stift') return 'Mit dem Finger zeichnen. Die Karte ist fest; zum Verschieben «Fertig» tippen.';
       if (mode.kind === 'symbol') {
@@ -1519,6 +1521,9 @@
         panel.appendChild(bar);
       }
 
+      updatePrintFrame();
+      if (mode.kind === 'druck') printPanel(panel);
+
       if (mode.kind === 'symbol') {
         const pal = document.createElement('div');
         pal.className = 'palette';
@@ -1718,47 +1723,9 @@
     if (window.ResizeObserver) new ResizeObserver(() => finishPanel(document.getElementById('panel'))).observe(document.getElementById('panel'), { box: 'border-box' });
     window.addEventListener('resize', () => finishPanel(document.getElementById('panel')));
 
-    // ---------- Ausschnitt als Bild teilen ----------
-    // label: { title, lines } = Einzelbild eines Absprachepunkts (grössere Fusszeile, Punkt in der Mitte markiert)
-    function snapshotCanvas(label) {
-      const container = map.getContainer();
-      const box = container.getBoundingClientRect();
-      const w = Math.round(box.width), h = Math.round(box.height);
-      // möglichst scharf: mindestens doppelte, auf dem iPhone dreifache Auflösung
-      // (aber unter der Grenze, die Safari für ein Bild erlaubt)
-      let scale = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
-      const footer = (label ? 100 : 44) + (COPYRIGHT ? 16 : 0); // eigene Zeile für den Copyright-Vermerk
-      scale = Math.min(scale, Math.sqrt(16e6 / (w * (h + footer))));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(w * scale);
-      canvas.height = Math.round((h + footer) * scale);
-      const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingQuality = 'high';
-      ctx.scale(scale, scale);
-      ctx.fillStyle = '#e8e8e8';
-      ctx.fillRect(0, 0, w, h);
-
-      // Kartenkacheln so übernehmen, wie sie gerade auf dem Bildschirm liegen
-      // (über die Ecken jeder Kachel, damit es auch bei gedrehter Karte stimmt)
-      if (vectorOn()) {
-        syncGl();
-        gl.redraw();
-        ctx.drawImage(gl.getCanvas(), 0, 0, w, h);
-      }
-      Object.values(tileLayer ? tileLayer._tiles || {} : {}).forEach((tile) => {
-        const img = tile.el;
-        if (!img || !img.complete || !img.naturalWidth || !tile.coords) return;
-        const z = tile.coords.z, size = 256;
-        const corner = (dx, dy) => map.latLngToContainerPoint(map.unproject([(tile.coords.x + dx) * size, (tile.coords.y + dy) * size], z));
-        const nw = corner(0, 0), ne = corner(1, 0), sw = corner(0, 1);
-        ctx.save();
-        ctx.transform(ne.x - nw.x, ne.y - nw.y, sw.x - nw.x, sw.y - nw.y, nw.x, nw.y);
-        ctx.drawImage(img, -0.002, -0.002, 1.004, 1.004);
-        ctx.restore();
-      });
-
-      const pt = (lat, lng) => map.latLngToContainerPoint([lat, lng]);
-
+    // Alle Einträge auf ein Bild zeichnen (geteiltes Bild und A1-Druck).
+    // pt: Bildpunkt zu lat/lng · zoom: Zoomstufe für die Symbolgrösse · bearing: Drehung der Karte in Grad
+    function drawOverlays(ctx, pt, zoom, bearing) {
       // Zonen (gleiche Reihenfolge und Aussparungen wie auf der Karte)
       layeredLines().forEach(({ line, t, pts: ll, holes }) => {
         const k = scaleOf(line);
@@ -1906,12 +1873,12 @@
         .forEach((s) => {
           const t = typeOf(s);
           const p = pt(s.coordinate.latitude, s.coordinate.longitude);
-          const k = viewK(t, s);
+          const k = viewK(t, s, zoom);
           const img = imgFor(t);
           ctx.save();
           ctx.translate(p.x, p.y);
           if (t.sign) {
-            ctx.rotate((((s.rotation || 0) + bearingDeg()) * Math.PI) / 180);
+            ctx.rotate((((s.rotation || 0) + bearing) * Math.PI) / 180);
             if (!t.text) {
               ctx.shadowColor = 'rgba(0,0,0,.5)';
               ctx.shadowBlur = 2;
@@ -1973,6 +1940,49 @@
           ctx.fillText(drawing.pin.label, p.x, by + bh / 2 + 1);
         }
       }
+    }
+
+    // ---------- Ausschnitt als Bild teilen ----------
+    // label: { title, lines } = Einzelbild eines Absprachepunkts (grössere Fusszeile, Punkt in der Mitte markiert)
+    function snapshotCanvas(label) {
+      const container = map.getContainer();
+      const box = container.getBoundingClientRect();
+      const w = Math.round(box.width), h = Math.round(box.height);
+      // möglichst scharf: mindestens doppelte, auf dem iPhone dreifache Auflösung
+      // (aber unter der Grenze, die Safari für ein Bild erlaubt)
+      let scale = Math.max(2, Math.min(window.devicePixelRatio || 1, 3));
+      const footer = (label ? 100 : 44) + (COPYRIGHT ? 16 : 0); // eigene Zeile für den Copyright-Vermerk
+      scale = Math.min(scale, Math.sqrt(16e6 / (w * (h + footer))));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(w * scale);
+      canvas.height = Math.round((h + footer) * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.scale(scale, scale);
+      ctx.fillStyle = '#e8e8e8';
+      ctx.fillRect(0, 0, w, h);
+
+      // Kartenkacheln so übernehmen, wie sie gerade auf dem Bildschirm liegen
+      // (über die Ecken jeder Kachel, damit es auch bei gedrehter Karte stimmt)
+      if (vectorOn()) {
+        syncGl();
+        gl.redraw();
+        ctx.drawImage(gl.getCanvas(), 0, 0, w, h);
+      }
+      Object.values(tileLayer ? tileLayer._tiles || {} : {}).forEach((tile) => {
+        const img = tile.el;
+        if (!img || !img.complete || !img.naturalWidth || !tile.coords) return;
+        const z = tile.coords.z, size = 256;
+        const corner = (dx, dy) => map.latLngToContainerPoint(map.unproject([(tile.coords.x + dx) * size, (tile.coords.y + dy) * size], z));
+        const nw = corner(0, 0), ne = corner(1, 0), sw = corner(0, 1);
+        ctx.save();
+        ctx.transform(ne.x - nw.x, ne.y - nw.y, sw.x - nw.x, sw.y - nw.y, nw.x, nw.y);
+        ctx.drawImage(img, -0.002, -0.002, 1.004, 1.004);
+        ctx.restore();
+      });
+
+      const pt = (lat, lng) => map.latLngToContainerPoint([lat, lng]);
+      drawOverlays(ctx, pt, map.getZoom(), bearingDeg());
 
       // Logo oben links wie in der App, Nordpfeil dafür oben rechts (dort ist auch der Kompass)
       const logoLeft = true;
@@ -2136,6 +2146,7 @@
         // bei «Nur ansehen» gibt es nur das Bild
         { label: '📤  Teilen', primary: true, onClick: viewOnly ? shareSnapshot : shareMenu },
         { label: '🔍  Adresse suchen', primary: true, onClick: searchAddress },
+        ...(viewOnly ? [] : [{ label: '🖨  Drucken (A1)', primary: true, onClick: startPrint }]),
         ...(viewOnly || CFG.privat ? [] : [{ label: '🏠  Dashboard (Skizzen)', primary: true, onClick: showDash }]),
         { label: '⚙️  Einstellungen', primary: true, onClick: () => setTimeout(settingsMenu) },
         { label: 'ℹ️  Infos / Anleitung', primary: true, onClick: () => setTimeout(infoMenu) },
@@ -2959,6 +2970,327 @@
       if (canShareFile || (CFG.privat && file)) {
         shareSplitButtons(btns, [file], text, canShareFile);
       }
+      document.getElementById('shareView').classList.add('open');
+    }
+
+    // ---------- Drucken A1 ----------
+    // Kartenausschnitt als PDF im Format A1 (59,4 × 84,1 cm), Einsatzort in der Mitte, immer genordet.
+    // Die Seite wird in Streifen gezeichnet (iPhone erlaubt nur ~16 Mio. Bildpunkte pro Bild)
+    // und als JPEG-Bilder in ein selbst geschriebenes PDF gelegt. Karte: immer Luftbild (SWISSIMAGE).
+    const PRINT_DPI = 150;
+    const PX_MM = PRINT_DPI / 25.4;            // Druck-Bildpunkte pro Millimeter
+    const PRINT_SCALES = [500, 1000, 2000, 5000];
+    const PRINT_KEY = PFX + 'druck';
+    const PRINT_U = 0.5 * PX_MM;               // ein «Bildschirmpunkt» der Symbole = 0,5 mm auf dem Papier
+    let printFrame = null;
+    let printOpts = Object.assign({ quer: true, scale: 1000 }, lsGet(PRINT_KEY, {}));
+
+    // Seitenaufbau in Millimetern: Rand, Kopfzeile, Karte, Fusszeile
+    function printLayout(quer) {
+      const W = quer ? 841 : 594, H = quer ? 594 : 841, m = 10, head = 30, foot = 16;
+      return { W, H, m, head, foot, map: { x: m, y: m + head + 3, w: W - 2 * m, h: H - 2 * m - head - foot - 6 } };
+    }
+    // Einsatzort: Adress-Nadel, sonst Adresse des aktiven Einsatzes, sonst nichts
+    function printEinsatzort() {
+      if (drawing.pin) return { lat: drawing.pin.latitude, lng: drawing.pin.longitude, label: drawing.pin.label || '' };
+      const FW = fwRead(), sk = activeId && findSketch(activeId);
+      if (!viewOnly && FW && FW.lat != null && sk && sk.fw === 'fw-' + FW.t) return { lat: FW.lat, lng: FW.lng, label: FW.adr || '' };
+      return null;
+    }
+    // Zoomstufe, bei der ein Druck-Bildpunkt genau dem Massstab entspricht (in der Mitte)
+    function printZoom(lat, scale) {
+      const metersPerPx = scale * 0.0254 / PRINT_DPI;
+      return Math.log2((156543.03392 * Math.cos((lat * Math.PI) / 180)) / metersPerPx);
+    }
+    // Ecken des Kartenbereichs auf dem Blatt (für den roten Rahmen auf der Karte)
+    function printBounds(c, o) {
+      const lay = printLayout(o.quer), zp = printZoom(c.lat, o.scale), crs = L.CRS.EPSG3857;
+      const mid = crs.latLngToPoint(L.latLng(c.lat, c.lng), zp);
+      const hw = (lay.map.w * PX_MM) / 2, hh = (lay.map.h * PX_MM) / 2;
+      return L.latLngBounds(crs.pointToLatLng(L.point(mid.x - hw, mid.y + hh), zp), crs.pointToLatLng(L.point(mid.x + hw, mid.y - hh), zp));
+    }
+    function startPrint() {
+      const e = printEinsatzort();
+      const c = e || map.getCenter();
+      firstFix = false; // nicht mehr zum eigenen Standort springen
+      map.stop();
+      if (map.setBearing) map.setBearing(0);
+      setMode({ kind: 'druck', center: { lat: c.lat, lng: c.lng }, onOrt: !!e });
+      fitPrintFrame();
+    }
+    // ganzen Rahmen zeigen (unten liegt die Druck-Leiste über der Karte)
+    function fitPrintFrame() {
+      const fit = () => {
+        if (mode.kind !== 'druck') return;
+        const ph = document.getElementById('panel').offsetHeight;
+        // Zoom in kleinen Schritten, damit der Rahmen den Bildschirm füllt
+        const snap = map.options.zoomSnap;
+        map.options.zoomSnap = 0.1;
+        map.fitBounds(printBounds(mode.center, printOpts), { paddingTopLeft: [16, 110], paddingBottomRight: [16, ph + 16], animate: false });
+        map.options.zoomSnap = snap;
+      };
+      fit();
+      setTimeout(fit, 60);
+    }
+    function updatePrintFrame() {
+      if (mode.kind !== 'druck') { if (printFrame) { map.removeLayer(printFrame); printFrame = null; } return; }
+      const b = printBounds(mode.center, printOpts);
+      if (!printFrame) printFrame = L.rectangle(b, { color: '#D32F2F', weight: 3, dashArray: '10 6', fill: true, fillOpacity: 0.04, interactive: false }).addTo(map);
+      else printFrame.setBounds(b);
+    }
+    function printPanel(panel) {
+      const seg = (items, isOn, onPick) => {
+        const s = document.createElement('div');
+        s.className = 'segment';
+        items.forEach(([label, val]) => {
+          const b = document.createElement('button');
+          b.textContent = label;
+          if (isOn(val)) b.className = 'active';
+          b.onclick = () => onPick(val);
+          s.appendChild(b);
+        });
+        return s;
+      };
+      const pick = (o) => { Object.assign(printOpts, o); lsSet(PRINT_KEY, printOpts); updatePrintFrame(); fitPrintFrame(); renderUI(); };
+      const title = document.createElement('div');
+      title.className = 'editTitle';
+      title.textContent = '🖨 Drucken A1';
+      panel.appendChild(title);
+      panel.appendChild(seg([['Querformat', true], ['Hochformat', false]], (v) => printOpts.quer === v, (v) => pick({ quer: v })));
+      const sc = seg(PRINT_SCALES.map((s) => ['1:' + s, s]), (v) => printOpts.scale === v, (v) => pick({ scale: v }));
+      sc.style.marginTop = '6px';
+      panel.appendChild(sc);
+      const e = printEinsatzort();
+      const mid = seg([[e ? '📍 Mitte: Einsatzort' : '📍 Kein Einsatzort', true], ['✛ Mitte: Kartenmitte', false]], (v) => mode.onOrt === v, (v) => {
+        if (v && !e) { dialog('Kein Einsatzort', 'Setze zuerst über ☰ Optionen › «Adresse suchen» die Adresse des Einsatzes. Oder verschiebe die Karte und wähle «Mitte: Kartenmitte».', [{ label: 'OK', primary: true }]); return; }
+        const c = v ? e : map.getCenter();
+        mode.center = { lat: c.lat, lng: c.lng };
+        mode.onOrt = v;
+        updatePrintFrame();
+        renderUI();
+      });
+      mid.style.marginTop = '6px';
+      panel.appendChild(mid);
+      panel.appendChild(row([
+        button('Abbrechen', '', () => setMode({ kind: 'ansehen' })),
+        button('PDF erstellen', 'primary', makePrintPdf),
+      ]));
+    }
+
+    // Kartenkacheln laden (höchstens 8 gleichzeitig); fehlende Kacheln bleiben grau
+    function loadTiles(list, onProgress) {
+      let next = 0, done = 0;
+      return new Promise((resolve) => {
+        if (!list.length) { resolve(); return; }
+        const one = () => {
+          if (next >= list.length) return;
+          const t = list[next++];
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          const fin = (ok) => { t.img = ok ? img : null; done++; onProgress(done, list.length); if (done === list.length) resolve(); else one(); };
+          img.onload = () => fin(true);
+          img.onerror = () => fin(false);
+          img.src = t.url;
+        };
+        for (let i = 0; i < 8; i++) one();
+      });
+    }
+    // Kopf- und Fusszeile, Rahmen, Nordpfeil, Massstabsbalken (alles in Druck-Bildpunkten)
+    function drawPrintFrame(ctx, lay, info) {
+      const mm = (v) => v * PX_MM;
+      const mp = lay.map;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, mm(lay.W), mm(mp.y));
+      ctx.fillRect(0, mm(mp.y + mp.h), mm(lay.W), mm(lay.H - mp.y - mp.h));
+      ctx.fillRect(0, 0, mm(mp.x), mm(lay.H));
+      ctx.fillRect(mm(mp.x + mp.w), 0, mm(lay.W - mp.x - mp.w), mm(lay.H));
+      ctx.lineWidth = mm(0.6);
+      ctx.strokeStyle = '#000';
+      ctx.strokeRect(mm(mp.x), mm(mp.y), mm(mp.w), mm(mp.h));
+      // Kopfzeile: Logo, Titel, Adresse links; Massstab und Nordpfeil rechts
+      const top = lay.m;
+      const logo = document.getElementById('logo');
+      let tx = lay.m;
+      if (logo.complete && logo.naturalWidth) { ctx.drawImage(logo, mm(lay.m), mm(top), mm(lay.head), mm(lay.head)); tx += lay.head + 6; }
+      ctx.fillStyle = '#D32F2F';
+      ctx.fillRect(mm(tx - 3), mm(top + 1), mm(1.6), mm(lay.head - 2));
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#111';
+      ctx.font = '800 ' + Math.round(mm(11)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.fillText(info.title, mm(tx), mm(top + 11), mm(lay.W * 0.55));
+      ctx.font = '600 ' + Math.round(mm(6)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.fillStyle = '#333';
+      if (info.address) ctx.fillText(info.address, mm(tx), mm(top + 20), mm(lay.W * 0.55));
+      ctx.font = Math.round(mm(4.5)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.fillStyle = '#555';
+      ctx.fillText(info.sub, mm(tx), mm(top + 28), mm(lay.W * 0.55));
+      // Nordpfeil
+      const nx = lay.W - lay.m - 12, ny = top + 15;
+      ctx.save();
+      ctx.translate(mm(nx), mm(ny));
+      ctx.fillStyle = '#111';
+      ctx.beginPath(); ctx.moveTo(0, mm(-13)); ctx.lineTo(mm(6), mm(7)); ctx.lineTo(0, mm(3)); ctx.closePath(); ctx.fill();
+      ctx.lineWidth = mm(0.6);
+      ctx.beginPath(); ctx.moveTo(0, mm(-13)); ctx.lineTo(mm(-6), mm(7)); ctx.lineTo(0, mm(3)); ctx.closePath(); ctx.stroke();
+      ctx.font = '800 ' + Math.round(mm(7)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('N', 0, mm(15));
+      ctx.restore();
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#111';
+      ctx.font = '800 ' + Math.round(mm(9)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.fillText('Massstab 1:' + info.scale.toLocaleString('de-CH'), mm(nx - 16), mm(top + 12));
+      ctx.font = '600 ' + Math.round(mm(5)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.fillStyle = '#333';
+      ctx.fillText('A1 · Stand ' + info.stamp, mm(nx - 16), mm(top + 21));
+      // Fusszeile: Massstabsbalken links, Quelle rechts
+      const fy = mp.y + mp.h + 5;
+      const barM = { 500: 50, 1000: 100, 2000: 200, 5000: 500 }[info.scale] || info.scale / 10; // Meter, = 100 mm
+      const barMm = (barM * 1000) / info.scale;
+      ctx.lineWidth = mm(0.4);
+      ctx.strokeStyle = '#000';
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = i % 2 ? '#fff' : '#000';
+        ctx.fillRect(mm(lay.m + (i * barMm) / 4), mm(fy), mm(barMm / 4), mm(3));
+      }
+      ctx.strokeRect(mm(lay.m), mm(fy), mm(barMm), mm(3));
+      ctx.fillStyle = '#111';
+      ctx.font = '600 ' + Math.round(mm(4)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'center';
+      [0, barM / 2, barM].forEach((v, i) => ctx.fillText(v + (i === 2 ? ' m' : ''), mm(lay.m + (i * barMm) / 2), mm(fy + 4.5)));
+      ctx.textAlign = 'right';
+      ctx.font = Math.round(mm(4)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.fillStyle = '#444';
+      ctx.fillText('Kartenmitte ' + info.center.lat.toFixed(5) + ', ' + info.center.lng.toFixed(5) + ' (WGS84) · Karte genordet', mm(lay.W - lay.m), mm(fy));
+      ctx.fillText('Luftbild © swisstopo (SWISSIMAGE) · ' + APP_NAME + (COPYRIGHT ? ' ' + COPYRIGHT : ''), mm(lay.W - lay.m), mm(fy + 6));
+    }
+
+    // Minimales PDF: eine Seite, darauf die JPEG-Streifen untereinander
+    function buildPdf(wPt, hPt, strips) {
+      const enc = new TextEncoder();
+      const parts = [], offs = [];
+      let len = 0;
+      const add = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+      const obj = (n, ...body) => { offs[n] = len; add(n + ' 0 obj\n'); body.forEach(add); add('\nendobj\n'); };
+      const f = (v) => (Math.round(v * 1000) / 1000).toString();
+      add('%PDF-1.4\n');
+      const n = strips.length;
+      const imgIds = strips.map((_, i) => 5 + i);
+      obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+      obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+      obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f(wPt) + ' ' + f(hPt) + '] /Resources << /XObject << '
+        + imgIds.map((id, i) => '/Im' + i + ' ' + id + ' 0 R').join(' ') + ' >> >> /Contents 4 0 R >>');
+      const content = strips.map((s, i) => 'q ' + f(wPt) + ' 0 0 ' + f(s.hPt) + ' 0 ' + f(hPt - s.yPt - s.hPt) + ' cm /Im' + i + ' Do Q').join('\n');
+      obj(4, '<< /Length ' + enc.encode(content).length + ' >>\nstream\n', content, '\nendstream');
+      strips.forEach((s, i) => obj(5 + i, '<< /Type /XObject /Subtype /Image /Width ' + s.w + ' /Height ' + s.h
+        + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + s.bytes.length + ' >>\nstream\n', s.bytes, '\nendstream'));
+      const xref = len;
+      add('xref\n0 ' + (5 + n) + '\n0000000000 65535 f \n');
+      for (let i = 1; i < 5 + n; i++) add(String(offs[i]).padStart(10, '0') + ' 00000 n \n');
+      add('trailer\n<< /Size ' + (5 + n) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+      return new Blob(parts, { type: 'application/pdf' });
+    }
+    const canvasJpeg = (c, q) => new Promise((res, rej) => c.toBlob((b) => (b ? b.arrayBuffer().then((a) => res(new Uint8Array(a)), rej) : rej(new Error('toBlob'))), 'image/jpeg', q));
+
+    function printProgress(text) {
+      document.getElementById('dialogText').textContent = text;
+    }
+    async function makePrintPdf() {
+      const o = Object.assign({}, printOpts), c = mode.center;
+      const lay = printLayout(o.quer), mp = lay.map;
+      const zp = printZoom(c.lat, o.scale);
+      const zt = Math.max(0, Math.min(BASE_MAPS.luftbild.nativeMax, Math.ceil(zp - 0.35)));
+      const crs = L.CRS.EPSG3857;
+      const pageW = Math.round(lay.W * PX_MM), pageH = Math.round(lay.H * PX_MM);
+      const mapX = mp.x * PX_MM, mapY = mp.y * PX_MM, mapW = mp.w * PX_MM, mapH = mp.h * PX_MM;
+      const mid = crs.latLngToPoint(L.latLng(c.lat, c.lng), zp);
+      const ox = mid.x - mapW / 2, oy = mid.y - mapH / 2; // Welt-Bildpunkt (bei zp) der oberen linken Kartenecke
+      // benötigte Kacheln
+      const f = Math.pow(2, zp - zt), ts = 256 * f;
+      const tiles = [];
+      const n = Math.pow(2, zt);
+      for (let ty = Math.floor(oy / ts); ty * ts < oy + mapH; ty++) {
+        for (let tx = Math.floor(ox / ts); tx * ts < ox + mapW; tx++) {
+          if (ty < 0 || ty >= n) continue;
+          const x = ((tx % n) + n) % n;
+          tiles.push({ x: mapX + tx * ts - ox, y: mapY + ty * ts - oy, url: BASE_MAPS.luftbild.url.replace('{z}', zt).replace('{x}', x).replace('{y}', ty) });
+        }
+      }
+      dialog('PDF wird erstellt …', 'Luftbild wird geladen …', [], false);
+      document.getElementById('dialog').onclick = null;
+      try {
+        await loadTiles(tiles, (d, all) => printProgress('Luftbild wird geladen: ' + Math.round((d / all) * 100) + ' %'));
+        const missing = tiles.filter((t) => !t.img).length;
+        if (missing > tiles.length * 0.5) throw new Error('tiles');
+        const sk = !viewOnly && activeId && findSketch(activeId);
+        const e = printEinsatzort();
+        const stamp = fmtDT(Date.now());
+        const info = {
+          title: viewOnly ? 'Geteilte Lage' : sk ? sk.name : APP_NAME,
+          address: (mode.onOrt && e && e.label) || (sk && sk.ort) || '',
+          sub: APP_NAME + ' · Druck A1 ' + (o.quer ? 'quer' : 'hoch') + ' · ' + (mode.onOrt ? 'Einsatzort in der Mitte' : 'Kartenmitte gewählt'),
+          stamp, scale: o.scale, center: c,
+        };
+        // Einträge: wie auf dem Bildschirm bei Zoomstufe zv, jeder Punkt PRINT_U Druck-Bildpunkte gross
+        const zv = zp - Math.log2(PRINT_U);
+        const pt = (lat, lng) => { const q = crs.latLngToPoint(L.latLng(lat, lng), zp); return L.point((q.x - ox) / PRINT_U, (q.y - oy) / PRINT_U); };
+        const STRIP = 640;
+        const canvas = document.createElement('canvas');
+        canvas.width = pageW;
+        const ctx = canvas.getContext('2d');
+        const preview = document.createElement('canvas');
+        const pk = 1200 / Math.max(pageW, pageH);
+        preview.width = Math.round(pageW * pk); preview.height = Math.round(pageH * pk);
+        const pctx = preview.getContext('2d');
+        const strips = [];
+        for (let y0 = 0; y0 < pageH; y0 += STRIP) {
+          printProgress('Seite wird gezeichnet: ' + Math.round((y0 / pageH) * 100) + ' %');
+          await new Promise((r) => setTimeout(r, 0));
+          const h = Math.min(STRIP + 2, pageH - y0); // 2 Punkte Überlappung gegen feine Linien zwischen den Streifen
+          canvas.height = h;
+          ctx.setTransform(1, 0, 0, 1, 0, -y0);
+          ctx.imageSmoothingQuality = 'high';
+          ctx.fillStyle = '#e8e8e8';
+          ctx.fillRect(mapX, mapY, mapW, mapH);
+          tiles.forEach((t) => { if (t.img && t.y < y0 + h && t.y + ts > y0) ctx.drawImage(t.img, t.x, t.y, ts + 0.6, ts + 0.6); });
+          ctx.save();
+          ctx.beginPath(); ctx.rect(mapX, mapY, mapW, mapH); ctx.clip();
+          ctx.translate(mapX, mapY);
+          ctx.scale(PRINT_U, PRINT_U);
+          drawOverlays(ctx, pt, zv, 0);
+          ctx.restore();
+          drawPrintFrame(ctx, lay, info);
+          pctx.drawImage(canvas, 0, y0 * pk, pageW * pk, h * pk);
+          strips.push({ bytes: await canvasJpeg(canvas, 0.88), w: pageW, h, yPt: (y0 / PX_MM) * 72 / 25.4, hPt: (h / PX_MM) * 72 / 25.4 });
+        }
+        canvas.width = canvas.height = 1; // Speicher freigeben (iPhone)
+        const pdf = buildPdf((lay.W * 72) / 25.4, (lay.H * 72) / 25.4, strips);
+        const name = APP_FILE + '-A1-' + stamp.replace(/[ .:]/g, '-') + '.pdf';
+        const file = new File([pdf], name, { type: 'application/pdf' });
+        document.getElementById('dialog').classList.remove('open');
+        setMode({ kind: 'ansehen' });
+        showPrintResult(file, preview.toDataURL('image/jpeg', 0.85), missing);
+      } catch (err) {
+        document.getElementById('dialog').classList.remove('open');
+        dialog('PDF geht gerade nicht', err && err.message === 'tiles'
+          ? 'Das Luftbild konnte nicht geladen werden. Prüfe die Internetverbindung und versuche es nochmals.'
+          : 'Das PDF konnte auf diesem Gerät nicht erstellt werden. Versuche einen kleineren Massstab (z. B. 1:2000) oder nimm den PC.', [{ label: 'OK', primary: true }]);
+      }
+    }
+    function showPrintResult(file, previewUrl, missing) {
+      const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+      const mb = (file.size / 1e6).toFixed(1).replace('.', ',');
+      document.getElementById('shareImg').src = previewUrl;
+      document.getElementById('shareNote').textContent = 'A1-PDF (' + mb + ' MB). Zum Drucken an einen Plotter oder Copy-Shop schicken und «Tatsächliche Grösse / 100 %» wählen.'
+        + (missing ? ' Achtung: ' + missing + ' Kartenstücke fehlen (grau).' : '');
+      const btns = document.getElementById('shareButtons');
+      btns.innerHTML = '';
+      btns.classList.remove('wrap');
+      btns.appendChild(button('Schliessen', '', closeShare));
+      if (canShare && !onPc()) btns.appendChild(button('PDF teilen / sichern', 'primary', () => navigator.share({ files: [file] }).catch(() => {})));
+      else btns.appendChild(button('PDF herunterladen', 'primary', () => saveFiles([file])));
       document.getElementById('shareView').classList.add('open');
     }
 
