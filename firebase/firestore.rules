@@ -66,7 +66,7 @@ service cloud.firestore {
       match /inbox/{uid} {
         allow read: if request.auth != null && request.auth.uid == uid;
       }
-      // Anmeldung im Depot: jede Person nur ihren eigenen Eintrag, nur mit richtigem 4-stelligem Code
+      // Anmeldung im Depot: jede Person nur ihren eigenen Eintrag, nur mit richtigem Code (6-stellig, ältere Ereignisse 4-stellig)
       match /checkin/{uid} {
         allow read: if request.auth != null && request.auth.uid == uid;
         allow create, update: if request.auth != null && request.auth.uid == uid
@@ -84,7 +84,9 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/sp_plaene/$(pid)).data.offen == true;
     }
     match /sp_plaene/{pid} {
-      allow read: if staff() || (request.auth != null && resource.data.offen == true);
+      // AdF nur einzeln über den Link (Plan-ID im QR-Code), kein Auflisten aller offenen Pläne
+      allow get: if staff() || (request.auth != null && resource.data.offen == true);
+      allow list: if staff();
       allow write: if staff();
       match /eintraege/{sid} {
         allow read: if staff() || (request.auth != null && spOffen(pid));
@@ -200,7 +202,9 @@ service cloud.firestore {
       return e.offen == true && e.closed != true;
     }
     match /bi_einsaetze/{eid} {
-      allow read: if staff() || (request.auth != null && resource.data.offen == true);
+      // AdF nur einzeln über den Link (Zufalls-ID im QR-Code), kein Auflisten aller offenen Einsätze
+      allow get: if staff() || (request.auth != null && resource.data.offen == true);
+      allow list: if staff();
       allow write: if staff();
       match /fotos/{fid} {
         allow read: if staff() || (request.auth != null && resource.data.uid == request.auth.uid);

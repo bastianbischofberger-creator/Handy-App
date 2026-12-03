@@ -292,7 +292,7 @@ async function write(status, code, keepTime, rm) {
 }
 function errText(e) { return e && e.code === 'permission-denied' ? 'Code falsch – bitte den Code vom Bildschirm im KP eingeben.' : e && e.message === 'timeout' ? 'Keine Verbindung. Bitte nochmals versuchen.' : 'Hat nicht geklappt. Bitte nochmals versuchen.'; }
 $('#bIn').onclick = async () => {
-  const code = $('#code').value.trim(); if (!/^\d{4}$/.test(code)) { $('#mErr').textContent = 'Bitte den 4-stelligen Code eingeben.'; return; }
+  const code = $('#code').value.trim(); if (!/^\d{4,6}$/.test(code)) { $('#mErr').textContent = 'Bitte den Code vom Bildschirm eingeben (6 Ziffern).'; return; }
   $('#bIn').disabled = true;
   try { await write('an', code); P.code = code; saveP(); showMain(); } catch (e) { $('#mErr').textContent = errText(e); }
   $('#bIn').disabled = false;

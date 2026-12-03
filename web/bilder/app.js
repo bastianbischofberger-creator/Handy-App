@@ -1,6 +1,8 @@
 /* Einsatzbilder – Feuerwehr RTL (KP/iPad). Fotos pro Einsatz, Upload durch AdF per QR-Code (upload.html). */
 const CFG = window.BI_CONFIG || {}, BI = window.BI;
 const { esc, hm, dmy, uid } = BI;
+// Einsatz-ID = langer Zufallsschlüssel: steckt im QR-Code für den Upload und ist nicht erratbar
+const key = () => Array.from(crypto.getRandomValues(new Uint8Array(15)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 24);
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
 function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
@@ -51,7 +53,7 @@ function start() {
     S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); S.err = ''; sync();
     if (first) { first = false;
       const FW = fwRead();
-      if (FW) { const id = 'fw' + FW.t, hit = S.list.find(x => x.id === id);
+      if (FW) { const hit = S.list.find(x => x.fw === 'fw-' + FW.t || x.id === 'fw' + FW.t), id = hit ? hit.id : key();
         if (!hit) F.setDoc(F.doc(E, id), { title: FW.bez, ort: FW.adr || '', el: FW.el || '', fw: 'fw-' + FW.t, created: FW.t || Date.now(), closed: false, offen: false }).catch(fail);
         if (!hit || !hit.closed) return openE(id); }
       showDash(); return; }
@@ -93,7 +95,7 @@ async function delEinsatz(id) {
 /* ---------- Neuer Einsatz (gemeinsames Fenster wie auf der Startseite) ---------- */
 $('#bNew').onclick = async () => {
   const r = await window.FWForm.open({ app: 'Einsatzbilder' }); if (!r) return;
-  const id = r.fw ? 'fw' + r.t : uid(), hit = S.list.find(x => x.id === id);
+  const hit = r.fw ? S.list.find(x => x.fw === r.fw || x.id === 'fw' + r.t) : null, id = hit ? hit.id : key();
   if (!hit) F.setDoc(F.doc(E, id), { title: r.bez, ort: r.adr, el: r.el, ...(r.fw ? { fw: r.fw } : {}), created: r.fw ? r.t : Date.now(), closed: false, offen: false }).catch(fail);
   openE(id);
 };

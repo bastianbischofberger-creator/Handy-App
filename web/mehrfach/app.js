@@ -213,7 +213,7 @@ async function journalSync() {
     const id = 'mf-' + l.t + '-' + jHash(l.text); if (JS.ids.has(id)) continue; JS.ids.add(id);
     BE.putJournal(jid, { id, t: l.t, text: l.text, src: 'mf', who: 'Mehrfachereignisse' + (l.dev ? ' (' + l.dev + ')' : ''), created: l.t }); }
 }
-const newCode = () => String(1000 + Math.floor(Math.random() * 9000));
+const newCode = () => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);   // 6-stellig, nicht durchprobierbar wie 4 Ziffern
 /* Öffentliche Angaben für die Anmeldeseite (nur mit Synchronisation) */
 let pubKey = '';
 function publish() {
