@@ -321,8 +321,10 @@ $('#i_txt').oninput=show;
 $('#i_file').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#i_prev').innerHTML='<div class="sub">Datei wird gelesen…</div>';
 try{if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){$('#i_txt').value=await pdfText(f);$('#i_txt').closest('details').open=true;show();return}
 const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.includes('\uFFFD'))t=new TextDecoder('windows-1252').decode(buf);
-if(/Stempelungen/.test(t)&&/Istzeit/.test(t)){E=E3.parse(t);showE3()}else{$('#i_txt').value=t;$('#i_txt').closest('details').open=true;show()}}
+if(/Stempelungen/.test(t)&&/Istzeit/.test(t)){E=E3.parse(t);nightFix(E);showE3()}else{$('#i_txt').value=t;$('#i_txt').closest('details').open=true;show()}}
 catch(err){$('#i_prev').innerHTML=`<div class="hint er">${esc(err.message)}</div>`;$('#i_ok').classList.add('hide')}};
+const nightFix=E=>{const NE=D.settings.nightEnd||'06:45',ne=toMin(NE);for(const d of E.days){d.info=[];d.blocks=d.blocks.map(b=>{const a=toMin(b.start),e=toMin(b.end);
+if(a>=17*60&&e<a&&e>ne){d.info.push(`Nachtdienst-Ende ${NE} statt ausgestempelt ${b.end}`);return{...b,end:NE,orig:b.end}}return b})}};
 const showE3=()=>{mode='e3';const work=E.days.filter(d=>d.blocks.length),absOnly=E.days.filter(d=>!d.blocks.length&&d.abs),free=E.days.length-work.length-absOnly.length;
 const sumIst=E.days.reduce((a,d)=>a+(d.ist||0),0),sumSt=work.reduce((a,d)=>a+d.blocks.reduce((b,x)=>b+dur(x.start,x.end,0),0),0);
 const okAll=E.bew&&E.bew.ist===sumIst;const nWarn=E.days.filter(d=>d.warn.length).length;
@@ -330,17 +332,17 @@ const rowsH=E.days.filter(d=>d.blocks.length||d.abs).map((d,i)=>{const old=live(
 const st=d.blocks.reduce((b,x)=>b+dur(x.start,x.end,0),0);
 const badge=d.warn.length?['wa','prüfen']:old.length?(fromE3?['','ersetzt']:['er','schon erfasst']):['ok','neu'];
 return`<label class="chk" style="align-items:flex-start"><input type="checkbox" data-d="${d.date}" ${old.length&&!fromE3?'':'checked'} style="margin-top:4px"><span style="flex:1">${fmtD(d.date)} · <b>${esc(d.plan)}</b> ${d.blocks.map(b=>b.start+'–'+b.end).join(', ')||esc(d.abs)}
-<div class="sub">${d.blocks.length?'gestempelt '+hm(st)+' · ':''}Istzeit ${d.ist!=null?hm(d.ist):'–'}${d.abs&&d.blocks.length?' · '+esc(d.abs):''}${d.zul?' · '+esc(d.zul):''}</div>${d.warn.length?`<div class="sub" style="color:var(--wa)">⚠ ${esc(d.warn.join(', '))}</div>`:''}</span><span class="badge ${badge[0]}">${badge[1]}</span></label>`}).join('');
+<div class="sub">${d.blocks.length?'Dienst '+hm(st)+' · ':''}Istzeit ${d.ist!=null?hm(d.ist):'–'}${d.abs&&d.blocks.length?' · '+esc(d.abs):''}${d.zul?' · '+esc(d.zul):''}</div>${d.info&&d.info.length?`<div class="sub" style="color:var(--pri)">🌙 ${esc(d.info.join(', '))}</div>`:''}${d.warn.length?`<div class="sub" style="color:var(--wa)">⚠ ${esc(d.warn.join(', '))}</div>`:''}</span><span class="badge ${badge[0]}">${badge[1]}</span></label>`}).join('');
 $('#i_prev').innerHTML=`<label>Zeitnachweis ${MN[E.month-1]} ${E.year}</label>
 <div class="hint ${okAll?'ok':'er'}">${okAll?'✓':'✗'} Istzeit aller Tage ${hm(sumIst)} ${okAll?'=':'≠'} Monatstotal e3 ${E.bew?hm(E.bew.ist):'?'}${okAll?' · Datei vollständig gelesen':' · bitte Datei prüfen'}</div>
-<div class="grid2" style="margin-top:8px"><div class="met"><small>Diensttage</small><b>${work.length}</b></div><div class="met"><small>Gestempelt</small><b>${hm(sumSt)} h</b></div><div class="met"><small>Nur Absenz</small><b>${absOnly.length}</b></div><div class="met"><small>Frei, übersprungen</small><b>${free}</b></div></div>
+<div class="grid2" style="margin-top:8px"><div class="met"><small>Diensttage</small><b>${work.length}</b></div><div class="met"><small>Dienstzeit</small><b>${hm(sumSt)} h</b></div><div class="met"><small>Nur Absenz</small><b>${absOnly.length}</b></div><div class="met"><small>Frei, übersprungen</small><b>${free}</b></div></div>
 ${nWarn?`<div class="hint wa">⚠ ${nWarn} Tage mit Hinweis (manuell, gelöscht oder Regelverletzung). Bitte kurz prüfen.</div>`:''}
 <div class="sub" style="margin-top:8px">Istzeit kann höher sein als gestempelt (Zeitgutschriften, Ferien). Bereits importierte e3-Tage werden ersetzt.</div>${rowsH}`;
 $('#i_ok').textContent='Ausgewählte Tage übernehmen';$('#i_ok').classList.remove('hide')};
 $('#i_ok').onclick=()=>{if(mode==='e3'){const dates=[...$('#i_prev').querySelectorAll('input:checked')].map(c=>c.dataset.d);if(!dates.length)return toast('Nichts ausgewählt.');
 let n=0;for(const date of dates){const d=E.days.find(x=>x.date===date);
 for(const p of D.police)if(p.date===date&&!p.del&&p.src==='e3'){p.del=true;p.upd=now()}
-const note=[d.abs,d.zul].filter(Boolean).join(' · ');
+const note=[d.abs,d.zul,...(d.info||[])].filter(Boolean).join(' · ');
 if(d.blocks.length)d.blocks.forEach((b,i)=>D.police.push({id:uid(),date,start:b.start,end:b.end,pause:0,kind:d.plan,note:i===0?note:'',ist:i===0?d.ist:null,src:'e3',upd:now()}));
 else D.police.push({id:uid(),date,start:'',end:'',pause:0,kind:d.plan,note,ist:d.ist,src:'e3',upd:now()});n++}
 ym=`${E.year}-${String(E.month).padStart(2,'0')}`;changed();close();toast(n+' Tage übernommen.');return}
@@ -364,7 +366,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div id="l_err" class="hint er hide"></div>
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup speichern</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">Version 1.4</div></div>`;
+<div class="sub" style="margin-top:6px">Version 1.5</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
