@@ -65,8 +65,11 @@ h2{font-size:16px;margin:0 0 8px}
 .tlh,.tlr{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:6px}
 .tlh{font-size:11px;color:var(--tx2);margin-bottom:4px}.tlh .ax{position:relative;height:14px}.tlh .ax span{position:absolute;transform:translateX(-50%)}
 .tlr{padding:3px 0}.tlr .dl{font-size:12px;white-space:nowrap}.tlr.fr .dl{color:var(--tx2)}
-.bar{position:relative;height:18px;background:var(--bg);border-radius:4px;overflow:hidden;background-image:linear-gradient(to right,transparent calc(25% - .5px),var(--bd) 25%,transparent calc(25% + .5px),transparent calc(50% - .5px),var(--bd) 50%,transparent calc(50% + .5px),transparent calc(75% - .5px),var(--bd) 75%,transparent calc(75% + .5px))}
-.bar i{position:absolute;top:2px;bottom:2px;border-radius:3px}.bar i.p{background:#1e5aa8}.bar i.c{background:#e8743b}
+.bar{position:relative;height:22px;background:var(--bg);border-radius:4px;overflow:hidden;background-image:linear-gradient(to right,transparent calc(25% - .5px),var(--bd) 25%,transparent calc(25% + .5px),transparent calc(50% - .5px),var(--bd) 50%,transparent calc(50% + .5px),transparent calc(75% - .5px),var(--bd) 75%,transparent calc(75% + .5px))}
+.bar i{position:absolute;top:2px;bottom:2px;border-radius:3px;overflow:hidden;font-style:normal}
+.bar i u{position:absolute;top:50%;transform:translateY(-50%);left:3px;font-size:9.5px;line-height:1;color:#fff;text-decoration:none;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar i u.e{left:auto;right:3px}.bar i u.m{left:50%;transform:translate(-50%,-50%);font-weight:500;opacity:.9}
+.bar .gp{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--tx2);white-space:nowrap;overflow:hidden;background:repeating-linear-gradient(135deg,transparent 0 3px,rgba(127,127,127,.18) 3px 5px)}.bar i.p{background:#1e5aa8}.bar i.c{background:#e8743b}
 .bar b{position:absolute;left:4px;top:1px;font-size:11px;font-weight:500;color:var(--tx2)}
 .tlr .rs{grid-column:2;font-size:11px;color:#c2410c;margin-top:1px}
 .lg{display:flex;gap:14px;font-size:12px;color:var(--tx2);margin-top:8px}.lg span:before{content:'';display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}
@@ -419,7 +422,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div id="l_err" class="hint er hide"></div>
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 2.7</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 2.9</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
@@ -475,12 +478,17 @@ const h=live('police').filter(p=>p.date===date&&p.start&&p.end).sort((a,b)=>a.st
 const ab=live('police').filter(p=>p.date===date&&!p.start&&p.absMin).map(p=>({l:p.note||'Absenz',m:p.absMin}));
 days.push({date,c,h,a:ab})}
 return{n:myName(),g:Date.now(),f,t,days}}
-function tlHTML(M,asc){const seg={};const add=(dt,a,b,t)=>{(seg[dt]=seg[dt]||[]).push([a,b,t])};
-for(const d of M.days){const nx=addD(d.date,1);for(const[x,t]of[...d.c.map(x=>[x,'c']),...d.h.map(x=>[x,'p'])]){const a=toMin(x.s),b=toMin(x.e);if(b>a)add(d.date,a,b,t);else{add(d.date,a,1440,t);if(b>0)add(nx,0,b,t)}}}
+function tlHTML(M,asc){const seg={};const add=(dt,a,b,t,ls,le,p)=>{(seg[dt]=seg[dt]||[]).push({a,b,t,ls,le,p})};
+for(const d of M.days){const nx=addD(d.date,1);for(const[x,t]of[...d.c.map(x=>[x,'c']),...d.h.map(x=>[x,'p'])]){const a=toMin(x.s),b=toMin(x.e),p=t==='c'?x.p:0;
+if(b>a)add(d.date,a,b,t,x.s,x.e,p);else{add(d.date,a,1440,t,x.s,b>0?'':x.e,p);if(b>0)add(nx,0,b,t,'',x.e,0)}}}
 const ax=[0,6,12,18,24].map(h=>`<span style="left:${h/24*100}%">${h}</span>`).join('');
-return`<div class="tlh"><span></span><div class="ax">${ax}</div></div>`+(asc?M.days:[...M.days].reverse()).map(d=>{const S=seg[d.date]||[];const ab=(d.a||[]);const free=!S.length&&!ab.length;
+const P=m=>m/14.4;
+return`<div class="tlh"><span></span><div class="ax">${ax}</div></div>`+(asc?M.days:[...M.days].reverse()).map(d=>{const S=(seg[d.date]||[]).sort((x,y)=>x.a-y.a);const ab=(d.a||[]);const free=!S.length&&!ab.length;
 const rs=d.c.filter(x=>x.r!=null).map(x=>`Ruhezeit vor ${x.s}: ${hm(x.r)} h`).join(' · ');
-return`<div class="tlr${free?' fr':''}"><span class="dl">${fmtD(d.date)}</span><div class="bar">${S.map(([a,b,t])=>`<i class="${t}" style="left:${a/14.4}%;width:${Math.max((b-a)/14.4,.6)}%"></i>`).join('')}${ab.length&&!S.length?`<b>${ab.map(x=>esc(x.l)+' '+hm(x.m)+' h').join(', ')}</b>`:''}</div>${rs?`<div class="rs">${rs}</div>`:''}</div>`}).join('')+
+let gaps='',pz=[];const t2=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');for(let n=1;n<S.length;n++){const g=S[n].a-S[n-1].b;if(g>0&&g<=240){gaps+=`<span class="gp" style="left:${P(S[n-1].b)}%;width:${P(g)}%">${g>=150?'Pause':''}</span>`;pz.push(`Pause ${t2(S[n-1].b)}–${t2(S[n].a)}`)}}
+const bars=S.map(x=>{const w=x.b-x.a;const lbl=w>=360?`${x.ls?`<u>${x.ls}</u>`:''}${x.p&&w>=480?`<u class="m">P ${x.p}'</u>`:''}${x.le?`<u class="e">${x.le}</u>`:''}`:w>=150?`${x.ls?`<u>${x.ls}</u>`:`<u class="e">${x.le}</u>`}`:'';
+return`<i class="${x.t}" style="left:${P(x.a)}%;width:${Math.max(P(w),.6)}%" title="${x.ls||'…'}–${x.le||'…'}${x.p?' · Pause '+x.p+' Min.':''}">${lbl}</i>`}).join('');
+return`<div class="tlr${free?' fr':''}"><span class="dl">${fmtD(d.date)}</span><div class="bar">${gaps}${bars}${ab.length&&!S.length?`<b>${ab.map(x=>esc(x.l)+' '+hm(x.m)+' h').join(', ')}</b>`:''}</div>${pz.length?`<div class="rs" style="color:var(--tx2)">${pz.join(' · ')}</div>`:''}${rs?`<div class="rs">${rs}</div>`:''}</div>`}).join('')+
 `<div class="lg"><span style="--c:#1e5aa8">Hauptberuf</span><span style="--c:#e8743b">Chauffeur</span><span style="--c:var(--bg)">frei / Ruhe</span></div>`}
 function ctrlHTML(M){const tc=M.days.reduce((s,d)=>s+d.c.reduce((a,x)=>a+dur(x.s,x.e,x.p),0),0),th=M.days.reduce((s,d)=>s+d.h.reduce((a,x)=>a+dur(x.s,x.e,0),0)+(d.a||[]).reduce((a,x)=>a+x.m,0),0);
 const nc=M.days.filter(d=>d.c.length).length,nh=M.days.filter(d=>d.h.length||(d.a||[]).length).length;
