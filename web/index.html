@@ -460,7 +460,7 @@
     let baseKey = 'luftbild';
     let menuOpen = false;
     let viewOnly = false; // geteilte Lage «Nur ansehen»: nichts ändern, nichts speichern
-    // Kachel «Karte drucken A1» auf der Startseite (Link …/#druck): nur Karte mit Einsatzort, nichts speichern
+    // Kachel «Kartendruck» auf der Startseite (Link …/#druck): nur Karte mit Einsatzort, nichts speichern
     let printOnly = false;
 
     function load() {
@@ -3023,14 +3023,14 @@
       fitPrintFrame();
     }
     // ganzen Rahmen zeigen (unten liegt die Druck-Leiste über der Karte)
-    // Kachel «Karte drucken A1»: leere Karte, Einsatzort vom aktiven Einsatz oder Adresse suchen
+    // Kachel «Kartendruck»: leere Karte, Einsatzort vom aktiven Einsatz oder Adresse suchen
     function printTitle() {
       const FW = fwRead();
       return FW ? FW.bez : 'Einsatzkarte';
     }
     function startPrintOnly() {
       printOnly = true;
-      document.title = 'Karte drucken A1';
+      document.title = 'Kartendruck';
       history.replaceState(null, '', location.pathname + location.search);
       firstFix = false;
       drawing = { symbols: [], lines: [] };
@@ -3080,7 +3080,7 @@
       const pick = (o) => { Object.assign(printOpts, o); lsSet(PRINT_KEY, printOpts); updatePrintFrame(); fitPrintFrame(); renderUI(); };
       const title = document.createElement('div');
       title.className = 'editTitle';
-      title.textContent = '🖨 Drucken A1';
+      title.textContent = printOnly ? '🖨 Kartendruck A1' : '🖨 Drucken A1';
       panel.appendChild(title);
       panel.appendChild(seg([['Querformat', true], ['Hochformat', false]], (v) => printOpts.quer === v, (v) => pick({ quer: v })));
       const sc = seg(PRINT_SCALES.map((s) => ['1:' + s, s]), (v) => printOpts.scale === v, (v) => pick({ scale: v }));
