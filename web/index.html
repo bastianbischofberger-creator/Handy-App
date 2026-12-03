@@ -460,6 +460,8 @@
     let baseKey = 'luftbild';
     let menuOpen = false;
     let viewOnly = false; // geteilte Lage «Nur ansehen»: nichts ändern, nichts speichern
+    // Kachel «Karte drucken A1» auf der Startseite (Link …/#druck): nur Karte mit Einsatzort, nichts speichern
+    let printOnly = false;
 
     function load() {
       try {
@@ -474,7 +476,7 @@
       return { symbols: [], lines: [] };
     }
     function save() {
-      if (viewOnly) return;
+      if (viewOnly || printOnly) return;
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(drawing)); } catch (e) {}
       saveSketch();
     }
@@ -543,7 +545,7 @@
 
     // Kartenausschnitt der aktiven Skizze merken
     map.on('moveend', () => {
-      if (viewOnly || !activeId) return;
+      if (viewOnly || printOnly || !activeId) return;
       const sk = findSketch(activeId); if (!sk) return;
       const c = map.getCenter(); sk.view = [c.lat, c.lng, map.getZoom()]; saveIndex();
     });
@@ -2435,6 +2437,7 @@
       renderDrawing();
       // Adresse ganz nah, Ort oder Gemeinde etwas weiter weg
       map.setView([lat, lng], origin === 'address' || origin === 'parcel' ? 18 : 15);
+      if (printOnly) startPrint();
     }
 
     // Teilen-Knopf: zuerst Bild oder Lage
@@ -2994,6 +2997,7 @@
     function printEinsatzort() {
       if (drawing.pin) return { lat: drawing.pin.latitude, lng: drawing.pin.longitude, label: drawing.pin.label || '' };
       const FW = fwRead(), sk = activeId && findSketch(activeId);
+      if (printOnly) return null;
       if (!viewOnly && FW && FW.lat != null && sk && sk.fw === 'fw-' + FW.t) return { lat: FW.lat, lng: FW.lng, label: FW.adr || '' };
       return null;
     }
@@ -3019,6 +3023,28 @@
       fitPrintFrame();
     }
     // ganzen Rahmen zeigen (unten liegt die Druck-Leiste über der Karte)
+    // Kachel «Karte drucken A1»: leere Karte, Einsatzort vom aktiven Einsatz oder Adresse suchen
+    function printTitle() {
+      const FW = fwRead();
+      return FW ? FW.bez : 'Einsatzkarte';
+    }
+    function startPrintOnly() {
+      printOnly = true;
+      document.title = 'Karte drucken A1';
+      history.replaceState(null, '', location.pathname + location.search);
+      firstFix = false;
+      drawing = { symbols: [], lines: [] };
+      const FW = fwRead();
+      if (FW && FW.lat != null) {
+        drawing.pin = { latitude: FW.lat, longitude: FW.lng, label: FW.adr || '' };
+        map.setView([FW.lat, FW.lng], 17, { animate: false });
+        startPrint();
+      } else {
+        // Rahmen schon zeigen, darüber die Adresssuche (Adresse des Einsatzes schon eingetragen)
+        startPrint();
+        searchAddress(FW && FW.adr ? FW.adr : '');
+      }
+    }
     function fitPrintFrame() {
       const fit = () => {
         if (mode.kind !== 'druck') return;
@@ -3062,6 +3088,7 @@
       panel.appendChild(sc);
       const e = printEinsatzort();
       const mid = seg([[e ? '📍 Mitte: Einsatzort' : '📍 Kein Einsatzort', true], ['✛ Mitte: Kartenmitte', false]], (v) => mode.onOrt === v, (v) => {
+        if (v && !e && printOnly) { searchAddress(); return; }
         if (v && !e) { dialog('Kein Einsatzort', 'Setze zuerst über ☰ Optionen › «Adresse suchen» die Adresse des Einsatzes. Oder verschiebe die Karte und wähle «Mitte: Kartenmitte».', [{ label: 'OK', primary: true }]); return; }
         const c = v ? e : map.getCenter();
         mode.center = { lat: c.lat, lng: c.lng };
@@ -3071,8 +3098,9 @@
       });
       mid.style.marginTop = '6px';
       panel.appendChild(mid);
+      if (printOnly) panel.appendChild(row([button(e ? '🔍 Andere Adresse' : '🔍 Adresse suchen', '', () => searchAddress())]));
       panel.appendChild(row([
-        button('Abbrechen', '', () => setMode({ kind: 'ansehen' })),
+        printOnly ? button('Zur Startseite', '', () => { location.href = 'start/'; }) : button('Abbrechen', '', () => setMode({ kind: 'ansehen' })),
         button('PDF erstellen', 'primary', makePrintPdf),
       ]));
     }
@@ -3228,9 +3256,9 @@
         const e = printEinsatzort();
         const stamp = fmtDT(Date.now());
         const info = {
-          title: viewOnly ? 'Geteilte Lage' : sk ? sk.name : APP_NAME,
-          address: (mode.onOrt && e && e.label) || (sk && sk.ort) || '',
-          sub: APP_NAME + ' · Druck A1 ' + (o.quer ? 'quer' : 'hoch') + ' · ' + (mode.onOrt ? 'Einsatzort in der Mitte' : 'Kartenmitte gewählt'),
+          title: printOnly ? printTitle() : viewOnly ? 'Geteilte Lage' : sk ? sk.name : APP_NAME,
+          address: (mode.onOrt && e && e.label) || (!printOnly && sk && sk.ort) || '',
+          sub: (printOnly ? 'Feuerwehr' : APP_NAME) + ' · Druck A1 ' + (o.quer ? 'quer' : 'hoch') + ' · ' + (mode.onOrt ? 'Einsatzort in der Mitte' : 'Kartenmitte gewählt'),
           stamp, scale: o.scale, center: c,
         };
         // Einträge: wie auf dem Bildschirm bei Zoomstufe zv, jeder Punkt PRINT_U Druck-Bildpunkte gross
@@ -3270,7 +3298,7 @@
         const name = APP_FILE + '-A1-' + stamp.replace(/[ .:]/g, '-') + '.pdf';
         const file = new File([pdf], name, { type: 'application/pdf' });
         document.getElementById('dialog').classList.remove('open');
-        setMode({ kind: 'ansehen' });
+        if (!printOnly) setMode({ kind: 'ansehen' });
         showPrintResult(file, preview.toDataURL('image/jpeg', 0.85), missing);
       } catch (err) {
         document.getElementById('dialog').classList.remove('open');
@@ -3472,7 +3500,7 @@
       const FW = fwRead(); if (!elSync.user || !elSync.fs || !FW || elSync.busy) return;
       const key = 'fw-' + FW.t, sk = sketches.filter((x) => x.fw === key).sort((a, b) => b.updated - a.updated)[0];
       if (!sk) return;
-      const d = sk.id === activeId && !viewOnly ? drawing : lsGet(SK(sk.id), null);
+      const d = sk.id === activeId && !viewOnly && !printOnly ? drawing : lsGet(SK(sk.id), null);
       if (!d) return;
       const str = JSON.stringify({ symbols: d.symbols || [], lines: d.lines || [], pin: d.pin || null });
       if (str === elSync.last) return;
@@ -3494,7 +3522,8 @@
     setBase((() => { try { const k = localStorage.getItem(BASE_KEY); return BASE_MAPS[k] ? k : 'luftbild'; } catch (e) { return 'luftbild'; } })());
     const hadLink = /^#lage=/.test(location.hash);
     openLageLink();
-    if (!hadLink) {
+    if (location.hash === '#druck' && !CFG.privat) startPrintOnly();
+    else if (!hadLink) {
       // mit gespeichertem Ausschnitt der aktiven Skizze starten
       const act = activeId && findSketch(activeId);
       if (act && act.view) { firstFix = false; map.setView([act.view[0], act.view[1]], act.view[2], { animate: false }); }
