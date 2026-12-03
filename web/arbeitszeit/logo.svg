@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs><clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath></defs>
   <g clip-path="url(#r)">
-  <rect width="512" height="512" fill="#1f3a5f"/>
-  <rect x="0" y="404" width="512" height="108" fill="#18304f"/>
+  <rect width="512" height="512" fill="#DA291C"/>
+  <rect x="0" y="404" width="512" height="108" fill="#B31F15"/>
   <!-- Lastwagen -->
   <rect x="58" y="248" width="236" height="136" rx="16" fill="#f4f6f9"/>
   <path d="M302 292h72c10 0 18 5 23 13l33 46c4 6 6 12 6 19v14h-134z" fill="#f4f6f9"/>
@@ -11,8 +11,8 @@
   <circle cx="128" cy="392" r="36" fill="#0f2238"/><circle cx="128" cy="392" r="15" fill="#d6dce4"/>
   <circle cx="370" cy="392" r="36" fill="#0f2238"/><circle cx="370" cy="392" r="15" fill="#d6dce4"/>
   <!-- Polizei-Abzeichen auf dem Aufbau -->
-  <path d="M176 270l46 16v34c0 28-20 46-46 56-26-10-46-28-46-56v-34z" fill="#1f3a5f"/>
-  <path d="M176 296l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z" fill="#f2b544"/>
+  <path d="M176 270l46 16v34c0 28-20 46-46 56-26-10-46-28-46-56v-34z" fill="#DA291C"/>
+  <path d="M168 294h16v16h16v16h-16v16h-16v-16h-16v-16h16z" fill="#fff"/>
   <!-- Uhr -->
   <circle cx="352" cy="176" r="108" fill="#f2b544" stroke="#f4f6f9" stroke-width="16"/>
   <g stroke="#1f3a5f" stroke-width="10" stroke-linecap="round">
