@@ -112,7 +112,7 @@ days.push({date,wd:r[0].replace('.',''),plan:r[C.plan]||'',blocks,soll:tm(r[C.so
 return{year:y,month:m,days,bew,end}}
 return{parse,csvRows,tm}})();
 const App=(()=>{
-const LS='az_data_v1',LSC='az_client_id',FILE='arbeitszeit.json';
+const LS='az_data_v1';
 const $=s=>document.querySelector(s);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const now=()=>new Date().toISOString();
@@ -144,29 +144,40 @@ function changed(){persist();render();Sync.schedule()}
 function merge(a,b){const r=empty();for(const k of['employers','drives','police','payments']){const m=new Map();for(const x of[...(a[k]||[]),...(b[k]||[])]){const y=m.get(x.id);if(!y||(x.upd||'')>(y.upd||''))m.set(x.id,x)}r[k]=[...m.values()]}
 const sa=a.settings||{},sb=b.settings||{};r.settings=Object.assign({},r.settings,(sa.upd||'')>=(sb.upd||'')?sa:sb);return r}
 
-/* ---------- OneDrive Sync ---------- */
-const Sync=(()=>{let msal=null,acct=null,timer=null,state='lokal';
-const scopes=['Files.ReadWrite.AppFolder','User.Read'];
-const URL_='https://graph.microsoft.com/v1.0/me/drive/special/approot:/'+FILE+':/content';
-function setS(s,c){state=s;const el=$('#sync');el.textContent='● '+s;el.style.color=c||''}
-function loadLib(){return new Promise((res,rej)=>{if(window.msal)return res();const s=document.createElement('script');s.src='https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js';s.onload=res;s.onerror=()=>rej(new Error('MSAL konnte nicht geladen werden'));document.head.appendChild(s)})}
-async function init(){const cid=localStorage.getItem(LSC);if(!cid){setS('lokal');return}
-try{await loadLib();msal=new window.msal.PublicClientApplication({auth:{clientId:cid,authority:'https://login.microsoftonline.com/consumers',redirectUri:location.origin+location.pathname},cache:{cacheLocation:'localStorage'}});
-const r=await msal.handleRedirectPromise();acct=r?.account||msal.getAllAccounts()[0]||null;
-if(acct){await pull()}else setS('nicht angemeldet','var(--wa)')}catch(e){console.error(e);setS('Fehler','var(--er)')}}
-async function token(){try{return(await msal.acquireTokenSilent({scopes,account:acct})).accessToken}catch(e){await msal.acquireTokenRedirect({scopes,account:acct});throw e}}
-async function login(){if(!msal){await init();if(!msal)return toast('Zuerst die Client-ID eintragen.')}await msal.loginRedirect({scopes})}
-async function logout(){if(msal&&acct){await msal.logoutRedirect({account:acct})}}
-async function pull(){if(!acct)return;if(!navigator.onLine){setS('offline','var(--wa)');return}
-setS('synchronisiere…');try{const t=await token();const r=await fetch(URL_,{headers:{Authorization:'Bearer '+t}});
-let remote=empty();if(r.ok)remote=await r.json();else if(r.status!==404)throw new Error('GET '+r.status);
-D=merge(D,remote);persist();render();
-if(JSON.stringify(remote)!==JSON.stringify(D))await put(t);setS('OneDrive synchron','var(--ok)')}catch(e){console.error(e);setS('Sync-Fehler','var(--er)')}}
-async function put(t){const r=await fetch(URL_,{method:'PUT',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(D)});if(!r.ok)throw new Error('PUT '+r.status)}
-function schedule(){if(!acct)return;clearTimeout(timer);setS('ungespeichert','var(--wa)');timer=setTimeout(pull,1500)}
-window.addEventListener('online',()=>acct&&pull());
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&acct)pull()});
-return{init,login,logout,pull,schedule,get acct(){return acct},get state(){return state}}})();
+/* ---------- Firebase-Sync (privates Projekt) ---------- */
+const FBCFG={apiKey:"AIzaSyC3s8gJ4D0ev4ZbHCePcfDS1_H_iwmGnVc",authDomain:"basti-privat-3cbce.firebaseapp.com",projectId:"basti-privat-3cbce",storageBucket:"basti-privat-3cbce.firebasestorage.app",messagingSenderId:"513336231433",appId:"1:513336231433:web:91ca6b1d0347e481999ad8"};
+const Sync=(()=>{const B='https://www.gstatic.com/firebasejs/10.12.2/';const KINDS=['employers','drives','police','payments'];
+let F=null,A=null,auth=null,fs=null,user=null,state='lokal',timer=null,busy=false,again=false,unsubs=[];const seen=new Set();
+const LP=()=>'az_lastpush_'+(user?user.uid:'');
+function setS(s,c){state=s;const el=$('#sync');if(el){el.textContent='● '+s;el.style.color=c||''}if(tab==='set')render()}
+async function load(){if(F)return;const[ap,au,fm]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+F=fm;A=au;const app=ap.initializeApp(FBCFG,'az');auth=A.getAuth(app);await A.setPersistence(auth,A.browserLocalPersistence).catch(()=>{});fs=F.getFirestore(app)}
+let hooked=false;
+async function ensure(){await load();if(hooked)return;hooked=true;A.onAuthStateChanged(auth,u=>{unsubs.forEach(f=>f());unsubs=[];user=u||null;
+if(!user){setS('nicht angemeldet','var(--wa)');return}
+setS('verbinde…');listen();push()})}
+async function init(){try{await ensure()}catch(e){setS(navigator.onLine?'Sync nicht verfügbar':'offline','var(--wa)')}}
+const col=k=>F.collection(fs,'users',user.uid,k);
+function listen(){for(const k of KINDS)unsubs.push(F.onSnapshot(col(k),q=>{let ch=false;
+q.docChanges().forEach(c=>{if(c.type==='removed')return;const r=c.doc.data();seen.add(k+'|'+r.id+'|'+r.upd);const i=D[k].findIndex(x=>x.id===r.id);
+if(i<0){D[k].push(r);ch=true}else if((r.upd||'')>(D[k][i].upd||'')){D[k][i]=r;ch=true}});
+if(ch){persist();render()}},err));
+unsubs.push(F.onSnapshot(F.doc(fs,'users',user.uid,'meta','settings'),d=>{if(!d.exists())return;const r=d.data();seen.add('settings|'+r.upd);if((r.upd||'')>(D.settings.upd||'')){D.settings=r;persist();render()}},err))}
+function err(e){console.error(e);setS(e&&e.code==='permission-denied'?'kein Zugriff (Regeln?)':'Sync-Fehler','var(--er)')}
+async function push(){if(!user)return;if(busy){again=true;return}busy=true;
+try{const lp=localStorage.getItem(LP())||'';let max=lp;const ops=[];
+for(const k of KINDS)for(const x of D[k]){const u=x.upd||'';if(u>lp&&!seen.has(k+'|'+x.id+'|'+u)){ops.push([F.doc(col(k),x.id),x]);if(u>max)max=u}}
+const su=D.settings.upd||'';if(su>lp&&!seen.has('settings|'+su)){ops.push([F.doc(fs,'users',user.uid,'meta','settings'),D.settings]);if(su>max)max=su}
+if(ops.length){if(!navigator.onLine){setS('offline · '+ops.length+' ungespeichert','var(--wa)');busy=false;return}
+setS('speichere…');for(let i=0;i<ops.length;i+=400){const b=F.writeBatch(fs);ops.slice(i,i+400).forEach(([r,x])=>b.set(r,JSON.parse(JSON.stringify(x))));await b.commit()}}
+try{localStorage.setItem(LP(),max)}catch(e){}setS('synchron','var(--ok)')}
+catch(e){err(e)}busy=false;if(again){again=false;push()}}
+function schedule(){if(!user)return;clearTimeout(timer);setS('ungespeichert','var(--wa)');timer=setTimeout(push,800)}
+async function login(mail,pw){await ensure();await A.signInWithEmailAndPassword(auth,mail,pw)}
+async function logout(){if(auth)await A.signOut(auth)}
+async function reset(mail){await load();await A.sendPasswordResetEmail(auth,mail)}
+window.addEventListener('online',()=>user?push():init());
+return{init,login,logout,reset,pull:push,schedule,get acct(){return user},get state(){return state}}})();
 
 /* ---------- Ruhezeit ---------- */
 function restBefore(dr){const s=startDT(dr);let best=null,src='';
@@ -323,18 +334,22 @@ const sel=[...$('#i_prev').querySelectorAll('input:checked')].map(c=>rows[+c.dat
 for(const r of sel)D.police.push({id:uid(),date:r.date,start:r.start,end:r.end,pause:0,kind:'',note:'Import',upd:now()});changed();close();toast(sel.length+' Diensttage übernommen.')}}
 
 /* ---------- Einstellungen ---------- */
-function rSet(v){const E=live('employers');const cid=localStorage.getItem(LSC)||'';
+function rSet(v){const E=live('employers');
 v.innerHTML=`<div class="card"><h2>Arbeitgeber</h2>${E.length?E.map(e=>`<div class="row" onclick="App.editEmp('${e.id}')"><span>${esc(e.name)}</span><span class="sub">Pauschale ${chf(e.pauschale)}</span></div>`).join(''):'<div class="empty">Noch kein Arbeitgeber.</div>'}
 <div class="actions"><button class="pri grow" onclick="App.editEmp()">＋ Arbeitgeber</button></div></div>
 <div class="card"><h2>Ruhezeit-Hinweis</h2><label class="chk" style="border:0"><input type="checkbox" id="s_on" ${D.settings.restOn?'checked':''}> Hinweis anzeigen</label>
 <label>Warnen unter (Stunden)</label><input type="number" step="0.5" id="s_rest" value="${D.settings.rest}">
 <div class="sub" style="margin-top:6px">Nur ein Hinweis zur eigenen Kontrolle. Massgebend sind die geltenden Vorschriften (ARV 1).</div></div>
-<div class="card"><h2>OneDrive</h2>
-<label>Client-ID der Microsoft-App-Registrierung</label><input id="s_cid" value="${esc(cid)}" placeholder="00000000-0000-0000-0000-000000000000">
-<div class="sub" style="margin-top:6px">Status: ${esc(Sync.state)}${Sync.acct?' · '+esc(Sync.acct.username):''}<br>Datei: OneDrive › Apps › (App-Name) › ${FILE}</div>
-<div class="actions"><button onclick="App.saveCid()">Client-ID speichern</button>${Sync.acct?'<button onclick="App.syncNow()">Jetzt synchronisieren</button><button class="del" onclick="App.logout()">Abmelden</button>':'<button class="pri" onclick="App.login()">Mit Microsoft anmelden</button>'}</div></div>
+<div class="card"><h2>Synchronisation</h2>
+${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>Status: ${esc(Sync.state)}</div>
+<div class="actions"><button onclick="App.syncNow()">Jetzt synchronisieren</button><button class="del" onclick="App.logout()">Abmelden</button></div>`
+:`<div class="sub">Melde dich an, damit deine Daten auf Handy und PC gleich sind. Bisherige Einträge auf diesem Gerät werden dabei hochgeladen.</div>
+<label>E-Mail</label><input type="email" id="l_mail" autocomplete="username" value="${esc(localStorage.getItem('az_mail')||'')}">
+<label>Passwort</label><input type="password" id="l_pw" autocomplete="current-password">
+<div id="l_err" class="hint er hide"></div>
+<div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup speichern</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">Version 1.2</div></div>`;
+<div class="sub" style="margin-top:6px">Version 1.3</div></div>`;
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
 open(`<h2>${id?'Arbeitgeber bearbeiten':'Arbeitgeber erfassen'}</h2><label>Name</label><input id="e_name" value="${esc(e.name)}"><label>Standard-Pauschale pro Einsatz (CHF)</label><input type="number" step="0.05" inputmode="decimal" id="e_p" value="${e.pauschale}">
@@ -366,8 +381,13 @@ let lastT=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-las
 
 return{editDrive,editPay,editPolice,editEmp,importDlg,close,csv,backup,restore,print,
 mon(n){const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render()},
-saveCid(){const v=$('#s_cid').value.trim();if(v)localStorage.setItem(LSC,v);else localStorage.removeItem(LSC);toast('Gespeichert. Jetzt mit Microsoft anmelden.');Sync.init().then(render)},
-login:()=>Sync.login(),logout:()=>Sync.logout(),syncNow:()=>Sync.acct?Sync.pull():(tab='set',render()),
+async login(){const m=$('#l_mail').value.trim(),p=$('#l_pw').value,e=$('#l_err');e.classList.add('hide');
+if(!m||!p){e.textContent='E-Mail und Passwort eingeben.';e.classList.remove('hide');return}
+try{localStorage.setItem('az_mail',m)}catch(x){}
+try{await Sync.login(m,p);toast('Angemeldet')}catch(x){const c=x&&x.code||'';e.textContent=/invalid|wrong|not-found|credential/.test(c)?'E-Mail oder Passwort falsch.':c==='auth/too-many-requests'?'Zu viele Versuche. Bitte später nochmals.':!navigator.onLine?'Keine Internetverbindung.':'Anmeldung fehlgeschlagen.';e.classList.remove('hide')}},
+async logout(){if(await ask('Abmelden? Die Daten bleiben auf diesem Gerät gespeichert.')){await Sync.logout();render()}},
+async reset(){const m=($('#l_mail')||{}).value?.trim();if(!m)return toast('Zuerst die E-Mail eingeben.');try{await Sync.reset(m);toast('E-Mail zum Zurücksetzen gesendet.')}catch(x){toast('Konnte keine E-Mail senden.')}},
+syncNow:()=>Sync.acct?Sync.pull():(tab='set',render()),
 _parse:parse,_dur:dur}
 })();
 </script>
