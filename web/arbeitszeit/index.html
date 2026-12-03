@@ -223,7 +223,7 @@ function restAfter(dr){const e=endDT(dr);let best=null;for(const p of live('poli
 /* ---------- Render ---------- */
 function monthNav(){const[y,m]=ym.split('-').map(Number);return`<div class="mon"><button onclick="App.mon(-1)">‹</button><b>${MN[m-1]} ${y}</b><button onclick="App.mon(1)">›</button></div>`}
 function render(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
-const v=$('#view');({home:rHome,ctrl:rCtrl,drive:rDrive,pay:rPay,police:rPolice,set:rSet})[tab](v)}
+const v=$('#view');({home:rHome,ov:rOv,ctrl:rCtrl,drive:rDrive,pay:rPay,police:rPolice,set:rSet})[tab](v)}
 function drivesOfMonth(){return live('drives').filter(d=>d.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date)||(a.start||'').localeCompare(b.start||''))}
 const empName=id=>byId('employers',id)?.name||'–';
 const isPaid=d=>!!d.paidDate||!!(d.paymentId&&byId('payments',d.paymentId)&&!byId('payments',d.paymentId).del);
@@ -412,7 +412,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div id="l_err" class="hint er hide"></div>
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 2.3</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 2.4</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
@@ -427,24 +427,47 @@ function greet(){const h=new Date().getHours();return h>=5&&h<11?'Willkommen':h>
 function rHome(v){const op=live('drives').filter(d=>!isPaid(d)).length;const dt=new Date();
 v.innerHTML=`<div class="hero"><img src="logo.svg" alt=""><div class="sub">${['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][dt.getDay()]}, ${dt.getDate()}. ${MN[dt.getMonth()]} ${dt.getFullYear()}</div><h1>${greet()}<br>${esc(myName())}</h1></div>
 <button class="big" onclick="App.go('drive')"><span class="ic">✏️</span><span><b>Eintrag</b><small>Einsatz erfassen, Lohn abhaken, Polizeidienst</small></span></button>
+<button class="big" onclick="App.go('ov')"><span class="ic" style="color:#1e5aa8"><i style="font-style:normal;font-size:28px">📅</i></span><span><b>Übersicht</b><small>Monat als Zeitstrahl oder ganzes Jahr</small></span></button>
 <button class="big" onclick="App.go('ctrl')"><span class="ic" style="color:#1e5aa8"><svg viewBox="124 244 104 128" width="34" height="34" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M138 282l10-18c10-4 20-7 28-9 8 2 18 5 28 9l10 18-8 6h-60z"/><path d="M148 288c8 4 18 6 28 6s20-2 28-6"/><circle cx="176" cy="270" r="4"/><path d="M152 296v8c0 16 10 28 24 28s24-12 24-28v-8"/><path d="M168 330v8l8 8 8-8v-8"/><path d="M130 368v-14c0-9 12-14 30-16l16 8 16-8c18 2 30 7 30 16v14z"/><path d="M176 346l-4 6 4 16 4-16z"/><rect x="138" y="352" width="18" height="5" rx="1"/><path d="M200 350l6 2v4c0 3-3 5-6 6-3-1-6-3-6-6v-4z"/></svg></span><span><b>Polizeikontrolle</b><small>Arbeits- und Ruhezeiten der letzten 56 Tage zeigen oder per QR-Code teilen</small></span></button>
 ${backupDue()?`<div class="hint wa" style="margin-bottom:8px">💾 ${D.settings.lastBackup?'Letztes Backup am '+fmtDL(D.settings.lastBackup)+' – ein neues ist fällig.':'Noch kein Backup gemacht.'} <button style="margin-top:8px;width:100%" onclick="App.backup()">Backup jetzt senden</button></div>`:''}${op>0?`<div class="hint wa">Lohn noch offen für ${op} Einsatz${op>1?'e':''} · <a href="#" onclick="App.go('pay');return false" style="color:inherit">Lohn ansehen</a></div>`:''}`}
 setInterval(()=>{if(tab==='home'&&!document.hidden&&!$('#modal').classList.contains('open'))render()},60000);
 
+
+/* ---------- Übersicht (Monat / Jahr) ---------- */
+let ovMode='m',ovY=+today().slice(0,4);
+const ez=n=>n+(n===1?' Einsatz':' Einsätze');
+const lastDay=(y,m)=>new Date(y,m,0).getDate();
+function monthStats(y,m){const mo=`${y}-${String(m).padStart(2,'0')}`;const P=live('police').filter(p=>p.date.startsWith(mo)),C=live('drives').filter(d=>d.date.startsWith(mo));
+return{pDays:new Set(P.filter(p=>p.start).map(p=>p.date)).size,pMin:P.reduce((s,p)=>s+(p.start?dur(p.start,p.end,p.pause):(+p.absMin||0)),0),
+abs:P.filter(p=>!p.start&&p.absMin).reduce((s,p)=>s+p.absMin,0),cN:C.length,cMin:C.reduce((s,d)=>s+dur(d.start,d.end,d.pause),0),open:C.filter(d=>!isPaid(d)).length}}
+function rOv(v){const seg=`<div class="seg"><button class="${ovMode==='m'?'on':''}" onclick="App.ovSet('m')">Monat</button><button class="${ovMode==='y'?'on':''}" onclick="App.ovSet('y')">Jahr</button></div>`;
+if(ovMode==='m'){const[y,m]=ym.split('-').map(Number);const st=monthStats(y,m);const M=rangeModel(`${ym}-01`,`${ym}-${String(lastDay(y,m)).padStart(2,'0')}`);
+v.innerHTML=seg+`<div class="card">${monthNav()}<div class="grid2"><div class="met"><small>Hauptberuf · ${st.pDays} Tage</small><b>${hm(st.pMin)} h</b></div><div class="met"><small>Chauffeur · ${ez(st.cN)}</small><b>${hm(st.cMin)} h</b></div>
+${st.abs?`<div class="met"><small>davon Ferien / Krankheit</small><b>${hm(st.abs)} h</b></div>`:''}${st.cN?`<div class="met"><small>Lohn offen</small><b style="color:${st.open?'var(--wa)':'inherit'}">${ez(st.open)}</b></div>`:''}</div></div>
+<div class="card">${tlHTML(M,true)}</div>`;return}
+const S=[...Array(12)].map((_,i)=>monthStats(ovY,i+1));const mx=Math.max(1,...S.map(x=>x.pMin+x.cMin));const T=S.reduce((a,x)=>({p:a.p+x.pMin,c:a.c+x.cMin,n:a.n+x.cN,o:a.o+x.open,ab:a.ab+x.abs}),{p:0,c:0,n:0,o:0,ab:0});
+v.innerHTML=seg+`<div class="card"><div class="mon"><button onclick="App.ovY(-1)">‹</button><b>${ovY}</b><button onclick="App.ovY(1)">›</button></div>
+<div class="grid2"><div class="met"><small>Hauptberuf</small><b>${hm(T.p)} h</b></div><div class="met"><small>Chauffeur · ${ez(T.n)}</small><b>${hm(T.c)} h</b></div>
+<div class="met"><small>davon Ferien / Krankheit</small><b>${hm(T.ab)} h</b></div><div class="met"><small>Lohn offen</small><b style="color:${T.o?'var(--wa)':'inherit'}">${ez(T.o)}</b></div></div></div>
+<div class="card">${S.map((x,i)=>`<div class="row" onclick="App.ovMonth(${i+1})"><div style="flex:1;min-width:0"><div>${MN[i]}</div><div class="bar" style="height:12px;margin-top:4px;background-image:none"><i class="p" style="left:0;width:${x.pMin/mx*100}%;top:0;bottom:0"></i><i class="c" style="left:${x.pMin/mx*100}%;width:${x.cMin/mx*100}%;top:0;bottom:0"></i></div></div>
+<div style="text-align:right;font-size:13px;min-width:92px"><div>${hm(x.pMin)} h</div><div class="sub">${x.cN?'🚚 '+x.cN+' · '+hm(x.cMin)+' h':'–'}</div></div></div>`).join('')}
+<div class="lg"><span style="--c:#1e5aa8">Hauptberuf</span><span style="--c:#e8743b">Chauffeur</span></div></div>`}
+
 /* ---------- Polizeikontrolle (56 Tage) ---------- */
 const NDAYS=56;
 const addD=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return x.toLocaleDateString('sv-SE')};
-function ctrlModel(){const t=today(),f=addD(t,-(NDAYS-1));const days=[];
-for(let i=0;i<NDAYS;i++){const date=addD(f,i);
+function ctrlModel(){const t=today();return rangeModel(addD(t,-(NDAYS-1)),t)}
+function rangeModel(f,t){const days=[];const n=Math.round((new Date(t+'T12:00')-new Date(f+'T12:00'))/864e5)+1;
+for(let i=0;i<n;i++){const date=addD(f,i);
 const c=live('drives').filter(d=>d.date===date&&d.start&&d.end).sort((a,b)=>a.start.localeCompare(b.start)).map(d=>{const r=restBefore(d);return{s:d.start,e:d.end,p:+d.pause||0,v:[d.vehicle,d.branch].filter(Boolean).join(' · '),r:r?Math.round(r.min):null}});
 const h=live('police').filter(p=>p.date===date&&p.start&&p.end).sort((a,b)=>a.start.localeCompare(b.start)).map(p=>({s:p.start,e:p.end}));
 const ab=live('police').filter(p=>p.date===date&&!p.start&&p.absMin).map(p=>({l:p.note||'Absenz',m:p.absMin}));
 days.push({date,c,h,a:ab})}
 return{n:myName(),g:Date.now(),f,t,days}}
-function tlHTML(M){const seg={};const add=(dt,a,b,t)=>{(seg[dt]=seg[dt]||[]).push([a,b,t])};
+function tlHTML(M,asc){const seg={};const add=(dt,a,b,t)=>{(seg[dt]=seg[dt]||[]).push([a,b,t])};
 for(const d of M.days){const nx=addD(d.date,1);for(const[x,t]of[...d.c.map(x=>[x,'c']),...d.h.map(x=>[x,'p'])]){const a=toMin(x.s),b=toMin(x.e);if(b>a)add(d.date,a,b,t);else{add(d.date,a,1440,t);if(b>0)add(nx,0,b,t)}}}
 const ax=[0,6,12,18,24].map(h=>`<span style="left:${h/24*100}%">${h}</span>`).join('');
-return`<div class="tlh"><span></span><div class="ax">${ax}</div></div>`+[...M.days].reverse().map(d=>{const S=seg[d.date]||[];const ab=(d.a||[]);const free=!S.length&&!ab.length;
+return`<div class="tlh"><span></span><div class="ax">${ax}</div></div>`+(asc?M.days:[...M.days].reverse()).map(d=>{const S=seg[d.date]||[];const ab=(d.a||[]);const free=!S.length&&!ab.length;
 const rs=d.c.filter(x=>x.r!=null).map(x=>`Ruhezeit vor ${x.s}: ${hm(x.r)} h`).join(' · ');
 return`<div class="tlr${free?' fr':''}"><span class="dl">${fmtD(d.date)}</span><div class="bar">${S.map(([a,b,t])=>`<i class="${t}" style="left:${a/14.4}%;width:${Math.max((b-a)/14.4,.6)}%"></i>`).join('')}${ab.length&&!S.length?`<b>${ab.map(x=>esc(x.l)+' '+hm(x.m)+' h').join(', ')}</b>`:''}</div>${rs?`<div class="rs">${rs}</div>`:''}</div>`}).join('')+
 `<div class="lg"><span style="--c:#1e5aa8">Hauptberuf</span><span style="--c:#e8743b">Chauffeur</span><span style="--c:var(--bg)">frei / Ruhe</span></div>`}
@@ -511,7 +534,7 @@ if(location.hash.startsWith('#v='))viewer();else{render();try{Sync.init()}catch(
 ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 let lastT=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastT<300&&!e.target.closest('input,select,textarea,button,label'))e.preventDefault();lastT=n},{passive:false});
 
-return{go(t){tab=t;render();scrollTo(0,0)},qr:showQR,shareCtrl,printCtrl:()=>printCtrl(),editDrive,drvImport,quitt,unpaid,allOpen(){document.querySelectorAll('#view input[type=checkbox]').forEach(c=>c.checked=true)},editPolice,editEmp,importDlg,close,csv,backup,restore,print,
+return{go(t){tab=t;render();scrollTo(0,0)},ovSet(m){ovMode=m;render()},ovY(n){ovY+=n;render()},ovMonth(m){ovMode='m';ym=`${ovY}-${String(m).padStart(2,'0')}`;render();scrollTo(0,0)},qr:showQR,shareCtrl,printCtrl:()=>printCtrl(),editDrive,drvImport,quitt,unpaid,allOpen(){document.querySelectorAll('#view input[type=checkbox]').forEach(c=>c.checked=true)},editPolice,editEmp,importDlg,close,csv,backup,restore,print,
 mon(n){const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render()},
 async login(){const m=$('#l_mail').value.trim(),p=$('#l_pw').value,e=$('#l_err');e.classList.add('hide');
 if(!m||!p){e.textContent='E-Mail und Passwort eingeben.';e.classList.remove('hide');return}
