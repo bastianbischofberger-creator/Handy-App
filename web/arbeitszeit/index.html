@@ -67,8 +67,8 @@ h2{font-size:16px;margin:0 0 8px}
 .tlr{padding:3px 0}.tlr .dl{font-size:12px;white-space:nowrap}.tlr.fr .dl{color:var(--tx2)}
 .bar{position:relative;height:22px;background:var(--bg);border-radius:4px;overflow:hidden;background-image:linear-gradient(to right,transparent calc(25% - .5px),var(--bd) 25%,transparent calc(25% + .5px),transparent calc(50% - .5px),var(--bd) 50%,transparent calc(50% + .5px),transparent calc(75% - .5px),var(--bd) 75%,transparent calc(75% + .5px))}
 .bar i{position:absolute;top:2px;bottom:2px;border-radius:3px;overflow:hidden;font-style:normal}
-.bar i u{position:absolute;top:50%;transform:translateY(-50%);left:3px;font-size:9.5px;line-height:1;color:#fff;text-decoration:none;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
-.bar i u.e{left:auto;right:3px}.bar i u.m{left:50%;transform:translate(-50%,-50%);font-weight:500;opacity:.9}
+.bar i u{position:absolute;top:50%;transform:translateY(-50%);left:2px;font-size:8px;line-height:1;color:#fff;text-decoration:none;font-weight:600;letter-spacing:-.1px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar i u.e{left:auto;right:2px}.bar i u.m{left:50%;transform:translate(-50%,-50%);font-weight:500;opacity:.9}
 .bar .gp{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--tx2);white-space:nowrap;overflow:hidden;background:repeating-linear-gradient(135deg,transparent 0 3px,rgba(127,127,127,.18) 3px 5px)}.bar i.p{background:#1e5aa8}.bar i.c{background:#e8743b}
 .bar b{position:absolute;left:4px;top:1px;font-size:11px;font-weight:500;color:var(--tx2)}
 .tlr .rs{grid-column:2;font-size:11px;color:#c2410c;margin-top:1px}
@@ -422,7 +422,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div id="l_err" class="hint er hide"></div>
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 2.9</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 3.0</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
@@ -486,7 +486,7 @@ const P=m=>m/14.4;
 return`<div class="tlh"><span></span><div class="ax">${ax}</div></div>`+(asc?M.days:[...M.days].reverse()).map(d=>{const S=(seg[d.date]||[]).sort((x,y)=>x.a-y.a);const ab=(d.a||[]);const free=!S.length&&!ab.length;
 const rs=d.c.filter(x=>x.r!=null).map(x=>`Ruhezeit vor ${x.s}: ${hm(x.r)} h`).join(' · ');
 let gaps='',pz=[];const t2=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');for(let n=1;n<S.length;n++){const g=S[n].a-S[n-1].b;if(g>0&&g<=240){gaps+=`<span class="gp" style="left:${P(S[n-1].b)}%;width:${P(g)}%">${g>=150?'Pause':''}</span>`;pz.push(`Pause ${t2(S[n-1].b)}–${t2(S[n].a)}`)}}
-const bars=S.map(x=>{const w=x.b-x.a;const lbl=w>=360?`${x.ls?`<u>${x.ls}</u>`:''}${x.p&&w>=480?`<u class="m">P ${x.p}'</u>`:''}${x.le?`<u class="e">${x.le}</u>`:''}`:w>=150?`${x.ls?`<u>${x.ls}</u>`:`<u class="e">${x.le}</u>`}`:'';
+const bars=S.map(x=>{const w=x.b-x.a;const lbl=w>=290?`${x.ls?`<u>${x.ls}</u>`:''}${x.p&&w>=480?`<u class="m">P ${x.p}'</u>`:''}${x.le?`<u class="e">${x.le}</u>`:''}`:w>=135?`${x.ls?`<u>${x.ls}</u>`:`<u class="e">${x.le}</u>`}`:'';
 return`<i class="${x.t}" style="left:${P(x.a)}%;width:${Math.max(P(w),.6)}%" title="${x.ls||'…'}–${x.le||'…'}${x.p?' · Pause '+x.p+' Min.':''}">${lbl}</i>`}).join('');
 return`<div class="tlr${free?' fr':''}"><span class="dl">${fmtD(d.date)}</span><div class="bar">${gaps}${bars}${ab.length&&!S.length?`<b>${ab.map(x=>esc(x.l)+' '+hm(x.m)+' h').join(', ')}</b>`:''}</div>${pz.length?`<div class="rs" style="color:var(--tx2)">${pz.join(' · ')}</div>`:''}${rs?`<div class="rs">${rs}</div>`:''}</div>`}).join('')+
 `<div class="lg"><span style="--c:#1e5aa8">Hauptberuf</span><span style="--c:#e8743b">Chauffeur</span><span style="--c:var(--bg)">frei / Ruhe</span></div>`}
