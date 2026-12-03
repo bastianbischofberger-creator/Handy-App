@@ -71,6 +71,9 @@ h2{font-size:16px;margin:0 0 8px}
 .tlr .rs{grid-column:2;font-size:11px;color:#c2410c;margin-top:1px}
 .lg{display:flex;gap:14px;font-size:12px;color:var(--tx2);margin-top:8px}.lg span:before{content:'';display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}
 .seg{display:flex;gap:6px;margin-bottom:10px}.seg button{flex:1}.seg button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.tab{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}.tab th{text-align:left;font-weight:600;font-size:12px;color:var(--tx2);padding:4px 4px;border-bottom:1px solid var(--bd)}
+.tab td{padding:5px 4px;border-top:1px solid var(--bd);vertical-align:top;font-variant-numeric:tabular-nums}.tab th:first-child,.tab td:first-child{width:74px;white-space:nowrap}.tab .n{text-align:right;width:48px}
+.tab tr.fr td{color:var(--tx2)}.tab tfoot td{font-weight:600;border-top:2px solid var(--bd)}
 .qr svg{width:100%;height:auto;display:block;background:#fff;border-radius:8px}
 body.viewer nav,body.viewer #sync,body.viewer #homeBtn{display:none}
 #homeBtn{border:0;background:var(--bg);font-size:20px;width:40px;height:40px;padding:0;border-radius:10px;flex:none}
@@ -416,7 +419,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div id="l_err" class="hint er hide"></div>
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 2.6</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 2.7</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
@@ -438,17 +441,21 @@ setInterval(()=>{if(tab==='home'&&!document.hidden&&!$('#modal').classList.conta
 
 
 /* ---------- Übersicht (Monat / Jahr) ---------- */
-let ovMode='m',ovY=+today().slice(0,4);
+let ovMode='m',ovView='tl',ovY=+today().slice(0,4);
 const ez=n=>n+(n===1?' Einsatz':' Einsätze');
 const lastDay=(y,m)=>new Date(y,m,0).getDate();
 function monthStats(y,m){const mo=`${y}-${String(m).padStart(2,'0')}`;const P=live('police').filter(p=>p.date.startsWith(mo)),C=live('drives').filter(d=>d.date.startsWith(mo));
 return{pDays:new Set(P.filter(p=>p.start).map(p=>p.date)).size,pMin:P.reduce((s,p)=>s+(p.start?dur(p.start,p.end,p.pause):(+p.absMin||0)),0),
 abs:P.filter(p=>!p.start&&p.absMin).reduce((s,p)=>s+p.absMin,0),cN:C.length,cMin:C.reduce((s,d)=>s+dur(d.start,d.end,d.pause),0),open:C.filter(d=>!isPaid(d)).length}}
+function tabHTML(M){let tp=0,tc=0;const rows=M.days.map(d=>{const ph=d.h.reduce((a,x)=>a+dur(x.s,x.e,0),0)+(d.a||[]).reduce((a,x)=>a+x.m,0),ch=d.c.reduce((a,x)=>a+dur(x.s,x.e,x.p),0);tp+=ph;tc+=ch;
+const any=d.h.length||d.c.length||(d.a||[]).length;
+return`<tr${any?'':' class="fr"'}><td>${fmtD(d.date)}</td><td>${d.h.map(x=>x.s+'–'+x.e).join('<br>')}${(d.a||[]).map(x=>esc(x.l)+' '+hm(x.m)).join('<br>')}</td><td>${d.c.map(x=>x.s+'–'+x.e+(x.p?`<br><span class="sub">Pause ${x.p}'</span>`:'')).join('<br>')}</td><td class="n">${any?hm(ph+ch):''}</td></tr>`}).join('');
+return`<table class="tab"><thead><tr><th>Tag</th><th>Polizei</th><th>Chauffeur</th><th class="n">Std.</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Total</td><td>${hm(tp)}</td><td>${hm(tc)}</td><td class="n">${hm(tp+tc)}</td></tr></tfoot></table>`}
 function rOv(v){const seg=`<div class="seg"><button class="${ovMode==='m'?'on':''}" onclick="App.ovSet('m')">Monat</button><button class="${ovMode==='y'?'on':''}" onclick="App.ovSet('y')">Jahr</button></div>`;
 if(ovMode==='m'){const[y,m]=ym.split('-').map(Number);const st=monthStats(y,m);const M=rangeModel(`${ym}-01`,`${ym}-${String(lastDay(y,m)).padStart(2,'0')}`);
 v.innerHTML=seg+`<div class="card">${monthNav()}<div class="grid2"><div class="met"><small>Hauptberuf · ${st.pDays} Tage</small><b>${hm(st.pMin)} h</b></div><div class="met"><small>Chauffeur · ${ez(st.cN)}</small><b>${hm(st.cMin)} h</b></div>
 ${st.abs?`<div class="met"><small>davon Ferien / Krankheit</small><b>${hm(st.abs)} h</b></div>`:''}${st.cN?`<div class="met"><small>Lohn offen</small><b style="color:${st.open?'var(--wa)':'inherit'}">${ez(st.open)}</b></div>`:''}</div></div>
-<div class="card">${tlHTML(M,true)}</div>`;return}
+<div class="card"><div class="seg"><button class="${ovView==='tl'?'on':''}" onclick="App.ovView('tl')">Zeitstrahl</button><button class="${ovView==='tab'?'on':''}" onclick="App.ovView('tab')">Tabelle</button></div>${ovView==='tl'?tlHTML(M,true):tabHTML(M)}</div>`;return}
 const S=[...Array(12)].map((_,i)=>monthStats(ovY,i+1));const mx=Math.max(1,...S.map(x=>x.pMin+x.cMin));const T=S.reduce((a,x)=>({p:a.p+x.pMin,c:a.c+x.cMin,n:a.n+x.cN,o:a.o+x.open,ab:a.ab+x.abs}),{p:0,c:0,n:0,o:0,ab:0});
 v.innerHTML=seg+`<div class="card"><div class="mon"><button onclick="App.ovY(-1)">‹</button><b>${ovY}</b><button onclick="App.ovY(1)">›</button></div>
 <div class="grid2"><div class="met"><small>Hauptberuf</small><b>${hm(T.p)} h</b></div><div class="met"><small>Chauffeur · ${ez(T.n)}</small><b>${hm(T.c)} h</b></div>
@@ -543,7 +550,7 @@ if(location.hash.startsWith('#v='))viewer();else{render();try{Sync.init()}catch(
 ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 let lastT=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastT<300&&!e.target.closest('input,select,textarea,button,label'))e.preventDefault();lastT=n},{passive:false});
 
-return{go(t){tab=t;render();scrollTo(0,0)},ovSet(m){ovMode=m;render()},ovY(n){ovY+=n;render()},ovMonth(m){ovMode='m';ym=`${ovY}-${String(m).padStart(2,'0')}`;render();scrollTo(0,0)},qr:showQR,shareCtrl,printCtrl:()=>printCtrl(),editDrive,drvImport,quitt,unpaid,allOpen(){document.querySelectorAll('#view input[type=checkbox]').forEach(c=>c.checked=true)},editPolice,editEmp,importDlg,close,csv,backup,restore,print,
+return{go(t){tab=t;render();scrollTo(0,0)},ovSet(m){ovMode=m;render()},ovView(v){ovView=v;render()},ovY(n){ovY+=n;render()},ovMonth(m){ovMode='m';ym=`${ovY}-${String(m).padStart(2,'0')}`;render();scrollTo(0,0)},qr:showQR,shareCtrl,printCtrl:()=>printCtrl(),editDrive,drvImport,quitt,unpaid,allOpen(){document.querySelectorAll('#view input[type=checkbox]').forEach(c=>c.checked=true)},editPolice,editEmp,importDlg,close,csv,backup,restore,print,
 mon(n){const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render()},
 async login(){const m=$('#l_mail').value.trim(),p=$('#l_pw').value,e=$('#l_err');e.classList.add('hide');
 if(!m||!p){e.textContent='E-Mail und Passwort eingeben.';e.classList.remove('hide');return}
