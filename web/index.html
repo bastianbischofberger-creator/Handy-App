@@ -2149,7 +2149,7 @@
         // bei «Nur ansehen» gibt es nur das Bild
         { label: '📤  Teilen', primary: true, onClick: viewOnly ? shareSnapshot : shareMenu },
         { label: '🔍  Adresse suchen', primary: true, onClick: searchAddress },
-        ...(viewOnly ? [] : [{ label: '🖨  Drucken (A1)', primary: true, onClick: startPrint }]),
+        ...(viewOnly || CFG.privat ? [] : [{ label: '🖨  Drucken (A1)', primary: true, onClick: startPrint }]),
         ...(viewOnly || CFG.privat ? [] : [{ label: '🏠  Dashboard (Skizzen)', primary: true, onClick: showDash }]),
         { label: '⚙️  Einstellungen', primary: true, onClick: () => setTimeout(settingsMenu) },
         { label: 'ℹ️  Infos / Anleitung', primary: true, onClick: () => setTimeout(infoMenu) },
