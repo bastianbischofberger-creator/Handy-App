@@ -437,8 +437,9 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <label>Passwort</label><input type="password" id="l_pw" autocomplete="current-password">
 <div id="l_err" class="hint er hide"></div>
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
+<div class="card"><h2>PDF-Export</h2><div class="sub">Arbeitszeiten als PDF, wählbar nach Arbeitgeber und Zeitraum.</div><div class="actions"><button class="pri grow" onclick="App.pdfDlg()">PDF erstellen</button></div></div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 3.3</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 3.4</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
@@ -540,6 +541,60 @@ async function viewer(){document.body.classList.add('viewer');$('#title').textCo
 try{const M=await unpack(location.hash.slice(3));$('#view').innerHTML=`<div class="actions" style="margin:0 0 12px"><button class="grow" id="vPrint">Drucken</button></div>`+ctrlHTML(M);$('#vPrint').onclick=()=>printCtrl(M)}
 catch(e){$('#view').innerHTML='<div class="card"><div class="hint er">Der Link ist unvollständig oder beschädigt.</div></div>'}}
 
+
+/* ---------- PDF-Export ---------- */
+function pdfDlg(){const E=live('employers');const y=+today().slice(0,4),m=today().slice(0,7);
+const years=[...new Set([...live('police'),...live('drives')].map(x=>+x.date.slice(0,4)).concat([y]))].sort();
+const yo=sel=>years.map(v=>`<option ${v===sel?'selected':''}>${v}</option>`).join('');
+open(`<h2>PDF-Export</h2>
+<label>Arbeitgeber</label>
+<label class="chk" style="border:0"><input type="checkbox" class="pe" value="__pol" checked> Hauptberuf (Polizei)</label>
+${E.map(e=>`<label class="chk" style="border:0"><input type="checkbox" class="pe" value="${e.id}" checked> ${esc(e.name)}</label>`).join('')}
+<label>Zeitraum</label><select id="pz"><option value="m">Ein Monat</option><option value="mm">Mehrere Monate</option><option value="y">Ein Jahr</option><option value="yy">Mehrere Jahre</option></select>
+<div id="pzm" class="grid2"><div><label>Monat</label><input type="month" id="pm1" value="${m}"></div><div class="pmm hide"><label>bis</label><input type="month" id="pm2" value="${m}"></div></div>
+<div id="pzy" class="grid2 hide"><div><label>Jahr</label><select id="py1">${yo(y)}</select></div><div class="pyy hide"><label>bis</label><select id="py2">${yo(y)}</select></div></div>
+<label class="chk" style="border:0;margin-top:8px"><input type="checkbox" id="pl" checked> Lohnstatus bei Chauffeur-Einsätzen zeigen</label>
+<div id="perr" class="hint er hide"></div>
+<div class="actions"><button class="pri grow" id="pgo">PDF erstellen</button><button onclick="App.close()">Abbrechen</button></div>`);
+const upd=()=>{const z=$('#pz').value;$('#pzm').classList.toggle('hide',z[0]!=='m');$('#pzy').classList.toggle('hide',z[0]!=='y');document.querySelector('.pmm').classList.toggle('hide',z!=='mm');document.querySelector('.pyy').classList.toggle('hide',z!=='yy');$('#perr').classList.add('hide')};
+$('#pz').onchange=upd;
+$('#pgo').onclick=async()=>{const who=[...document.querySelectorAll('.pe:checked')].map(c=>c.value);const z=$('#pz').value;let f,t,label;
+const err=m=>{$('#perr').textContent=m;$('#perr').classList.remove('hide')};
+if(!who.length)return err('Mindestens einen Arbeitgeber wählen.');
+if(z==='m'||z==='mm'){const a=$('#pm1').value,b=z==='mm'?$('#pm2').value:a;if(!a||!b)return err('Monat wählen.');if(b<a)return err('«bis» liegt vor dem Start.');
+const[yb,mb]=b.split('-').map(Number);f=a+'-01';t=`${b}-${String(lastDay(yb,mb)).padStart(2,'0')}`;const ml=x=>{const[yy,mm]=x.split('-').map(Number);return MN[mm-1]+' '+yy};label=a===b?ml(a):ml(a)+' bis '+ml(b)}
+else{const a=+$('#py1').value,b=z==='yy'?+$('#py2').value:a;if(b<a)return err('«bis» liegt vor dem Start.');f=a+'-01-01';t=b+'-12-31';label=a===b?'Jahr '+a:`Jahre ${a} bis ${b}`}
+$('#pgo').textContent='Wird erstellt …';try{await makePdf(who,f,t,label,$('#pl').checked);close()}catch(e){console.error(e);err(e.message||'PDF konnte nicht erstellt werden.')}$('#pgo').textContent='PDF erstellen'}}
+function loadPdfLib(){return new Promise((res,rej)=>{if(window.jspdf)return res();const s=document.createElement('script');s.src='../mehrfach/vendor/jspdf.umd.min.js';s.onload=res;s.onerror=()=>rej(new Error('PDF-Bibliothek nicht geladen (offline?)'));document.head.appendChild(s)})}
+async function makePdf(who,f,t,label,showPay){await loadPdfLib();const{jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});
+const pol=who.includes('__pol'),emps=who.filter(x=>x!=='__pol');const W=210,L=14,Rm=196;let y=0,page=1;
+const txt=(s,x,yy,o)=>doc.text(String(s).replace(/[–—]/g,'-'),x,yy,o);
+const C={d:L,a:L+20,z:L+52,p:L+104,h:L+118,b:L+134};
+const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(14);txt('Arbeitszeitnachweis',L,16);doc.setFontSize(9);doc.setFont('helvetica','normal');
+txt(myName()+' · '+label,L,22);txt([pol?'Hauptberuf (Polizei)':null,...emps.map(empName)].filter(Boolean).join(', '),L,27);txt('Seite '+page,Rm,16,{align:'right'});
+y=34;doc.setFont('helvetica','bold');doc.setFontSize(8);txt('Datum',C.d,y);txt('Arbeitgeber',C.a,y);txt('Zeiten',C.z,y);txt('Pause',C.p,y);txt('Std.',C.h+10,y,{align:'right'});txt('Bemerkung',C.b,y);
+doc.setDrawColor(150);doc.line(L,y+1.5,Rm,y+1.5);y+=6;doc.setFont('helvetica','normal')};
+const nl=n=>{if(y+n>285){doc.addPage();page++;head()}};
+head();let tot={p:0,c:0},mo='',mt={p:0,c:0};
+const monthEnd=()=>{if(!mo)return;nl(8);doc.setFont('helvetica','bold');txt('Total '+mo,C.a,y);txt(`Polizei ${hm(mt.p)} h · Chauffeur ${hm(mt.c)} h`,C.z,y);txt(hm(mt.p+mt.c),C.h+10,y,{align:'right'});doc.setFont('helvetica','normal');doc.setDrawColor(200);doc.line(L,y+2,Rm,y+2);y+=8};
+const n=Math.round((new Date(t+'T12:00')-new Date(f+'T12:00'))/864e5)+1;
+for(let i=0;i<n;i++){const date=addD(f,i);const[yy,mm]=date.split('-').map(Number);const ml=MN[mm-1]+' '+yy;
+if(ml!==mo){monthEnd();mo=ml;mt={p:0,c:0};nl(8);doc.setFont('helvetica','bold');doc.setFontSize(10);txt(ml,L,y);doc.setFontSize(8);doc.setFont('helvetica','normal');y+=5}
+const rows=[];
+if(pol){const P=live('police').filter(p=>p.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));const S=P.filter(p=>p.start);
+if(S.length){const m=S.reduce((a,p)=>a+dur(p.start,p.end,p.pause),0);rows.push(['Polizei',S.map(p=>p.start+'-'+p.end).join(', '),'',m,[...new Set(S.map(p=>p.kind).filter(Boolean))].join('/')+(S.some(p=>p.note)?' · '+S.map(p=>p.note).filter(Boolean).join(', '):''),'p'])}
+P.filter(p=>!p.start&&p.absMin).forEach(p=>rows.push(['Polizei','(ohne Uhrzeit)','',p.absMin,p.note||'Absenz','p']))}
+live('drives').filter(d=>d.date===date&&emps.includes(d.employerId)).sort((a,b)=>a.start.localeCompare(b.start)).forEach(d=>rows.push([empName(d.employerId),d.start+'-'+d.end,d.pause?d.pause+' Min.':'',dur(d.start,d.end,d.pause),[d.branch,d.vehicle,showPay?(isPaid(d)?'Lohn erhalten':'Lohn offen'):'',d.note].filter(Boolean).join(' · '),'c']));
+rows.forEach((r,k)=>{nl(5);if(k===0)txt(fmtD(date)+date.slice(2,4),C.d,y);txt(r[0].slice(0,18),C.a,y);const z=doc.splitTextToSize(r[1].replace(/[–—]/g,'-'),50);txt(z[0],C.z,y);txt(r[2],C.p,y);txt(hm(r[3]),C.h+10,y,{align:'right'});
+const bm=doc.splitTextToSize(r[4].replace(/[–—]/g,'-'),Rm-C.b);txt(bm[0]||'',C.b,y);mt[r[5]]+=r[3];tot[r[5]]+=r[3];y+=4.6;
+for(let q=1;q<Math.max(z.length,bm.length);q++){nl(4.6);if(z[q])txt(z[q],C.z,y);if(bm[q])txt(bm[q],C.b,y);y+=4.6}})}
+monthEnd();nl(12);doc.setFont('helvetica','bold');doc.setFontSize(10);txt('Gesamttotal '+label,L,y+2);doc.setFontSize(9);
+txt(`${pol?'Polizei '+hm(tot.p)+' h':''}${pol&&emps.length?' · ':''}${emps.length?'Chauffeur '+hm(tot.c)+' h':''} · Total ${hm(tot.p+tot.c)} h`,L,y+8);
+doc.setFont('helvetica','normal');doc.setFontSize(7);txt('Erstellt am '+new Date().toLocaleString('de-CH')+' · selbst erfasste Angaben',L,292);
+const name=`Arbeitszeit_${label.replace(/[^\wäöüÄÖÜ]+/g,'_')}.pdf`;const blob=doc.output('blob');const file=new File([blob],name,{type:'application/pdf'});
+try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
+dl(name,blob,'application/pdf');toast('PDF heruntergeladen')}
+
 /* ---------- Export ---------- */
 function dl(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function csv(){const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';let r=['Bereich;Datum;Beginn;Ende;Pause;Arbeitszeit;Arbeitgeber/Art;Lohn;Fahrzeug;Bemerkung'];
@@ -574,7 +629,7 @@ if(location.hash.startsWith('#v='))viewer();else{render();try{Sync.init()}catch(
 ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 let lastT=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastT<300&&!e.target.closest('input,select,textarea,button,label'))e.preventDefault();lastT=n},{passive:false});
 
-return{editNote,newEntry,go(t){tab=t;render();scrollTo(0,0)},ovSet(m){ovMode=m;render()},ovView(v){ovView=v;render()},ovY(n){ovY+=n;render()},ovMonth(m){ovMode='m';ym=`${ovY}-${String(m).padStart(2,'0')}`;render();scrollTo(0,0)},qr:showQR,shareCtrl,printCtrl:()=>printCtrl(),editDrive,drvImport,quitt,unpaid,allOpen(){document.querySelectorAll('#view input[type=checkbox]').forEach(c=>c.checked=true)},editPolice,editEmp,importDlg,close,csv,backup,restore,print,
+return{pdfDlg,editNote,newEntry,go(t){tab=t;render();scrollTo(0,0)},ovSet(m){ovMode=m;render()},ovView(v){ovView=v;render()},ovY(n){ovY+=n;render()},ovMonth(m){ovMode='m';ym=`${ovY}-${String(m).padStart(2,'0')}`;render();scrollTo(0,0)},qr:showQR,shareCtrl,printCtrl:()=>printCtrl(),editDrive,drvImport,quitt,unpaid,allOpen(){document.querySelectorAll('#view input[type=checkbox]').forEach(c=>c.checked=true)},editPolice,editEmp,importDlg,close,csv,backup,restore,print,
 mon(n){const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render()},
 async login(){const m=$('#l_mail').value.trim(),p=$('#l_pw').value,e=$('#l_err');e.classList.add('hide');
 if(!m||!p){e.textContent='E-Mail und Passwort eingeben.';e.classList.remove('hide');return}
