@@ -2889,7 +2889,7 @@
       ];
       let first;
       if (!CFG.privat) first = shareBtns('primary half');
-      else if (onPc()) {
+      else if (isDesktop()) {
         const cls = 'primary third';
         first = [
           download(cls),
@@ -2927,6 +2927,15 @@
     const extOf = (dataUrl) => (dataUrl.startsWith('data:image/jpeg') ? '.jpg' : '.png');
     // Am PC: Bilder herunterladen (das Windows-Teilen-Fenster zeigt das klassische Outlook nicht)
     const onPc = () => !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+    // Polizei Lagekarte: PC am Betriebssystem erkennen, nicht nur an der Maus. Stadt-PCs mit Touch-Bildschirm
+    // melden sonst «pointer: coarse» und bekamen die Handy-Knöpfe («Bilder teilen» statt «per Outlook»).
+    function isDesktop() {
+      const ua = navigator.userAgent || '';
+      if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return false;
+      if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return false; // iPad meldet sich als Mac
+      if (/Windows NT|Macintosh|CrOS|X11|Linux x86_64/.test(ua)) return true;
+      return !!(window.matchMedia && window.matchMedia('(any-pointer: fine)').matches);
+    }
     function saveFiles(files) {
       files.forEach((f, i) => setTimeout(() => {
         const a = document.createElement('a');
