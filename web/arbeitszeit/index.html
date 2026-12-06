@@ -248,6 +248,7 @@ if(id)$('#n_del').onclick=async()=>{if(await ask('Notiz löschen?')){remove('not
 function drivesOfMonth(){return live('drives').filter(d=>d.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date)||(a.start||'').localeCompare(b.start||''))}
 const empName=id=>byId('employers',id)?.name||'–';
 const isPaid=d=>!!d.paidDate||!!(d.paymentId&&byId('payments',d.paymentId)&&!byId('payments',d.paymentId).del);
+const cleanNote=t=>(t||'').split(' · ').map(x=>x.trim()).filter(x=>x&&!/^Nachtdienst-Ende/.test(x)&&!/^Tagesdienst .*07:15/.test(x)).join(' · ');
 const hasDrive=date=>live('drives').some(d=>d.date===date);
 const absHidden=p=>!p.start&&!!p.absMin&&hasDrive(p.date);
 const paidOn=d=>d.paidDate||(d.paymentId&&byId('payments',d.paymentId)?byId('payments',d.paymentId).date:'');
@@ -322,7 +323,7 @@ async function unpaid(id){const d=byId('drives',id);if(!d)return;if(!(await ask(
 
 function rPolice(v){const L=live('police').filter(p=>p.date.startsWith(ym)&&!absHidden(p)).sort((a,b)=>a.date.localeCompare(b.date));const tot=L.reduce((s,p)=>s+dur(p.start,p.end,p.pause),0);const days=new Set(L.filter(p=>p.start).map(p=>p.date)).size;const ist=L.reduce((s,p)=>s+(+p.ist||0),0);
 v.innerHTML=`<div class="card">${monthNav()}<div class="grid2"><div class="met"><small>Diensttage</small><b>${days}</b></div><div class="met"><small>Gestempelt</small><b>${hm(tot)} h</b></div>${ist?`<div class="met"><small>Istzeit e3</small><b>${hm(ist)} h</b></div>`:''}</div></div>
-<div class="card">${L.length?L.map(p=>`<div class="row" onclick="App.editPolice('${p.id}')"><div>${fmtD(p.date)} · ${p.start?esc(p.start)+'–'+esc(p.end):esc(p.note||'Absenz')}<div class="sub">${esc(p.kind||'')}${p.note?' · '+esc(p.note):''}${p.src==='e3'?' · e3':''}</div></div><span class="sub">${p.start?hm(dur(p.start,p.end,p.pause))+' h':p.absMin?hm(p.absMin)+' h':''}</span></div>`).join(''):'<div class="empty">Keine Diensttage in diesem Monat.</div>'}</div>
+<div class="card">${L.length?L.map(p=>`<div class="row" onclick="App.editPolice('${p.id}')"><div>${fmtD(p.date)} · ${p.start?esc(p.start)+'–'+esc(p.end):esc(p.note||'Absenz')}<div class="sub">${esc(p.kind||'')}${p.start&&cleanNote(p.note)?' · '+esc(cleanNote(p.note)):''}${p.src==='e3'?' · e3':''}</div></div><span class="sub">${p.start?hm(dur(p.start,p.end,p.pause))+' h':p.absMin?hm(p.absMin)+' h':''}</span></div>`).join(''):'<div class="empty">Keine Diensttage in diesem Monat.</div>'}</div>
 <div class="actions"><button class="pri grow" onclick="App.editPolice()">＋ Diensttag</button><button onclick="App.importDlg()">Importieren</button></div>`}
 
 function editPolice(id){const p=id?{...byId('police',id)}:{id:uid(),date:today(),start:'',end:'',pause:0,kind:'',note:''};
@@ -411,7 +412,7 @@ const miss=dates.filter(dt=>[...$('#i_prev').querySelectorAll(`[data-ga^="${dt}|
 if(miss.length){$('#i_err').textContent=`Angaben fehlen bei ${miss.map(fmtD).join(', ')} – was es war und Beginn eintragen oder Häkchen entfernen.`;$('#i_err').classList.remove('hide');const f=q(`[data-ga^="${miss[0]}|"]`);f.closest('details').open=true;f.focus();return}
 const inFile=new Set(E.days.map(d=>d.date));for(const p of D.police)if(p.src==='e3'&&!p.del&&inFile.has(p.e3day||p.date)){p.del=true;p.upd=now()}
 let n=0;for(const date of dates){const d=E.days.find(x=>x.date===date);const ai=absInfo(d);
-if(d.blocks.length)d.blocks.forEach((b,i)=>D.police.push({id:uid(),date:b.off?addD(date,1):date,e3day:date,start:b.start,end:b.end,pause:0,kind:d.plan,note:b.orig?`Nachtdienst-Ende 06:45 (ausgestempelt ${b.orig})`:(i===0?(d.info||[]).filter(x=>!x.startsWith('Nachtdienst')).join(' · '):''),ist:i===0?d.ist:null,src:'e3',upd:now()}));
+if(d.blocks.length)d.blocks.forEach((b,i)=>D.police.push({id:uid(),date:b.off?addD(date,1):date,e3day:date,start:b.start,end:b.end,pause:0,kind:d.plan,note:'',origEnd:b.orig||null,ist:i===0?d.ist:null,src:'e3',upd:now()}));
 else if(ai){ai.ask.forEach((x,k)=>{const key=date+'|'+k,st=q(`[data-ga="${key}"]`).value,en=x.min?plusT(st,x.min):q(`[data-gaende="${key}"]`).value;
 const note=q(`[data-gadesc="${key}"]`).value.trim();
 if(x.code==='DA'&&x.min&&toMin(st)<720&&toMin(st)+x.min>720){const first=720-toMin(st);D.police.push({id:uid(),date,e3day:date,start:st,end:'12:00',pause:0,kind:d.plan,note,ist:null,src:'e3',upd:now()});D.police.push({id:uid(),date,e3day:date,start:'13:00',end:plusT('13:00',x.min-first),pause:0,kind:d.plan,note:'',ist:null,src:'e3',upd:now()})}
@@ -583,7 +584,7 @@ for(let i=0;i<n;i++){const date=addD(f,i);const[yy,mm]=date.split('-').map(Numbe
 if(ml!==mo){monthEnd();mo=ml;mt={p:0,c:0};mrows=0}
 const rows=[];
 if(pol){const P=live('police').filter(p=>p.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));const S=P.filter(p=>p.start);
-if(S.length){const m=S.reduce((a,p)=>a+dur(p.start,p.end,p.pause),0);rows.push(['Polizei',S.map(p=>p.start+'-'+p.end).join(', '),'',m,[...new Set(S.map(p=>p.kind).filter(Boolean))].join('/')+(S.some(p=>p.note)?' · '+S.map(p=>p.note).filter(Boolean).join(', '):''),'p'])}
+if(S.length){const m=S.reduce((a,p)=>a+dur(p.start,p.end,p.pause),0);rows.push(['Polizei',S.map(p=>p.start+'-'+p.end).join(', '),'',m,S.map(p=>cleanNote(p.note)).filter(Boolean).join(', '),'p'])}
 P.filter(p=>!p.start&&p.absMin&&!hasDrive(date)).forEach(p=>rows.push(['Polizei','(ohne Uhrzeit)','',p.absMin,p.note||'Absenz','p']))}
 live('drives').filter(d=>d.date===date&&emps.includes(d.employerId)).sort((a,b)=>a.start.localeCompare(b.start)).forEach(d=>rows.push([empName(d.employerId),d.start+'-'+d.end,d.pause?d.pause+' Min.':'',dur(d.start,d.end,d.pause),[d.branch,d.vehicle,d.note].filter(Boolean).join(' · '),'c']));
 if(rows.length&&!mrows){nl(10);doc.setFont('helvetica','bold');doc.setFontSize(10);txt(mo,L,y);doc.setFontSize(8);doc.setFont('helvetica','normal');y+=5}mrows+=rows.length;
