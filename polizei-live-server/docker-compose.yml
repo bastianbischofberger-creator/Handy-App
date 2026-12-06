@@ -1,0 +1,30 @@
+# Polizei Lagekarte · Live-Zusammenarbeit
+# Start: ADMIN_PASSWORT und Adresse unten anpassen, dann «docker compose up -d».
+services:
+  lagekarte-live:
+    build: .
+    restart: unless-stopped
+    environment:
+      ADMIN_BENUTZER: admin
+      # Einmal-Passwort für den ersten Start (danach muss ein eigenes gesetzt werden). Leer = wird im Protokoll ausgegeben.
+      ADMIN_PASSWORT: ""
+      # Woher die App kommt (Komma-getrennt). "*" erlaubt jede Adresse; besser die eigene App-Adresse eintragen.
+      ERLAUBTE_URSPRUENGE: "https://bastianbischofberger-creator.github.io"
+      LAGE_AUFBEWAHRUNG_TAGE: "30"
+      BACKUP_AUFBEWAHRUNG_TAGE: "14"
+      HINTER_PROXY: "1"
+    volumes:
+      - ./daten:/daten
+    # Ohne den Caddy-Teil unten: Port direkt öffnen und HTTPS über den eigenen Reverse-Proxy machen
+    # ports: ["8080:8080"]
+
+  # HTTPS mit automatischem Zertifikat (Let's Encrypt). Braucht einen DNS-Namen, der auf diesen Server zeigt.
+  # Im internen Netz ohne Internet: eigenes Zertifikat in der Caddyfile eintragen oder den eigenen Proxy verwenden.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy-daten:/data
+    depends_on: [lagekarte-live]
