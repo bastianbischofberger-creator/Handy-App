@@ -1,7 +1,7 @@
 // Polizei Lagekarte · Zusatzmodul «Live-Zusammenarbeit» (App-Teil)
 //
 // Nur in der Polizei Lagekarte geladen (tools/build-privat.sh fügt das Skript ein), nie in der Feuerwehr-Lagekarte.
-// Ohne Server-Adresse bleibt das Modul unsichtbar und die App arbeitet wie bisher nur lokal.
+// Ohne Server-Adresse (CFG.live) bleibt das Modul ganz unsichtbar und die App arbeitet wie bisher nur lokal.
 // Mit Server und Anmeldung: Lage auf dem Server des Kunden, alle Geräte in derselben Lage sehen Änderungen sofort.
 //
 // Ablauf: Jede lokale Änderung (save() in index.html) wird mit dem zuletzt bekannten Server-Stand verglichen.
@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   const PFX = 'privatkarte.live.';
-  const K = { server: PFX + 'server', token: PFX + 'token', user: PFX + 'benutzer', lage: PFX + 'lage' };
+  const K = { token: PFX + 'token', user: PFX + 'benutzer', lage: PFX + 'lage' };
   const ls = {
     get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} },
@@ -27,15 +27,9 @@
 
   // ---------- Server ----------
   function server() {
-    const fest = A && A.CFG.live;
-    return String(fest || ls.get(K.server) || '').trim().replace(/\/+$/, '');
+    return String((A && A.CFG.live) || '').trim().replace(/\/+$/, '');
   }
   L.on = () => !!server();
-  function normUrl(s) {
-    s = String(s || '').trim().replace(/\/+$/, '');
-    if (s && !/^https?:\/\//i.test(s)) s = 'https://' + s;
-    return s;
-  }
   class ApiFehler extends Error { constructor(m, status, code) { super(m); this.status = status; this.code = code; } }
   async function api(method, p, body) {
     let r;
@@ -431,7 +425,8 @@
     if (user && user.rolle === 'admin') link('Benutzer verwalten', benutzerListe);
     link('Passwort ändern', () => pwSetzen(false));
     link('Abmelden', abmelden);
-    extra.appendChild(row);
+    // unter die Knöpfe (im Knopf-Bereich, damit der nächste Dialog die Zeile wieder entfernt)
+    document.getElementById('dialogButtons').appendChild(row);
   }
   async function abmelden() {
     try { await api('POST', '/api/abmelden'); } catch (e) {}
@@ -620,31 +615,14 @@
   }
 
   // ---------- Einstellungen ----------
+  // Bewusst kein Feld für die Server-Adresse in der App (Bastian 2026-12-06): Eingeschaltet wird das Modul nur
+  // durch den Kunden per Konfiguration (LIVE_SERVER beim Build oder App vom Live-Server ausgeliefert).
   L.settings = function (extra) {
-    const l = document.createElement('div'); l.className = 'optLabel'; l.style.marginTop = '16px'; l.textContent = 'Live-Zusammenarbeit (Zusatzmodul)';
-    extra.appendChild(l);
-    const fest = A.CFG.live;
+    if (!server()) return;
+    const l = document.createElement('div'); l.className = 'optLabel'; l.style.marginTop = '16px'; l.textContent = 'Live-Zusammenarbeit';
     const note = document.createElement('div'); note.className = 'optLabel'; note.style.fontWeight = 'normal';
-    if (fest) {
-      note.textContent = 'Verbunden mit dem Server deiner Organisation' + (user ? ', angemeldet als ' + user.anzeige : '') + '. Ohne Anmeldung arbeitet die App nur auf diesem Gerät.';
-      extra.appendChild(note);
-      return;
-    }
-    const i = feld(extra, '', 'url', ls.get(K.server) || '', { placeholder: 'Server-Adresse, z. B. https://lage.beispiel.ch', autocapitalize: 'none', spellcheck: false });
-    i.style.fontSize = '15px';
-    note.textContent = 'Nur mit eigenem Server. Leer lassen = die App arbeitet wie bisher nur auf diesem Gerät.' + (user && server() ? ' Angemeldet als ' + user.anzeige + '.' : '');
-    extra.appendChild(note);
-    const speichern = () => {
-      const neu = normUrl(i.value);
-      if (neu === server()) return;
-      if (L.active) leave(true);
-      if (token) { token = null; ls.set(K.token, null); setUser(null); }
-      ls.set(K.server, neu || null);
-      i.value = neu;
-      note.textContent = neu ? 'Gespeichert. Unter ☰ Optionen erscheint «Live-Zusammenarbeit».' : 'Ausgeschaltet. Die App arbeitet nur auf diesem Gerät.';
-    };
-    i.onchange = speichern;
-    i.onkeydown = (e) => { if (e.key === 'Enter') { speichern(); i.blur(); } };
+    note.textContent = 'Verbunden mit dem Server deiner Organisation' + (user ? ', angemeldet als ' + user.anzeige : '') + '. Ohne Anmeldung arbeitet die App nur auf diesem Gerät.';
+    extra.appendChild(l); extra.appendChild(note);
   };
 
   // ---------- Start (von index.html aufgerufen) ----------
@@ -652,7 +630,7 @@
     A = api_;
     const css = document.createElement('style');
     css.textContent = [
-      '#livePill { pointer-events: auto; margin-left: 8px; display: flex; align-items: center; gap: 6px; max-width: 60vw; border: 0; border-radius: 18px; padding: 7px 12px;',
+      '#livePill { pointer-events: auto; margin-left: 8px; display: flex; align-items: center; gap: 6px; max-width: calc(100vw - 96px); border: 0; border-radius: 18px; padding: 7px 12px;',
       '  background: #1f2a44; color: #fff; font: 600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.35); align-self: center; }',
       '#livePill i { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 5px; background: #4CAF50; box-shadow: 0 0 0 3px rgba(76,175,80,.35); }',
       '#livePill b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }',
@@ -665,7 +643,7 @@
       '.liveList button small { display: block; font-size: 12px; color: #666; margin-top: 2px; }',
       '.liveList.static .msg { border-top: 1px solid #eee; }',
       '.liveList.static .msg:first-child { border-top: 0; }',
-      '.liveLinks { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 12px; }',
+      '.liveLinks { flex: 0 0 auto; width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 4px; }',
       '.liveLinks button { border: 0; background: none; color: #1565C0; font-size: 14px; padding: 6px 2px; text-decoration: underline; }',
       '.liveErr { background: #FFEBEE; color: #B71C1C; border-radius: 8px; padding: 8px 10px; font-size: 14px; margin-bottom: 10px; }',
       '.liveSeg { margin: 4px 0 10px; } .liveSeg button { font-size: 13px; }',

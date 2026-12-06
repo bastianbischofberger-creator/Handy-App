@@ -24,8 +24,9 @@ Keine weiteren Programme oder Pakete: Der Server nutzt nur Node.js (ab 22.13) mi
 3. Starten: `docker compose up -d`
 4. Einmal-Passwort des Administrators aus dem Protokoll holen: `docker compose logs lagekarte-live`
    (oder vorher `ADMIN_PASSWORT` setzen). Beim ersten Anmelden muss ein eigenes Passwort gesetzt werden.
-5. In der App unter ☰ Optionen › Einstellungen › «Live-Zusammenarbeit» die Server-Adresse eintragen
-   (z. B. `https://lage.beispiel.ch`). Danach erscheint unter ☰ Optionen der Knopf «👥 Live-Zusammenarbeit».
+5. Die App mit der Server-Adresse bauen: `LIVE_SERVER=https://lage.beispiel.ch sh tools/build-privat.sh`.
+   Danach erscheint unter ☰ Optionen der Knopf «👥 Live-Zusammenarbeit». Ohne `LIVE_SERVER` ist vom Modul in der App
+   nichts zu sehen (kein Knopf, kein Einstellungsfeld), die App arbeitet dann wie bisher nur auf dem Gerät.
 
 **Variante App vom gleichen Server:** Liegt die gebaute Polizei Lagekarte (Inhalt von `web/` nach `tools/build-privat.sh`)
 im Ordner `app/` neben dem Dockerfile, liefert der Server die App unter `https://<server>/privat/` gleich mit.
