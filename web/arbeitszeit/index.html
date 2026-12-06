@@ -248,6 +248,8 @@ if(id)$('#n_del').onclick=async()=>{if(await ask('Notiz löschen?')){remove('not
 function drivesOfMonth(){return live('drives').filter(d=>d.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date)||(a.start||'').localeCompare(b.start||''))}
 const empName=id=>byId('employers',id)?.name||'–';
 const isPaid=d=>!!d.paidDate||!!(d.paymentId&&byId('payments',d.paymentId)&&!byId('payments',d.paymentId).del);
+const hasDrive=date=>live('drives').some(d=>d.date===date);
+const absHidden=p=>!p.start&&!!p.absMin&&hasDrive(p.date);
 const paidOn=d=>d.paidDate||(d.paymentId&&byId('payments',d.paymentId)?byId('payments',d.paymentId).date:'');
 
 function rDrive(v){const L=drivesOfMonth();const tot=L.reduce((s,d)=>s+dur(d.start,d.end,d.pause),0);const np=L.filter(isPaid).length;
@@ -318,7 +320,7 @@ function quitt(){const ids=[...document.querySelectorAll('#view input[type=check
 for(const d of D.drives)if(ids.includes(d.id)){d.paidDate=today();d.upd=now()}changed();toast(ids.length+' Einsätze quittiert')}
 async function unpaid(id){const d=byId('drives',id);if(!d)return;if(!(await ask('Quittung zurücknehmen? Der Einsatz ist dann wieder offen.')))return;d.paidDate='';d.paymentId=null;d.upd=now();changed()}
 
-function rPolice(v){const L=live('police').filter(p=>p.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date));const tot=L.reduce((s,p)=>s+dur(p.start,p.end,p.pause),0);const days=new Set(L.filter(p=>p.start).map(p=>p.date)).size;const ist=L.reduce((s,p)=>s+(+p.ist||0),0);
+function rPolice(v){const L=live('police').filter(p=>p.date.startsWith(ym)&&!absHidden(p)).sort((a,b)=>a.date.localeCompare(b.date));const tot=L.reduce((s,p)=>s+dur(p.start,p.end,p.pause),0);const days=new Set(L.filter(p=>p.start).map(p=>p.date)).size;const ist=L.reduce((s,p)=>s+(+p.ist||0),0);
 v.innerHTML=`<div class="card">${monthNav()}<div class="grid2"><div class="met"><small>Diensttage</small><b>${days}</b></div><div class="met"><small>Gestempelt</small><b>${hm(tot)} h</b></div>${ist?`<div class="met"><small>Istzeit e3</small><b>${hm(ist)} h</b></div>`:''}</div></div>
 <div class="card">${L.length?L.map(p=>`<div class="row" onclick="App.editPolice('${p.id}')"><div>${fmtD(p.date)} · ${p.start?esc(p.start)+'–'+esc(p.end):esc(p.note||'Absenz')}<div class="sub">${esc(p.kind||'')}${p.note?' · '+esc(p.note):''}${p.src==='e3'?' · e3':''}</div></div><span class="sub">${p.start?hm(dur(p.start,p.end,p.pause))+' h':p.absMin?hm(p.absMin)+' h':''}</span></div>`).join(''):'<div class="empty">Keine Diensttage in diesem Monat.</div>'}</div>
 <div class="actions"><button class="pri grow" onclick="App.editPolice()">＋ Diensttag</button><button onclick="App.importDlg()">Importieren</button></div>`}
@@ -387,7 +389,7 @@ const multi=E.months.length>1;const rowOf=d=>{const old=live('police').filter(p=
 const st=d.blocks.reduce((b,x)=>b+dur(x.start,x.end,0),0);const ai=absInfo(d);const w=ai&&ai.ask.length?ai:null;
 const badge=d.warn.length?['wa','prüfen']:w?['wa','Angaben?']:ai?['','Absenz']:old.length?(fromE3?['','ersetzt']:['er','schon erfasst']):['ok','neu'];
 return`<div class="chk" style="align-items:flex-start"><input type="checkbox" data-d="${d.date}" ${old.length&&!fromE3?'':'checked'} style="margin-top:4px"><span style="flex:1">${fmtD(d.date)} · <b>${esc(d.plan)}</b> ${d.blocks.length?d.blocks.map(b=>b.start+'–'+b.end).join(', '):esc(d.abs)}
-${ai?ai.paid.map(x=>`<div class="sub">${esc(x.label)} ${x.min?hm(x.min)+' h':''} · zählt als Arbeitszeit</div>`).join('')+ai.ask.map((x,k)=>`<div style="margin-top:6px;padding:6px 8px;border:1px dashed var(--bd);border-radius:8px"><div class="sub">e3: «${esc(x.raw)}» – was war das?</div>
+${ai?ai.paid.map(x=>`<div class="sub">${esc(x.label)} ${x.min?hm(x.min)+' h':''} · ${hasDrive(d.date)?'<span style="color:var(--chf)">ausgeblendet – Chauffeur-Einsatz hat Vorrang</span>':'zählt als Arbeitszeit'}</div>`).join('')+ai.ask.map((x,k)=>`<div style="margin-top:6px;padding:6px 8px;border:1px dashed var(--bd);border-radius:8px"><div class="sub">e3: «${esc(x.raw)}» – was war das?</div>
 <input data-gadesc="${d.date}|${k}" value="${esc(x.label.startsWith('Unbekannt')?'':x.label)}" placeholder="z. B. Teamanlass, Kurs" style="margin-top:4px;padding:6px">
 <div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span class="sub">Beginn</span><input type="time" data-ga="${d.date}|${k}" data-min="${x.min}" data-da="${x.code==='DA'?1:0}" value="${x.code==='DA'?(D.settings.daStart||'07:15'):''}" style="width:120px;padding:6px"><span class="sub" data-gaend="${d.date}|${k}">${x.min?(x.code==='DA'?'bis '+plusT(D.settings.daStart||'07:15',x.min+60)+' (Pause 12–13)':'bis –'):'Ende'}</span>${x.min?'':`<input type="time" data-gaende="${d.date}|${k}" style="width:120px;padding:6px">`}</div></div>`).join(''):`<div class="sub">Dienst ${hm(st)} · Istzeit e3 ${d.ist!=null?hm(d.ist):'–'}</div>`}
 ${d.info&&d.info.length?`<div class="sub" style="color:var(--pri)">🌙 ${esc(d.info.join(', '))}</div>`:''}${d.warn.length?`<div class="sub" style="color:var(--wa)">⚠ ${esc(d.warn.join(', '))}</div>`:''}</span><span class="badge ${badge[0]}">${badge[1]}</span></div>`};
@@ -438,7 +440,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>PDF-Export</h2><div class="sub">Arbeitszeiten als PDF, wählbar nach Arbeitgeber und Zeitraum.</div><div class="actions"><button class="pri grow" onclick="App.pdfDlg()">PDF erstellen</button></div></div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 4.0</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 4.1</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
@@ -462,7 +464,7 @@ setInterval(()=>{if(tab==='home'&&!document.hidden&&!$('#modal').classList.conta
 let ovMode='m',ovView='tl',ovY=+today().slice(0,4);
 const ez=n=>n+(n===1?' Einsatz':' Einsätze');
 const lastDay=(y,m)=>new Date(y,m,0).getDate();
-function monthStats(y,m){const mo=`${y}-${String(m).padStart(2,'0')}`;const P=live('police').filter(p=>p.date.startsWith(mo)),C=live('drives').filter(d=>d.date.startsWith(mo));
+function monthStats(y,m){const mo=`${y}-${String(m).padStart(2,'0')}`;const P=live('police').filter(p=>p.date.startsWith(mo)&&!absHidden(p)),C=live('drives').filter(d=>d.date.startsWith(mo));
 return{pDays:new Set(P.filter(p=>p.start).map(p=>p.e3day||p.date)).size,pMin:P.reduce((s,p)=>s+(p.start?dur(p.start,p.end,p.pause):(+p.absMin||0)),0),
 abs:P.filter(p=>!p.start&&p.absMin).reduce((s,p)=>s+p.absMin,0),cN:C.length,cMin:C.reduce((s,d)=>s+dur(d.start,d.end,d.pause),0),open:C.filter(d=>!isPaid(d)).length}}
 function tabHTML(M){let tp=0,tc=0;const rows=M.days.map(d=>{const ph=d.h.reduce((a,x)=>a+dur(x.s,x.e,0),0)+(d.a||[]).reduce((a,x)=>a+x.m,0),ch=d.c.reduce((a,x)=>a+dur(x.s,x.e,x.p),0);tp+=ph;tc+=ch;
@@ -492,7 +494,7 @@ function rangeModel(f,t){const days=[];const n=Math.round((new Date(t+'T12:00')-
 for(let i=0;i<n;i++){const date=addD(f,i);
 const c=live('drives').filter(d=>d.date===date&&d.start&&d.end).sort((a,b)=>a.start.localeCompare(b.start)).map(d=>{const r=restBefore(d);return{s:d.start,e:d.end,p:+d.pause||0,v:[d.vehicle,d.branch].filter(Boolean).join(' · '),r:r?Math.round(r.min):null}});
 const h=live('police').filter(p=>p.date===date&&p.start&&p.end).sort((a,b)=>a.start.localeCompare(b.start)).map(p=>({s:p.start,e:p.end}));
-const ab=live('police').filter(p=>p.date===date&&!p.start&&p.absMin).map(p=>({l:p.note||'Absenz',m:p.absMin}));
+const ab=live('police').filter(p=>p.date===date&&!p.start&&p.absMin&&!hasDrive(date)).map(p=>({l:p.note||'Absenz',m:p.absMin}));
 days.push({date,c,h,a:ab})}
 return{n:myName(),g:Date.now(),f,t,days}}
 function tlHTML(M,asc){const seg={};const add=(dt,a,b,t,ls,le,p)=>{(seg[dt]=seg[dt]||[]).push({a,b,t,ls,le,p})};
@@ -582,7 +584,7 @@ if(ml!==mo){monthEnd();mo=ml;mt={p:0,c:0};mrows=0}
 const rows=[];
 if(pol){const P=live('police').filter(p=>p.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));const S=P.filter(p=>p.start);
 if(S.length){const m=S.reduce((a,p)=>a+dur(p.start,p.end,p.pause),0);rows.push(['Polizei',S.map(p=>p.start+'-'+p.end).join(', '),'',m,[...new Set(S.map(p=>p.kind).filter(Boolean))].join('/')+(S.some(p=>p.note)?' · '+S.map(p=>p.note).filter(Boolean).join(', '):''),'p'])}
-P.filter(p=>!p.start&&p.absMin).forEach(p=>rows.push(['Polizei','(ohne Uhrzeit)','',p.absMin,p.note||'Absenz','p']))}
+P.filter(p=>!p.start&&p.absMin&&!hasDrive(date)).forEach(p=>rows.push(['Polizei','(ohne Uhrzeit)','',p.absMin,p.note||'Absenz','p']))}
 live('drives').filter(d=>d.date===date&&emps.includes(d.employerId)).sort((a,b)=>a.start.localeCompare(b.start)).forEach(d=>rows.push([empName(d.employerId),d.start+'-'+d.end,d.pause?d.pause+' Min.':'',dur(d.start,d.end,d.pause),[d.branch,d.vehicle,d.note].filter(Boolean).join(' · '),'c']));
 if(rows.length&&!mrows){nl(10);doc.setFont('helvetica','bold');doc.setFontSize(10);txt(mo,L,y);doc.setFontSize(8);doc.setFont('helvetica','normal');y+=5}mrows+=rows.length;
 rows.forEach((r,k)=>{nl(5);if(k===0)txt(fmtD(date)+date.slice(2,4),C.d,y);txt(r[0].slice(0,18),C.a,y);const z=doc.splitTextToSize(r[1].replace(/[–—]/g,'-'),50);txt(z[0],C.z,y);txt(r[2],C.p,y);txt(hm(r[3]),C.h+10,y,{align:'right'});
