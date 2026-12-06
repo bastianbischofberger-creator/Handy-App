@@ -437,7 +437,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>PDF-Export</h2><div class="sub">Arbeitszeiten als PDF, wählbar nach Arbeitgeber und Zeitraum.</div><div class="actions"><button class="pri grow" onclick="App.pdfDlg()">PDF erstellen</button></div></div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 3.7</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 3.8</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
@@ -462,7 +462,7 @@ let ovMode='m',ovView='tl',ovY=+today().slice(0,4);
 const ez=n=>n+(n===1?' Einsatz':' Einsätze');
 const lastDay=(y,m)=>new Date(y,m,0).getDate();
 function monthStats(y,m){const mo=`${y}-${String(m).padStart(2,'0')}`;const P=live('police').filter(p=>p.date.startsWith(mo)),C=live('drives').filter(d=>d.date.startsWith(mo));
-return{pDays:new Set(P.filter(p=>p.start).map(p=>p.date)).size,pMin:P.reduce((s,p)=>s+(p.start?dur(p.start,p.end,p.pause):(+p.absMin||0)),0),
+return{pDays:new Set(P.filter(p=>p.start).map(p=>p.e3day||p.date)).size,pMin:P.reduce((s,p)=>s+(p.start?dur(p.start,p.end,p.pause):(+p.absMin||0)),0),
 abs:P.filter(p=>!p.start&&p.absMin).reduce((s,p)=>s+p.absMin,0),cN:C.length,cMin:C.reduce((s,d)=>s+dur(d.start,d.end,d.pause),0),open:C.filter(d=>!isPaid(d)).length}}
 function tabHTML(M){let tp=0,tc=0;const rows=M.days.map(d=>{const ph=d.h.reduce((a,x)=>a+dur(x.s,x.e,0),0)+(d.a||[]).reduce((a,x)=>a+x.m,0),ch=d.c.reduce((a,x)=>a+dur(x.s,x.e,x.p),0);tp+=ph;tc+=ch;
 const any=d.h.length||d.c.length||(d.a||[]).length;
@@ -477,8 +477,9 @@ const S=[...Array(12)].map((_,i)=>monthStats(ovY,i+1));const mx=Math.max(1,...S.
 v.innerHTML=seg+`<div class="card"><div class="mon"><button onclick="App.ovY(-1)">‹</button><b>${ovY}</b><button onclick="App.ovY(1)">›</button></div>
 <div class="grid2"><div class="met"><small>Hauptberuf</small><b>${hm(T.p)} h</b></div><div class="met"><small>Chauffeur · ${ez(T.n)}</small><b>${hm(T.c)} h</b></div>
 <div class="met"><small>davon Ferien / Krankheit</small><b>${hm(T.ab)} h</b></div><div class="met"><small>Lohn offen</small><b style="color:${T.o?'var(--wa)':'inherit'}">${ez(T.o)}</b></div></div></div>
-<div class="card">${S.map((x,i)=>`<div class="row" onclick="App.ovMonth(${i+1})"><div style="flex:1;min-width:0"><div>${MN[i]}</div><div class="bar" style="height:12px;margin-top:4px;background-image:none"><i class="p" style="left:0;width:${x.pMin/mx*100}%;top:0;bottom:0"></i><i class="c" style="left:${x.pMin/mx*100}%;width:${x.cMin/mx*100}%;top:0;bottom:0"></i></div></div>
+<div class="card">${S.map((x,i)=>`<div class="row" onclick="App.ovMonth(${i+1})"><div style="flex:1;min-width:0"><div>${MN[i]}</div><div class="bar" style="height:12px;margin-top:4px;background-image:none"><i class="p" style="left:0;width:${x.pMin/mx*100}%;top:0;bottom:0"></i><i class="c" style="left:${x.pMin/mx*100}%;width:${x.cMin/mx*100}%;top:0;bottom:0"></i></div><div class="sub" style="margin-top:3px">${x.pDays?x.pDays+(x.pDays===1?' Diensttag':' Diensttage'):'keine Diensttage'}${x.cN?' · '+ez(x.cN):''}</div></div>
 <div style="text-align:right;font-size:13px;min-width:92px"><div>${hm(x.pMin)} h</div><div class="sub">${x.cN?'🚚 '+x.cN+' · '+hm(x.cMin)+' h':'–'}</div></div></div>`).join('')}
+<div class="row" style="cursor:default;font-weight:600"><span>Total ${ovY}</span><span style="text-align:right;font-size:13px">${S.reduce((a,x)=>a+x.pDays,0)} Diensttage<br><span class="sub">${ez(T.n)}</span></span></div>
 <div class="lg"><span style="--c:#1e5aa8">Hauptberuf</span><span style="--c:#e8743b">Chauffeur</span></div></div>`}
 
 /* ---------- Polizeikontrolle (56 Tage) ---------- */
