@@ -440,7 +440,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>PDF-Export</h2><div class="sub">Arbeitszeiten als PDF, wählbar nach Arbeitgeber und Zeitraum.</div><div class="actions"><button class="pri grow" onclick="App.pdfDlg()">PDF erstellen</button></div></div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 4.1</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» erstellt zwei Dateien: die Backup-Datei (JSON, für «Backup laden») und ein lesbares PDF des laufenden Jahres (Hauptberuf und alle Arbeitgeber). Auf dem iPhone öffnet sich das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 4.2</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
@@ -617,12 +617,21 @@ function csv(){const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';let r=['Berei
 for(const d of drivesOfMonth())r.push(['Chauffeur',fmtDL(d.date),d.start,d.end,d.pause,hm(dur(d.start,d.end,d.pause)),empName(d.employerId)+(d.branch?' '+d.branch:''),isPaid(d)?'erhalten '+fmtDL(paidOn(d)):'offen',d.vehicle,d.note].map(q).join(';'));
 for(const p of live('police').filter(p=>p.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date)))r.push(['Polizei',fmtDL(p.date),p.start,p.end,p.pause,hm(dur(p.start,p.end,p.pause)),p.kind,'','',p.note].map(q).join(';'));
 dl(`arbeitszeit_${ym}.csv`,'﻿'+r.join('\r\n'),'text/csv')}
+async function backupPdf(){const y=today().slice(0,4),f=y+'-01-01',t=y+'-12-31';
+const emps=live('employers').filter(e=>live('drives').some(d=>d.employerId===e.id&&d.date>=f&&d.date<=t)).map(e=>e.id);
+const r=await makePdf(['__pol',...emps],f,t,'Jahr '+y);return{...r,name:`arbeitszeit_backup_${today()}_Jahr_${y}.pdf`}}
 async function backup(){const name=`arbeitszeit_backup_${today()}.json`,data=JSON.stringify(D,null,1);
 const mark=()=>{D.settings={...D.settings,lastBackup:today(),upd:now()};changed()};
-try{const f=new File([data],name,{type:'application/json'});
-if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Backup Arbeitszeit'});mark();toast('Backup gesendet');return}}
-catch(e){if(e&&e.name==='AbortError')return}
-dl(name,data,'application/json');mark();toast('Backup heruntergeladen')}
+let pdf=null;toast('Backup wird erstellt …');try{pdf=await backupPdf()}catch(e){console.error(e)}
+const files=[new File([data],name,{type:'application/json'})];if(pdf)files.push(new File([pdf.blob],pdf.name,{type:'application/pdf'}));
+const done=()=>{mark();toast(pdf?'Backup gesendet (2 Dateien)':'Backup gesendet (ohne PDF)')};
+const share=async()=>{await navigator.share({files,title:'Backup Arbeitszeit'});done()};
+const canShare=()=>{try{return navigator.canShare&&navigator.canShare({files})}catch(e){return false}};
+if(canShare()){try{await share();return}catch(e){if(e&&e.name==='AbortError')return;
+if(e&&e.name==='NotAllowedError'){open(`<h2>Backup bereit</h2><div class="sub">${files.map(x=>esc(x.name)).join('<br>')}</div>${pdf?'':'<div class="hint wa" style="margin-top:8px">PDF konnte nicht erstellt werden, das Backup enthält nur die JSON-Datei.</div>'}<div class="actions"><button class="pri grow" id="bkShare">Backup senden</button><button onclick="App.close()">Abbrechen</button></div>`);
+$('#bkShare').onclick=async()=>{try{await share();close()}catch(e){if(e&&e.name==='AbortError')return;close();dlAll()}};return}}}
+dlAll();
+function dlAll(){dl(name,data,'application/json');if(pdf)setTimeout(()=>dl(pdf.name,pdf.blob,'application/pdf'),400);mark();toast(pdf?'Backup heruntergeladen (2 Dateien)':'Backup heruntergeladen (ohne PDF)')}}
 const BACKUP_DAYS=90;
 const backupDue=()=>{const l=D.settings.lastBackup;if(!l)return live('drives').length+live('police').length>0;return(new Date(today())-new Date(l))/864e5>=BACKUP_DAYS};
 function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(async t=>{const x=JSON.parse(t);if(!x.drives)throw 0;if(!(await ask('Backup mit den aktuellen Daten zusammenführen?')))return;D=merge(D,x);changed();toast('Backup geladen.')}).catch(()=>toast('Ungültige Datei.'))}
