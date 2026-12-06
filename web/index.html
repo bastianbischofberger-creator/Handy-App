@@ -351,7 +351,8 @@
     // Copyright-Vermerk auf der Karte, in Dialogen, in der Teilen-Ansicht und im geteilten Bild
     const COPYRIGHT = '© 2026 Bastian Bischofberger';
     if (COPYRIGHT) {
-      document.getElementById('attribution').textContent = '© swisstopo · ' + COPYRIGHT;
+      // Polizei: Karte und App getrennt nennen, damit klar ist, dass die Kartendaten von swisstopo sind (Quellenangabe OGD)
+      document.getElementById('attribution').textContent = CFG.privat ? 'Karte © swisstopo · App ' + COPYRIGHT : '© swisstopo · ' + COPYRIGHT;
       document.getElementById('dialogBox').dataset.copy = COPYRIGHT;
     }
     const APP_FILE = APP_NAME.replace(/ /g, '-');
@@ -2037,7 +2038,7 @@
         ctx.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
         ctx.fillStyle = '#555';
         ctx.fillText(APP_NAME + ' · ' + stamp + ' · © swisstopo', 16, h + footer - 12 - (COPYRIGHT ? 16 : 0));
-        if (COPYRIGHT) ctx.fillText(COPYRIGHT, 16, h + footer - 12);
+        if (COPYRIGHT) ctx.fillText((CFG.privat ? 'App ' : '') + COPYRIGHT, 16, h + footer - 12);
         return { canvas, stamp, center: c };
       }
       ctx.fillStyle = '#222';
@@ -2048,7 +2049,7 @@
       ctx.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.fillStyle = '#555';
       ctx.fillText('Kartenmitte ' + c.lat.toFixed(5) + ', ' + c.lng.toFixed(5) + ' · © swisstopo', 10, h + 32);
-      if (COPYRIGHT) ctx.fillText(COPYRIGHT, 10, h + 48);
+      if (COPYRIGHT) ctx.fillText((CFG.privat ? 'App ' : '') + COPYRIGHT, 10, h + 48);
       return { canvas, stamp, center: c };
     }
 
@@ -2343,8 +2344,19 @@
         '<li>Daten löschen: im Papierkorb «Alles löschen», oder die Website-Daten des Browsers löschen. Wird die App entfernt oder der Verlauf gelöscht, ist die Skizze weg.</li>' +
         '<li>iPhone: Safari kann Daten einer Website nach 7 Tagen ohne Nutzung löschen. Als App auf dem Home-Bildschirm passiert das nicht.</li>' +
         '</ul>' +
+        (CFG.privat ? '<h4>🗺️ Kartendaten und Quellen</h4>' +
+        '<ul>' +
+        '<li><b>Luftbild</b> (SWISSIMAGE) und <b>Vektorkarte</b> (Basiskarte): © swisstopo, Bundesamt für Landestopografie.</li>' +
+        '<li><b>Adresssuche</b>, <b>Adresse zu einem Punkt</b> (Gebäude- und Wohnungsregister, © BFS) und <b>Gemeinde</b> (swissBOUNDARIES3D, © swisstopo): über die Dienste von geo.admin.ch.</li>' +
+        '<li>Es sind freie Geodaten des Bundes (Open Government Data). Sie dürfen auch gewerblich genutzt werden, die Quelle muss angegeben sein. ' +
+        'Darum steht «© swisstopo» auf der Karte und auf jedem geteilten Bild.</li>' +
+        '<li>Die Kartendienste des Bundes laufen ohne Verfügbarkeitsgarantie. Fallen sie aus, fehlen Kartenbilder und Adresssuche; gezeichnete Lagen bleiben erhalten.</li>' +
+        '<li><a href="https://www.swisstopo.admin.ch/ogd-conditions" target="_blank" rel="noopener">Nutzungsbedingungen swisstopo</a> · ' +
+        '<a href="https://www.geo.admin.ch/de/allgemeine-nutzungsbedingungen-bgdi" target="_blank" rel="noopener">Nutzungsbedingungen geo.admin.ch</a></li>' +
+        '</ul>' : '') +
         '<h4>©️ Nutzung</h4>' +
-        '<p>Dieses Produkt darf ohne ausdrückliches Einverständnis von Bastian Bischofberger nicht weiterverwendet, kopiert oder weitergegeben werden.</p>' +
+        '<p>Dieses Produkt darf ohne ausdrückliches Einverständnis von Bastian Bischofberger nicht weiterverwendet, kopiert oder weitergegeben werden.' +
+        (CFG.privat ? ' Das gilt für die App selbst; die Kartendaten gehören swisstopo bzw. dem Bund.' : '') + '</p>' +
         (CFG.version ? '<p style="color:#888;font-size:12px;margin-top:10px">Version vom ' + esc(CFG.version) + '</p>' : '');
       document.getElementById('dialogExtra').appendChild(box);
     }
