@@ -591,6 +591,18 @@
     });
 
     let tileLayer = null;
+    // Polizei Lagekarte: Offline-Karten für gewählte Gebiete (privat/offline.js, Service Worker privat/sw.js)
+    let offlineKarte = null;
+    if (CFG.privat) {
+      const s = document.createElement('script');
+      s.src = 'privat/offline.js';
+      s.onload = () => {
+        if (!window.PolOffline) return;
+        offlineKarte = window.PolOffline({ map, dialog, button, esc, PFX, rasterUrl: BASE_MAPS.luftbild.url, vectorStyle: BASE_MAPS.vektor.style, getLayer: () => tileLayer });
+      };
+      document.head.appendChild(s);
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('privat/sw.js').catch(() => {});
+    }
     // Kacheln mit CORS laden, damit sie ins geteilte Bild dürfen. Klappt das nicht, ohne CORS weiter.
     let useCors = true;
     let detailFailed = false;
@@ -608,6 +620,8 @@
       const layer = tileLayer = L.tileLayer(BASE_MAPS[key].url, opts).addTo(map);
       layer.on('tileload', () => { loadedAny = true; });
       layer.on('tileerror', (e) => {
+        // Polizei: ohne Internet in einer Offline-Karte über der gespeicherten Stufe die gröbere vergrössern (privat/offline.js)
+        if (CFG.privat && offlineKarte && !e.polOk) { offlineKarte.onTileError(layer, e.coords, () => { e.polOk = true; layer.fire('tileerror', e); }); return; }
         // gibt es die feinste Stufe doch nicht: wieder ab 18 vergrössern
         if (e.coords && e.coords.z > 18 && layer.options.maxNativeZoom > 18) {
           detailFailed = true;
@@ -658,6 +672,8 @@
         if (!gl) {
           // mindestens doppelte Auflösung, damit auch das geteilte Bild scharf ist
           gl = new maplibregl.Map({ container: glDiv, style: styleUrl, interactive: false, attributionControl: false,
+            // Polizei: gespeicherte Offline-Gebiete zuerst aus dem Gerät (privat/offline.js)
+            transformRequest: CFG.privat ? (url) => (offlineKarte ? offlineKarte.transformRequest(url) : undefined) : undefined,
             preserveDrawingBuffer: true, fadeDuration: 0, pixelRatio: Math.max(2, window.devicePixelRatio || 1) });
           gl.once('load', () => { glReady = true; clearTimeout(glTimer); });
           gl.on('error', () => { if (!glReady) vectorFailed(); });
@@ -2355,7 +2371,9 @@
         '<li><b>Adresssuche</b>, <b>Adresse zu einem Punkt</b> (Gebäude- und Wohnungsregister, © BFS) und <b>Gemeinde</b> (swissBOUNDARIES3D, © swisstopo): über die Dienste von geo.admin.ch.</li>' +
         '<li>Es sind freie Geodaten des Bundes (Open Government Data). Sie dürfen auch gewerblich genutzt werden, die Quelle muss angegeben sein. ' +
         'Darum steht «© swisstopo» auf der Karte und auf jedem geteilten Bild.</li>' +
-        '<li>Die Kartendienste des Bundes laufen ohne Verfügbarkeitsgarantie. Fallen sie aus, fehlen Kartenbilder und Adresssuche; gezeichnete Lagen bleiben erhalten.</li>' +
+        '<li>Die Kartendienste des Bundes laufen ohne Verfügbarkeitsgarantie. Fallen sie aus, fehlen Kartenbilder und Adresssuche; gezeichnete Lagen bleiben erhalten. ' +
+        'Gebiete, die unter Einstellungen › Offline-Karten gespeichert sind, gehen dann trotzdem (Adresssuche nicht).</li>' +
+        '<li><b>Offline-Karten:</b> werden nur auf Knopfdruck und gebremst geladen, nur für das gewählte Gebiet, damit die Dienste des Bundes fair genutzt werden (Fair Use).</li>' +
         '<li><a href="https://www.swisstopo.admin.ch/ogd-conditions" target="_blank" rel="noopener">Nutzungsbedingungen swisstopo</a> · ' +
         '<a href="https://www.geo.admin.ch/de/allgemeine-nutzungsbedingungen-bgdi" target="_blank" rel="noopener">Nutzungsbedingungen geo.admin.ch</a></li>' +
         '</ul>' : '') +
@@ -2396,6 +2414,24 @@
       extra.appendChild(label);
       extra.appendChild(r);
       extra.appendChild(note);
+      // Polizei: Offline-Karten (Gebiete fürs Arbeiten ohne Internet)
+      if (CFG.privat) {
+        const ol = document.createElement('div');
+        ol.className = 'optLabel';
+        ol.textContent = 'Offline-Karten';
+        const ob = button('🗺️  Gebiete für offline speichern', 'primary', () => {
+          document.getElementById('dialog').classList.remove('open');
+          if (offlineKarte) setTimeout(offlineKarte.menu);
+        });
+        const on = document.createElement('div');
+        on.className = 'optLabel';
+        on.style.fontWeight = 'normal';
+        const n = offlineKarte ? offlineKarte.areas().length : 0;
+        on.textContent = n ? n + (n === 1 ? ' Gebiet' : ' Gebiete') + ' gespeichert.' : 'Karte für Gemeinden, Kantone oder einen Ausschnitt aufs Gerät laden, damit sie auch ohne Internet geht.';
+        extra.appendChild(ol);
+        extra.appendChild(ob);
+        extra.appendChild(on);
+      }
       if (LIVE) LIVE.settings(extra);
     }
 
