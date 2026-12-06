@@ -19,11 +19,17 @@ def rep(a, b):
     if a not in src:
         raise SystemExit('build-privat: nicht gefunden: ' + a)
     src = src.replace(a, b)
+# Zusatzmodul Live-Zusammenarbeit: nur eingeschaltet, wenn der Kunde LIVE_SERVER=https://… setzt (sonst in der App unsichtbar)
+import re
+LIVE_URL = os.environ.get('LIVE_SERVER', '').strip().rstrip('/')
+if LIVE_URL and not re.match(r'^https?://[A-Za-z0-9.:\[\]_-]+(/[A-Za-z0-9._~/-]*)?$', LIVE_URL):
+    raise SystemExit('build-privat: LIVE_SERVER ungültig: ' + LIVE_URL)
+LIVE = ("live: '" + LIVE_URL + "', ") if LIVE_URL else ''
 # Name im Seitentitel und auf dem Home-Bildschirm
 rep('<title>Lagekarte</title>', '<title>Polizei Lagekarte</title>')
 rep('name="apple-mobile-web-app-title" content="Lagekarte"', 'name="apple-mobile-web-app-title" content="Polizei Lagekarte"')
 # Alle relativen Pfade (vendor/, shared/, ...) zeigen weiter auf den Hauptordner
-rep('<head>\n', '<head>\n  <!-- automatisch erzeugt aus web/index.html durch tools/build-privat.sh, nicht von Hand ändern -->\n  <base href="../" />\n  <script>window.LAGE_CFG = { prefix: \'privatkarte.\', privat: true, name: \'Polizei Lagekarte\', version: \'' + VERSION + '\' };</script>\n')
+rep('<head>\n', '<head>\n  <!-- automatisch erzeugt aus web/index.html durch tools/build-privat.sh, nicht von Hand ändern -->\n  <base href="../" />\n  <script>window.LAGE_CFG = { ' + LIVE + 'prefix: \'privatkarte.\', privat: true, name: \'Polizei Lagekarte\', version: \'' + VERSION + '\' };</script>\n')
 # ?v=<Prüfsumme>: neues Bild = neue Adresse, damit Handys kein altes Logo aus dem Zwischenspeicher zeigen
 import hashlib
 v = lambda f: f + '?v=' + hashlib.md5(open(f, 'rb').read()).hexdigest()[:8]
