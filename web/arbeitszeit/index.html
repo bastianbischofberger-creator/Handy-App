@@ -231,12 +231,10 @@ function monthNav(){const[y,m]=ym.split('-').map(Number);return`<div class="mon"
 function render(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
 const v=$('#view');({home:rHome,ov:rOv,ctrl:rCtrl,drive:rDrive,pay:rPay,police:rPolice,set:rSet,notes:rNotes})[tab](v);
 if(['drive','pay','police'].includes(tab))v.insertAdjacentHTML('afterbegin',`<div class="seg">${[['drive','Chauffeur'],['pay','Lohn'],['police','Polizei']].map(([t,l])=>`<button class="${tab===t?'on':''}" onclick="App.go('${t}')">${l}</button>`).join('')}</div>`)}
-function newEntry(){open(`<h2>Neuer Eintrag</h2>
-<button class="big" onclick="App.close();App.editDrive()"><span class="ic">🚚</span><span><b>Chauffeur-Einsatz</b><small>Einsatz für einen Arbeitgeber erfassen</small></span></button>
-<button class="big" onclick="App.close();App.editPolice()"><span class="ic">👮</span><span><b>Polizeidienst</b><small>Diensttag von Hand erfassen</small></span></button>
-<div class="sub" style="margin:4px 0 8px">Mehrere auf einmal:</div>
-<div class="actions" style="margin-top:0"><button class="grow" onclick="App.close();App.importDlg()">e3 importieren</button><button class="grow" onclick="App.close();App.drvImport()">Liste einfügen</button></div>
-<div class="actions"><button class="grow" onclick="App.close()">Abbrechen</button></div>`)}
+function newEntry(step){const B=(on,ic,t,sub)=>`<button class="big" onclick="${on}"><span class="ic">${ic}</span><span><b>${t}</b><small>${sub}</small></span></button>`;
+if(step==='c')return open(`<h2>Chauffeur</h2>${B("App.close();App.editDrive()",'✏️','Einsatz erfassen','Einen Einsatz von Hand eintragen')}${B("App.close();App.drvImport()",'📋','Liste einfügen','Mehrere Einsätze aus einer Liste übernehmen')}<div class="actions"><button class="grow" onclick="App.newEntry()">Zurück</button></div>`);
+if(step==='p')return open(`<h2>Polizeidienst</h2>${B("App.close();App.editPolice()",'✏️','Diensttag erfassen','Einen Dienst von Hand eintragen')}${B("App.close();App.importDlg()",'📥','e3 importieren','Zeitnachweis als CSV aus e3 übernehmen')}<div class="actions"><button class="grow" onclick="App.newEntry()">Zurück</button></div>`);
+open(`<h2>Neuer Eintrag</h2>${B("App.newEntry('c')",'🚚','Chauffeur','Einsatz für einen Arbeitgeber')}${B("App.newEntry('p')",'👮','Polizeidienst','Dienst von Hand oder e3-Import')}<div class="actions"><button class="grow" onclick="App.close()">Abbrechen</button></div>`)}
 function rNotes(v){const L=live('notes').sort((a,b)=>(b.upd||'').localeCompare(a.upd||''));
 v.innerHTML=`<div class="actions" style="margin:0 0 12px"><button class="pri grow" onclick="App.editNote()">＋ Notiz</button></div>
 <div class="card">${L.length?L.map(n=>`<div class="row" onclick="App.editNote('${n.id}')"><div style="min-width:0;flex:1"><div style="font-weight:600">${esc(n.title||'Ohne Titel')}</div>${n.text?`<div class="sub" style="white-space:pre-wrap;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(n.text)}</div>`:''}</div></div>`).join(''):'<div class="empty">Noch keine Notizen.</div>'}</div>`}
@@ -439,7 +437,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>PDF-Export</h2><div class="sub">Arbeitszeiten als PDF, wählbar nach Arbeitgeber und Zeitraum.</div><div class="actions"><button class="pri grow" onclick="App.pdfDlg()">PDF erstellen</button></div></div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 3.6</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» öffnet auf dem iPhone das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 3.7</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
