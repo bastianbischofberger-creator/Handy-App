@@ -1,0 +1,11 @@
+{
+  "name": "polizei-lagekarte-live",
+  "version": "1.0.0",
+  "description": "Polizei Lagekarte: Server für das Zusatzmodul Live-Zusammenarbeit",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "Bastian Bischofberger",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node server.js", "test": "node --test test/*.test.js" }
+}
