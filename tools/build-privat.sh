@@ -31,6 +31,7 @@ rep('href="icon-180.png"', 'href="' + v('privat/icon-180.png') + '"')
 rep('href="favicon.png"', 'href="' + v('privat/favicon.png') + '"')
 rep('href="manifest.webmanifest"', 'href="' + v('privat/manifest.webmanifest') + '"')
 src = src.replace('src="logo.png"', 'src="' + v('privat/logo.png') + '"')
+rep("s.src = 'privat/offline.js';", "s.src = '" + v('privat/offline.js') + "';")
 open('privat/index.html', 'w', encoding='utf-8').write(src)
 # auch im Manifest (Home-Bildschirm-Symbol) die Prüfsumme anhängen
 import json

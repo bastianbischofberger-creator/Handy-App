@@ -1,0 +1,46 @@
+/* Service Worker der Polizei Lagekarte (nur /privat/).
+   1. App-Dateien: zuerst aus dem Netz (immer neuste Version), ohne Verbindung aus dem Zwischenspeicher.
+      So startet die App auch offline.
+   2. Luftbild-Kacheln von swisstopo: liegen sie im Cache «pol-karten» (Offline-Karten, siehe privat/offline.js),
+      kommen sie von dort, sonst normal aus dem Internet. Hier wird nichts von selbst gespeichert.
+   Nach Änderungen an der Liste SHELL die Versionsnummer erhöhen. */
+const CACHE = 'pol-shell-1';
+const TILES = 'pol-karten';
+const SHELL = ['./', './index.html', './offline.js', './logo.png', './favicon.png', './icon-180.png', './icon-192.png', './icon-512.png',
+  './manifest.webmanifest', './schadenplatz.webp', '../shared/fwdemo.js', '../shared/fwform.js', '../shared/lagetypen.js',
+  '../vendor/leaflet/leaflet.js', '../vendor/leaflet/leaflet.css',
+  '../vendor/leaflet-rotate/leaflet-rotate.js', '../vendor/qrcode-generator/qrcode.js',
+  '../vendor/maplibre-gl/maplibre-gl.js', '../vendor/maplibre-gl/maplibre-gl.css'];
+
+self.addEventListener('install', (e) => {
+  // einzeln, damit eine fehlende Datei nicht alles verhindert
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))));
+  self.skipWaiting();
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('pol-shell-') && k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+self.addEventListener('fetch', (e) => {
+  const r = e.request;
+  if (r.method !== 'GET') return;
+  const u = new URL(r.url);
+  if (u.hostname === 'wmts.geo.admin.ch') {
+    e.respondWith(caches.open(TILES).then((c) => c.match(r.url)).then((hit) => hit || fetch(r)).catch(() => fetch(r)));
+    return;
+  }
+  if (u.origin !== location.origin) return;
+  e.respondWith(caches.open(CACHE).then(async (c) => {
+    try {
+      const res = await timeout(fetch(r, { cache: 'no-cache' }), 5000);
+      if (res && res.ok) { c.put(r, res.clone()); return res; }
+      if (res) return res;
+    } catch (err) {}
+    const hit = await c.match(r, { ignoreSearch: true });
+    if (hit) return hit;
+    if (r.mode === 'navigate') return (await c.match('./index.html', { ignoreSearch: true })) || (await c.match('./')) || Response.error();
+    return Response.error();
+  }));
+});
