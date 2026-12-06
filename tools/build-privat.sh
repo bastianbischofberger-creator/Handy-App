@@ -31,6 +31,7 @@ rep('href="icon-180.png"', 'href="' + v('privat/icon-180.png') + '"')
 rep('href="favicon.png"', 'href="' + v('privat/favicon.png') + '"')
 rep('href="manifest.webmanifest"', 'href="' + v('privat/manifest.webmanifest') + '"')
 src = src.replace('src="logo.png"', 'src="' + v('privat/logo.png') + '"')
+rep("s.src = 'privat/offline.js';", "s.src = '" + v('privat/offline.js') + "';")
 # Zusatzmodul Live-Zusammenarbeit: nur in der Polizei Lagekarte (ohne Server-Adresse unsichtbar)
 rep('<script src="shared/lagetypen.js?v=1"></script>\n', '<script src="shared/lagetypen.js?v=1"></script>\n  <script src="' + v('privat/live.js') + '"></script>\n')
 # Kartendrehung: eigene Umsetzung (privat/kartendrehung.js) statt der GPL-Erweiterung leaflet-rotate,
