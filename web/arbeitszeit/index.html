@@ -248,7 +248,7 @@ if(id)$('#n_del').onclick=async()=>{if(await ask('Notiz löschen?')){remove('not
 function drivesOfMonth(){return live('drives').filter(d=>d.date.startsWith(ym)).sort((a,b)=>a.date.localeCompare(b.date)||(a.start||'').localeCompare(b.start||''))}
 const empName=id=>byId('employers',id)?.name||'–';
 const isPaid=d=>!!d.paidDate||!!(d.paymentId&&byId('payments',d.paymentId)&&!byId('payments',d.paymentId).del);
-const cleanNote=t=>(t||'').split(' · ').map(x=>x.trim()).filter(x=>x&&!/^Nachtdienst-Ende/.test(x)&&!/^Tagesdienst .*07:15/.test(x)).join(' · ');
+const cleanNote=t=>String(t||'').replace(/🌙/g,'').replace(/Nachtdienst-Ende[^·,;]*(\([^)]*\))?/gi,'').replace(/Tagesdienst[^·;]*07:15[^·;]*(\([^)]*\))?/gi,'').replace(/ausgestempelt\s*\d{1,2}:\d{2}\)?/gi,'').replace(/\b(SV|Inkov|BDR\d?|ZwiVer|mp|GUP|GLKO|DA|GA|BU|K|F)\s+\d+(:\d{2})?\b/g,'').replace(/\s*,\s*(,\s*)+/g,', ').split(/\s*[·;]\s*/).map(x=>x.replace(/^[\s,]+|[\s,]+$/g,'')).filter(Boolean).join(' · ');
 const hasDrive=date=>live('drives').some(d=>d.date===date);
 const absHidden=p=>!p.start&&!!p.absMin&&hasDrive(p.date);
 const paidOn=d=>d.paidDate||(d.paymentId&&byId('payments',d.paymentId)?byId('payments',d.paymentId).date:'');
@@ -441,7 +441,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>PDF-Export</h2><div class="sub">Arbeitszeiten als PDF, wählbar nach Arbeitgeber und Zeitraum.</div><div class="actions"><button class="pri grow" onclick="App.pdfDlg()">PDF erstellen</button></div></div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» erstellt zwei Dateien: die Backup-Datei (JSON, für «Backup laden») und ein lesbares PDF des laufenden Jahres (Hauptberuf und alle Arbeitgeber). Auf dem iPhone öffnet sich das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 4.2</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» erstellt zwei Dateien: die Backup-Datei (JSON, für «Backup laden») und ein lesbares PDF des laufenden Jahres (Hauptberuf und alle Arbeitgeber). Auf dem iPhone öffnet sich das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 4.3</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
