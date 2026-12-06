@@ -33,6 +33,12 @@ rep('href="manifest.webmanifest"', 'href="' + v('privat/manifest.webmanifest') +
 src = src.replace('src="logo.png"', 'src="' + v('privat/logo.png') + '"')
 # Zusatzmodul Live-Zusammenarbeit: nur in der Polizei Lagekarte (ohne Server-Adresse unsichtbar)
 rep('<script src="shared/lagetypen.js?v=1"></script>\n', '<script src="shared/lagetypen.js?v=1"></script>\n  <script src="' + v('privat/live.js') + '"></script>\n')
+# Kartendrehung: eigene Umsetzung (privat/kartendrehung.js) statt der GPL-Erweiterung leaflet-rotate,
+# damit die Polizei Lagekarte ohne GPL-Code weitergegeben werden kann. Die Feuerwehr-Lagekarte bleibt unverändert.
+rep('<script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>', '<script src="' + v('privat/kartendrehung.js') + '"></script>')
+rep('// Karte drehen (Erweiterung leaflet-rotate)', '// Karte drehen (eigene Kartendrehung, privat/kartendrehung.js)')
+if 'leaflet-rotate' in src:
+    raise SystemExit('build-privat: leaflet-rotate noch eingebunden')
 open('privat/index.html', 'w', encoding='utf-8').write(src)
 # auch im Manifest (Home-Bildschirm-Symbol) die Prüfsumme anhängen
 import json
