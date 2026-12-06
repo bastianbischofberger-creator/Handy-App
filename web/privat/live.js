@@ -431,7 +431,8 @@
     if (user && user.rolle === 'admin') link('Benutzer verwalten', benutzerListe);
     link('Passwort ändern', () => pwSetzen(false));
     link('Abmelden', abmelden);
-    extra.appendChild(row);
+    // unter die Knöpfe (im Knopf-Bereich, damit der nächste Dialog die Zeile wieder entfernt)
+    document.getElementById('dialogButtons').appendChild(row);
   }
   async function abmelden() {
     try { await api('POST', '/api/abmelden'); } catch (e) {}
@@ -652,7 +653,7 @@
     A = api_;
     const css = document.createElement('style');
     css.textContent = [
-      '#livePill { pointer-events: auto; margin-left: 8px; display: flex; align-items: center; gap: 6px; max-width: 60vw; border: 0; border-radius: 18px; padding: 7px 12px;',
+      '#livePill { pointer-events: auto; margin-left: 8px; display: flex; align-items: center; gap: 6px; max-width: calc(100vw - 96px); border: 0; border-radius: 18px; padding: 7px 12px;',
       '  background: #1f2a44; color: #fff; font: 600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.35); align-self: center; }',
       '#livePill i { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 5px; background: #4CAF50; box-shadow: 0 0 0 3px rgba(76,175,80,.35); }',
       '#livePill b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }',
@@ -665,7 +666,7 @@
       '.liveList button small { display: block; font-size: 12px; color: #666; margin-top: 2px; }',
       '.liveList.static .msg { border-top: 1px solid #eee; }',
       '.liveList.static .msg:first-child { border-top: 0; }',
-      '.liveLinks { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 12px; }',
+      '.liveLinks { flex: 0 0 auto; width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 4px; }',
       '.liveLinks button { border: 0; background: none; color: #1565C0; font-size: 14px; padding: 6px 2px; text-decoration: underline; }',
       '.liveErr { background: #FFEBEE; color: #B71C1C; border-radius: 8px; padding: 8px 10px; font-size: 14px; margin-bottom: 10px; }',
       '.liveSeg { margin: 4px 0 10px; } .liveSeg button { font-size: 13px; }',
