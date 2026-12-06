@@ -1,0 +1,6 @@
+# Adresse anpassen: der DNS-Name des Servers
+lage.beispiel.ch {
+	reverse_proxy lagekarte-live:8080 {
+		flush_interval -1
+	}
+}

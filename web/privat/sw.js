@@ -9,7 +9,7 @@ const TILES = 'pol-karten';
 const SHELL = ['./', './index.html', './offline.js', './logo.png', './favicon.png', './icon-180.png', './icon-192.png', './icon-512.png',
   './manifest.webmanifest', './schadenplatz.webp', '../shared/fwdemo.js', '../shared/fwform.js', '../shared/lagetypen.js',
   '../vendor/leaflet/leaflet.js', '../vendor/leaflet/leaflet.css',
-  '../vendor/leaflet-rotate/leaflet-rotate.js', '../vendor/qrcode-generator/qrcode.js',
+  './kartendrehung.js', './live.js', '../vendor/qrcode-generator/qrcode.js',
   '../vendor/maplibre-gl/maplibre-gl.js', '../vendor/maplibre-gl/maplibre-gl.css'];
 
 self.addEventListener('install', (e) => {

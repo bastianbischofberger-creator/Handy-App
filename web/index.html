@@ -477,8 +477,11 @@
       } catch (e) {}
       return { symbols: [], lines: [] };
     }
+    // Polizei: Zusatzmodul Live-Zusammenarbeit (privat/live.js, nur mit eigenem Server und Anmeldung)
+    const LIVE = CFG.privat && window.LageLive ? window.LageLive : null;
     function save() {
       if (viewOnly || printOnly) return;
+      if (LIVE && LIVE.active) { LIVE.changed(); return; } // Live-Lage: an den Server statt in den Gerätespeicher
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(drawing)); } catch (e) {}
       saveSketch();
     }
@@ -1310,6 +1313,7 @@
         }
       }
       // Empfänger einer geteilten Lage soll wissen, dass er nur schaut
+      if (viewOnly && LIVE && LIVE.active) return 'Live-Lage: nur ansehen.';
       if (viewOnly) return 'Geteilte Lage: nur ansehen. Deine eigene Zeichnung bleibt unverändert.';
       return '';
     }
@@ -2166,6 +2170,7 @@
         // bei «Nur ansehen» gibt es nur das Bild
         { label: '📤  Teilen', primary: true, onClick: viewOnly ? shareSnapshot : shareMenu },
         { label: '🔍  Adresse suchen', primary: true, onClick: searchAddress },
+        ...(LIVE && LIVE.on() ? [{ label: LIVE.label(), primary: true, onClick: () => setTimeout(LIVE.menu) }] : []),
         ...(viewOnly || CFG.privat ? [] : [{ label: '🖨  Drucken (A1)', primary: true, onClick: startPrint }]),
         ...(viewOnly || CFG.privat ? [] : [{ label: '🏠  Dashboard (Skizzen)', primary: true, onClick: showDash }]),
         { label: '⚙️  Einstellungen', primary: true, onClick: () => setTimeout(settingsMenu) },
@@ -2427,6 +2432,7 @@
         extra.appendChild(ob);
         extra.appendChild(on);
       }
+      if (LIVE) LIVE.settings(extra);
     }
 
     // Adresse oder Ort suchen (kostenlose Suche von swisstopo) und dort die rote Nadel setzen
@@ -2624,6 +2630,7 @@
       }
     }
     function leaveViewOnly() {
+      if (LIVE && LIVE.active) { LIVE.leave(); return; }
       viewOnly = false;
       drawing = load();
       setMode({ kind: 'ansehen' });
@@ -3594,6 +3601,13 @@
     }
     renderDrawing();
     renderUI();
+    if (LIVE) LIVE.init({
+      CFG, map, ITEM_TYPES, LINE_TYPES, dialog, load,
+      get drawing() { return drawing; },
+      set drawing(d) { drawing = d; },
+      renderDrawing: () => { renderDrawing(); renderUI(); },
+      setReadOnly: (on) => { viewOnly = on; setMode({ kind: 'ansehen' }); },
+    }, { autoJoin: !hadLink });
     window.addEventListener('resize', renderUI);
     startWatching();
   })();
