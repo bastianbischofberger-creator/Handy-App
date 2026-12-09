@@ -42,3 +42,6 @@ yarn-error.*
 
 # Polizei Lagekarte (web/privat/): wird beim Veröffentlichen erzeugt (tools/build-privat.sh)
 /web/privat/index.html
+
+# Verkaufs-Build (tools/build-verkauf.sh)
+verkauf-paket/

@@ -1,0 +1,45 @@
+Polizei Lagekarte · Paket für den eigenen Server
+Stand: {{VERSION}}
+
+INHALT
+  app/           Die App. Diesen Ordner auf den Webserver kopieren.
+    index.html     leitet weiter auf privat/ (die App selbst)
+    privat/        App: index.html, Logo, Symbole, Offline-Karten, Live-Modul
+    shared/        Signaturen, Symbole, Fahrzeuge und Zonen (lagetypen.js)
+    vendor/        Bibliotheken Leaflet, MapLibre, QR-Code (mit Lizenztexten)
+  live-server/   Optional: Server für die Live-Zusammenarbeit (Docker),
+                 Anleitung in live-server/README.md
+  LIZENZ.txt     Nutzungsbedingungen und Drittkomponenten
+
+EINRICHTEN
+  1. Den Ordner app/ auf einen Webserver kopieren (IIS, Apache, nginx oder
+     statisches Hosting). Kein Build-Schritt, keine Datenbank nötig.
+     Die Ordnerstruktur bleibt, wie sie ist.
+  2. HTTPS einrichten. Ortung, Teilen und «Zum Home-Bildschirm» gehen nur
+     über https://.
+  3. Im Intranet müssen die Geräte wmts.geo.admin.ch, vectortiles.geo.admin.ch
+     und api3.geo.admin.ch erreichen (Firewall/Proxy).
+  4. Adresse verteilen (Link, QR-Code oder MDM). Die App liegt unter
+     https://<server>/<ordner>/privat/
+
+ANPASSEN (Inhalte)
+  Name der App      app/privat/index.html (<title>, apple-mobile-web-app-title,
+                    window.LAGE_CFG name) und app/privat/manifest.webmanifest
+  Logo, Symbole     app/privat/logo.png, logo.svg, icon-180.png, icon-192.png,
+                    icon-512.png, favicon.png ersetzen (gleiche Grösse)
+  Startposition     app/privat/index.html, Suche nach «setView(»
+  Signaturen,       app/shared/lagetypen.js (Absprachepunkte, Signaturen,
+  Fahrzeuge         Fahrzeuge, Zonen); Vadiana und Absperrung in
+                    app/privat/index.html, Suche nach «Vadiana»
+  Kartenauswahl     app/privat/index.html, Suche nach «BASE_MAPS»: weitere
+                    Grundkarte (z. B. Stadtplan als WMTS/XYZ in Web Mercator)
+                    als eigener Eintrag; Quellenangabe bei «attribution»
+  Texte             app/privat/index.html (Hinweise, Infos / Anleitung)
+
+  Nach Änderungen die Dateien über die alten kopieren. Browser halten die alte
+  Fassung kurz zwischengespeichert; neu laden hilft. Die Skizzen auf den
+  Geräten bleiben erhalten.
+
+LIVE-ZUSAMMENARBEIT (optional)
+  Siehe live-server/README.md. Ohne Eintrag «live» in window.LAGE_CFG
+  (app/privat/index.html) ist das Modul in der App unsichtbar.

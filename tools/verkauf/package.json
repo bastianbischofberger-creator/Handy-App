@@ -1,0 +1,9 @@
+{
+  "name": "polizei-lagekarte-verkauf",
+  "private": true,
+  "description": "Verkaufs-Build der Polizei Lagekarte (tools/build-verkauf.sh)",
+  "dependencies": {
+    "acorn": "8.15.0",
+    "acorn-walk": "8.3.4"
+  }
+}
