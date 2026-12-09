@@ -1,0 +1,29 @@
+Polizei Lagekarte
+© 2026 Bastian Bischofberger. Alle Rechte vorbehalten.
+Stand: {{VERSION}}
+
+Die Nutzung richtet sich nach dem Kaufvertrag. Zusammengefasst:
+
+- Nutzungsrecht: unbefristet, einfach (nicht exklusiv) und nicht übertragbar,
+  beschränkt auf das eigene Korps.
+- Erlaubt sind Änderungen an den Inhalten: Name, Logo, App-Symbol, Signaturen,
+  Symbole, Absprachepunkte, Fahrzeuge, Texte, Farben, Startposition und eigene
+  Kartengrundlagen.
+- Erlaubt ist das Beheben von Fehlern, auch die Anpassung an Änderungen bei
+  swisstopo oder Browsern, selbst oder durch Beauftragte, ohne neue oder
+  geänderte Funktionen.
+- Das Grundgerüst mit den Funktionen darf ohne schriftliche Zustimmung des
+  Urhebers nicht verändert, erweitert, entfernt oder in andere Software
+  übernommen werden.
+- Keine Weitergabe und kein Weiterverkauf an Dritte, auch nicht in angepasster
+  Form. Das Urheberrecht bleibt beim Urheber.
+- Übergabe im Zustand bei Verkauf, ohne Wartung, Support und Updates.
+
+Drittkomponenten (im Ordner app/vendor) stehen unter ihren eigenen, freien
+Lizenzen, die Lizenztexte liegen jeweils bei:
+- Leaflet (BSD-2-Clause)          app/vendor/leaflet/LICENSE
+- MapLibre GL JS (BSD-3-Clause)   app/vendor/maplibre-gl/LICENSE.txt
+- qrcode-generator (MIT)          app/vendor/qrcode-generator/LICENSE
+
+Kartendaten: © swisstopo (Open Government Data, Quellenangabe Pflicht,
+keine Verfügbarkeitsgarantie). Bedingungen: swisstopo.admin.ch/ogd-conditions
