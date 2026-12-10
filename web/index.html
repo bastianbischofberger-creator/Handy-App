@@ -2042,7 +2042,9 @@
           ctx.save();
           ctx.lineWidth = 5;
           ctx.strokeStyle = 'rgba(255,214,0,.9)';
-          ctx.beginPath(); ctx.arc(w / 2, h / 2, label.ring, 0, Math.PI * 2); ctx.stroke();
+          // genau um das Symbol, nicht einfach in die Bildmitte (die Kartenmitte kann davon abweichen)
+          const rc = CFG.privat && label.at ? pt(label.at.latitude, label.at.longitude) : { x: w / 2, y: h / 2 };
+          ctx.beginPath(); ctx.arc(rc.x, rc.y, label.ring, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
         }
         ctx.fillStyle = '#D32F2F';
@@ -2808,6 +2810,8 @@
         return;
       }
       dialog('Bilder werden erstellt …', 'Einen Moment, die Karte springt kurz zu jedem Eintrag.', []);
+      // Kartengrösse neu messen (iPhone: Leiste ein-/ausgeblendet), sonst landet die Kartenmitte nicht in der Bildmitte
+      if (CFG.privat) map.invalidateSize({ pan: false });
       const keep = { center: map.getCenter(), zoom: map.getZoom() };
       const shots = [];
       const near = (c) => addressAt(c.latitude, c.longitude);
@@ -2843,7 +2847,7 @@
             const c = it.at;
             moveAndWait(() => map.setView([c.latitude, c.longitude], 18, { animate: false }), () => {
               const lines = [a || 'Keine Adresse gefunden', c.latitude.toFixed(5) + ', ' + c.longitude.toFixed(5)];
-              shots.push(snapshotCanvas({ title, lines, ring: (it.t.sign ? Math.max(it.t.w, it.t.h) * 0.6 : 46 * 0.72) * viewK(it.t, it.s) + 8 }));
+              shots.push(snapshotCanvas({ title, lines, at: c, ring: (it.t.sign ? Math.max(it.t.w, it.t.h) * 0.6 : 46 * 0.72) * viewK(it.t, it.s) + 8 }));
               next();
             });
           };
