@@ -4,7 +4,7 @@
    2. Luftbild-Kacheln von swisstopo: liegen sie im Cache «pol-karten» (Offline-Karten, siehe privat/offline.js),
       kommen sie von dort, sonst normal aus dem Internet. Hier wird nichts von selbst gespeichert.
    Nach Änderungen an der Liste SHELL die Versionsnummer erhöhen. */
-const CACHE = 'pol-shell-1';
+const CACHE = 'pol-shell-2';
 const TILES = 'pol-karten';
 const SHELL = ['./', './index.html', './offline.js', './logo.png', './favicon.png', './icon-180.png', './icon-192.png', './icon-512.png',
   './manifest.webmanifest', './schadenplatz.webp', '../shared/fwdemo.js', '../shared/fwform.js', '../shared/lagetypen.js',

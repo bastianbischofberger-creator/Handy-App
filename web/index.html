@@ -532,6 +532,23 @@
     }
     if (activeId && !findSketch(activeId)) { activeId = null; saveIndex(); }
 
+    // ---------- Startposition ----------
+    // Wo die Karte beim Öffnen steht, bis der eigene Standort da ist.
+    // Polizei: unter Optionen › Einstellungen änderbar, nur auf diesem Gerät gespeichert (der Papierkorb löscht sie nicht).
+    // Standard für alle Geräte: window.LAGE_CFG.start (Kartenmitte, Zoom, Name), sonst Stadt St. Gallen.
+    const START_KEY = PFX + 'startposition';
+    const START_STD = Object.assign({ lat: 47.4245, lng: 9.3767, zoom: 14, name: 'St. Gallen' }, CFG.start || {});
+    const START_ZOOMS = [['Region', 12], ['Stadt', 14], ['Quartier', 16]];
+    function startPos() {
+      if (!CFG.privat) return { lat: 47.4655, lng: 9.5655, zoom: 13 }; // Feuerwehr: über Rheineck/Thal/Lutzenberg
+      try {
+        const s = JSON.parse(localStorage.getItem(START_KEY));
+        if (s && isFinite(s.lat) && isFinite(s.lng) && isFinite(s.zoom)) return s;
+      } catch (e) {}
+      return START_STD;
+    }
+    const start0 = startPos();
+
     // ---------- Karte ----------
     L.Control.Attribution.prototype.options.prefix = false; // nur «© swisstopo» anzeigen
     const map = L.map('map', {
@@ -546,7 +563,7 @@
       touchRotate: false,
       rotateControl: false,
       bearing: 0,
-    }).setView(CFG.privat ? [47.4245, 9.3767] : [47.4655, 9.5655], CFG.privat ? 14 : 13); // Start bis der Standort da ist: Polizei in der Stadt St. Gallen, Feuerwehr über Rheineck/Thal/Lutzenberg
+    }).setView([start0.lat, start0.lng], start0.zoom); // Start bis der Standort da ist (siehe startPos)
 
     // Kartenausschnitt der aktiven Skizze merken
     map.on('moveend', () => {
@@ -1005,7 +1022,7 @@
           else if (mode.kind === 'text' && t.text) { mode.selId = s.id; mode.armed = false; renderDrawing(); renderUI(); }
           else if (mode.kind === 'ansehen' || mode.kind === 'edit') setMode({ kind: 'edit', ref: 'symbol', selId: s.id });
           // beim Zeichnen zählt ein Tipp auf einen Eintrag wie ein Tipp auf die Karte
-          else if (mode.kind === 'linie' || mode.kind === 'symbol' || mode.kind === 'text' || mode.kind === 'radius' || mode.kind === 'messen') onMapClick({ latlng: m.getLatLng() });
+          else if (mode.kind === 'linie' || mode.kind === 'symbol' || mode.kind === 'text' || mode.kind === 'radius' || mode.kind === 'messen' || mode.kind === 'startpunkt') onMapClick({ latlng: m.getLatLng() });
         });
         m.addTo(drawLayer);
         markers[s.id] = m;
@@ -1115,6 +1132,7 @@
 
     function onMapClick(e) {
       const ll = e.latlng;
+      if (mode.kind === 'startpunkt') { setStartPos({ lat: ll.lat, lng: ll.lng, zoom: startPos().zoom, name: 'Punkt auf der Karte' }); return; }
       if (mode.kind === 'symbol' && mode.typeId) {
         drawing.symbols.push({ id: newId(), typeId: mode.typeId, coordinate: { latitude: ll.lat, longitude: ll.lng }, z: map.getZoom() });
         showAddress(findSymbol(mode.typeId), ll.lat, ll.lng);
@@ -1264,6 +1282,7 @@
 
     // Grauer Hinweis nur beim Einfügen (Absprachepunkte, Signaturen, Fahrzeuge, Zonen, Fassaden, Stift)
     function hintText() {
+      if (mode.kind === 'startpunkt') return 'Tippe auf die Karte, wo sie beim Öffnen starten soll.';
       if (mode.kind === 'text') {
         if (mode.armed) return 'Tippe auf die Karte, wo der Text hin soll.';
         return mode.selId && findItem(mode.selId) ? 'Unten Farbe, Drehen und Grösse anpassen.' : 'Text antippen zum Ändern, oder «Neuer Text».';
@@ -1468,6 +1487,10 @@
       document.getElementById('hint').textContent = hintText();
       const panel = document.getElementById('panel');
       panel.innerHTML = '';
+      if (mode.kind === 'startpunkt') {
+        panel.appendChild(row([button('Abbrechen', '', () => { setMode({ kind: 'ansehen' }); setTimeout(settingsMenu); })]));
+        return;
+      }
 
       // Auswahlfeld oben: zwischen den Rubriken wechseln
       if (mode.kind === 'symbol' || mode.kind === 'signatur' || mode.kind === 'linie' || mode.kind === 'text' || mode.kind === 'werkzeug' || isTool(mode)) {
@@ -2434,7 +2457,54 @@
         extra.appendChild(ob);
         extra.appendChild(on);
       }
+      if (CFG.privat) startSettings(extra);
       if (LIVE) LIVE.settings(extra);
+    }
+
+    // Polizei: Startposition der Karte (Adresse/Ort suchen oder Punkt auf der Karte antippen, dazu Zoom)
+    function setStartPos(p) {
+      try { localStorage.setItem(START_KEY, JSON.stringify(p)); } catch (e) {}
+      document.getElementById('dialog').classList.remove('open');
+      if (mode.kind === 'startpunkt') setMode({ kind: 'ansehen' });
+      map.setView([p.lat, p.lng], p.zoom);
+      setTimeout(settingsMenu);
+    }
+    function startSettings(extra) {
+      const sp = startPos();
+      const own = sp !== START_STD;
+      const lbl = document.createElement('div');
+      lbl.className = 'optLabel';
+      lbl.textContent = 'Startposition (Karte beim Öffnen)';
+      const cur = document.createElement('div');
+      cur.className = 'optLabel';
+      cur.style.fontWeight = 'normal';
+      const zn = START_ZOOMS.find((z) => z[1] === sp.zoom);
+      cur.textContent = 'Aktuell: ' + (sp.name || 'eigener Punkt') + (zn ? ' · ' + zn[0] : '') + (own ? '' : ' (Standard)') + '. Ist die Ortung erlaubt, springt die Karte danach zum eigenen Standort.';
+      const seg = document.createElement('div');
+      seg.className = 'segment';
+      START_ZOOMS.forEach(([name, z]) => {
+        const b = document.createElement('button');
+        b.textContent = name;
+        if (sp.zoom === z) b.className = 'active';
+        b.onclick = () => setStartPos(Object.assign({}, sp, { zoom: z }));
+        seg.appendChild(b);
+      });
+      const adr = button('🔍  Adresse oder Ort eingeben', 'primary', () => {
+        document.getElementById('dialog').classList.remove('open');
+        setTimeout(() => searchAddress('', (lat, lng, text) => setStartPos({ lat, lng, zoom: sp.zoom, name: text }), '🔍 Startposition'));
+      });
+      const pt = button('📍  Punkt auf der Karte setzen', 'primary', () => {
+        document.getElementById('dialog').classList.remove('open');
+        // auch in einer geteilten Lage (nur ansehen) möglich: an der Zeichnung ändert sich nichts
+        mode = { kind: 'startpunkt' }; renderDrawing(); renderDraft(); renderUI();
+      });
+      extra.append(lbl, cur, seg, adr, pt);
+      if (own) extra.appendChild(button('Zurücksetzen auf ' + (START_STD.name || 'Standard'), '', () => {
+        try { localStorage.removeItem(START_KEY); } catch (e) {}
+        document.getElementById('dialog').classList.remove('open');
+        map.setView([START_STD.lat, START_STD.lng], START_STD.zoom);
+        setTimeout(settingsMenu);
+      }));
     }
 
     // Adresse oder Ort suchen (kostenlose Suche von swisstopo) und dort die rote Nadel setzen
@@ -2445,8 +2515,8 @@
       d.innerHTML = String(html).replace(/([^>\s])\s+<b>/, '$1, <b>');
       return d.textContent.replace(/\s+/g, ' ').trim();
     };
-    function searchAddress(prefill) {
-      dialog('🔍 Adresse suchen', '', [], true);
+    function searchAddress(prefill, onPick, title) {
+      dialog(title || '🔍 Adresse suchen', '', [], true);
       const extra = document.getElementById('dialogExtra');
       const input = document.createElement('input');
       input.className = 'searchInput';
@@ -2475,7 +2545,7 @@
               const text = plainLabel(r.attrs.label);
               const b = document.createElement('button');
               b.textContent = '📍 ' + text;
-              b.onclick = () => placePin(r.attrs.lat, r.attrs.lon, text, r.attrs.origin);
+              b.onclick = () => (onPick || placePin)(r.attrs.lat, r.attrs.lon, text, r.attrs.origin);
               list.appendChild(b);
             });
           })
