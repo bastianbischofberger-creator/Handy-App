@@ -40,7 +40,9 @@ html = rep(html, '  <!-- automatisch erzeugt aus web/index.html durch tools/buil
 html = html.replace(/  <script>window\.LAGE_CFG = \{ (prefix: 'privatkarte\.', privat: true, name: 'Polizei Lagekarte', version: '[^']*') \};<\/script>\n/, (m, inner) =>
   '  <!-- Einstellungen der App. Live-Zusammenarbeit (nur mit eigenem Server, siehe live-server/README.md) einschalten:\n'
   + '       im Objekt unten  live: \'https://lage.beispiel.ch\',  ergänzen. Ohne diesen Eintrag ist das Modul unsichtbar. -->\n'
-  + '  <script>window.LAGE_CFG = { ' + inner + ' };</script>\n');
+  + '       Startposition der Karte (bis der eigene Standort da ist): start, Kartenmitte lat/lng, Zoom 12 Region, 14 Stadt,\n'
+  + '       16 Quartier. Jedes Gerät kann sie zusätzlich unter Optionen › Einstellungen für sich ändern. -->\n'
+  + '  <script>window.LAGE_CFG = { ' + inner + ',\n    start: { lat: 47.4245, lng: 9.3767, zoom: 14, name: \'St. Gallen\' } };</script>\n');
 if (!html.includes('Einstellungen der App.')) throw new Error('verkauf: LAGE_CFG nicht gefunden');
 html = rep(html, '  <script src="shared/fwdemo.js?v=3"></script>\n', '', 'Demo-Modus');
 html = rep(html, '  <script src="shared/fwform.js?v=1"></script>\n', '', 'Fenster Neuer Einsatz');
@@ -73,8 +75,6 @@ js = js.replace(/      \/\/ Polizei Lagekarte: Grafik «Schadenplatzorganisation
 if (js.includes('spoCard')) throw new Error('verkauf: Schadenplatz-Karte nicht entfernt');
 // Mehrere Skizzen gibt es nur in der Feuerwehr-Lagekarte: Polizei arbeitet immer mit der einen Skizze
 js = rep(js, '    let sketches = lsGet(IDX_KEY, null);\n    let activeId = lsGet(ACT_KEY, null);\n', '    let activeId = null;\n', 'Skizzenliste');
-js = rep(js, "    }).setView(CFG.privat ? [47.4245, 9.3767] : [47.4655, 9.5655], CFG.privat ? 14 : 13); // Start bis der Standort da ist: Polizei in der Stadt St. Gallen, Feuerwehr über Rheineck/Thal/Lutzenberg",
-  "    }).setView([47.4245, 9.3767], 14); // Start, bis der Standort da ist (Kartenmitte und Zoom, heute Stadt St. Gallen)", 'Startposition');
 js = rep(js, '    // Feuerwehr: wie bisher Bilder teilen und GPS-Punkt teilen\n', '', 'Kommentar Teilen');
 
 const r = clean(js, ['showDash']);
