@@ -441,7 +441,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>PDF-Export</h2><div class="sub">Arbeitszeiten als PDF, wählbar nach Arbeitgeber und Zeitraum.</div><div class="actions"><button class="pri grow" onclick="App.pdfDlg()">PDF erstellen</button></div></div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» erstellt zwei Dateien: die Backup-Datei (JSON, für «Backup laden») und ein lesbares PDF des laufenden Jahres (Hauptberuf und alle Arbeitgeber). Auf dem iPhone öffnet sich das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 4.7</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» erstellt zwei Dateien: die Backup-Datei (JSON, für «Backup laden») und ein lesbares PDF des laufenden Jahres (Hauptberuf und alle Arbeitgeber). Auf dem iPhone öffnet sich das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 4.8</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
@@ -571,10 +571,10 @@ function loadPdfLib(){return new Promise((res,rej)=>{if(window.jspdf)return res(
 async function makePdf(who,f,t,label){await loadPdfLib();const{jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});
 const pol=who.includes('__pol'),emps=who.filter(x=>x!=='__pol');const W=210,L=14,Rm=196;let y=0,page=1;
 const txt=(s,x,yy,o)=>doc.text(String(s).replace(/[–—]/g,'-'),x,yy,o);
-const hasE=emps.length>0,showA=pol||emps.length>1,C=!showA?{d:L,a:L,o:L+20,z:L+48,p:L+70,h:L+84,b:L+100}:{d:L,a:L+20,o:L+50,z:hasE?L+73:L+52,p:L+104,h:L+118,b:L+134},zW=!showA?21:hasE?30:50;
+const hasE=emps.length>0,showA=pol||emps.length>1,C=!showA?{d:L,a:L,o:L+20,z:L+48,h:L+70,b:L+86}:{d:L,a:L+20,o:L+50,z:hasE?L+73:L+52,h:L+103,b:L+120},zW=!showA?21:hasE?30:50;
 const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(14);txt(pol&&!emps.length?'Arbeitszeitnachweis Hauptberuf':!pol?'Arbeitszeitnachweis Chauffeur':'Arbeitszeitnachweis',L,16);doc.setFontSize(9);doc.setFont('helvetica','normal');
 txt(myName()+' · '+label,L,22);txt((pol?['Hauptberuf (Polizei)']:[]).concat(emps.map(empName)).join(', '),L,27);txt('Seite '+page,Rm,16,{align:'right'});
-y=34;doc.setFont('helvetica','bold');doc.setFontSize(8);txt('Datum',C.d,y);if(showA)txt('Arbeitgeber',C.a,y);if(hasE)txt('Einsatzort',C.o,y);txt('Zeiten',C.z,y);txt('Pause',C.p,y);txt('Std.',C.h+10,y,{align:'right'});txt('Bemerkung',C.b,y);
+y=34;doc.setFont('helvetica','bold');doc.setFontSize(8);txt('Datum',C.d,y);if(showA)txt('Arbeitgeber',C.a,y);if(hasE)txt('Einsatzort',C.o,y);txt('Zeiten',C.z,y);txt('Std.',C.h+10,y,{align:'right'});txt('Bemerkung',C.b,y);
 doc.setDrawColor(150);doc.line(L,y+1.5,Rm,y+1.5);y+=6;doc.setFont('helvetica','normal')};
 const nl=n=>{if(y+n>285){doc.addPage();page++;head()}};
 head();let tot={p:0,c:0},mo='',mt={p:0,c:0};
@@ -586,9 +586,9 @@ const rows=[];
 if(pol){const P=live('police').filter(p=>p.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));const S=P.filter(p=>p.start);
 if(S.length){const m=S.reduce((a,p)=>a+dur(p.start,p.end,p.pause),0);rows.push(['Polizei',S.map(p=>p.start+'-'+p.end).join(', '),'',m,[[...new Set(S.map(p=>p.kind).filter(Boolean))].join('/'),S.map(p=>cleanNote(p.note)).filter(Boolean).join(', ')].filter(Boolean).join(' · '),'p'])}
 P.filter(p=>!p.start&&p.absMin&&!hasDrive(date)).forEach(p=>rows.push(['Polizei','(ohne Uhrzeit)','',p.absMin,p.note||'Absenz','p']))}
-live('drives').filter(d=>d.date===date&&emps.includes(d.employerId)).sort((a,b)=>a.start.localeCompare(b.start)).forEach(d=>rows.push([empName(d.employerId),d.start+'-'+d.end,d.pause?d.pause+' Min.':'',dur(d.start,d.end,d.pause),[d.vehicle,d.note].filter(Boolean).join(' · '),'c',d.branch||'']));
+live('drives').filter(d=>d.date===date&&emps.includes(d.employerId)).sort((a,b)=>a.start.localeCompare(b.start)).forEach(d=>rows.push([empName(d.employerId),d.start+'-'+d.end,d.pause?d.pause+' Min.':'',dur(d.start,d.end,d.pause),[d.vehicle,d.note,d.pause?'Pause '+d.pause+' Min.':''].filter(Boolean).join(' · '),'c',d.branch||'']));
 if(rows.length&&!mrows){nl(10);doc.setFont('helvetica','bold');doc.setFontSize(10);txt(mo,L,y);doc.setFontSize(8);doc.setFont('helvetica','normal');y+=5}mrows+=rows.length;
-rows.forEach((r,k)=>{nl(5);if(k===0)txt(fmtD(date)+date.slice(2,4),C.d,y);if(showA)txt(r[0].slice(0,18),C.a,y);const z=doc.splitTextToSize(r[1].replace(/[–—]/g,'-'),zW),eo=hasE&&r[6]?doc.splitTextToSize(r[6].replace(/[–—]/g,'-'),22):[];if(eo[0])txt(eo[0],C.o,y);txt(z[0],C.z,y);txt(r[2],C.p,y);txt(hm(r[3]),C.h+10,y,{align:'right'});
+rows.forEach((r,k)=>{nl(5);if(k===0)txt(fmtD(date)+date.slice(2,4),C.d,y);if(showA)txt(r[0].slice(0,18),C.a,y);const z=doc.splitTextToSize(r[1].replace(/[–—]/g,'-'),zW),eo=hasE&&r[6]?doc.splitTextToSize(r[6].replace(/[–—]/g,'-'),22):[];if(eo[0])txt(eo[0],C.o,y);txt(z[0],C.z,y);txt(hm(r[3]),C.h+10,y,{align:'right'});
 const bm=doc.splitTextToSize(r[4].replace(/[–—]/g,'-'),Rm-C.b);txt(bm[0]||'',C.b,y);mt[r[5]]+=r[3];tot[r[5]]+=r[3];y+=4.6;
 for(let q=1;q<Math.max(z.length,bm.length,eo.length);q++){nl(4.6);if(eo[q])txt(eo[q],C.o,y);if(z[q])txt(z[q],C.z,y);if(bm[q])txt(bm[q],C.b,y);y+=4.6}})}
 monthEnd();nl(12);doc.setFont('helvetica','bold');doc.setFontSize(10);txt('Gesamttotal '+label,L,y+2);doc.setFontSize(9);
