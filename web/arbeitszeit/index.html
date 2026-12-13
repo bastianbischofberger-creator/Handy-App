@@ -166,6 +166,8 @@ const fmtDL=d=>d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4);
 const toMin=t=>{if(!t)return null;const[a,b]=t.split(':').map(Number);return a*60+b};
 const hm=m=>{m=Math.round(m);const s=m<0?'-':'';m=Math.abs(m);return s+Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
 const dur=(s,e,p)=>{let a=toMin(s),b=toMin(e);if(a==null||b==null)return 0;if(b<=a)b+=1440;return b-a-(+p||0)};
+const blocksOf=d=>d.blocks&&d.blocks.length>1?d.blocks:[{s:d.start,e:d.end}];
+const zeitTxt=d=>blocksOf(d).map(b=>b.s+'–'+b.e).join(', ');
 const startDT=x=>new Date(x.date+'T'+(x.start||'00:00'));
 const endDT=x=>{const d=new Date(x.date+'T'+(x.end||'00:00'));if(toMin(x.end)<=toMin(x.start))d.setDate(d.getDate()+1);return d};
 let tT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2800)}
@@ -258,7 +260,7 @@ v.innerHTML=`<div class="card">${monthNav()}<div class="grid2">
 <div class="met"><small>Einsätze</small><b>${L.length} · ${hm(tot)} h</b></div>
 <div class="met"><small>Lohn erhalten</small><b>${np} von ${L.length}</b></div></div></div>
 <div class="card">${L.length?L.map(d=>{const r=D.settings.restOn?restBefore(d):null;const warn=r&&r.min<D.settings.rest*60;
-return`<div class="row" onclick="App.editDrive('${d.id}')"><div>${fmtD(d.date)} · ${esc(d.start)}–${esc(d.end)} <span class="sub">(${hm(dur(d.start,d.end,d.pause))} h)</span><div class="sub">${esc(empName(d.employerId))}${d.branch?' '+esc(d.branch):''}${d.vehicle?' · '+esc(d.vehicle):''}${warn?' · <span style="color:var(--wa)">⚠ Ruhezeit '+hm(r.min)+'</span>':''}</div></div>
+return`<div class="row" onclick="App.editDrive('${d.id}')"><div>${fmtD(d.date)} · ${esc(zeitTxt(d))} <span class="sub">(${hm(dur(d.start,d.end,d.pause))} h)</span><div class="sub">${esc(empName(d.employerId))}${d.branch?' '+esc(d.branch):''}${d.vehicle?' · '+esc(d.vehicle):''}${warn?' · <span style="color:var(--wa)">⚠ Ruhezeit '+hm(r.min)+'</span>':''}</div></div>
 <span class="badge ${isPaid(d)?'ok':'wa'}">${isPaid(d)?'Lohn ✓':'Lohn offen'}</span></div>`}).join(''):'<div class="empty">Noch keine Einsätze in diesem Monat.</div>'}</div>
 <div class="actions"><button class="pri grow" onclick="App.editDrive()">＋ Einsatz erfassen</button><button onclick="App.drvImport()">Liste einfügen</button><button onclick="App.print()">Drucken</button></div>`}
 
@@ -268,8 +270,8 @@ function editDrive(id){const emps=live('employers');const last=[...live('drives'
 const d=id?{...byId('drives',id)}:{id:uid(),date:today(),start:'',end:'',pause:0,employerId:last?last.employerId:(emps[0]?emps[0].id:''),vehicle:last?last.vehicle:'',branch:last?last.branch||'':'',note:''};
 open(`<h2>${id?'Einsatz bearbeiten':'Einsatz erfassen'}</h2>
 <label>Datum</label><input type="date" id="f_date" value="${d.date}">
-<div class="grid2"><div><label>Beginn</label><input type="time" id="f_start" value="${d.start}"></div><div><label>Ende</label><input type="time" id="f_end" value="${d.end}"></div></div>
-<div class="grid2"><div><label>Pause (Min.)</label><input type="number" inputmode="numeric" id="f_pause" value="${d.pause||0}"></div><div><label>Arbeitszeit</label><input id="f_dur" disabled></div></div>
+<div id="f_blk"></div><button type="button" id="f_addb" style="margin-top:8px">+ Zeitblock</button>
+<div class="grid2"><div id="f_pw"><label>Pause (Min.)</label><input type="number" inputmode="numeric" id="f_pause" value="${d.pause||0}"></div><div><label>Arbeitszeit</label><input id="f_dur" disabled></div></div>
 <label>Arbeitgeber</label><input id="f_emp" list="empList" value="${esc(empName(d.employerId)==='–'?'':empName(d.employerId))}" placeholder="Transportfirma"><datalist id="empList">${emps.map(e=>`<option value="${esc(e.name)}">`).join('')}</datalist>
 <label>Niederlassung / Einsatzort</label><input id="f_br" list="brList" value="${esc(d.branch||'')}" placeholder="z. B. Möhlin"><datalist id="brList">${[...new Set(live('drives').map(x=>x.branch).filter(Boolean))].map(b=>`<option value="${esc(b)}">`).join('')}</datalist>
 <label>Fahrzeug</label><input id="f_veh" value="${esc(d.vehicle)}" placeholder="SG 12345">
@@ -277,14 +279,22 @@ open(`<h2>${id?'Einsatz bearbeiten':'Einsatz erfassen'}</h2>
 <label class="chk" style="border:0;margin-top:12px"><input type="checkbox" id="f_paid" ${isPaid(d)?'checked':''}> Lohn für diesen Einsatz erhalten${isPaid(d)&&paidOn(d)?' (quittiert '+fmtDL(paidOn(d))+')':''}</label>
 <div id="f_rest"></div>
 <div class="actions"><button class="pri grow" id="f_save">Speichern</button><button onclick="App.close()">Abbrechen</button>${id?`<button class="del" id="f_del">Löschen</button>`:''}</div>`);
-const upd=()=>{const t={...d,date:$('#f_date').value,start:$('#f_start').value,end:$('#f_end').value,pause:+$('#f_pause').value||0};
+let B=blocksOf(d).map(b=>({s:b.s||'',e:b.e||''}));
+const tb=()=>{if(B.length<2)return{start:B[0].s,end:B[0].e,pause:+$('#f_pause').value||0,blocks:null};let g=0;for(let i=1;i<B.length;i++)g+=(toMin(B[i].s)-toMin(B[i-1].e)+1440)%1440;
+return{start:B[0].s,end:B[B.length-1].e,pause:B.every(b=>b.s&&b.e)?g:0,blocks:B.map(b=>({s:b.s,e:b.e}))}};
+const upd=()=>{const t={...d,date:$('#f_date').value,...tb()};
 $('#f_dur').value=t.start&&t.end?hm(dur(t.start,t.end,t.pause))+' h':'';
 let h='';if(D.settings.restOn&&t.start&&t.end){const r=restBefore(t),a=restAfter(t),lim=D.settings.rest*60;
 if(r)h+=`<div class="hint ${r.min<lim?'wa':'ok'}">${r.min<lim?'⚠ ':''}Ruhezeit seit ${r.src} (Ende ${r.end.toLocaleString('de-CH',{weekday:'short',hour:'2-digit',minute:'2-digit'})}): ${hm(r.min)} h</div>`;
 if(a)h+=`<div class="hint ${a.min<lim?'wa':'ok'}">${a.min<lim?'⚠ ':''}Ruhezeit bis nächstem Polizeidienst: ${hm(a.min)} h</div>`}$('#f_rest').innerHTML=h};
-['f_date','f_start','f_end','f_pause'].forEach(i=>$('#'+i).addEventListener('input',upd));upd();
-$('#f_save').onclick=()=>{if(!$('#f_date').value||!$('#f_start').value||!$('#f_end').value)return toast('Datum, Beginn und Ende sind nötig.');
-const paid=$('#f_paid').checked;const nd={...d,date:$('#f_date').value,start:$('#f_start').value,end:$('#f_end').value,pause:+$('#f_pause').value||0,employerId:empId($('#f_emp').value),branch:$('#f_br').value.trim(),vehicle:$('#f_veh').value.trim(),note:$('#f_note').value.trim()};
+const rb=()=>{$('#f_blk').innerHTML=B.map((b,i)=>`<div class="grid2"><div><label>${B.length>1?'Block '+(i+1)+': ':''}Beginn</label><input type="time" data-b="${i}" data-k="s" value="${b.s}"></div><div><label>Ende${i?` <a href="#" data-x="${i}" style="float:right">entfernen</a>`:''}</label><input type="time" data-b="${i}" data-k="e" value="${b.e}"></div></div>`).join('');
+$('#f_blk').querySelectorAll('input').forEach(x=>x.addEventListener('input',()=>{B[+x.dataset.b][x.dataset.k]=x.value;upd()}));
+$('#f_blk').querySelectorAll('[data-x]').forEach(x=>x.onclick=e=>{e.preventDefault();B.splice(+x.dataset.x,1);rb()});
+$('#f_pw').style.visibility=B.length>1?'hidden':'';upd()};
+$('#f_addb').onclick=()=>{B.push({s:'',e:''});rb()};
+['f_date','f_pause'].forEach(i=>$('#'+i).addEventListener('input',upd));rb();
+$('#f_save').onclick=()=>{if(!$('#f_date').value||B.some(b=>!b.s||!b.e))return toast('Datum, Beginn und Ende sind nötig.');
+const paid=$('#f_paid').checked;const nd={...d,date:$('#f_date').value,...tb(),employerId:empId($('#f_emp').value),branch:$('#f_br').value.trim(),vehicle:$('#f_veh').value.trim(),note:$('#f_note').value.trim()};
 if(paid&&!isPaid(d))nd.paidDate=today();if(!paid){nd.paidDate='';nd.paymentId=null}
 upsert('drives',nd);close()};
 if(id)$('#f_del').onclick=async()=>{if(await ask('Einsatz löschen?')){remove('drives',id);close()}}}
@@ -313,7 +323,7 @@ const eid=empId(name);for(const r of sel)D.drives.push({id:uid(),date:r.date,sta
 changed();close();toast(sel.length+(sel.length===1?' Einsatz':' Einsätze')+' übernommen')}}
 
 function rPay(v){const all=live('drives').sort((a,b)=>b.date.localeCompare(a.date)||(b.start||'').localeCompare(a.start||''));const op=all.filter(d=>!isPaid(d)),ok=all.filter(isPaid).slice(0,40);
-const line=d=>`${fmtD(d.date)} ${d.date.slice(0,4)} · ${esc(d.start)}–${esc(d.end)}<div class="sub">${esc(empName(d.employerId))}${d.branch?' '+esc(d.branch):''}${d.vehicle?' · '+esc(d.vehicle):''}</div>`;
+const line=d=>`${fmtD(d.date)} ${d.date.slice(0,4)} · ${esc(zeitTxt(d))}<div class="sub">${esc(empName(d.employerId))}${d.branch?' '+esc(d.branch):''}${d.vehicle?' · '+esc(d.vehicle):''}</div>`;
 v.innerHTML=`<div class="card"><h2>Lohn noch offen</h2>${op.length?`<div class="sub">Abhaken, wofür der Lohn eingegangen ist.</div>`+op.map(d=>`<label class="chk" style="align-items:flex-start"><input type="checkbox" value="${d.id}" style="margin-top:4px"><span style="flex:1">${line(d)}</span></label>`).join('')+
 `<div class="actions"><button class="pri grow" onclick="App.quitt()">Als erhalten quittieren</button><button onclick="App.allOpen()">Alle wählen</button></div>`:'<div class="empty">✓ Für alle Einsätze ist der Lohn quittiert.</div>'}</div>
 <div class="card"><h2>Lohn erhalten</h2>${ok.length?ok.map(d=>`<div class="row" onclick="App.unpaid('${d.id}')"><div>${line(d)}</div><span class="badge ok">✓ ${paidOn(d)?fmtDL(paidOn(d)).slice(0,6):''}</span></div>`).join(''):'<div class="empty">Noch nichts quittiert.</div>'}</div>`}
@@ -441,7 +451,7 @@ ${Sync.acct?`<div class="sub">Angemeldet als <b>${esc(Sync.acct.email)}</b><br>S
 <div class="actions"><button class="pri grow" onclick="App.login()">Anmelden</button><button onclick="App.reset()">Passwort vergessen</button></div>`}</div>
 <div class="card"><h2>PDF-Export</h2><div class="sub">Arbeitszeiten als PDF, wählbar nach Arbeitgeber und Zeitraum.</div><div class="actions"><button class="pri grow" onclick="App.pdfDlg()">PDF erstellen</button></div></div>
 <div class="card"><h2>Daten</h2><div class="actions"><button onclick="App.csv()">CSV-Export (Monat)</button><button onclick="App.backup()">Backup senden</button><label class="btn" style="margin:0;color:var(--tx);font-size:15px">Backup laden<input type="file" accept="application/json" class="hide" onchange="App.restore(this)"></label></div>
-<div class="sub" style="margin-top:6px">«Backup senden» erstellt zwei Dateien: die Backup-Datei (JSON, für «Backup laden») und ein lesbares PDF des laufenden Jahres (Hauptberuf und alle Arbeitgeber). Auf dem iPhone öffnet sich das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 4.8</div></div>`;
+<div class="sub" style="margin-top:6px">«Backup senden» erstellt zwei Dateien: die Backup-Datei (JSON, für «Backup laden») und ein lesbares PDF des laufenden Jahres (Hauptberuf und alle Arbeitgeber). Auf dem iPhone öffnet sich das Teilen-Menü: dort «In Dateien sichern» → OneDrive wählen. Letztes Backup: ${D.settings.lastBackup?fmtDL(D.settings.lastBackup):"noch keines"} · Erinnerung alle ${BACKUP_DAYS} Tage auf der Startseite.</div><div class="sub" style="margin-top:6px">Version 4.9</div></div>`;
 $('#s_name').onchange=()=>{D.settings={...D.settings,name:$('#s_name').value.trim()||'Bastian Bischofberger',upd:now()};changed()};
 $('#s_on').onchange=$('#s_rest').onchange=()=>{D.settings={...D.settings,restOn:$('#s_on').checked,rest:+$('#s_rest').value||11,upd:now()};changed()}}
 function editEmp(id){const e=id?{...byId('employers',id)}:{id:uid(),name:'',pauschale:''};
@@ -586,7 +596,7 @@ const rows=[];
 if(pol){const P=live('police').filter(p=>p.date===date).sort((a,b)=>(a.start||'').localeCompare(b.start||''));const S=P.filter(p=>p.start);
 if(S.length){const m=S.reduce((a,p)=>a+dur(p.start,p.end,p.pause),0);rows.push(['Polizei',S.map(p=>p.start+'-'+p.end).join(', '),'',m,[[...new Set(S.map(p=>p.kind).filter(Boolean))].join('/'),S.map(p=>cleanNote(p.note)).filter(Boolean).join(', ')].filter(Boolean).join(' · '),'p'])}
 P.filter(p=>!p.start&&p.absMin&&!hasDrive(date)).forEach(p=>rows.push(['Polizei','(ohne Uhrzeit)','',p.absMin,p.note||'Absenz','p']))}
-live('drives').filter(d=>d.date===date&&emps.includes(d.employerId)).sort((a,b)=>a.start.localeCompare(b.start)).forEach(d=>rows.push([empName(d.employerId),d.start+'-'+d.end,d.pause?d.pause+' Min.':'',dur(d.start,d.end,d.pause),[d.vehicle,d.note,d.pause?'Pause '+d.pause+' Min.':''].filter(Boolean).join(' · '),'c',d.branch||'']));
+live('drives').filter(d=>d.date===date&&emps.includes(d.employerId)).sort((a,b)=>a.start.localeCompare(b.start)).forEach(d=>rows.push([empName(d.employerId),zeitTxt(d),d.pause?d.pause+' Min.':'',dur(d.start,d.end,d.pause),[d.vehicle,d.note,d.pause&&!(d.blocks&&d.blocks.length>1)?'Pause '+d.pause+' Min.':''].filter(Boolean).join(' · '),'c',d.branch||'']));
 if(rows.length&&!mrows){nl(10);doc.setFont('helvetica','bold');doc.setFontSize(10);txt(mo,L,y);doc.setFontSize(8);doc.setFont('helvetica','normal');y+=5}mrows+=rows.length;
 rows.forEach((r,k)=>{nl(5);if(k===0)txt(fmtD(date)+date.slice(2,4),C.d,y);if(showA)txt(r[0].slice(0,18),C.a,y);const z=doc.splitTextToSize(r[1].replace(/[–—]/g,'-'),zW),eo=hasE&&r[6]?doc.splitTextToSize(r[6].replace(/[–—]/g,'-'),22):[];if(eo[0])txt(eo[0],C.o,y);txt(z[0],C.z,y);txt(hm(r[3]),C.h+10,y,{align:'right'});
 const bm=doc.splitTextToSize(r[4].replace(/[–—]/g,'-'),Rm-C.b);txt(bm[0]||'',C.b,y);mt[r[5]]+=r[3];tot[r[5]]+=r[3];y+=4.6;
