@@ -362,6 +362,12 @@
       // Vektorkarte: aus Linien statt Bildern, darum bei jeder Zoomstufe scharf (auch im geteilten Bild)
       vektor: { label: 'Vektor', style: 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.basemap.vt/style.json' },
     };
+    // Polizei: Luftbild mit Strassen und Strassennamen (Basiskarte «Luftbild» von swisstopo, wird wie die Vektorkarte mit MapLibre gezeichnet).
+    // Unter Optionen › Kartenart ein- und ausblendbar, Wahl wird auf dem Gerät gespeichert.
+    const STRASSEN_STYLE = 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.imagerybasemap.vt/style.json';
+    const STRASSEN_KEY = PFX + 'luftbildStrassen';
+    let strassenOn = CFG.privat && (() => { try { return localStorage.getItem(STRASSEN_KEY) === '1'; } catch (e) { return false; } })();
+    let strassenFailed = false; // konnte nicht geladen werden (z. B. offline): bis zum nächsten Einblenden normales Luftbild
     // Symbole, Signaturen, Fahrzeuge und Zonen: shared/lagetypen.js (auch für den Einsatzleiter)
     const { FKS_BLUE, RA_GREEN, SYMBOL_TYPES, PLACEABLE, SIGN_TYPES, vehicle, LINE_TYPES, FACADE_COLORS } = window.LAGE_TYPEN;
     // Polizei Lagekarte: bei den Fahrzeugen nur ELW und Vadiana, ohne Rauch, Lüfter und Motorspritze.
@@ -629,7 +635,8 @@
       baseKey = key;
       try { localStorage.setItem(BASE_KEY, key); } catch (e) {}
       if (tileLayer) { map.removeLayer(tileLayer); tileLayer = null; }
-      if (BASE_MAPS[key].style) { showVector(BASE_MAPS[key].style); return; }
+      const style = glStyleFor(key);
+      if (style) { showVector(style); return; }
       hideVector();
       let loadedAny = false;
       const opts = { maxNativeZoom: (!detailFailed && BASE_MAPS[key].nativeMax) || 18, maxZoom: 20 };
@@ -653,7 +660,21 @@
     // ---------- Vektorkarte (MapLibre) ----------
     // Liegt als eigene Fläche unter der Leaflet-Karte und folgt ihr bei Verschieben, Zoomen und Drehen.
     // Wird erst geladen, wenn jemand «Vektor» wählt.
-    let gl = null, glDiv = null, glReady = false, glScript = null, glTimer = null;
+    let gl = null, glDiv = null, glReady = false, glScript = null, glTimer = null, glStyle = null;
+    // Welcher MapLibre-Stil zur Kartenart gehört (null: Luftbild als Leaflet-Kacheln)
+    function glStyleFor(key) {
+      if (BASE_MAPS[key].style) return BASE_MAPS[key].style;
+      // ohne Internet normales Luftbild: nur so kommen gespeicherte Offline-Karten zum Zug
+      if (key === 'luftbild' && strassenOn && !strassenFailed && navigator.onLine !== false) return STRASSEN_STYLE;
+      return null;
+    }
+    const glWanted = () => !!glStyleFor(baseKey);
+    if (CFG.privat) {
+      // Verbindung weg oder wieder da: Luftbild mit bzw. ohne Strassen neu zeigen
+      const neu = () => { if (baseKey === 'luftbild' && strassenOn) { strassenFailed = false; setBase('luftbild'); } };
+      window.addEventListener('online', neu);
+      window.addEventListener('offline', neu);
+    }
     function loadMapLibre() {
       if (window.maplibregl) return Promise.resolve();
       if (!glScript) {
@@ -672,14 +693,21 @@
       return glScript;
     }
     function vectorFailed() {
-      if (baseKey !== 'vektor') return;
+      if (!glWanted()) return;
       clearTimeout(glTimer);
+      if (baseKey === 'luftbild') {
+        // Strassen gehen nicht (meist kein Internet): normales Luftbild, gespeicherte Offline-Karten funktionieren so weiter
+        strassenFailed = true;
+        setBase('luftbild');
+        dialog('Strassen gehen nicht', 'Die Strassen und Strassennamen konnten nicht geladen werden (kein Internet?). Es wird das Luftbild ohne Strassen gezeigt.', [{ label: 'OK', primary: true }]);
+        return;
+      }
       setBase('luftbild');
       dialog('Vektorkarte geht nicht', 'Die Vektorkarte konnte nicht geladen werden. Es wird das Luftbild gezeigt.', [{ label: 'OK', primary: true }]);
     }
     function showVector(styleUrl) {
       loadMapLibre().then(() => {
-        if (baseKey !== 'vektor') return;
+        if (glStyleFor(baseKey) !== styleUrl) return;
         if (!glDiv) {
           glDiv = document.createElement('div');
           glDiv.id = 'glmap';
@@ -692,8 +720,17 @@
             // Polizei: gespeicherte Offline-Gebiete zuerst aus dem Gerät (privat/offline.js)
             transformRequest: CFG.privat ? (url) => (offlineKarte ? offlineKarte.transformRequest(url) : undefined) : undefined,
             preserveDrawingBuffer: true, fadeDuration: 0, pixelRatio: Math.max(2, window.devicePixelRatio || 1) });
+          glStyle = styleUrl;
           gl.once('load', () => { glReady = true; clearTimeout(glTimer); });
           gl.on('error', () => { if (!glReady) vectorFailed(); });
+          glTimer = setTimeout(() => { if (!glReady) vectorFailed(); }, 20000);
+        } else if (glStyle !== styleUrl) {
+          // anderer Stil (Vektor ↔ Luftbild mit Strassen): umschalten und erneut auf das Laden warten
+          glStyle = styleUrl;
+          glReady = false;
+          clearTimeout(glTimer);
+          gl.setStyle(styleUrl);
+          gl.once('style.load', () => { glReady = true; clearTimeout(glTimer); });
           glTimer = setTimeout(() => { if (!glReady) vectorFailed(); }, 20000);
         }
         gl.resize();
@@ -703,7 +740,7 @@
     function hideVector() {
       if (glDiv) glDiv.style.display = 'none';
     }
-    const vectorOn = () => !!(gl && baseKey === 'vektor');
+    const vectorOn = () => !!(gl && glStyle && glStyle === glStyleFor(baseKey));
     // MapLibre rechnet mit 512er-Kacheln (eine Zoomstufe weniger) und dreht in die Gegenrichtung
     function syncGl(center, zoom, duration) {
       if (!vectorOn()) return;
@@ -2226,6 +2263,30 @@
       }
       extra.appendChild(label);
       extra.appendChild(seg);
+      // Polizei: Strassen und Strassennamen im Luftbild ein- und ausblenden
+      if (CFG.privat) {
+        const sLabel = document.createElement('div');
+        sLabel.className = 'optLabel';
+        sLabel.textContent = 'Strassen im Luftbild';
+        const sSeg = document.createElement('div');
+        sSeg.className = 'segment';
+        const strassenAktiv = baseKey === 'luftbild' && strassenOn && !strassenFailed;
+        [['Ausblenden', false], ['Einblenden', true]].forEach(([txt, on]) => {
+          const b = document.createElement('button');
+          b.textContent = txt;
+          if (on === strassenAktiv) b.className = 'active';
+          b.onclick = () => {
+            strassenOn = on;
+            strassenFailed = false;
+            try { localStorage.setItem(STRASSEN_KEY, on ? '1' : '0'); } catch (e) {}
+            setBase('luftbild');
+            document.getElementById('dialog').classList.remove('open');
+          };
+          sSeg.appendChild(b);
+        });
+        extra.appendChild(sLabel);
+        extra.appendChild(sSeg);
+      }
       // Stand der geladenen Version (wird beim Veröffentlichen eingesetzt)
       if (CFG.version) {
         const ver = document.createElement('div');
@@ -2392,7 +2453,7 @@
         '</ul>' +
         (CFG.privat ? '<h4>🗺️ Kartendaten und Quellen</h4>' +
         '<ul>' +
-        '<li><b>Luftbild</b> (SWISSIMAGE) und <b>Vektorkarte</b> (Basiskarte): © swisstopo, Bundesamt für Landestopografie.</li>' +
+        '<li><b>Luftbild</b> (SWISSIMAGE), <b>Strassen im Luftbild</b> (Basiskarte Luftbild) und <b>Vektorkarte</b> (Basiskarte): © swisstopo, Bundesamt für Landestopografie.</li>' +
         '<li><b>Adresssuche</b>, <b>Adresse zu einem Punkt</b> (Gebäude- und Wohnungsregister, © BFS) und <b>Gemeinde</b> (swissBOUNDARIES3D, © swisstopo): über die Dienste von geo.admin.ch.</li>' +
         '<li>Es sind freie Geodaten des Bundes (Open Government Data). Sie dürfen auch gewerblich genutzt werden, die Quelle muss angegeben sein. ' +
         'Darum steht «© swisstopo» auf der Karte und auf jedem geteilten Bild.</li>' +
