@@ -382,6 +382,22 @@
           + '<rect x="2" y="3" width="56" height="14" rx="1.5" fill="#fff" stroke="#000" stroke-width="2"/>'
           + '<path d="M3 16L15 4H22L10 16ZM17 16L29 4H36L24 16ZM31 16L43 4H50L38 16ZM45 16L57 4V9L52 16Z" fill="#D32F2F"/>'
           + '<rect x="2" y="3" width="56" height="14" rx="1.5" fill="none" stroke="#000" stroke-width="2"/>' });
+      // Polizisten (einzeln oder als Patrouille zu zweit): weisse Figur mit Schirmmütze auf blauem Kreis.
+      // Gehören zur Rubrik «Fahrzeuge & Personen» (vehicle: true), drehbar und in der Grösse änderbar.
+      const cop = (x, k) => {
+        const r = 4.6 * k, hy = 14.5, f = (n) => +n.toFixed(2);
+        return '<circle cx="' + x + '" cy="' + hy + '" r="' + f(r) + '" fill="#fff"/>'
+          + '<path d="M' + f(x - r * 0.9) + ' ' + f(hy - r * 0.5) + 'L' + f(x - r - 2.2 * k) + ' ' + f(hy - r - 2.6 * k) + 'Q' + x + ' ' + f(hy - r - 4.6 * k) + ' '
+          + f(x + r + 2.2 * k) + ' ' + f(hy - r - 2.6 * k) + 'L' + f(x + r * 0.9) + ' ' + f(hy - r * 0.5) + 'Z" fill="#fff"/>'
+          + '<path d="M' + f(x - r * 0.95) + ' ' + f(hy - r * 0.55) + 'H' + f(x + r * 0.95) + '" stroke="#0B1F44" stroke-width="' + f(1.7 * k) + '"/>'
+          + '<circle cx="' + x + '" cy="' + f(hy - r - 1.3 * k) + '" r="' + f(k) + '" fill="#0B1F44"/>'
+          + '<path d="M' + f(x - 7 * k) + ' 33V26Q' + f(x - 7 * k) + ' 21.5 ' + x + ' 21.5Q' + f(x + 7 * k) + ' 21.5 ' + f(x + 7 * k) + ' 26V33Z" fill="#fff"/>';
+      };
+      const copSign = (id, name, figures) => ({ id, name, sign: true, vehicle: true, w: 40, h: 40,
+        svg: '<circle cx="20" cy="20" r="18" fill="#1565C0" stroke="#000" stroke-width="2"/>' + figures });
+      SIGN_TYPES.splice(SIGN_TYPES.findIndex((t) => t.id === 'sig_vadiana') + 1, 0,
+        copSign('sig_polizist', 'Polizist', cop(20, 1)),
+        copSign('sig_patrouille', 'Patrouille (2)', cop(13.5, 0.8) + cop(26.5, 0.8)));
     }
     // Freier Text: Grösse und Bild hängen vom Text ab (siehe typeOf)
     const TEXT_TYPE = { id: 'text', name: 'Text', sign: true, text: true, w: 40, h: 28, svg: '' };
@@ -404,7 +420,7 @@
     const RUBRICS = [
       { id: 'symbol', name: 'Absprachepunkte (1–6)', mode: () => ({ kind: 'symbol', typeId: null }) },
       { id: 'signatur', name: 'Signaturen', mode: () => ({ kind: 'signatur', group: 'signatur', typeId: null, selId: null }) },
-      { id: 'fahrzeug', name: 'Fahrzeuge', mode: () => ({ kind: 'signatur', group: 'fahrzeug', typeId: null, selId: null }) },
+      { id: 'fahrzeug', name: CFG.privat ? 'Fahrzeuge & Personen' : 'Fahrzeuge', mode: () => ({ kind: 'signatur', group: 'fahrzeug', typeId: null, selId: null }) },
       { id: 'zone', name: 'Zonen', mode: () => ({ kind: 'linie', typeId: null, points: [] }) },
       { id: 'fassade', name: 'Fassaden', mode: () => ({ kind: 'linie', typeId: 'fassade', points: [] }) },
       { id: 'text', name: '🔤 Text', mode: () => ({ kind: 'text', armed: true, selId: null }) },
@@ -1339,7 +1355,7 @@
       }
       if (mode.kind === 'signatur') {
         if (!mode.typeId) {
-          const what = mode.group === 'fahrzeug' ? 'ein Fahrzeug' : 'eine Signatur';
+          const what = mode.group === 'fahrzeug' ? (CFG.privat ? 'ein Fahrzeug oder eine Person' : 'ein Fahrzeug') : 'eine Signatur';
           return mode.selId && findItem(mode.selId)
             ? 'Unten drehen und Grösse anpassen. Für ein weiteres Symbol unten wieder eines antippen.'
             : 'Wähle unten ' + what + ' aus.';
@@ -1593,7 +1609,7 @@
         plusBtn.setAttribute('aria-label', 'Einfügen');
         const clearBtn = button('', 'danger icon', () => {
           if (!countOf(drawing)) return;
-          dialog('Alles löschen?', 'Alle Absprachepunkte, Signaturen, Fahrzeuge, Zonen, Fassaden, Texte, Zeichnungen' + (CFG.privat ? ', Radius-Kreise' : '') + ' und die Adress-Nadel werden entfernt.', [
+          dialog('Alles löschen?', 'Alle Absprachepunkte, Signaturen, ' + (CFG.privat ? 'Fahrzeuge, Personen' : 'Fahrzeuge') + ', Zonen, Fassaden, Texte, Zeichnungen' + (CFG.privat ? ', Radius-Kreise' : '') + ' und die Adress-Nadel werden entfernt.', [
             { label: 'Abbrechen' },
             { label: 'Alles löschen', danger: true, onClick: () => { drawing = { symbols: [], lines: [] }; save(); renderDrawing(); } },
           ]);
@@ -2632,7 +2648,7 @@
     function shareMenu() {
       dialog('Teilen', 'Was möchtest du teilen?', [
         { label: '📍 Absprachepunkte', primary: true, onClick: () => shareItems('punkte') },
-        { label: (CFG.privat ? '🚓' : '🚒') + ' Fahrzeuge', primary: true, onClick: () => shareItems('fahrzeuge') },
+        { label: (CFG.privat ? '🚓 Fahrzeuge & Personen' : '🚒 Fahrzeuge'), primary: true, onClick: () => shareItems('fahrzeuge') },
         { label: '⚠️ Zonen', primary: true, onClick: () => shareItems('zonen') },
         { label: '🏢 Fassaden', primary: true, onClick: () => shareItems('fassaden') },
         { label: (CFG.privat ? '📋' : '🗂') + ' Alles als Details', primary: true, onClick: () => shareItems('alle') },
@@ -2897,10 +2913,11 @@
     // punkte = Absprachepunkte (+ Rettungsachse), fahrzeuge, zonen, fassaden
     const SHARE_KINDS = {
       punkte: { name: 'Absprachepunkte', none: 'Keine Absprachepunkte', add: 'Absprachepunkte' },
-      fahrzeuge: { name: 'Fahrzeuge', none: 'Keine Fahrzeuge', add: 'Fahrzeuge' },
+      fahrzeuge: CFG.privat ? { name: 'Fahrzeuge oder Personen', none: 'Keine Fahrzeuge oder Personen', add: 'Fahrzeuge & Personen' }
+        : { name: 'Fahrzeuge', none: 'Keine Fahrzeuge', add: 'Fahrzeuge' },
       zonen: { name: 'Zonen', none: 'Keine Zonen', add: 'Zonen' },
       fassaden: { name: 'Fassaden', none: 'Keine Fassaden', add: 'Fassaden' },
-      alle: { name: 'Einträge', none: 'Noch nichts eingezeichnet', add: 'Absprachepunkte, Fahrzeuge, Zonen oder Fassaden' },
+      alle: { name: 'Einträge', none: 'Noch nichts eingezeichnet', add: 'Absprachepunkte, ' + (CFG.privat ? 'Fahrzeuge & Personen' : 'Fahrzeuge') + ', Zonen oder Fassaden' },
     };
     // Mitte einer Fläche (Durchschnitt der Eckpunkte) für die Adresse
     const midOf = (pts) => ({ latitude: pts.reduce((a, p) => a + p.latitude, 0) / pts.length, longitude: pts.reduce((a, p) => a + p.longitude, 0) / pts.length });
