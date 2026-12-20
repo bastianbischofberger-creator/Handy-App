@@ -382,7 +382,7 @@
           + '<rect x="2" y="3" width="56" height="14" rx="1.5" fill="#fff" stroke="#000" stroke-width="2"/>'
           + '<path d="M3 16L15 4H22L10 16ZM17 16L29 4H36L24 16ZM31 16L43 4H50L38 16ZM45 16L57 4V9L52 16Z" fill="#D32F2F"/>'
           + '<rect x="2" y="3" width="56" height="14" rx="1.5" fill="none" stroke="#000" stroke-width="2"/>' });
-      // Polizisten (einzeln oder als Patrouille zu zweit): weisse Figur mit Schirmmütze auf blauem Kreis.
+      // Patrouille (1) und Patrouille (2): weisse Figur mit Schirmmütze auf blauem Kreis.
       // Gehören zur Rubrik «Fahrzeuge & Personen» (vehicle: true), drehbar und in der Grösse änderbar.
       const cop = (x, k) => {
         const r = 4.6 * k, hy = 14.5, f = (n) => +n.toFixed(2);
@@ -396,7 +396,7 @@
       const copSign = (id, name, figures) => ({ id, name, sign: true, vehicle: true, w: 40, h: 40,
         svg: '<circle cx="20" cy="20" r="18" fill="#1565C0" stroke="#000" stroke-width="2"/>' + figures });
       SIGN_TYPES.splice(SIGN_TYPES.findIndex((t) => t.id === 'sig_vadiana') + 1, 0,
-        copSign('sig_polizist', 'Polizist', cop(20, 1)),
+        copSign('sig_polizist', 'Patrouille (1)', cop(20, 1)),
         copSign('sig_patrouille', 'Patrouille (2)', cop(13.5, 0.8) + cop(26.5, 0.8)));
     }
     // Freier Text: Grösse und Bild hängen vom Text ab (siehe typeOf)
