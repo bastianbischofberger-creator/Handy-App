@@ -33,26 +33,35 @@ async function fb(cfg) {
 }
 
 /* ---------- Daten sammeln ---------- */
-async function collect(cfg, key, step) {
-  const { F, fs } = await fb(cfg), t0 = +key.replace('fw-', '');
-  const all = async (path) => (await F.getDocs(F.collection(fs, ...path))).docs.map(d => ({ id: d.id, ...d.data() }));
-  const byFw = async coll => (await F.getDocs(F.query(F.collection(fs, coll), F.where('fw', '==', key)))).docs.map(d => ({ id: d.id, ...d.data() }));
-  const D = { key, t0, journale: [], mf: [], asue: [], bilder: [], shares: [], alarm: null, adMf: null };
+const sub = async (path) => { const { F, fs } = FB; return (await F.getDocs(F.collection(fs, ...path))).docs.map(d => ({ id: d.id, ...d.data() })); };
+// Unterlisten zu bereits bekannten Dokumenten laden (Einträge, Aufträge, Trupps, Fotos …)
+async function fill(D, step) {
+  step = step || (() => {});
   step('Journale …');
-  const jl = await byFw('journale');
-  if (!jl.some(j => j.id === 'fw' + t0)) { const d = await F.getDoc(F.doc(fs, 'journale', 'fw' + t0)); if (d.exists()) jl.push({ id: d.id, ...d.data() }); }
-  for (const j of jl) { j.eintraege = (await all(['journale', j.id, 'eintraege'])).sort((a, b) => a.t - b.t); D.journale.push(j); }
+  for (const j of D.journale) j.eintraege = (await sub(['journale', j.id, 'eintraege'])).sort((a, b) => a.t - b.t);
   step('Mehrfachereignisse …');
-  for (const e of await byFw('mf_ereignisse')) {
-    e.auftraege = (await all(['mf_ereignisse', e.id, 'auftraege'])).sort((a, b) => a.nr - b.nr);
-    e.log = (await all(['mf_ereignisse', e.id, 'log'])).sort((a, b) => a.t - b.t);
-    e.files = await all(['mf_ereignisse', e.id, 'files']);
-    D.mf.push(e);
+  for (const e of D.mf) {
+    e.auftraege = (await sub(['mf_ereignisse', e.id, 'auftraege'])).sort((a, b) => a.nr - b.nr);
+    e.log = (await sub(['mf_ereignisse', e.id, 'log'])).sort((a, b) => a.t - b.t);
+    e.files = await sub(['mf_ereignisse', e.id, 'files']);
   }
   step('Atemschutz …');
-  for (const e of await byFw('einsaetze')) { e.teams = await all(['einsaetze', e.id, 'teams']); e.log = (await all(['einsaetze', e.id, 'log'])).sort((a, b) => a.t - b.t); D.asue.push(e); }
+  for (const e of D.asue) { e.teams = await sub(['einsaetze', e.id, 'teams']); e.log = (await sub(['einsaetze', e.id, 'log'])).sort((a, b) => a.t - b.t); }
   step('Einsatzbilder …');
-  for (const e of await byFw('bi_einsaetze')) { e.fotos = (await all(['bi_einsaetze', e.id, 'fotos'])).sort((a, b) => a.t - b.t); D.bilder.push(e); }
+  for (const e of D.bilder) e.fotos = (await sub(['bi_einsaetze', e.id, 'fotos'])).sort((a, b) => a.t - b.t);
+  return D;
+}
+async function collect(cfg, key, step) {
+  const { F, fs } = await fb(cfg), t0 = +key.replace('fw-', '');
+  const byFw = async coll => (await F.getDocs(F.query(F.collection(fs, coll), F.where('fw', '==', key)))).docs.map(d => ({ id: d.id, ...d.data() }));
+  const one = async (coll, id) => { try { const d = await F.getDoc(F.doc(fs, coll, id)); return d.exists() ? { id: d.id, ...d.data() } : null; } catch (e) { return null; } };
+  const D = { key, t0, journale: [], mf: [], asue: [], bilder: [], shares: [], alarm: null, adMf: null, el: null, lk: null };
+  step('Journale …');
+  D.journale = await byFw('journale');
+  if (!D.journale.some(j => j.id === 'fw' + t0)) { const j = await one('journale', 'fw' + t0); if (j) D.journale.push(j); }
+  D.mf = await byFw('mf_ereignisse'); D.asue = await byFw('einsaetze'); D.bilder = await byFw('bi_einsaetze');
+  D.el = await one('el_einsaetze', 'fw' + t0); D.lk = await one('lk_skizzen', 'fw' + t0);
+  await fill(D, step);
   try { D.shares = (await byFw('sh_freigaben')).filter(s => s.aktiv); } catch (e) {}
   try { const a = await F.getDoc(F.doc(fs, 'ad_state', 'current')); D.alarm = a.exists() ? a.data() : null; const m = await F.getDoc(F.doc(fs, 'ad_state', 'mf')); D.adMf = m.exists() ? m.data() : null; } catch (e) {}
   return D;
@@ -134,34 +143,74 @@ function asuePdf(e, foot) {
   return P.done(foot);
 }
 
-/* ---------- ZIP ---------- */
-async function buildZip(D, E, step) {
-  await Promise.all([load(JSPDF), load(JSZIP)]);
-  const zip = new window.JSZip(), d = new Date(D.t0 || Date.now());
-  const root = `Einsatz_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${slug(E.bez)}`, z = zip.folder(root);
-  const foot = `${E.bez} - ${E.adr || ''} - archiviert ${dt(Date.now())}`;
-  const sub = [`${E.adr || ''}`, `Einsatzleiter: ${E.el || '-'}  -  eröffnet ${dt(D.t0)}  -  archiviert ${dt(Date.now())}`];
-  const list = [];
-  step('Gesamtjournal …');
-  { const P = pdfDoc('Gesamtjournal - ' + E.bez, sub); P.rows(gesamtRows(D), true); z.file('01_Gesamtjournal.pdf', P.done(foot)); list.push('01_Gesamtjournal.pdf'); }
-  D.journale.forEach((j, i) => { step('Journal ' + (j.title || '') + ' …');
+/* ---------- Lageskizze: Link zum Öffnen in der Lagekarte («Nur ansehen», gleiches Format wie «Lage teilen») ---------- */
+function lageLink(lk) {
+  let d; try { d = typeof lk.d === 'string' ? JSON.parse(lk.d) : lk.d; } catch (e) { return null; }
+  if (!d) return null;
+  const I = n => Math.round(n * 1e5), pts = [];
+  (d.symbols || []).forEach(x => x.coordinate && pts.push([x.coordinate.latitude, x.coordinate.longitude]));
+  (d.lines || []).forEach(x => (x.points || []).forEach(p => pts.push([p.latitude, p.longitude])));
+  if (d.pin) pts.push([d.pin.latitude, d.pin.longitude]);
+  if (!pts.length) return null;
+  const la = pts.map(p => p[0]), lo = pts.map(p => p[1]), span = Math.max(Math.max(...la) - Math.min(...la), (Math.max(...lo) - Math.min(...lo)) * .67, .0005);
+  const z = Math.max(12, Math.min(18, Math.floor(Math.log2(.012 / span)) + 16));
+  const data = { v: 1, e: 0, c: [I((Math.max(...la) + Math.min(...la)) / 2), I((Math.max(...lo) + Math.min(...lo)) / 2), z],
+    s: (d.symbols || []).filter(x => x.coordinate).map(x => { const a = [x.typeId, I(x.coordinate.latitude), I(x.coordinate.longitude), Math.round(x.rotation || 0), x.scale || 1, x.z || 17]; if (x.typeId === 'text') a.push(x.text || '', x.color || '#000000'); return a; }),
+    l: (d.lines || []).map(x => { const flat = []; let pa = 0, po = 0; (x.points || []).forEach(p => { const a = I(p.latitude), o = I(p.longitude); flat.push(a - pa, o - po); pa = a; po = o; }); return [x.typeId, flat, x.scale || 1, x.color || 0]; }) };
+  if (d.pin) data.p = [I(d.pin.latitude), I(d.pin.longitude), d.pin.label || ''];
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return new URL('../', location.href).href + '#lage=' + b64;
+}
+const lageHtml = (url, E, lk) => `<!DOCTYPE html><html lang="de-CH"><head><meta charset="utf-8"><title>Lageskizze ${esc(E.bez)}</title><meta http-equiv="refresh" content="0;url=${esc(url)}"></head>
+<body style="font-family:sans-serif;padding:30px"><h1>Lageskizze ${esc(E.bez)}</h1><p>Stand ${esc(dt(lk.t))}. Die Skizze öffnet sich in der Lagekarte (Internet nötig).</p><p><a href="${esc(url)}">Lageskizze jetzt öffnen</a></p></body></html>`;
+
+/* ---------- Dateien eines Einsatzes ---------- */
+// Liste aller Dateien, die sich aus den Daten erstellen lassen. make() erzeugt den Inhalt erst bei Bedarf.
+// grp: Übersicht | Journale | Mehrfachereignisse | Atemschutz | Bilder | Lageskizze
+function fileList(D, E) {
+  const foot = `${E.bez} - ${E.adr || ''} - erstellt ${dt(Date.now())}`;
+  const sub = [`${E.adr || ''}`, `Einsatzleiter: ${E.el || '-'}  -  eröffnet ${dt(D.t0)}  -  erstellt ${dt(Date.now())}`];
+  const L = [];
+  if (D.journale.length || D.asue.length || D.mf.length || D.bilder.length)
+    L.push({ path: '01_Gesamtjournal.pdf', grp: 'Übersicht', label: 'Gesamtjournal (alles in einer Zeitreihe)', make: async () => { const P = pdfDoc('Gesamtjournal - ' + E.bez, sub); P.rows(gesamtRows(D), true); return P.done(foot); } });
+  D.journale.forEach((j, i) => L.push({ path: `Journale/Journal_${pad(i + 1)}_${slug(j.title)}.pdf`, grp: 'Journale', label: `Journal «${j.title || 'ohne Titel'}» (${(j.eintraege || []).length} Einträge)`, make: async () => {
     const P = pdfDoc('Einsatzjournal - ' + (j.title || ''), [j.ort || '', `Einsatzleiter: ${j.el || '-'}  -  Journalführung: ${j.fu || '-'}  -  ${dt(j.start)} bis ${j.closed ? dt(j.end) : 'laufend'}`]);
-    P.rows(j.eintraege.map(e => ({ t: e.t, text: e.text, by: e.who, prio: !!e.prio }))); const n = `Journale/Journal_${pad(i + 1)}_${slug(j.title)}.pdf`; z.file(n, P.done(foot)); list.push(n); });
-  for (const [i, e] of D.mf.entries()) { step('Mehrfachereignis ' + (e.name || '') + ' …');
-    const n = `Mehrfachereignisse/Ereignisrapport_${pad(i + 1)}_${slug(e.name)}.pdf`; z.file(n, mfPdf(e, foot)); list.push(n);
-    for (const f of e.files) { try { const b = await chunks(['mf_ereignisse', e.id, 'files', f.id, 'chunks']); if (!b) continue; const fn = `Mehrfachereignisse/Anhaenge/${slug(e.name)}/${f.id.slice(-6)}_${String(f.name || 'Anhang').replace(/[\\/:*?"<>|]+/g, '_')}`; z.file(fn, b64bin(b)); list.push(fn); } catch (x) {} } }
-  D.asue.forEach((e, i) => { step('Atemschutz …'); const n = `Atemschutz/ASUE-Protokoll_${pad(i + 1)}_${slug(e.ereignis)}.pdf`; z.file(n, asuePdf(e, foot)); list.push(n); });
-  let nf = 0, tot = D.bilder.reduce((s, e) => s + e.fotos.length, 0);
-  for (const e of D.bilder) for (const f of e.fotos) { nf++; step(`Fotos ${nf} / ${tot} …`);
-    try { const b = await chunks(['bi_einsaetze', e.id, 'fotos', f.id, 'chunks']); if (!b) continue; const t = new Date(f.t);
-      const fn = `Bilder/${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}_${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}_${slug(f.name)}.jpg`; z.file(fn, b64bin(b)); list.push(fn); } catch (x) {} }
-  z.file('Inhalt.txt', [`Einsatz: ${E.bez}`, `Adresse: ${E.adr || '-'}`, `Einsatzleiter: ${E.el || '-'}`, `Eröffnet: ${dt(D.t0)}`, `Archiviert: ${dt(Date.now())}`, '', 'Dateien:', ...list.map(x => '  ' + x)].join('\r\n'));
-  step('ZIP wird erstellt …');
-  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } }, m => step(`ZIP wird erstellt … ${Math.round(m.percent)} %`));
-  return { blob, name: root + '.zip', n: list.length };
+    P.rows(j.eintraege.map(e => ({ t: e.t, text: e.text, by: e.who, prio: !!e.prio }))); return P.done(foot); } }));
+  D.mf.forEach((e, i) => {
+    L.push({ path: `Mehrfachereignisse/Ereignisrapport_${pad(i + 1)}_${slug(e.name)}.pdf`, grp: 'Mehrfachereignisse', label: `Ereignisrapport «${e.name || ''}» (${(e.auftraege || []).length} Aufträge)`, make: async () => mfPdf(e, foot) });
+    (e.files || []).forEach(f => L.push({ path: `Mehrfachereignisse/Anhaenge/${slug(e.name)}/${f.id.slice(-6)}_${String(f.name || 'Anhang').replace(/[\\/:*?"<>|]+/g, '_')}`, grp: 'Mehrfachereignisse', label: `Anhang «${f.name || 'Anhang'}»`,
+      make: async () => { const b = await chunks(['mf_ereignisse', e.id, 'files', f.id, 'chunks']); return b ? b64bin(b) : null; } }));
+  });
+  D.asue.forEach((e, i) => L.push({ path: `Atemschutz/ASUE-Protokoll_${pad(i + 1)}_${slug(e.ereignis)}.pdf`, grp: 'Atemschutz', label: `ASÜ-Protokoll «${e.ereignis || ''}» (${(e.teams || []).length} Trupps)`, make: async () => asuePdf(e, foot) }));
+  D.bilder.forEach(e => (e.fotos || []).forEach(f => { const t = new Date(f.t);
+    L.push({ path: `Bilder/${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}_${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}_${slug(f.name)}.jpg`, grp: 'Bilder', label: `Foto «${f.name || ''}»`, t: f.t, by: f.by, thumb: f.thumb,
+      make: async () => { const b = await chunks(['bi_einsaetze', e.id, 'fotos', f.id, 'chunks']); return b ? b64bin(b) : null; } }); }));
+  if (D.lk) { const url = lageLink(D.lk);
+    if (url) L.push({ path: 'Lageskizze/Lageskizze_oeffnen.html', grp: 'Lageskizze', label: `Lageskizze (Stand ${hm(D.lk.t)}, öffnet in der Lagekarte)`, url, make: async () => new TextEncoder().encode(lageHtml(url, E, D.lk)) }); }
+  // eindeutige Pfade (gleiche Fotonamen in derselben Sekunde)
+  const seen = new Map(); L.forEach(f => { const n = seen.get(f.path) || 0; seen.set(f.path, n + 1); if (n) f.path = f.path.replace(/(\.[a-z]+)$/i, `_${n + 1}$1`); });
+  return L;
+}
+const rootName = (D, E) => { const d = new Date(D.t0 || Date.now()); return `Einsatz_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${slug(E.bez)}`; };
+async function libs() { await Promise.all([load(JSPDF), load(JSZIP)]); }
+// Dateien eines Einsatzes in einen ZIP-Ordner legen; keep(path) wählt aus (ohne = alles)
+async function addZip(zip, D, E, step, keep) {
+  await libs(); step = step || (() => {});
+  const root = rootName(D, E), z = zip.folder(root), list = [], all = fileList(D, E).filter(f => !keep || keep(f.path));
+  for (const [i, f] of all.entries()) { step(`${E.bez}: Datei ${i + 1} / ${all.length} …`);
+    try { const c = await f.make(); if (!c) continue; z.file(f.path, c); list.push(f.path); } catch (x) { console.warn('Datei fehlt', f.path, x); } }
+  z.file('Inhalt.txt', [`Einsatz: ${E.bez}`, `Adresse: ${E.adr || '-'}`, `Einsatzleiter: ${E.el || '-'}`, `Eröffnet: ${dt(D.t0)}`, `Erstellt: ${dt(Date.now())}`, '', 'Dateien:', ...list.map(x => '  ' + x)].join('\r\n'));
+  return list;
+}
+async function zipBlob(zip, step) { return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } }, m => step && step(`ZIP wird erstellt … ${Math.round(m.percent)} %`)); }
+async function buildZip(D, E, step) {
+  await libs(); const zip = new window.JSZip();
+  step('Dateien werden erstellt …'); const list = await addZip(zip, D, E, step);
+  step('ZIP wird erstellt …'); const blob = await zipBlob(zip, step);
+  return { blob, name: rootName(D, E) + '.zip', n: list.length };
 }
 async function deliver(blob, name) {
-  const file = new File([blob], name, { type: 'application/zip' });
+  const file = new File([blob], name, { type: blob.type || 'application/zip' });
   const touch = matchMedia('(pointer:coarse)').matches;
   if (touch && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
@@ -259,5 +308,5 @@ async function checkClosed(cfg, cb) {
   const E = fwGet(); if (!E || !navigator.onLine) return;
   try { const { F, fs } = await fb(cfg); const d = await F.getDoc(F.doc(fs, 'config', 'fw_abschluss')); if (d.exists() && d.data()['k' + E.t]) { try { localStorage.removeItem(KEY); } catch (e) {} cb && cb(E); } } catch (e) {}
 }
-window.FWArchiv = { open, checkClosed, _t: { collect, buildZip, closeAll, gesamtRows, setFB: x => { FB = x; } } };
+window.FWArchiv = { open, checkClosed, collect, fill, fileList, addZip, zipBlob, buildZip, deliver, lageLink, libs, gesamtRows, SRC, setFB: x => { FB = x; }, _t: { collect, buildZip, closeAll, gesamtRows, setFB: x => { FB = x; } } };
 })();
