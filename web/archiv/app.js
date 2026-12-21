@@ -1,0 +1,276 @@
+/* Einsatzarchiv – Feuerwehr RTL.
+   Sammelt alles, was zu einem Einsatz eingegangen ist (Journale, Atemschutz, Mehrfachereignisse, Einsatzbilder,
+   Lageskizze, Einsatzleiter), gruppiert nach dem Einsatz-Schlüssel «fw-<Zeit>» der Startseite.
+   Dashboard pro Einsatz + Downloadcenter (alles oder Auswahl als ZIP, einzelne Dateien direkt).
+   Nur lesen – nichts wird verändert. Nur mit Konto (staff). PDF/ZIP-Bausteine: shared/fwarchiv.js. */
+const VERSION = '1.0.0';
+const CFG = window.FW_CONFIG || {};
+const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, '0');
+const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const dmy = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(); };
+const dt = t => t ? dmy(t) + ' ' + hm(t) : '–';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
+const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
+$('#ver').textContent = 'Einsatzarchiv v' + VERSION + ' · nur lesen, es wird nichts verändert';
+const A = window.FWArchiv;
+
+// Quellen: Name, Farbe (wie die Kacheln der Startseite)
+const SRC = {
+  journale: ['Journal', '#7a3db8'], asue: ['Atemschutz', '#c8102e'], mf: ['Mehrfachereignis', '#1557c0'],
+  bilder: ['Bilder', '#b8860b'], lk: ['Lageskizze', '#1d7a46'], el: ['Einsatzleiter', '#16181a'], shares: ['Geteilt', '#6a3fb5']
+};
+
+let F, fs, Au, auth;
+const S = { user: null, err: '', groups: [], abschluss: {}, q: '', f: 'alle', sel: new Set(), cur: null, D: null, files: [], dsel: new Set(), tab: 'uebersicht', busy: false };
+
+function sync() {
+  const el = $('#sync'); let c = 'ok', t = 'Verbunden';
+  if (S.err) { c = 'err'; t = S.err; } else if (!navigator.onLine) { c = 'warn'; t = 'Offline'; } else if (!S.user) { c = 'warn'; t = 'Nicht angemeldet'; }
+  el.className = 'sync ' + c; el.textContent = t;
+}
+addEventListener('online', sync); addEventListener('offline', sync);
+$('#sync').addEventListener('click', () => { if (!F) location.reload(); else if (S.user) loadList(); });
+const fail = e => { S.err = e && e.code === 'permission-denied' ? 'Kein Zugriff – mit dem richtigen Konto anmelden' : 'Fehler: ' + (e && (e.code || e.message)); sync(); msg(S.err); };
+
+async function boot() {
+  try {
+    const [appM, AuM, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
+    F = Fm; Au = AuM;
+    const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
+    auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
+    try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
+  } catch (e) { $('#sync').className = 'sync err'; $('#sync').textContent = 'Keine Verbindung – antippen'; $('#list').innerHTML = '<li class="empty">Das Archiv braucht Internet.</li>'; return; }
+  let first = true;
+  Au.onAuthStateChanged(auth, u => {
+    S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync();
+    if (S.user) { A.setFB({ F, fs, user: S.user }); if (first) { first = false; loadList().then(route); } }
+  });
+}
+$('#fLogin').addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target; $('#lErr').textContent = '';
+  try { await Au.signInWithEmailAndPassword(auth, f.email.value.trim(), f.pw.value); f.pw.value = ''; }
+  catch (err) { $('#lErr').textContent = !navigator.onLine ? 'Keine Internetverbindung.' : 'E-Mail oder Passwort falsch.'; }
+});
+
+/* ---------- Alle Einsätze finden ---------- */
+// Jedes Dokument gehört über «fw» (bzw. die ID «fw<Zeit>») zu einem Einsatz der Startseite.
+// Dokumente ohne Verbindung zur Startseite (z. B. ein Journal, das direkt eröffnet wurde) bilden einen eigenen Eintrag.
+const COLL = [['journale', 'journale'], ['einsaetze', 'asue'], ['mf_ereignisse', 'mf'], ['bi_einsaetze', 'bilder'], ['el_einsaetze', 'el'], ['lk_skizzen', 'lk'], ['sh_freigaben', 'shares']];
+const keyOf = (coll, d) => d.fw && /^fw-\d+$/.test(d.fw) ? d.fw : /^fw\d+$/.test(d.id) ? 'fw-' + d.id.slice(2) : coll === 'sh_freigaben' || coll === 'lk_skizzen' ? null : 'x-' + coll + '-' + d.id;
+async function loadList() {
+  if (!S.user) return;
+  $('#bReload').disabled = true; S.err = ''; sync();
+  const G = new Map(), get = k => { if (!G.has(k)) G.set(k, { key: k, journale: [], asue: [], mf: [], bilder: [], el: null, lk: null, shares: [] }); return G.get(k); };
+  try {
+    const res = await Promise.all(COLL.map(([c]) => F.getDocs(F.collection(fs, c)).then(q => q.docs.map(d => ({ id: d.id, ...d.data() }))).catch(e => { if (c === 'journale') throw e; return []; })));
+    COLL.forEach(([c, k], i) => res[i].forEach(d => { const key = keyOf(c, d); if (!key) return; const g = get(key); if (k === 'el' || k === 'lk') g[k] = d; else g[k].push(d); }));
+    try { const a = await F.getDoc(F.doc(fs, 'config', 'fw_abschluss')); S.abschluss = a.exists() ? a.data() : {}; } catch (e) { S.abschluss = {}; }
+  } catch (e) { fail(e); $('#bReload').disabled = false; $('#list').innerHTML = '<li class="empty">Einsätze konnten nicht geladen werden.</li>'; return; }
+  let gs = [...G.values()].filter(g => g.journale.length || g.asue.length || g.mf.length || g.bilder.length || g.el || g.lk).map(meta);
+  // Teile ohne Verbindung zur Startseite, aber mit gleichem Namen innerhalb von 24 Std., gehören zum selben Einsatz
+  gs.sort((a, b) => (a.key.startsWith('fw-') ? 0 : 1) - (b.key.startsWith('fw-') ? 0 : 1) || a.t0 - b.t0);
+  const keep = [];
+  for (const g of gs) {
+    const m = !g.key.startsWith('fw-') && keep.find(x => norm(x.bez) === norm(g.bez) && Math.abs(x.t0 - g.t0) < 864e5);
+    if (!m) { keep.push(g); continue; }
+    ['journale', 'asue', 'mf', 'bilder', 'shares'].forEach(k => m[k].push(...g[k])); if (!m.el) m.el = g.el; if (!m.lk) m.lk = g.lk;
+  }
+  gs = keep.map(meta);
+  S.groups = gs.sort((a, b) => b.t0 - a.t0);
+  $('#bReload').disabled = false; renderList();
+}
+function meta(g) {
+  const j = g.journale[0], a = g.asue[0], m = g.mf[0], b = g.bilder[0], el = g.el;
+  const t = /^fw-\d+$/.test(g.key) ? +g.key.slice(3) : null;
+  g.bez = (el && el.bez) || (j && j.title) || (a && a.ereignis) || (m && m.name) || (b && b.title) || (g.lk && g.lk.name) || 'Einsatz ohne Namen';
+  g.adr = (el && el.adr) || (j && j.ort) || (a && a.ort) || (b && b.ort) || (m && m.kp) || '';
+  g.el_ = (el && el.el) || (j && j.el) || (a && a.el) || (m && m.el) || (b && b.el) || '';
+  const starts = [t, el && el.t, ...g.journale.map(x => x.start), ...g.asue.map(x => x.start || x.created), ...g.mf.map(x => x.start), ...g.bilder.map(x => x.created)].filter(Boolean);
+  g.t0 = t || Math.min(...starts, Date.now());
+  const parts = [...g.journale, ...g.asue, ...g.mf, ...(el ? [el] : [])];
+  g.closedAt = (t && S.abschluss['k' + t]) || (parts.length && parts.every(x => x.closed) ? Math.max(...parts.map(x => x.end || 0)) || 1 : 0);
+  g.closed = !!g.closedAt;
+  g.E = { bez: g.bez, adr: g.adr, el: g.el_, t: g.t0 };
+  return g;
+}
+const chips = g => Object.entries(SRC).filter(([k]) => Array.isArray(g[k]) ? g[k].length : g[k]).map(([k, [n, c]]) => `<i style="--k:${c}">${esc(n)}${Array.isArray(g[k]) && g[k].length > 1 ? ' ' + g[k].length : ''}</i>`).join('');
+
+/* ---------- Liste ---------- */
+function renderList() {
+  const all = S.groups, lauf = all.filter(g => !g.closed), abg = all.filter(g => g.closed);
+  const yr = new Date().getFullYear(), thisYear = all.filter(g => new Date(g.t0).getFullYear() === yr).length;
+  $('#lStats').innerHTML = [['Laufend', lauf.length, '#f2b705'], ['Archiv (abgeschlossen)', abg.length, '#4e5d6c'], ['Einsätze ' + yr, thisYear, '#c8102e'], ['Total im Archiv', all.length, '#16181a']]
+    .map(([l, n, c]) => `<div class="stat" style="--k:${c}"><b>${n}</b><span>${esc(l)}</span></div>`).join('');
+  const q = norm(S.q);
+  const hit = g => (!q || norm([g.bez, g.adr, g.el_, dmy(g.t0)].join(' ')).includes(q)) && (S.f === 'alle' || (S.f === 'lauf') === !g.closed);
+  const li = g => `<li><input type="checkbox" data-sel="${esc(g.key)}"${S.sel.has(g.key) ? ' checked' : ''} aria-label="Auswählen">
+    <div class="dt"><b>${pad(new Date(g.t0).getDate())}.${pad(new Date(g.t0).getMonth() + 1)}.</b>${new Date(g.t0).getFullYear()} · ${hm(g.t0)}</div>
+    <div class="tx" data-open="${esc(g.key)}"><b>${esc(g.bez)}</b>${g.closed ? '<span class="st off">abgeschlossen</span>' : '<span class="st on">laufend</span>'}
+      <small>${esc([g.adr, g.el_ ? 'EL ' + g.el_ : ''].filter(Boolean).join(' · ') || '–')}</small><div class="src">${chips(g)}</div></div>
+    <button type="button" data-open="${esc(g.key)}">Öffnen →</button></li>`;
+  const L = lauf.filter(hit), Z = abg.filter(hit);
+  let h = '';
+  if (L.length) h += `<li class="empty" style="text-align:left;padding:12px 2px 4px"><h3 style="margin:0">Laufende Einsätze</h3></li>` + L.map(li).join('');
+  if (Z.length) { h += `<li class="empty" style="text-align:left;padding:14px 2px 4px"><h3 style="margin:0">Archiv – abgeschlossene Einsätze</h3></li>`;
+    let y = null; for (const g of Z) { const gy = new Date(g.t0).getFullYear(); if (gy !== y) { y = gy; h += `<li style="border:0;padding:8px 2px 0"><b class="mute">${gy}</b></li>`; } h += li(g); } }
+  $('#list').innerHTML = h || `<li class="empty">${all.length ? 'Nichts gefunden.' : 'Noch keine Einsätze gespeichert.'}</li>`;
+  renderSel();
+}
+function renderSel() { const n = S.sel.size; $('#selBar').hidden = !n; $('#selN').textContent = n === 1 ? '1 Einsatz ausgewählt' : n + ' Einsätze ausgewählt'; }
+$('#q').addEventListener('input', e => { S.q = e.target.value; renderList(); });
+$('#fChips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; S.f = b.dataset.f; $('#fChips').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderList(); });
+$('#bReload').onclick = loadList;
+$('#list').addEventListener('change', e => { const k = e.target.dataset.sel; if (!k) return; e.target.checked ? S.sel.add(k) : S.sel.delete(k); renderSel(); });
+$('#list').addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) location.hash = 'e=' + encodeURIComponent(o.dataset.open); });
+$('#selClr').onclick = () => { S.sel.clear(); renderList(); };
+
+// Mehrere Einsätze in eine ZIP-Datei (je Einsatz ein Ordner)
+$('#selZip').onclick = async () => {
+  if (S.busy) return; const gs = S.groups.filter(g => S.sel.has(g.key)); if (!gs.length) return;
+  const p = $('#lProg'), st = (t, c) => { p.textContent = t; p.className = 'prog' + (c ? ' ' + c : ''); };
+  S.busy = true; $('#selZip').disabled = true;
+  try {
+    await A.libs(); const zip = new window.JSZip(); let n = 0;
+    for (const [i, g] of gs.entries()) { st(`Einsatz ${i + 1} / ${gs.length}: Daten werden geladen …`); const D = await loadData(g); n += (await A.addZip(zip, D, g.E, t => st(`Einsatz ${i + 1} / ${gs.length}: ${t}`))).length; }
+    st('ZIP wird erstellt …'); const blob = await A.zipBlob(zip, st);
+    const d = new Date(); await A.deliver(blob, `Einsatzarchiv_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${gs.length}_Einsaetze.zip`);
+    st(`✓ ZIP mit ${gs.length} Einsätzen (${n} Dateien) gespeichert.`, 'ok');
+  } catch (e) { st('Fehler: ' + (e && (e.code || e.message) || e), 'err'); }
+  S.busy = false; $('#selZip').disabled = false;
+};
+
+/* ---------- Einsatz-Daten laden ---------- */
+async function loadData(g) {
+  const D = { key: g.key, t0: g.t0, journale: g.journale.map(x => ({ ...x })), mf: g.mf.map(x => ({ ...x })), asue: g.asue.map(x => ({ ...x })), bilder: g.bilder.map(x => ({ ...x })),
+    shares: g.shares, el: g.el, lk: g.lk };
+  return A.fill(D);
+}
+
+/* ---------- Ein Einsatz (Dashboard) ---------- */
+function route() {
+  const m = location.hash.match(/^#e=(.+)$/), k = m && decodeURIComponent(m[1]), g = k && S.groups.find(x => x.key === k);
+  $('#vList').hidden = !!g; $('#vE').hidden = !g;
+  if (g) openE(g); else { S.cur = null; S.D = null; }
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', () => { if (S.groups.length) route(); });
+$('#bBack').onclick = () => { if (history.length > 1 && /#e=/.test(location.hash)) history.back(); else location.hash = ''; };
+
+async function openE(g) {
+  S.cur = g; S.D = null; S.files = []; S.dsel.clear();
+  $('#eTitle').innerHTML = esc(g.bez) + (g.closed ? ' <span class="st off">abgeschlossen</span>' : ' <span class="st on">laufend</span>');
+  const kv = [['Adresse', g.adr], ['Einsatzleiter', g.el_], ['Eröffnet', dt(g.t0)], ['Abgeschlossen', g.closed ? (g.closedAt > 1 ? dt(g.closedAt) : 'ja') : 'noch nicht'], ['Alarmstufe', g.el && g.el.stufe]].filter(x => x[1]);
+  $('#eKv').innerHTML = kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  ['#eStats', '#eLast', '#eTl', '#eGal', '#dList'].forEach(s => $(s).innerHTML = '');
+  $('#eStats').innerHTML = '<div class="empty">Daten werden geladen …</div>';
+  setTab(S.tab); $('#bAllZip').disabled = true; $('#dZip').disabled = true;
+  try {
+    const D = await loadData(g); if (S.cur !== g) return;
+    S.D = D; S.files = A.fileList(D, g.E); renderE(); $('#bAllZip').disabled = false;
+  } catch (e) { if (S.cur === g) $('#eStats').innerHTML = `<div class="empty">Daten konnten nicht geladen werden (${esc(e && (e.code || e.message))}).</div>`; }
+}
+function setTab(t) {
+  S.tab = t; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  document.querySelectorAll('#vE [data-pane]').forEach(s => s.hidden = s.dataset.pane !== t);
+  if (t === 'lage') setTimeout(drawLk, 30);
+}
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) setTab(b.dataset.t); });
+
+function lkData(D) { try { return D.lk ? JSON.parse(D.lk.d) : null; } catch (e) { return null; } }
+function renderE() {
+  const D = S.D, g = S.cur, sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+  const nE = sum(D.journale, j => j.eintraege.length), nF = sum(D.bilder, b => b.fotos.length), nT = sum(D.asue, a => a.teams.length), nA = sum(D.mf, m => m.auftraege.length);
+  const lk = lkData(D), nL = lk ? (lk.symbols || []).length + (lk.lines || []).length : 0;
+  const cl = D.el ? Object.values(D.el.ticks || {}).filter(Boolean).length : 0;
+  const stat = (tab, k, n, label, sub) => `<button type="button" class="stat" data-go="${tab}" style="--k:${SRC[k][1]}"><b>${n}</b><span>${esc(label)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
+  $('#eStats').innerHTML = [
+    stat('zeit', 'journale', nE, 'Journal-Einträge', D.journale.length ? D.journale.length + (D.journale.length > 1 ? ' Journale' : ' Journal') : 'kein Journal'),
+    stat('bilder', 'bilder', nF, 'Fotos', nF ? 'Einsatzbilder' : 'keine Bilder'),
+    stat('lage', 'lk', nL, 'Elemente Lageskizze', D.lk ? 'Stand ' + dt(D.lk.t) : 'keine Skizze'),
+    stat('zeit', 'asue', nT, 'Atemschutztrupps', D.asue.length ? 'ASÜ-Protokoll' : 'keine ASÜ'),
+    stat('zeit', 'mf', nA, 'Aufträge', D.mf.length ? D.mf.map(m => m.name).join(', ') : 'kein Mehrfachereignis'),
+    stat('uebersicht', 'el', cl, 'Checklisten-Punkte erledigt', D.el ? 'Einsatzleiter' + (D.el.stufe ? ' · ' + D.el.stufe : '') : 'nicht im Einsatzleiter'),
+    stat('download', 'shares', S.files.length, 'Dateien zum Herunterladen', 'Downloadcenter')
+  ].join('');
+  const rows = A.gesamtRows(D);
+  const tl = (list) => { let day = ''; return list.map(r => { const d = dmy(r.t), h = d !== day ? `<li class="day">${d}</li>` : ''; day = d;
+    return h + `<li><span class="t">${hm(r.t)}</span><span class="s" style="--k:${r.srcC}">${esc(r.srcL)}</span><span class="x${r.prio ? ' p' : ''}">${esc(r.text)}${r.by ? `<span class="by">${esc(r.by)}</span>` : ''}</span></li>`; }).join(''); };
+  $('#eLast').innerHTML = rows.length ? tl(rows.slice(-8).reverse()) : '<li class="empty">Keine Einträge.</li>';
+  $('#eTl').innerHTML = rows.length ? tl(rows) : '<li class="empty">Keine Einträge.</li>';
+  const fotos = S.files.filter(f => f.grp === 'Bilder');
+  $('#eGal').innerHTML = fotos.length ? fotos.map(f => `<figure data-f="${esc(f.path)}"><img src="${esc(f.thumb || '')}" alt="${esc(f.label)}" loading="lazy"><figcaption>${hm(f.t)}${f.by ? ' · ' + esc(f.by) : ''}</figcaption></figure>`).join('') : '<div class="empty">Keine Bilder zu diesem Einsatz.</div>';
+  const lkF = S.files.find(f => f.grp === 'Lageskizze');
+  $('#bLk').hidden = !lkF; if (lkF) $('#bLk').href = lkF.url;
+  $('#lkInfo').textContent = D.lk ? `Stand ${dt(D.lk.t)}${D.lk.by ? ' · ' + D.lk.by : ''} · ${nL} Elemente` : 'Zu diesem Einsatz gibt es keine Lageskizze.';
+  $('#map').hidden = !lk; lkDrawn = false; if (S.tab === 'lage') drawLk();
+  renderFiles();
+}
+$('#eStats').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) setTab(b.dataset.go); });
+
+/* Lageskizze (nur ansehen) */
+let map = null, lay = null, lkDrawn = false;
+function drawLk() {
+  const D = S.D, sk = D && lkData(D); if (!sk || !window.L || lkDrawn) return;
+  if (!map) { map = L.map('map', { attributionControl: false }).setView([47.4655, 9.5905], 15);
+    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 20 }).addTo(map); lay = L.layerGroup().addTo(map); }
+  map.invalidateSize(); lay.clearLayers();
+  window.LAGE_TYPEN.drawReadOnly(L, map, lay, sk, {});
+  const b = window.LAGE_TYPEN.bounds(sk); if (b) map.fitBounds(b, { padding: [30, 30], maxZoom: 18 });
+  lkDrawn = true;
+}
+
+/* Bilder: gross ansehen */
+let lbFile = null;
+$('#eGal').addEventListener('click', async e => {
+  const fg = e.target.closest('[data-f]'); if (!fg) return; const f = S.files.find(x => x.path === fg.dataset.f); if (!f) return;
+  lbFile = f; const lb = $('#lb'), img = lb.querySelector('img'); img.src = f.thumb || ''; lb.querySelector('span').textContent = `${f.label} · ${dt(f.t)}${f.by ? ' · ' + f.by : ''}`; lb.showModal();
+  try { const b = await f.make(); if (b && lbFile === f) { const u = URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })); img.onload = () => setTimeout(() => URL.revokeObjectURL(u), 1000); img.src = u; } } catch (x) {}
+});
+$('#lb').addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (e.target === $('#lb') || (a && a.dataset.a === 'x')) $('#lb').close(); else if (a && a.dataset.a === 'dl' && lbFile) one(lbFile); });
+
+/* ---------- Downloadcenter ---------- */
+const GRP = ['Übersicht', 'Journale', 'Atemschutz', 'Mehrfachereignisse', 'Bilder', 'Lageskizze'];
+function renderFiles() {
+  const by = GRP.map(n => [n, S.files.filter(f => f.grp === n)]).filter(([, l]) => l.length);
+  $('#dList').innerHTML = by.length ? by.map(([n, l]) => `<li class="g"><input type="checkbox" data-g="${esc(n)}"${l.every(f => S.dsel.has(f.path)) ? ' checked' : ''} aria-label="${esc(n)} auswählen">${esc(n)} <span style="font:500 14px Barlow">(${l.length})</span></li>` +
+    l.map(f => `<li><input type="checkbox" id="f_${esc(f.path)}" data-p="${esc(f.path)}"${S.dsel.has(f.path) ? ' checked' : ''}><label for="f_${esc(f.path)}">${esc(f.label)}<small>${esc(f.path)}</small></label><button type="button" data-dl="${esc(f.path)}" title="Diese Datei herunterladen">⬇</button></li>`).join('')).join('')
+    : '<li class="empty">Zu diesem Einsatz gibt es noch nichts zum Herunterladen.</li>';
+  $('#dAll').checked = S.files.length > 0 && S.files.every(f => S.dsel.has(f.path));
+  $('#dZip').disabled = !S.dsel.size || S.busy; $('#dZip').textContent = S.dsel.size ? `Auswahl als ZIP (${S.dsel.size})` : 'Auswahl als ZIP';
+}
+$('#dList').addEventListener('change', e => {
+  const t = e.target; if (t.dataset.p) t.checked ? S.dsel.add(t.dataset.p) : S.dsel.delete(t.dataset.p);
+  if (t.dataset.g) S.files.filter(f => f.grp === t.dataset.g).forEach(f => t.checked ? S.dsel.add(f.path) : S.dsel.delete(f.path));
+  renderFiles();
+});
+$('#dAll').addEventListener('change', e => { S.files.forEach(f => e.target.checked ? S.dsel.add(f.path) : S.dsel.delete(f.path)); renderFiles(); });
+$('#dList').addEventListener('click', e => { const b = e.target.closest('[data-dl]'); if (b) { const f = S.files.find(x => x.path === b.dataset.dl); if (f) one(f); } });
+const eProg = (t, c) => { const p = $('#eProg'); p.textContent = t; p.className = 'prog' + (c ? ' ' + c : ''); };
+const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', html: 'text/html', txt: 'text/plain' };
+async function one(f) {
+  if (S.busy) return; S.busy = true; eProg('Datei wird erstellt …');
+  try { if (/\.pdf$/.test(f.path)) await A.libs(); const c = await f.make(); if (!c) throw new Error('Datei ist leer oder fehlt');
+    const ext = f.path.split('.').pop().toLowerCase(), name = f.path.split('/').pop();
+    await A.deliver(new Blob([c], { type: MIME[ext] || 'application/octet-stream' }), name); eProg('✓ ' + name, 'ok'); }
+  catch (e) { eProg('Fehler: ' + (e && (e.code || e.message) || e), 'err'); }
+  S.busy = false; renderFiles();
+}
+async function zipSel(keep) {
+  if (S.busy || !S.D) return; S.busy = true; $('#bAllZip').disabled = true; $('#dZip').disabled = true;
+  const g = S.cur;
+  try { await A.libs(); const zip = new window.JSZip(); const list = await A.addZip(zip, S.D, g.E, eProg, keep);
+    eProg('ZIP wird erstellt …'); const blob = await A.zipBlob(zip, eProg);
+    const d = new Date(g.t0); await A.deliver(blob, `Einsatz_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${String(g.bez).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}${keep ? '_Auswahl' : ''}.zip`);
+    eProg(`✓ ZIP gespeichert (${list.length} Dateien).`, 'ok'); }
+  catch (e) { eProg('Fehler: ' + (e && (e.code || e.message) || e), 'err'); }
+  S.busy = false; $('#bAllZip').disabled = false; renderFiles();
+}
+$('#bAllZip').onclick = () => zipSel(null);
+$('#dZip').onclick = () => { const s = new Set(S.dsel); zipSel(p => s.has(p)); };
+
+if ('serviceWorker' in navigator && !(window.FWDemo && FWDemo.on)) navigator.serviceWorker.register('sw.js').catch(() => {});
+boot();

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<script src="../shared/fwdemo.js?v=3"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="../shared/nozoom.js?v=1"></script>
+<title>Einsatzarchiv</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Einsatzarchiv">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--field:light-dark(#f7f6f4,#24282c);--red:#c8102e;--warn:#f2b705;--ok:light-dark(#1d7a46,#45c47a);--c:#4e5d6c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+.top{position:sticky;top:0;z-index:1000;background:var(--red);color:#fff;display:flex;align-items:center;gap:10px 16px;padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}
+.top a.logo{flex:none;width:52px;height:54px;display:grid;place-items:center}
+.top a.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+.top h1{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1}
+.top h1 small{display:block;font:500 14px Barlow,sans-serif;opacity:.9;margin-top:2px}
+#clock{font:700 clamp(28px,5vw,42px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sync{font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap;cursor:pointer}
+.sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb;vertical-align:1px}
+.sync.ok::before{background:#5ee08f}.sync.warn::before{background:var(--warn)}.sync.err::before{background:#fff;outline:2px solid #000}
+button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button.pri,.btn.pri{background:var(--c);border-color:var(--c);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+main{max-width:1180px;margin:0 auto;padding:14px max(2vw,12px) calc(30px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+h3{font:700 19px/1.1 "Barlow Condensed",sans-serif;margin:14px 0 8px;color:var(--mute);letter-spacing:.02em}
+.mute{color:var(--mute)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+input{font:16px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px}
+label{font-size:14px;font-weight:600;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:40px;padding:4px 12px;border-radius:999px}
+.chips button.on{background:var(--c);border-color:var(--c);color:#fff}
+.err{color:var(--red);font-weight:600;margin:0}.err:empty{display:none}
+#login{position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:16px}
+#login label{display:block;margin-bottom:12px}#login input{display:block;width:100%;margin-top:4px}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:4000;max-width:90vw}
+#msg:empty{display:none}
+.empty{padding:24px;text-align:center;color:var(--mute)}
+/* Liste */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--k,var(--c));border-radius:10px;padding:10px 12px;text-align:left;display:block;font:inherit;color:inherit;min-height:0}
+.stat b{display:block;font:700 30px/1 "Barlow Condensed",sans-serif}
+.stat span{font-size:14px;color:var(--mute);font-weight:600}
+.stat small{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+button.stat{cursor:pointer}button.stat:hover{border-color:var(--k,var(--c))}
+.ein{list-style:none;margin:0;padding:0}
+.ein li{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:10px 2px}
+.ein li:last-child{border-bottom:0}
+.ein input[type=checkbox]{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--c)}
+.ein .tx{flex:1;cursor:pointer}
+.ein .tx b{font-size:17.5px}.ein .tx small{display:block;color:var(--mute);font-size:14px}
+.ein .dt{flex:none;width:82px;font:600 15px/1.2 "Barlow Condensed",sans-serif;color:var(--mute);text-align:center}
+.ein .dt b{display:block;font-size:22px;color:var(--ink)}
+.src{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.src i{font-style:normal;font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:999px;color:#fff;background:var(--k)}
+.st{font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.st.on{background:var(--warn);color:#1a1a1a}.st.off{border:1px solid var(--line);color:var(--mute)}
+.sel{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;background:#16181a;color:#fff;border-radius:12px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.3);flex-wrap:wrap}
+.sel span{flex:1;font-weight:600}
+/* Einsatz */
+.head{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.head .tx{flex:1 1 300px}.head h2{font-size:30px;margin:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:8px 0 0;font-size:15px}.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:600}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.tabs button{border-radius:999px;min-height:42px;padding:6px 13px}
+.tabs button.on{background:var(--c);border-color:var(--c);color:#fff}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:62px 120px 1fr;gap:4px 10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.tl .t{font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}
+.tl .s{font-size:12.5px;font-weight:700;color:var(--k)}
+.tl .by{display:block;color:var(--mute);font-size:13px}
+.tl .p{color:var(--red);font-weight:700}
+.tl .day{display:block;font-weight:700;color:var(--mute);border:0;padding:12px 0 2px}
+@media(max-width:600px){.tl li{grid-template-columns:52px 1fr}.tl .s{grid-column:2}.tl .x{grid-column:1/-1}}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.gal figure{margin:0;background:var(--field);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer}
+.gal img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#000}
+.gal figcaption{font-size:12.5px;padding:4px 6px;color:var(--mute)}
+#map{height:min(62vh,560px);border-radius:10px;border:1px solid var(--line)}
+.files{list-style:none;margin:0;padding:0}
+.files li{display:flex;gap:10px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line)}
+.files li input{width:22px;height:22px;min-height:0;accent-color:var(--c);flex:none}
+.files li label{flex:1;color:var(--ink);font-size:15px;font-weight:500;cursor:pointer}
+.files li label small{display:block;color:var(--mute);font-size:12.5px;word-break:break-all}
+.files li button{min-height:38px;padding:4px 10px}
+.files .g{display:flex;align-items:center;gap:10px;font:700 17px "Barlow Condensed",sans-serif;color:var(--mute);border-bottom:2px solid var(--line);padding-top:14px}
+.dlbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.dlbar .grow{flex:1}
+.prog{font-weight:600;min-height:22px;margin:6px 0}.prog.err{color:var(--red)}.prog.ok{color:var(--ok)}
+dialog{border:0;border-radius:14px;padding:0;background:#000;max-width:96vw;max-height:94vh}
+dialog::backdrop{background:rgba(0,0,0,.8)}
+#lb img{display:block;max-width:96vw;max-height:84vh}
+#lb .cap{color:#fff;display:flex;gap:10px;align-items:center;padding:8px 10px}#lb .cap span{flex:1}
+.info{font-size:14px;color:var(--mute);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px}
+@media(max-width:600px){.ein li{gap:8px;align-items:flex-start}.ein li>button{display:none}.ein .dt{width:50px;font-size:12.5px;text-align:left}.ein .dt b{font-size:18px}.ein input[type=checkbox]{margin-top:4px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat b{font-size:26px}}
+@media(max-width:520px){.top h1 small{display:none}#clock{display:none}.head h2{font-size:25px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" alt="FW RTL"></a>
+  <h1>Einsatzarchiv<small>Alle Daten aus den Einsätzen</small></h1>
+  <span class="sync" id="sync">Startet …</span>
+  <div id="clock">--:--</div>
+</header>
+<main>
+  <!-- Übersicht aller Einsätze -->
+  <section id="vList">
+    <div class="stats" id="lStats"></div>
+    <div class="card">
+      <div class="bar"><h2 style="margin:0;flex:1">Einsätze</h2><button type="button" id="bReload" title="Neu laden">↻ Aktualisieren</button></div>
+      <div class="bar"><input id="q" type="search" placeholder="Suchen: Stichwort, Adresse, Einsatzleiter …" autocomplete="off" style="flex:1 1 260px">
+        <div class="chips" id="fChips"><button type="button" data-f="alle" class="on">Alle</button><button type="button" data-f="lauf">Laufend</button><button type="button" data-f="abg">Abgeschlossen</button></div></div>
+      <ul class="ein" id="list"><li class="empty">Lädt …</li></ul>
+    </div>
+    <div class="sel" id="selBar" hidden><span id="selN"></span><button type="button" id="selClr">Auswahl aufheben</button><button type="button" class="pri" id="selZip">Als ZIP herunterladen</button></div>
+    <p class="prog" id="lProg"></p>
+  </section>
+
+  <!-- Ein Einsatz: Dashboard -->
+  <section id="vE" hidden>
+    <div class="bar"><button type="button" id="bBack">← Alle Einsätze</button></div>
+    <div class="card head"><div class="tx"><h2 id="eTitle"></h2><dl class="kv" id="eKv"></dl></div>
+      <button type="button" class="pri" id="bAllZip">⬇ Alles als ZIP</button></div>
+    <nav class="tabs" id="tabs">
+      <button type="button" data-t="uebersicht" class="on">Übersicht</button>
+      <button type="button" data-t="zeit">Zeitstrahl</button>
+      <button type="button" data-t="bilder">Bilder</button>
+      <button type="button" data-t="lage">Lageskizze</button>
+      <button type="button" data-t="download">Downloadcenter</button>
+    </nav>
+    <p class="prog" id="eProg" style="margin:0 0 8px;min-height:0"></p>
+    <section data-pane="uebersicht"><div class="stats" id="eStats"></div><div class="card"><h2>Letzte Einträge</h2><ul class="tl" id="eLast"></ul></div></section>
+    <section data-pane="zeit" hidden class="card"><h2>Zeitstrahl</h2><p class="mute" style="margin-top:-4px">Journal, Atemschutz, Mehrfachereignisse und Fotos in einer Reihenfolge.</p><ul class="tl" id="eTl"></ul></section>
+    <section data-pane="bilder" hidden class="card"><h2>Bilder</h2><div class="gal" id="eGal"></div></section>
+    <section data-pane="lage" hidden class="card"><div class="bar"><h2 style="margin:0;flex:1">Lageskizze</h2><a class="btn" id="bLk" target="_blank" rel="noopener">In der Lagekarte öffnen</a></div><p class="mute" id="lkInfo" style="margin-top:-4px"></p><div id="map"></div></section>
+    <section data-pane="download" hidden class="card">
+      <h2>Downloadcenter</h2>
+      <p class="info">Alles auf einmal oder nur einzelne Dateien. <b>⬇</b> lädt eine Datei direkt, die Häkchen packen die Auswahl in eine ZIP-Datei.</p>
+      <div class="dlbar"><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="dAll" style="width:22px;height:22px;min-height:0;accent-color:var(--c)"> Alle auswählen</label><span class="grow"></span>
+        <button type="button" id="dZip" class="pri" disabled>Auswahl als ZIP</button></div>
+      <ul class="files" id="dList"></ul>
+    </section>
+  </section>
+  <p class="mute" style="text-align:center;font-size:13px;margin-top:18px" id="ver"></p>
+</main>
+<dialog id="lb"><img alt=""><div class="cap"><span></span><button type="button" data-a="dl">⬇ Herunterladen</button><button type="button" data-a="x">Schliessen</button></div></dialog>
+<div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
+  <img src="logo.png" alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center">Anmelden</h2>
+  <p class="mute" style="margin:0 0 12px;font-size:14px">Einsatzdaten sind vertraulich. Gleiches Konto wie ASÜ und Mehrfachereignisse.</p>
+  <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
+  <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
+  <p class="err" id="lErr"></p>
+  <button class="pri" style="width:100%">Anmelden</button>
+</form></div>
+<div id="msg"></div>
+<script src="config.js?v=1"></script>
+<script src="../vendor/leaflet/leaflet.js"></script>
+<script src="../shared/lagetypen.js?v=1"></script>
+<script src="../shared/fwsync.js?v=1"></script>
+<script src="../shared/fwui.js?v=1"></script>
+<script src="../shared/fwarchiv.js?v=2"></script>
+<script type="module" src="app.js?v=1.0.0"></script>
+</body>
+</html>
