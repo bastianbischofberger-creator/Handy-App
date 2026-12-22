@@ -8,6 +8,7 @@ const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const tagD = t => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? '' : pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.'; };  // Datum nur, wenn nicht von heute
 const dt = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '. ' + hm(t); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -228,7 +229,7 @@ function jEntry(text, src, prio) {
   F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', id), { id, t: now, text, src: src || 'text', who: who(), dev: 'Einsatzleiter', created: now, ...(prio ? { prio: true } : {}) }).catch(fail);
 }
 function renderJ() {
-  $('#jLog').innerHTML = S.jl.slice(0, 8).map(e => `<li class="${e.prio ? 'prio' : ''}"><time>${hm(e.t)}</time><span>${esc(e.text)}${e.who ? `<small>${esc(e.who)}</small>` : ''}</span></li>`).join('') || '<li class="empty" style="display:block">Noch keine Einträge.</li>';
+  $('#jLog').innerHTML = S.jl.slice(0, 8).map(e => `<li class="${e.prio ? 'prio' : ''}"><time>${hm(e.t)}${tagD(e.t) ? `<small class="d">${tagD(e.t)}</small>` : ''}</time><span>${esc(e.text)}${e.who ? `<small>${esc(e.who)}</small>` : ''}</span></li>`).join('') || '<li class="empty" style="display:block">Noch keine Einträge.</li>';
 }
 let qPrio = false;
 $('#qPrio').onclick = () => { qPrio = !qPrio; $('#qPrio').classList.toggle('on', qPrio); };

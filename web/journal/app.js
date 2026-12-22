@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.8.0';
+const VERSION = '1.8.1';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -13,6 +13,7 @@ if (window.FWPlattform) $('#hTitle').textContent = FWPlattform.kurz(); // Kurzna
 const pad = n => String(n).padStart(2, '0');
 const hms = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
 const hm = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const tagD = t => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? '' : pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.'; };  // Datum nur, wenn nicht von heute
 const dmy = t => { const d = new Date(t); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -195,7 +196,7 @@ function renderEntries() {
   $('#cnt').textContent = es.length ? `(${es.length})` : '';
   $('#list').innerHTML = es.length ? es.map(e => `
     <li class="e${e.who && e.who === me ? ' mine' : ''}${e.prio ? ' prio' : ''}" data-id="${esc(e.id)}">
-      <div class="t">${hm(e.t)}<small>:${pad(new Date(e.t).getSeconds())}</small></div>
+      <div class="t">${hm(e.t)}<small>:${pad(new Date(e.t).getSeconds())}</small>${tagD(e.t) ? `<small class="d">${tagD(e.t)}</small>` : ''}</div>
       <div class="x">${e.prio ? `<span class="hl">${esc(e.text)}</span>` : esc(e.text)}</div>
       <div class="act">
         <span class="src" title="${e.src === 'voice' ? 'gesprochen' : 'geschrieben'}${e.edited ? ' · bearbeitet' + (e.editedBy && e.editedBy !== e.who ? ' von ' + esc(e.editedBy) : '') : ''}">${e.src === 'voice' ? ICO_MIC : e.src === 'checkliste' ? '<span title="aus Checkliste (Einsatzleiter)">☑ </span>' : ''}<span class="by">${esc(e.who || 'unbekannt')}</span>${e.edited ? ' ✎' : ''}</span>

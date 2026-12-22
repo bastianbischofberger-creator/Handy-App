@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.16.0';
+const VERSION = '3.16.1';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -10,6 +10,7 @@ const FB_VERSION = '10.12.2';
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const tagD = t => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? '' : pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.'; };  // Datum nur, wenn nicht von heute
 const hms = t => { const d = new Date(t); return hm(t) + ':' + pad(d.getSeconds()); };
 const dur = ms => { const neg = ms < 0; const s = Math.floor(Math.abs(ms) / 1000); return (neg ? '−' : '') + pad(Math.floor(s / 60)) + ':' + pad(s % 60); };
 const durH = ms => { const s = Math.floor(ms / 1000); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60); };
@@ -331,7 +332,7 @@ function render() {
   const st = $('#eState'); st.textContent = S.eid ? (S.meta.closed ? 'Abgeschlossen' : 'Laufend') : 'Kein Einsatz'; st.className = 'tag' + (S.eid && !S.meta.closed ? ' on' : '');
   $('#bClose').hidden = !S.eid || !!S.meta.closed;
   $('#fLog').hidden = !S.eid || !!S.meta.closed || !may('trupps:bearbeiten');
-  $('#log').innerHTML = S.log.length ? [...S.log].reverse().map(l => `<li${l.prio ? ' class="prio"' : ''}><time>${hms(l.t)}</time><span>${l.prio ? '! ' : ''}${esc(l.text)}${l.dev ? `<small>${esc(l.dev)}</small>` : ''}</span></li>`).join('') : '<li><span style="color:var(--mute)">Noch keine Einträge.</span></li>';
+  $('#log').innerHTML = S.log.length ? [...S.log].reverse().map(l => `<li${l.prio ? ' class="prio"' : ''}><time>${hms(l.t)}${tagD(l.t) ? `<small class="d">${tagD(l.t)}</small>` : ''}</time><span>${l.prio ? '! ' : ''}${esc(l.text)}${l.dev ? `<small>${esc(l.dev)}</small>` : ''}</span></li>`).join('') : '<li><span style="color:var(--mute)">Noch keine Einträge.</span></li>';
   document.body.classList.toggle('nobau', LP.get('bau') === 'aus' && may('trupps:sehen')); // nur Gebäudeansicht (z. B. FU): Gebäude immer zeigen
   renderBau(); renderList(); renderSync(); tick(); applyRechte();
 }
