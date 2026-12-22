@@ -204,7 +204,7 @@ function showQr(sh) {
 }
 $('#qClose').onclick = () => $('#dQr').close();
 $('#qCopy').onclick = async () => { try { await navigator.clipboard.writeText(url(qrSh.id)); msg('Link kopiert'); } catch (e) { msg('Kopieren nicht möglich'); } };
-$('#qShare').onclick = () => navigator.share({ title: 'Einsatzdaten Feuerwehr RTL', text: `Einsatzdaten für ${qrSh.emp}`, url: url(qrSh.id) }).catch(() => {});
+$('#qShare').onclick = () => navigator.share({ title: 'Einsatzdaten ' + (window.FWPlattform ? FWPlattform.kurz() : 'FW RTL'), text: `Einsatzdaten für ${qrSh.emp}`, url: url(qrSh.id) }).catch(() => {});
 
 renderForm(); renderEin(); renderList(); boot();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

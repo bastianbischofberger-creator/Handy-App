@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwzugriff.js?v=2" data-app="wiki"></script>
+<script src="../shared/fwplattform.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>RTLWiki</title>
@@ -90,8 +91,8 @@ label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bo
 </head>
 <body>
 <header class="top">
-  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" alt="FW RTL"></a>
-  <h1>RTLWiki<small>Wissensdatenbank Feuerwehr Rheineck-Thal-Lutzenberg</small></h1>
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
+  <h1>RTLWiki<small>Wissensdatenbank <span data-fw-name>Feuerwehr Rheineck-Thal-Lutzenberg</span></small></h1>
   <span class="sync" id="sync">Startet …</span>
 </header>
 <main>
@@ -128,7 +129,7 @@ label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bo
 </form></dialog>
 
 <div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
-  <img src="logo.png" alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center;font:700 26px 'Barlow Condensed',sans-serif">Anmelden</h2>
+  <img src="logo.png" data-fw-logo alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center;font:700 26px 'Barlow Condensed',sans-serif">Anmelden</h2>
   <p style="margin:0 0 12px;font-size:14px;color:var(--mute)">Gleiches Konto wie ASÜ und Journal.</p>
   <label class="f">E-Mail<input name="email" type="email" autocomplete="username" required></label>
   <label class="f">Passwort<input name="pw" type="password" autocomplete="current-password" required></label>

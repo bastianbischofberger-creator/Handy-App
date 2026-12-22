@@ -6,6 +6,7 @@ const CFG = window.AL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const AL = window.FWAlarm;
 const $ = s => document.querySelector(s);
+if (window.FWPlattform) $('#who').textContent = FWPlattform.kurz();
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : `vor ${Math.round(m / 60)} Std.`; };

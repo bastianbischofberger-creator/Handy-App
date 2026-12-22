@@ -2,9 +2,9 @@
    Ebenen: Plattform → Grunddaten (fwstamm.js) → Zugriffe (fwzugriff.js) → Apps.
    Gepflegt in Einstellungen › Plattform. Firestore: config/plattform { name, kurz, logo (data:-URL), lat, lng, zoom, upd, by }.
    Einbinden im <head>, vor config.js der App:  <script src="../shared/fwplattform.js?v=1"></script>
-   - setzt FW_CONFIG.feuerwehr auf den Namen aus den Einstellungen (alle bisherigen Stellen, die CFG.feuerwehr nutzen, stimmen damit)
+   - setzt «feuerwehr» in der Konfiguration der App (FW_CONFIG, JR_CONFIG, …) auf den Namen aus den Einstellungen (alle bisherigen Stellen, die CFG.feuerwehr nutzen, stimmen damit)
    - ersetzt das Logo bei <img data-fw-logo>, den Namen bei [data-fw-name], den Kurznamen bei [data-fw-kurz]
-   - FWPlattform.home() → [lat, lng] und FWPlattform.zoom(z) für den Startort der Karten
+   - FWPlattform.home([lat, lng]) → [lat, lng] und FWPlattform.zoom(z) für den Startort der Karten
    Ohne eigene Angaben bleibt alles wie bisher (Standard = Feuerwehr Rheineck-Thal-Lutzenberg). */
 (function () {
   'use strict';
@@ -28,14 +28,15 @@
   let own = read();
   const get = () => ({ ...DEF, ...own });
 
-  /* Name in die App-Konfiguration übernehmen – auch wenn config.js erst danach geladen wird */
-  function patch(c) { if (c && typeof c === 'object' && own.name) c.feuerwehr = own.name; return c; }
-  if (window.FW_CONFIG) patch(window.FW_CONFIG);
-  else {
+  /* Name in die App-Konfiguration übernehmen (feuerwehr) – auch wenn config.js erst danach geladen wird.
+     Jede App hat ihren eigenen Namen für die Konfiguration. */
+  const CFGS = ['FW_CONFIG', 'AD_CONFIG', 'AL_CONFIG', 'ASUE_CONFIG', 'BI_CONFIG', 'JR_CONFIG', 'MF_CONFIG', 'PL_CONFIG', 'RT_CONFIG', 'SH_CONFIG', 'SM_CONFIG', 'SP_CONFIG', 'WIKI_CONFIG'];
+  function patch(c) { if (c && typeof c === 'object' && own.name && 'feuerwehr' in c) c.feuerwehr = own.name; return c; }
+  const patchAll = () => { for (const k of CFGS) patch(window[k]); };
+  for (const k of CFGS) {
+    if (window[k]) { patch(window[k]); continue; }
     let cfg;
-    try {
-      Object.defineProperty(window, 'FW_CONFIG', { configurable: true, enumerable: true, get: () => cfg, set: v => { cfg = patch(v); } });
-    } catch (e) {}
+    try { Object.defineProperty(window, k, { configurable: true, enumerable: true, get: () => cfg, set: v => { cfg = patch(v); } }); } catch (e) {}
   }
 
   /* Seite anpassen */
@@ -56,7 +57,7 @@
     own = n;
     // Im Demo-Modus nur für diese Seite, nichts auf dem Gerät speichern
     if (!(window.FWDemo && window.FWDemo.on)) try { if (Object.keys(n).length) localStorage.setItem(KEY, JSON.stringify(n)); else localStorage.removeItem(KEY); } catch (e) {}
-    if (changed) { patch(window.FW_CONFIG); apply(); try { dispatchEvent(new CustomEvent('fwplattform', { detail: get() })); } catch (e) {} }
+    if (changed) { patchAll(); apply(); try { dispatchEvent(new CustomEvent('fwplattform', { detail: get() })); } catch (e) {} }
     return changed;
   }
 
@@ -89,7 +90,8 @@
     name: () => get().name,
     kurz: () => get().kurz,
     logo: () => own.logo || '',
-    home: () => { const P = get(); return [P.lat, P.lng]; },
+    /* Startort der Karten: eigener aus den Einstellungen, sonst def (bisheriger Wert der App), sonst Standard */
+    home: def => own.lat != null ? [own.lat, own.lng] : (Array.isArray(def) ? def : [DEF.lat, DEF.lng]),
     zoom: z => own.zoom != null ? own.zoom : (z != null ? z : DEF.zoom),
     write, apply, refresh, clean
   };

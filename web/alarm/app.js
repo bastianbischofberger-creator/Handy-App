@@ -5,7 +5,7 @@ const VERSION = '1.7.0';
 const CFG = window.AD_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const TILE = 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg';
-const HOME = [47.4655, 9.5905];
+const HOME = (window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]); // Startort aus Einstellungen › Plattform
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };

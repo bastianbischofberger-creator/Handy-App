@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <script src="shared/fwdemo.js?v=3"></script>
 <script src="shared/fwzugriff.js?v=2" data-app="lagekarte"></script>
+<script src="shared/fwplattform.js?v=1"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Lagekarte</title>
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -286,7 +287,7 @@
 <body>
   <div id="dash">
     <header class="dTop">
-      <a href="start/" title="Zur Startseite"><img src="logo.png" alt="FW RTL" /></a>
+      <a href="start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL" /></a>
       <h1>Lagekarte<span class="tag">Test</span><small>Lageskizzen auf der Landeskarte</small></h1>
       <div class="clk" id="dClock">--:--</div>
     </header>
@@ -308,7 +309,7 @@
 
   <div id="top">
     <div id="topRow">
-      <img id="logo" src="logo.png" alt="Logo" />
+      <img id="logo" src="logo.png" data-fw-logo alt="Logo" />
       <div id="addrToast"></div>
     </div>
     <div id="hint"></div>
@@ -563,7 +564,7 @@
     const START_STD = Object.assign({ lat: 47.4245, lng: 9.3767, zoom: 14, name: 'St. Gallen' }, CFG.start || {});
     const START_ZOOMS = [['Region', 12], ['Stadt', 14], ['Quartier', 16]];
     function startPos() {
-      if (!CFG.privat) return { lat: 47.4655, lng: 9.5655, zoom: 13 }; // Feuerwehr: über Rheineck/Thal/Lutzenberg
+      if (!CFG.privat) { const P = window.FWPlattform; const h = P ? P.home([47.4655, 9.5655]) : null; return P ? { lat: h[0], lng: h[1], zoom: P.zoom(13) } : { lat: 47.4655, lng: 9.5655, zoom: 13 }; } // Feuerwehr: Startort aus Einstellungen › Plattform
       try {
         const s = JSON.parse(localStorage.getItem(START_KEY));
         if (s && isFinite(s.lat) && isFinite(s.lng) && isFinite(s.zoom)) return s;

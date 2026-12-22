@@ -261,7 +261,7 @@ function renderMittel() {
 let map = null, lay = null, mapReset = false, lkFit = false, lkInfo = null;
 function drawMap() {
   if (!S.E || !window.L) return;
-  if (!map) { map = L.map('map', { zoomControl: true, attributionControl: false }).setView([47.4655, 9.5905], 14);
+  if (!map) { map = L.map('map', { zoomControl: true, attributionControl: false }).setView((window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]), window.FWPlattform ? FWPlattform.zoom(14) : 14);
     L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 19 }).addTo(map); lay = L.layerGroup().addTo(map);
     map.on('zoomend', () => { if (S.lk) drawMap(); });   // Symbole der Skizze wachsen mit dem Zoom
     const Info = L.Control.extend({ onAdd: () => { lkInfo = L.DomUtil.create('div', 'lkInfo'); return lkInfo; } });

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=3"></script>
 <script src="../shared/fwzugriff.js?v=2" data-app="mehrfach"></script>
+<script src="../shared/fwplattform.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Mehrfachereignisse</title>
@@ -277,7 +278,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
   <section class="view" id="vStart">
     <div class="startwrap">
       <form class="startcard" id="fStart" autocomplete="off">
-        <div class="hd"><img src="logo.png" alt="Logo Feuerwehr"><div><h2>Ereignis eröffnen</h2><span class="hint" id="startOrg"></span></div></div>
+        <div class="hd"><img src="logo.png" data-fw-logo alt="Logo Feuerwehr"><div><h2>Ereignis eröffnen</h2><span class="hint" id="startOrg"></span></div></div>
         <label>Bezeichnung<input name="name" required></label>
         <div class="g2"><label>Datum<input name="datum"></label><label>Beginn<input name="beginn"></label></div>
         <label>Einsatzleiter <span class="req">*</span><input name="el" placeholder="Name, Rang" required></label>
@@ -486,7 +487,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 </form></dialog>
 
 <div id="login" hidden style="position:fixed;inset:0;z-index:900;background:var(--red);display:grid;place-items:center;padding:20px"><form id="fLogin" class="startcard" style="width:min(400px,100%);text-align:center">
-  <img src="logo.png" alt="" style="width:100px"><h2 class="bc" style="font-size:28px">Mehrfachereignisse</h2>
+  <img src="logo.png" data-fw-logo alt="" style="width:100px"><h2 class="bc" style="font-size:28px">Mehrfachereignisse</h2>
   <label style="text-align:left">E-Mail<input name="email" type="email" autocomplete="username" required></label>
   <label style="text-align:left">Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
   <p class="err" id="lErr"></p><button class="pri" style="width:100%">Anmelden</button>

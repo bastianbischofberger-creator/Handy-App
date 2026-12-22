@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=3"></script>
 <script src="../shared/fwzugriff.js?v=2" data-app="route"></script>
+<script src="../shared/fwplattform.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Route &amp; Sperren</title>
@@ -102,7 +103,7 @@ body.nav #map{height:100dvh;border-radius:0;border:0}
 </head>
 <body>
 <header class="top">
-  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" alt="FW RTL"></a>
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
   <h1>Route &amp; Sperren<small>Anfahrt ab Depot mit Sperren, Umleitungen und Vorgaben</small></h1>
   <span class="sync" id="sync">Startet …</span>
   <div id="clock">--:--</div>
@@ -175,7 +176,7 @@ body.nav #map{height:100dvh;border-radius:0;border:0}
 <div id="navWarn" hidden></div>
 <div id="navBot" hidden><div class="eta" id="navEta">–</div><button type="button" id="navSnd">Ton aus</button><button type="button" id="navRe">Neu berechnen</button><button type="button" class="pri" id="navEnd" style="background:var(--red);border-color:var(--red)">Beenden</button></div>
 <div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
-  <img src="logo.png" alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center">Anmelden</h2>
+  <img src="logo.png" data-fw-logo alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center">Anmelden</h2>
   <p class="mute" style="margin:0 0 12px;font-size:14px">Gleiches Konto wie ASÜ und Journal.</p>
   <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
   <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
