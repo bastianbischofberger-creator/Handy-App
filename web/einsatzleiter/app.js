@@ -1,8 +1,8 @@
 /* Einsatzleiter – Feuerwehr RTL. Übersicht für den Einsatzleiter, führt Daten aus den anderen Apps zusammen:
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
-   Mittel (Mehrfachereignisse), Kurzjournal, Führungsrhythmus, Wind und Wetter.
+   Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.2.3';
+const VERSION = '1.3.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -19,7 +19,10 @@ const decL = a => (a || []).map(p => Array.isArray(p) ? p : [p.la, p.lo]);
 let F, fs, A, auth;
 const S = { user: null, err: '', key: LP.get('cur'), E: null, cl: FWCL.readCache() || [], jl: [], asue: null, teams: [], floorsDef: '', mf: null, mfRes: [], mfSet: {}, plans: null, list: [], wx: null };
 const subs = {}; const unsub = k => { if (subs[k]) { subs[k](); delete subs[k]; } };
-const who = () => LP.get('name') || (S.user ? S.user.email.split('@')[0] : 'Einsatzleiter');
+// Wer schreibt: angemeldete Rolle und Name (wie Atemschutz und Mehrfachereignisse); sonst wie bisher
+const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
+  if (z) { const rolle = z.admin ? 'Administrator' : (z.rolle || ''), name = (z.name || '').trim(), r = (name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle); if (r) return r; }
+  return LP.get('name') || (S.user ? S.user.email.split('@')[0] : 'Einsatzleiter'); };
 
 /* ---------- Status ---------- */
 function sync() {
@@ -97,12 +100,20 @@ function openKey(key) {
   subs.E = F.onSnapshot(F.doc(fs, 'el_einsaetze', key), { includeMetadataChanges: true }, d => {
     if (!d.exists()) { if (!d.metadata.fromCache) { S.E = null; renderNone(); } return; }
     const first = !S.E || S.E._key !== key; S.E = { ...d.data(), _key: key }; S.err = ''; sync();
-    if (first) { $('#eStufe').value = S.E.stufe || ''; watchOthers(); mapReset = true; }
+    if (first) { $('#eStufe').value = S.E.stufe || ''; watchOthers(); mapReset = true; fwSetzen(); }
     render(); drawMap(); if (first) wetter();
     // Offlinemodus: Karte und Pläne rund um den Einsatzort auf dieses Gerät (nur einmal pro Einsatz)
     if (first && window.FWOffline && S.E.lat != null && !(window.FWDemo && FWDemo.on)) FWOffline.einsatz({ t: S.E.t, lat: S.E.lat, lng: S.E.lng, adr: S.E.adr, bez: S.E.bez });
   }, fail);
   subs.jl = F.onSnapshot(F.query(F.collection(fs, 'journale', key, 'eintraege'), F.orderBy('t', 'desc'), F.limit(10)), q => { S.jl = q.docs.map(d => d.data()); renderJ(); }, soft);
+}
+/* Der im Einsatzleiter geöffnete Einsatz wird auf diesem Gerät der aktive Einsatz – so öffnen Lagekarte, Journal,
+   Atemschutz und Bilder aus der Schnellwahl direkt diesen Einsatz */
+function fwSetzen() {
+  const E = S.E; if (!E || E.closed || !E.t || !E.bez || (E.fw && E.fw !== 'fw-' + E.t)) return;
+  const FW = fwRead(); if (FW && FW.t === E.t) return;
+  try { localStorage.setItem('fw-einsatz', JSON.stringify({ bez: E.bez, adr: E.adr || '', el: E.el || '', lat: E.lat ?? null, lng: E.lng ?? null, t: E.t, quelle: 'Einsatzleiter' })); } catch (e) {}
+  try { window.dispatchEvent(new Event('fw-einsatz')); } catch (e) {}
 }
 /* ASÜ-Einsatz und Mehrfachereignis zum gleichen Einsatz */
 function watchOthers() {
@@ -122,7 +133,7 @@ function watchOthers() {
 
 /* ---------- Kein Einsatz ---------- */
 function renderNone() {
-  if (S.E) return; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#sub').textContent = 'Übersicht für den Einsatzleiter';
+  if (S.E) return; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#hT').textContent = 'Einsatzleiter'; $('#sub').textContent = 'Übersicht für den Einsatzleiter'; ['#eStufe', '#bEin', '#wx'].forEach(x => $(x).hidden = true);
   const FW = fwRead();
   $('#noneFw').innerHTML = FW ? `<button type="button" class="pri" id="bTake">Einsatz «${esc(FW.bez)}» von der Startseite übernehmen</button>` : '';
   const open = S.list.filter(e => !e.closed);
@@ -136,8 +147,11 @@ function render() {
   if (!S.E) return renderNone();
   $('#vNone').hidden = true; $('#vMain').hidden = false; $('#bRh').hidden = false;
   const E = S.E;
-  $('#eBez').textContent = E.bez; $('#eAdr').textContent = E.adr || 'ohne Adresse'; $('#sub').textContent = E.bez + (E.closed ? ' · beendet' : '');
-  $('#eEl').textContent = 'Einsatzleiter: ' + (E.el || '–') + ' · eröffnet ' + dt(E.t);
+  // Einsatzangaben im roten Kopf: Name gross, darunter Adresse · Einsatzleiter · eröffnet
+  $('#hT').textContent = E.bez + (E.closed ? ' · beendet' : ''); $('#hT').title = E.bez;
+  $('#sub').textContent = [E.adr || 'ohne Adresse', 'EL ' + (E.el || '–'), 'eröffnet ' + dt(E.t)].join(' · ');
+  $('#eStufe').hidden = false; $('#bEin').hidden = false;
+  $('#dEinT').textContent = E.bez; $('#dEinS').textContent = $('#sub').textContent;
   if (document.activeElement !== $('#eStufe')) $('#eStufe').value = E.stufe || '';
   renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderJ(); rhTick();
 }
@@ -206,7 +220,7 @@ function jEntry(text, src, prio) {
   F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', id), { id, t: now, text, src: src || 'text', who: who(), dev: 'Einsatzleiter', created: now, ...(prio ? { prio: true } : {}) }).catch(fail);
 }
 function renderJ() {
-  $('#jLog').innerHTML = S.jl.slice(0, 8).map(e => `<li class="${e.prio ? 'prio' : ''}"><time>${hm(e.t)}</time><span>${esc(e.text)} <small>· ${esc(e.who || '')}</small></span></li>`).join('') || '<li class="empty" style="display:block">Noch keine Einträge.</li>';
+  $('#jLog').innerHTML = S.jl.slice(0, 8).map(e => `<li class="${e.prio ? 'prio' : ''}"><time>${hm(e.t)}</time><span>${esc(e.text)}${e.who ? `<small>${esc(e.who)}</small>` : ''}</span></li>`).join('') || '<li class="empty" style="display:block">Noch keine Einträge.</li>';
 }
 let qPrio = false;
 $('#qPrio').onclick = () => { qPrio = !qPrio; $('#qPrio').classList.toggle('on', qPrio); };
@@ -267,15 +281,15 @@ let map = null, lay = null, mapReset = false, lkFit = false, lkInfo = null;
 function drawMap() {
   if (!S.E || !window.L) return;
   if (!map) { map = L.map('map', { zoomControl: true, attributionControl: false }).setView((window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]), window.FWPlattform ? FWPlattform.zoom(14) : 14);
-    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 19 }).addTo(map); lay = L.layerGroup().addTo(map);
+    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 20 }).addTo(map); // Luftbild (Bastian 2026-12-22) lay = L.layerGroup().addTo(map);
     map.on('zoomend', () => { if (S.lk) drawMap(); });   // Symbole der Skizze wachsen mit dem Zoom
     const Info = L.Control.extend({ onAdd: () => { lkInfo = L.DomUtil.create('div', 'lkInfo'); return lkInfo; } });
     new Info({ position: 'bottomleft' }).addTo(map); }
   lay.clearLayers();
   for (const o of curPlans()) {
-    if (o.geo === 'linie' && o.pts.length > 1) L.polyline(o.pts, { color: '#44546a', weight: 5 }).bindTooltip(o.name).addTo(lay);
-    else if (o.geo === 'flaeche' && o.pts.length > 2) L.polygon(o.pts, { color: '#44546a', weight: 2 }).bindTooltip(o.name).addTo(lay);
-    else if (o.lat != null) L.circle([o.lat, o.lng], { radius: window.FWPlattform ? FWPlattform.planR(o) : (o.radius || 100), color: '#44546a', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
+    if (o.geo === 'linie' && o.pts.length > 1) L.polyline(o.pts, { color: '#fff', weight: 5, opacity: .85 }).bindTooltip(o.name).addTo(lay);
+    else if (o.geo === 'flaeche' && o.pts.length > 2) L.polygon(o.pts, { color: '#fff', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
+    else if (o.lat != null) L.circle([o.lat, o.lng], { radius: window.FWPlattform ? FWPlattform.planR(o) : (o.radius || 100), color: '#fff', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
   }
   const LT = window.LAGE_TYPEN, sk = S.lk && S.lk.dr;
   if (sk && LT) LT.drawReadOnly(L, map, lay, sk, { noPin: S.E.lat != null });
@@ -326,6 +340,9 @@ $('#dRh').addEventListener('close', () => {
 });
 
 /* ---------- Übergabe / Ende ---------- */
+$('#bEin').onclick = () => $('#dEin').showModal();
+// Knöpfe im Einsatz-Fenster: Fenster zuerst schliessen, dann wie bisher (Beenden fragt weiterhin nach)
+['#bUeb', '#bSw', '#bEnd'].forEach(id => $(id).addEventListener('click', () => { if ($('#dEin').open) $('#dEin').close(); }, true));
 $('#bUeb').onclick = () => {
   if (!S.E) return; const n = prompt('Neuer Einsatzleiter (Name):', ''); if (!n || !n.trim()) return;
   const offen = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => i.pflicht ? '! ' + i.text : null)).filter(Boolean);

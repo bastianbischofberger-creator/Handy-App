@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=4"></script>
 <script src="../shared/fwzugriff.js?v=8" data-app="einsatzleiter"></script>
-<script src="../shared/fwschnell.js?v=2" data-app="einsatzleiter" defer></script>
+<script src="../shared/fwschnell.js?v=5" data-app="einsatzleiter" defer></script>
 <script src="../shared/fwplattform.js?v=4"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -73,13 +73,19 @@ main{max-width:1600px}
 .top .rh b{font:700 24px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .top .rh.due{background:var(--warn);color:#16181a;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{background:#fff}}
-.eh{display:flex;gap:14px 20px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-.eh .ti{flex:1 1 320px}.eh .ti b{font:700 30px/1.05 "Barlow Condensed",sans-serif;display:block}.eh .ti span{color:var(--mute);font-weight:600}
-.eh .stf{width:220px}.eh .stf input{min-height:42px}
-.eh .act{display:flex;gap:8px;flex-wrap:wrap}
-.wx{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:6px 12px;background:var(--field)}
-.wx .ar{width:34px;height:34px;display:grid;place-items:center;font-size:26px;line-height:1;color:var(--c)}
-.wx b{font:700 22px/1 "Barlow Condensed",sans-serif}.wx small{display:block;color:var(--mute);font-size:12.5px;font-weight:600}
+/* Einsatzangaben im roten Kopf (Bastian 2026-12-22): Name, Adresse/EL, Stichwort, Wind, Einsatz-Menü */
+.top h1{min-width:0 !important;flex:1 1 140px !important}
+.top h1 #hT{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .hst{width:130px;min-height:40px;margin:0;padding:6px 10px;font:600 15px Barlow,sans-serif;background:rgba(255,255,255,.95);color:#16181a;border:0;border-radius:9px;flex:none}
+.top .hst::placeholder{color:#6b7075}
+.top .wx{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border-radius:10px;padding:4px 10px 4px 6px;min-height:40px;flex:none}
+.top .wx .ar{width:24px;height:24px;display:grid;place-items:center;font-size:20px;line-height:1;color:#fff}
+.top .wx b{font:700 17px/1 "Barlow Condensed",sans-serif;white-space:nowrap}.top .wx small{display:block;font-size:11.5px;font-weight:600;opacity:.9;white-space:nowrap}
+.top .hb{min-height:40px;padding:4px 12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:9px;font:600 15px Barlow,sans-serif;flex:none}
+.top .rh{min-height:40px !important;padding:4px 10px !important}.top .rh b{font-size:20px !important}
+@media(max-width:1000px){.top .wx small{display:none}.top .hst{width:96px}.top .rh span{display:none}}
+#dEin{width:fit-content}
+.ebt{display:flex;flex-direction:column;gap:8px}.ebt button{min-height:50px;justify-content:flex-start}
 .g3{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
 @media(max-width:1180px){.g3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g3 .c3{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px}}
 @media(max-width:760px){.g3,.g3 .c3{grid-template-columns:1fr}}
@@ -107,7 +113,7 @@ main{max-width:1600px}
 .addcl{display:flex;gap:8px}.addcl select{margin:0}
 .log{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}
 .log li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:14.5px}
-.log li time{font-weight:700;font-variant-numeric:tabular-nums}.log li small{color:var(--mute)}
+.log li time{font-weight:700;font-variant-numeric:tabular-nums}.log li small{display:block;color:var(--mute);font-size:12.5px;margin-top:1px}
 .log li.prio span{background:color-mix(in srgb,var(--warn) 45%,transparent)}
 /* Gebäude */
 .bau{display:flex;flex-direction:column;gap:3px}
@@ -141,8 +147,11 @@ main{max-width:1600px}
 <body>
 <header class="top">
   <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
-  <h1>Einsatzleiter<small id="sub">Übersicht für den Einsatzleiter</small></h1>
+  <h1><span id="hT">Einsatzleiter</span><small id="sub">Übersicht für den Einsatzleiter</small></h1>
+  <input id="eStufe" class="hst" hidden placeholder="Stichwort" title="Alarmstufe / Stichwort ergänzen (z. B. A2, BMA, Autobahn)" aria-label="Alarmstufe / Stichwort ergänzen" autocomplete="off">
+  <div class="wx" id="wx" hidden title="Wind und Wetter am Einsatzort"><span class="ar" id="wxA">↓</span><div><b id="wxV"></b><small id="wxD"></small></div></div>
   <button type="button" class="rh" id="bRh" hidden title="Führungsrhythmus: nächste Lagebeurteilung"><span>Lage in</span><b id="rhT">--:--</b></button>
+  <button type="button" class="hb" id="bEin" hidden title="Übergabe EL, Einsatz wechseln, Einsatz beenden">Einsatz ▾</button>
   <div id="clock">--:--</div>
   <span class="sync" id="sync">Startet …</span>
 </header>
@@ -156,12 +165,6 @@ main{max-width:1600px}
   </section>
 
   <section id="vMain" hidden>
-    <div class="card eh">
-      <div class="ti"><b id="eBez"></b><span id="eAdr"></span><br><span id="eEl"></span></div>
-      <label class="stf" style="margin:0">Alarmstufe / Stichwort ergänzen<input id="eStufe" placeholder="z. B. A2, BMA, Autobahn" autocomplete="off"></label>
-      <div class="wx" id="wx" hidden><span class="ar" id="wxA">↓</span><div><b id="wxV"></b><small id="wxD"></small></div></div>
-      <div class="act"><button type="button" id="bUeb">Übergabe EL</button><button type="button" id="bSw">Einsatz wechseln</button><button type="button" class="danger" id="bEnd">Einsatz beenden</button></div>
-    </div>
     <div class="g3">
       <div class="col">
         <section class="card"><h2>Checklisten <span class="addcl"><select id="selCl" aria-label="Checkliste hinzufügen"></select></span></h2><div id="cls"></div></section>
@@ -169,17 +172,25 @@ main{max-width:1600px}
       </div>
       <div class="col">
         <section class="card"><h2>Gebäude · Atemschutz <a class="btn" href="../asue/">Atemschutzüberwachung öffnen</a></h2><div id="bau"></div></section>
-        <section class="card"><h2>Lage <a class="btn" href="../">Lagekarte öffnen</a></h2><div id="map"></div></section>
+        <section class="card"><h2>Lage <a class="btn" href="../#einsatz">Lagekarte öffnen</a></h2><div id="map"></div></section>
       </div>
       <div class="col c3">
         <section class="card"><h2>Einsatzdokumente <a class="btn" href="../plaene/">Alle Pläne</a></h2><div id="docs"></div></section>
         <section class="card"><h2>Mittel <a class="btn" href="../mehrfach/" id="aMf">Mehrfachereignisse</a></h2><div id="mittel"></div></section>
-        <section class="card"><h2>Kurzjournal <a class="btn" href="../journal/">Journal</a></h2><ul class="log" id="jLog"></ul>
+        <section class="card"><h2>Journal <a class="btn" href="../journal/#einsatz">Öffnen</a></h2><ul class="log" id="jLog"></ul>
           <div class="qj"><input id="qTxt" placeholder="Meldung eintragen …" autocomplete="off"><button type="button" id="qPrio" title="Prio-Meldung">!</button><button type="button" class="pri" id="qAdd">Eintragen</button></div></section>
       </div>
     </div>
   </section>
 </main>
+
+<dialog id="dEin"><form method="dialog" style="width:min(400px,92vw)">
+  <h2 id="dEinT">Einsatz</h2>
+  <p class="mute" id="dEinS" style="margin:-4px 0 14px"></p>
+  <div class="ebt"><button type="button" id="bUeb">Übergabe Einsatzleitung</button><button type="button" id="bSw">Einsatz wechseln</button></div>
+  <div class="ebt" style="margin-top:22px"><button type="button" class="danger" id="bEnd">Einsatz beenden …</button></div>
+  <div class="dbtn"><button value="cancel" formnovalidate>Schliessen</button></div>
+</form></dialog>
 
 <dialog id="dRh"><form method="dialog" style="width:min(460px,92vw)">
   <h2>Führungsrhythmus</h2>
@@ -206,6 +217,6 @@ main{max-width:1600px}
 <script src="../shared/fwcl.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
 <script src="../shared/fwoffline.js?v=1"></script>
-<script type="module" src="app.js?v=1.2.3"></script>
+<script type="module" src="app.js?v=1.3.1"></script>
 </body>
 </html>

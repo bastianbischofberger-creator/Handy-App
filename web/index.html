@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <script src="shared/fwdemo.js?v=3"></script>
 <script src="shared/fwzugriff.js?v=8" data-app="lagekarte"></script>
-<script src="shared/fwschnell.js?v=2" data-app="lagekarte" defer></script>
+<script src="shared/fwschnell.js?v=5" data-app="lagekarte" defer></script>
 <script src="shared/fwplattform.js?v=4"></script>
 <script src="shared/fwoffline.js?v=1" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -3760,7 +3760,13 @@
       // mit gespeichertem Ausschnitt der aktiven Skizze starten
       const act = activeId && findSketch(activeId);
       if (act && act.view) { firstFix = false; map.setView([act.view[0], act.view[1]], act.view[2], { animate: false }); }
-      showDash();
+      // aus der Schnellwahl des Einsatzleiters (#einsatz): Skizze des aktiven Einsatzes direkt öffnen, sonst neu für diesen Einsatz anlegen
+      const FWe = location.hash === '#einsatz' && !CFG.privat ? fwRead() : null;
+      if (location.hash === '#einsatz') history.replaceState(null, '', location.pathname + location.search);
+      if (FWe) {
+        const sk = sketches.filter((x) => x.fw === 'fw-' + FWe.t).sort((a, b) => b.updated - a.updated)[0];
+        if (sk) openSketch(sk.id); else startFwSketch(FWe);
+      } else showDash();
     }
     renderDrawing();
     renderUI();
