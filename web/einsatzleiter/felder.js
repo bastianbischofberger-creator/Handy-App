@@ -24,14 +24,14 @@
   const KEY = 'el-felder';
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const std = () => ({ order: FELDER.map(f => f.id), w: {}, h: {}, hide: [], t: 0 });
+  const std = () => ({ order: FELDER.map(f => f.id), w: {}, h: {}, hide: [], zu: [], t: 0 });
   function clean(L) {
     const d = std(); if (!L || typeof L !== 'object') return d;
     const ids = FELDER.map(f => f.id), order = (Array.isArray(L.order) ? L.order : []).filter(x => ids.includes(x));
     ids.forEach(x => { if (!order.includes(x)) order.splice(Math.min(ids.indexOf(x), order.length), 0, x); });   // neue Felder an ihrem Standardplatz
     const w = {}, h = {};
     for (const x of ids) { if (L.w && WS.includes(L.w[x])) w[x] = L.w[x]; if (L.h && L.h[x] >= 1 && L.h[x] <= HMAX) h[x] = Math.round(L.h[x]); }
-    return { order, w, h, hide: (Array.isArray(L.hide) ? L.hide : []).filter(x => ids.includes(x)), t: +L.t || 0 };
+    return { order, w, h, hide: (Array.isArray(L.hide) ? L.hide : []).filter(x => ids.includes(x)), zu: (Array.isArray(L.zu) ? L.zu : []).filter(x => ids.includes(x)), t: +L.t || 0 };
   }
   let LAY = (() => { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return std(); } })();
   let edit = false, cloud = null;   // cloud = { save(L) } vom app.js
@@ -47,6 +47,12 @@
       s.style.order = i; s.dataset.w = W(id); s.dataset.h = H(id);
       s.hidden = !darf(fd(id).app) || (!edit && LAY.hide.includes(id));
       s.classList.toggle('aus', LAY.hide.includes(id));
+      // Zuklappen (Titel antippen): nur die Titelzeile bleibt, die anderen Felder rücken nach
+      const zu = !edit && LAY.zu.includes(id), h2 = s.querySelector(':scope > h2');
+      s.classList.toggle('zu', zu);
+      if (h2 && !h2.querySelector('.zuI')) { const i = document.createElement('span'); i.className = 'zuI'; i.setAttribute('aria-hidden', 'true'); h2.prepend(i); h2.classList.add('zuH'); h2.title = 'Antippen: Feld zu- oder aufklappen'; }
+      if (h2) h2.setAttribute('aria-expanded', String(!zu));
+      paint(id);
       let o = s.querySelector(':scope > .wgo');
       if (edit && !o) { o = document.createElement('div'); o.className = 'wgo'; s.appendChild(o); }
       if (!edit && o) o.remove();
@@ -62,6 +68,24 @@
     wg.classList.toggle('edit', edit); document.body.classList.toggle('wg-edit', edit);
     const bar = $('#wgBar'); if (bar) bar.hidden = !edit;
     window.dispatchEvent(new Event('el-felder'));   // z. B. Karte neu einpassen
+  }
+  /* Neues in einem zugeklappten Feld: Titel blinkt leicht (alarm = rot, z. B. Rückzug im Atemschutz) bis man es öffnet */
+  const SEEN = {}, CUR = {}, ALARM = {};
+  function paint(id) {
+    const s = el(id); if (!s) return; const zu = !edit && LAY.zu.includes(id);
+    s.classList.toggle('neu', zu && CUR[id] !== undefined && SEEN[id] !== CUR[id]);
+    s.classList.toggle('alarm', !!ALARM[id]);
+    const h2 = s.querySelector(':scope > h2'); if (!h2) return;
+    let a = h2.querySelector('.zuA'); if (ALARM[id] && zu) { if (!a) { a = document.createElement('span'); a.className = 'zuA'; const nx = [...h2.children].find(c => c !== h2.querySelector('.zuI')); if (nx) h2.insertBefore(a, nx); else h2.appendChild(a); } a.textContent = ALARM[id]; } else if (a) a.remove();
+  }
+  function mark(id, sig, alarm) {
+    sig = String(sig ?? ''); CUR[id] = sig; ALARM[id] = alarm || '';
+    if (SEEN[id] === undefined || !LAY.zu.includes(id)) SEEN[id] = sig;   // beim Laden und offen: nichts Neues
+    paint(id);
+  }
+  function toggle(id) {
+    if (LAY.zu.includes(id)) LAY.zu = LAY.zu.filter(x => x !== id); else LAY.zu = [...LAY.zu, id];
+    SEEN[id] = CUR[id]; save(); apply();
   }
   function save() {
     LAY.t = Date.now();
@@ -107,6 +131,9 @@
 
   function init() {
     const wg = $('#wg'); if (!wg) return;
+    wg.addEventListener('click', e => {
+      if (edit) return; const h = e.target.closest('#wg > .card > h2'); if (!h || e.target.closest('a,button,select,input,textarea,label')) return;
+      toggle(h.parentElement.dataset.feld); });
     wg.addEventListener('click', e => { const b = e.target.closest('.wgo button[data-a]'); if (b) set(b.closest('[data-feld]').dataset.feld, b.dataset.a); });
     wg.addEventListener('pointerdown', down); addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
     // Inhalt im Anordnen-Modus nicht antippbar (keine Links / Häkchen aus Versehen)
@@ -129,6 +156,7 @@
     // Anordnung aus Firestore (anderes Gerät): übernehmen, wenn neuer als die auf diesem Gerät
     remote(L) { const c = clean(L); if (c.t > LAY.t && !drag) { LAY = c; try { localStorage.setItem(KEY, JSON.stringify(LAY)); } catch (e) {} apply(); } },
     cloud(c) { cloud = c; },
+    mark, toggle,
     apply, init
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
