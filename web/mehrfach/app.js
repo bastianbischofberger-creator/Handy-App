@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.14.0';
+const VERSION = '0.15.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -372,6 +372,23 @@ function syncInbox() {
 }
 const ciOf = pid => Object.values(S.ci).find(c => ciPid(c) === pid);
 const A = id => S.A.find(a => a.id === id);
+/* Rechte der Rolle (Einstellungen › Rollen, shared/fwzugriff.js). Ohne Rolle/Administrator: alles. */
+// Bereiche: kein Zugriff / Ansehen (…:sehen) / Bearbeiten (…:bearbeiten); dazu eroeffnen, rapport, loeschen
+const RECHTE = ['erfassung:sehen', 'erfassung:bearbeiten', 'bewaeltigung:sehen', 'bewaeltigung:bearbeiten', 'personal:sehen', 'personal:bearbeiten', 'journal:sehen', 'journal:bearbeiten', 'eroeffnen', 'rapport', 'loeschen'];
+const may = r => !window.FWZugriff || FWZugriff.darf('mehrfach', r);
+const nope = () => { banner('Das darf deine Rolle nicht.'); clearTimeout(nope.t); nope.t = setTimeout(() => banner(''), 3500); return true; };
+// Ansicht → nötiger Bereich
+const VIEW_RECHT = { erfassen: 'erfassung:sehen', lage: 'bewaeltigung:sehen', karte: 'bewaeltigung:sehen', mittel: 'personal:sehen' };
+function applyRechte() {
+  for (const r of RECHTE) document.body.classList.toggle('no-' + r.replace(':', '-'), !may(r));
+  let d = document.getElementById('mfNoView');
+  if (!RECHTE.some(may)) { if (!d) { d = document.createElement('div'); d.id = 'mfNoView'; d.innerHTML = '<div><h2>Kein Zugriff</h2><p>Deine Rolle darf bei den Mehrfachereignissen nichts ansehen.</p><a href="../start/">Zur Startseite</a></div>'; document.body.appendChild(d); } }
+  else if (d) d.remove();
+  if (S.view && VIEW_RECHT[S.view] && !may(VIEW_RECHT[S.view])) go(S.eid ? 'dash' : 'start');
+}
+setTimeout(applyRechte, 0); setInterval(applyRechte, 5000);
+// Detail-Aktionen → Recht
+const ACT_RECHT = { edit: 'erfassung:bearbeiten', disp: 'personal:bearbeiten', reko: 'bewaeltigung:bearbeiten', ohne: 'bewaeltigung:bearbeiten', rekoEnd: 'bewaeltigung:bearbeiten', lage: 'bewaeltigung:bearbeiten', rekoVor: 'bewaeltigung:bearbeiten', zw: 'bewaeltigung:bearbeiten', bedarf: 'bewaeltigung:bearbeiten', abg: 'bewaeltigung:bearbeiten', rekoCancel: 'bewaeltigung:bearbeiten', vorort: 'bewaeltigung:bearbeiten', back: 'bewaeltigung:bearbeiten', reopen: 'bewaeltigung:bearbeiten' };
 function saveA(a) { BE.put(S.eid, 'auftraege', a.id, a); }
 function saveMeta() { BE.putMeta(S.eid, S.meta); }
 function log(text, id) { if (S.eid) BE.put(S.eid, 'log', id || uid(), { t: Date.now(), text, dev: LP.get('dev') || '' }); }
@@ -438,6 +455,7 @@ function setPrio(a, p, von) {
 const VIEWS = { start: 'vStart', dash: 'vDash', erfassen: 'vErf', lage: 'vLage', karte: 'vKarte', mittel: 'vMittel' };
 const TITLES = { dash: 'Mehrfachereignisse', erfassen: 'Auftragserfassung', lage: 'Ereignisbewältigung', karte: 'Ereignisbewältigung', mittel: 'Personal & Mittel' };
 function go(v, opt) {
+  if (VIEW_RECHT[v] && !may(VIEW_RECHT[v])) { nope(); v = S.eid ? 'dash' : 'start'; }
   if (v !== 'start' && !S.eid) v = 'start';
   if (v === 'erfassen' && !(opt && opt.keep)) erfReset(opt && opt.edit);
   S.view = v; if (v !== 'start') LP.set('view', v);
@@ -451,7 +469,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-go]'
 // Logo: in einer Funktion → Dashboard; im Dashboard bzw. Start → Startseite aller Apps
 $('#bHome').onclick = () => { if (S.view === 'dash' || S.view === 'start') location.href = '../start/'; else go(S.eid ? 'dash' : 'start'); };
 $('#bBack').onclick = () => go('dash');
-$('#bNewA').onclick = () => go('erfassen');
+$('#bNewA').onclick = () => { if (!may('erfassung:bearbeiten')) return nope(); go('erfassen'); };
 $('#bKmp').onclick = () => { LP.set('kmp', LP.get('kmp') !== true); render(); };
 
 /* ---------- Darstellung ---------- */
@@ -509,6 +527,7 @@ function parseStart(datum, zeit) {
   const r = d ? new Date(+d[3], +d[2] - 1, +d[1]) : new Date(); if (z) r.setHours(+z[1], +z[2], 0, 0); return r.getTime();
 }
 $('#fStart').addEventListener('submit', async e => {
+  if (!may('eroeffnen')) { e.preventDefault(); return nope(); }
   e.preventDefault(); const f = e.target; let el = f.elements.el.value.trim();
   if (!el) { $('#startErr').textContent = 'Bitte den Einsatzleiter eintragen.'; return; }
   // Gibt es noch keinen aktiven Einsatz: gemeinsames Fenster wie auf der Startseite (Adresse sauber erfassen) → aktiver Einsatz für alle Apps
@@ -546,11 +565,11 @@ function renderDash() {
 }
 $('#urg').addEventListener('click', e => { const li = e.target.closest('[data-a]'); if (li) openDetail(li.dataset.a); });
 /* Infos für den Bildschirm (Laufschrift auf dem Alarmdisplay) */
-$('#fTvInfo').addEventListener('submit', e => { e.preventDefault(); const i = e.target.elements.t, v = i.value.trim(); if (!v || !S.eid) return;
+$('#fTvInfo').addEventListener('submit', e => { e.preventDefault(); if (!may('journal:bearbeiten')) return nope(); const i = e.target.elements.t, v = i.value.trim(); if (!v || !S.eid) return;
   S.meta.infos = [...(S.meta.infos || []), { id: uid(), t: Date.now(), text: v.slice(0, 200) }]; saveMeta(); log('Info auf Bildschirm: ' + v); i.value = ''; });
-$('#tvInfos').addEventListener('click', e => { const b = e.target.closest('[data-tvdel]'); if (!b) return; const x = (S.meta.infos || []).find(i => i.id === b.dataset.tvdel); if (!x) return;
+$('#tvInfos').addEventListener('click', e => { if (e.target.closest('[data-tvdel]') && !may('journal:bearbeiten')) return nope(); const b = e.target.closest('[data-tvdel]'); if (!b) return; const x = (S.meta.infos || []).find(i => i.id === b.dataset.tvdel); if (!x) return;
   S.meta.infos = S.meta.infos.filter(i => i.id !== x.id); saveMeta(); log('Info vom Bildschirm entfernt: ' + x.text); });
-$('#fJournal').addEventListener('submit', e => { e.preventDefault(); const i = e.target.elements.t, v = i.value.trim(); if (!v) return; log(v); i.value = ''; });
+$('#fJournal').addEventListener('submit', e => { e.preventDefault(); if (!may('journal:bearbeiten')) return nope(); const i = e.target.elements.t, v = i.value.trim(); if (!v) return; log(v); i.value = ''; });
 
 /* ---------- 2 Auftragserfassung ---------- */
 const ERF = { quelle: 'Anruf', art: '', dringend: false, lat: null, lng: null, anh: [], edit: null, adrPicked: '' };
@@ -613,6 +632,7 @@ for (const id of ['#fileAnh', '#fileFoto']) $(id).addEventListener('change', e =
 $('#erfCancel').onclick = () => { ERF.anh.filter(f => f.neu).forEach(f => FILES.del(f.id).catch(() => {})); go(ERF.edit ? 'lage' : 'dash'); };
 function parseTime(s, base) { const m = String(s || '').match(/(\d{1,2})[:.](\d{2})/); if (!m) return base; const d = new Date(base); d.setHours(+m[1], +m[2], 0, 0); let t = d.getTime(); if (t - Date.now() > 3600000) t -= 86400000; return t; }
 $('#fErf').addEventListener('submit', e => {
+  if (!may('erfassung:bearbeiten')) { e.preventDefault(); return nope(); }
   e.preventDefault(); const f = e.target, mode = e.submitter ? e.submitter.value : 'save';
   const art = ERF.art === '__other' ? f.elements.artFrei.value.trim() : ERF.art, adresse = f.elements.adresse.value.trim();
   if (!art) { $('#erfErr').textContent = 'Bitte die Art des Auftrags wählen.'; return; }
@@ -779,6 +799,7 @@ function renderMittel() {
 }
 $('#pList').addEventListener('click', e => {
   const ab = e.target.closest('[data-a]'); if (ab) return openDetail(ab.dataset.a);
+  if (e.target.closest('[data-pa]') && !may('personal:bearbeiten')) return nope();
   const b = e.target.closest('[data-pa]'); if (!b) return; const id = b.closest('[data-p]').dataset.p, p = personal().find(x => x.id === id);
   if (b.dataset.pa === 'zu') return openZu(id);
   if (b.dataset.pa === 'in') { setRes(id, 'p', { status: 'verfuegbar', auftrag: null }); log(`${pName(p)} eingerückt`); }
@@ -787,12 +808,13 @@ $('#pList').addEventListener('click', e => {
 });
 $('#mGrid').addEventListener('click', e => {
   const ab = e.target.closest('[data-a]'); if (ab) return openDetail(ab.dataset.a);
+  if (e.target.closest('[data-ma]') && !may('personal:bearbeiten')) return nope();
   const b = e.target.closest('[data-ma]'); if (!b) return; const id = b.closest('[data-m]').dataset.m, m = mittel().find(x => x.id === id);
   if (b.dataset.ma === 'depot') { imDepot(id); return render(); }
   if (b.dataset.ma === 'aus') { setRes(id, 'm', { status: 'ausser', auftrag: null }); log(`${m.name} ausser Betrieb`); } else { setRes(id, 'm', { status: 'verfuegbar', auftrag: null }); log(`${m.name} wieder verfügbar`); }
   render();
 });
-$('#bAllIn').onclick = () => { const l = personal().filter(p => resOf(p.id, 'p').status === 'abwesend'); if (!l.length) return;
+$('#bAllIn').onclick = () => { if (!may('personal:bearbeiten')) return nope(); const l = personal().filter(p => resOf(p.id, 'p').status === 'abwesend'); if (!l.length) return;
   confirmBox('Alle einrücken?', `${l.length} Personen werden als eingerückt und verfügbar gemeldet.`, () => { l.forEach(p => setRes(p.id, 'p', { status: 'verfuegbar', auftrag: null })); log(`${l.length} AdF eingerückt`); render(); }); };
 
 /* ---------- Auftrag: Detail & Aktionen ---------- */
@@ -832,6 +854,8 @@ function renderDetail() {
 $('#dABody').addEventListener('click', e => {
   const fb = e.target.closest('[data-file]'); if (fb) return openFile(A(S.sel).anh[+fb.dataset.file]);
   const fo = e.target.closest('[data-foto]'); if (fo) { const w = window.open(); if (w) { const im = w.document.createElement('img'); im.src = imgSrc(A(S.sel).fotos[+fo.dataset.foto].data); im.style.maxWidth = '100%'; w.document.body.appendChild(im); } return; }
+  const rb = e.target.closest('[data-act],[data-prio],[data-sosi]');
+  if (rb) { const need = rb.dataset.act ? ACT_RECHT[rb.dataset.act] : 'bewaeltigung:bearbeiten'; if (need && !may(need)) return nope(); }
   const pb = e.target.closest('[data-prio]'); if (pb) { const a = A(S.sel); setPrio(a, a.prio === pb.dataset.prio ? null : pb.dataset.prio, 'KP'); saveA(a); return; }
   const sb = e.target.closest('[data-sosi]'); if (sb) { const a = A(S.sel), v = sb.dataset.sosi === '1'; if (!!a.sosi !== v) { a.sosi = v; log(`Auftrag ${a.nr}: ${v ? 'mit' : 'ohne'} Sondersignal`); saveA(a); } return; }
   const b = e.target.closest('[data-act]'); if (!b) return; const a = A(S.sel), act = b.dataset.act, now = Date.now();
@@ -872,6 +896,7 @@ function openZu(pid) {
   $('#dZu').showModal();
 }
 $('#zuList').addEventListener('click', e => {
+  if (!may('personal:bearbeiten')) return nope();
   const b = e.target.closest('[data-zu]'); if (!b) return; const a = A(b.dataset.a), pid = ZU, p = personal().find(x => x.id === pid), now = Date.now();
   $('#dZu').close();
   if (resOf(pid, 'p').status !== 'verfuegbar') return;
@@ -923,6 +948,7 @@ $('#pkTr').addEventListener('click', e => {
 });
 for (const id of ['#pkP', '#pkM']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; const i = b.dataset.id; PK.sel.has(i) ? PK.sel.delete(i) : PK.sel.add(i); renderPick(); });
 $('#fPick').addEventListener('submit', e => {
+  if (!may(PK.mode === 'reko' ? 'bewaeltigung:bearbeiten' : 'personal:bearbeiten')) { e.preventDefault(); return nope(); }
   if (!e.submitter || e.submitter.value !== 'ok') return;
   const a = A(PK.id), ids = [...PK.sel], extra = e.target.elements.extra.value.trim(), now = Date.now();
   if (!ids.length && !(PK.mode === 'disp' && extra)) { e.preventDefault(); $('#pkErr').textContent = 'Bitte mindestens eine Person oder ein Mittel wählen.'; return; }
@@ -1054,6 +1080,7 @@ $('#fS').addEventListener('submit', e => {
   const v = e.submitter && e.submitter.value, f = e.target;
   if (v === 'logout') { confirmBox('Abmelden?', 'Danach braucht dieses Gerät Internet, um sich wieder anzumelden.', () => BE.logout()); return; }
   if (v !== 'ok') return;
+  if (!may('eroeffnen')) { e.preventDefault(); return nope(); }
   LP.set('dev', f.elements.dev.value.trim());
   if (S.eid && (f.elements.eName.value.trim() !== (S.meta.name || '') || f.elements.eEl.value.trim() !== (S.meta.el || ''))) {
     S.meta.name = f.elements.eName.value.trim() || S.meta.name; S.meta.el = f.elements.eEl.value.trim() || S.meta.el; saveMeta(); log(`Ereignis: ${S.meta.name}, Einsatzleiter ${S.meta.el}`); }
@@ -1065,6 +1092,7 @@ $('#fS').addEventListener('submit', e => {
 });
 $('#bSwitch').onclick = () => { $('#dS').close(); go('start'); };
 $('#bCloseE').onclick = () => {
+  if (!may('eroeffnen')) return nope();
   const open = S.A.filter(a => a.status !== 'abg').length; $('#dS').close();
   const bel = mittel().filter(m => resOf(m.id, 'm').status === 'belassen').map(m => m.name);
   confirmBox('Ereignis abschliessen?', (open ? `Achtung: ${open} Aufträge sind noch nicht abgeschlossen. ` : '') + (bel.length ? `Noch vor Ort belassen: ${bel.join(', ')}. ` : '') + 'Das Ereignis bleibt gespeichert und kann wieder geöffnet werden.', () => {
@@ -1165,7 +1193,7 @@ function makePdf() {
   const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); font(7.5, 0, MUTE); doc.text(clean(`${S.meta.name || ''} - ${S.settings.org || ''}`), M, H - 22); doc.text(`Seite ${i} / ${n}`, W - M, H - 22, { align: 'right' }); }
   return new Blob([doc.output('arraybuffer')], { type: 'application/pdf' });
 }
-$('#bExp').onclick = async () => {
+$('#bExp').onclick = async () => { if (!may('rapport')) return nope();
   if (!S.eid) return alert('Zuerst ein Ereignis öffnen.');
   if (!window.jspdf) return alert('PDF-Modul nicht geladen. App einmal mit Internet öffnen.');
   try { const slug = clean(S.meta.name || '').replace(/[^A-Za-z0-9]+/g, '-').slice(0, 40); const r = await deliver(makePdf(), `Ereignisrapport_${stamp()}_${slug}.pdf`); if (r !== 'abgebrochen') log('Rapport als PDF exportiert'); }

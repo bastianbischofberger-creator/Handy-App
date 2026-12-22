@@ -100,6 +100,15 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 .rechte{border-top:1px solid var(--line);padding:4px 12px 8px 46px}
 .rechte label{display:flex;align-items:center;gap:12px;margin:0;min-height:42px;color:var(--ink);font-weight:500;font-size:15px}
 @media(max-width:520px){.rechte{padding-left:16px}}
+.stufe{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:6px 0;border-bottom:1px dashed var(--line)}
+.stufe>span{font-weight:500;font-size:15px}
+.seg3{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;flex:none}
+.rechte .seg3 label{display:block;margin:0;min-height:0;cursor:pointer}
+.seg3 input{position:absolute;opacity:0;width:1px;height:1px}
+.seg3 span{display:block;padding:8px 12px;font:600 14px Barlow,sans-serif;color:var(--mute);background:var(--field);min-width:64px;text-align:center}
+.seg3 label+label span{border-left:1px solid var(--line)}
+.seg3 input:checked+span{background:var(--c);color:#fff}
+.seg3 input:focus-visible+span{outline:3px solid var(--warn);outline-offset:-3px}
 .warnbox{border-color:var(--warn);color:var(--ink)}
 .off{opacity:.55}
 #bList li,#rList li{flex-wrap:wrap}#bList .tx,#rList .tx{flex:1 1 60%}
@@ -234,6 +243,6 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwsync.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script type="module" src="app.js?v=1.4.4"></script>
+<script type="module" src="app.js?v=1.4.5"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.4.4';
+const VERSION = '1.4.5';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -322,7 +322,7 @@ function renderRollen() {
   warn($('#rWarn'));
   const n = id => S.benutzer.filter(b => b.rolle === id).length;
   const rows = S.rollen.map(r => { const a = Array.isArray(r.apps) ? r.apps : [];
-    return `<li><span class="tx"><b>${esc(r.name || 'Ohne Name')}</b><small>${a.length === ZA.length ? 'Alle Apps' : a.length ? esc(a.map(x => { const A2 = ZA.find(z => z.id === x), rr = r.rechte && r.rechte[x]; return appName(x) + (A2 && A2.rechte && Array.isArray(rr) ? ` (${rr.length}/${A2.rechte.length} Rechte)` : ''); }).join(', ')) : 'Keine App freigegeben'} · ${n(r.id)} Benutzer</small></span><button type="button" data-rt="${esc(r.id)}" title="Apps so ausprobieren, wie diese Rolle sie sieht – mit Beispieldaten">Testen</button><button type="button" data-re="${esc(r.id)}">Bearbeiten</button><button type="button" class="danger" data-rd="${esc(r.id)}" aria-label="Löschen">✕</button></li>`; });
+    return `<li><span class="tx"><b>${esc(r.name || 'Ohne Name')}</b><small>${a.length === ZA.length ? 'Alle Apps' : a.length ? esc(a.map(x => { const A2 = ZA.find(z => z.id === x), rr = r.rechte && r.rechte[x]; return appName(x) + (A2 && A2.rechte && A2.rechte.length ? ` (${vollZahl(A2, Array.isArray(rr) ? rr : null)}/${A2.rechte.length} Rechte)` : ''); }).join(', ')) : 'Keine App freigegeben'} · ${n(r.id)} Benutzer</small></span><button type="button" data-rt="${esc(r.id)}" title="Apps so ausprobieren, wie diese Rolle sie sieht – mit Beispieldaten">Testen</button><button type="button" data-re="${esc(r.id)}">Bearbeiten</button><button type="button" class="danger" data-rd="${esc(r.id)}" aria-label="Löschen">✕</button></li>`; });
   $('#rList').innerHTML = rows.join('') || '<li class="empty" style="justify-content:center">Noch keine Rollen. Mit «+ Neue Rolle» anlegen, z. B. «Gruppenführer» oder «Atemschutz».</li>';
 }
 function renderBenutzer() {
@@ -348,14 +348,20 @@ function gruppiert() {
   return g.filter(x => x[1].length);
 }
 const hasR = a => a && a.rechte && a.rechte.length;
+// Wie viele Rechte einer App voll erteilt sind (Bereich mit Stufen zählt bei «Bearbeiten»). list null = Standard
+function vollZahl(A2, list) {
+  return A2.rechte.filter(x => x.stufen ? (list ? list.includes(x.id + ':bearbeiten') : x.standard === 'bearbeiten') : (list ? list.includes(x.id) : x.standard === true)).length;
+}
+// Stufe eines Bereichs aus der gespeicherten Liste ('' | 'sehen' | 'bearbeiten')
+const stufeAus = (x, list) => list ? (list.includes(x.id + ':bearbeiten') ? 'bearbeiten' : list.includes(x.id + ':sehen') ? 'sehen' : '') : (x.standard || '');
 // Zusammenfassung rechts neben der App
 function zus(row) {
   const app = row.querySelector('input.app'), A2 = ZA.find(z => z.id === app.value), el = row.querySelector('.sum');
   row.classList.toggle('on', app.checked);
   if (!app.checked) { el.textContent = 'kein Zugriff'; return; }
   if (!hasR(A2)) { el.textContent = 'voller Zugriff'; return; }
-  const n = row.querySelectorAll('input[data-r]:checked').length, t = A2.rechte.length;
-  el.textContent = n === t ? `alle ${t} Rechte` : `${n} von ${t} Rechten`;
+  const n = row.querySelectorAll('input[data-r]:checked').length + row.querySelectorAll('input[data-rs]:checked[value=bearbeiten]').length, t = A2.rechte.length;
+  el.textContent = n === t ? `alle ${t} Rechte` : `${n} von ${t} Rechten voll`;
 }
 function openRolle(id) {
   if (!need()) return;
@@ -365,7 +371,10 @@ function openRolle(id) {
   const on = new Set(r && Array.isArray(r.apps) ? r.apps : []), rr = r && r.rechte ? r.rechte : {};
   const row = a => `<div class="arow" data-app="${esc(a.id)}">
       <div class="ahead"><label><input type="checkbox" class="app" value="${esc(a.id)}"${on.has(a.id) ? ' checked' : ''}><span class="nm">${esc(a.name)}<small class="sum"></small></span></label>${hasR(a) ? `<button type="button" class="tog" aria-expanded="false" aria-label="Rechte für ${esc(a.name)} zeigen">Rechte ▾</button>` : ''}</div>
-      ${hasR(a) ? `<div class="rechte" hidden>${a.rechte.map(x => `<label><input type="checkbox" data-r="${esc(a.id)}" value="${esc(x.id)}"${!r || !rr[a.id] || rr[a.id].includes(x.id) ? ' checked' : ''}> ${esc(x.name)}</label>`).join('')}</div>` : ''}
+      ${hasR(a) ? `<div class="rechte" hidden>${a.rechte.map(x => { const list = r && Array.isArray(rr[a.id]) ? rr[a.id] : null;
+        if (x.stufen) { const v = stufeAus(x, list), nm = `rs-${a.id}-${x.id}`;
+          return `<div class="stufe"><span>${esc(x.name)}</span><div class="seg3">${[['', 'Kein'], ['sehen', 'Ansehen'], ['bearbeiten', 'Bearbeiten']].map(([k, l]) => `<label><input type="radio" name="${nm}" data-rs="${esc(a.id)}" data-id="${esc(x.id)}" value="${k}"${v === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></div>`; }
+        return `<label><input type="checkbox" data-r="${esc(a.id)}" value="${esc(x.id)}"${(list ? list.includes(x.id) : x.standard !== false) ? ' checked' : ''}> ${esc(x.name)}</label>`; }).join('')}</div>` : ''}
     </div>`;
   $('#rApps').innerHTML = gruppiert().map(([t, l]) => `<div class="grp">${esc(t)}</div>${l.map(row).join('')}`).join('');
   for (const x of $('#rApps').querySelectorAll('.arow')) zus(x);
@@ -380,7 +389,7 @@ $('#rApps').addEventListener('click', e => { const b = e.target.closest('.tog');
 $('#rApps').addEventListener('change', e => {
   const c = e.target, row = c.closest('.arow'); if (!row) return;
   if (c.classList.contains('app')) { if (!c.checked) aufzu(row, false); }
-  else if (c.dataset.r && c.checked) row.querySelector('input.app').checked = true;
+  else if ((c.dataset.r || c.dataset.rs) && (c.checked && (c.dataset.r || c.value))) row.querySelector('input.app').checked = true;
   zus(row);
 });
 const alle = v => { for (const c of $('#rApps').querySelectorAll('input')) c.checked = v; for (const x of $('#rApps').querySelectorAll('.arow')) { aufzu(x, false); zus(x); } };
@@ -395,7 +404,7 @@ $('#fR').addEventListener('submit', e => {
   const id = S.redit || uid('r');
   // rechte: pro App die angehakten Einzelrechte (nur für Apps, die eine Rechte-Liste haben)
   const rechte = {};
-  for (const x of apps) { const A2 = ZA.find(z => z.id === x); if (A2 && A2.rechte && A2.rechte.length) rechte[x] = [...$('#rApps').querySelectorAll(`input[data-r="${x}"]:checked`)].map(c => c.value); }
+  for (const x of apps) { const A2 = ZA.find(z => z.id === x); if (A2 && A2.rechte && A2.rechte.length) rechte[x] = [...[...$('#rApps').querySelectorAll(`input[data-r="${x}"]:checked`)].map(c => c.value), ...[...$('#rApps').querySelectorAll(`input[data-rs="${x}"]:checked`)].filter(c => c.value).map(c => c.dataset.id + ':' + c.value)]; }
   F.setDoc(F.doc(fs, 'rollen', id), { name, apps, rechte, upd: Date.now(), by: S.user.email }).then(() => msg('Rolle gespeichert'), e2 => { S.zErr = ''; fail(e2); });
 });
 $('#rList').addEventListener('click', e => {

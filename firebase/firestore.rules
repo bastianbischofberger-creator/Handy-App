@@ -90,9 +90,31 @@ service cloud.firestore {
     function checkedIn(eid) {
       return request.auth != null && exists(/databases/$(database)/documents/mf_ereignisse/$(eid)/checkin/$(request.auth.uid));
     }
+    // Rechte der Rolle (Einstellungen › Rollen › Mehrfachereignisse): Bereiche 'erfassung' / 'bewaeltigung' / 'personal' / 'journal'
+    // je ':sehen' oder ':bearbeiten', dazu 'eroeffnen', 'rapport', 'loeschen'. Rolle mit der App, aber ohne gespeicherte Häkchen:
+    // alles ausser Löschen (wie bisher). Lesen bleibt für alle Konten (Einsatzleiter, Archiv, Gesamtjournal lesen mit).
+    function mfHas(list) {
+      return owner() || (member() && mfRolleHas(list));
+    }
+    function mfRolleHas(list) {
+      let rol = get(/databases/$(database)/documents/rollen/$(get(/databases/$(database)/documents/benutzer/$(myMail())).data.rolle)).data;
+      let l = rol.get('rechte', {}).get('mehrfach', null);
+      return l == null ? ('mehrfach' in rol.get('apps', []) && list.removeAll(['loeschen']).size() > 0) : l.hasAny(list);
+    }
+    function mfWrite() {
+      return mfHas(['erfassung:bearbeiten', 'bewaeltigung:bearbeiten', 'personal:bearbeiten', 'journal:bearbeiten', 'eroeffnen']);
+    }
     match /mf_ereignisse/{eid} {
-      allow read, write: if staff();
-      match /{path=**} { allow read, write: if staff(); }
+      allow read: if staff();
+      allow create: if mfHas(['eroeffnen']);
+      allow update: if mfWrite();
+      allow delete: if mfHas(['loeschen']);
+      // Unterlagen (Aufträge, Personal/Mittel, Journal, Anhänge …); {coll}/{rest=**} trifft nicht das Ereignis selbst
+      match /{coll}/{rest=**} {
+        allow read: if staff();
+        allow create, update: if mfWrite();
+        allow delete: if mfHas(['loeschen']);
+      }
 
       // Anhänge: angemeldete AdF (QR) dürfen sie lesen
       match /files/{fid} {
