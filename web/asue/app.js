@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.10.0';
+const VERSION = '3.10.1';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -445,10 +445,10 @@ $('#fTeam').addEventListener('submit', e => {
       if (t) { e.preventDefault(); $('#tErr').textContent = `${m.name} ist bereits in Trupp ${t.nr} (${STL[t.status]}).`; return; } } }
   const T = editId && team(editId), kanal = f.elements.kanal.value.trim(), auftrag = f.elements.auftrag.value.trim(), zusatz = f.elements.zusatz.hidden ? '' : f.elements.zusatz.value.trim(), stock = f.elements.stock.value.trim(), rett = f.elements.rett.checked;
   if (T) {
-    const ch = []; if ((T.kanal || '') !== kanal) ch.push('Funk ' + (kanal || '–')); if ((T.auftrag || '') !== auftrag || (T.zusatz || '') !== zusatz) ch.push('Auftrag: ' + (aufText({ auftrag, zusatz }) || '–')); if ((T.stock || '') !== stock) ch.push('Stockwerk ' + (stock || '–')); if (!!T.rett !== rett) ch.push(rett ? 'als Rettungstrupp markiert' : 'nicht mehr Rettungstrupp'); { const a = (T.equip || []).slice().sort().join(), b = eqSel.slice().sort().join(); if (a !== b) ch.push('Ausrüstung: ' + (eqSel.map(k => EQUIP.find(e => e.k === k).l).join(', ') || 'keine')); }
+    const ch = []; if ((T.kanal || '') !== kanal) ch.push('Funk ' + (kanal || '–')); if ((T.auftrag || '') !== auftrag || (T.zusatz || '') !== zusatz) ch.push(`Auftrag geändert von «${aufText(T) || 'kein Auftrag'}» zu «${aufText({ auftrag, zusatz }) || 'kein Auftrag'}»`); if ((T.stock || '') !== stock) ch.push('Stockwerk ' + (stock || '–')); if (!!T.rett !== rett) ch.push(rett ? 'als Rettungstrupp markiert' : 'nicht mehr Rettungstrupp'); { const a = (T.equip || []).slice().sort().join(), b = eqSel.slice().sort().join(); if (a !== b) ch.push('Ausrüstung: ' + (eqSel.map(k => EQUIP.find(e => e.k === k).l).join(', ') || 'keine')); }
     T.nr = f.elements.nr.value.trim(); T.kanal = kanal; T.auftrag = auftrag; T.zusatz = zusatz; T.stock = stock; T.rett = rett; T.equip = [...eqSel];
     if (T.status === 'bereit') T.members = mem; else T.members.forEach((m, i) => { const n = f.elements['n' + i].value.trim(); if (n) m.name = n; });
-    saveTeam(T); if (ch.length && (T.status !== 'bereit' || !!T.rett !== !!rett || ch.some(c => c.includes('Rettungstrupp')))) log(`Trupp ${T.nr}: ${ch.join(', ')}`);
+    saveTeam(T); if (ch.length && (T.status !== 'bereit' || !!T.rett !== !!rett || ch.some(c => c.includes('Rettungstrupp') || c.startsWith('Auftrag')))) log(`Trupp ${T.nr}: ${ch.join(', ')}`);
   } else {
     const N = { id: uid(), nr: f.elements.nr.value.trim(), kanal, auftrag, zusatz, stock, rett, equip: [...eqSel], status: 'bereit', members: mem, tIn: null, tOut: null, hidden: false };
     saveTeam(N); log(`${rett ? 'Rettungstrupp' : 'Trupp'} ${N.nr} erfasst (Funk ${kanal || '–'}${N.equip.length ? ', ' + N.equip.map(k => EQUIP.find(e => e.k === k).s).join('/') : ''}): ${mem.map(m => m.name + ' ' + p0t(m) + ' bar').join(', ')}`);
