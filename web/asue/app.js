@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.14.1';
+const VERSION = '3.15.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -102,7 +102,7 @@ async function CloudBackend(fbConfig) {
   SY.open = 0;
   const w = p => { SY.open++; return p.then(() => { SY.open--; SY.lastOk = Date.now(); if (SY.error) { SY.error = ''; renderSync(); } }, e => { SY.open--; fail(e); }); };
   const seen = md => { if (!md.fromCache && !md.hasPendingWrites) SY.lastOk = Date.now(); };
-  let subs = [];
+  let subs = []; const lastT = {};
   // iOS trennt die Verbindung im Hintergrund; Firestore wartet danach teils bis zu einer Minute.
   // Beim Zurückkehren in die App bzw. wenn das Netz wieder da ist: sofort neu verbinden.
   let rc = 0;
@@ -125,7 +125,7 @@ async function CloudBackend(fbConfig) {
       const emit = () => { SY.pending = p.m || p.t || p.l; if (SY.error && !SY.pending) SY.error = ''; cb({ meta, teams, log }); renderSync(); };
       const o = { includeMetadataChanges: true };
       subs.push(F.onSnapshot(F.doc(E, eid), o, d => { meta = d.exists() ? d.data() : {}; p.m = d.metadata.hasPendingWrites; seen(d.metadata); emit(); }, fail));
-      subs.push(F.onSnapshot(F.collection(E, eid, 'teams'), o, q => { teams = q.docs.map(d => d.data()); p.t = q.metadata.hasPendingWrites; seen(q.metadata); emit(); }, fail));
+      subs.push(F.onSnapshot(F.collection(E, eid, 'teams'), o, q => { teams = q.docs.map(d => d.data()); q.docs.forEach(d => { lastT[d.id] = d.data(); }); p.t = q.metadata.hasPendingWrites; seen(q.metadata); emit(); }, fail));
       subs.push(F.onSnapshot(F.query(F.collection(E, eid, 'log'), F.orderBy('t')), o, q => { log = q.docs.map(d => d.data()); p.l = q.metadata.hasPendingWrites; seen(q.metadata); emit(); }, fail));
     },
     // «Jetzt synchronisieren»: Verbindung neu aufbauen und warten, bis der Server alle Änderungen bestätigt hat
@@ -136,7 +136,13 @@ async function CloudBackend(fbConfig) {
     },
     create(meta) { const id = uid(); w(F.setDoc(F.doc(E, id), clone(meta))); return id; },
     putMeta(eid, meta) { w(F.setDoc(F.doc(E, eid), clone(meta))); },
-    putTeam(eid, T) { w(F.setDoc(F.doc(E, eid, 'teams', T.id), clone(T))); },
+    // Nur die geänderten Felder schreiben: ändert Gerät A den Auftrag und Gerät B gleichzeitig den Druck, bleiben beide Änderungen erhalten
+    putTeam(eid, T) {
+      const ref = F.doc(E, eid, 'teams', T.id), prev = lastT[T.id], cur = clone(T);
+      if (!prev || !F.deleteField) { w(F.setDoc(ref, cur)); return; }
+      const diff = {}; for (const k of new Set([...Object.keys(prev), ...Object.keys(cur)])) if (JSON.stringify(prev[k]) !== JSON.stringify(cur[k])) diff[k] = k in cur ? cur[k] : F.deleteField();
+      if (Object.keys(diff).length) w(F.updateDoc(ref, diff));
+    },
     delTeam(eid, id) { w(F.deleteDoc(F.doc(E, eid, 'teams', id))); },
     addLog(eid, id, e) { w(F.setDoc(F.doc(E, eid, 'log', id), clone(e))); },
     // Prio-Eintrag ins Einsatzjournal des aktiven Einsatzes (legt das Journal an, falls es noch fehlt)
@@ -172,6 +178,15 @@ function who() {
   const rolle = z.admin ? 'Administrator' : (z.rolle || ''), name = (z.name || '').trim();
   return (name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle) || alt;
 }
+// Wem gehört ein Trupp: Konto + gewählte Person am Gerät (zwei Überwacher können dasselbe Konto nutzen); ohne Anmeldung: dieses Gerät
+function myKey() {
+  let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
+  if (z && (z.email || z.name)) return (z.email || '') + '|' + (z.name || '').trim().toLowerCase();
+  let d = LP.get('did'); if (!d) { d = 'g-' + uid(); LP.set('did', d); } return d;
+}
+const mine = T => !T.by || T.by.k === myKey();
+const ownerName = T => T.by ? (T.by.n || 'ohne Namen') : '';
+const ownerShort = T => { const n = ownerName(T), m = n.match(/\(([^)]+)\)\s*$/); return m ? m[1] : n; }; // «Atemschutzüberwacher (Ruedi)» → «Ruedi»
 function log(text, id) { BE.addLog(ensureE(), id || uid(), { t: Date.now(), text, dev: who() || '' }); }
 const team = id => S.teams.find(t => t.id === id);
 
@@ -281,20 +296,32 @@ function card(T) {
   return `<article class="card${T.rett ? ' rett' : ''}${inNot ? ' innot' : ''}" id="c-${T.id}" data-id="${T.id}">${inNot ? `<div class="innotbar">⚠ IN NOT – Rettungstrupp ${esc(T.inNot)} unterwegs</div>` : ''}
   <header><div class="nr">${esc(T.nr)}${window.ASUE_ICONS ? `<span class="nri">${window.ASUE_ICONS.html(aufKeys(T))}</span>` : ''}</div><div class="hd">
     <div class="auftrag">${T.rett ? `<span class="rtag" title="Rettungstrupp">${AXE}<span>Rettungstrupp</span></span> ` : ''}${T.fuer && (T.status === 'innen' || T.status === 'rueckzug') ? `<span class="notf" title="Atemschutznotfall für ${/^\d/.test(T.fuer) ? 'Trupp ' : ''}${esc(T.fuer)}">NOTFALL ${/^\d/.test(T.fuer) ? 'T' + esc(T.fuer) : '?'}</span> ` : ''}${esc(aufText(T) || 'Kein Auftrag erfasst')}</div>
-    <div class="row">${T.stock && T.status !== 'draussen' ? `<button type="button" class="stk" data-a="stock">${esc(T.stock)}</button>` : ''}<span class="kanal"><span class="fw">Funk </span>${esc(T.kanal || '–')}</span>${T.runde > 1 ? `<span class="kanal">${T.runde}. Einsatz</span>` : ''}${eqHtml(T)}<span class="st st-${T.status}">${STL[T.status]}</span><span class="lbl d">Druckkontrolle fällig</span><span class="lbl a">RÜCKZUG!</span></div></div></header>
+    <div class="row">${T.stock && T.status !== 'draussen' ? `<button type="button" class="stk" data-a="stock">${esc(T.stock)}</button>` : ''}${T.by ? (mine(T) ? `<span class="own me" title="Überwacht von ${esc(ownerName(T))} (du)">${esc(ownerShort(T))}</span>` : `<button type="button" class="own" data-a="take" title="Überwacht von ${esc(ownerName(T))} – antippen, um den Trupp selbst zu übernehmen">${esc(ownerShort(T))}</button>`) : ''}<span class="kanal"><span class="fw">Funk </span>${esc(T.kanal || '–')}</span>${T.runde > 1 ? `<span class="kanal">${T.runde}. Einsatz</span>` : ''}${eqHtml(T)}<span class="st st-${T.status}">${STL[T.status]}</span><span class="lbl d">Druckkontrolle fällig</span><span class="lbl a">RÜCKZUG!</span></div></div></header>
   <table class="mt"><thead><tr><th>Name</th><th>Start</th><th>Druck</th><th>bar/Min.</th><th>RZ-Druck</th></tr></thead><tbody>${mem}</tbody></table>
   <div class="kpis"><div><span data-s="Einsatz">Im Einsatz</span><b id="k1-${T.id}">–</b></div><div><span data-s="Kontrolle">Nächste Kontrolle</span><b id="k2-${T.id}">–</b></div><div><span id="k3l-${T.id}" data-s="${T.status === 'draussen' ? 'Raus' : 'Rückzug'}">${T.status === 'draussen' ? 'Raus um' : 'Rückzug spätestens'}</span><b><i class="k3t" id="k3t-${T.id}"></i><em id="k3-${T.id}">–</em></b></div></div>
   <div class="btns">${B}</div></article>`;
 }
+// dringend = muss auch unter «Meine» immer sichtbar sein (Alarm, Kontrolle fällig, bald Rückzug, Notfall)
+function urgent(T, now) {
+  if ((T.status === 'innen' || T.status === 'rueckzug') && (T.inNot || T.fuer)) return true;
+  if (!active(T)) return false;
+  const n = now || Date.now(), k = tCalc(T, n);
+  return n >= k.nextCheck || (T.status === 'innen' && k.tRz - n < 180000);
+}
+const filt = () => LP.get('filt') === 'meine' ? 'meine' : 'alle';
 function render() {
-  const vis = S.teams.filter(t => !t.hidden);
+  const all = S.teams.filter(t => !t.hidden), now0 = Date.now();
+  const owners = new Set(all.filter(t => t.by).map(t => t.by.k)), showFlt = owners.size > 1 || (owners.size === 1 && !owners.has(myKey())) || filt() === 'meine';
+  const vis = filt() === 'meine' ? all.filter(t => mine(t) || urgent(t, now0)) : all;
+  const fltBar = showFlt ? `<div class="flt" role="group" aria-label="Trupps anzeigen"><button type="button" data-flt="alle" aria-pressed="${filt() === 'alle'}">Alle Trupps (${all.length})</button><button type="button" data-flt="meine" aria-pressed="${filt() === 'meine'}">Meine (${all.filter(mine).length})</button>${filt() === 'meine' && vis.length < all.length ? `<span>${all.length - vis.length} weitere bei anderen Überwachern</span>` : ''}</div>` : '';
   set('sub', [S.settings.org, S.meta.ereignis].filter(Boolean).join(' · '));
   renderFw(); if (isDash()) renderDash(); publishLage();
   for (const i of document.querySelectorAll('[data-m]')) if (document.activeElement !== i) i.value = S.meta[i.dataset.m] || '';
   const g = $('#grid');
-  if (!vis.length) g.innerHTML = `<div class="empty" style="grid-column:1/-1"><h2>Noch kein Trupp auf der Tafel</h2><p>Erfasse Trupp-Nummer, Funkkanal, Auftrag und die Namen mit Anfangsdruck. Beim Eingang startet die Überwachung.</p><div class="row"><button class="pri" data-g="add">+ Trupp erfassen</button></div></div>`;
+  if (!vis.length && all.length) g.innerHTML = fltBar + '<div class="empty" style="grid-column:1/-1"><h2>Keine eigenen Trupps</h2><p>Alle Trupps auf der Tafel gehören anderen Überwachern. «Alle Trupps» zeigt sie.</p></div>';
+  else if (!vis.length) g.innerHTML = `<div class="empty" style="grid-column:1/-1"><h2>Noch kein Trupp auf der Tafel</h2><p>Erfasse Trupp-Nummer, Funkkanal, Auftrag und die Namen mit Anfangsdruck. Beim Eingang startet die Überwachung.</p><div class="row"><button class="pri" data-g="add">+ Trupp erfassen</button></div></div>`;
   else { const o = { innen: 0, rueckzug: 1, bereit: 2, draussen: 3 };
-    g.innerHTML = [...vis].sort((a, b) => o[a.status] - o[b.status] || String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true })).map(card).join(''); }
+    g.innerHTML = fltBar + [...vis].sort((a, b) => o[a.status] - o[b.status] || String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true })).map(card).join(''); }
   $('#personen').innerHTML = personal().map(p => `<option value="${esc(pName(p))}">${esc([p.rang, p.nr ? 'Nr. ' + p.nr : ''].filter(Boolean).join(' · '))}</option>`).join('');
   $('#kanaele').innerHTML = [...new Set([...presets(), ...S.teams.map(t => t.kanal).filter(Boolean)])].map(k => `<option value="${esc(k)}">`).join('');
   const SPK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>';
@@ -350,8 +377,10 @@ function tick() {
   const now = Date.now();
   set('clock', hms(now));
   set('einsatz', S.meta.start ? durH((S.meta.end && S.meta.closed ? S.meta.end : now) - S.meta.start) : '00:00:00');
+  let reRender = false;
   for (const T of S.teams) {
-    const c = document.getElementById('c-' + T.id); if (!c) continue;
+    const c = document.getElementById('c-' + T.id);
+    if (!c && (T.hidden || T.status === 'bereit' || T.status === 'draussen')) continue;
     let cls = '';
     if (active(T)) {
       const k = tCalc(T, now);
@@ -373,9 +402,11 @@ function tick() {
       T.members.forEach((m, i) => set(`p-${T.id}-${i}`, m.readings.length > 1 ? m.readings[m.readings.length - 1].p : p0t(m)));
       set('k1-' + T.id, dur(T.tOut - T.tIn)); set('k2-' + T.id, '–'); set('k3-' + T.id, hm(T.tOut));
     }
+    if (!c) { if (cls || T.inNot || T.fuer) reRender = true; continue; } // unter «Meine» ausgeblendeter Trupp wird dringend → sofort zeigen
     const nc = 'card' + (T.rett ? ' rett' : '') + (T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : '') + (cls ? ' ' + cls : ''); if (c.className !== nc) c.className = nc;
     const bd = document.getElementById('b-' + T.id); if (bd) { const bc = 'tbg ' + T.status + (T.rett ? ' rett' : '') + (T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : '') + (cls ? ' ' + cls : ''); if (bd.className !== bc) bd.className = bc; }
   }
+  if (reRender) render();
 }
 
 /* ---------- Einsätze-Liste ---------- */
@@ -465,7 +496,7 @@ $('#fTeam').addEventListener('submit', e => {
     saveTeam(T); if (ch.length && (T.status !== 'bereit' || !!T.rett !== !!rett || ch.some(c => c.includes('Rettungstrupp') || c.startsWith('Auftrag')))) log(`Trupp ${T.nr}: ${ch.join(', ')}`);
   } else {
     const O = againId && team(againId);
-    const N = { id: uid(), nr: f.elements.nr.value.trim(), kanal, auftrag, zusatz, stock, rett, equip: [...eqSel], status: 'bereit', members: mem, tIn: null, tOut: null, hidden: false };
+    const N = { id: uid(), nr: f.elements.nr.value.trim(), kanal, auftrag, zusatz, stock, rett, equip: [...eqSel], status: 'bereit', members: mem, tIn: null, tOut: null, hidden: false, by: { k: myKey(), n: who() || 'ohne Anmeldung' } };
     if (O) { // erneuter Einsatz: alter Eintrag bleibt vollständig im Journal, nur von der Tafel
       N.runde = (O.runde || 1) + 1; O.hidden = true; saveTeam(O); saveTeam(N); againId = null;
       const af = aufText(O), an = aufText(N);
@@ -876,7 +907,7 @@ $('#grid').addEventListener('click', e => {
   if (e.target.closest('[data-g="add"]')) return need('trupps:bearbeiten', 'Trupps bearbeiten') && openTeam();
   const sk = e.target.closest('[data-a="stock"]'); if (sk) return need('gebaeude:bearbeiten', 'Trupps bearbeiten') && openStock(sk.closest('.card').dataset.id, 'move');
   const hd = e.target.closest('.card header');
-  if (hd && document.body.classList.contains('compact')) { if (!may('trupps:bearbeiten')) return; const T0 = team(hd.closest('.card').dataset.id); if (T0 && T0.status !== 'draussen') openTeam(T0.id); return; }
+  if (hd && !e.target.closest('[data-a="take"]') && document.body.classList.contains('compact')) { if (!may('trupps:bearbeiten')) return; const T0 = team(hd.closest('.card').dataset.id); if (T0 && T0.status !== 'draussen') openTeam(T0.id); return; }
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const id = b.closest('.card').dataset.id, T = team(id), now = Date.now(), a = b.dataset.a;
   if (!T || !need('trupps:bearbeiten', 'Trupps bearbeiten')) return;
@@ -897,9 +928,12 @@ $('#grid').addEventListener('click', e => {
   else if (a === 'rz') { T.status = 'rueckzug'; saveTeam(T); log(`Trupp ${T.nr} Rückzug angetreten`); }
   else if (a === 'edit') openTeam(id);
   else if (a === 'hide') { T.hidden = true; saveTeam(T); }
+  else if (a === 'take') confirmBox(`Trupp ${T.nr} übernehmen?`, `Der Trupp wird bisher von ${ownerName(T)} überwacht. Danach erscheint er unter «Meine» bei dir.`, () => {
+    const alt = ownerName(T); T.by = { k: myKey(), n: who() || 'ohne Anmeldung' }; saveTeam(T); log(`Trupp ${T.nr} übernommen von ${alt} durch ${who() || 'dieses Gerät'}`); });
   else if (a === 'again') openTeam(null, id);
   else if (a === 'del') confirmBox('Trupp ' + T.nr + ' entfernen?', 'Der Trupp wird gelöscht, er war noch nicht im Einsatz.', () => { BE.delTeam(S.eid, id); log(`Trupp ${T.nr} gelöscht`); });
 });
+$('#grid').addEventListener('click', e => { const b = e.target.closest('[data-flt]'); if (!b) return; LP.set('filt', b.dataset.flt); render(); });
 $('#bAdd').onclick = () => need('trupps:bearbeiten', 'Trupps bearbeiten') && openTeam();
 /* Teilen: nur noch Lage per QR-Code (Gebäude mit Trupps und ihren Standorten, ohne Namen) */
 const shareUrl = k => new URL('lage.html?k=' + encodeURIComponent(k), location.href).href;
