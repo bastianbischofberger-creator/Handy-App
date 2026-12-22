@@ -45,3 +45,6 @@ yarn-error.*
 
 # Verkaufs-Build (tools/build-verkauf.sh)
 verkauf-paket/
+
+# Impeccable engine binary (downloaded on first use)
+.claude/skills/impeccable/scripts/bin/
