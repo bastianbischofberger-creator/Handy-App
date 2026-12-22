@@ -1,0 +1,230 @@
+/* Einsatzdisplay ELW – Bildschirm (TV) im ELW. Fester Link anzeige.html?k=<Schlüssel>, ohne Anmeldung (anonym).
+   Liest nur das eine Dokument sh_freigaben/<k> (Felder, die in der Kachel «Einsatzdisplay ELW» angewählt sind).
+   Ohne Einsatz: Ruhebild mit Logo und Uhr. Verbindet sich nach einem Netzunterbruch selbst wieder; lädt nachts frisch.
+   ?vorschau=1: für die Vorschau in der Kachel (Mauszeiger sichtbar, kein automatisches Neuladen).
+   ?beispiel=1&f=skizze,asue,…: Beispiel-Einsatz ohne Datenbank (Vorschau, wenn gerade kein Einsatz läuft). */
+const CFG = window.FW_CONFIG || {};
+const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, '0');
+const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const Q = new URLSearchParams(location.search);
+const k = Q.get('k') || '', VS = Q.get('vorschau') === '1', BSP = Q.get('beispiel') === '1', PM = VS && Q.get('pm') === '1';
+if (VS || BSP) document.body.classList.add('vs');
+const TAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const dauer = ms => { const m = Math.max(0, Math.floor(ms / 60000)); return m < 60 ? m + ' Min' : Math.floor(m / 60) + ' h ' + pad(m % 60); };
+const show = id => ['vRuhe', 'vEin', 'vEnde'].forEach(v => { $('#' + v).hidden = v !== id; });
+
+let sh = null, online = false, lastSnap = 0;
+function tick() {
+  const n = new Date();
+  $('#rClock').textContent = hm(n); $('#kClock').textContent = hm(n);
+  $('#rDate').textContent = `${TAGE[n.getDay()]}, ${n.getDate()}. ${MON[n.getMonth()]} ${n.getFullYear()}`;
+  if (sh && sh.data && sh.data.e) { kopfZeit(sh.data); badge(); zeiten(); }
+}
+setInterval(tick, 1000);
+// Einbrennschutz im Ruhebild: alle 2 Min. ein paar Pixel verschieben
+let shf = 0; setInterval(() => { shf = (shf + 1) % 4; $('#vRuhe').style.transform = `translate(${[0, 10, 10, 0][shf]}px,${[0, 0, 10, 10][shf]}px)`; }, 120000);
+
+function ende(t, s) { $('#eT').textContent = t; $('#eS').textContent = s; show('vEnde'); }
+
+/* ---------- Verbindung ---------- */
+async function boot() {
+  if (BSP) { sh = beispiel(); online = true; render(); return; }
+  // Vorschau in der Kachel: Daten kommen direkt von der Einstellseite (gleicher Ursprung), keine eigene Verbindung
+  if (PM) { addEventListener('message', e => { if (e.origin !== location.origin || !e.data || !e.data.elw) return; sh = e.data.elw; online = true; render(); }); return; }
+  if (!/^[a-z0-9]{20,40}$/.test(k)) return ende('Link unvollständig', 'Bitte in der Kachel «Einsatzdisplay ELW» den Link für den Bildschirm kopieren und hier öffnen.');
+  try {
+    const [appM, Au, F] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]);
+    const app = appM.initializeApp(CFG.firebase, 'elw-anzeige');
+    const auth = Au.getAuth(app);
+    await Au.setPersistence(auth, Au.browserLocalPersistence).catch(() => {});
+    await new Promise(r => { const u = Au.onAuthStateChanged(auth, () => { u(); r(); }); });
+    if (!auth.currentUser) await Au.signInAnonymously(auth);
+    const fs = F.getFirestore(app);
+    F.onSnapshot(F.doc(fs, 'sh_freigaben', k), { includeMetadataChanges: true }, d => {
+      online = !d.metadata.fromCache; lastSnap = Date.now();
+      if (!d.exists()) return ende('Link nicht gültig', 'Diesen Link gibt es nicht. Bitte den aktuellen Link aus der Kachel «Einsatzdisplay ELW» öffnen.');
+      sh = d.data(); render();
+    }, e => {
+      // Gesperrt (neuer Link erstellt) oder kein Zugriff: Hinweis, später nochmals versuchen
+      ende('Link nicht mehr gültig', 'Für diesen Bildschirm wurde ein neuer Link erstellt. Bitte den aktuellen Link aus der Kachel «Einsatzdisplay ELW» öffnen.');
+      if (!VS) setTimeout(() => location.reload(), 5 * 60000);
+    });
+  } catch (e) {
+    ende('Keine Verbindung', 'Der Bildschirm versucht es in einer Minute wieder.');
+    if (!VS) setTimeout(() => location.reload(), 60000);
+  }
+}
+addEventListener('online', () => { if (!lastSnap && !BSP && !VS) location.reload(); badge(); });
+addEventListener('offline', badge);
+if (!VS && !BSP) {
+  // Alle ~6 Std. frisch laden (Speicher, neue Version) – aber nicht mitten in einem Einsatz
+  setInterval(() => { if (!(sh && sh.data && sh.data.e)) location.reload(); }, 6 * 3600000 + Math.random() * 600000);
+  // Firestore verbindet selbst wieder; falls nicht: nach 10 Min. ohne Verbindung neu laden
+  setInterval(() => { if (navigator.onLine && !online && Date.now() - lastSnap > 10 * 60000) location.reload(); }, 60000);
+}
+
+/* ---------- Anzeige ---------- */
+function badge() {
+  const b = $('#sync'); if (!sh) return;
+  const min = Math.round((Date.now() - (sh.upd || 0)) / 60000);
+  if (BSP || PM) { b.className = 'sync ok'; b.textContent = BSP ? 'Beispiel' : 'Vorschau'; return; }
+  if (!navigator.onLine || !online) { b.className = 'sync err'; b.textContent = 'Keine Verbindung · Stand ' + hm(sh.upd); return; }
+  if (min > 4) { b.className = 'sync warn'; b.textContent = 'Stand ' + hm(sh.upd); b.title = 'Kein Gerät mit offenem Einsatzleiter'; return; }
+  b.className = 'sync ok'; b.textContent = 'Live';
+}
+function kopfZeit(d) {
+  const E = d.e;
+  $('#kD').innerHTML = E.t ? `Alarm ${hm(E.t)}<b>${esc(dauer((E.closed ? (sh.upd || Date.now()) : Date.now()) - E.t))}</b>` : '';
+}
+function zeiten() { document.querySelectorAll('[data-tin]').forEach(el => { el.textContent = dauer(Date.now() - +el.dataset.tin); }); }
+
+// Feste Felder nehmen ihre Höhe; Journal und Pendenzen (können lang werden) füllen den Rest
+const GROW = { asue: 'flex:1 1 auto', ap: 'flex:1 1 auto', mittel: 'flex:1 1 auto', pend: 'flex:2 1 0;min-height:16vh', journal: 'flex:4 1 0;min-height:22vh' };
+const box = (id, title, body, n, cls) => `<section class="box${cls ? ' ' + cls : ''}" data-id="${id}"${GROW[id] ? ` style="${GROW[id]}"` : ''}><h2>${esc(title)}${n != null && n !== '' ? `<span class="n">${esc(n)}</span>` : ''}</h2><div class="bd">${body}</div></section>`;
+const leer = t => `<span class="mute">${esc(t)}</span>`;
+const pfeil = (dir, size) => `<svg viewBox="0 0 40 40" style="transform:rotate(${(+dir + 180) % 360}deg)"><path d="M20 3L32 18H24V37H16V18H8Z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+const RICHT = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
+const richt = d => RICHT[Math.round(((+d % 360) + 360) % 360 / 45) % 8];
+
+/* Adressen der Absprachepunkte: aus den Daten, sonst bei swisstopo nachschlagen (öffentlich) */
+const adrC = {};
+function adr(ll, known) {
+  if (known) return known;
+  const key = ll[0].toFixed(5) + ',' + ll[1].toFixed(5);
+  if (key in adrC) return adrC[key] || 'Koordinaten ' + key.replace(',', ', ');
+  adrC[key] = ''; if (window.LAGE_TYPEN && !BSP) LAGE_TYPEN.addressAt(ll[0], ll[1]).then(a => { if (a) { adrC[key] = a; render(); } }).catch(() => {});
+  return 'Koordinaten ' + key.replace(',', ', ');
+}
+
+const TEILE = {
+  asue: d => { const A = d.asue; if (!A) return null;
+    const rows = A.trupps.map(t => `<div class="row${t.not ? ' nf' : t.rz ? ' rz' : ''}"><b>Trupp ${esc(t.nr)}</b><span class="tx">${esc(t.auftrag || '')}</span><span class="r">${t.not ? 'NOTFALL' : t.rz ? 'Rückzug · ' : ''}${t.tIn && !t.not ? `<span data-tin="${+t.tIn}">${dauer(Date.now() - t.tIn)}</span>` : ''}</span></div>`).join('');
+    return box('asue', 'Atemschutz', `<div class="sums"><div><span>Im Einsatz</span><b>${A.innen}</b></div><div><span>Trupps total</span><b>${A.total}</b></div><div><span>Notfall</span><b style="${A.notfall ? 'color:#ff5a5a' : ''}">${A.notfall ? 'JA' : 'nein'}</b></div></div>${rows || leer('Kein Trupp im Einsatz.')}`, null, A.notfall ? 'alarm' : ''); },
+  ap: d => { if (!d.ap || !window.LAGE_TYPEN) return null; const LT = LAGE_TYPEN; let n = 0;
+    const rows = LT.SYMBOL_TYPES.map(t => { const r = d.ap.find(x => x.id === t.id) || {}; let info;
+      if (r.pts && r.pts.length > 1) { n++; info = `${t.nr} ${esc(t.name)}<small>${esc(adr(r.pts[0], r.von))} → ${esc(adr(r.pts[r.pts.length - 1], r.bis))}</small>`; }
+      else if (r.ll) { n++; info = `${t.nr} ${esc(t.name)}<small>${esc(adr(r.ll, r.adr))}</small>`; }
+      else info = `${t.nr} ${esc(t.name)}<small>noch nicht gesetzt</small>`;
+      return r.ll || r.pts ? `<div class="row"><span class="ic">${LT.svgDoc(t, 30)}</span><span class="tx">${info}</span></div>` : ''; }).join('');
+    const offen = LT.SYMBOL_TYPES.filter(t => { const r = d.ap.find(x => x.id === t.id) || {}; return !(r.ll || r.pts); });
+    return box('ap', 'Absprachepunkte', `<div class="ap">${rows}${offen.length ? `<div class="row leer"><span class="tx">Noch nicht gesetzt: ${offen.map(t => t.nr + ' ' + esc(t.name)).join(', ')}</span></div>` : ''}</div>`, n + '/6'); },
+  pend: d => { if (!d.pend) return null; const now = Date.now();
+    return box('pend', 'Pendenzen', d.pend.length ? `<div class="pd">${d.pend.map(p => { const rot = p.bis && p.bis < now; return `<div class="row${rot ? ' rot' : ''}"><span class="tx">${esc(p.txt)}${p.wer ? ` <span class="mute">(${esc(p.wer)})</span>` : ''}</span>${p.bis ? `<span class="r">${rot ? 'überfällig ' : 'bis '}${hm(p.bis)}</span>` : ''}</div>`; }).join('')}</div>` : leer('Keine offenen Pendenzen.'), d.pend.length ? d.pend.length + ' offen' : ''); },
+  mittel: d => { const M = d.mittel; if (!M) return null; const G = new Map(); for (const x of M.ex || []) { if (!G.has(x.gruppe)) G.set(x.gruppe, []); G.get(x.gruppe).push(x); }
+    return box('mittel', 'Mittel im Einsatz', `<div class="sums"><div><span>Fahrzeuge</span><b>${(M.fz || []).length}</b></div><div><span>AdF</span><b>${M.adf == null ? '–' : M.adf}</b></div><div><span>Extern</span><b>${(M.ex || []).length}</b></div></div>
+      ${(M.fz || []).length ? `<div class="sec">EIGENE FAHRZEUGE</div><div class="chips">${M.fz.map(n => `<span>${esc(n)}</span>`).join('')}</div>` : ''}
+      ${[...G].map(([g, l]) => `<div class="sec">${esc(String(g).toUpperCase())}</div><div class="chips">${l.map(x => `<span>${esc(x.name)}</span>`).join('')}</div>`).join('')}
+      ${!(M.fz || []).length && !(M.ex || []).length ? leer('Noch nichts eingetragen.') : ''}`); },
+  journal: d => { if (!d.journal) return null; const nurPrio = (sh.felder || []).includes('jprio') && !(sh.felder || []).includes('journal');
+    return box('journal', nurPrio ? 'Prio-Meldungen' : 'Journal', d.journal.length ? `<div class="log">${d.journal.map(e => `<div class="row${e.prio ? ' p' : ''}"><time>${hm(e.t)}</time><span>${esc(e.text)}</span></div>`).join('')}</div>` : leer('Noch keine Einträge.')); },
+  wetter: d => { const W = d.wx; if (!W) return d.e && d.e.lat != null ? null : null;
+    return box('wetter', 'Wind und Wetter', `<div class="wx">${W.dir != null ? pfeil(W.dir) : ''}<div><div class="big">${W.wind != null ? Math.round(W.wind) + ' km/h' : '–'}${W.dir != null ? ' aus ' + richt(W.dir) : ''}</div>
+      <div class="d">${W.boe != null ? 'Böen ' + Math.round(W.boe) + ' km/h · ' : ''}${W.temp != null ? Math.round(W.temp) + ' °C' : ''}${W.regen ? ' · Niederschlag ' + W.regen + ' mm' : ''}</div><div class="d mute">Stand ${hm(W.t)}</div></div></div>`, null); }
+};
+TEILE.jprio = TEILE.journal;
+
+let map = null, lay = null, mapSig = '';
+function render() {
+  if (!sh) return;
+  if (sh.aktiv === false) return ende('Link nicht mehr gültig', 'Für diesen Bildschirm wurde ein neuer Link erstellt. Bitte den aktuellen Link aus der Kachel «Einsatzdisplay ELW» öffnen.');
+  const d = sh.data || {};
+  if (!d.e) { if (map) { map.remove(); map = null; mapSig = ''; } show('vRuhe'); return; }
+  show('vEin');
+  const E = d.e;
+  $('#kT').textContent = E.bez || 'Einsatz';
+  $('#kS').textContent = [E.adr, E.stufe, E.el ? 'EL ' + E.el : ''].filter(Boolean).join(' · ');
+  document.title = (E.bez || 'Einsatz') + ' – Einsatzdisplay ELW';
+  kopfZeit(d); badge();
+  $('#zu').hidden = !E.closed;
+  $('#not').hidden = !(d.asue && d.asue.notfall);
+
+  const felder = (sh.felder || []).filter(f => f !== 'skizze'), mitKarte = (sh.felder || []).includes('skizze') && d.skizze != null;
+  const parts = []; const seen = new Set();
+  for (const f of felder) { const id = f === 'jprio' ? 'journal' : f; if (seen.has(id) || !TEILE[f]) continue; seen.add(id); const h = TEILE[f](d); if (h) parts.push(h); }
+  // Spalten: Karte gross links, rechts 1 oder 2 Spalten; ohne Karte bis 3 Spalten
+  const n = parts.length, nc = mitKarte ? (n <= 3 ? 1 : 2) : Math.min(3, Math.max(1, Math.ceil(n / 2)));
+  // Reihenfolge bleibt; aufgeteilt nach «Gewicht» (Journal braucht mehr Platz als Wetter)
+  const W = { asue: 3, ap: 3, pend: 2, mittel: 2, journal: 4, wetter: 1.2 }, wt = h => W[(h.match(/data-id="(\w+)"/) || [])[1]] || 2;
+  const total = parts.reduce((a, h) => a + wt(h), 0), cols = Array.from({ length: nc }, () => []);
+  let ci = 0, acc = 0;
+  parts.forEach((p, i) => { const w = wt(p), rest = parts.length - i; if (ci < nc - 1 && cols[ci].length && (acc + w / 2 > total / nc * (ci + 1) || rest <= nc - 1 - ci)) ci++; cols[ci].push(p); acc += w; });
+  const g = $('#grid'); g.classList.toggle('dicht', (mitKarte && nc === 2) || n >= 6);
+  g.style.gridTemplateColumns = mitKarte ? (nc === 1 ? '58fr 42fr' : '46fr 27fr 27fr') : `repeat(${nc},minmax(0,1fr))`;
+  const colHtml = cols.map(c => `<div class="col">${c.join('')}</div>`).join('');
+  if (mitKarte) {
+    let mb = $('#mapBox');
+    if (!mb) { if (map) { map.remove(); map = null; } g.innerHTML = '<section class="box mapbox" id="mapBox"><h2>Lage</h2><div id="map"></div><div class="windp" id="windp" hidden></div></section>'; mb = $('#mapBox'); }
+    [...g.children].forEach(c => { if (c !== mb) c.remove(); });
+    mb.insertAdjacentHTML('afterend', colHtml);
+    drawMap(d);
+  } else {
+    if (map) { map.remove(); map = null; mapSig = ''; }
+    g.innerHTML = colHtml || `<div class="col">${box('leer', 'Einsatz', leer('Für den Bildschirm sind keine Felder angewählt.'))}</div>`;
+  }
+  // Leere Listen nicht ausblenden (Maske nur, wenn der Inhalt überläuft)
+  g.querySelectorAll('.box .bd').forEach(b => b.classList.toggle('nomask', b.scrollHeight <= b.clientHeight + 2));
+}
+
+function drawMap(d) {
+  const LT = window.LAGE_TYPEN; if (!window.L) return;
+  let dr = null; try { dr = JSON.parse(d.skizze); } catch (e) {}
+  if (!map) {
+    L.Control.Attribution.prototype.options.prefix = false;
+    map = L.map('map', { zoomControl: false, attributionControl: true, dragging: VS, scrollWheelZoom: VS, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: VS, zoomSnap: .25 });
+    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 20, attribution: '© swisstopo' }).addTo(map);
+    lay = L.layerGroup().addTo(map);
+    map.on('zoomend', () => paint());
+    if (window.ResizeObserver) new ResizeObserver(() => map && map.invalidateSize()).observe($('#map'));
+    mapSig = '';
+  }
+  const E = d.e;
+  const paint = () => {
+    lay.clearLayers();
+    if (dr && LT) LT.drawReadOnly(L, map, lay, dr, { noPin: E.lat != null });
+    if (E.lat != null) { const pz = 22; L.marker([E.lat, E.lng], { interactive: false, icon: L.divIcon({ className: '', html: `<div style="width:${pz}px;height:${pz}px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c8102e;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)"></div>`, iconSize: [pz, pz], iconAnchor: [pz / 2, pz] }) }).addTo(lay); }
+  };
+  drawMap.paint = paint;
+  // Ausschnitt nur neu setzen, wenn sich die Skizze räumlich ändert
+  const pts = []; if (dr && LT) { const b = LT.bounds(dr); if (b) pts.push(...b); } if (E.lat != null) pts.push([E.lat, E.lng]);
+  const sig = JSON.stringify(pts.length > 1 ? L.latLngBounds(pts).toBBoxString() : pts);
+  if (sig !== mapSig) {
+    mapSig = sig; map.invalidateSize();
+    if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(.12), { maxZoom: 19, animate: false });
+    else if (pts.length) map.setView(pts[0], 18, { animate: false });
+    else map.setView(window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905], 14, { animate: false });
+  }
+  paint();
+  // Wind oben rechts auf der Karte (wenn «Wind und Wetter» gewählt)
+  const W = d.wx, wp = $('#windp');
+  if (wp) { wp.hidden = !(W && W.dir != null); if (W && W.dir != null) wp.innerHTML = `${pfeil(W.dir)}<span>Wind ${Math.round(W.wind)} km/h aus ${richt(W.dir)}</span>`; }
+}
+function paint() { if (drawMap.paint) drawMap.paint(); }
+
+/* ---------- Beispiel (ohne Datenbank) ---------- */
+function beispiel() {
+  const now = Date.now(), M = 60000, la = 47.46752, lo = 9.58985;
+  const P = (dx, dy) => ({ latitude: +(la + dy / 111320).toFixed(6), longitude: +(lo + dx / 75250).toFixed(6) });
+  const sym = (id, typeId, dx, dy, x) => ({ id, typeId, coordinate: P(dx, dy), rotation: 0, scale: 1, z: 18, ...(x || {}) });
+  const poly = (id, typeId, pts) => ({ id, typeId, points: pts.map(([x, y]) => P(x, y)) });
+  const dr = { symbols: [sym('a', 'einsatzleitung', -70, -75), sym('b', 'sig_tlf', -30, -42), sym('c', 'sig_f', 4, 6), sym('d', 'sig_r', -6, 10), sym('e', 'sig_adl', 30, -42), sym('f', 'patientensammelstelle', -110, -60), sym('g', 'sig_hlf', -90, -42), sym('h', 'warteraum', -150, -90)],
+    lines: [poly('z', 'gefahrenzone', [[-14, -10], [14, -10], [14, 14], [-14, 14]]), poly('s', 'sperrzone', [[-60, -45], [60, -45], [60, 50], [-60, 50]]), poly('r', 'rettungsachse', [[-160, -30], [-80, -28], [0, -26], [90, -24]])] };
+  const ll = s => [s.coordinate.latitude, s.coordinate.longitude];
+  const all = (Q.get('f') || '').split(',').filter(Boolean);
+  const f = new Set(all.length ? all : ['skizze', 'asue', 'ap', 'pend', 'mittel', 'journal', 'wetter']);
+  const d = { e: { bez: 'BEISPIEL Brand Mehrfamilienhaus', adr: 'Hauptstrasse 12, 9424 Rheineck', el: 'Muster Hans', t: now - 38 * M, stufe: 'Stufe 2', lat: la, lng: lo } };
+  if (f.has('skizze')) d.skizze = JSON.stringify(dr);
+  if (f.has('ap')) d.ap = [{ id: 'patientensammelstelle', ll: ll(dr.symbols[5]), adr: 'Hauptstrasse 5, 9424 Rheineck' }, { id: 'sanhist' }, { id: 'rettungsachse', pts: [[P(-160, -30).latitude, P(-160, -30).longitude], [P(90, -24).latitude, P(90, -24).longitude]], von: 'Bahnhofstrasse 2', bis: 'Hauptstrasse 20' }, { id: 'einsatzleitung', ll: ll(dr.symbols[0]), adr: 'Hauptstrasse 7, 9424 Rheineck' }, { id: 'sammelstelle' }, { id: 'warteraum', ll: ll(dr.symbols[7]), adr: 'Parkplatz Gemeindehaus' }];
+  if (f.has('asue')) d.asue = { innen: 3, total: 5, notfall: false, trupps: [{ nr: '1', auftrag: 'Menschenrettung 2. OG', tIn: now - 17 * M }, { nr: '2', auftrag: 'Brandbekämpfung Wohnung', tIn: now - 11 * M }, { nr: '3', rz: true, auftrag: 'Kontrolle Dach', tIn: now - 24 * M }] };
+  if (f.has('pend')) d.pend = [{ txt: 'Gasversorgung abstellen lassen', wer: 'Of Gruppe 2', bis: now - 3 * M }, { txt: 'Lüfter Treppenhaus stellen', wer: 'HLF', bis: now + 8 * M }, { txt: 'Bewohner zählen (Sammelstelle)', wer: 'Polizei', bis: null }];
+  if (f.has('mittel')) d.mittel = { fz: ['ADL', 'HLF', 'MS', 'TLF'], adf: 24, ex: [{ name: 'Rettungsdienst Rheintal', gruppe: 'Rettung' }, { name: 'Kantonspolizei', gruppe: 'Polizei' }, { name: 'FW Thal', gruppe: 'Nachbarwehr' }] };
+  if (f.has('journal') || f.has('jprio')) d.journal = [{ t: now - 2 * M, text: 'Person aus 2. OG gerettet, an Rettungsdienst übergeben', prio: true }, { t: now - 6 * M, text: 'ADL in Stellung, Wasserbezug ab Hydrant Hauptstrasse' }, { t: now - 12 * M, text: 'Alarmstufe 2 – FW Thal aufgeboten', prio: true }, { t: now - 18 * M, text: 'Trupp 1 geht vor zur Menschenrettung' }, { t: now - 30 * M, text: 'Eintreffen TLF, Rauch aus Fenster 2. OG' }].filter(e => f.has('journal') || e.prio);
+  if (f.has('wetter')) d.wx = { temp: 4, wind: 14, boe: 27, dir: 225, regen: 0, t: now - 4 * M };
+  return { aktiv: true, felder: [...f], upd: now, data: d };
+}
+
+tick(); boot();
+window.ELW_TEST = { render, get sh() { return sh; } };

@@ -2,7 +2,7 @@
    Erstellt Freigaben (Firestore «sh_freigaben», ID = geheimer Schlüssel) mit ausgewählten Feldern.
    Live: Dieses Gerät liest laufend Einsatz (Startseite), Atemschutzüberwachung, Journal und Sperren und schreibt eine Kopie
    der gewählten Felder in die Freigabe. Momentaufnahme: einmalige Kopie. Empfänger: ansicht.html?k=… */
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 const CFG = window.SH_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -173,7 +173,7 @@ function start() {
   FWTeilen.watch(F, fs, felder => { if (!fselGeaendert) { fsel = new Set(felder); renderForm(); } });
   if (window.FWStamm) FWStamm.watch(F, fs, () => renderForm());
   F.onSnapshot(F.query(SH, F.where('aktiv', '==', true)), q => {
-    S.list = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.created - a.created); S.err = ''; sync(); renderList(); renderEin();
+    S.list = q.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.art !== 'elw').sort((a, b) => b.created - a.created); S.err = ''; sync(); renderList(); renderEin();
   }, fail);
   setInterval(() => { watchSources(); pushLive(); renderList(); }, 30000); // Einsatzwechsel erkennen, Live auffrischen
   addEventListener('storage', e => { if (e.key === 'fw-einsatz') { renderEin(); watchSources(); pushLive(); } });

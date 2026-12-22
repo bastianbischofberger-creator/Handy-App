@@ -1,0 +1,157 @@
+/* Einsatzdisplay ELW – Feuerwehr RTL (Bastian 2026-12-22).
+   Der Bildschirm (TV) im ELW öffnet einfach einen festen Link: elw/anzeige.html?k=<Schlüssel>. Ohne Anmeldung.
+   Eingestellt wird in der Kachel «Einsatzdisplay ELW» (elw/): welcher Einsatz, welche Felder, in welcher Reihenfolge.
+
+   Speicher:
+   - config/elw = { key, felder: ['skizze', …] (Reihenfolge = Reihenfolge auf dem Bildschirm), einsatz: 'auto' | 'aus' | '<el_einsaetze-ID>', upd, by }
+   - sh_freigaben/<key> = { art: 'elw', aktiv: true, bis: in 10 Jahren, data: {…}, upd } – gleiche Sammlung wie «Einsatzdaten teilen»,
+     damit der TV ohne neue Firestore-Regel lesen kann (anonym nur dieses eine Dokument, solange aktiv). Neuer Link = altes Dokument aktiv:false.
+   Abgelegt wird NUR, was angewählt ist. Nie: Notizen des Einsatzleiters, Namen der Atemschutz-Trupps, Bilder, Pläne.
+
+   Wer schreibt die Daten? Jedes angemeldete Gerät, auf dem der Einsatzleiter oder die Kachel «Einsatzdisplay ELW» offen ist
+   (FWElw.sender). Es liest die gleichen Daten wie der Einsatzleiter und schreibt eine Kopie der gewählten Felder (nur wenn geändert,
+   sonst alle 2 Min. ein Lebenszeichen). Mehrere Geräte schreiben das Gleiche – das schadet nicht. */
+(function () {
+  'use strict';
+  const FELDER = [
+    { id: 'skizze', name: 'Lageskizze', info: 'Karte mit der Lageskizze aus der Lagekarte und den Absprachepunkten (gross, links).', std: true },
+    { id: 'asue', name: 'Atemschutz', info: 'Trupps im Einsatz mit Auftrag und Zeit, Rückzug und Atemschutznotfall (ohne Namen).', std: true },
+    { id: 'ap', name: 'Absprachepunkte', info: 'Die 6 FKS-Punkte mit Adresse.', std: true },
+    { id: 'pend', name: 'Pendenzen', info: 'Offene Aufgaben, überfällige rot.', std: true },
+    { id: 'mittel', name: 'Mittel im Einsatz', info: 'Fahrzeuge, Anzahl AdF, Partner & Externe (ohne Namen).', std: true },
+    { id: 'journal', name: 'Journal', info: 'Die neusten Einträge, Prio-Meldungen gelb.', std: true },
+    { id: 'jprio', name: 'Journal: nur Prio-Meldungen', info: 'Statt dem ganzen Journal nur die Prio-Meldungen («!»).', std: false },
+    { id: 'wetter', name: 'Wind und Wetter', info: 'Wind (Richtung, Stärke, Böen), Temperatur, Niederschlag am Einsatzort.', std: true }
+  ];
+  const IDS = new Set(FELDER.map(f => f.id));
+  const clean = l => { const out = []; for (const k of Array.isArray(l) ? l : []) if (IDS.has(k) && !out.includes(k)) out.push(k); if (out.includes('journal') && out.includes('jprio')) out.splice(out.indexOf('jprio'), 1); return out; };
+  const standard = () => FELDER.filter(f => f.std).map(f => f.id);
+  const key = () => { const a = new Uint8Array(24); crypto.getRandomValues(a); return [...a].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 32); };
+  const url = k => new URL((location.pathname.includes('/elw/') ? '' : '../elw/') + 'anzeige.html?k=' + k, location.href).href;
+  const ZEHN_JAHRE = 10 * 365 * 86400000;
+  const AKTIV_MAX = 3 * 86400000;   // «Automatisch»: nur Einsätze der letzten 3 Tage, die nicht abgeschlossen sind
+
+  /* Welcher Einsatz? cfg.einsatz + Liste der el_einsaetze (neuste zuerst) → ID oder null */
+  function waehle(cfg, list) {
+    const w = (cfg && cfg.einsatz) || 'auto';
+    if (w === 'aus') return null;
+    if (w !== 'auto') return w;
+    const e = (list || []).find(x => x && !x.closed && x.t && Date.now() - x.t < AKTIV_MAX);
+    return e ? e.id : null;
+  }
+
+  /* ---------- Sender: läuft im Einsatzleiter und in der Kachel «Einsatzdisplay ELW» ---------- */
+  function sender(o) {
+    const F = o.F, fs = o.fs, soft = () => {};
+    const S = { cfg: null, list: [], cur: null, E: null, src: {}, wx: null, last: '', lastT: 0, err: '' };
+    const subs = [], src = [];
+    const stopSrc = () => { while (src.length) try { src.pop()(); } catch (e) {} };
+    const emit = () => { try { o.onState && o.onState(state()); } catch (e) {} };
+    const state = () => ({ cfg: S.cfg, list: S.list, cur: S.cur, E: S.E, lastT: S.lastT, err: S.err, data: build() });
+
+    subs.push(F.onSnapshot(F.doc(fs, 'config', 'elw'), d => { S.cfg = d.exists() ? d.data() : null; pick(); later(true); }, e => { S.err = e && e.code || 'Fehler'; emit(); }));
+    subs.push(F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); pick(); later(); }, soft));
+
+    function pick() {
+      const id = waehle(S.cfg, S.list);
+      if (id === S.cur) { emit(); return; }
+      S.cur = id; S.E = null; S.src = {}; S.wx = null; stopSrc();
+      if (id) watch(id);
+      emit();
+    }
+    function watch(id) {
+      src.push(F.onSnapshot(F.doc(fs, 'el_einsaetze', id), d => { const neu = d.exists() ? d.data() : null; const ortNeu = !S.E || !neu || S.E.lat !== neu.lat || S.E.lng !== neu.lng; S.E = neu; if (S.E && !S.src.asueSub) asue(); if (ortNeu) wetter(); later(); }, soft));
+      src.push(F.onSnapshot(F.doc(fs, 'lk_skizzen', id), d => { let dr = null; try { dr = d.exists() ? JSON.parse(d.data().d) : null; } catch (e) {} S.src.lk = dr ? { dr, apT: d.data().apT || {} } : null; later(); }, soft));
+      src.push(F.onSnapshot(F.doc(fs, 'journale', id, 'lage', 'ap'), d => { S.src.ap = d.exists() ? (d.data().p || null) : null; later(); }, soft));
+      src.push(F.onSnapshot(F.doc(fs, 'journale', id), d => { S.src.mittel = d.exists() ? (d.data().mittel || {}) : {}; later(); }, soft));
+      src.push(F.onSnapshot(F.query(F.collection(fs, 'journale', id, 'eintraege'), F.orderBy('t', 'desc'), F.limit(40)), q => { S.src.jl = q.docs.map(d => d.data()); later(); }, soft));
+      src.push(F.onSnapshot(F.collection(fs, 'journale', id, 'pendenzen'), q => { S.src.pend = q.docs.map(d => d.data()).filter(p => p && p.txt); later(); }, soft));
+    }
+    function asue() {
+      const fwk = S.E.fw || 'fw-' + S.E.t; S.src.asueSub = true;
+      let teams = null;
+      src.push(F.onSnapshot(F.query(F.collection(fs, 'einsaetze'), F.where('fw', '==', fwk), F.limit(1)), q => {
+        if (teams) { teams(); teams = null; }
+        const d = q.docs[0]; S.src.teams = d ? [] : null; later();
+        if (d) { teams = F.onSnapshot(F.collection(fs, 'einsaetze', d.id, 'teams'), qq => { S.src.teams = qq.docs.map(x => x.data()).filter(t => !t.hidden); later(); }, soft); }
+      }, soft));
+      src.push(() => teams && teams());
+    }
+    let wxT = null;
+    async function wetter() {
+      clearTimeout(wxT); wxT = setTimeout(wetter, 10 * 60000);
+      const E = S.E; if (!E || E.lat == null) { S.wx = null; return; }
+      try {
+        const w = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${(+E.lat).toFixed(4)}&longitude=${(+E.lng).toFixed(4)}&current=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation&timezone=Europe%2FZurich`).then(r => { if (!r.ok) throw 0; return r.json(); });
+        const c = w.current || {};
+        S.wx = { temp: c.temperature_2m, wind: c.wind_speed_10m, boe: c.wind_gusts_10m, dir: c.wind_direction_10m, regen: c.precipitation, t: Date.now() };
+        later();
+      } catch (e) {}
+    }
+
+    /* Daten für den Bildschirm – nur gewählte Felder */
+    function build() {
+      const E = S.E, f = new Set(clean(S.cfg && S.cfg.felder)), d = {};
+      if (!E || !S.cur) return d;
+      d.e = { bez: E.bez || '', adr: E.adr || '', el: E.el || '', t: E.t || null, stufe: E.stufe || '', closed: !!E.closed };
+      if (E.lat != null) { d.e.lat = E.lat; d.e.lng = E.lng; }
+      const LT = window.LAGE_TYPEN;
+      if ((f.has('skizze') || f.has('ap')) && LT) {
+        const lk = S.src.lk, dr = JSON.parse(JSON.stringify(lk ? { symbols: lk.dr.symbols || [], lines: lk.dr.lines || [], pin: lk.dr.pin || null } : { symbols: [], lines: [] }));
+        const apT = Object.assign({}, lk && lk.apT); if (S.src.ap) LT.applyAP(dr, S.src.ap, apT);
+        if (f.has('skizze')) d.skizze = JSON.stringify(dr);
+        if (f.has('ap')) d.ap = LT.SYMBOL_TYPES.map(t => {
+          const e = S.src.ap && S.src.ap[t.id] && !S.src.ap[t.id].del ? S.src.ap[t.id] : null;
+          if (t.id === 'rettungsachse') { const l = dr.lines.find(x => x.typeId === 'rettungsachse'); return l && l.points.length > 1 ? { id: t.id, pts: [[l.points[0].latitude, l.points[0].longitude], [l.points[l.points.length - 1].latitude, l.points[l.points.length - 1].longitude]], von: e && e.von || '', bis: e && e.bis || '' } : { id: t.id }; }
+          const y = dr.symbols.find(x => x.typeId === t.id); if (!y || !y.coordinate) return { id: t.id };
+          const ll = [y.coordinate.latitude, y.coordinate.longitude];
+          return { id: t.id, ll, adr: e && e.lat === ll[0] && e.lng === ll[1] ? e.adr || '' : '' };
+        });
+      }
+      if (f.has('asue') && S.src.teams) {
+        const T = S.src.teams, inn = T.filter(t => t.status === 'innen' || t.status === 'rueckzug');
+        d.asue = { innen: inn.length, total: T.length, notfall: inn.some(t => t.inNot), trupps: inn.map(t => ({ nr: t.nr || '', rz: t.status === 'rueckzug', auftrag: [t.auftrag, t.zusatz].filter(Boolean).join(' – '), tIn: t.tIn || null, not: !!t.inNot })) };
+      }
+      if (f.has('pend') && S.src.pend) {
+        const now = Date.now();
+        d.pend = S.src.pend.filter(p => !p.done).sort((a, b) => ((a.bis && a.bis < now) ? 0 : 1) - ((b.bis && b.bis < now) ? 0 : 1) || (a.bis || 9e15) - (b.bis || 9e15) || (a.t || 0) - (b.t || 0))
+          .slice(0, 20).map(p => ({ txt: String(p.txt).slice(0, 200), wer: String(p.wer || '').slice(0, 60), bis: p.bis || null }));
+      }
+      if (f.has('mittel') && S.src.mittel) {
+        const m = S.src.mittel, ob = v => v && typeof v === 'object' ? v : {};
+        d.mittel = { fz: Object.values(ob(m.fz)).filter(x => x && x.ein && x.name).map(x => x.name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true })),
+          adf: typeof m.adf === 'number' && m.adf >= 0 ? m.adf : null,
+          ex: Object.values(ob(m.ex)).filter(x => x && x.ein && !x.weg && x.name).map(x => ({ name: x.name, gruppe: x.gruppe || 'Partner' })) };
+      }
+      if ((f.has('journal') || f.has('jprio')) && S.src.jl) d.journal = S.src.jl.filter(e => e && e.text && (f.has('journal') || e.prio)).slice(0, 25).map(e => ({ t: e.t, text: String(e.text).slice(0, 300), prio: !!e.prio }));
+      if (f.has('wetter') && S.wx) d.wx = S.wx;
+      return d;
+    }
+
+    /* Schreiben: 2 Sek. nach einer Änderung (gesammelt), sonst alle 2 Min. ein Lebenszeichen */
+    let t = null;
+    function later(now) { clearTimeout(t); t = setTimeout(write, now ? 300 : 2000); emit(); }
+    async function write() {
+      const k = S.cfg && S.cfg.key; if (!k) return;
+      if (!navigator.onLine) return;
+      const data = build(), felder = clean(S.cfg.felder), j = JSON.stringify([data, felder]);
+      if (j === S.last && Date.now() - S.lastT < 110000) return;
+      try { await F.updateDoc(F.doc(fs, 'sh_freigaben', k), { data, felder, upd: Date.now() }); S.last = j; S.lastT = Date.now(); S.err = ''; }
+      catch (e) { S.err = e && e.code || 'Fehler'; }
+      emit();
+    }
+    const beat = setInterval(write, 60000);
+    return { state, write, stop() { clearInterval(beat); clearTimeout(t); clearTimeout(wxT); stopSrc(); subs.forEach(u => { try { u(); } catch (e) {} }); } };
+  }
+
+  /* Neuen Link anlegen (oder erneuern): altes Dokument sperren, neues anlegen, config/elw setzen */
+  async function neuerLink(F, fs, cfg, by) {
+    const k = key(), now = Date.now(), felder = clean(cfg && cfg.felder || standard());
+    await F.setDoc(F.doc(fs, 'sh_freigaben', k), { art: 'elw', emp: 'Einsatzdisplay ELW', mode: 'live', felder, bisArt: 'elw', bis: now + ZEHN_JAHRE, aktiv: true, created: now, upd: now, by, fw: null, dev: 'elw', rechte: {}, data: {} });
+    await F.setDoc(F.doc(fs, 'config', 'elw'), { key: k, felder, einsatz: (cfg && cfg.einsatz) || 'auto', upd: now, by }, { merge: true });
+    if (cfg && cfg.key && cfg.key !== k) await F.updateDoc(F.doc(fs, 'sh_freigaben', cfg.key), { aktiv: false, endGrund: 'Neuer Link für das Einsatzdisplay erstellt', upd: now }).catch(() => {});
+    return k;
+  }
+
+  window.FWElw = { FELDER, clean, standard, waehle, sender, neuerLink, url };
+})();

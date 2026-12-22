@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.16.0';
+const VERSION = '1.17.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -78,6 +78,8 @@ function start() {
   if (window.FWStamm) FWStamm.watch(F, fs, d => { S.stamm = d; renderMittel(); renderNach(); });
   if (window.FWNach) FWNach.watch(F, fs, () => renderNach());   // Alarmstufen + Notrufzentrale (Einstellungen)
   if (window.FWOffline && !(window.FWDemo && FWDemo.on)) FWOffline.auto({ F, fs });   // Offlinemodus: Vorrat alle 12 Std. nachladen
+  // Einsatzdisplay ELW: solange der Einsatzleiter offen ist, bekommt der Bildschirm im ELW die angewählten Felder (shared/fwelw.js)
+  if (window.FWElw && !(window.FWDemo && FWDemo.on)) try { FWElw.sender({ F, fs }); } catch (e) {}
   // ASÜ-Standard-Stockwerke
   F.onSnapshot(F.doc(fs, 'config', 'settings'), d => { S.floorsDef = (d.exists() && d.data().floors) || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach'; renderBau(); }, soft);
   const FW = fwRead();

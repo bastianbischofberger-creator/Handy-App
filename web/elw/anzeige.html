@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<script src="../shared/fwplattform.js?v=4"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="../shared/nozoom.js?v=1"></script>
+<title>Einsatzdisplay ELW</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b0f14">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Bildschirm im ELW: Querformat, aus Distanz lesbar, keine Bedienung. Alle Grössen in vh/vw. */
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;font:2.3vh/1.3 Barlow,system-ui,sans-serif;cursor:none}
+body.vs{cursor:default}
+.v{position:fixed;inset:0;display:flex;flex-direction:column}
+/* Ruhebild */
+#vRuhe{align-items:center;justify-content:center;gap:2.5vh;text-align:center;transition:transform 2s}
+#vRuhe img{height:22vh;filter:drop-shadow(0 .4vh 1.5vh rgba(0,0,0,.5))}
+#vRuhe .n{font:600 4.6vh/1.1 "Barlow Condensed",sans-serif;color:#c5ced8}
+#vRuhe .clock{font:700 20vh/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+#vRuhe .date{font-size:3.6vh;color:#9aa7b4}
+#vRuhe .hint{font-size:2.4vh;color:#6b7885;margin-top:2vh}
+/* Kopf */
+.kopf{flex:none;display:flex;align-items:center;gap:2vw;background:#c8102e;color:#fff;padding:1.2vh 2vw}
+.kopf img{height:8.5vh;flex:none;filter:drop-shadow(0 .2vh .6vh rgba(0,0,0,.4))}
+.kopf .ti{flex:1}
+.kopf .ti b{display:block;font:700 5.2vh/1.05 "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kopf .ti span{display:block;font-size:2.7vh;font-weight:600;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kopf .st{flex:none;text-align:right;font-size:2.4vh;font-weight:600;line-height:1.25}
+.kopf .st b{display:block;font:700 4vh/1 "Barlow Condensed",sans-serif}
+.kopf .clock{flex:none;font:700 8vh/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sync{flex:none;font-size:2vh;font-weight:700;padding:.6vh 1.2vw;border-radius:99vh;background:rgba(0,0,0,.22);white-space:nowrap}
+.sync::before{content:"";display:inline-block;width:1.4vh;height:1.4vh;border-radius:50%;margin-right:.6vw;background:#bbb;vertical-align:-.1vh}
+.sync.ok::before{background:#5ee08f}.sync.warn::before{background:#f2b705}.sync.err::before{background:#fff;outline:.3vh solid #000}
+.not{flex:none;background:#fff;color:#c8102e;font:800 4.4vh/1 "Barlow Condensed",sans-serif;text-align:center;padding:1.2vh;letter-spacing:.08em;animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{background:#c8102e;color:#fff}}
+.zu{flex:none;background:#2a3440;color:#e8edf2;text-align:center;font-weight:700;font-size:2.6vh;padding:.8vh}
+/* Felder */
+#grid{flex:1;min-height:0;display:grid;gap:1.4vh;padding:1.4vh}
+.col{display:flex;flex-direction:column;gap:1.4vh;min-height:0}
+.box{flex:1 1 auto;min-height:0;background:#121922;border:.25vh solid #26313d;border-radius:1.6vh;padding:1.3vh 1.3vw;overflow:hidden;display:flex;flex-direction:column}
+.box[data-id=wetter]{flex:none}.box[data-id=wetter] .bd{-webkit-mask-image:none;mask-image:none}
+.box.alarm{border-color:#c8102e}
+.box h2{flex:none;display:flex;align-items:center;gap:1vw;font:700 3vh/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#9aa7b4;margin:0 0 1vh}
+.box h2 .n{margin-left:auto;font-size:2.6vh;color:#e8edf2;background:#26313d;border-radius:99vh;padding:.3vh 1vw;letter-spacing:0}
+.box .bd{flex:1;min-height:0;overflow:hidden;-webkit-mask-image:linear-gradient(#000 85%,transparent);mask-image:linear-gradient(#000 85%,transparent)}
+.box .bd.nomask{-webkit-mask-image:none;mask-image:none}
+.mute{color:#8794a1}
+.mapbox{padding:0;position:relative}
+.mapbox h2{position:absolute;z-index:500;left:1vw;top:1vh;background:rgba(11,15,20,.78);border-radius:1vh;padding:.8vh 1vw;margin:0}
+#map{position:absolute;inset:0;background:#1b222b}
+.leaflet-container{font:inherit;background:#1b222b}
+.leaflet-control-attribution{font-size:1.3vh !important;background:rgba(0,0,0,.45) !important;color:#ccc !important}
+.leaflet-control-attribution a{color:#ccc !important}
+.windp{position:absolute;z-index:500;right:1vw;top:1vh;background:rgba(11,15,20,.78);border-radius:1vh;padding:.8vh 1vw;display:flex;align-items:center;gap:.8vw;font-weight:700;font-size:2.6vh}
+.windp svg{width:5vh;height:5vh}
+.sums{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8vw;margin-bottom:1vh}
+.sums div{background:#0b0f14;border-radius:1vh;padding:.6vh .8vw}
+.sums span{display:block;font-size:1.9vh;color:#9aa7b4;font-weight:600}
+.sums b{display:block;font:700 4.6vh/1 "Barlow Condensed",sans-serif}
+.row{display:flex;align-items:baseline;gap:1vw;padding:.7vh 0;border-top:.15vh solid #26313d;font-size:2.5vh}
+.row:first-child{border-top:0}
+.row b{flex:none}
+.row .tx{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .r{flex:none;font-weight:700;font-variant-numeric:tabular-nums}
+.row.rz{background:#f2b705;color:#111;border-radius:.8vh;padding-inline:.6vw}
+.row.nf{background:#c8102e;color:#fff;border-radius:.8vh;padding-inline:.6vw}
+.log .row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start}
+.log time{font-weight:700;color:#9aa7b4;font-variant-numeric:tabular-nums}
+.log .row span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.log .row.p{background:rgba(242,183,5,.28);border-radius:.8vh;padding-inline:.5vw}
+.log .row.p span{font-weight:700}
+.pd .row.rot .r{color:#ff6b6b}
+.pd .row.rot{border-left:.6vh solid #ff3b3b;padding-left:.6vw}
+.ap .row{align-items:center}
+.ap .ic{flex:none;width:4.4vh;height:4.4vh;background:#fff;border-radius:.6vh;display:grid;place-items:center}
+.ap .ic svg{width:3.8vh;height:3.8vh;display:block}
+.ap .tx{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ap .tx small{display:block;font-size:2.1vh;color:#9aa7b4;font-weight:500}
+.ap .row.leer{opacity:.45}
+.sec{font-size:1.9vh;font-weight:700;color:#9aa7b4;letter-spacing:.08em;margin:.8vh 0 .4vh}
+.chips{display:flex;flex-wrap:wrap;gap:.6vh .5vw}
+.chips span{background:#26313d;border-radius:.8vh;padding:.4vh .8vw;font-weight:700;font-size:2.5vh}
+.wx{display:flex;align-items:center;gap:1.4vw}
+.wx svg{width:8vh;height:8vh;flex:none}
+.wx .big{font:700 5.4vh/1 "Barlow Condensed",sans-serif}
+.wx .d{font-size:2.4vh;color:#c5ced8}
+.dicht .box{padding:1vh 1vw}.dicht .box h2{font-size:2.5vh;margin-bottom:.7vh}.dicht .row{font-size:2.15vh;padding:.45vh 0}
+.dicht .sums b{font-size:3.4vh}.dicht .sums span{font-size:1.7vh}.dicht .chips span{font-size:2.1vh}.dicht .sec{font-size:1.7vh;margin:.5vh 0 .3vh}
+.dicht .wx .big{font-size:3.8vh}.dicht .wx .d{font-size:2vh}.dicht .wx svg{width:6vh;height:6vh}.dicht .ap .ic{width:3.6vh;height:3.6vh}.dicht .ap .ic svg{width:3.1vh;height:3.1vh}.dicht .ap .tx small{font-size:1.85vh}
+#vEnde{align-items:center;justify-content:center;text-align:center;gap:2vh;padding:4vw}
+#vEnde img{height:14vh}
+#vEnde b{font:700 5vh/1.1 "Barlow Condensed",sans-serif}
+#vEnde span{font-size:3vh;color:#9aa7b4;max-width:70vw}
+.bsp{position:fixed;left:50%;bottom:1.2vh;transform:translateX(-50%);z-index:2000;background:#f2b705;color:#111;font-weight:800;font-size:2.4vh;padding:.6vh 1.6vw;border-radius:99vh}
+</style>
+</head>
+<body>
+<div class="v" id="vRuhe">
+  <img src="logo.png" data-fw-logo alt="">
+  <div class="n" data-fw-name>Feuerwehr Rheineck-Thal-Lutzenberg</div>
+  <div class="clock" id="rClock">--:--</div>
+  <div class="date" id="rDate"></div>
+  <div class="hint" id="rHint">Einsatzdisplay ELW · bereit</div>
+</div>
+<div class="v" id="vEin" hidden>
+  <header class="kopf">
+    <img src="logo.png" data-fw-logo alt="">
+    <div class="ti"><b id="kT">–</b><span id="kS"></span></div>
+    <div class="st" id="kD"></div>
+    <div class="clock" id="kClock">--:--</div>
+    <span class="sync" id="sync">Verbindet …</span>
+  </header>
+  <div class="zu" id="zu" hidden>Einsatz abgeschlossen</div>
+  <div class="not" id="not" hidden>ATEMSCHUTZNOTFALL</div>
+  <div id="grid"></div>
+</div>
+<div class="v" id="vEnde" hidden>
+  <img src="logo.png" data-fw-logo alt="">
+  <b id="eT">Link nicht gültig</b>
+  <span id="eS"></span>
+</div>
+<div class="bsp" id="bsp" hidden>BEISPIEL – so sieht ein Einsatz auf dem Bildschirm aus</div>
+<script src="config.js?v=1.0.0"></script>
+<script src="../vendor/leaflet/leaflet.js"></script>
+<script src="../shared/lagetypen.js?v=2"></script>
+<script type="module" src="anzeige.js?v=1.0.0"></script>
+</body>
+</html>
