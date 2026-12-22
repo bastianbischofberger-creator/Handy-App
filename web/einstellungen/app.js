@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau, Schalter für die Muster-Knöpfe in den Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -71,6 +71,12 @@ function start() {
     if (window.FWPlattform) { FWPlattform.write(v || {}); S.pf = FWPlattform.get(); S.logo = FWPlattform.logo(); }
     S.pfUpd = v && v.upd; S.pfBy = v && v.by; render();
   }, e => console.warn('config/plattform', e));
+  // Standard-Distanz der Einsatzpläne (gleicher Wert wie App Einsatzpläne › Einstellungen)
+  F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => {
+    if (!d.exists() && d.metadata.fromCache) return;
+    if (window.FWPlattform) FWPlattform.setPlanDef(d.exists() ? d.data().radius : null);
+    S.planDirty = false; renderPlanR();
+  }, e => console.warn('config/plaene', e));
   // Rollen und Benutzer (App-Zugriff)
   const zFail = e => { S.zErr = e && e.code === 'permission-denied'
     ? 'Rollen und Benutzer brauchen die neuen Firebase-Regeln. Bitte zuerst die Regeln in der Firebase-Konsole veröffentlichen (Anleitung von Claude).'
@@ -170,6 +176,7 @@ function render() {
     const lg = S.logoNeu !== undefined ? S.logoNeu : S.logo; $('#logoPrev').src = lg || 'logo.png'; $('#bLogoDel').disabled = !lg;
     const upd = S.pfUpd || d.upd, by = S.pfUpd ? S.pfBy : d.by;
     $('#meta').textContent = `Version ${VERSION}` + (upd ? ` · zuletzt geändert ${dt(upd)}${by ? ' von ' + by : ''}` : '') + (S.user ? ` · angemeldet als ${S.user.email}` : '');
+    renderPlanR();
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
@@ -239,6 +246,26 @@ $('#iLogo').addEventListener('change', async e => {
     S.logoNeu = d; S.orgDirty = true; render(); msg('Logo geladen – mit «Speichern» übernehmen.');
   } catch (x) { msg('Dieses Bild lässt sich nicht öffnen.'); }
 });
+/* Einsatzpläne: Standard-Distanz (Firestore config/plaene, Recht «Einsatzpläne › Einstellungen der App») */
+const planMay = () => !window.FWZugriff || FWZugriff.darf('plaene', 'einstellungen');
+function renderPlanR() {
+  const n = $('#planR'); if (!n) return; const ok = !!S.user && planMay();
+  if (!S.planDirty) n.value = window.FWPlattform ? FWPlattform.planDef() : 50;
+  $('#planRV').textContent = n.value + ' m'; n.disabled = !ok; $('#bPlanR').disabled = !ok;
+  if (!ok && S.user) $('#planRErr').textContent = 'Deine Rolle darf die Einstellungen der Einsatzpläne nicht ändern.';
+}
+$('#planR').addEventListener('input', () => { S.planDirty = true; $('#planRV').textContent = $('#planR').value + ' m'; $('#planRErr').textContent = ''; });
+$('#fPlanR').addEventListener('submit', async e => {
+  e.preventDefault(); const el = $('#planRErr'); el.style.color = '';
+  if (!S.user || !planMay()) { el.textContent = 'Deine Rolle darf die Einstellungen der Einsatzpläne nicht ändern.'; return; }
+  const r = Math.round(+$('#planR').value); if (!(r >= 20 && r <= 500)) { el.textContent = 'Bitte 20 bis 500 m wählen.'; return; }
+  el.textContent = 'Speichert …';
+  try { await F.setDoc(F.doc(fs, 'config', 'plaene'), { radius: r, upd: Date.now(), by: S.user.email }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  if (window.FWPlattform) FWPlattform.setPlanDef(r); S.planDirty = false; renderPlanR();
+  el.textContent = `✓ Gespeichert: Pläne ohne eigenen Radius gelten bis ${r} m`; el.style.color = 'var(--ok)'; msg('Gespeichert');
+});
+addEventListener('fw-zugriff', renderPlanR);
 function setOrt(lat, lng, zoom) {
   const f = fOrg.elements; f.lat.value = lat.toFixed(5); f.lng.value = lng.toFixed(5); if (zoom && !f.zoom.value) f.zoom.value = zoom;
   S.orgDirty = true; $('#ortTreffer').hidden = true;

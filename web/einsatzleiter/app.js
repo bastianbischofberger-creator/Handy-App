@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Kurzjournal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -63,7 +63,9 @@ function start() {
   // Vorlagen der Kachel «Checkliste»
   F.onSnapshot(F.collection(fs, 'cl_vorlagen'), q => { const l = q.docs.map(d => ({ id: d.id, ...d.data() })); if (l.length || !q.metadata.fromCache) { S.cl = l.length ? l : FWCL.DEFAULTS; FWCL.writeCache(S.cl); } render(); }, e => { if (!S.cl.length) S.cl = FWCL.DEFAULTS; render(); fail(e); });
   // Einsatzpläne (Ort und Stichwort) – direkt aus der Datenbank, falls auf diesem Gerät noch kein Index liegt
-  F.onSnapshot(F.collection(fs, 'pl_objekte'), q => { S.plans = q.docs.map(d => { const o = d.data(); return { id: d.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || 100, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: decL(o.line), trig: o.trig || '', pdf: !!o.pdf }; }); renderDocs(); drawMap(); }, soft);
+  F.onSnapshot(F.collection(fs, 'pl_objekte'), q => { S.plans = q.docs.map(d => { const o = d.data(); return { id: d.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: decL(o.line), trig: o.trig || '', pdf: !!o.pdf }; }); renderDocs(); drawMap(); }, soft);
+  // Standard-Distanz für Pläne auf einem Punkt (App Einsatzpläne › Einstellungen)
+  F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => { if ((d.exists() || !d.metadata.fromCache) && window.FWPlattform && FWPlattform.setPlanDef(d.exists() ? d.data().radius : null)) { renderDocs(); drawMap(); } }, () => {});
   // laufende Einsätze (für «Einsatz wechseln»)
   F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.E) renderNone(); }, fail);
   // Grunddaten (Kachel «Einstellungen»): Fahrzeuge und Geräte
@@ -270,7 +272,7 @@ function drawMap() {
   for (const o of curPlans()) {
     if (o.geo === 'linie' && o.pts.length > 1) L.polyline(o.pts, { color: '#44546a', weight: 5 }).bindTooltip(o.name).addTo(lay);
     else if (o.geo === 'flaeche' && o.pts.length > 2) L.polygon(o.pts, { color: '#44546a', weight: 2 }).bindTooltip(o.name).addTo(lay);
-    else if (o.lat != null) L.circle([o.lat, o.lng], { radius: o.radius || 100, color: '#44546a', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
+    else if (o.lat != null) L.circle([o.lat, o.lng], { radius: window.FWPlattform ? FWPlattform.planR(o) : (o.radius || 100), color: '#44546a', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
   }
   const LT = window.LAGE_TYPEN, sk = S.lk && S.lk.dr;
   if (sk && LT) LT.drawReadOnly(L, map, lay, sk, { noPin: S.E.lat != null });

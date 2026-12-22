@@ -35,7 +35,7 @@ function plans(e, idx) {
     return o.lat == null ? Infinity : Math.hypot(...xy([o.lat, o.lng])); };
   const out = [];
   for (const o of idx) {
-    const d = geo ? dist(o) : Infinity, lim = o.geo === 'flaeche' ? (o.radius || 0) : (o.radius || 100);
+    const d = geo ? dist(o) : Infinity, lim = (window.FWPlattform ? FWPlattform.planR(o) : (o.geo === 'flaeche' ? (o.radius || 0) : (o.radius || 100))); // Standard-Distanz: App Einsatzpläne › Einstellungen
     const ort = isFinite(d) && d <= lim, kw = hit(o.trig, txt);
     if (!ort && !kw.length) continue;
     out.push({ ...o, d: ort ? d : null, kw, why: [ort ? (d < 1 ? 'am Einsatzort' : 'Ort ' + Math.round(d) + ' m') : '', kw.length ? 'Stichwort ' + kw.join(', ') : ''].filter(Boolean).join(' · ') });

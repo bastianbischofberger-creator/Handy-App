@@ -51,7 +51,8 @@ if len(src) == _n: raise SystemExit('build-privat: fwzugriff-Zeile nicht gefunde
 # Schnellwahl-Leiste des Einsatzleiters gehört ebenfalls nur zur Feuerwehr
 src = re.sub(r'<script src="shared/fwschnell\.js(\?v=[^"]*)?" data-app="lagekarte" defer></script>\n', '', src)
 # Plattform der Feuerwehr (Name, Logo, Startort aus den Einstellungen) gilt nicht für die Polizei Lagekarte
-rep('<script src="shared/fwplattform.js?v=1"></script>\n', '')
+_n = len(src); src = re.sub(r'<script src="shared/fwplattform\.js(\?v=[^"]*)?"></script>\n', '', src)
+if len(src) == _n: raise SystemExit('build-privat: fwplattform-Zeile nicht gefunden')
 if 'leaflet-rotate' in src:
     raise SystemExit('build-privat: leaflet-rotate noch eingebunden')
 open('privat/index.html', 'w', encoding='utf-8').write(src)
