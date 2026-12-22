@@ -342,7 +342,7 @@
   <script src="shared/fwform.js?v=1"></script>
   <script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>
   <script src="vendor/qrcode-generator/qrcode.js"></script>
-  <script src="shared/lagetypen.js?v=1"></script>
+  <script src="shared/lagetypen.js?v=2"></script>
   <script>
   (function () {
     // ---------- Einstellungen ----------
@@ -3732,7 +3732,7 @@
         elSync.F = Fm;
         // Gerätespeicher wie in den anderen Apps: eine Änderung geht auch dann noch raus, wenn man die Lagekarte sofort verlässt
         try { elSync.fs = Fm.initializeFirestore(app, { localCache: Fm.persistentLocalCache({ tabManager: Fm.persistentMultipleTabManager() }) }); } catch (e) { elSync.fs = Fm.getFirestore(app); }
-        Au.onAuthStateChanged(Au.getAuth(app), (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; elSyncPush(); });
+        Au.onAuthStateChanged(Au.getAuth(app), (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; apWatch(); elSyncPush(); });
       } catch (e) { elSync.ready = true; elSync.offline = true; elSyncPush(); }
     }
     // Hinweis oben links (gleiches Feld wie die Adresse); jede Art nur einmal, bis das Senden wieder klappt
@@ -3756,7 +3756,7 @@
       clearTimeout(elSync.timer); elSync.timer = null;
       if (CFG.privat || viewOnly) return Promise.resolve();
       const x = elSkizze(); if (!x) return Promise.resolve();
-      const str = JSON.stringify({ symbols: x.d.symbols || [], lines: x.d.lines || [], pin: x.d.pin || null });
+      const str = JSON.stringify({ symbols: x.d.symbols || [], lines: x.d.lines || [], pin: x.d.pin || null, apT: x.sk.apT || {} });
       if (str === elSync.last) return elSync.pending || Promise.resolve();
       if (!elSync.ready) return Promise.resolve(); // Anmeldung wird noch geprüft: kommt gleich danach
       if (!elSync.user || !elSync.fs) {
@@ -3766,7 +3766,7 @@
       }
       elSync.last = str; // sofort merken: die nächste Änderung wartet nicht auf die Antwort des Servers
       const p = elSync.F.setDoc(elSync.F.doc(elSync.fs, 'lk_skizzen', 'fw' + x.FW.t),
-        { d: str, t: Date.now(), name: x.sk.name || '', n: countOf(x.d), by: (elSync.user.email || '').split('@')[0] })
+        { d: str, t: Date.now(), name: x.sk.name || '', n: countOf(x.d), by: (elSync.user.email || '').split('@')[0], apT: x.sk.apT || {} })
         .then(() => { if (elSync.warned) { elSync.warned = ''; } })
         .catch((e) => {
           if (elSync.last === str) elSync.last = ''; // beim nächsten Mal nochmals versuchen
@@ -3777,6 +3777,44 @@
       elSync.pending = p; p.finally(() => { if (elSync.pending === p) elSync.pending = null; });
       return p;
     }
+    // ---------- Absprachepunkte aus dem Einsatzleiter ----------
+    // Der Einsatzleiter kann die 6 Absprachepunkte selbst setzen, verschieben oder entfernen (journale/fw<Zeit>/lage/ap).
+    // Die Lagekarte übernimmt neue Einträge in die Skizze des aktiven Einsatzes (legt sie an, wenn es noch keine gibt)
+    // und sendet die Skizze danach wie gewohnt zurück. Regeln: LAGE_TYPEN.applyAP (shared/lagetypen.js).
+    const apSub = { key: '', off: null, last: null };
+    function apWatch() {
+      if (CFG.privat || viewOnly || !elSync.fs || !elSync.user) return;
+      const FW = fwRead(), key = FW ? 'fw' + FW.t : '';
+      if (key === apSub.key) return;
+      if (apSub.off) { apSub.off(); apSub.off = null; }
+      apSub.key = key; apSub.last = null; if (!key) return;
+      apSub.off = elSync.F.onSnapshot(elSync.F.doc(elSync.fs, 'journale', key, 'lage', 'ap'), (d) => {
+        apSub.last = d.exists() ? (d.data().p || null) : null; apMerge();
+      }, () => {});
+    }
+    function apMerge() {
+      const p = apSub.last, FW = fwRead(); if (!p || !FW || 'fw' + FW.t !== apSub.key || viewOnly || printOnly || !window.LAGE_TYPEN) return;
+      const fk = 'fw-' + FW.t;
+      let sk = sketches.filter((x) => x.fw === fk).sort((a, b) => b.updated - a.updated)[0];
+      const apT = Object.assign({}, sk && sk.apT);
+      const isAct = sk && sk.id === activeId;
+      const d = isAct ? drawing : normalize(sk ? lsGet(SK(sk.id), null) : null);
+      if (!LAGE_TYPEN.applyAP(d, p, apT)) return;
+      if (!sk) {
+        // noch keine Skizze für diesen Einsatz: leise anlegen (die offene Skizze bleibt offen)
+        const id = newId(), now = Date.now();
+        sk = { id, name: FW.bez, ort: FW.adr || '', created: now, updated: now, n: 0, fw: fk };
+        sketches.push(sk);
+        if (FW.lat != null && !d.pin) d.pin = { latitude: FW.lat, longitude: FW.lng, label: FW.adr || '' };
+      }
+      sk.apT = apT;
+      if (isAct) { save(); renderDrawing(); renderUI(); }
+      else { lsSet(SK(sk.id), d); sk.updated = Date.now(); sk.n = countOf(d); saveIndex(); if (dash.classList.contains('open')) renderDash(); elSyncSoon(); }
+    }
+    window.addEventListener('fw-einsatz', () => apWatch());
+    window.addEventListener('storage', (e) => { if (e.key === 'fw-einsatz') apWatch(); });
+    setInterval(apWatch, 15000);
+
     // nach jeder fertigen Änderung: 3 Sekunden warten (weitere Änderungen sammeln), dann senden
     function elSyncSoon() { if (CFG.privat || viewOnly) return; clearTimeout(elSync.timer); elSync.timer = setTimeout(elSyncPush, 3000); }
     if (!CFG.privat) {
@@ -3791,7 +3829,7 @@
         let u; try { u = new URL(a.href, location.href); } catch (er) { return; }
         if (u.origin !== location.origin || (u.pathname === location.pathname && u.hash)) return;
         const x = elSkizze(); if (!x || !elSync.user) return;
-        const str = JSON.stringify({ symbols: x.d.symbols || [], lines: x.d.lines || [], pin: x.d.pin || null });
+        const str = JSON.stringify({ symbols: x.d.symbols || [], lines: x.d.lines || [], pin: x.d.pin || null, apT: x.sk.apT || {} });
         if (str === elSync.last && !elSync.pending) return;
         e.preventDefault();
         Promise.race([elSyncPush(), new Promise((r) => setTimeout(r, 2000))]).then(() => { location.href = a.href; });

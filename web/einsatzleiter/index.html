@@ -185,6 +185,38 @@ main{max-width:1600px}
 .wg #map{isolation:isolate}
 @media(max-width:1000px){.wg{grid-template-columns:repeat(2,minmax(0,1fr))}.wg>.card,.wg>.card[data-w="3"]{grid-column:span 1}.wg>.card[data-w="4"],.wg>.card[data-w="6"]{grid-column:span 2}}
 @media(max-width:600px){.wg{grid-template-columns:1fr}.wg>.card[data-w]{grid-column:span 1}}
+/* Absprachepunkte (Feld + Karte zum Setzen) */
+.apN{flex:1;font:400 14px Barlow,sans-serif;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.apL{display:flex;flex-direction:column;gap:6px}
+.apR{width:100%;justify-content:flex-start;text-align:left;gap:10px;padding:6px 10px;min-height:52px;background:var(--field);font-weight:400}
+.apR.leer{border-style:dashed}
+.apR:disabled{opacity:1}
+.apI{flex:none;width:36px;height:36px;display:grid;place-items:center;background:#fff;border-radius:6px;border:1px solid var(--line)}
+.apI svg{display:block}
+.apT{flex:1;display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.apT b{font-weight:700;font-size:15.5px}
+.apA{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.apA em{font-style:normal;font-weight:700;color:var(--mute);margin-right:4px}
+.apNo{color:var(--mute);font-style:italic}
+.apM{font-weight:600;font-size:12px;color:var(--old);margin-left:6px}
+.apGo{flex:none;font-weight:600;font-size:14px;color:var(--c);border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--card)}
+.apC button.on .apI{border-color:var(--warn)}
+.apR.leer .apGo{background:var(--c);border-color:var(--c);color:#fff}
+dialog.apd{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;display:none;flex-direction:column;padding:0}
+dialog.apd[open]{display:flex}
+.apC{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+.apC button{flex:none;min-height:46px;padding:4px 12px 4px 5px;gap:8px;font-size:15px;border-radius:10px}
+.apC button .apI{width:34px;height:34px}
+.apC button.on{border:2px solid var(--warn);background:color-mix(in srgb,var(--warn) 20%,var(--field))}
+.apC button.ok:not(.on)>span:last-child::after{content:" ✓";color:var(--ok);font-weight:700}
+.apW{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column}
+#apMap{flex:1 1 auto;min-height:0;cursor:crosshair}
+.apH{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+#apHint{flex:1 1 100%;font-weight:700;font-size:16px}
+#apAdr{flex:1 1 auto;color:var(--mute);font-size:14.5px}
+.apB{display:flex;gap:8px;margin-left:auto}
+.apMk{width:38px;height:38px;background:#fff;border-radius:7px;box-shadow:0 1px 5px rgba(0,0,0,.55);display:grid;place-items:center}
+.apMk.on{box-shadow:0 0 0 4px #f2b705,0 0 14px 4px rgba(242,183,5,.9)}
 /* Modus «Felder anordnen» */
 .wgbar{position:sticky;top:var(--el-top,0px);z-index:900;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:var(--card);border:2px solid var(--c);border-radius:12px;padding:8px 10px 8px 14px;margin-bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
 .wgbar span{flex:1 1 260px;color:var(--mute);font-size:14.5px}.wgbar span b{color:var(--ink);font-size:16px;margin-right:6px}
@@ -292,6 +324,7 @@ dialog.bid[open]{display:flex}
         <section class="card" data-feld="cllog"><h2>Journal Checklisten</h2><ul class="log wgb" id="clLog"></ul></section>
         <section class="card" data-feld="bau"><h2>Gebäude · Atemschutz <a class="btn" href="../asue/" title="Atemschutzüberwachung öffnen"><span class="lg">Atemschutzüberwachung öffnen</span><span class="sm">Öffnen</span></a></h2><div class="wgb" id="bau"></div></section>
         <section class="card" data-feld="lage"><h2>Lage <a class="btn" href="../#einsatz">Lagekarte öffnen</a></h2><div id="map"></div></section>
+        <section class="card" data-feld="ap"><h2>Absprachepunkte <span id="apN" class="mute apN"></span><button type="button" class="btn" id="apSet">Auf Karte setzen</button></h2><div class="wgb apL" id="ap"></div></section>
         <section class="card" data-feld="bilder"><h2>Bilder <span id="biN" class="mute" style="flex:1;font-size:16px"></span><a class="btn" href="../bilder/">Öffnen</a></h2><div class="bif" id="bi"></div></section>
         <section class="card" data-feld="docs"><h2>Einsatzdokumente <a class="btn" href="../plaene/">Alle Pläne</a></h2><div class="wgb" id="docs"></div></section>
         <section class="card" data-feld="mittel"><h2>Mittel <button type="button" class="btn" id="bMi" style="margin-left:auto">Bearbeiten</button><a class="btn" href="../mehrfach/" id="aMf" hidden>Mehrfachereignisse</a></h2><div class="wgb" id="mittel"></div></section>
@@ -319,6 +352,12 @@ dialog.bid[open]{display:flex}
   <div class="bilb" id="biLbS"><img id="biLbI" alt=""><span id="biLbL" class="bil">Grosses Bild wird geladen …</span>
   <button type="button" class="bia l" id="biLbP" aria-label="Bild zurück">‹</button><button type="button" class="bia r" id="biLbN" aria-label="Bild vor">›</button></div></dialog>
 
+<dialog id="dAp" class="apd" aria-label="Absprachepunkte setzen"><div class="pvbar"><b>Absprachepunkte setzen</b>
+  <button type="button" id="apCancel">Abbrechen</button><button type="button" class="pri" id="apSave">Speichern</button></div>
+  <div class="apC" id="apChips"></div>
+  <div class="apW"><div id="apMap"></div><div class="apH"><span id="apHint"></span><span id="apAdr"></span>
+    <span class="apB"><button type="button" id="apUndo" hidden>Letzten Punkt zurück</button><button type="button" class="danger" id="apDel" hidden>Entfernen</button></span></div></div></dialog>
+
 <dialog id="dEin"><form method="dialog" style="width:min(400px,92vw)">
   <h2 id="dEinT">Einsatz</h2>
   <p class="mute" id="dEinS" style="margin:-4px 0 14px"></p>
@@ -345,7 +384,7 @@ dialog.bid[open]{display:flex}
 <div id="msg"></div>
 <script src="config.js?v=1.0.2"></script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="../shared/lagetypen.js?v=1"></script>
+<script src="../shared/lagetypen.js?v=2"></script>
 <script src="../shared/fwsync.js?v=3"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwpinch.js?v=1"></script>
@@ -355,7 +394,7 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwoffline.js?v=2"></script>
 <script src="../shared/fwpend.js?v=2"></script>
 <script src="../shared/fwmittel.js?v=5"></script>
-<script src="felder.js?v=5"></script>
-<script type="module" src="app.js?v=1.13.0"></script>
+<script src="felder.js?v=6"></script>
+<script type="module" src="app.js?v=1.14.0"></script>
 </body>
 </html>

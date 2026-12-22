@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.13.0';
+const VERSION = '1.14.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -93,8 +93,10 @@ async function openFw(FW) {
 }
 function openKey(key) {
   S.key = key; LP.set('cur', key); jMetaOk = false;
-  ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF'].forEach(k => unsub(k));
-  S.lk = null; lkFit = true;
+  ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF', 'ap'].forEach(k => unsub(k));
+  S.lk = null; S.ap = null; lkFit = true;
+  // Absprachepunkte, die im Einsatzleiter gesetzt wurden (bis die Lagekarte sie übernommen hat)
+  subs.ap = F.onSnapshot(F.doc(fs, 'journale', key, 'lage', 'ap'), d => { S.ap = d.exists() ? (d.data().p || null) : null; drawMap(); renderAp(); }, soft);
   /* Lageskizze aus der Lagekarte (kommt dort 3 Sek. nach jeder Änderung und beim Verlassen) */
   /* «Live» mit grünem Punkt nur, solange dieses Gerät wirklich mit dem Server verbunden ist (nicht nur Zwischenspeicher) */
   S.lkLive = false;
@@ -103,7 +105,7 @@ function openKey(key) {
     S.lkLive = !d.metadata.fromCache && navigator.onLine;
     const neu = dr ? { ...d.data(), dr } : null;
     if (d.metadata.hasPendingWrites === false && S.lk && neu && S.lk.t === neu.t) { lkInfoRender(); return; } // nur Verbindung geändert
-    S.lk = neu; drawMap();
+    S.lk = neu; drawMap(); renderAp();
   }, e => { S.lkLive = false; lkInfoRender(); soft(e); });
   subs.E = F.onSnapshot(F.doc(fs, 'el_einsaetze', key), { includeMetadataChanges: true }, d => {
     if (!d.exists()) { if (!d.metadata.fromCache) { S.E = null; renderNone(); } return; }
@@ -159,7 +161,7 @@ function renderNone() {
   $('#noneList').innerHTML = open.length ? '<li class="sec">LAUFENDE EINSÄTZE</li>' + open.map(e => `<li><button type="button" data-k="${e.id}"><span><b>${esc(e.bez)}</b><small>${esc(e.adr || '')} · eröffnet ${dt(e.t)}</small></span></button></li>`).join('') : '';
 }
 $('#vNone').addEventListener('click', e => { if (e.target.id === 'bTake') return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
-$('#bSw').onclick = () => { ntOpen(null); ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.key = null; LP.set('cur', null); renderNone(); };
+$('#bSw').onclick = () => { ntOpen(null); ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF', 'ap'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.ap = null; S.key = null; LP.set('cur', null); renderNone(); };
 
 /* ---------- Darstellung ---------- */
 function render() {
@@ -172,7 +174,7 @@ function render() {
   $('#eStufe').hidden = false; $('#bEin').hidden = false;
   $('#dEinT').textContent = E.bez; $('#dEinS').textContent = $('#sub').textContent;
   if (document.activeElement !== $('#eStufe')) $('#eStufe').value = E.stufe || '';
-  renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderJ(); rhTick();
+  renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderAp(); renderJ(); rhTick();
   if (PZ) PZ.open(S.key, { closed: !!E.closed });
 }
 const eText = () => S.E ? { bez: S.E.bez, stufe: S.E.stufe, lat: S.E.lat, lng: S.E.lng } : null;
@@ -638,7 +640,7 @@ function drawMap() {
     L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 20 }).addTo(map); // Luftbild (Bastian 2026-12-22)
     lay = L.layerGroup().addTo(map);
     if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe($('#map'));   // Feld grösser / kleiner
-    map.on('zoomend', () => { if (S.lk) drawMap(); });   // Symbole der Skizze wachsen mit dem Zoom
+    map.on('zoomend', () => { if (S.lk || S.ap) drawMap(); });   // Symbole der Skizze wachsen mit dem Zoom
     const Info = L.Control.extend({ onAdd: () => { lkInfo = L.DomUtil.create('div', 'lkInfo'); return lkInfo; } });
     new Info({ position: 'bottomleft' }).addTo(map); }
   lay.clearLayers();
@@ -647,7 +649,7 @@ function drawMap() {
     else if (o.geo === 'flaeche' && o.pts.length > 2) L.polygon(o.pts, { color: '#fff', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
     else if (o.lat != null) L.circle([o.lat, o.lng], { radius: window.FWPlattform ? FWPlattform.planR(o) : (o.radius || 100), color: '#fff', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
   }
-  const LT = window.LAGE_TYPEN, sk = S.lk && S.lk.dr;
+  const LT = window.LAGE_TYPEN, sk = lkDraw();
   if (sk && LT) LT.drawReadOnly(L, map, lay, sk, { noPin: S.E.lat != null });
   lkInfoRender();
   if (sk && LT && lkFit) { const b = LT.bounds(sk); if (b) { if (S.E.lat != null) { b[0] = [Math.min(b[0][0], S.E.lat), Math.min(b[0][1], S.E.lng)]; b[1] = [Math.max(b[1][0], S.E.lat), Math.max(b[1][1], S.E.lng)]; }
@@ -660,6 +662,196 @@ function drawMap() {
   }
   setTimeout(() => map.invalidateSize(), 50);
 }
+
+/* ---------- Absprachepunkte (Bastian 2026-12-22) ----------
+   Feld mit den 6 Absprachepunkten nach FKS: Symbol, Bezeichnung, Adresse oder «noch nicht gesetzt».
+   Antippen öffnet eine Karte, auf der man NUR diese 6 Punkte setzen, verschieben oder entfernen kann.
+   Es sind dieselben Punkte wie in der Lageskizze der Lagekarte: Der Einsatzleiter schreibt seine Änderung nach
+   «journale/{id}/lage/ap», die Lagekarte übernimmt sie in die Skizze (LAGE_TYPEN.applyAP) und sendet die Skizze zurück.
+   Bis dahin zeigt der Einsatzleiter seine Änderung selbst an (gleiche Regel). Pro Art zählt der erste Punkt der Skizze. */
+const AP_FLD = 'ap';
+/* Skizze + Absprachepunkte aus dem Einsatzleiter zusammen (oder null, wenn beides fehlt) */
+function lkDraw(pend) {
+  const LT = window.LAGE_TYPEN; if (!LT) return S.lk && S.lk.dr;
+  if (!S.lk && !S.ap && !pend) return null;
+  const d = JSON.parse(JSON.stringify(S.lk && S.lk.dr ? { symbols: S.lk.dr.symbols || [], lines: S.lk.dr.lines || [], pin: S.lk.dr.pin || null } : { symbols: [], lines: [] }));
+  const apT = Object.assign({}, S.lk && S.lk.apT);
+  if (S.ap) LT.applyAP(d, S.ap, apT);
+  if (pend) LT.applyAP(d, pend, {});
+  return d;
+}
+/* Stand pro Art: { id, nr, name, ll:[lat,lng] | pts:[[lat,lng]…], adr, von, bis } */
+function apStand(pend) {
+  const LT = window.LAGE_TYPEN; if (!LT) return [];
+  const d = lkDraw(pend) || { symbols: [], lines: [] }, apT = (S.lk && S.lk.apT) || {};
+  return LT.SYMBOL_TYPES.map(t => {
+    const r = { id: t.id, nr: t.nr, name: t.name, t };
+    const e = (pend && pend[t.id]) || (S.ap && S.ap[t.id] && S.ap[t.id].t > (apT[t.id] || 0) ? S.ap[t.id] : null);   // Angabe des Einsatzleiters gilt noch
+    if (t.id === 'rettungsachse') {
+      const l = d.lines.find(x => x.typeId === 'rettungsachse');
+      if (l && l.points.length > 1) { r.pts = l.points.map(q => [q.latitude, q.longitude]); if (e && !e.del) { r.von = e.von; r.bis = e.bis; } }
+    } else {
+      const s = d.symbols.find(x => x.typeId === t.id);
+      if (s && s.coordinate) { r.ll = [s.coordinate.latitude, s.coordinate.longitude]; if (e && !e.del && e.lat === r.ll[0] && e.lng === r.ll[1]) r.adr = e.adr; }
+    }
+    r.n = t.id === 'rettungsachse' ? d.lines.filter(x => x.typeId === 'rettungsachse').length : d.symbols.filter(x => x.typeId === t.id).length;
+    return r;
+  });
+}
+/* Adressen: einmal pro Ort fragen (swisstopo), Ergebnis merken */
+const apAdr = {};
+const llKey = ll => ll[0].toFixed(5) + ',' + ll[1].toFixed(5);
+function adrOf(ll, cb) {
+  if (!ll || !window.LAGE_TYPEN) return null;
+  const k = llKey(ll); if (k in apAdr) return apAdr[k];
+  LAGE_TYPEN.addressAt(ll[0], ll[1]).then(a => { if (a) { apAdr[k] = a; cb && cb(); } else if (cb) { apAdr[k] = ''; cb(); setTimeout(() => { if (apAdr[k] === '') delete apAdr[k]; }, 60000); } });
+  return undefined;   // wird gesucht
+}
+const coordTxt = ll => ll[0].toFixed(5) + ', ' + ll[1].toFixed(5);
+function adrTxt(ll, known, cb) {
+  if (known) return known;
+  const a = adrOf(ll, cb);
+  return a === undefined ? 'Adresse wird gesucht …' : (a || 'Koordinaten ' + coordTxt(ll));
+}
+const apIcon = (t, px) => `<span class="apI">${LAGE_TYPEN.svgDoc(t, px)}</span>`;
+let apRT = 0;
+function renderAp() {
+  const box = $('#ap'); if (!box || !S.E || !window.LAGE_TYPEN) return;
+  const st = apStand(), zu = !!S.E.closed, re = () => { clearTimeout(apRT); apRT = setTimeout(renderAp, 50); };
+  const n = st.filter(r => r.ll || r.pts).length;
+  $('#apN').textContent = n + '/6'; $('#apN').title = n + ' von 6 gesetzt';
+  $('#apSet').hidden = zu;
+  box.innerHTML = st.map(r => {
+    let info, cls = '';
+    if (r.pts) {
+      const a = r.pts[0], b = r.pts[r.pts.length - 1];
+      info = `<span class="apA"><em>Von</em> ${esc(adrTxt(a, r.von, re))}</span><span class="apA"><em>Bis</em> ${esc(adrTxt(b, r.bis, re))}</span>`;
+    } else if (r.ll) info = `<span class="apA">${esc(adrTxt(r.ll, r.adr, re))}</span>`;
+    else { info = `<span class="apA apNo">noch nicht gesetzt</span>`; cls = ' leer'; }
+    const mehr = r.n > 1 ? ` <small class="apM">${r.n}× in der Skizze</small>` : '';
+    return `<button type="button" class="apR${cls}" data-ap="${r.id}"${zu ? ' disabled' : ''}>${apIcon(r.t, 30)}<span class="apT"><b>${r.nr} ${esc(r.name)}${mehr}</b>${info}</span>${zu ? '' : `<span class="apGo">${r.ll || r.pts ? 'Ändern' : 'Setzen'}</span>`}</button>`;
+  }).join('');
+  if (window.FWFelder) FWFelder.mark(AP_FLD, st.map(r => r.ll ? llKey(r.ll) : r.pts ? r.pts.length + llKey(r.pts[0]) : '-').join('|'));
+}
+$('#ap').addEventListener('click', e => { const b = e.target.closest('[data-ap]'); if (b && !b.disabled) apOpen(b.dataset.ap); });
+$('#apSet').addEventListener('click', () => { const st = apStand(), f = st.find(r => !r.ll && !r.pts); apOpen(f ? f.id : st[0] && st[0].id); });
+
+/* Karte zum Setzen: nur die 6 Absprachepunkte. Antippen setzt bzw. verschiebt den gewählten Punkt (Symbol ziehen geht auch),
+   bei der Rettungsachse fügt jedes Antippen einen Punkt an. «Speichern» schreibt alles auf einmal. */
+const AE = { map: null, lay: null, sel: null, pend: {}, axNew: false, key: null };
+function apOpen(id) {
+  if (!S.E || S.E.closed || !window.L || !window.LAGE_TYPEN) return;
+  AE.sel = id; AE.pend = {}; AE.axNew = false; AE.key = S.key;
+  const dlg = $('#dAp'); dlg.showModal();
+  if (!AE.map) {
+    AE.map = L.map('apMap', { zoomControl: true, attributionControl: false, doubleClickZoom: false });
+    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 20 }).addTo(AE.map);
+    AE.lay = L.layerGroup().addTo(AE.map);
+    AE.map.on('click', e => apTap(e.latlng));
+    AE.map.on('zoomend', apDraw);
+  }
+  AE.map.invalidateSize();
+  // Ausschnitt: Einsatzort ganz nah, sonst alle Einträge
+  const d = lkDraw(), b = d && LAGE_TYPEN.bounds(d);
+  if (S.E.lat != null) {
+    if (b) { b[0] = [Math.min(b[0][0], S.E.lat), Math.min(b[0][1], S.E.lng)]; b[1] = [Math.max(b[1][0], S.E.lat), Math.max(b[1][1], S.E.lng)]; AE.map.fitBounds(b, { padding: [40, 40], maxZoom: 18 }); }
+    else AE.map.setView([S.E.lat, S.E.lng], 18);
+  } else if (b) AE.map.fitBounds(b, { padding: [40, 40], maxZoom: 18 });
+  else AE.map.setView(window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905], 16);
+  setTimeout(() => AE.map.invalidateSize(), 60);
+  apUi();
+}
+const apCur = () => apStand(AE.pend).find(r => r.id === AE.sel);
+function apTap(ll) {
+  if (!AE.sel) return;
+  const e = { t: Date.now(), by: who(), del: false };
+  if (AE.sel === 'rettungsachse') {
+    const cur = AE.pend.rettungsachse && !AE.pend.rettungsachse.del ? AE.pend.rettungsachse.pts || [] : [];
+    const pts = (AE.axNew ? cur : []).concat([[ll.lat, ll.lng]]); AE.axNew = true;   // erster Tipp beginnt eine neue Achse
+    AE.pend.rettungsachse = { ...e, pts };
+  } else AE.pend[AE.sel] = { ...e, lat: ll.lat, lng: ll.lng, z: Math.round(AE.map.getZoom()) };
+  apUi();
+}
+function apDraw() {
+  if (!AE.map) return; const LT = LAGE_TYPEN; AE.lay.clearLayers();
+  // übrige Skizze nur zur Orientierung (ohne die 6 Punkte)
+  const d = lkDraw(AE.pend) || { symbols: [], lines: [] };
+  const rest = { symbols: d.symbols.filter(s => !LT.AP_IDS.includes(s.typeId)), lines: d.lines.filter(l => l.typeId !== 'rettungsachse'), pin: d.pin };
+  LT.drawReadOnly(L, AE.map, AE.lay, rest, { noPin: S.E.lat != null });
+  if (S.E.lat != null) L.marker([S.E.lat, S.E.lng], { interactive: false, icon: L.divIcon({ className: '', html: '<div style="width:20px;height:20px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c8102e;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)"></div>', iconSize: [20, 20], iconAnchor: [10, 20] }) }).addTo(AE.lay);
+  apStand(AE.pend).forEach(r => {
+    const on = r.id === AE.sel;
+    if (r.pts) {
+      L.polyline(r.pts, { interactive: false, color: '#fff', weight: 11, lineCap: 'round', lineJoin: 'round' }).addTo(AE.lay);
+      L.polyline(r.pts, { interactive: false, color: LT.RA_GREEN, weight: 6, dashArray: '14 10', lineCap: 'round', lineJoin: 'round' }).addTo(AE.lay);
+      if (on) r.pts.forEach((q, i) => L.circleMarker(q, { interactive: false, radius: 7, color: '#fff', weight: 2, fillColor: i === r.pts.length - 1 ? '#f2b705' : LT.RA_GREEN, fillOpacity: 1 }).addTo(AE.lay));
+      const m = r.pts[Math.floor((r.pts.length - 1) / 2)];
+      L.marker(m, { interactive: !on, icon: L.divIcon({ className: '', html: `<div class="apMk${on ? ' on' : ''}">${LT.svgDoc(r.t, 30)}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] }) })
+        .on('click', () => { AE.sel = r.id; AE.axNew = false; apUi(); }).addTo(AE.lay);
+    } else if (on && AE.pend.rettungsachse && AE.pend.rettungsachse.pts && AE.pend.rettungsachse.pts.length === 1) {
+      L.circleMarker(AE.pend.rettungsachse.pts[0], { interactive: false, radius: 8, color: '#fff', weight: 2, fillColor: '#f2b705', fillOpacity: 1 }).addTo(AE.lay);
+    }
+    if (!r.ll) return;
+    const mk = L.marker(r.ll, { draggable: true, autoPan: true, zIndexOffset: on ? 1000 : 0, icon: L.divIcon({ className: '', html: `<div class="apMk${on ? ' on' : ''}">${LT.svgDoc(r.t, 30)}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] }) });
+    mk.on('click', () => { AE.sel = r.id; apUi(); });
+    mk.on('dragend', () => { AE.sel = r.id; const p = mk.getLatLng(); AE.pend[r.id] = { t: Date.now(), by: who(), del: false, lat: p.lat, lng: p.lng, z: Math.round(AE.map.getZoom()) }; apUi(); });
+    mk.addTo(AE.lay);
+  });
+}
+function apUi() {
+  const LT = LAGE_TYPEN, st = apStand(AE.pend), r = st.find(x => x.id === AE.sel), ax = AE.sel === 'rettungsachse';
+  $('#apChips').innerHTML = st.map(x => `<button type="button" data-s="${x.id}" class="${x.id === AE.sel ? 'on' : ''}${x.ll || x.pts ? ' ok' : ''}" title="${esc(x.name)}">${apIcon(x.t, 26)}<span>${x.nr} ${esc(x.name)}</span></button>`).join('');
+  const nP = ax && AE.pend.rettungsachse && !AE.pend.rettungsachse.del ? (AE.pend.rettungsachse.pts || []).length : 0;
+  let hint;
+  if (ax) hint = AE.axNew ? (nP < 2 ? 'Nächsten Punkt der Rettungsachse antippen (mindestens 2).' : `${nP} Punkte · weitere antippen oder «Speichern».`) : (r && r.pts ? 'Antippen beginnt eine neue Rettungsachse (Punkt für Punkt, von der Strasse zum Einsatzort).' : 'Rettungsachse Punkt für Punkt antippen, von der Strasse zum Einsatzort.');
+  else hint = r && r.ll ? `Antippen oder Symbol ziehen verschiebt «${r.name}».` : `Auf die Karte tippen, um «${r ? r.name : ''}» zu setzen.`;
+  $('#apHint').textContent = hint;
+  const re = () => { clearTimeout(apUi.t); apUi.t = setTimeout(() => { if ($('#dAp').open) apUiAdr(); }, 30); };
+  apUi.re = re; apUiAdr();
+  $('#apUndo').hidden = !(ax && AE.axNew && nP > 0);
+  $('#apDel').hidden = !(r && (r.ll || r.pts));
+  $('#apSave').disabled = !Object.keys(AE.pend).length || (AE.pend.rettungsachse && !AE.pend.rettungsachse.del && (AE.pend.rettungsachse.pts || []).length < 2 && Object.keys(AE.pend).length === 1);
+  apDraw();
+}
+function apUiAdr() {
+  const r = apCur(), re = apUi.re; let t = '';
+  if (r && r.pts) t = 'Von ' + adrTxt(r.pts[0], r.von, re) + ' · Bis ' + adrTxt(r.pts[r.pts.length - 1], r.bis, re);
+  else if (r && r.ll) t = adrTxt(r.ll, r.adr, re);
+  $('#apAdr').textContent = t ? (r.nr + ' ' + r.name + ': ' + t) : '';
+}
+$('#apChips').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; AE.sel = b.dataset.s; AE.axNew = AE.sel === 'rettungsachse' && !!(AE.pend.rettungsachse && !AE.pend.rettungsachse.del && AE.pend.rettungsachse.pts); apUi(); });
+$('#apUndo').onclick = () => { const p = AE.pend.rettungsachse; if (!p || !p.pts) return; p.pts = p.pts.slice(0, -1); p.t = Date.now(); if (!p.pts.length) { delete AE.pend.rettungsachse; AE.axNew = false; } apUi(); };
+$('#apDel').onclick = () => { if (!AE.sel) return; AE.pend[AE.sel] = { t: Date.now(), by: who(), del: true }; AE.axNew = false; apUi(); };
+$('#apCancel').onclick = () => $('#dAp').close();
+$('#dAp').addEventListener('close', () => { AE.pend = {}; });
+$('#apSave').onclick = async () => {
+  const key = AE.key, pend = AE.pend; if (!key || key !== S.key || !Object.keys(pend).length) return $('#dAp').close();
+  const LT = LAGE_TYPEN, btn = $('#apSave'); btn.disabled = true; btn.textContent = 'Speichert …';
+  const out = {}, log = [];
+  for (const id of Object.keys(pend)) {
+    const e = { ...pend[id] }, t = LT.SYMBOL_TYPES.find(x => x.id === id);
+    if (id === 'rettungsachse' && !e.del) {
+      if (!e.pts || e.pts.length < 2) continue;
+      const [a, b] = await Promise.all([LT.addressAt(e.pts[0][0], e.pts[0][1]), LT.addressAt(e.pts[e.pts.length - 1][0], e.pts[e.pts.length - 1][1])]);
+      e.von = a || ''; e.bis = b || '';
+      log.push(`${t.name}: von ${a || coordTxt(e.pts[0])} bis ${b || coordTxt(e.pts[e.pts.length - 1])}`);
+    } else if (!e.del) {
+      e.adr = (await LT.addressAt(e.lat, e.lng)) || '';
+      log.push(`${t.name}: ${e.adr || coordTxt([e.lat, e.lng])}`);
+    } else log.push(`${t.name} entfernt`);
+    out[id] = e;
+  }
+  btn.textContent = 'Speichern';
+  const ids = Object.keys(out);
+  if (ids.length) {
+    // mergeFields: jeder Punkt wird als Ganzes ersetzt, die anderen bleiben unberührt (zwei Geräte gleichzeitig)
+    const t = Date.now(); S.ap = { ...(S.ap || {}), ...out };
+    F.setDoc(F.doc(fs, 'journale', key, 'lage', 'ap'), { p: out, t }, { mergeFields: ids.map(id => 'p.' + id).concat('t') }).catch(fail);
+    log.forEach(x => jEntry('Absprachepunkt ' + x));
+    msg(ids.length === 1 ? 'Absprachepunkt gespeichert' : ids.length + ' Absprachepunkte gespeichert');
+  }
+  $('#dAp').close(); renderAp(); drawMap();
+};
 
 /* ---------- Wind und Wetter (Open-Meteo, ohne Schlüssel) ---------- */
 const DIRS = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];

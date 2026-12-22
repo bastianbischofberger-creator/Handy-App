@@ -129,5 +129,59 @@ function bounds(d) {
   if (!p.length) return null;
   return [[Math.min(...p.map(x => x[0])), Math.min(...p.map(x => x[1]))], [Math.max(...p.map(x => x[0])), Math.max(...p.map(x => x[1]))]];
 }
-window.LAGE_TYPEN = { drawReadOnly, bounds,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
+
+/* Absprachepunkte aus dem Einsatzleiter (Bastian 2026-12-22): Der Einsatzleiter setzt, verschiebt oder entfernt die 6 FKS-Punkte
+   direkt. Er schreibt sie nach Firestore «journale/{fw<Zeit>}/lage/ap» als { p: { typeId: { lat, lng, adr, t, by } | { del: true, t },
+   rettungsachse: { pts: [[lat,lng], …], von, bis, t } } }. Die Lagekarte übernimmt jeden Eintrag, der neuer ist als ihr Stand
+   (apT[typeId] = Zeit des zuletzt übernommenen Eintrags), in ihre Skizze und sendet sie wieder an den Einsatzleiter.
+   Pro Art gilt immer das erste Symbol der Skizze (bzw. die erste Rettungsachse). applyAP ändert d direkt und gibt true zurück,
+   wenn sich etwas geändert hat; apT wird nachgeführt. Gleiche Funktion in Lagekarte und Einsatzleiter = gleiche Anzeige. */
+const AP_IDS = SYMBOL_TYPES.map(t => t.id);
+const apNew = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function applyAP(d, p, apT) {
+  if (!d || !p) return false; d.symbols = d.symbols || []; d.lines = d.lines || [];
+  let ch = false;
+  AP_IDS.forEach(id => {
+    const e = p[id]; if (!e || !(e.t > (apT[id] || 0))) return;
+    apT[id] = e.t; ch = true;
+    if (id === 'rettungsachse') {
+      const i = d.lines.findIndex(l => l.typeId === 'rettungsachse');
+      const pts = Array.isArray(e.pts) ? e.pts.filter(q => Array.isArray(q) && q.length === 2).map(q => ({ latitude: +q[0], longitude: +q[1] })) : [];
+      if (e.del || pts.length < 2) { if (i >= 0) d.lines.splice(i, 1); return; }
+      if (i >= 0) d.lines[i].points = pts; else d.lines.push({ id: apNew(), typeId: 'rettungsachse', points: pts });
+      return;
+    }
+    const i = d.symbols.findIndex(s => s.typeId === id);
+    if (e.del || typeof e.lat !== 'number' || typeof e.lng !== 'number') { if (i >= 0) d.symbols.splice(i, 1); return; }
+    const c = { latitude: e.lat, longitude: e.lng };
+    if (i >= 0) d.symbols[i].coordinate = c; else d.symbols.push({ id: apNew(), typeId: id, coordinate: c, z: e.z || 18 });
+  });
+  return ch;
+}
+/* Nächste Adresse bei swisstopo (Gebäude- und Wohnungsregister), «bei …» wenn weiter als 25 m; null wenn nichts gefunden.
+   Gleiche Regeln wie in der Lagekarte (dort eigene Kopie). */
+const ADR_URL = 'https://api3.geo.admin.ch/rest/services/api/MapServer/identify?geometryType=esriGeometryPoint&sr=4326&imageDisplay=100,100,96&tolerance=50&layers=all:ch.bfs.gebaeude_wohnungs_register&returnGeometry=true&lang=de';
+const adrCache = {};
+function addressAt(lat, lng) {
+  const k = lat.toFixed(5) + ',' + lng.toFixed(5); if (adrCache[k]) return adrCache[k];
+  const dd = 0.0012;
+  const ask = fetch(ADR_URL + '&geometry=' + lng + ',' + lat + '&mapExtent=' + (lng - dd) + ',' + (lat - dd) + ',' + (lng + dd) + ',' + (lat + dd)).then(r => r.json()).then(data => {
+    let best = null;
+    (data.results || []).forEach(r => {
+      const a = r.attributes || r.properties || {}, g = r.geometry || {};
+      const x = g.x != null ? g.x : g.coordinates ? g.coordinates[0] : null, y = g.y != null ? g.y : g.coordinates ? g.coordinates[1] : null;
+      const street = a.strname_deinr || [Array.isArray(a.strname) ? a.strname[0] : a.strname, a.deinr].filter(Boolean).join(' ');
+      if (!street) return;
+      const place = [a.dplz4, a.dplzname || a.ggdename].filter(Boolean).join(' ');
+      const m = x == null ? 0 : Math.hypot((x - lng) * 111320 * Math.cos((lat * Math.PI) / 180), (y - lat) * 110540);
+      const rank = m + (/\d\.\d+\s*$/.test(street) ? 20 : 0);
+      if (!best || rank < best.rank) best = { m, rank, text: street + (place ? ', ' + place : '') };
+    });
+    return best ? (best.m > 25 ? 'bei ' : '') + best.text : null;
+  }).catch(() => null);
+  const p = Promise.race([ask, new Promise(res => setTimeout(() => res(null), 5000))]);
+  adrCache[k] = p; p.then(v => { if (v == null) delete adrCache[k]; });   // nichts gefunden / kein Netz: später nochmals fragen
+  return p;
+}
+window.LAGE_TYPEN = { drawReadOnly, bounds, applyAP, addressAt, AP_IDS,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
 })();
