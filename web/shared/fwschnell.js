@@ -4,8 +4,8 @@
    Auf der Startseite endet der Einsatz-Modus wieder (Merker wird gelöscht).
    Es erscheinen nur Apps, die die Rolle öffnen darf (FWZugriff.allows, wie die Kacheln der Startseite).
    Einbinden (nach fwzugriff.js):  <script src="../shared/fwschnell.js?v=1" data-app="journal" defer></script>
-   Die Leiste kommt in den roten Kopf (header.top / .dTop). Hat er daneben Platz, steht sie in derselben Zeile,
-   sonst in einer schmalen zweiten Zeile, die man zur Seite wischen kann. In der Kartenansicht der Lagekarte
+   Die Leiste kommt in den roten Kopf (header.top / .dTop), immer als eigene Zeile unter Logo und Titel
+   (in jeder App gleich); hat sie nicht Platz, wischt man sie zur Seite. In der Kartenansicht der Lagekarte
    (ohne roten Kopf) liegt sie als schmaler roter Streifen oben über der Karte. */
 (function () {
   'use strict';
@@ -47,10 +47,11 @@
 .fwq a:active{background:rgba(255,255,255,.3)}
 .fwq a.cur{background:#fff;color:#c8102e;border-color:#fff}
 .fwq a:focus-visible{outline:3px solid #f2b705;outline-offset:1px}
-/* zweite Zeile, wenn neben Titel und Uhr kein Platz ist */
+/* eigene Zeile unter Logo und Titel */
 .fwq-host > button,.fwq-host .tb button{min-height:40px !important;padding-top:4px !important;padding-bottom:4px !important}
 .fwq.zeile a{height:40px}
 .fwq.zeile{order:99;flex:1 0 100%;margin:0 calc(-1 * max(3vw,14px));padding:0 max(3vw,14px);max-width:none}
+.dTop .fwq.zeile{margin:0 -16px;padding:0 16px}
 /* Kartenansicht der Lagekarte: eigener roter Streifen */
 #fwqMap{position:fixed;z-index:1001;left:0;right:0;top:0;background:#c8102e;padding:calc(5px + env(safe-area-inset-top)) 8px 5px;box-shadow:0 1px 6px rgba(0,0,0,.3)}
 #fwqMap .fwq{flex:none}
@@ -72,29 +73,13 @@ body.fwq-karte #top{top:calc(var(--fwq-h,54px) + 8px)}`;
   function nav() { const n = document.createElement('nav'); n.className = 'fwq'; n.setAttribute('aria-label', 'Schnellwahl Einsatz'); navs.push(n); return n; }
   function fill() { const h = html(); for (const n of navs) { n.innerHTML = h; n.hidden = !h; } fit(); }
 
-  // In derselben Zeile wie Titel und Uhr, wenn es Platz hat – sonst eigene schmale Zeile
-  const hosts = [];
-  function fitOne(host, n) {
-    if (!host.offsetParent && getComputedStyle(host).position !== 'fixed') return;
-    n.classList.remove('zeile');
-    const h1 = host.querySelector('h1'), ref = h1 || host.firstElementChild;
-    const need = [...n.children].reduce((s, a) => s + a.scrollWidth + 4, 0);
-    // alles in einer Zeile? (kein Knopf abgeschnitten, kein Element des Kopfs in eine zweite Zeile gerutscht)
-    const y = el => el.offsetTop + el.offsetHeight / 2, y0 = ref ? y(ref) : y(n);
-    const umbruch = [...host.children].some(el => el.offsetParent && Math.abs(y(el) - y0) > 20);
-    if (n.clientWidth + 2 < need || umbruch) n.classList.add('zeile');
-  }
-  function fit() { for (const [h, n] of hosts) fitOne(h, n); karteHoehe(); }
+  function fit() { karteHoehe(); }
 
   function inKopf(host) {
     if (!host || host.querySelector('.fwq')) return;
-    const n = nav();
-    // Platz: vor der Uhr (Synchronisierung bleibt ganz rechts), sonst ans Ende
-    const before = host.querySelector(':scope > #clock, :scope > .clk, :scope > #dClock, :scope > .sync');
-    host.insertBefore(n, before || null);
-    host.classList.add('fwq-host');
-    hosts.push([host, n]);
-    if (window.ResizeObserver) new ResizeObserver(() => fitOne(host, n)).observe(host);
+    // immer eigene Zeile direkt unter Logo und Titel – in jeder App gleich (Bastian 2026-12-22)
+    const n = nav(); n.classList.add('zeile');
+    host.appendChild(n); host.classList.add('fwq-host');
   }
 
   // Lagekarte: Kartenansicht hat keinen roten Kopf – Streifen oben, Karte rückt darunter
