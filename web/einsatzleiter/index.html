@@ -166,7 +166,7 @@ main{max-width:1600px}
 /* Einsatzplan im Einsatzleiter: Vorschau im Feld + grosses Fenster */
 #docs.haspv{display:flex;flex-direction:column;overflow:hidden}
 .pvw{flex:1;display:flex;flex-direction:column;min-height:0;gap:6px}
-.pvh{display:flex;align-items:center;gap:8px;flex:none}.pvh b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pvh small{color:var(--mute);font-weight:600;white-space:nowrap}
+.pvh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:none}.pvh b{flex:1 1 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pvh small{color:var(--mute);font-weight:600;white-space:nowrap}
 .pvh button{min-height:34px;padding:2px 10px;font-size:13.5px}
 .pvc{flex:1;min-height:0;display:grid;place-items:center;padding:2px;background:color-mix(in srgb,var(--mute) 18%,var(--field));border-radius:8px;position:relative;overflow:hidden}
 .pvc canvas{display:block;box-shadow:0 1px 4px rgba(0,0,0,.3);background:#fff}
@@ -186,6 +186,16 @@ dialog.pvd[open]{display:flex}
 dialog.pvd.one .pvnav.pg{display:none}
 @media(max-width:600px){.pvbar>b{flex-basis:100%}}
 .pvbody:focus{outline:none}
+/* Zweite Zeile im offenen Plan: alle PDF als kleine Vorschau (wie die Schnellwahl), aktuelles markiert */
+.pvs{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px 12px;background:#3d4247;scrollbar-width:none}
+.pvs .st{flex:none;width:92px;min-height:0;padding:4px;display:flex;flex-direction:column;align-items:stretch;gap:3px;background:rgba(255,255,255,.08);border:2px solid transparent;border-radius:8px;color:#fff;font-size:12px;font-weight:600;line-height:1.15;text-align:left}
+.pvs .st.on{border-color:#fff;background:rgba(255,255,255,.22)}
+.pvs .st .thi{height:56px;border-radius:4px;background:rgba(255,255,255,.12);display:grid;place-items:center;overflow:hidden;font:700 10px Barlow,sans-serif;color:#fff}
+.pvs .st .thi img{max-width:100%;max-height:100%;display:block;background:#fff}
+.pvs .st>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-height:640px){.pvs{display:none}}
+.pvh .pvnb{width:38px;padding:0;flex:none}
+
 /* Feld «Bilder» */
 .bif{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;touch-action:pan-y}
 .bif .empty{margin:auto}
@@ -248,8 +258,8 @@ dialog.bid[open]{display:flex}
   <span class="pvnav pg"><button type="button" data-v="prev" aria-label="Seite zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="pvP"></span><button type="button" data-v="next" aria-label="Seite vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
   <span class="pvnav"><button type="button" data-v="zout" aria-label="kleiner">−</button><button type="button" data-v="zin" aria-label="grösser">+</button></span>
   <a class="btn" id="pvA" href="../plaene/">In Einsatzpläne</a>
-  <button type="button" class="pri" data-v="klein" title="Zurück zum Einsatzleiter – die Seite bleibt verkleinert im Feld">Verkleinern</button>
-</div><div class="pvbody" id="pvB" tabindex="-1" autofocus></div></dialog>
+  <button type="button" class="pri" data-v="klein" title="Die Seite bleibt klein im Feld «Einsatzdokumente»">Zurück zum Einsatzleiter</button>
+</div><div class="pvs" id="pvR" hidden></div><div class="pvbody" id="pvB" tabindex="-1" autofocus></div></dialog>
 
 <dialog id="dBi" class="bid" aria-label="Bild"><div class="pvbar"><b id="biLbT">Bild</b><span class="pvnav" id="biLbC"></span><a class="btn" href="../bilder/">In Einsatzbilder</a><form method="dialog" style="display:contents"><button class="pri">Schliessen</button></form></div>
   <div class="bilb" id="biLbS"><img id="biLbI" alt=""><span id="biLbL" class="bil">Grosses Bild wird geladen …</span>
@@ -291,6 +301,6 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwoffline.js?v=1"></script>
 <script src="../shared/fwpend.js?v=2"></script>
 <script src="felder.js?v=2"></script>
-<script type="module" src="app.js?v=1.7.0"></script>
+<script type="module" src="app.js?v=1.8.0"></script>
 </body>
 </html>
