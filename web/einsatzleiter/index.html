@@ -24,7 +24,7 @@
 [hidden]{display:none !important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
 .top{position:sticky;top:0;z-index:1000;background:var(--red);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}
-.quick{flex-basis:100%;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * max(3vw,14px));padding:0 max(3vw,14px)}
+.quick{flex-basis:calc(100% + 2 * max(3vw,14px));display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * max(3vw,14px));padding:0 max(3vw,14px)}
 .quick::-webkit-scrollbar{display:none}
 .quick a{flex:1 0 auto;min-height:44px;padding:6px 14px;border-radius:10px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;text-decoration:none;font:600 16px Barlow,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
 .quick a:active{background:rgba(255,255,255,.32)}
@@ -138,7 +138,7 @@ main{max-width:1600px}
 /* kein Einsatz */
 .pick li button{width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;min-height:56px}
 .pick li button b{display:block}.pick li small{color:var(--mute)}
-.top .sync{color:#fff}
+.top .sync{color:#fff;margin-left:auto}
 </style>
 </head>
 <body>
@@ -146,8 +146,8 @@ main{max-width:1600px}
   <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
   <h1>Einsatzleiter<small id="sub">Übersicht für den Einsatzleiter</small></h1>
   <button type="button" class="rh" id="bRh" hidden title="Führungsrhythmus: nächste Lagebeurteilung"><span>Lage in</span><b id="rhT">--:--</b></button>
-  <span class="sync" id="sync">Startet …</span>
   <div id="clock">--:--</div>
+  <span class="sync" id="sync">Startet …</span>
   <nav class="quick" aria-label="Schnellzugriff">
     <a href="../journal/">📓 Journal</a>
     <a href="../checkliste/">✅ Checklisten</a>
@@ -157,7 +157,6 @@ main{max-width:1600px}
   </nav>
 </header>
 <main>
-  <div class="test">Testphase: nur Testdaten. Die Checklisten sind ein Entwurf in Anlehnung an das FKS-Basiswissen – mit euren Unterlagen abgleichen (Kachel «Checkliste»).</div>
 
   <section id="vNone" class="card" hidden>
     <h2>Kein Einsatz geöffnet</h2>
