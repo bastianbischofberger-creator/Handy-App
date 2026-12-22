@@ -257,7 +257,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 @media(max-width:600px){.urg li{grid-template-columns:32px minmax(0,1fr) auto;row-gap:4px}.urg li .pt{grid-column:2/4;grid-row:2}.urg li>span:nth-child(3){grid-column:2;grid-row:1}.urg li .since{grid-column:3;grid-row:1}.tiles{grid-template-columns:minmax(0,1fr)}.g2{grid-template-columns:minmax(0,1fr)}.sform{grid-template-columns:1fr 1fr}#clock{font-size:28px}.top .dur{display:none}}
 .top .sync{color:#fff}
 /* Rechte der Rolle (Einstellungen › Rollen): Bereiche Ansehen/Bearbeiten */
-.no-eroeffnen #fStart,.no-eroeffnen #bCloseE,.no-eroeffnen #bDemo,.no-rapport #bExp,
+.no-eroeffnen #fStart,.no-eroeffnen #bCloseE,.no-eroeffnen #bDemo,.no-rapport #bExp,.no-journal-sehen #bExpJ,
 .no-erfassung-sehen [data-go=erfassen],.no-erfassung-bearbeiten #bNewA,.no-erfassung-bearbeiten #dABody [data-act=edit],.no-erfassung-bearbeiten #fErf [type=submit],
 .no-bewaeltigung-sehen [data-go=lage],.no-bewaeltigung-sehen [data-go=karte],.no-bewaeltigung-bearbeiten #dABody .acts2 [data-act]:not([data-act=disp]),.no-bewaeltigung-bearbeiten #dABody .prow,
 .no-personal-sehen [data-go=mittel],.no-personal-bearbeiten #dABody [data-act=disp],.no-personal-bearbeiten #bAllIn,.no-personal-bearbeiten #pList [data-pa],.no-personal-bearbeiten #mGrid [data-ma],
@@ -286,7 +286,6 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
     <button id="bMap" data-go="karte" hidden title="Karte mit allen Aufträgen" aria-label="Karte mit allen Aufträgen"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
     <button class="wh" id="bNewA" hidden>+ Auftrag</button>
     <button id="bKmp" hidden title="Ansicht wechseln"></button>
-    <button id="bExp" title="Rapport als PDF">PDF</button>
     <button id="bSet" title="Einstellungen" aria-label="Einstellungen"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
 </header>
@@ -482,6 +481,8 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
     <h4 class="bc" style="font-size:19px;margin:14px 0 8px">Geöffnetes Ereignis</h4>
     <div class="g2"><label>Bezeichnung<input name="eName"></label><label>Einsatzleiter<input name="eEl"></label></div>
     <div class="row"><button type="button" id="bSwitch">Anderes Ereignis öffnen</button><button type="button" id="bCloseE" class="warnb">Ereignis abschliessen</button></div>
+    <h4 class="bc" style="font-size:19px;margin:14px 0 8px">Ausdrucken (PDF)</h4>
+    <div class="row"><button type="button" id="bExp">Ereignisrapport (Übersicht Aufträge)</button><button type="button" id="bExpJ">Journal</button></div>
   </div>
   <p class="hint" id="sInfo" style="margin-top:12px"></p>
   <button type="button" id="bAdm" style="width:100%">Stammdaten bearbeiten (Auftragsarten, Personal, Fahrzeuge)</button>
@@ -534,6 +535,6 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <script src="../shared/fwsync.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script src="app.js?v=0.18.4"></script>
+<script src="app.js?v=0.19.0"></script>
 </body>
 </html>

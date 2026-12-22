@@ -44,6 +44,7 @@ async function fill(D, step) {
     e.auftraege = (await sub(['mf_ereignisse', e.id, 'auftraege'])).sort((a, b) => a.nr - b.nr);
     e.log = (await sub(['mf_ereignisse', e.id, 'log'])).sort((a, b) => a.t - b.t);
     e.files = await sub(['mf_ereignisse', e.id, 'files']);
+    e.res = await sub(['mf_ereignisse', e.id, 'res']);
   }
   step('Atemschutz …');
   for (const e of D.asue) { e.teams = await sub(['einsaetze', e.id, 'teams']); e.log = (await sub(['einsaetze', e.id, 'log'])).sort((a, b) => a.t - b.t); }
@@ -115,7 +116,9 @@ function gesamtRows(D) {
 const STL = { offen: 'Offen', reko: 'Reko', pendent: 'Pendent', bew: 'In Bewältigung', nach: 'Nacharbeiten', abg: 'Abgeschlossen' };
 function mfPdf(e, foot) {
   const P = pdfDoc('Ereignisrapport Mehrfachereignis', [e.name || '', `Beginn ${dt(e.start)} - Ende ${e.closed ? dt(e.end) : 'laufend'}`], true);
-  P.kv([['Einsatzleiter', e.el], ['Führungsunterstützung', e.fu], ['Standort KP', e.kp], ['Lage', e.lage], ['Aufträge', `${e.auftraege.length} total - ${e.auftraege.filter(a => a.status === 'abg').length} abgeschlossen`]]);
+  const n = st => (e.res || []).filter(r => r.kind === 'p' && r.status === st).length, v = n('verfuegbar'), ez = n('einsatz'), ab = n('abgetreten');
+  P.kv([['Einsatzleiter', e.el], ['Führungsunterstützung', e.fu], ['Lage', e.lage], ['Aufträge', `${e.auftraege.length} total - ${e.auftraege.filter(a => a.status === 'abg').length} abgeschlossen`],
+    ['AdF ' + (e.closed ? 'beim Abschluss' : 'jetzt'), `${v + ez} eingerückt (${ez} im Einsatz, ${v} verfügbar)${ab ? `, ${ab} abgetreten` : ''}`]]);
   P.h('Aufträge');
   const cols = [['Nr', 28], ['Eingang', 70], ['Art / Adresse / Text', 300], ['Prio', 50], ['Status', 90], ['Abschluss', 232]];
   const sc = P.CW / cols.reduce((s, x) => s + x[1], 0); cols.forEach(x => x[1] *= sc);
@@ -130,7 +133,12 @@ function mfPdf(e, foot) {
     P.y += h; P.doc.setFillColor(LINE); P.doc.rect(P.M, P.y, P.CW, .6, 'F'); P.y += 2;
   }
   if (!e.auftraege.length) { P.t(P.M, P.y, 'Keine Aufträge.', 9, 0, MUTE); P.y += 14; }
-  P.h('Journal'); P.rows(e.log.map(l => ({ t: l.t, text: l.text, by: l.dev })));
+  return P.done(foot);
+}
+/* Journal des Mehrfachereignisses: eigenes PDF (Bastian 2026-12-22) */
+function mfJournalPdf(e, foot) {
+  const P = pdfDoc('Journal Mehrfachereignis', [e.name || '', `Einsatzleiter: ${e.el || '-'}  -  Beginn ${dt(e.start)} - Ende ${e.closed ? dt(e.end) : 'laufend'}`]);
+  P.rows(e.log.map(l => ({ t: l.t, text: l.text, by: l.dev })));
   return P.done(foot);
 }
 function asuePdf(e, foot) {
@@ -178,6 +186,7 @@ function fileList(D, E) {
     P.rows(j.eintraege.map(e => ({ t: e.t, text: e.text, by: e.who, prio: !!e.prio }))); return P.done(foot); } }));
   D.mf.forEach((e, i) => {
     L.push({ path: `Mehrfachereignisse/Ereignisrapport_${pad(i + 1)}_${slug(e.name)}.pdf`, grp: 'Mehrfachereignisse', label: `Ereignisrapport «${e.name || ''}» (${(e.auftraege || []).length} Aufträge)`, make: async () => mfPdf(e, foot) });
+    L.push({ path: `Mehrfachereignisse/Journal_${pad(i + 1)}_${slug(e.name)}.pdf`, grp: 'Mehrfachereignisse', label: `Journal «${e.name || ''}» (${(e.log || []).length} Einträge)`, make: async () => mfJournalPdf(e, foot) });
     (e.files || []).forEach(f => L.push({ path: `Mehrfachereignisse/Anhaenge/${slug(e.name)}/${f.id.slice(-6)}_${String(f.name || 'Anhang').replace(/[\\/:*?"<>|]+/g, '_')}`, grp: 'Mehrfachereignisse', label: `Anhang «${f.name || 'Anhang'}»`,
       make: async () => { const b = await chunks(['mf_ereignisse', e.id, 'files', f.id, 'chunks']); return b ? b64bin(b) : null; } }));
   });

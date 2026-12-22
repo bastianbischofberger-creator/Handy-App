@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.18.4';
+const VERSION = '0.19.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -1313,7 +1313,8 @@ function demo() {
 /* ================= Rapport (PDF) ================= */
 const clean = s => String(s ?? '').replace(/[–—−]/g, '-').replace(/[«»]/g, '"').replace(/·/g, '-').replace(/→/g, '->').replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
 const RED = '#c8102e', INK = '#16181a', MUTE = '#5b6166', LINE = '#cfcac3';
-function makePdf() {
+function makePdf(kind) {
+  const journal = kind === 'journal';
   const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 36, CW = W - 2 * M; let y = M;
   const font = (s, b, c) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(s); doc.setTextColor(c || INK); };
@@ -1321,20 +1322,27 @@ function makePdf() {
   const wrap = (s, w, size, b) => { font(size, b); return doc.splitTextToSize(clean(s || '-'), w); };
   const need = h => { if (y + h > H - M - 16) { doc.addPage(); y = M; return true; } return false; };
   try { const img = $('#logo'), c = document.createElement('canvas'); c.width = img.naturalWidth || 220; c.height = img.naturalHeight || 229; c.getContext('2d').drawImage(img, 0, 0); doc.addImage(c.toDataURL('image/png'), 'PNG', M, y, 46, 48); } catch (e) {}
-  t(M + 60, y + 2, 'Ereignisrapport Mehrfachereignis', 17, 1); t(M + 60, y + 24, S.settings.org || '', 10, 0, MUTE); t(M + 60, y + 37, 'Erstellt ' + dt(Date.now()) + (LP.get('dev') ? ' auf ' + LP.get('dev') : ''), 8.5, 0, MUTE);
+  t(M + 60, y + 2, journal ? 'Journal Mehrfachereignis' : 'Ereignisrapport Mehrfachereignis', 17, 1); t(M + 60, y + 24, S.settings.org || '', 10, 0, MUTE); t(M + 60, y + 37, 'Erstellt ' + dt(Date.now()) + (LP.get('dev') ? ' auf ' + LP.get('dev') : ''), 8.5, 0, MUTE);
   y += 58; doc.setFillColor(RED); doc.rect(M, y, CW, 2, 'F'); y += 10;
   const c = s => S.A.filter(a => a.status === s).length;
-  const meta = [['Ereignis', S.meta.name], ['Einsatzleiter', S.meta.el], ['Führungsunterstützung', S.meta.fu || '-'], ['Standort KP', S.meta.kp || '-'], ['Beginn', dt(S.meta.start)], ['Ende', S.meta.closed ? dt(S.meta.end) : 'laufend'],
+  const meta = [['Ereignis', S.meta.name], ['Einsatzleiter', S.meta.el], ['Führungsunterstützung', S.meta.fu || '-'], ['AdF ' + (S.meta.closed ? 'beim Abschluss' : 'Stand ' + hm(Date.now())), adfText(Object.values(S.res))], ['Beginn', dt(S.meta.start)], ['Ende', S.meta.closed ? dt(S.meta.end) : 'laufend'],
     ['Aufträge', `${S.A.length} total - ${c('abg')} abgeschlossen, ${S.A.length - c('abg')} offen`], ['Lage', S.meta.lage || '-']];
+  if (journal) {   // Journal: eigenes PDF, nur Kopf + alle Einträge
+    [['Ereignis', S.meta.name], ['Einsatzleiter', S.meta.el], ['Beginn', dt(S.meta.start)], ['Ende', S.meta.closed ? dt(S.meta.end) : 'laufend']].forEach((m, i) => { const x = M + i * CW / 4; t(x, y, m[0], 7.5, 0, MUTE); t(x, y + 9, wrap(m[1] || '-', CW / 4 - 10, 9.5, 1)[0], 9.5, 1); });
+    y += 36; t(M, y, `Journal (${S.log.length} Einträge)`, 13, 1, RED); y += 18;
+    for (const l of S.log) { const ls = wrap(l.text + (l.dev ? ' (' + l.dev + ')' : ''), CW - 70, 8.5); need(ls.length * 10.5 + 3); t(M, y, dmy(l.t).slice(0, 6) + ' ' + hm(l.t), 8.5, 1, MUTE); ls.forEach((ln, i) => t(M + 70, y + i * 10.5, ln, 8.5)); y += ls.length * 10.5 + 3; }
+    if (!S.log.length) t(M, y, 'Keine Einträge.', 9, 0, MUTE);
+    return pdfFoot(doc, W, H, M, font);
+  }
   meta.forEach((m, i) => { const x = M + (i % 4) * CW / 4, yy = y + Math.floor(i / 4) * 28; t(x, yy, m[0], 7.5, 0, MUTE); t(x, yy + 9, wrap(m[1] || '-', CW / 4 - 10, 9.5, 1)[0], 9.5, 1); });
   y += 64; t(M, y, 'Aufträge', 13, 1, RED); y += 18;
-  const cols = [['Nr', 24], ['Eingang', 48], ['Art / Adresse', 170], ['Prio', 30], ['Status', 70], ['Reko / Lage', 150], ['Mittel', 150], ['Abschluss', 128]];
+  const cols = [['Nr', 24], ['Eingang', 48], ['Art / Adresse', 160], ['Prio', 52], ['Status', 70], ['Reko / Lage', 150], ['Mittel', 150], ['Abschluss', 128]];
   const sc = CW / cols.reduce((s, x) => s + x[1], 0); cols.forEach(x => x[1] *= sc);
   const head = () => { doc.setFillColor('#f1efec'); doc.rect(M, y, CW, 15, 'F'); let x = M; cols.forEach(cl => { t(x + 3, y + 4, cl[0], 7.5, 1, MUTE); x += cl[1]; }); y += 17; };
   head();
   for (const a of [...S.A].sort((p, q) => p.nr - q.nr)) {
     const st = a.status === 'bew' ? (a.sub === 'vorort' ? 'Vor Ort tätig' : 'Disponiert') : STL[a.status];
-    const cells = [[String(a.nr)], [hm(a.tEin) + ' ' + (a.quelle || '')], [a.art + ' - ' + a.adresse + (a.text ? ' - ' + a.text : '')], [(PRIO_L[a.prio] || '-') + (a.sosi ? ' SoSi' : '')], [st],
+    const cells = [[String(a.nr)], [hm(a.tEin) + ' ' + (a.quelle || '')], [a.art + ' - ' + a.adresse + (a.text ? ' - ' + a.text : '')], [(a.prio === 'D' ? 'Dringend' : PRIO_L[a.prio] || '-') + (a.sosi ? ' SoSi' : '')], [st],
       [[a.reko ? 'Reko ' + a.reko.wer.join(', ') : (a.ohneReko ? 'ohne Reko' : ''), a.lageReko, a.bedarf ? 'Benötigt: ' + bedarfText(a.bedarf) : ''].filter(Boolean).join(' - ') || '-'],
       [assignedText(a) || '-'], [a.status === 'abg' ? hm(a.tAbg) + (a.abschluss ? ' ' + a.abschluss : '') : '-']].map((v, i) => wrap(v[0], cols[i][1] - 6, 8.5, i === 0));
     const h = Math.max(...cells.map(l => l.length)) * 10.5 + 6; if (need(h)) head();
@@ -1342,17 +1350,26 @@ function makePdf() {
     y += h; doc.setFillColor(LINE); doc.rect(M, y, CW, .6, 'F'); y += 2;
   }
   if (!S.A.length) { t(M, y, 'Keine Aufträge.', 9, 0, MUTE); y += 14; }
-  y += 14; need(40); t(M, y, 'Journal', 13, 1, RED); y += 18;
-  for (const l of S.log) { const ls = wrap(l.text + (l.dev ? ' (' + l.dev + ')' : ''), CW - 50, 8.5); need(ls.length * 10.5 + 3); t(M, y, hm(l.t), 8.5, 1, MUTE); ls.forEach((ln, i) => t(M + 50, y + i * 10.5, ln, 8.5)); y += ls.length * 10.5 + 3; }
+  return pdfFoot(doc, W, H, M, font);
+}
+function pdfFoot(doc, W, H, M, font) {
   const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); font(7.5, 0, MUTE); doc.text(clean(`${S.meta.name || ''} - ${S.settings.org || ''}`), M, H - 22); doc.text(`Seite ${i} / ${n}`, W - M, H - 22, { align: 'right' }); }
   return new Blob([doc.output('arraybuffer')], { type: 'application/pdf' });
 }
-$('#bExp').onclick = async () => { if (!may('rapport')) return nope();
+/* AdF-Stand aus Personal & Mittel: eingerückt = verfügbar + im Einsatz; abgetreten = war da, ist gegangen */
+function adfText(res) {
+  const n = st => res.filter(r => r && r.kind === 'p' && r.status === st).length, v = n('verfuegbar'), e = n('einsatz'), a = n('abgetreten');
+  return `${v + e} eingerückt (${e} im Einsatz, ${v} verfügbar)${a ? `, ${a} abgetreten` : ''}`;
+}
+async function exportPdf(kind) {
   if (!S.eid) return alert('Zuerst ein Ereignis öffnen.');
   if (!window.jspdf) return alert('PDF-Modul nicht geladen. App einmal mit Internet öffnen.');
-  try { const slug = clean(S.meta.name || '').replace(/[^A-Za-z0-9]+/g, '-').slice(0, 40); const r = await deliver(makePdf(), `Ereignisrapport_${stamp()}_${slug}.pdf`); if (r !== 'abgebrochen') log('Rapport als PDF exportiert'); }
+  const j = kind === 'journal';
+  try { const slug = clean(S.meta.name || '').replace(/[^A-Za-z0-9]+/g, '-').slice(0, 40); const r = await deliver(makePdf(kind), `${j ? 'Journal' : 'Ereignisrapport'}_${stamp()}_${slug}.pdf`); if (r !== 'abgebrochen' && !S.meta.closed) log((j ? 'Journal' : 'Rapport') + ' als PDF exportiert'); }
   catch (e) { alert('PDF fehlgeschlagen: ' + (e && e.message || e)); }
-};
+}
+$('#bExp').onclick = () => { if (!may('rapport')) return nope(); $('#dS').close(); exportPdf('rapport'); };
+$('#bExpJ').onclick = () => { if (!may('journal:sehen')) return nope(); $('#dS').close(); exportPdf('journal'); };
 
 /* Eigene Einstellungen (mf_settings) + zentrale Grunddaten (Kachel «Einstellungen»), falls vorhanden */
 function mergeSettings() {
