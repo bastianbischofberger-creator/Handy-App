@@ -166,6 +166,10 @@ main{max-width:1600px}
 .wg #map{flex:1 1 auto;height:auto !important;min-height:0}
 .wg .qj{flex:none}
 .wg .pzbox{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.ntx{box-sizing:border-box;min-height:110px;resize:vertical;line-height:1.4;margin-top:0}
+.ntx:focus{outline:none;border-color:var(--c)}.ntx[readonly]{opacity:.7}
+.wg .ntx{flex:1 1 auto;min-height:0;resize:none}
+.ntS{flex:1;font-size:14px;font-weight:400;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wg #map{isolation:isolate}
 @media(max-width:1000px){.wg{grid-template-columns:repeat(2,minmax(0,1fr))}.wg>.card,.wg>.card[data-w="3"]{grid-column:span 1}.wg>.card[data-w="4"],.wg>.card[data-w="6"]{grid-column:span 2}}
 @media(max-width:600px){.wg{grid-template-columns:1fr}.wg>.card[data-w]{grid-column:span 1}}
@@ -213,7 +217,20 @@ dialog.pvd.one .pvnav.pg{display:none}
 .pvs .st .thi{height:56px;border-radius:4px;background:rgba(255,255,255,.12);display:grid;place-items:center;overflow:hidden;font:700 10px Barlow,sans-serif;color:#fff}
 .pvs .st .thi img{max-width:100%;max-height:100%;display:block;background:#fff}
 .pvs .st>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvs .st .thi img.ph{width:100%;height:100%;object-fit:cover;background:#16181a}
+.pvbar b small{font:600 14px Barlow,sans-serif;opacity:.85;margin-left:8px}
 @media(max-height:640px){.pvs{display:none}}
+/* Vorschauzeile: iPad quer und PC als Spalte links, iPad hochkant und Handy als Zeile oben (Bastian 2026-12-22).
+   Umstellen: nur die Bedingung dieser Media-Query ändern (gleich in Einsatzleiter, Einsatzpläne, Einsatzbilder). */
+@media (orientation: landscape) and (min-width: 700px) {
+  :root dialog.pvd[open], :root dialog.bid[open] { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  dialog.pvd > :not(.pvbar), dialog.bid > :not(.pvbar) { min-height: 0; grid-row: 2; }
+  dialog.pvd > .pvbar, dialog.bid > .pvbar { grid-column: 1 / -1; }
+  dialog.pvd > .pvs:not([hidden]), dialog.bid > .pvs:not([hidden]) { display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; width: 128px; padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); }
+  .pvs .st { width: 100%; }
+  dialog.pvd > .pvs[hidden] + *, dialog.bid > .pvs[hidden] + * { grid-column: 1 / -1; }
+}
+
 .pvh .pvnb{width:38px;padding:0;flex:none}
 
 /* Feld «Bilder» */
@@ -267,6 +284,8 @@ dialog.bid[open]{display:flex}
         <section class="card" data-feld="docs"><h2>Einsatzdokumente <a class="btn" href="../plaene/">Alle Pläne</a></h2><div class="wgb" id="docs"></div></section>
         <section class="card" data-feld="mittel"><h2>Mittel <button type="button" class="btn" id="bMi" style="margin-left:auto">Bearbeiten</button><a class="btn" href="../mehrfach/" id="aMf" hidden>Mehrfachereignisse</a></h2><div class="wgb" id="mittel"></div></section>
         <section class="card" data-feld="pendenzen"><h2>Pendenzen <span id="pzN" hidden></span></h2><div id="pz" class="pzbox"></div></section>
+        <section class="card" data-feld="notizen"><h2>Notizen <span id="ntS" class="mute ntS"></span></h2>
+          <textarea id="ntTxt" class="ntx" maxlength="20000" placeholder="Eigene Notizen zum Einsatz – werden nicht ins Journal eingetragen …" aria-label="Notizen (nicht im Journal)"></textarea></section>
         <section class="card" data-feld="journal"><h2>Journal <a class="btn" href="../journal/#einsatz">Öffnen</a></h2>
           <div class="qj"><input id="qTxt" placeholder="Meldung eintragen …" autocomplete="off"><button type="button" id="qPrio" title="Prio-Meldung">!</button><button type="button" class="pri" id="qAdd">Eintragen</button></div><ul class="log wgb" id="jLog"></ul></section>
     </div>
@@ -281,7 +300,10 @@ dialog.bid[open]{display:flex}
   <button type="button" class="pri" data-v="klein" title="Die Seite bleibt klein im Feld «Einsatzdokumente»">Zurück zum Einsatzleiter</button>
 </div><div class="pvs" id="pvR" hidden></div><div class="pvbody" id="pvB" tabindex="-1" autofocus></div></dialog>
 
-<dialog id="dBi" class="bid" aria-label="Bild"><div class="pvbar"><b id="biLbT">Bild</b><span class="pvnav" id="biLbC"></span><a class="btn" href="../bilder/">In Einsatzbilder</a><form method="dialog" style="display:contents"><button class="pri">Schliessen</button></form></div>
+<dialog id="dBi" class="bid" aria-label="Bild"><div class="pvbar"><b id="biLbT">Bild</b>
+  <span class="pvnav"><button type="button" id="biLbP2" aria-label="Bild zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="biLbC"></span><button type="button" id="biLbN2" aria-label="Bild vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
+  <a class="btn" href="../bilder/">In Einsatzbilder</a><form method="dialog" style="display:contents"><button class="pri">Zurück zum Einsatzleiter</button></form></div>
+  <div class="pvs" id="biR"></div>
   <div class="bilb" id="biLbS"><img id="biLbI" alt=""><span id="biLbL" class="bil">Grosses Bild wird geladen …</span>
   <button type="button" class="bia l" id="biLbP" aria-label="Bild zurück">‹</button><button type="button" class="bia r" id="biLbN" aria-label="Bild vor">›</button></div></dialog>
 
@@ -321,7 +343,7 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwoffline.js?v=1"></script>
 <script src="../shared/fwpend.js?v=2"></script>
 <script src="../shared/fwmittel.js?v=1"></script>
-<script src="felder.js?v=4"></script>
-<script type="module" src="app.js?v=1.10.0"></script>
+<script src="felder.js?v=5"></script>
+<script type="module" src="app.js?v=1.12.0"></script>
 </body>
 </html>

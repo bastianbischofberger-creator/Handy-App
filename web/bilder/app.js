@@ -180,12 +180,27 @@ async function full(p) {
 function lbOpen(i) { LB.open = true; LB.i = i; $('#lb').hidden = false; lbRender(); }
 async function lbRender() {
   const p = S.fotos[LB.i]; if (!p) return lbClose();
-  $('#lbName').innerHTML = `${esc(p.name)}<small>${dmy(p.t)} ${hm(p.t)} · ${esc(p.by || '')}${p.src === 'qr' ? ' · per QR' : ''} · ${LB.i + 1} / ${S.fotos.length}</small>`;
+  $('#lbName').innerHTML = `${esc(p.name)}<small>Bild ${LB.i + 1}/${S.fotos.length} · ${dmy(p.t)} ${hm(p.t)} · ${esc(p.by || '')}${p.src === 'qr' ? ' · per QR' : ''}</small>`;
+  lbStrip();
   $('#lbImg').src = imgSrc(p.thumb); $('#lbLd').hidden = false; $('#lbLd').textContent = 'Lädt …';
   $('#lbP').disabled = LB.i <= 0; $('#lbN').disabled = LB.i >= S.fotos.length - 1;
   try { const u = await full(p); if (S.fotos[LB.i] === p) { $('#lbImg').src = u; $('#lbLd').hidden = true; } }
   catch (e) { $('#lbLd').textContent = navigator.onLine ? 'Bild wird noch hochgeladen …' : 'Offline – nur Vorschau'; }
 }
+/* Zeile mit allen Vorschaubildern; aktuelles weiss umrandet, antippen = dieses Bild */
+function lbStrip() {
+  const st = $('#lbS'), sig = S.fotos.map(x => x.id).join(',');
+  if (st.dataset.s !== sig) { st.dataset.s = sig;
+    st.innerHTML = S.fotos.map((x, i) => `<button type="button" data-li="${i}" title="${esc(x.name)}"><img alt="" src="${esc(imgSrc(x.thumb))}"><span>${i + 1} · ${hm(x.t)}</span></button>`).join(''); }
+  st.querySelectorAll('[data-li]').forEach(b => b.classList.toggle('on', +b.dataset.li === LB.i));
+  const cur = st.querySelector('.on'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+$('#lbS').addEventListener('click', e => { const b = e.target.closest('[data-li]'); if (b) { LB.i = +b.dataset.li; lbRender(); } });
+// wischen: nach links = nächstes Bild
+{ let x0 = null, y0 = 0; const el = $('#lb .lbimg');
+  el.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
+  el.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) (dx < 0 ? $('#lbN') : $('#lbP')).click(); }); }
 function lbClose() { LB.open = false; $('#lb').hidden = true; }
 $('#lbX').onclick = lbClose;
 $('#lbP').onclick = () => { if (LB.i > 0) { LB.i--; lbRender(); } };

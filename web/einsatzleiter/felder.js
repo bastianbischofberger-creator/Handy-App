@@ -17,6 +17,7 @@
     { id: 'mittel', name: 'Mittel', app: null, w: 2, h: 2 },
     { id: 'lage', name: 'Lage', app: 'lagekarte', w: 2, h: 2 },
     { id: 'pendenzen', name: 'Pendenzen', app: null, w: 2, h: 2 },
+    { id: 'notizen', name: 'Notizen', app: null, w: 2, h: 2 },
     { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 2 },
     { id: 'cllog', name: 'Journal Checklisten', app: 'checkliste', w: 2, h: 1 }
   ];
