@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.9.0';
+const VERSION = '1.9.1';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -206,23 +206,26 @@ async function pageTo(doc, n, cv, wCss, hCss, z) {   // Seite n so gross wie mö
   cv.style.width = Math.round(vp.width / dpr) + 'px'; cv.style.height = Math.round(vp.height / dpr) + 'px';
   tmp.width = tmp.height = 0;
 }
-async function openPdf(o, di) {
-  const D = docsOf(o), dm = D[di || 0]; if (!dm) return msg('Bei diesem Objekt ist kein Plan hinterlegt.');
-  V.o = o; V.dm = dm; V.doc = null; V.blob = null; V.page = 1; V.zoom = 1;
-  $('#pvT').textContent = o.name + (D.length > 1 ? ' · ' + (dm.titel || dm.name) : ''); $('#pvP').textContent = '';
-  $('#pvB').innerHTML = '<p class="empty">Plan wird geladen …</p>'; $('#dPv').showModal();
+/* Mehrere PDF: im offenen Plan mit ‹ › oder Wischen zum nächsten PDF (Bastian 2026-12-22: nicht jedes einzeln antippen) */
+async function openPdf(o, di, last) {
+  const D = docsOf(o); di = di || 0; const dm = D[di]; if (!dm) return msg('Bei diesem Objekt ist kein Plan hinterlegt.');
+  V.o = o; V.dm = dm; V.di = di; V.nd = D.length; V.doc = null; V.blob = null; V.page = 1; V.zoom = 1;
+  $('#pvT').textContent = o.name; $('#pvP').textContent = '';
+  const sel = $('#pvD'); sel.hidden = D.length < 2;
+  if (D.length > 1) { sel.innerHTML = D.map((x, i) => `<option value="${i}">${i + 1}/${D.length} · ${esc(x.titel || x.name)}</option>`).join(''); sel.value = String(di); }
+  $('#pvB').innerHTML = '<p class="empty">Plan wird geladen …</p>'; if (!$('#dPv').open) $('#dPv').showModal();
   try {
     await pdfLib(); const blob = await pdfBlob(o, dm); if (V.o !== o || V.dm !== dm) return;
     V.blob = blob; V.doc = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
     S.off[o.id] = o.upd; localStorage.setItem('pl-offline', JSON.stringify(S.off)); renderList();
   } catch (e) { if (V.o === o) $('#pvB').innerHTML = `<p class="empty">${!navigator.onLine ? 'Plan ist auf diesem Gerät noch nicht offline verfügbar.' : 'Plan konnte nicht geladen werden.'}</p>`; return; }
-  if (V.o === o) pvBuild(1);
+  if (V.o === o && V.dm === dm) pvBuild(last ? V.doc.numPages : 1);
 }
 function pvBuild(go) {
   const B = $('#pvB'), doc = V.doc; if (!doc) return;
   if (V.io) V.io.disconnect();
   B.innerHTML = '<div class="pvin">' + Array.from({ length: doc.numPages }, (_, i) => `<div class="pvpg" data-n="${i + 1}"><canvas></canvas><span>${i + 1}</span></div>`).join('') + '</div>';
-  $('#dPv').classList.toggle('one', doc.numPages < 2);
+  $('#dPv').classList.toggle('one', doc.numPages < 2 && (V.nd || 1) < 2);
   V.fw = B.clientWidth - 24; V.fh = B.clientHeight - 24;   // Zoom 1 = ganze Seite sichtbar; Zoom z = z-mal so gross
   // Platz reservieren (Seitenverhältnis der 1. Seite), dann nur sichtbare Seiten zeichnen
   doc.getPage(1).then(p => { const v = p.getViewport({ scale: 1 }), sc = Math.min(V.fw / v.width, V.fh / v.height) * V.zoom;
@@ -247,15 +250,23 @@ function pvZoom(z, fx, fy, mx, my) {
 const pvZoomBtn = f => { const B = $('#pvB'), mx = B.clientWidth / 2, my = B.clientHeight / 2; pvZoom(V.zoom * f, B.scrollLeft + mx, B.scrollTop + my, mx, my); };
 if (window.FWPinch) FWPinch.attach($('#pvB'), { zoom: () => V.zoom, min: 1, max: 5, done: pvZoom });
 function pvGo(n, smooth) {
-  if (!V.doc) return; n = Math.min(Math.max(1, n), V.doc.numPages); const d = $(`#pvB .pvpg[data-n="${n}"]`);
+  if (!V.doc) return;
+  if (n > V.doc.numPages && V.di < V.nd - 1) return openPdf(V.o, V.di + 1);        // nächstes PDF
+  if (n < 1 && V.di > 0) return openPdf(V.o, V.di - 1, true);                      // voriges PDF, letzte Seite
+  n = Math.min(Math.max(1, n), V.doc.numPages); const d = $(`#pvB .pvpg[data-n="${n}"]`);
   if (d) d.scrollIntoView({ block: 'start', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' }); V.page = n; pvLabel();
 }
-const pvLabel = () => { $('#pvP').textContent = V.doc ? `${V.page} / ${V.doc.numPages}` : ''; };
+const pvLabel = () => { $('#pvP').textContent = V.doc && V.doc.numPages > 1 ? `S. ${V.page}/${V.doc.numPages}` : ''; };
 $('#pvB').addEventListener('scroll', () => {
   const B = $('#pvB'), r = B.getBoundingClientRect(), y = r.top + r.height / 3; let n = V.page;
   for (const d of B.querySelectorAll('.pvpg')) { const q = d.getBoundingClientRect(); if (q.top <= y && q.bottom >= y) { n = +d.dataset.n; break; } }
   if (n !== V.page) { V.page = n; pvLabel(); }
 }, { passive: true });
+$('#pvD').addEventListener('change', e => { if (V.o) openPdf(V.o, +e.target.value); });
+{ let sx = 0, sy = 0, one = false;   // Wischen links/rechts (nur ungezoomt): nächstes/voriges Blatt
+  $('#pvB').addEventListener('touchstart', e => { one = e.touches.length === 1; if (one) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+  $('#pvB').addEventListener('touchend', e => { if (!one || e.touches.length || V.zoom > 1 || !V.doc) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) pvGo(V.page + (dx < 0 ? 1 : -1), true); }, { passive: true }); }
 $('#dPv').addEventListener('click', async e => {
   const b = e.target.closest('[data-v]'); if (!b) return; const a = b.dataset.v;
   if (a === 'prev') pvGo(V.page - 1, true); if (a === 'next') pvGo(V.page + 1, true);

@@ -82,6 +82,7 @@ dialog.pvd[open]{display:flex}
 .pvbody{display:block}.pvin{display:flex;flex-direction:column;align-items:flex-start;gap:12px;width:max-content;min-width:100%;transform-origin:0 0}
 .pvin .pvpg{margin-inline:auto}
 dialog.pvd.one .pvnav.pg{display:none}
+#pvD{width:auto;max-width:46vw;min-height:38px;margin:0;padding:4px 8px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 14px Barlow,sans-serif}#pvD option{color:#16181a}
 .pvbody:focus{outline:none}
 .pdfic.no{color:var(--mute);font-size:10px;text-align:center;line-height:1.1}
 .li-t .nopdf{color:var(--red);font-weight:700}
@@ -145,6 +146,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .pvbar{gap:6px 6px}.pvbar>*{order:2}.pvbar>b{order:0;flex:1 1 0}.pvbar>[data-v=zu]{order:0}
 .pvbar::before{content:"";flex-basis:100%;order:1}
 .pvbar button{padding:4px 10px;min-height:38px}
+.pvbar .pvnav:has([data-v=zin]){display:none}#pvP:empty{display:none}#pvD{max-width:42vw}
 .det{margin-top:10px}.det .info{overflow-wrap:anywhere}
 .det .acts{flex-direction:row;flex-wrap:wrap;min-width:0;width:100%}.det .acts button{flex:1 1 auto}
 #cG{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:2px;scrollbar-width:none}
@@ -186,7 +188,7 @@ input[type=range]:disabled{opacity:.45}
 
 <dialog id="dPv" class="pvd" aria-label="Einsatzplan"><div class="pvbar">
   <b id="pvT">Plan</b>
-  <span class="pvnav pg"><button type="button" data-v="prev" aria-label="Seite zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="pvP"></span><button type="button" data-v="next" aria-label="Seite vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
+  <span class="pvnav pg"><button type="button" data-v="prev" aria-label="Seite zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><select id="pvD" aria-label="PDF wählen" hidden></select><span id="pvP"></span><button type="button" data-v="next" aria-label="Seite vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
   <span class="pvnav"><button type="button" data-v="zout" aria-label="kleiner">−</button><button type="button" data-v="zin" aria-label="grösser">+</button></span>
   <button type="button" data-v="teilen" title="PDF teilen oder in «Dateien» sichern">Teilen</button>
   <button type="button" class="pri" data-v="zu">Schliessen</button>
@@ -256,6 +258,6 @@ input[type=range]:disabled{opacity:.45}
 <script src="../shared/fwpinch.js?v=1"></script>
 <script src="../shared/fwmusterplaene.js?v=5"></script>
 <script src="../shared/fwoffline.js?v=1"></script>
-<script type="module" src="app.js?v=1.9.0"></script>
+<script type="module" src="app.js?v=1.9.1"></script>
 </body>
 </html>
