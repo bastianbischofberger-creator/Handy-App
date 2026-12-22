@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.12.2';
+const VERSION = '3.12.3';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -902,6 +902,7 @@ $('#bAdd').onclick = () => need('trupps:bearbeiten', 'Trupps bearbeiten') && ope
 const shareUrl = k => new URL('lage.html?k=' + encodeURIComponent(k), location.href).href;
 const qrSvg = (t, c) => { const q = window.qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag(c || 7, 2); };
 $('#bExp').onclick = () => {
+  if ($('#dS').open) $('#dS').close();
   if (!need('teilen', 'Lage teilen')) return;
   if (!S.eid) return msg2('Zuerst einen Einsatz öffnen.');
   if (!BE.putPublic) return msg2('Teilen per QR-Code geht nur mit Synchronisation.');

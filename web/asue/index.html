@@ -161,7 +161,7 @@ input,select{display:block;width:100%;font:500 17px Barlow,sans-serif;min-height
 .err{color:var(--red);font-weight:600;min-height:1.2em;margin:0}
 .elist{list-style:none;margin:0 0 6px;padding:0;max-height:55vh;overflow:auto}
 .elist li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.admbtn{width:100%;margin:4px 0 8px}.admh{font:600 19px 'Barlow Condensed',sans-serif;margin:16px 0 8px;padding-top:10px;border-top:1px solid var(--line)}.admh small{font:400 13px Barlow,sans-serif;color:var(--mute);margin-left:6px}
+.admbtn{width:100%;margin:4px 0 8px}.shbtn{margin:0 0 12px;display:flex;align-items:center;justify-content:center;gap:10px}.shbtn svg{width:22px;height:22px;flex:none}.admh{font:600 19px 'Barlow Condensed',sans-serif;margin:16px 0 8px;padding-top:10px;border-top:1px solid var(--line)}.admh small{font:400 13px Barlow,sans-serif;color:var(--mute);margin-left:6px}
 #dX{width:min(680px,96vw)}.xmeta{padding:0;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}.xexp{padding:6px 0 0}
 .req{color:var(--red);font-weight:700}input.miss{border:2px solid var(--red);background:color-mix(in srgb,var(--red) 8%,var(--field))}
 .inq{position:relative}
@@ -343,7 +343,6 @@ label select+input{margin-top:6px}
     <button class="add" id="bAdd">+ Trupp</button>
     <button id="bList">Dashboard</button>
     <button id="bView" title="Ansicht wechseln"></button><button id="bLog" aria-pressed="false" title="Journal ein- und ausblenden">Journal</button>
-    <button id="bExp" class="icob" title="Lage per QR-Code teilen" aria-label="Lage teilen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
     <button id="bSet" class="icob" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   </div>
   <button type="button" class="sync" id="sync" title="Antippen: jetzt synchronisieren">Startet …</button>
@@ -412,6 +411,7 @@ label select+input{margin-top:6px}
 
 <dialog id="dS"><form method="dialog" id="fS">
   <h3>Einstellungen</h3>
+  <button type="button" id="bExp" class="admbtn shbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Lage per QR-Code teilen</button>
   <label>Dieses Gerät wird benutzt von (erscheint im Journal)
     <select name="devSel"><option value="">– bitte wählen –</option><option>Atemschutzüberwacher</option><option>Atemschutzoffizier</option><option value="__other">Anderer Name …</option></select>
     <input name="dev" placeholder="z. B. iPad 1" hidden></label>
@@ -564,6 +564,6 @@ label select+input{margin-top:6px}
 <script src="../shared/fwform.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script src="app.js?v=3.12.2"></script>
+<script src="app.js?v=3.12.3"></script>
 </body>
 </html>
