@@ -2,7 +2,7 @@
    Erstellt Freigaben (Firestore «sh_freigaben», ID = geheimer Schlüssel) mit ausgewählten Feldern.
    Live: Dieses Gerät liest laufend Einsatz (Startseite), Atemschutzüberwachung, Journal und Sperren und schreibt eine Kopie
    der gewählten Felder in die Freigabe. Momentaufnahme: einmalige Kopie. Empfänger: ansicht.html?k=… */
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 const CFG = window.SH_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -204,6 +204,15 @@ function showQr(sh) {
 }
 $('#qClose').onclick = () => $('#dQr').close();
 $('#qCopy').onclick = async () => { try { await navigator.clipboard.writeText(url(qrSh.id)); msg('Link kopiert'); } catch (e) { msg('Kopieren nicht möglich'); } };
+$('#qMail').onclick = () => {
+  const sh = qrSh, kurz = window.FWPlattform ? FWPlattform.kurz() : 'FW RTL', FW = fwRead();
+  const bis = sh.bisArt === 'ende' ? 'bis Einsatzende (spätestens ' + dhm(sh.bis) + ')' : 'bis ' + dhm(sh.bis);
+  const subj = `Einsatzdaten ${kurz}${FW && FW.bez ? ': ' + FW.bez : ''}`;
+  const body = [`Hallo ${sh.emp}`, '', `Hier sind unsere aktuellen Einsatzdaten${FW && FW.adr ? ' (' + FW.adr + ')' : ''}:`, url(sh.id), '',
+    `Der Link gilt ${bis}.`, sh.mode === 'live' ? 'Die Daten werden laufend aktualisiert, die Seite einfach offen lassen oder neu laden.' : 'Es ist eine Momentaufnahme.', '',
+    'Freundliche Grüsse', kurz].join('\n');
+  location.href = 'mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body);
+};
 $('#qShare').onclick = () => navigator.share({ title: 'Einsatzdaten ' + (window.FWPlattform ? FWPlattform.kurz() : 'FW RTL'), text: `Einsatzdaten für ${qrSh.emp}`, url: url(qrSh.id) }).catch(() => {});
 
 renderForm(); renderEin(); renderList(); boot();

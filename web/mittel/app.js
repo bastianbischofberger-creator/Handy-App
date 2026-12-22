@@ -4,7 +4,7 @@
    Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), sonst Auswahl der offenen Journale.
    Läuft ein Mehrfachereignis, zeigt die App dessen Fahrzeuge und AdF (dort geführt); Partner & Externe bleiben hier erfassbar.
    Keine Journaleinträge (Bastian: die Zeit des Abhakens ist nicht die echte Zeit). */
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -127,6 +127,23 @@ function render() {
   void s;
 }
 addEventListener('fw-zugriff', render);
+
+/* Zusammenfassung «was war im Einsatz» als PDF (gleich wie im Einsatzarchiv) */
+const JSPDF = '../journal/vendor/jspdf.umd.min.js';
+const loadPdf = () => window.jspdf ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = JSPDF; sc.onload = ok; sc.onerror = () => no(new Error('PDF-Modul nicht geladen')); document.head.appendChild(sc); });
+const slug = t => String(t || 'Einsatz').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'Einsatz';
+$('#bPdf').onclick = async () => {
+  const j = S.meta; if (!j) return;
+  if (FWMittel.bericht(j.mittel).leer) return msg('Noch keine Mittel eingetragen.');
+  try {
+    await loadPdf();
+    const buf = FWMittel.pdf(j.mittel, { title: j.title, ort: j.ort, el: j.el, start: j.start, org: window.FWPlattform ? FWPlattform.kurz() : '' });
+    const blob = new Blob([buf], { type: 'application/pdf' }), d = new Date(j.start || Date.now()), name = `Mittel_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${slug(j.title)}.pdf`;
+    const file = new File([blob], name, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  } catch (e) { msg('PDF ging nicht: ' + (e && e.message)); }
+};
 boot();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.MI_TEST = { S, render, VERSION };
