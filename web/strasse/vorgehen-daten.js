@@ -22,9 +22,9 @@ window.SR_HEFT = {
     achtung: 'Passive Sicherheitseinrichtungen: Airbags, Gurtstraffer.'
   },
 
-  /* Übersichtsskizze Brand: identisch auf den Seiten 4, 6, 18, 30, 32, 44 (jeweils links neben einer Auswahlseite, keinem Weg zugeordnet).
-     In der App bei Brand mit Elektro, Gas, Wasserstoff, unbekannt – nicht bei Herkömmlich (Auftrag Trupp 1: HV-Batterie / Gastank kühlen). */
-  skizze: { s: { auto: 18, lkw: 44 }, auftrag: [['Auftrag Trupp 1:', 'Kühlen der HV-Batterie / Gastank'], ['Auftrag Trupp 2:', 'Löschen des Fahrzeuges']] },
+  /* Skizze Brand: identisch auf S. 4, 6, 18 (Auto) und 30, 32, 44 (Lastwagen), jeweils links neben einer Auswahlseite.
+     In der App bei denselben Auswahlschritten: Lage (4/30), Antrieb bei Unfall (6/32), Antrieb bei Brand (18/44). */
+  skizze: { s: { auto: { lage: 4, unfall: 6, brand: 18 }, lkw: { lage: 30, unfall: 32, brand: 44 } }, auftrag: [['Auftrag Trupp 1:', 'Kühlen der HV-Batterie / Gastank'], ['Auftrag Trupp 2:', 'Löschen des Fahrzeuges']] },
 
   fahrzeug: [
     { id: 'auto', name: 'Auto', s: 3 },
