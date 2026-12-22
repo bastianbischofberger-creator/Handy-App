@@ -792,7 +792,7 @@ function renderPers() {
 }
 function savePers(list) { BE.putSettings({ ...S.settings, personal: list }); }
 $('#pfAdd').onclick = () => {
-  if (!need('einstellungen', 'Optionen der App')) return;
+  if (!need('einstellungen', 'Einstellungen der App')) return;
   const v = $('#pfV').value.trim(), n = $('#pfN').value.trim(), r = $('#pfR').value.trim(), nr = $('#pfNr').value.trim();
   if (!v || !n) { $('#pHint').textContent = 'Vorname und Name sind nötig.'; return; }
   const l = personal().map(p => ({ ...p }));
@@ -804,7 +804,7 @@ $('#pfAdd').onclick = () => {
 };
 $('#pList').addEventListener('click', e => {
   const ed = e.target.closest('[data-pe]'), dl = e.target.closest('[data-pd]');
-  if ((ed || dl) && !need('einstellungen', 'Optionen der App')) return;
+  if ((ed || dl) && !need('einstellungen', 'Einstellungen der App')) return;
   if (ed) { const p = personal().find(x => x.id === ed.dataset.pe); if (!p) return; pEdit = p.id; $('#pfV').value = p.vorname; $('#pfN').value = p.name; $('#pfR').value = p.rang || ''; $('#pfNr').value = p.nr || ''; $('#pfV').focus(); renderPers(); }
   if (dl) { const p = personal().find(x => x.id === dl.dataset.pd); if (!p) return; confirmBox('Person löschen?', `${p.rang || ''} ${p.name} ${p.vorname} wird aus dem Personalstamm entfernt.`, () => { savePers(personal().filter(x => x.id !== p.id)); setTimeout(renderPers, 50); }); }
 });
@@ -812,7 +812,7 @@ function renderAdList() {}
 const ADMIN_PIN = false; /* auf true setzen, um den Adminbereich mit PIN zu schützen */
 $('#fS').elements.devSel.addEventListener('change', e => { const f = $('#fS'), v = e.target.value;
   if (v === '__other') { f.elements.dev.hidden = false; f.elements.dev.value = ''; f.elements.dev.focus(); } else { f.elements.dev.hidden = true; f.elements.dev.value = v; } });
-$('#bAdmin').onclick = () => !may('einstellungen') ? nope('Optionen der App') : ADMIN_PIN ? openPin(S.settings.adminPin ? 'unlock' : 'set') : unlockAdmin();
+$('#bAdmin').onclick = () => !may('einstellungen') ? nope('Einstellungen der App') : ADMIN_PIN ? openPin(S.settings.adminPin ? 'unlock' : 'set') : unlockAdmin();
 $('#bPinChg').hidden = !ADMIN_PIN;
 $('#bPinChg').onclick = () => openPin('set');
 $('#pinCancel').onclick = () => $('#dPin').close();
@@ -902,6 +902,7 @@ $('#bAdd').onclick = () => need('trupps:bearbeiten', 'Trupps bearbeiten') && ope
 const shareUrl = k => new URL('lage.html?k=' + encodeURIComponent(k), location.href).href;
 const qrSvg = (t, c) => { const q = window.qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag(c || 7, 2); };
 $('#bExp').onclick = () => {
+  if ($('#dS').open) $('#dS').close();
   if (!need('teilen', 'Lage teilen')) return;
   if (!S.eid) return msg2('Zuerst einen Einsatz öffnen.');
   if (!BE.putPublic) return msg2('Teilen per QR-Code geht nur mit Synchronisation.');

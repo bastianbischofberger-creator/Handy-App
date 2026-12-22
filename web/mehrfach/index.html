@@ -285,7 +285,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
     <button id="bMap" data-go="karte" hidden title="Karte mit allen Aufträgen" aria-label="Karte mit allen Aufträgen"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
     <button class="wh" id="bNewA" hidden>+ Auftrag</button>
     <button id="bKmp" hidden title="Ansicht wechseln"></button>
-    <button id="bSet" title="Optionen" aria-label="Optionen"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <button id="bSet" title="Einstellungen" aria-label="Einstellungen"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
   <span class="sync" id="sync">Startet …</span>
 </header>
@@ -396,7 +396,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
       <div class="box"><div class="boxh"><h2>Personal</h2><button id="bAllIn" class="ghost">Alle einrücken</button></div><div class="sums" id="pSums"></div><ul class="plist" id="pList"></ul></div>
       <div class="box"><div class="boxh"><h2>Fahrzeuge &amp; Geräte</h2></div><div class="mgrid" id="mGrid"></div></div>
     </div>
-    <p class="hint" style="margin-top:12px">Personal und Fahrzeuge erfassen bzw. ändern: Optionen (☰) → Stammdaten.</p>
+    <p class="hint" style="margin-top:12px">Personal und Fahrzeuge erfassen bzw. ändern: Einstellungen (Zahnrad) → Stammdaten.</p>
   </section>
 </main>
 
@@ -473,9 +473,9 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
   <div class="dbtn"><button value="cancel" formnovalidate>Abbrechen</button><button class="okb" value="ok">Auftrag abschliessen</button></div>
 </form></dialog>
 
-<!-- Optionen -->
+<!-- Einstellungen -->
 <dialog id="dS"><form class="dp" id="fS" method="dialog">
-  <h3>Optionen</h3>
+  <h3>Einstellungen</h3>
   <label>Dieses Gerät wird benutzt von (erscheint im Journal)<input name="dev" placeholder="z. B. Disponent, iPad 1"></label>
   <div id="sEreignis">
     <h4 class="bc" style="font-size:19px;margin:14px 0 8px">Geöffnetes Ereignis</h4>
