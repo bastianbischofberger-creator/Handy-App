@@ -1,11 +1,13 @@
 /* Einsatzdaten teilen – gemeinsame Liste der teilbaren Felder und Standard-Auswahl.
    Genutzt von der App «Einsatzdaten teilen» (web/teilen) und von Einstellungen (Standard-Auswahl beim Teilen).
    Firestore config/teilen = { felder: ['einsatz', …], upd, by }. Fehlt das Dokument, gilt die eingebaute Auswahl (std: true).
-   Empfänger sehen eine Freigabe immer nur an (ansicht.html), sie können nie etwas ändern. */
+   Empfänger sehen eine Freigabe immer nur an (ansicht.html), sie können nie etwas ändern.
+   Nie teilbar: Notizen des Einsatzleiters, Personen-Namen aus Atemschutz und Mittel, Bilder, Einsatzpläne. */
 (function () {
   const KEY = 'fw-teilen-std';
   const FIELDS = [
     ['einsatz', 'Einsatz & Alarmzeit', true], ['adresse', 'Adresse', true], ['karte', 'Standort auf Karte', true], ['el', 'Einsatzleiter', true],
+    ['skizze', 'Lageskizze (Karte)', false], ['ap', 'Absprachepunkte', false], ['mittel', 'Mittel im Einsatz', false],
     ['tel', 'Telefon EL / KP', false], ['lage', 'Lagemeldung', true], ['treff', 'Treffpunkt / Zufahrt', false], ['jprio', 'Journal: Prio-Meldungen', false],
     ['jalle', 'Journal: alle Einträge', false], ['asue', 'Atemschutz: Übersicht', false], ['sperren', 'Aktive Strassensperren', false]
   ];
