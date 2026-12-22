@@ -162,6 +162,38 @@ main{max-width:1600px}
 .wgo .wgr button[data-a="hide"],.wgo .wgr button[data-a="show"]{font-size:14.5px}
 .wgo .wgr em{font-style:normal;color:var(--ink);min-width:44px;text-align:center}
 .wgo .wgaus{flex:1 0 100%;text-align:center;margin:0;color:var(--mute);font-weight:600}
+/* Einsatzplan im Einsatzleiter: Vorschau im Feld + grosses Fenster */
+#docs.haspv{display:flex;flex-direction:column;overflow:hidden}
+.pvw{flex:1;display:flex;flex-direction:column;min-height:0;gap:6px}
+.pvh{display:flex;align-items:center;gap:8px;flex:none}.pvh b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pvh small{color:var(--mute);font-weight:600;white-space:nowrap}
+.pvh button{min-height:34px;padding:2px 10px;font-size:13.5px}
+.pvc{flex:1;min-height:0;display:grid;place-items:center;padding:2px;background:color-mix(in srgb,var(--mute) 18%,var(--field));border-radius:8px;position:relative;overflow:hidden}
+.pvc canvas{display:block;box-shadow:0 1px 4px rgba(0,0,0,.3);background:#fff}
+.pvl{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-weight:600;font-size:14px}
+dialog.pvd{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;display:none;flex-direction:column;padding:0}
+dialog.pvd[open]{display:flex}
+.pvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--red);color:#fff;flex:none}
+.pvbar>b{flex:1 1 200px;font:600 20px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvbar .pvnav{display:flex;align-items:center;gap:4px;font-weight:600;font-size:14.5px;white-space:nowrap}
+.pvbar button,.pvbar .btn{min-height:40px;padding:4px 12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff}
+.pvbar button.pri{background:#fff;color:#16181a;border-color:#fff}
+.pvbody{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#5b6166;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.pvpg{position:relative;flex:none}.pvpg canvas{display:block;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.pvpg span{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:700;padding:1px 7px;border-radius:6px}
+/* Feld «Bilder» */
+.bif{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;touch-action:pan-y}
+.bif .empty{margin:auto}
+.bist{flex:1;min-height:0;padding:0;border:0;border-radius:8px;background:#16181a;display:block;position:relative;overflow:hidden;width:100%}
+.bist img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;-webkit-user-drag:none;user-select:none}
+.bia{position:absolute;top:calc(50% - 34px);width:44px;height:56px;min-height:0;padding:0;border-radius:10px;background:rgba(22,24,26,.55);border:0;color:#fff;font-size:34px;line-height:1}
+.bia.l{left:6px}.bia.r{right:6px}.bia:disabled{opacity:0;pointer-events:none}
+.bicap{flex:none;display:flex;gap:8px;align-items:baseline;padding-top:6px;min-width:0}.bicap b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}.bicap small{color:var(--mute);font-weight:600;white-space:nowrap;font-size:13px}
+dialog.bid{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;display:none;flex-direction:column;padding:0;background:#0d0e10}
+dialog.bid[open]{display:flex}
+.bilb{flex:1;min-height:0;position:relative;display:grid;place-items:center;touch-action:pan-y}
+.bilb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;-webkit-user-drag:none;user-select:none}
+.bilb .bia{top:calc(50% - 34px);width:56px;height:72px;font-size:44px}.bilb .bia.l{left:12px}.bilb .bia.r{right:12px}
+.bil{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:600;padding:3px 10px;border-radius:8px}
 /* kein Einsatz */
 .pick li button{width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;min-height:56px}
 .pick li button b{display:block}.pick li small{color:var(--mute)}
@@ -195,6 +227,7 @@ main{max-width:1600px}
         <section class="card" data-feld="cllog"><h2>Journal Checklisten</h2><ul class="log wgb" id="clLog"></ul></section>
         <section class="card" data-feld="bau"><h2>Gebäude · Atemschutz <a class="btn" href="../asue/">Atemschutzüberwachung öffnen</a></h2><div class="wgb" id="bau"></div></section>
         <section class="card" data-feld="lage"><h2>Lage <a class="btn" href="../#einsatz">Lagekarte öffnen</a></h2><div id="map"></div></section>
+        <section class="card" data-feld="bilder"><h2>Bilder <span id="biN" class="mute" style="flex:1;font-size:16px"></span><a class="btn" href="../bilder/">Öffnen</a></h2><div class="bif" id="bi"></div></section>
         <section class="card" data-feld="docs"><h2>Einsatzdokumente <a class="btn" href="../plaene/">Alle Pläne</a></h2><div class="wgb" id="docs"></div></section>
         <section class="card" data-feld="mittel"><h2>Mittel <a class="btn" href="../mehrfach/" id="aMf">Mehrfachereignisse</a></h2><div class="wgb" id="mittel"></div></section>
         <section class="card" data-feld="pendenzen"><h2>Pendenzen <span id="pzN" hidden></span></h2><div id="pz" class="pzbox"></div></section>
@@ -203,6 +236,18 @@ main{max-width:1600px}
     </div>
   </section>
 </main>
+
+<dialog id="dPv" class="pvd" aria-label="Einsatzplan"><div class="pvbar">
+  <b id="pvT">Plan</b>
+  <span class="pvnav"><button type="button" data-v="prev" aria-label="Seite zurück">◀</button><span id="pvP"></span><button type="button" data-v="next" aria-label="Seite vor">▶</button></span>
+  <span class="pvnav"><button type="button" data-v="zout" aria-label="kleiner">−</button><button type="button" data-v="zin" aria-label="grösser">+</button></span>
+  <a class="btn" id="pvA" href="../plaene/">In Einsatzpläne</a>
+  <button type="button" class="pri" data-v="klein" title="Zurück zum Einsatzleiter – die Seite bleibt verkleinert im Feld">Verkleinern</button>
+</div><div class="pvbody" id="pvB"></div></dialog>
+
+<dialog id="dBi" class="bid" aria-label="Bild"><div class="pvbar"><b id="biLbT">Bild</b><span class="pvnav" id="biLbC"></span><a class="btn" href="../bilder/">In Einsatzbilder</a><form method="dialog" style="display:contents"><button class="pri">Schliessen</button></form></div>
+  <div class="bilb" id="biLbS"><img id="biLbI" alt=""><span id="biLbL" class="bil">Grosses Bild wird geladen …</span>
+  <button type="button" class="bia l" id="biLbP" aria-label="Bild zurück">‹</button><button type="button" class="bia r" id="biLbN" aria-label="Bild vor">›</button></div></dialog>
 
 <dialog id="dEin"><form method="dialog" style="width:min(400px,92vw)">
   <h2 id="dEinT">Einsatz</h2>
@@ -238,7 +283,7 @@ main{max-width:1600px}
 <script src="../shared/fwstamm.js?v=5"></script>
 <script src="../shared/fwoffline.js?v=1"></script>
 <script src="../shared/fwpend.js?v=2"></script>
-<script src="felder.js?v=1"></script>
-<script type="module" src="app.js?v=1.5.2"></script>
+<script src="felder.js?v=2"></script>
+<script type="module" src="app.js?v=1.6.0"></script>
 </body>
 </html>
