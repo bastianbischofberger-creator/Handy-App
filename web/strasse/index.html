@@ -18,7 +18,7 @@
 <link rel="icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--field:light-dark(#f7f6f4,#24282c);--red:#c8102e;--warn:#f2b705;--ok:light-dark(#1d7a46,#45c47a);--c:#5b3a29}
+:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--field:light-dark(#f7f6f4,#24282c);--red:#c8102e;--warn:#f2b705;--ok:light-dark(#1d7a46,#45c47a);--dc:#5b6166}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none !important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
@@ -27,146 +27,116 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system
 .top a.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
 .top h1{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1}
 .top h1 small{display:block;font:500 14px Barlow,sans-serif;opacity:.9;margin-top:2px}
-#clock{font:700 clamp(30px,5.5vw,46px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
-button{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+#clock{font:700 clamp(28px,5vw,42px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+button,a.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 button.pri{background:var(--red);border-color:var(--red);color:#fff}
-main{max-width:900px;margin:0 auto;padding:14px max(3vw,14px) calc(30px + env(safe-area-inset-bottom))}
+button:disabled{opacity:.5;cursor:default}
+main{max-width:860px;margin:0 auto;padding:14px max(3vw,14px) calc(30px + env(safe-area-inset-bottom))}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
 .tabs button{flex:1 1 140px;min-height:52px;font-size:17px}
 .tabs button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
-h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
-h3{font:700 20px/1.1 "Barlow Condensed",sans-serif;margin:14px 0 6px}
+h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
+h3{font:700 21px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px;display:flex;align-items:center;gap:8px}
 .mute{color:var(--mute)}
-.ein{border:3px solid var(--c)}
-.timer{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.timer b{font:700 52px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
-.timer span{color:var(--mute);font-size:15px}
+.small{font-size:14px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Weg (Brotkrumen) */
+.weg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}
+.weg button{min-height:40px;padding:6px 12px;font-size:16px;border-radius:20px}
+.weg .sep{color:var(--mute);font-weight:700}
+.weg button.cur{border:2px solid var(--dc)}
+
+/* Frage */
+.frage h2{margin-bottom:14px}
+.wahl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.wahl button{min-height:92px;font-size:22px;justify-content:flex-start;text-align:left;padding:12px 16px;gap:16px;border:3px solid var(--c,var(--line));background:var(--card)}
+.wahl button small{display:block;font:500 16px Barlow,sans-serif;color:var(--mute)}
+.wahl .ic{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--c,var(--field));color:#fff;font:800 22px "Barlow Condensed",sans-serif}
+.wahl .ic svg{width:40px;height:40px}
+.wahl .ic.neutral{background:var(--field);color:var(--ink)}
+
+/* Ergebnis */
+.kopf{border:3px solid var(--dc);display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.kopf .tit{flex:1 1 260px}
+.kopf .tit b{display:block;font:700 26px/1.1 "Barlow Condensed",sans-serif}
+.kopf .tit span{color:var(--mute);font-size:14px}
+.gefahr{border:3px solid var(--red)}
+.gefahr h3{color:var(--red)}
+.gefahr ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.gefahr li{display:flex;gap:10px;font-size:17px;line-height:1.35}
+.gefahr li::before{content:"➔";color:var(--red);font-weight:800;flex:none}
+.gefahr li b.gt{display:block}
+.notiz{margin:12px 0 0;padding:10px 12px;border:1px solid var(--warn);border-radius:8px;background:color-mix(in srgb,var(--warn) 15%,var(--card));font-size:15px}
+.tri{display:inline-block;color:var(--red);font-weight:800}
+.skizze{border:3px solid var(--warn)}
+.skizze svg{display:block;width:100%;max-width:520px;height:auto;margin:0 auto}
+.auftrag{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:10px}
+.auftrag div{border:2px solid var(--red);border-radius:8px;padding:8px 12px;color:var(--red);font-style:italic;font-weight:700}
+.schritte{border:3px solid #1da1e0}
 .steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.steps button{width:100%;justify-content:flex-start;text-align:left;min-height:64px;font-size:18px;padding:10px 14px;gap:14px}
-.steps .ck{flex:none;width:34px;height:34px;border-radius:8px;border:3px solid var(--line);display:grid;place-items:center;font-size:22px;font-weight:800;color:#fff}
+.steps li.h{font:700 19px "Barlow Condensed",sans-serif;margin:10px 0 0}
+.steps button{width:100%;justify-content:flex-start;text-align:left;min-height:60px;font-size:18px;font-weight:500;padding:10px 14px;gap:14px;line-height:1.3}
+.steps .ck{flex:none;width:34px;height:34px;border-radius:8px;border:3px solid var(--line);display:grid;place-items:center;font-size:22px;font-weight:800;color:#fff;background:var(--card)}
 .steps .tx{flex:1}
 .steps .tm{font:700 20px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
 .steps .done{background:color-mix(in srgb,var(--ok) 12%,var(--card));border-color:var(--ok)}
 .steps .done .ck{background:var(--ok);border-color:var(--ok)}
 .steps .done .tm{color:var(--ok)}
-.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.drv{border:3px solid var(--dc)}
-.drv ul{margin:6px 0 0;padding-left:22px}.drv li{margin-bottom:6px}
-.warnbox{background:color-mix(in srgb,var(--warn) 22%,var(--card));border:1px solid var(--warn);border-radius:10px;padding:10px 14px;font-size:15px;margin-bottom:14px}
-label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:12px}
-input,textarea{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px}
-textarea{min-height:260px;resize:vertical}
-.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
-#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:20;max-width:90vw}
+.regeln{border:3px solid #1da1e0}
+.regeln summary{font:700 21px "Barlow Condensed",sans-serif;cursor:pointer;min-height:36px;display:flex;align-items:center}
+.regeln .ar{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:18px;font-weight:600;margin:10px 0}
+.regeln .ar b{color:var(--red);font:800 22px "Barlow Condensed",sans-serif}
+.quelle{font-size:13px;color:var(--mute);text-align:center;margin:18px 0 0}
+.info{font-size:14px;color:var(--mute);margin:0 0 10px}
+
+/* Vollbild-Ansichten (Euro Rescue, Originalseiten) */
+.voll{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
+.voll .vk{background:var(--red);color:#fff;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) max(3vw,12px) 8px;flex-wrap:wrap}
+.voll .vk b{flex:1;font:600 20px "Barlow Condensed",sans-serif}
+.voll .vk button,.voll .vk a.btn{min-height:40px;font-size:15px;background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.4);color:#fff}
+.voll iframe{flex:1;border:0;width:100%;background:#fff}
+.voll .vb{flex:1;overflow:auto;padding:14px max(3vw,12px) calc(20px + env(safe-area-inset-bottom))}
+.seiten{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;max-width:1000px;margin:0 auto}
+.seiten figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seiten img{display:block;width:100%;height:auto}
+.seiten figcaption{font-size:13px;color:#555;text-align:center;padding:4px}
+.hinweis{max-width:520px;margin:30px auto;text-align:center}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:12px;text-align:left}
+input{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px}
+.err{color:var(--red);font-weight:600;min-height:1em}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:80;max-width:90vw}
 #msg:empty{display:none}
-@media(max-width:480px){.top h1{font-size:20px}.top h1 small{display:none}.timer b{font-size:40px}}
+@media(max-width:480px){.top h1{font-size:20px}.top h1 small{display:none}.wahl button{min-height:78px;font-size:20px}.steps button{font-size:17px}}
 </style>
 </head>
 <body>
 <header class="top">
   <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
-  <h1>Strassenrettung<small>Ablauf, Antriebe, Rettungsdatenblätter</small></h1>
+  <h1>Strassenrettung<small>Vorgehen Fahrzeug · Unfall und Brand</small></h1>
   <div id="clock">--:--</div>
 </header>
 <main>
-  <nav class="tabs" id="tabs">
-    <button type="button" data-t="ablauf" class="on">Ablauf</button>
-    <button type="button" data-t="antriebe">Antriebe</button>
-    <button type="button" data-t="rdb">Rettungsdatenblatt</button>
-    <button type="button" data-t="setup">Checkliste anpassen</button>
-  </nav>
-
-  <!-- Ablauf -->
-  <section id="t-ablauf">
-    <div class="card ein">
-      <div class="mute" id="fwInfo">Kein aktiver Einsatz auf der Startseite</div>
-      <div class="timer"><b id="since">--:--</b><span id="sinceL">Zeit seit Start</span></div>
-      <div class="btns"><button type="button" class="pri" id="bStart">Start – Eintreffen Unfallstelle</button><button type="button" id="bCopy">Protokoll kopieren</button><button type="button" id="bReset">Neu beginnen</button></div>
-    </div>
-    <div class="card">
-      <h2>Ablauf</h2>
-      <p class="mute" style="margin:-4px 0 12px">Schritt antippen = erledigt mit Uhrzeit. Nochmals antippen = zurücksetzen.</p>
-      <ul class="steps" id="steps"></ul>
-    </div>
-  </section>
-
-  <!-- Antriebe -->
-  <section id="t-antriebe" hidden>
-    <div class="warnbox">Kurzhinweise zur Orientierung. Massgebend sind das Rettungsdatenblatt des Fahrzeugs und die Vorgaben von FKS und Kommando.</div>
-    <div class="card drv" style="--dc:#5b6166">
-      <h2>Antrieb erkennen</h2>
-      <ul>
-        <li>Schriftzug am Heck oder an der Seite (z. B. «Electric», «Hybrid», «e-», «CNG», «Hydrogen»)</li>
-        <li>Ladeklappe zusätzlich zum oder statt Tankdeckel</li>
-        <li>Orange Kabel im Motorraum oder Unterboden = Hochvolt</li>
-        <li>Fehlender Auspuff, Fahrzeug «lautlos» betriebsbereit (READY-Anzeige)</li>
-        <li>Im Zweifel: wie Hochvolt-Fahrzeug behandeln, Rettungsdatenblatt abrufen</li>
-      </ul>
-    </div>
-    <div class="card drv" style="--dc:#d96c00">
-      <h2>Elektro &amp; Hybrid (Hochvolt)</h2>
-      <ul>
-        <li>Fahrzeug gegen Wegrollen sichern (Parkstellung, Feststellbremse, Unterlegkeile)</li>
-        <li>Fahrzeug ausschalten, Schlüssel ausser Reichweite bringen</li>
-        <li>Hochvolt-System gemäss Rettungsdatenblatt deaktivieren (Trennstelle, 12-V-Batterie)</li>
-        <li>Orange Kabel und Batteriegehäuse nicht beschädigen, Schneidzonen beachten</li>
-        <li>Batterie mit Wärmebildkamera überwachen, auch nach der Rettung</li>
-        <li>Batteriebrand: grosse Wassermengen, lange Kühlung, Wiederentzündung möglich</li>
-      </ul>
-    </div>
-    <div class="card drv" style="--dc:#1565c0">
-      <h2>Gas (CNG / LPG)</h2>
-      <ul>
-        <li>Austritt (Zischen, Geruch bei LPG) → Zündquellen fernhalten, Abstand, Gasmessung</li>
-        <li>Lage der Tanks und Leitungen gemäss Rettungsdatenblatt, nicht hineinschneiden</li>
-        <li>Bei Brand: Druckentlastung / Abblasen möglich, Stichflamme – Abstand halten</li>
-      </ul>
-    </div>
-    <div class="card drv" style="--dc:#1d7a46">
-      <h2>Wasserstoff (H₂)</h2>
-      <ul>
-        <li>Flamme kaum sichtbar → Wärmebildkamera verwenden</li>
-        <li>Austritt: Bereich grossräumig meiden, Zündquellen fernhalten</li>
-        <li>Tanks und Leitungen gemäss Rettungsdatenblatt, nicht hineinschneiden</li>
-      </ul>
-    </div>
-  </section>
-
-  <!-- Rettungsdatenblatt -->
-  <section id="t-rdb" hidden>
-    <div class="card">
-      <h2>Rettungsdatenblatt suchen</h2>
-      <p class="mute" style="margin-top:-4px">Zeigt Airbags, Verstärkungen, Batterie, Tanks und Trennstellen des Fahrzeugs.</p>
-      <div class="row">
-        <label>Marke<input id="rMarke" placeholder="z. B. Škoda" autocomplete="off"></label>
-        <label>Modell<input id="rModell" placeholder="z. B. Enyaq" autocomplete="off"></label>
-        <label>Jahrgang<input id="rJahr" inputmode="numeric" placeholder="z. B. 2024" autocomplete="off"></label>
-      </div>
-      <div class="btns"><button type="button" class="pri" id="bRdb">Rettungsdatenblatt im Web suchen</button></div>
-    </div>
-    <div class="card">
-      <h3 style="margin-top:0">Tipps</h3>
-      <ul style="margin:0;padding-left:22px">
-        <li>App <b>«Euro Rescue»</b> von Euro NCAP (gratis im App Store / Play Store): Rettungsdatenblätter vieler Hersteller, auch offline.</li>
-        <li>Halter und Fahrzeugdaten über das Kennzeichen: über die Polizei bzw. Einsatzzentrale abfragen lassen.</li>
-        <li>Rettungskarte oft hinter der Sonnenblende auf der Fahrerseite.</li>
-      </ul>
-    </div>
-  </section>
-
-  <!-- Checkliste anpassen -->
-  <section id="t-setup" hidden>
-    <div class="card">
-      <h2>Checkliste anpassen</h2>
-      <p class="mute" style="margin-top:-4px">Ein Schritt pro Zeile. Gilt für dieses Gerät.</p>
-      <label>Schritte<textarea id="setSteps"></textarea></label>
-      <div class="btns"><button type="button" class="pri" id="bSave">Speichern</button><button type="button" id="bDefault">Standard wiederherstellen</button></div>
-    </div>
-  </section>
+  <!-- Weitere Teile der App kommen später als Reiter dazu (siehe TEILE in app.js). -->
+  <nav class="tabs" id="tabs" hidden></nav>
+  <section id="t-vorgehen"></section>
 </main>
+
+<div class="voll" id="vEuro" hidden>
+  <div class="vk"><button type="button" data-zu="vEuro">← Zurück</button><b>Euro Rescue</b><a class="btn" id="euroNeu" href="https://rescue.euroncap.com/" target="_blank" rel="noopener">Im Browser öffnen</a></div>
+  <div class="vb" id="euroOff" hidden><div class="card hinweis"><h2>Kein Internet</h2><p>Die Webseite von Euro Rescue braucht Internet. Ohne Netz die App <b>«Euro Rescue»</b> auf dem Handy öffnen – dort sind die Rettungsdatenblätter auch offline gespeichert.</p></div></div>
+</div>
+
+<div class="voll" id="vHeft" hidden>
+  <div class="vk"><button type="button" data-zu="vHeft">← Zurück</button><b id="heftTit">Originalseiten</b></div>
+  <div class="vb" id="heftBody"></div>
+</div>
+
 <div id="msg"></div>
-<script src="app.js?v=1.0.0"></script>
+<script src="config.js?v=1.0.0"></script>
+<script src="vorgehen-daten.js?v=2.0.0"></script>
+<script type="module" src="app.js?v=2.0.0"></script>
 </body>
 </html>

@@ -312,6 +312,15 @@ service cloud.firestore {
       match /chunks/{c} { allow read, write: if staff(); }
     }
 
+    // ---------- Strassenrettung: Seitenbilder des SFV-Behelfs «Herangehensweise und Löschen von Fahrzeugen» ----------
+    // Urheberrecht beim SFV: nur Konten lesen (Knopf «Originalseiten»), nur Administratoren laden das Heft hoch.
+    match /sr_heft/{sid} {
+      allow read: if staff();
+      allow create, update: if admin() && sid.matches('p[0-9]{2}|info')
+        && (sid == 'info' || (request.resource.data.d is string && request.resource.data.d.size() < 1000000));
+      allow delete: if admin();
+    }
+
     // ---------- Einsatzbilder ----------
     // Konten: alles. AdF (anonym, per QR): Einsatz lesen und eigene Fotos hochladen, solange «offen».
     function biOffen(eid) {
