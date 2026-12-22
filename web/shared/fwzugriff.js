@@ -57,6 +57,8 @@
     { id: 'fuehrung', name: 'Führungsorganisation', path: 'fuehrung', rechte: [
       { id: 'bearbeiten', name: 'Führungswechsel erfassen und Führungsorganisation ändern', standard: true }
     ] },
+    // Einsatzdisplay ELW: einstellen, was der Bildschirm (TV) im ELW zeigt. Der TV selbst braucht keine Anmeldung (fester Link).
+    { id: 'elw', name: 'Einsatzdisplay ELW', path: 'elw' },
     { id: 'schicht', name: 'Schichtplanung', path: 'schicht' },
     { id: 'schaden', name: 'Schadenmeldung', path: 'schaden' },
     { id: 'wasser', name: 'Wassertransport', path: 'wasser' },

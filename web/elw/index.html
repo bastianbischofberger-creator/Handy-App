@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<script src="../shared/fwdemo.js?v=4"></script>
+<script src="../shared/fwzugriff.js?v=13" data-app="elw"></script>
+<script src="../shared/fwschnell.js?v=8" data-app="elw" defer></script>
+<script src="../shared/fwplattform.js?v=4"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="../shared/nozoom.js?v=1"></script>
+<title>Einsatzdisplay ELW</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Einsatzdisplay">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--field:light-dark(#f7f6f4,#24282c);--red:#c8102e;--warn:#f2b705;--ok:light-dark(#1d7a46,#45c47a);--c:#2b4c7e;--old:light-dark(#8a5a00,#f0b44c)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+.top{position:sticky;top:0;z-index:1000;background:var(--red);color:#fff;display:flex;align-items:center;gap:10px 16px;padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}
+.top a.logo{flex:none;width:52px;height:54px;display:grid;place-items:center}
+.top a.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+.top h1{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1}
+.top{flex-wrap:wrap}.top h1{flex:1 1 auto;min-width:min-content}.top .sync{order:9;margin-left:auto}
+.top h1 small{display:block;font:500 14px Barlow,sans-serif;opacity:.9;margin-top:2px}
+#clock{font:700 clamp(28px,5vw,42px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sync{font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap}
+.sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb;vertical-align:1px}
+.sync.ok::before{background:#5ee08f}.sync.warn::before{background:var(--warn)}.sync.err::before{background:#fff;outline:2px solid #000}
+button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button.pri{background:var(--c);border-color:var(--c);color:#fff}
+button.danger{color:var(--red)}
+button:disabled{opacity:.5}
+main{max-width:1280px;margin:0 auto;padding:14px max(2vw,12px) calc(30px + env(safe-area-inset-bottom))}
+.test{background:var(--warn);color:#1a1a1a;border-radius:10px;padding:10px 14px;font-weight:600;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.mute{color:var(--mute)}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.bar input{flex:1 1 260px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:12px}
+input,select,textarea{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px}
+textarea{min-height:70px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:40px;padding:4px 12px;border-radius:999px}
+.chips button.on{background:var(--c);border-color:var(--c);color:#fff}
+.lay{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:14px;align-items:start}
+@media(max-width:900px){.lay{grid-template-columns:1fr}}
+.stack{display:flex;flex-direction:column;gap:14px}
+.sticky{position:sticky;top:96px}
+@media(max-width:900px){.sticky{position:static}}
+.card.acc{border:3px solid var(--c)}
+.url{font:600 15px/1.35 ui-monospace,Menlo,monospace;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;word-break:break-all;user-select:all;margin:0 0 10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.chips{margin-bottom:6px}
+.chips button small{display:block;font-size:12px;font-weight:500;opacity:.85}
+.chips button{flex-direction:column;gap:0;line-height:1.15;border-radius:12px;padding:6px 14px}
+.now{font-size:15px;margin:6px 0 0}.now b{font-weight:700}
+.fl{list-style:none;margin:0;padding:0}
+.fl li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.fl li:first-child{border-top:0}
+.fl label{flex:1;display:flex;gap:10px;align-items:flex-start;margin:0;color:var(--ink);font-size:16px;font-weight:600;cursor:pointer}
+.fl label input{width:24px;height:24px;min-height:0;margin:2px 0 0;flex:none;accent-color:var(--c)}
+.fl label small{display:block;font-weight:500;color:var(--mute);font-size:13.5px}
+.fl li.off label{opacity:.6}
+.fl .mv{flex:none;display:flex;gap:4px}
+.fl .mv button{min-height:40px;min-width:44px;padding:4px}
+.pv{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#0b0f14;border:1px solid var(--line)}
+.pv iframe{pointer-events:none;position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0}
+.pvh{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap}
+.pvh h2{margin:0}
+.tag{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--field);border:1px solid var(--line)}
+.tag.live{background:#1d7a46;border-color:#1d7a46;color:#fff}
+.st{font-size:14px;color:var(--mute);margin:10px 0 0}
+.st.warn{color:var(--old);font-weight:600}
+dialog{border:0;border-radius:14px;padding:18px;background:var(--card);color:var(--ink);max-width:min(440px,94vw);text-align:center}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+#qr svg{width:100%;height:auto;max-width:320px;background:#fff;border-radius:8px}
+.empty{padding:20px;text-align:center;color:var(--mute)}
+.ein{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:3px solid #d35400;border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.ein div{flex:1 1 220px}.ein small{display:block;font-size:13px;color:var(--mute);font-weight:600}.ein b{display:block;font:700 22px/1.15 "Barlow Condensed",sans-serif}
+.ein .sum{font-size:15px;font-weight:600;color:#d35400}
+.jl{list-style:none;margin:0;padding:0}.jl li button{width:100%;justify-content:space-between;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:10px 6px;min-height:60px}
+.jl b{display:block;font-size:18px}.jl small{display:block;color:var(--mute);font-weight:500}
+#login{position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:16px}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:4000;max-width:90vw}
+#msg:empty{display:none}
+.err{color:var(--red);font-weight:600;margin:0}.err:empty{display:none}
+@media(max-width:520px){.top h1 small{display:none}}
+.top .sync{color:#fff}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
+  <h1>Einsatzdisplay ELW<small id="sub">Was der Bildschirm im ELW zeigt</small></h1>
+  <div id="clock">--:--</div>
+  <span class="sync" id="sync">Startet …</span>
+</header>
+<main>
+<div class="lay">
+  <div class="stack">
+    <section class="card acc" id="cLink">
+      <h2>Link für den Bildschirm</h2>
+      <div id="linkNo" hidden>
+        <p style="margin:0 0 10px">Der Bildschirm im ELW öffnet einen festen Link, ohne Anmeldung. Er bleibt für alle Einsätze gleich.</p>
+        <button type="button" class="pri" id="bMake">Link erstellen</button>
+      </div>
+      <div id="linkYes" hidden>
+        <p class="url" id="url"></p>
+        <div class="btns">
+          <button type="button" id="bCopy">Link kopieren</button>
+          <button type="button" id="bQr">QR-Code</button>
+          <a class="btn" id="bOpen" target="_blank" rel="noopener">Bildschirm öffnen</a>
+          <button type="button" class="danger" id="bNew">Neuen Link erstellen</button>
+        </div>
+        <p class="st">Auf dem TV im Browser diesen Link öffnen. Wer den Link kennt, sieht die angewählten Felder. Mit «Neuen Link erstellen» funktioniert der alte nicht mehr.</p>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Welcher Einsatz?</h2>
+      <div class="chips" id="cEin"></div>
+      <p class="now" id="now"></p>
+    </section>
+    <section class="card">
+      <h2>Felder auf dem Bildschirm</h2>
+      <p class="mute" style="margin:-4px 0 8px;font-size:14px">Anhaken, was zu sehen ist. Mit ▲ ▼ die Reihenfolge ändern: Lageskizze kommt gross links, die anderen Felder rechts davon von oben nach unten. Einsatz, Adresse, Alarmzeit und Uhr stehen immer oben.</p>
+      <ul class="fl" id="fl"></ul>
+      <div class="btns" style="margin-top:10px"><button type="button" id="bStd">Standard wiederherstellen</button></div>
+    </section>
+  </div>
+  <section class="card sticky">
+    <div class="pvh"><h2>Vorschau</h2><span class="tag" id="pvTag">–</span></div>
+    <div class="pv" id="pv"><iframe id="pvF" title="Vorschau Einsatzdisplay" tabindex="-1"></iframe></div>
+    <p class="st" id="st"></p>
+  </section>
+</div>
+</main>
+<dialog id="dQr"><h2 style="margin:0 0 8px">Link für den Bildschirm</h2><div id="qr"></div><p class="mute" style="font-size:14px">Mit dem Handy scannen und den Link an den TV senden, oder auf dem TV direkt eintippen.</p><button type="button" id="qClose" style="width:100%">Schliessen</button></dialog>
+<div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
+  <img src="logo.png" data-fw-logo alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center">Anmelden</h2>
+  <p class="mute" style="margin:0 0 12px;font-size:14px">Gleiches Konto wie Einsatzleiter und Einsatzjournal.</p>
+  <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
+  <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
+  <p class="err" id="lErr"></p>
+  <button class="pri" style="width:100%">Anmelden</button>
+</form></div>
+<div id="msg"></div>
+<script src="config.js?v=1.0.0"></script>
+<script src="../shared/fwsync.js?v=3"></script>
+<script src="../shared/fwui.js?v=1"></script>
+<script src="../shared/lagetypen.js?v=2"></script>
+<script src="../vendor/qrcode-generator/qrcode.js"></script>
+<script src="../shared/fwelw.js?v=1"></script>
+<script type="module" src="app.js?v=1.0.0"></script>
+</body>
+</html>

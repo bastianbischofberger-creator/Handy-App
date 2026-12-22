@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau, Schalter für die Muster-Knöpfe in den Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.12.0';
+const VERSION = '1.12.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -484,7 +484,7 @@ const need = () => { if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return
 // Gruppen für die Übersicht (Apps, die hier fehlen, erscheinen unter «Weitere Apps»)
 const GRUPPEN = [
   ['Im Einsatz', ['einsatzleiter', 'fuehrung', 'lagekarte', 'journal', 'mittel', 'asue', 'mehrfach', 'checkliste', 'bilder', 'wasser', 'strasse', 'gefahrgut', 'route']],
-  ['Alarm', ['aufgebot', 'alarmstufe', 'alarm']],
+  ['Alarm', ['aufgebot', 'alarmstufe', 'alarm', 'elw']],
   ['Planung & Wissen', ['plaene', 'schicht', 'wiki', 'teilen', 'schaden']],
   ['Verwaltung', ['archiv', 'einstellungen']]
 ];
