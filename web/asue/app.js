@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.11.0';
+const VERSION = '3.12.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -405,7 +405,7 @@ $('#fImport').addEventListener('change', async e => {
 $('#bClose').onclick = () => { $('#dE').close();
   if (!need('einsatz', 'Einsatz eröffnen und abschliessen')) return;
   const inside = S.teams.filter(t => t.status === 'innen' || t.status === 'rueckzug').length;
-  confirmBox('Einsatz abschliessen?', inside ? `Achtung: ${inside} Trupp(s) sind noch nicht als draussen erfasst.` : 'Der Einsatz wird archiviert. Du kannst ihn unter «Einsätze» jederzeit wieder öffnen und das Protokoll exportieren.', () => {
+  confirmBox('Einsatz abschliessen?', inside ? `Achtung: ${inside} Trupp(s) sind noch nicht als draussen erfasst.` : 'Der Einsatz wird archiviert. Du kannst ihn unter «Einsätze» jederzeit wieder öffnen und das Journal exportieren.', () => {
     S.meta.closed = true; S.meta.end = Date.now(); saveMeta(); log('Einsatz abgeschlossen');
   });
 };
@@ -455,7 +455,7 @@ $('#fTeam').addEventListener('submit', e => {
   } else {
     const O = againId && team(againId);
     const N = { id: uid(), nr: f.elements.nr.value.trim(), kanal, auftrag, zusatz, stock, rett, equip: [...eqSel], status: 'bereit', members: mem, tIn: null, tOut: null, hidden: false };
-    if (O) { // erneuter Einsatz: alter Eintrag bleibt vollständig im Protokoll, nur von der Tafel
+    if (O) { // erneuter Einsatz: alter Eintrag bleibt vollständig im Journal, nur von der Tafel
       N.runde = (O.runde || 1) + 1; O.hidden = true; saveTeam(O); saveTeam(N); againId = null;
       const af = aufText(O), an = aufText(N);
       log(`Trupp ${N.nr} nach Retablierung erneut bereit (${N.runde}. Einsatz, Funk ${kanal || '–'}): ${mem.map(m => m.name + ' ' + p0t(m) + ' bar').join(', ')}${af !== an ? ` – Auftrag geändert von «${af || 'kein Auftrag'}» zu «${an || 'kein Auftrag'}»` : ''}`);
@@ -927,6 +927,10 @@ $('#bXClose').onclick = () => $('#dX').close();
 $('#bView').onclick = () => { const o = ['kompakt', 'mini', 'gross'], v = LP.get('view') || 'kompakt'; LP.set('view', o[(o.indexOf(v) + 1) % 3]); render(); };
 for (const k of ['view', 'bau']) $('#fS').elements[k].addEventListener('change', e => { LP.set(k, e.target.value); render(); });
 $('#bSet').onclick = openSettings;
+// Journal ein-/ausblenden (Standard: ausgeblendet, Gerät merkt sich die Wahl); Einträge werden immer geschrieben
+const logShow = v => { document.body.classList.toggle('logshow', v); $('#bLog').setAttribute('aria-pressed', v ? 'true' : 'false'); };
+logShow(LP.get('logshow') === true || LP.get('logshow') === '1');
+$('#bLog').onclick = () => { const v = !document.body.classList.contains('logshow'); LP.set('logshow', v ? '1' : ''); logShow(v); if (v) setTimeout(() => $('.logp').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
 /* Logo: im Tableau → Dashboard, im Dashboard → Startseite */
 $('#bHome').onclick = () => {
   if (!isDash()) return showDash();
@@ -974,7 +978,7 @@ function layout(R, W, pageH) {
   const M = 40, CW = W - 2 * M; let y = M; const now = Date.now();
   const need = h => { if (pageH && y + h > pageH - M - 20) { R.page(); y = M; return true; } return false; };
   R.img(M, y, 52, 54);
-  R.t(M + 66, y + 4, 'Atemschutzüberwachung - Einsatzprotokoll', 17, 1, INK);
+  R.t(M + 66, y + 4, 'Atemschutzüberwachung - Journal', 17, 1, INK);
   R.t(M + 66, y + 27, S.settings.org || '', 10.5, 0, MUTE);
   R.t(M + 66, y + 41, 'Erstellt ' + dt(now) + (LP.get('dev') ? ' auf ' + LP.get('dev') : ''), 9, 0, MUTE);
   y += 66; R.rect(M, y, CW, 2, RED); y += 12;
@@ -1053,7 +1057,7 @@ function makePng() {
 function fname(ext) {
   const d = new Date(S.meta.start || Date.now());
   const slug = clean(S.meta.ereignis || '').replace(/[^A-Za-z0-9äöüÄÖÜ]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
-  return `ASUE-Protokoll_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${slug ? '_' + slug : ''}.${ext}`;
+  return `ASUE-Journal_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${slug ? '_' + slug : ''}.${ext}`;
 }
 async function deliver(blob, name) {
   const file = new File([blob], name, { type: blob.type });
@@ -1078,10 +1082,10 @@ async function exportAs(kind) {
     if (kind === 'pdf') { if (!window.jspdf) return msg('PDF-Modul nicht geladen. App einmal mit Internet öffnen, dann klappt es auch offline.'); blob = makePdf(); }
     else blob = await makePng();
     const r = await deliver(blob, fname(kind));
-    if (r !== 'abgebrochen') { msg((kind === 'pdf' ? 'PDF ' : 'Foto ') + r + '.', true); log('Protokoll als ' + (kind === 'pdf' ? 'PDF' : 'Foto') + ' exportiert'); }
+    if (r !== 'abgebrochen') { msg((kind === 'pdf' ? 'PDF ' : 'Foto ') + r + '.', true); log('Journal als ' + (kind === 'pdf' ? 'PDF' : 'Foto') + ' exportiert'); }
   } catch (e) { msg('Export fehlgeschlagen: ' + (e && e.message || e)); }
 }
-$('#bPdf').onclick = () => need('export', 'Protokoll exportieren') && exportAs('pdf');
+$('#bPdf').onclick = () => need('export', 'Journal exportieren') && exportAs('pdf');
 
 
 
@@ -1114,7 +1118,7 @@ function dashClick(e) {
     if (c.dataset.close === S.eid) return $('#bClose').click();
     const ein = S.list.find(x => x.id === c.dataset.close); if (!ein) return;
     const { id, ...meta } = ein;
-    confirmBox('Einsatz abschliessen?', `«${ein.ereignis || 'Ohne Bezeichnung'}» vom ${dt(ein.start || ein.created)} wird archiviert. Du kannst ihn jederzeit wieder öffnen und das Protokoll exportieren.`, () => {
+    confirmBox('Einsatz abschliessen?', `«${ein.ereignis || 'Ohne Bezeichnung'}» vom ${dt(ein.start || ein.created)} wird archiviert. Du kannst ihn jederzeit wieder öffnen und das Journal exportieren.`, () => {
       BE.putMeta(id, { ...newMeta(), ...meta, closed: true, end: meta.end || Date.now() });
       BE.addLog(id, uid(), { t: Date.now(), text: 'Einsatz abgeschlossen', dev: LP.get('dev') || '' });
     });

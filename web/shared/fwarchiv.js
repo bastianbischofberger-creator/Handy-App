@@ -1,7 +1,7 @@
 /* Startseite: «Einsatz abschliessen & archivieren».
    Sammelt alles zum aktiven Einsatz (Schlüssel «fw-<Zeit>» aus «fw-einsatz») aus Firebase:
    Journale, Mehrfachereignisse, Atemschutz (ASÜ), Einsatzbilder, Teilen-Freigaben, Alarmdisplay.
-   → eine ZIP-Datei (Gesamtjournal, jedes Journal, Ereignisrapport, ASÜ-Protokoll als PDF, alle Fotos und Anhänge)
+   → eine ZIP-Datei (Gesamtjournal, jedes Journal, Ereignisrapport, ASÜ-Journal als PDF, alle Fotos und Anhänge)
    → auf Wunsch alles abschliessen, auf allen Geräten (Firestore), TV zurück auf Ruheanzeige.
    Aufruf: FWArchiv.open(firebaseConfig, onClosed)   ·   FWArchiv.checkClosed(firebaseConfig, onClosedElsewhere) */
 (function () {
@@ -134,12 +134,12 @@ function mfPdf(e, foot) {
   return P.done(foot);
 }
 function asuePdf(e, foot) {
-  const P = pdfDoc('Atemschutzüberwachung - Protokoll', [e.ereignis || '', [e.ort, `Beginn ${dt(e.start || e.created)} - Ende ${e.closed ? dt(e.end) : 'laufend'}`].filter(Boolean).join('  -  ')]);
+  const P = pdfDoc('Atemschutzüberwachung - Journal', [e.ereignis || '', [e.ort, `Beginn ${dt(e.start || e.created)} - Ende ${e.closed ? dt(e.end) : 'laufend'}`].filter(Boolean).join('  -  ')]);
   P.kv([['Einsatzleiter', e.el], ['ASÜ', e.asue], ['Atemschutz-Offizier', e.aso], ['Trupps', String(e.teams.length)]]);
   if (e.teams.length) { P.h('Trupps');
     for (const T of e.teams) { const leute = (T.members || []).map(m => { const r = m.readings || [], a = r[0], z = r[r.length - 1]; return (m.name || '?') + (a ? ` (${a.p}${z && z !== a ? ' -> ' + z.p : ''} bar)` : ''); }).join(', ');
       const L = P.wrap(`Trupp ${T.nr || ''}: ${leute || '-'}${T.auftrag ? ' - ' + [T.auftrag, T.zusatz].filter(Boolean).join(' - ') : ''}`, P.CW, 9); P.need(L.length * 11.5 + 4); L.forEach((ln, i) => P.t(P.M, P.y + i * 11.5, ln, 9)); P.y += L.length * 11.5 + 4; } }
-  P.h('Protokoll'); P.rows(e.log.map(l => ({ t: l.t, text: l.text, by: l.dev, prio: !!l.prio })));
+  P.h('Journal'); P.rows(e.log.map(l => ({ t: l.t, text: l.text, by: l.dev, prio: !!l.prio })));
   return P.done(foot);
 }
 
@@ -181,7 +181,7 @@ function fileList(D, E) {
     (e.files || []).forEach(f => L.push({ path: `Mehrfachereignisse/Anhaenge/${slug(e.name)}/${f.id.slice(-6)}_${String(f.name || 'Anhang').replace(/[\\/:*?"<>|]+/g, '_')}`, grp: 'Mehrfachereignisse', label: `Anhang «${f.name || 'Anhang'}»`,
       make: async () => { const b = await chunks(['mf_ereignisse', e.id, 'files', f.id, 'chunks']); return b ? b64bin(b) : null; } }));
   });
-  D.asue.forEach((e, i) => L.push({ path: `Atemschutz/ASUE-Protokoll_${pad(i + 1)}_${slug(e.ereignis)}.pdf`, grp: 'Atemschutz', label: `ASÜ-Protokoll «${e.ereignis || ''}» (${(e.teams || []).length} Trupps)`, make: async () => asuePdf(e, foot) }));
+  D.asue.forEach((e, i) => L.push({ path: `Atemschutz/ASUE-Journal_${pad(i + 1)}_${slug(e.ereignis)}.pdf`, grp: 'Atemschutz', label: `ASÜ-Journal «${e.ereignis || ''}» (${(e.teams || []).length} Trupps)`, make: async () => asuePdf(e, foot) }));
   D.bilder.forEach(e => (e.fotos || []).forEach(f => { const t = new Date(f.t);
     L.push({ path: `Bilder/${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}_${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}_${slug(f.name)}.jpg`, grp: 'Bilder', label: `Foto «${f.name || ''}»`, t: f.t, by: f.by, thumb: f.thumb,
       make: async () => { const b = await chunks(['bi_einsaetze', e.id, 'fotos', f.id, 'chunks']); return b ? b64bin(b) : null; } }); }));

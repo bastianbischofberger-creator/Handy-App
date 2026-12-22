@@ -113,6 +113,9 @@ body:not(.dashmode) #dash{display:none}
 .empty{border:2px dashed var(--line);border-radius:12px;padding:40px 20px;text-align:center;color:var(--mute)}
 .empty h2{color:var(--ink);font:600 28px/1.1 "Barlow Condensed",sans-serif;margin:0 0 8px}
 .empty .row{justify-content:center;margin-top:16px}
+body:not(.logshow) .logp{display:none}
+.top button[aria-pressed="true"]{background:#fff;color:var(--red);border-color:#fff}
+.sfoot{margin:18px 0 4px;font-size:12.5px}
 .logp{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:12px}
 .logp>.row{padding:10px 14px;border-bottom:1px solid var(--line)}
 .logp h2{font:600 22px "Barlow Condensed",sans-serif;margin:0;flex:1}
@@ -315,7 +318,7 @@ label select+input{margin-top:6px}
 .top .sync{color:#fff}
 
 /* Rechte der Rolle (Einstellungen › Rollen › Atemschutzüberwachung) */
-.no-trupps-sehen #grid,.no-trupps-sehen .logp,.no-trupps-sehen #bAdd,.no-trupps-sehen #bView{display:none !important}
+.no-trupps-sehen #grid,.no-trupps-sehen .logp,.no-trupps-sehen #bAdd,.no-trupps-sehen #bView,.no-trupps-sehen #bLog{display:none !important}
 .no-trupps-sehen .board{grid-template-columns:minmax(0,1fr)}
 .no-trupps-bearbeiten #bAdd,.no-trupps-bearbeiten .card .btns,.no-trupps-bearbeiten [data-g="add"]{display:none !important}
 .no-gebaeude-sehen #bau{display:none !important}.no-gebaeude-sehen .board{grid-template-columns:minmax(0,1fr)}
@@ -340,8 +343,9 @@ label select+input{margin-top:6px}
   <div class="tb">
     <button class="add" id="bAdd">+ Trupp</button>
     <button id="bList">Dashboard</button>
-    <button id="bSet">Einstellungen</button><button id="bView" title="Ansicht wechseln"></button>
+    <button id="bView" title="Ansicht wechseln"></button><button id="bLog" aria-pressed="false" title="Journal ein- und ausblenden">Journal</button>
     <button id="bExp" class="icob" title="Lage per QR-Code teilen" aria-label="Lage teilen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+    <button id="bSet" class="icob" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   </div>
 </div>
 <div class="fwbar" id="fwbar" hidden></div>
@@ -351,7 +355,7 @@ label select+input{margin-top:6px}
     <div>
       <div id="dRun"></div>
       <div class="dcard">
-        <h2>Abgeschlossene Einsätze &amp; Protokolle</h2>
+        <h2>Abgeschlossene Einsätze &amp; Journale</h2>
         <ul class="elist" id="dList"></ul>
         <div class="row" style="gap:8px;display:flex;flex-wrap:wrap;margin-top:8px"><button id="dBackup">Daten sichern</button><button id="dImport">Daten laden</button></div>
         <p class="err" id="dMsg" style="color:var(--ok)"></p>
@@ -363,10 +367,9 @@ label select+input{margin-top:6px}
   <div class="banner" id="banner" hidden></div>
   <div class="board"><aside id="bau" class="bau"></aside><div class="grid" id="grid"></div></div>
   <section class="logp">
-    <div class="row"><h2>Protokoll</h2><span class="tag" id="eState"></span></div>
+    <div class="row"><h2>Journal</h2><span class="tag" id="eState"></span></div>
     <ul id="log"></ul>
   </section>
-  <p class="foot">Hilfsmittel für den Atemschutzüberwacher – ersetzt weder dessen Verantwortung noch die regelmässige Druckabfrage per Funk. Die berechneten Zeiten sind Schätzungen aus dem gemessenen Verbrauch. Halte eine analoge Tafel als Rückfallebene bereit.</p>
 </main>
 
 <div id="login"><form id="fLogin">
@@ -409,7 +412,7 @@ label select+input{margin-top:6px}
 
 <dialog id="dS"><form method="dialog" id="fS">
   <h3>Einstellungen</h3>
-  <label>Dieses Gerät wird benutzt von (erscheint im Protokoll)
+  <label>Dieses Gerät wird benutzt von (erscheint im Journal)
     <select name="devSel"><option value="">– bitte wählen –</option><option>Atemschutzüberwacher</option><option>Atemschutzoffizier</option><option value="__other">Anderer Name …</option></select>
     <input name="dev" placeholder="z. B. iPad 1" hidden></label>
   <label>Ton (Alarme)<select name="ton"><option value="an">An</option><option value="aus">Aus</option></select></label>
@@ -421,7 +424,7 @@ label select+input{margin-top:6px}
   <button type="button" id="bAdmin" class="admbtn">Adminbereich öffnen</button>
   <div id="sAdmin" hidden>
     <h4 class="admh">Adminbereich · Grunddaten <small>gilt für alle Geräte</small></h4>
-    <label>Feuerwehr (erscheint auf Protokoll)<input name="org"></label>
+    <label>Feuerwehr (erscheint im Journal)<input name="org"></label>
     <div class="g2"><label>Funkkanäle zur Auswahl<input name="kanaele" placeholder="3, 4, 6, 8, 12"></label><label>Standard-Funkkanal<input name="kanalStd" placeholder="6"></label></div>
     <label>Aufträge zur Auswahl (mit Komma getrennt)<input name="auftraege" placeholder="Absuchen, Brandbekämpfung, Rettung"></label>
     <div class="g2">
@@ -446,6 +449,7 @@ label select+input{margin-top:6px}
     <p class="err" id="adMsg" hidden></p>
     <button type="button" id="bPinChg" class="ghost">Admin-PIN ändern</button>
   </div>
+  <p class="foot sfoot">Hilfsmittel für den Atemschutzüberwacher – ersetzt weder dessen Verantwortung noch die regelmässige Druckabfrage per Funk. Die berechneten Zeiten sind Schätzungen aus dem gemessenen Verbrauch. Halte eine analoge Tafel als Rückfallebene bereit.</p>
   <div class="dbtn"><button value="logout" id="bLogout" class="ghost" formnovalidate>Abmelden</button><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok">Speichern</button></div>
 </form></dialog>
 
@@ -499,7 +503,7 @@ label select+input{margin-top:6px}
       <label>Einsatzleiter <span class="req">*</span><input data-m="el" placeholder="Name"></label>
     </div>
   <p class="hint" style="margin:0 0 8px"><span class="req">*</span> Pflichtfeld für den PDF-Export</p>
-  <div class="exp xexp"><button class="pri" id="bPdf">Protokoll als PDF</button></div>
+  <div class="exp xexp"><button class="pri" id="bPdf">Journal als PDF</button></div>
   <p class="err" id="msg"></p>
   <div class="dbtn"><button id="bXClose" class="pri">Schliessen</button></div>
 </div></dialog>
@@ -560,6 +564,6 @@ label select+input{margin-top:6px}
 <script src="../shared/fwform.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script src="app.js?v=3.11.0"></script>
+<script src="app.js?v=3.12.0"></script>
 </body>
 </html>
