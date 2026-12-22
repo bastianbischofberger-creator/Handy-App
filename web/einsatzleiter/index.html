@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=4"></script>
 <script src="../shared/fwzugriff.js?v=8" data-app="einsatzleiter"></script>
-<script src="../shared/fwschnell.js?v=5" data-app="einsatzleiter" defer></script>
+<script src="../shared/fwschnell.js?v=6" data-app="einsatzleiter" defer></script>
 <script src="../shared/fwplattform.js?v=4"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -128,6 +128,8 @@ main{max-width:1600px}
 .doc .pdf{flex:none;width:38px;height:46px;border:1px solid var(--line);border-radius:5px;background:var(--card);display:grid;place-items:center;font:700 11px Barlow,sans-serif;color:var(--red)}
 .doc b{display:block}.doc small{color:var(--mute);font-weight:600}
 .docd{display:flex;flex-wrap:wrap;gap:5px;margin:-2px 0 8px 48px}.docd button{min-height:34px;padding:2px 10px;font-size:13.5px}
+.mib{display:block;width:100%;text-align:left;background:none;border:0;padding:0;min-height:0;font:inherit;color:inherit;cursor:pointer}
+.mtl .ein{background:color-mix(in srgb,#1557c0 22%,transparent);border-color:#1557c0}.mtl .frei{opacity:.6}
 .mtl{display:flex;flex-wrap:wrap;gap:6px}.mtl span{font-size:13.5px;font-weight:700;padding:4px 10px;border-radius:8px;border:1px solid var(--line)}
 .mtl .verfuegbar{background:color-mix(in srgb,var(--ok) 18%,transparent)}.mtl .einsatz{background:color-mix(in srgb,var(--c) 22%,transparent)}.mtl .rueck{background:color-mix(in srgb,#0f766e 25%,transparent)}.mtl .ausser{opacity:.55;text-decoration:line-through}
 #map{height:260px;border-radius:10px;border:1px solid var(--line)}
@@ -263,7 +265,7 @@ dialog.bid[open]{display:flex}
         <section class="card" data-feld="lage"><h2>Lage <a class="btn" href="../#einsatz">Lagekarte öffnen</a></h2><div id="map"></div></section>
         <section class="card" data-feld="bilder"><h2>Bilder <span id="biN" class="mute" style="flex:1;font-size:16px"></span><a class="btn" href="../bilder/">Öffnen</a></h2><div class="bif" id="bi"></div></section>
         <section class="card" data-feld="docs"><h2>Einsatzdokumente <a class="btn" href="../plaene/">Alle Pläne</a></h2><div class="wgb" id="docs"></div></section>
-        <section class="card" data-feld="mittel"><h2>Mittel <a class="btn" href="../mehrfach/" id="aMf">Mehrfachereignisse</a></h2><div class="wgb" id="mittel"></div></section>
+        <section class="card" data-feld="mittel"><h2>Mittel <button type="button" class="btn" id="bMi" style="margin-left:auto">Bearbeiten</button><a class="btn" href="../mehrfach/" id="aMf" hidden>Mehrfachereignisse</a></h2><div class="wgb" id="mittel"></div></section>
         <section class="card" data-feld="pendenzen"><h2>Pendenzen <span id="pzN" hidden></span></h2><div id="pz" class="pzbox"></div></section>
         <section class="card" data-feld="journal"><h2>Journal <a class="btn" href="../journal/#einsatz">Öffnen</a></h2>
           <div class="qj"><input id="qTxt" placeholder="Meldung eintragen …" autocomplete="off"><button type="button" id="qPrio" title="Prio-Meldung">!</button><button type="button" class="pri" id="qAdd">Eintragen</button></div><ul class="log wgb" id="jLog"></ul></section>
@@ -318,7 +320,8 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwstamm.js?v=5"></script>
 <script src="../shared/fwoffline.js?v=1"></script>
 <script src="../shared/fwpend.js?v=2"></script>
-<script src="felder.js?v=3"></script>
-<script type="module" src="app.js?v=1.9.0"></script>
+<script src="../shared/fwmittel.js?v=1"></script>
+<script src="felder.js?v=4"></script>
+<script type="module" src="app.js?v=1.10.0"></script>
 </body>
 </html>

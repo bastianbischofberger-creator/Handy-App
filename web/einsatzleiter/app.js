@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.9.0';
+const VERSION = '1.10.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -93,7 +93,7 @@ async function openFw(FW) {
 }
 function openKey(key) {
   S.key = key; LP.set('cur', key); jMetaOk = false;
-  ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF'].forEach(k => unsub(k));
+  ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF'].forEach(k => unsub(k));
   S.lk = null; lkFit = true;
   /* Lageskizze aus der Lagekarte (kommt dort 3 Sek. nach jeder Änderung und beim Verlassen) */
   /* «Live» mit grünem Punkt nur, solange dieses Gerät wirklich mit dem Server verbunden ist (nicht nur Zwischenspeicher) */
@@ -113,6 +113,9 @@ function openKey(key) {
     // Offlinemodus: Karte und Pläne rund um den Einsatzort auf dieses Gerät (nur einmal pro Einsatz)
     if (first && window.FWOffline && S.E.lat != null && !(window.FWDemo && FWDemo.on)) FWOffline.einsatz({ t: S.E.t, lat: S.E.lat, lng: S.E.lng, adr: S.E.adr, bez: S.E.bez });
   }, fail);
+  // Mittelübersicht steht im Journal-Dokument (gleich wie Einsatzjournal)
+  S.jm = null;
+  subs.jm = F.onSnapshot(F.doc(fs, 'journale', key), d => { S.jm = d.exists() ? (d.data().mittel || {}) : {}; renderMittel(); }, soft);
   subs.jl = F.onSnapshot(F.query(F.collection(fs, 'journale', key, 'eintraege'), F.orderBy('t', 'desc'), F.limit(10)), q => { S.jl = q.docs.map(d => d.data()); renderJ(); }, soft);
 }
 /* Der im Einsatzleiter geöffnete Einsatz wird auf diesem Gerät der aktive Einsatz – so öffnen Lagekarte, Journal,
@@ -132,7 +135,8 @@ function watchOthers() {
     renderBau();
   }, soft);
   subs.mf = F.onSnapshot(F.query(F.collection(fs, 'mf_ereignisse'), F.orderBy('created', 'desc'), F.limit(5)), q => {
-    const d = q.docs.find(x => !x.data().closed && (x.data().created || 0) > (S.E.t || 0) - 12 * 3600e3); unsub('mfRes'); S.mf = d ? { id: d.id, ...d.data() } : null; S.mfRes = [];
+    const d = q.docs.find(x => !x.data().closed && (x.data().created || 0) > (S.E.t || 0) - 12 * 3600e3); unsub('mfRes');   // gleiche Regel wie FWMittel.mfPick (Einsatzjournal)
+    S.mf = d ? { id: d.id, ...d.data() } : null; S.mfRes = [];
     if (d) subs.mfRes = F.onSnapshot(F.collection(fs, 'mf_ereignisse', d.id, 'res'), qq => { S.mfRes = qq.docs.map(x => ({ id: x.id, ...x.data() })); renderMittel(); }, soft);
     renderMittel();
   }, soft);
@@ -154,7 +158,7 @@ function renderNone() {
   $('#noneList').innerHTML = open.length ? '<li class="sec">LAUFENDE EINSÄTZE</li>' + open.map(e => `<li><button type="button" data-k="${e.id}"><span><b>${esc(e.bez)}</b><small>${esc(e.adr || '')} · eröffnet ${dt(e.t)}</small></span></button></li>`).join('') : '';
 }
 $('#vNone').addEventListener('click', e => { if (e.target.id === 'bTake') return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
-$('#bSw').onclick = () => { ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.key = null; LP.set('cur', null); renderNone(); };
+$('#bSw').onclick = () => { ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.key = null; LP.set('cur', null); renderNone(); };
 
 /* ---------- Darstellung ---------- */
 function render() {
@@ -527,19 +531,47 @@ $('#biLbP').onclick = () => biGo(-1); $('#biLbN').onclick = () => biGo(1);
 $('#dBi').addEventListener('close', () => { BIL.lb = false; $('#biLbI').removeAttribute('src'); });
 addEventListener('keydown', e => { if (!BIL.lb) return; if (e.key === 'ArrowLeft') biGo(-1); if (e.key === 'ArrowRight') biGo(1); });
 
-/* ---------- Mittel (Mehrfachereignisse) ---------- */
+/* ---------- Mittel ----------
+   Läuft ein Mehrfachereignis: dessen Stand (Status pro Fahrzeug, AdF verfügbar/im Einsatz).
+   Sonst: Mittelübersicht aus dem Einsatzjournal (shared/fwmittel.js) – Fahrzeuge abgehakt + eingerückte AdF. */
 function renderMittel() {
   const el = $('#mittel'); if (!S.E) return;
-  if (!S.mf) { el.innerHTML = '<p class="empty">Kein laufendes Mehrfachereignis. Atemschutztrupps siehe Gebäude.</p>'; return; }
+  $('#aMf').hidden = !S.mf; $('#bMi').hidden = !!S.mf;
+  if (!S.mf) {
+    if (!window.FWMittel) { el.innerHTML = '<p class="empty">Mittelübersicht nicht verfügbar.</p>'; return; }
+    const m = S.jm || {}, L = FWMittel.liste(m), s = FWMittel.sum(m);
+    el.innerHTML = `<button type="button" class="mib" id="miOpen" title="Antippen: Fahrzeuge abhaken, eingerückte AdF eintragen"><div class="sums" style="grid-template-columns:repeat(2,1fr)"><div><span>AdF eingerückt</span><b>${s.adf == null ? '–' : s.adf}</b></div><div><span>Fahrzeuge im Einsatz</span><b>${s.n}${s.total ? '/' + s.total : ''}</b></div></div>
+      <div class="mtl">${L.length ? L.map(f => `<span class="${f.ein ? 'ein' : 'frei'}" title="${f.ein ? 'im Einsatz' : 'nicht im Einsatz'}">${f.ein ? '✓ ' : ''}${esc(f.name)}</span>`).join('') : '<span class="frei">Keine Fahrzeuge in den Einstellungen erfasst</span>'}</div></button>`;
+    FWMittel.render();
+    return;
+  }
   const ms = S.stamm ? FWStamm.mfMittel(S.stamm) : Array.isArray(S.mfSet.mittel) ? S.mfSet.mittel : [], ps = Array.isArray(S.mfSet.personal) ? S.mfSet.personal : [];
   const r = id => S.mfRes.find(x => x.id === id) || { status: 'verfuegbar' };
   const pc = s => S.mfRes.filter(x => x.kind === 'p' && x.status === s).length;
   const lab = x => x.status === 'verfuegbar' && x.unterwegs ? 'rueck' : x.status;
   el.innerHTML = `<p class="mute" style="margin:0 0 6px">${esc(S.mf.name || 'Mehrfachereignis')}</p><div class="sums"><div><span>AdF verfügbar</span><b>${pc('verfuegbar')}</b></div><div><span>Im Einsatz</span><b>${pc('einsatz')}</b></div><div><span>Fahrzeuge frei</span><b>${ms.filter(m => r(m.id).status === 'verfuegbar').length}/${ms.length}</b></div></div>
-    <div class="mtl">${ms.map(m => { const x = r(m.id); return `<span class="${lab(x)}" title="${esc({ verfuegbar: 'verfügbar', einsatz: 'im Einsatz', rueck: 'Rückfahrt', belassen: 'vor Ort belassen', ausser: 'ausser Betrieb' }[lab(x)] || x.status)}">${esc(m.name)}</span>`; }).join('')}</div>`;
+    <div class="mtl">${ms.map(m => { const x = r(m.id); return `<span class="${lab(x)}" title="${esc({ verfuegbar: 'verfügbar', einsatz: 'im Einsatz', rueck: 'Rückfahrt', belassen: 'vor Ort belassen', ausser: 'ausser Betrieb' }[lab(x)] || x.status)}">${esc(m.name)}</span>`; }).join('')}</div>${mfVor()}`;
   $('#aMf').href = '../mehrfach/';
+  if (window.FWMittel) FWMittel.render();
   void ps;
 }
+/* Vor dem Mehrfachereignis im Journal abgehakt (bleibt gespeichert, gilt wieder nach Abschluss des Mehrfachereignisses) */
+function mfVor() {
+  if (!window.FWMittel || !S.jm) return '';
+  const s = FWMittel.sum(S.jm), t = [s.n ? s.fz.join(', ') : '', s.adf != null ? s.adf + ' AdF' : ''].filter(Boolean).join(' · ');
+  return t ? `<p class="mute" style="margin:6px 0 0;font-size:13px">Vor dem Mehrfachereignis im Journal: ${esc(t)}</p>` : '';
+}
+function miOpen() {
+  if (!S.E || !S.key || !window.FWMittel) return;
+  const key = S.key;
+  FWMittel.open({ mittel: () => (S.key === key && S.jm) || {}, who,
+    put: p => { jEnsure(); F.setDoc(F.doc(fs, 'journale', key), { mittel: p }, { merge: true }).catch(fail); },
+    mf: () => S.mf ? FWMittel.mfStand(S.mf, S.mfRes, S.stamm, S.mfSet) : null,
+    log: t => jEntry(t, 'mittel'), may: () => !window.FWZugriff || FWZugriff.darf('journal', 'schreiben'), closed: () => !!(S.E && S.E.closed), msg });
+}
+$('#bMi').onclick = miOpen;
+addEventListener('fw-mittel', e => { if (S.E && window.FWMittel) { e.preventDefault(); miOpen(); } });   // Schnellwahl «Mittel»
+$('#mittel').addEventListener('click', e => { if (e.target.closest('#miOpen')) miOpen(); });
 
 /* ---------- Lage-Karte ---------- */
 /* Schild unten links: «● Live» (grün, verbunden) oder «● Offline · Stand hh:mm» (grau). Ob das zeichnende Gerät verbunden ist,
