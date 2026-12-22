@@ -15,6 +15,7 @@
     { id: 'docs', name: 'Einsatzdokumente', app: 'plaene', w: 2, h: 1 },
     { id: 'mittel', name: 'Mittel', app: 'mehrfach', w: 2, h: 1 },
     { id: 'lage', name: 'Lage', app: 'lagekarte', w: 2, h: 2 },
+    { id: 'pendenzen', name: 'Pendenzen', app: null, w: 2, h: 2 },
     { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 2 },
     { id: 'cllog', name: 'Journal Checklisten', app: 'checkliste', w: 2, h: 1 }
   ];

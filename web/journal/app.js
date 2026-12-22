@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.7.5';
+const VERSION = '1.8.0';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -33,7 +33,7 @@ const LP = (() => {
 /* ---------- Zustand ---------- */
 const S = { list: [], jid: null, meta: null, entries: [], view: null, missing: false };
 const SY = { mode: 'local', pending: false, error: '', user: null };
-let BE = null;
+let BE = null, PZ = null;   // PZ = Pendenzen (fwpend.js)
 
 /* ================= Speicher: nur lokal ================= */
 function LocalBackend() {
@@ -158,7 +158,7 @@ function resetDraft() {
 
 /* ---------- Ansichten ---------- */
 const VIEWS = ['vName', 'vNew', 'vList', 'vJ', 'vEdit', 'vSet', 'vAll'];
-function show(v) { S.view = v; VIEWS.forEach(id => $('#' + id).hidden = id !== v); scrollTo(0, 0); }
+function show(v) { S.view = v; VIEWS.forEach(id => $('#' + id).hidden = id !== v); document.body.classList.toggle('mitpz', v === 'vJ' && !!PZ); scrollTo(0, 0); }
 const myName = () => LP.get('name') || '';
 
 function openJ(id) {
@@ -172,7 +172,7 @@ function openJ(id) {
   });
   renderJ();
 }
-function leaveJ() { stopRec(); if (BE && BE.close) BE.close(); S.jid = null; S.meta = null; S.entries = []; LP.set('cur', null); }
+function leaveJ() { if (PZ) PZ.open(null); stopRec(); if (BE && BE.close) BE.close(); S.jid = null; S.meta = null; S.entries = []; LP.set('cur', null); }
 
 function renderJ() {
   const j = S.meta;
@@ -185,6 +185,7 @@ function renderJ() {
   ].filter(x => x[1]).map(([k, v]) => `<span>${k}: <b>${esc(v)}</b></span>`).join('');
   $('#cWho').textContent = myName() || '–';
   $('#comp').hidden = !!j.closed;
+  if (PZ) { PZ.open(S.jid, { closed: !!j.closed }); $('#pzCard').hidden = false; }
   $('#bClose').textContent = j.closed ? 'Wieder öffnen' : 'Journal abschliessen';
   renderEntries();
   show('vJ');
@@ -550,11 +551,18 @@ async function exportPdf() {
 }
 $('#bPdf').onclick = () => { if (!may('pdf')) return nope(); if (S.jid && S.meta) exportPdf(); else { renderList(); show('vList'); msg('Bitte zuerst ein Journal öffnen.'); } };
 
+/* ---------- Pendenzen (shared/fwpend.js) – gleiche Liste wie im Einsatzleiter, nur mit Synchronisation ---------- */
+function pzStart() {
+  if (PZ || !window.FWPend || !BE || !BE.fb) return;
+  PZ = FWPend.mount($('#pz'), { F: BE.fb.F, fs: BE.fb.fs, who: () => myName() || 'unbekannt', may: () => may('schreiben'), msg, countEl: $('#pzN'),
+    log: text => { if (!S.jid) return; const now = Date.now(); BE.putEntry(S.jid, { id: uid(), t: now, text, src: 'pendenz', who: myName(), dev: LP.get('dev'), created: now }); } });
+  if (S.jid && S.meta) renderJ();
+}
 /* ---------- Start ---------- */
 let started = false;
 function start() {
   if (started) return; started = true;
-  migrateV1(); migrateLocal();
+  migrateV1(); migrateLocal(); pzStart();
   // Personen aus Einstellungen › Grunddaten als Vorschläge (Name, Einsatzleiter, Journalführer)
   if (window.FWStamm) { FWStamm.vorschlaege(['#myName', '#eEl', '#eFu', '#nEl', '#nFu']); if (BE.fb) FWStamm.watch(BE.fb.F, BE.fb.fs, () => {}); }
   BE.watchSettings(o => { if (o && typeof o.words === 'string') { SETT.words = o.words; buildDict(o.words); } });

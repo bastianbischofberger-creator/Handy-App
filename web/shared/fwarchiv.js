@@ -38,7 +38,7 @@ const sub = async (path) => { const { F, fs } = FB; return (await F.getDocs(F.co
 async function fill(D, step) {
   step = step || (() => {});
   step('Journale …');
-  for (const j of D.journale) j.eintraege = (await sub(['journale', j.id, 'eintraege'])).sort((a, b) => a.t - b.t);
+  for (const j of D.journale) { j.eintraege = (await sub(['journale', j.id, 'eintraege'])).sort((a, b) => a.t - b.t); try { j.pend = (await sub(['journale', j.id, 'pendenzen'])).filter(p => p && p.txt).sort((a, b) => a.t - b.t); } catch (e) { j.pend = []; } }
   step('Mehrfachereignisse …');
   for (const e of D.mf) {
     e.auftraege = (await sub(['mf_ereignisse', e.id, 'auftraege'])).sort((a, b) => a.nr - b.nr);

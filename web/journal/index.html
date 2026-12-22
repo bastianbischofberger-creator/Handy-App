@@ -38,6 +38,14 @@ button.pri{background:var(--red);border-color:var(--red);color:#fff}
 button.ghost{background:none;border-color:transparent;color:var(--mute);min-height:36px;padding:4px 8px;font-size:14px}
 svg{width:22px;height:22px;flex:none}
 main{max-width:900px;margin:0 auto;padding:16px max(3vw,14px) calc(30px + env(safe-area-inset-bottom))}
+/* Pendenzen neben dem Journal (Bastian 2026-12-22: «Felder aufteilen», gleiche Liste wie im Einsatzleiter).
+   Breit / iPad quer: links Eingabe + Einträge, rechts Pendenzen. Hoch: Eingabe, Pendenzen, Einträge untereinander. */
+.jcols{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"comp" "pz" "list"}
+.jcols>#comp{grid-area:comp}.jcols>.pzc{grid-area:pz}.jcols>.card:not(#comp):not(.pzc){grid-area:list}
+@media(min-width:1000px){
+  body.mitpz main{max-width:1400px}
+  body.mitpz .jcols{grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);grid-template-areas:"comp pz" "list pz";column-gap:14px;align-items:start}
+}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
 h2{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:10px}
@@ -227,6 +235,7 @@ li.g .x{line-height:1.35;padding-top:1px}li.g .by{font-size:11px;color:var(--mut
     </div>
     <div class="meta" id="meta"></div>
 
+    <div class="jcols">
     <div class="card comp" id="comp">
       <div class="chead">
         <span id="tBadge" class="tbadge live">--:--:--</span>
@@ -251,6 +260,11 @@ li.g .x{line-height:1.35;padding-top:1px}li.g .by{font-size:11px;color:var(--mut
         <button id="bAll" class="gbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="4" cy="6" r="1.5" fill="#c8102e" stroke="none"/><circle cx="4" cy="12" r="1.5" fill="#1557c0" stroke="none"/><circle cx="4" cy="18" r="1.5" fill="#1d7a46" stroke="none"/></svg>Gesamtjournal</button></div>
       <ul class="list" id="list"></ul>
     </div>
+    <div class="card pzc" id="pzCard" hidden>
+      <h2 style="margin:0 0 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">Pendenzen <span id="pzN" hidden></span></h2>
+      <div id="pz"></div>
+    </div>
+    </div>
 
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button id="bClose">Journal abschliessen</button>
@@ -274,7 +288,8 @@ li.g .x{line-height:1.35;padding-top:1px}li.g .by{font-size:11px;color:var(--mut
 <script src="../shared/fwsync.js?v=3"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script src="app.js?v=1.7.7"></script>
+<script src="../shared/fwpend.js?v=1"></script>
+<script src="app.js?v=1.8.0"></script>
 <script src="gesamt.js?v=1.7.4"></script>
 </body>
 </html>
