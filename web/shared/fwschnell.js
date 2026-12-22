@@ -43,7 +43,7 @@
 .fwq-host #clock,.fwq-host .clk{font-size:30px !important}
 .fwq{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;flex:0 1 auto;min-width:0}
 .fwq::-webkit-scrollbar{display:none}
-.fwq a{flex:0 0 auto;min-width:48px;height:44px;padding:3px 10px 2px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;text-decoration:none;
+.fwq a{flex:1 1 auto;min-width:48px;max-width:180px;height:44px;padding:3px 10px 2px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;text-decoration:none;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 11.5px/1 Barlow,system-ui,sans-serif;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .fwq a svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .fwq a:active{background:rgba(255,255,255,.3)}
@@ -52,8 +52,9 @@
 /* eigene Zeile unter Logo und Titel */
 .fwq-host > button,.fwq-host .tb button{min-height:40px !important;padding-top:4px !important;padding-bottom:4px !important}
 .fwq.zeile a{height:40px}
-.fwq.zeile{order:99;flex:1 0 100%;margin:0 calc(-1 * max(3vw,14px));padding:0 max(3vw,14px);max-width:none}
-.dTop .fwq.zeile{margin:0 -16px;padding:0 16px}
+.fwq-host{--fwq-p:max(3vw,14px)}.dTop.fwq-host{--fwq-p:16px}
+/* Breite: auf dem iPad genau so breit wie der Bildschirm (hoch und quer), auf breiteren Bildschirmen (PC) höchstens iPad-quer-breit, links */
+.fwq.zeile{order:99;flex:1 0 100%;margin:0 calc(-1 * var(--fwq-p));padding:0 max(var(--fwq-p),calc(100% + var(--fwq-p) - 1110px)) 0 var(--fwq-p);max-width:none}
 /* Kartenansicht der Lagekarte: eigener roter Streifen */
 #fwqMap{position:fixed;z-index:1001;left:0;right:0;top:0;background:#c8102e;padding:calc(5px + env(safe-area-inset-top)) 8px 5px;box-shadow:0 1px 6px rgba(0,0,0,.3)}
 #fwqMap .fwq{flex:none}
