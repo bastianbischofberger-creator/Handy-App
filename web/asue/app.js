@@ -1216,8 +1216,12 @@ function showNewE(add) {
 
 /* ================= Start ================= */
 let started = false;
+// Aus Einstellungen › Muster / Demo: ?muster=demo legt einmal einen Demo-Einsatz an
+const muDemo = new URLSearchParams(location.search).get('muster') === 'demo';
+if (muDemo) try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
 function start() {
   if (started) return; started = true;
+  if (muDemo) setTimeout(() => { if (need('einsatz', 'Einsatz eröffnen und abschliessen')) { demo(); msg('Demo-Einsatz angelegt'); } }, 1200);
   BE.watchSettings(s => { S.settings = { ...DEF, ...s }; render(); });
   BE.watchStamm(d => { S.stamm = d; render(); renderPers(); });
   const FW = fwRead(), key = FW && 'fw-' + FW.t;
@@ -1235,7 +1239,7 @@ function start() {
     S.list = l; renderList();
     if (!fromCache) { if (known) newFromOther(l.filter(e => !known.has(e.id))); known = new Set(l.map(e => e.id)); }
     if (FW) { link(l, SY.mode === 'local' || !fromCache); return; }
-    if (!S.eid) { const want = LP.get('eid'); const hit = l.find(e => e.id === want && !e.closed) || l.find(e => !e.closed); if (hit) openE(hit.id); }
+    if (!S.eid && !muDemo) { const want = LP.get('eid'); const hit = l.find(e => e.id === want && !e.closed) || l.find(e => !e.closed); if (hit) openE(hit.id); }
 
   });
   // ohne Antwort vom Server: offline nach 2.5 s lokal anlegen, online bis 15 s auf die Einsatzliste warten (sonst entstehen doppelte Einsätze)

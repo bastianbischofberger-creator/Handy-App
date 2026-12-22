@@ -173,7 +173,7 @@
 #fwzBlock a,#fwzBlock button{font:600 17px Barlow,sans-serif;min-height:48px;border-radius:10px;border:1px solid #555;background:#24282c;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none}
 #fwzBlock a.pri{background:#c8102e;border-color:#c8102e}
 #fwzWahl{position:fixed;inset:0;z-index:2147483646;background:#111315;color:#fff;display:grid;place-items:center;padding:20px;font:17px/1.45 Barlow,system-ui,sans-serif;overflow:auto}
-#fwzWahl .b{max-width:440px;width:100%;text-align:center}#fwzWahl h2{font:700 28px/1.1 "Barlow Condensed",Barlow,sans-serif;margin:0 0 10px}#fwzWahl p{margin:0 0 8px;opacity:.9}
+#fwzWahl .b{max-width:440px;width:100%;text-align:center}#fwzWahl .pv{display:inline-block;background:#f2b705;color:#1a1a1a;font:700 13px/1 Barlow,sans-serif;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:6px 12px;margin:0 0 14px}#fwzWahl h2{font:700 28px/1.1 "Barlow Condensed",Barlow,sans-serif;margin:0 0 10px}#fwzWahl p{margin:0 0 8px;opacity:.9}
 #fwzWahl .bt{display:flex;flex-direction:column;gap:10px;margin-top:18px}
 #fwzWahl button{font:600 18px Barlow,sans-serif;min-height:52px;border-radius:10px;border:1px solid #555;background:#24282c;color:#fff;cursor:pointer}
 #fwzWahl button.pri{background:#c8102e;border-color:#c8102e}
@@ -226,18 +226,20 @@
     return (d && Array.isArray(d.personen) ? d.personen : []).map(p => ({ n: [p.vorname, p.name].filter(Boolean).join(' ').trim(), g: [p.grad, p.fkt].filter(Boolean).join(' · ') })).filter(p => p.n)
       .sort((a, b) => a.n.localeCompare(b.n, 'de'));
   }
-  function waehlen(force) {
-    const z = raw(); if (!z || !Array.isArray(z.alle) || demo()) return;
-    if (!force) { try { if (sessionStorage.getItem('fw-wahl-spaeter')) return; } catch (e) {} }
-    if (!document.body) return document.addEventListener('DOMContentLoaded', () => waehlen(force), { once: true });
+  // pv = Vorschau (Einstellungen › Muster / Demo): gleicher Bildschirm, aber es wird nichts gespeichert
+  function waehlen(force, pv) {
+    const z = pv || raw(); if (!z || !Array.isArray(z.alle) || (!pv && demo())) return;
+    if (!force && !pv) { try { if (sessionStorage.getItem('fw-wahl-spaeter')) return; } catch (e) {} }
+    if (!document.body) return document.addEventListener('DOMContentLoaded', () => waehlen(force, pv), { once: true });
     if (document.getElementById('fwzWahl')) return;
     if (!document.getElementById('fwzCss')) { const s = document.createElement('style'); s.id = 'fwzCss'; s.textContent = CSS; document.head.appendChild(s); }
     const w = wahlRec(z.email) || {}, d = document.createElement('div'); d.id = 'fwzWahl';
     const opts = (z.admin ? [{ id: '', name: 'Administrator (alles)' }] : []).concat(z.alle);
-    const later = () => { try { sessionStorage.setItem('fw-wahl-spaeter', '1'); } catch (x) {} d.remove(); };
+    const later = () => { if (!pv) try { sessionStorage.setItem('fw-wahl-spaeter', '1'); } catch (x) {} d.remove(); };
+    const PV = pv ? '<div class="pv">Vorschau – es wird nichts gespeichert</div>' : '';
     const step2 = rid => {
       const P = personen(), vor = w.name || (z.admin ? '' : z.name || '');
-      d.innerHTML = `<div class="b"><h2>Wer bist du?</h2><p>${esc(opts.find(o => o.id === rid) ? 'Rolle «' + opts.find(o => o.id === rid).name + '» · ' : '')}Dein Name erscheint im Journal und in den Protokollen.</p>
+      d.innerHTML = `<div class="b">${PV}<h2>Wer bist du?</h2><p>${esc(opts.find(o => o.id === rid) ? 'Rolle «' + opts.find(o => o.id === rid).name + '» · ' : '')}Dein Name erscheint im Journal und in den Protokollen.</p>
         <input id="fwzQ" placeholder="Vorname Name eintippen" value="${esc(vor)}" autocomplete="off">
         <div class="ls" id="fwzL"></div>
         <div class="bt"><button type="button" class="pri" data-ok>Weiter</button>${opts.length > 1 ? '<button type="button" data-back style="background:transparent">← Andere Rolle</button>' : ''}<button type="button" data-later style="background:transparent">${force ? 'Abbrechen' : 'Später'}</button></div></div>`;
@@ -251,19 +253,24 @@
         if (b.dataset.p) { q.value = b.dataset.p; show(); return; }
         if ('back' in b.dataset) return step1();
         if ('later' in b.dataset) return later();
-        if ('ok' in b.dataset) { const n = q.value.trim().slice(0, 60); if (!n) { q.focus(); q.placeholder = 'Bitte Namen eingeben'; return; } waehle(rid, n); }
+        if ('ok' in b.dataset) { const n = q.value.trim().slice(0, 60); if (!n) { q.focus(); q.placeholder = 'Bitte Namen eingeben'; return; } if (pv) { d.remove(); if (pv.done) pv.done(n); return; } waehle(rid, n); }
       };
       q.addEventListener('keydown', e => { if (e.key === 'Enter') d.querySelector('[data-ok]').click(); });
     };
     const step1 = () => {
-      const cur = force ? wahlGet(z.email) : null;
-      d.innerHTML = `<div class="b"><h2>Als was arbeitest du?</h2><p>${esc(z.name && !z.admin ? z.name + ' · ' : '')}Die Wahl gilt auf diesem Gerät für alle Apps, bis du sie wechselst oder dich abmeldest.</p>
+      const cur = force && !pv ? wahlGet(z.email) : null;
+      d.innerHTML = `<div class="b">${PV}<h2>Als was arbeitest du?</h2><p>${esc(z.name && !z.admin ? z.name + ' · ' : '')}Die Wahl gilt auf diesem Gerät für alle Apps, bis du sie wechselst oder dich abmeldest.</p>
         <div class="bt">${opts.map(r => `<button type="button" data-w="${esc(r.id)}" class="${force && (r.id || null) === cur ? 'pri' : ''}">${esc(r.name || 'Ohne Name')}</button>`).join('')}
         <button type="button" data-w="-" style="background:transparent">${force ? 'Abbrechen' : 'Später'}</button></div></div>`;
       d.onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; if (b.dataset.w === '-') return later(); step2(b.dataset.w); };
     };
     document.body.appendChild(d);
     if (opts.length > 1) step1(); else step2(opts.length ? opts[0].id : '');
+  }
+  // Vorschau des Bildschirms nach dem Login mit allen Rollen (Administrator sieht ihn sonst nur in Kurzform)
+  function vorschau(alle, done) {
+    const l = (Array.isArray(alle) ? alle : []).map(r => ({ id: r.id, name: r.name || '', apps: r.apps || [], rechte: r.rechte || {} }));
+    waehlen(true, { email: 'vorschau', name: '', admin: true, alle: l, done });
   }
 
   /* ---------- In der App: angemeldete Konten beobachten ---------- */
@@ -322,7 +329,7 @@
     if (x.stufen) return x.standard === 'bearbeiten' || (stufe === 'sehen' && x.standard === 'sehen');
     return x.standard === true;
   };
-  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, rollen, waehle, waehlen, app: APP };
+  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, rollen, waehle, waehlen, vorschau, app: APP };
   if (demo()) { const z = testRolle(); if (z) { banner(z); apply(z); } return; }
   { const z = testOhneDemo(); if (z && APP && APP !== 'start') { banner(z); block({ ...z, ohneDemo: true }); return; } }
   apply(read());

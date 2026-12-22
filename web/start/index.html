@@ -86,7 +86,7 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
 <header class="top">
   <img src="logo.png" data-fw-logo alt="Feuerwehr RTL">
   <h1><span data-fw-kurz>FW RTL</span> Einsatz<small data-fw-name>Feuerwehr Rheineck-Thal-Lutzenberg</small></h1>
-  <button type="button" id="demoBtn" class="demo" title="Demo mit Beispielfällen starten (nur auf diesem Gerät)">Demo</button>
+  <button type="button" id="demoBtn" class="demo" data-fw-muster title="Demo mit Beispielfällen starten (nur auf diesem Gerät)">Demo</button>
   <button type="button" id="net" class="net" title="Antippen: alle Apps synchronisieren">Online</button>
   <div id="clock">--:--</div>
 </header>
@@ -302,8 +302,8 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwsync.js?v=2"></script>
 <script src="../shared/fwarchiv.js?v=5"></script>
-<script src="../shared/fwzugriff.js?v=5" data-app="start"></script>
-<script src="../shared/fwplattform.js?v=1"></script>
+<script src="../shared/fwzugriff.js?v=6" data-app="start"></script>
+<script src="../shared/fwplattform.js?v=3"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
 <script>
 // Einsatzleiter: Personen aus Einstellungen › Grunddaten als Vorschläge
@@ -342,7 +342,7 @@ net.addEventListener('click', () => { if (window.FWDemo && FWDemo.on) return ale
 
 // Demo-Modus (shared/fwdemo.js): starten bzw. beenden
 { const b = document.getElementById('demoBtn'), on = !!(window.FWDemo && FWDemo.on);
-  if (on) { b.textContent = 'DEMO beenden'; b.classList.add('on'); b.title = 'Demo beenden – Beispieldaten löschen, echte Daten wieder anzeigen'; document.getElementById('demoHint').hidden = false; }
+  if (on) { b.removeAttribute('data-fw-muster'); b.textContent = 'DEMO beenden'; b.classList.add('on'); b.title = 'Demo beenden – Beispieldaten löschen, echte Daten wieder anzeigen'; document.getElementById('demoHint').hidden = false; }
   b.onclick = () => { if (!window.FWDemo) return; on ? FWDemo.askStop() : FWDemo.askStart(); }; }
 
 // Installations-Hinweis ausblenden, wenn bereits als App geöffnet

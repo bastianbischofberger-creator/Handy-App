@@ -1,6 +1,6 @@
 /* Plattform – unterste Ebene für alle Feuerwehr-Apps: Name der Feuerwehr, Kurzname, Logo, Startort der Karten.
    Ebenen: Plattform → Grunddaten (fwstamm.js) → Zugriffe (fwzugriff.js) → Apps.
-   Gepflegt in Einstellungen › Plattform. Firestore: config/plattform { name, kurz, logo (data:-URL), lat, lng, ort (Adresse), zoom, upd, by }.
+   Gepflegt in Einstellungen › Plattform. Firestore: config/plattform { name, kurz, logo (data:-URL), lat, lng, ort (Adresse), zoom, muster (Muster-Knöpfe zeigen), upd, by }.
    Einbinden im <head>, vor config.js der App:  <script src="../shared/fwplattform.js?v=1"></script>
    - setzt «feuerwehr» in der Konfiguration der App (FW_CONFIG, JR_CONFIG, …) auf den Namen aus den Einstellungen (alle bisherigen Stellen, die CFG.feuerwehr nutzen, stimmen damit)
    - ersetzt das Logo bei <img data-fw-logo>, den Namen bei [data-fw-name], den Kurznamen bei [data-fw-kurz]
@@ -22,6 +22,7 @@
     if (num(v.lat) && num(v.lng) && Math.abs(v.lat) <= 90 && Math.abs(v.lng) <= 180) { o.lat = v.lat; o.lng = v.lng; }
     if (typeof v.ort === 'string') o.ort = v.ort.trim().slice(0, 160);
     if (num(v.zoom) && v.zoom >= 5 && v.zoom <= 19) o.zoom = Math.round(v.zoom);
+    if (typeof v.muster === 'boolean') o.muster = v.muster;
     if (num(v.upd)) o.upd = v.upd;
     return o;
   };
@@ -41,8 +42,17 @@
   }
 
   /* Seite anpassen */
+  /* Muster-/Demo-Knöpfe in den Apps (Einstellungen › Muster / Demo): Elemente mit data-fw-muster nur zeigen, wenn eingeschaltet.
+     Standard: aus. Der Knopf/Banner zum Beenden eines laufenden Demos oder Tests ist davon nie betroffen. */
+  function musterCss() {
+    let st = document.getElementById('fwMusterCss');
+    if (own.muster === true) { if (st) st.remove(); return; }
+    if (st || !document.head) return;
+    st = document.createElement('style'); st.id = 'fwMusterCss'; st.textContent = '[data-fw-muster]{display:none !important}'; document.head.appendChild(st);
+  }
+  musterCss();
   function apply(root) {
-    const P = get(), r = root || document;
+    const P = get(), r = root || document; musterCss();
     if (own.logo) for (const i of r.querySelectorAll('img[data-fw-logo]')) if (i.getAttribute('src') !== own.logo) i.src = own.logo;
     for (const i of r.querySelectorAll('img[data-fw-logo]')) i.alt = P.kurz;
     for (const e of r.querySelectorAll('[data-fw-name]')) e.textContent = P.name;
@@ -68,6 +78,7 @@
     if ('stringValue' in v) return v.stringValue;
     if ('integerValue' in v) return Number(v.integerValue);
     if ('doubleValue' in v) return v.doubleValue;
+    if ('booleanValue' in v) return v.booleanValue;
     return null;
   }
   async function refresh(force) {
@@ -94,6 +105,7 @@
     /* Startort der Karten: eigener aus den Einstellungen, sonst def (bisheriger Wert der App), sonst Standard */
     home: def => own.lat != null ? [own.lat, own.lng] : (Array.isArray(def) ? def : [DEF.lat, DEF.lng]),
     zoom: z => own.zoom != null ? own.zoom : (z != null ? z : DEF.zoom),
+    muster: () => own.muster === true,
     write, apply, refresh, clean
   };
 })();
