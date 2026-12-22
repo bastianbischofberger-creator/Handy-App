@@ -54,7 +54,9 @@
     { id: 'teilen', name: 'Einsatzdaten teilen', path: 'teilen' },
     { id: 'route', name: 'Route & Sperren', path: 'route' },
     { id: 'plaene', name: 'Einsatzpläne', path: 'plaene' },
-    { id: 'archiv', name: 'Einsatzarchiv', path: 'archiv' },
+    { id: 'archiv', name: 'Einsatzarchiv', path: 'archiv', rechte: [
+      { id: 'abschliessen', name: 'Einsätze abschliessen (Journal und Mehrfachereignis nur mit deren Recht)', standard: true }
+    ] },
     { id: 'einstellungen', name: 'Einstellungen (inkl. Rollen & Benutzer)', path: 'einstellungen' }
   ];
   const lc = s => String(s || '').trim().toLowerCase();
