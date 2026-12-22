@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.9.0';
+const VERSION = '1.9.1';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -518,7 +518,7 @@ async function exportPdf() {
   y += 24; doc.setFontSize(13); doc.setTextColor('#16181a');
   const tl = doc.splitTextToSize(clean(j.title), W - 2 * M - 60); doc.text(tl, M, y, { baseline: 'top' }); y += tl.length * 16 + 6;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor('#5b6166');
-  const meta = [['Eröffnet', `${dmy(j.start)} ${hm(j.start)}`], ['Abgeschlossen', j.closed && j.end ? `${dmy(j.end)} ${hm(j.end)}` : ''], ['Einsatzort', j.ort], ['Einsatzleiter', j.el], ['Journalführer', j.fu], ['Mittel', mittelPdf(j)]].filter(x => x[1]);
+  const meta = [['Eröffnet', `${dmy(j.start)} ${hm(j.start)}`], ['Abgeschlossen', j.closed && j.end ? `${dmy(j.end)} ${hm(j.end)}` : ''], ['Einsatzort', j.ort], ['Einsatzleiter', j.el], ['Journalführer', j.fu]].filter(x => x[1]);
   meta.forEach(([k, v]) => { doc.text(clean(`${k}: ${v}`), M, y, { baseline: 'top' }); y += 14; });
   y += 8; doc.setDrawColor('#c8102e'); doc.setLineWidth(1.5); doc.line(M, y, W - M, y); y += 10;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor('#5b6166');
@@ -559,12 +559,6 @@ async function exportPdf() {
 }
 $('#bPdf').onclick = () => { if (!may('pdf')) return nope(); if (S.jid && S.meta) exportPdf(); else { renderList(); show('vList'); msg('Bitte zuerst ein Journal öffnen.'); } };
 
-function mittelPdf(j) {
-  if (!window.FWMittel || !j.mittel) return '';
-  const s = FWMittel.sum(j.mittel); if (!s.n && s.adf == null) return '';
-  return [s.n ? s.fz.join(', ') : '', s.adf != null ? s.adf + ' AdF eingerückt' : ''].filter(Boolean).join(' · ');
-}
-/* ---------- Mittelübersicht (shared/fwmittel.js) – gleiche Daten wie Feld «Mittel» im Einsatzleiter ---------- */
 /* Laufendes Mehrfachereignis: dann führt die App Mehrfachereignisse die Mittel, hier nur Anzeige (kein Durcheinander) */
 const MF = { list: [], cur: null, res: [], set: {}, stamm: null, unRes: null, started: false };
 function mfWatch() {
@@ -604,7 +598,6 @@ $('#bMi').onclick = () => {
   const jid = S.jid;
   FWMittel.open({ mittel: () => (S.jid === jid && S.meta && S.meta.mittel) || {}, put: p => BE.putMittel(jid, p), who: () => myName() || 'unbekannt',
     mf: mfStand, mfHref: '../mehrfach/',
-    log: text => { const now = Date.now(); BE.putEntry(jid, { id: uid(), t: now, text, src: 'mittel', who: myName(), dev: LP.get('dev'), created: now }); },
     may: () => may('schreiben'), closed: () => !!(S.meta && S.meta.closed), msg });
 };
 /* ---------- Pendenzen (shared/fwpend.js) – gleiche Liste wie im Einsatzleiter, nur mit Synchronisation ---------- */

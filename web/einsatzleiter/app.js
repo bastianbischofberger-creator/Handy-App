@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.12.0';
+const VERSION = '1.12.2';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -610,7 +610,7 @@ function miOpen() {
   FWMittel.open({ mittel: () => (S.key === key && S.jm) || {}, who,
     put: p => { jEnsure(); F.setDoc(F.doc(fs, 'journale', key), { mittel: p }, { merge: true }).catch(fail); },
     mf: () => S.mf ? FWMittel.mfStand(S.mf, S.mfRes, S.stamm, S.mfSet) : null,
-    log: t => jEntry(t, 'mittel'), may: () => !window.FWZugriff || FWZugriff.darf('journal', 'schreiben'), closed: () => !!(S.E && S.E.closed), msg });
+    may: () => !window.FWZugriff || FWZugriff.darf('journal', 'schreiben'), closed: () => !!(S.E && S.E.closed), msg });
 }
 $('#bMi').onclick = miOpen;
 addEventListener('fw-mittel', e => { if (S.E && window.FWMittel) { e.preventDefault(); miOpen(); } });   // Schnellwahl «Mittel»

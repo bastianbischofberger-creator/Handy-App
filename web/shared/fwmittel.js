@@ -2,7 +2,8 @@
    und wie viele AdF eingerückt sind (Zahl). Gleiche Daten im Einsatzjournal und im Einsatzleiter.
    Speicher: im Journal-Dokument journale/{Journal-ID}.mittel =
      { fz: { <Fahrzeug-ID>: { ein: true|false, name, t, by } }, adf: Zahl|null, adfT, adfBy }
-   Fahrzeuge kommen aus Einstellungen › Grunddaten (FWStamm). Jede Änderung schreibt ins Journal (opts.log).
+   Fahrzeuge kommen aus Einstellungen › Grunddaten (FWStamm).
+   KEINE Journaleinträge (Bastian 2026-12-22): die Zeit des Abhakens ist nicht die echte Ausrück-/Einrückzeit.
 
    Mehrfachereignis (Bastian 2026-12-22: «kein Durcheinander»): Pro Zeitpunkt nur EINE Quelle.
    Läuft ein Mehrfachereignis zum Einsatz, führt die App Mehrfachereignisse die Mittel; Journal und Einsatzleiter
@@ -14,7 +15,7 @@
 
    FWMittel.sum(mittel)            → { fz: [Namen im Einsatz], n, adf }
    FWMittel.liste(mittel)          → [{ id, name, info, ein, t, by }] alle Fahrzeuge (Grunddaten + früher abgehakte)
-   FWMittel.open({ mittel: () => aktuelles mittel, put: patch => …, log: text => …, who: () => 'Rolle (Name)',
+   FWMittel.open({ mittel: () => aktuelles mittel, put: patch => …, who: () => 'Rolle (Name)',
                    may: () => true, closed: () => false, msg })  → Fenster zum Abhaken */
 (function () {
   'use strict';
@@ -102,7 +103,7 @@
     dlg.querySelector('#fwmiAdfN').textContent = s.adf != null && s.adfT ? 'Zuletzt geändert ' + hm(s.adfT) + (obj(m).adfBy ? ' von ' + obj(m).adfBy : '') : '';
     dlg.querySelector('#fwmiFzN').textContent = L.length ? `FAHRZEUGE · ${s.n} IM EINSATZ` : 'FAHRZEUGE';
     const st = stamm();
-    dlg.querySelector('.fwmi-l').innerHTML = L.length ? L.map(f => `<button type="button" class="fwmi-r${f.ein ? ' on' : ''}" data-id="${esc(f.id)}"${ro ? ' disabled' : ''}><i>${f.ein ? '✓' : ''}</i><span>${esc(f.name)}<small>${f.ein ? `<b>im Einsatz</b>${f.t ? ' seit ' + hm(f.t) : ''}` : esc(f.info || 'nicht im Einsatz')}${f.alt ? ' · nicht mehr in den Grunddaten' : ''}</small></span></button>`).join('')
+    dlg.querySelector('.fwmi-l').innerHTML = L.length ? L.map(f => `<button type="button" class="fwmi-r${f.ein ? ' on' : ''}" data-id="${esc(f.id)}"${ro ? ' disabled' : ''}><i>${f.ein ? '✓' : ''}</i><span>${esc(f.name)}<small>${f.ein ? '<b>im Einsatz</b>' : esc(f.info || 'nicht im Einsatz')}${f.alt ? ' · nicht mehr in den Grunddaten' : ''}</small></span></button>`).join('')
       : `<p class="fwmi-e">${st ? 'In den Einstellungen sind noch keine Fahrzeuge erfasst.' : 'Die Fahrzeuge kommen aus Einstellungen › Grunddaten › Fahrzeuge. Dort sind noch keine erfasst.'}</p>`;
     dlg.querySelector('#fwmiRo').hidden = !ro;
     dlg.querySelector('#fwmiRo').textContent = O.closed() ? 'Einsatz abgeschlossen – nur ansehen.' : 'Deine Rolle darf hier nur ansehen.';
@@ -128,7 +129,6 @@
     adfLast = v;
     const now = Date.now();
     O.put({ adf: v, adfT: now, adfBy: O.who() });
-    O.log(v == null ? 'Mittel: Anzahl eingerückte AdF gelöscht' : `Mittel: ${v} AdF eingerückt`);
     void force;
   }
   function build() {
@@ -155,7 +155,6 @@
       const f = liste(O.mittel()).find(x => x.id === r.dataset.id); if (!f) return;
       const ein = !f.ein, now = Date.now();
       O.put({ fz: { [f.id]: { ein, name: f.name, t: now, by: O.who() } } });
-      O.log(ein ? `Mittel: ${f.name} im Einsatz` : `Mittel: ${f.name} nicht mehr im Einsatz`);
     });
     inp.addEventListener('input', () => { clearTimeout(adfT); adfT = setTimeout(saveAdf, 1500); });
     inp.addEventListener('change', () => saveAdf());
