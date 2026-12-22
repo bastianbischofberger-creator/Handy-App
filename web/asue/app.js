@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.10.1';
+const VERSION = '3.11.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -267,13 +267,13 @@ function card(T) {
     bereit: `<button data-a="in" class="pri" data-s="Eingang">Eingang – Trupp geht rein</button><button data-a="edit">Bearbeiten</button><button data-a="del" class="ghost">Entfernen</button>`,
     innen: `<button data-a="druck" class="pri" data-s="Druck">Druck erfassen</button><button data-a="rz" class="warnb">Rückzug</button><button data-a="out">Draussen</button><button data-a="edit">Bearbeiten</button>`,
     rueckzug: `<button data-a="druck" class="pri" data-s="Druck">Druck erfassen</button><button data-a="out">Draussen</button><button data-a="edit">Bearbeiten</button>`,
-    draussen: `<button data-a="hide" class="ghost">Von der Tafel nehmen</button>`
+    draussen: `<button data-a="again" class="pri">Erneut einsetzen</button><button data-a="hide" class="ghost">Von der Tafel nehmen</button>`
   }[T.status];
   const inNot = T.inNot && (T.status === 'innen' || T.status === 'rueckzug');
   return `<article class="card${T.rett ? ' rett' : ''}${inNot ? ' innot' : ''}" id="c-${T.id}" data-id="${T.id}">${inNot ? `<div class="innotbar">⚠ IN NOT – Rettungstrupp ${esc(T.inNot)} unterwegs</div>` : ''}
   <header><div class="nr">${esc(T.nr)}${window.ASUE_ICONS ? `<span class="nri">${window.ASUE_ICONS.html(aufKeys(T))}</span>` : ''}</div><div class="hd">
     <div class="auftrag">${T.rett ? `<span class="rtag" title="Rettungstrupp">${AXE}<span>Rettungstrupp</span></span> ` : ''}${T.fuer && (T.status === 'innen' || T.status === 'rueckzug') ? `<span class="notf" title="Atemschutznotfall für ${/^\d/.test(T.fuer) ? 'Trupp ' : ''}${esc(T.fuer)}">NOTFALL ${/^\d/.test(T.fuer) ? 'T' + esc(T.fuer) : '?'}</span> ` : ''}${esc(aufText(T) || 'Kein Auftrag erfasst')}</div>
-    <div class="row">${T.stock && T.status !== 'draussen' ? `<button type="button" class="stk" data-a="stock">${esc(T.stock)}</button>` : ''}<span class="kanal"><span class="fw">Funk </span>${esc(T.kanal || '–')}</span>${eqHtml(T)}<span class="st st-${T.status}">${STL[T.status]}</span><span class="lbl d">Druckkontrolle fällig</span><span class="lbl a">RÜCKZUG!</span></div></div></header>
+    <div class="row">${T.stock && T.status !== 'draussen' ? `<button type="button" class="stk" data-a="stock">${esc(T.stock)}</button>` : ''}<span class="kanal"><span class="fw">Funk </span>${esc(T.kanal || '–')}</span>${T.runde > 1 ? `<span class="kanal">${T.runde}. Einsatz</span>` : ''}${eqHtml(T)}<span class="st st-${T.status}">${STL[T.status]}</span><span class="lbl d">Druckkontrolle fällig</span><span class="lbl a">RÜCKZUG!</span></div></div></header>
   <table class="mt"><thead><tr><th>Name</th><th>Start</th><th>Druck</th><th>bar/Min.</th><th>RZ-Druck</th></tr></thead><tbody>${mem}</tbody></table>
   <div class="kpis"><div><span data-s="Einsatz">Im Einsatz</span><b id="k1-${T.id}">–</b></div><div><span data-s="Kontrolle">Nächste Kontrolle</span><b id="k2-${T.id}">–</b></div><div><span id="k3l-${T.id}" data-s="${T.status === 'draussen' ? 'Raus' : 'Rückzug'}">${T.status === 'draussen' ? 'Raus um' : 'Rückzug spätestens'}</span><b><i class="k3t" id="k3t-${T.id}"></i><em id="k3-${T.id}">–</em></b></div></div>
   <div class="btns">${B}</div></article>`;
@@ -413,13 +413,16 @@ $('#bClose').onclick = () => { $('#dE').close();
 /* ---------- Dialoge ---------- */
 function confirmBox(title, text, ok) { $('#cTitle').textContent = title; $('#cText').textContent = text; const d = $('#dC'); d.returnValue = ''; d.onclose = () => { if (d.returnValue === 'ok') ok(); }; d.showModal(); }
 
-let editId = null;
-function openTeam(id) {
-  editId = id || null; const f = $('#fTeam'); f.reset(); $('#tErr').textContent = '';
-  const T = id && team(id);
-  $('#tTitle').textContent = T ? 'Trupp ' + T.nr + ' bearbeiten' : 'Neuer Trupp';
+let editId = null, againId = null;
+// again: Trupp war draussen (z. B. nach Retablierung) und geht erneut rein → neuer Eintrag mit gleichen Leuten, neue Flaschendrücke
+function openTeam(id, again) {
+  const O = again && team(again); againId = O ? O.id : null;
+  editId = O ? null : id || null; const f = $('#fTeam'); f.reset(); $('#tErr').textContent = '';
+  const T = editId && team(editId);
+  $('#tTitle').textContent = O ? `Trupp ${O.nr}: erneuter Einsatz (${(O.runde || 1) + 1}.) – Drücke neu erfassen` : T ? 'Trupp ' + T.nr + ' bearbeiten' : 'Neuer Trupp';
   f.elements.stock.value = (T && T.stock) || ''; f.elements.rett.checked = !!(T && T.rett); eqSel = [...((T && T.equip) || [])]; renderEq();
   if (T) { f.elements.nr.value = T.nr; f.elements.kanal.value = T.kanal || ''; f.elements.auftrag.value = T.auftrag || ''; f.elements.zusatz.value = T.zusatz || ''; T.members.forEach((m, i) => { f.elements['n' + i].value = m.name; f.elements['p' + i].value = m.full === false ? m.p0 : ''; }); }
+  else if (O) { f.elements.nr.value = O.nr; f.elements.kanal.value = O.kanal || ''; f.elements.auftrag.value = O.auftrag || ''; f.elements.zusatz.value = O.zusatz || ''; f.elements.rett.checked = !!O.rett; eqSel = [...(O.equip || [])]; renderEq(); f.elements.stock.value = ''; O.members.forEach((m, i) => { f.elements['n' + i].value = m.name; f.elements['p' + i].value = ''; }); }
   else { const max = S.teams.reduce((a, t) => Math.max(a, parseInt(t.nr) || 0), 0); f.elements.nr.value = max + 1; const last = S.teams[S.teams.length - 1]; f.elements.kanal.value = kanalStd() || presets()[0] || ''; f.elements.auftrag.value = ''; }
   for (let i = 0; i < 3; i++) { f.elements['p' + i].placeholder = S.settings.defP0 + '+'; const locked = T && T.status !== 'bereit'; f.elements['p' + i].disabled = !!locked; f.elements['n' + i].disabled = !!(locked && !T.members[i]); const qb = document.querySelector(`[data-qr="n${i}"]`); if (qb) qb.disabled = f.elements['n' + i].disabled; }
   for (let i = 0; i < 3; i++) { const inp = f.elements['n' + i], pick = personal().length > 0; inp.readOnly = pick; inp.classList.toggle('np', pick); }
@@ -450,7 +453,14 @@ $('#fTeam').addEventListener('submit', e => {
     if (T.status === 'bereit') T.members = mem; else T.members.forEach((m, i) => { const n = f.elements['n' + i].value.trim(); if (n) m.name = n; });
     saveTeam(T); if (ch.length && (T.status !== 'bereit' || !!T.rett !== !!rett || ch.some(c => c.includes('Rettungstrupp') || c.startsWith('Auftrag')))) log(`Trupp ${T.nr}: ${ch.join(', ')}`);
   } else {
+    const O = againId && team(againId);
     const N = { id: uid(), nr: f.elements.nr.value.trim(), kanal, auftrag, zusatz, stock, rett, equip: [...eqSel], status: 'bereit', members: mem, tIn: null, tOut: null, hidden: false };
+    if (O) { // erneuter Einsatz: alter Eintrag bleibt vollständig im Protokoll, nur von der Tafel
+      N.runde = (O.runde || 1) + 1; O.hidden = true; saveTeam(O); saveTeam(N); againId = null;
+      const af = aufText(O), an = aufText(N);
+      log(`Trupp ${N.nr} nach Retablierung erneut bereit (${N.runde}. Einsatz, Funk ${kanal || '–'}): ${mem.map(m => m.name + ' ' + p0t(m) + ' bar').join(', ')}${af !== an ? ` – Auftrag geändert von «${af || 'kein Auftrag'}» zu «${an || 'kein Auftrag'}»` : ''}`);
+      return;
+    }
     saveTeam(N); log(`${rett ? 'Rettungstrupp' : 'Trupp'} ${N.nr} erfasst (Funk ${kanal || '–'}${N.equip.length ? ', ' + N.equip.map(k => EQUIP.find(e => e.k === k).s).join('/') : ''}): ${mem.map(m => m.name + ' ' + p0t(m) + ' bar').join(', ')}`);
   }
 });
@@ -882,6 +892,7 @@ $('#grid').addEventListener('click', e => {
   else if (a === 'rz') { T.status = 'rueckzug'; saveTeam(T); log(`Trupp ${T.nr} Rückzug angetreten`); }
   else if (a === 'edit') openTeam(id);
   else if (a === 'hide') { T.hidden = true; saveTeam(T); }
+  else if (a === 'again') openTeam(null, id);
   else if (a === 'del') confirmBox('Trupp ' + T.nr + ' entfernen?', 'Der Trupp wird gelöscht, er war noch nicht im Einsatz.', () => { BE.delTeam(S.eid, id); log(`Trupp ${T.nr} gelöscht`); });
 });
 $('#bAdd').onclick = () => need('trupps:bearbeiten', 'Trupps bearbeiten') && openTeam();
@@ -980,7 +991,7 @@ function layout(R, W, pageH) {
   if (!used.length) { R.t(M + 4, y + 2, 'Kein Trupp im Einsatz erfasst.', 9.5, 0, MUTE); y += 18; }
   for (const T of [...used].sort((a, b) => a.tIn - b.tIn)) {
     const last = T.members.map(m => m.readings.length ? m.readings[m.readings.length - 1].p : m.p0);
-    const auf = wrap(R, (T.rett && !/rettungstrupp/i.test(T.auftrag || '') ? 'Rettungstrupp' + (T.auftrag ? ' - ' : '') : '') + (aufText(T) || (T.rett ? '' : '-')) + (eqIcons(T).length ? ' [' + eqIcons(T).map(e => e.s).join(', ') + ']' : ''), cols[2][1] - 8, 9, 0);
+    const auf = wrap(R, (T.runde > 1 ? T.runde + '. Einsatz - ' : '') + (T.rett && !/rettungstrupp/i.test(T.auftrag || '') ? 'Rettungstrupp' + (T.auftrag ? ' - ' : '') : '') + (aufText(T) || (T.rett ? '' : '-')) + (eqIcons(T).length ? ' [' + eqIcons(T).map(e => e.s).join(', ') + ']' : ''), cols[2][1] - 8, 9, 0);
     const rh = 13, h = Math.max(T.members.length, auf.length) * rh + 6;
     if (need(h)) head();
     const v = [clean(T.nr), clean(T.kanal || '-'), 0, wrap(R, T.stock || '-', cols[3][1] - 8, 9, 0)[0], 0, 0, 0, hm(T.tIn), T.tOut ? hm(T.tOut) : 'drin', T.tOut ? dur(T.tOut - T.tIn) : '-'];
