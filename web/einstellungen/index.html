@@ -2,7 +2,7 @@
 <html lang="de-CH">
 <head>
 <meta charset="utf-8">
-<script src="../shared/fwdemo.js?v=3"></script>
+<script src="../shared/fwdemo.js?v=4"></script>
 <script src="../shared/fwzugriff.js?v=6" data-app="einstellungen"></script>
 <script src="../shared/fwplattform.js?v=3"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -198,6 +198,11 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <div class="sec" style="margin-top:18px">DEMO-MODUS</div>
     <p class="mute" style="margin:0 0 10px;font-size:14.5px">Alle Apps laufen mit erfundenen Fällen in Rheineck, Thal und Lutzenberg – nur auf diesem Gerät. Nichts geht an echte Handys, TVs oder in eure Daten.</p>
     <div class="bar"><button type="button" id="bDemoStart">Demo starten</button></div>
+    <div class="sec" style="margin-top:18px">DEMO-EINSATZ BEI EINEM MUSTERPLAN</div>
+    <p class="mute" style="margin:0 0 10px;font-size:14.5px">Startet das Demo mit einem Alarm genau beim gewählten Objekt: Stichwort, Adresse und Ort passen zum Plan, und alle Apps zeigen «Einsatzplan vorhanden» wie bei einem echten Alarm. Auch Strecken auf der A1 werden gefunden.</p>
+    <label>Objekt<select id="selDemoPlan"></select></label>
+    <div class="bar"><button type="button" class="pri" id="bDemoPlan">Demo-Einsatz auslösen</button></div>
+    <p class="mute" style="margin:-4px 0 0;font-size:13.5px"><b>Nur auf diesem Gerät, kein echter Alarm:</b> nichts geht an die Handys (Handy-Alarm), an den TV oder in eure Datenbank.</p>
     <div class="sec" style="margin-top:18px">BILDSCHIRM NACH DEM LOGIN</div>
     <p class="mute" style="margin:0 0 10px;font-size:14.5px">Zeigt, was ein Benutzer nach dem Anmelden sieht: zuerst «Als was arbeitest du?» (bei mehreren Rollen), dann «Wer bist du?». Mit allen deinen Rollen. Es wird nichts gespeichert, deine Wahl auf diesem Gerät bleibt.</p>
     <div class="bar"><button type="button" id="bLoginPv">Vorschau zeigen</button></div>
@@ -265,7 +270,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwsync.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script src="../shared/fwmusterplaene.js?v=2"></script>
-<script type="module" src="app.js?v=1.6.0"></script>
+<script src="../shared/fwmusterplaene.js?v=3"></script>
+<script type="module" src="app.js?v=1.7.0"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau, Schalter für die Muster-Knöpfe in den Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -376,6 +376,15 @@ $('#swMuster').addEventListener('change', async e => {
   render();
 });
 $('#bDemoStart').onclick = () => { if (!window.FWDemo) return; FWDemo.on ? FWDemo.askStop() : FWDemo.askStart(); };
+// Demo-Einsatz bei einem Musterplan (Alarm genau dort, nur auf diesem Gerät)
+if (window.FWMuster && FWMuster.alarm) $('#selDemoPlan').innerHTML = '<option value="">Zufällig</option>' + FWMuster.list.map(o => { const a = FWMuster.alarm(o.id);
+  return `<option value="${esc(o.id)}">${esc(o.name.replace(/^MUSTER\s+/, ''))} – ${esc(a.stw)}</option>`; }).join('');
+$('#bDemoPlan').onclick = () => {
+  if (!window.FWDemo || !window.FWMuster || !FWMuster.alarm) return msg('Demo nicht verfügbar.');
+  const v = $('#selDemoPlan').value, id = v || FWMuster.list[Math.floor(Math.random() * FWMuster.list.length)].id, a = FWMuster.alarm(id);
+  confirmBox('Demo-Einsatz auslösen?', `Alarm «${a.stw}» bei «${a.plan.replace(/^MUSTER\s+/, '')}» (${a.adr}). Nur auf diesem Gerät im Demo-Modus – kein echter Alarm, nichts geht an Handys, TV oder in eure Daten.${FWDemo.on ? ' Das laufende Demo wird dafür neu gestartet.' : ''}`,
+    () => { FWDemo.start({ plan: id }); location.href = '../start/'; }, 'Auslösen');
+};
 $('#bLoginPv').onclick = () => {
   if (!window.FWZugriff || !FWZugriff.vorschau) return;
   FWZugriff.vorschau(S.rollen, n => msg(`Vorschau beendet – gewählt wäre «${n}». Nichts gespeichert.`));

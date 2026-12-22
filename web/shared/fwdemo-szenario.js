@@ -4,6 +4,8 @@
       Atemschutz mit mehreren Trupps, Checklisten beim Einsatzleiter, Einsatzjournal, Einsatzbilder, Alarm auf dem Alarmdisplay.
    2) «DEMO Unwetter Rheintal» – Mehrfachereignis mit Aufträgen in Rheineck, Thal und Lutzenberg,
       alle paar Minuten kommt ein neuer Auftrag dazu, die bestehenden laufen Reko → Disposition → vor Ort → abgeschlossen.
+   Mit opt.plan (Einstellungen › Muster / Demo › «Demo-Einsatz auslösen») spielt Fall 1 stattdessen beim gewählten Musterplan
+   (Stichwort, Adresse, Ort und Plan aus FWMuster.alarm); Atemschutz und Bilder nur bei Brand/BMA/Chemie.
    build(t0) liefert eine Liste von Schritten { id, at, run(c) }. Jeder Schritt wird genau einmal ausgeführt, sobald seine Zeit da ist
    (auch nachträglich, wenn die App eine Weile zu war). Der Demo-Start t0 liegt mitten im Einsatz: Alarm war 22 Min. vorher. */
 (function () {
@@ -17,7 +19,7 @@ const rng = seed => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
 const clone = o => JSON.parse(JSON.stringify(o));
 
 /* ---------- Bilder für «Einsatzbilder» (gezeichnet, klar als Demo beschriftet) ---------- */
-function drawFoto(kind, title, t) {
+function drawFoto(kind, title, t, ort) {
   const W = 640, H = 480, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const thermal = kind === 'waerme';
   const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, thermal ? '#0b1440' : '#3a4048'); sky.addColorStop(1, thermal ? '#1d2a6b' : '#8a8f96'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
@@ -40,7 +42,7 @@ function drawFoto(kind, title, t) {
   // Beschriftung
   g.fillStyle = 'rgba(0,0,0,.72)'; g.fillRect(0, H - 54, W, 54);
   g.fillStyle = '#f2b705'; g.fillRect(0, H - 54, 92, 54); g.fillStyle = '#16181a'; g.font = 'bold 22px sans-serif'; g.fillText('DEMO', 14, H - 20);
-  g.fillStyle = '#fff'; g.font = 'bold 20px sans-serif'; g.fillText(title, 106, H - 28); g.font = '15px sans-serif'; g.fillText('Beispielbild · Hauptstrasse 12, Rheineck · ' + hm(t), 106, H - 9);
+  g.fillStyle = '#fff'; g.font = 'bold 20px sans-serif'; g.fillText(title, 106, H - 28); g.font = '15px sans-serif'; g.fillText('Beispielbild · ' + (ort || 'Hauptstrasse 12, Rheineck') + ' · ' + hm(t), 106, H - 9);
   const full = c.toDataURL('image/jpeg', 0.6).split(',')[1];
   const tc = document.createElement('canvas'); tc.width = 240; tc.height = 180; tc.getContext('2d').drawImage(c, 0, 0, 240, 180);
   return { full, thumb: tc.toDataURL('image/jpeg', 0.6), w: W, h: H };
@@ -49,7 +51,16 @@ function drawFoto(kind, title, t) {
 function build(T, opt) {
   const S = []; const step = (id, at, run) => S.push({ id, at, run });
   const tA = T - 22 * M, FWK = 'fw-' + tA, JID = 'fw' + tA;
-  const E = { bez: 'DEMO Brand Mehrfamilienhaus', adr: 'Hauptstrasse 12, 9424 Rheineck', el: 'Hptm Marco Demo', lat: 47.46695, lng: 9.59135, t: tA, demo: true };
+  // Ausgelöst aus Einstellungen › Muster / Demo bei einem Musterplan: Alarm genau dort (opt.plan = id des Plans)
+  const AP = opt.plan && window.FWMuster && FWMuster.alarm ? FWMuster.alarm(opt.plan) : null;
+  const ART = AP ? AP.art : 'brand', HAUS = !AP || ['brand', 'bma', 'chemie'].includes(ART);
+  const E = AP ? { bez: 'DEMO ' + AP.stw, adr: AP.adr, el: 'Hptm Marco Demo', lat: AP.lat, lng: AP.lng, t: tA, demo: true }
+    : { bez: 'DEMO Brand Mehrfamilienhaus', adr: 'Hauptstrasse 12, 9424 Rheineck', el: 'Hptm Marco Demo', lat: 47.46695, lng: 9.59135, t: tA, demo: true };
+  const PLAN = AP ? AP.id : 'muster-mfh-rheineck', STUFE = AP ? AP.stufe : 'Stufe 2', BEM = AP ? AP.bem : 'Starke Rauchentwicklung, Person am Fenster im 2. OG gemeldet';
+  // Route ab Depot (Luftlinie, für die Anzeige genügt das)
+  const DEP = { la: 47.4655, lo: 9.5905 }, KM = Math.hypot((E.lng - DEP.lo) * 75250, (E.lat - DEP.la) * 111320) / 1000;
+  const ROUTE = AP ? { dep: 'Depot Rheineck', depPos: DEP, min: +(2 + KM * 1.4).toFixed(1), km: +(KM * 1.3).toFixed(1), path: [[DEP.la, DEP.lo], [E.lat, E.lng]].map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(';'), sperrBahn: 0 }
+    : { dep: 'Depot Rheineck', depPos: DEP, min: 2.4, km: 0.5, path: '47.46550,9.59050;47.46600,9.59080;47.46650,9.59110;47.46695,9.59135', sperrBahn: 0 };
   const ASUE = 'demo-asue', MF = 'demo-mf', MFJ = 'mf' + MF;
   const mfUrl = new URL('../mehrfach/checkin.html', opt.base).href;
 
@@ -70,14 +81,15 @@ function build(T, opt) {
     const CL = (window.FWCL && FWCL.DEFAULTS) || [];
     CL.forEach(d => c.set(`cl_vorlagen/${d.id}`, { ...d, upd: tA - 86400e3, by: 'Demo' }));
     EXTRA_CL.forEach(d => c.set(`cl_vorlagen/${d.id}`, { ...d, upd: tA - 86400e3, by: 'Demo' }));
-    c.set(`el_einsaetze/${JID}`, { bez: E.bez, adr: E.adr, el: E.el, lat: E.lat, lng: E.lng, t: tA, fw: FWK, stufe: 'Stufe 2', closed: false, ticks: {}, extra: ['cl-demo-as'], hidden: [], rh: { int: 10, last: T - 3 * M }, created: tA + M, by: 'demo@fw-rtl.demo' });
+    c.set(`el_einsaetze/${JID}`, { bez: E.bez, adr: E.adr, el: E.el, lat: E.lat, lng: E.lng, t: tA, fw: FWK, stufe: STUFE, closed: false, ticks: {}, extra: ['cl-demo-as'], hidden: [], rh: { int: 10, last: T - 3 * M }, created: tA + M, by: 'demo@fw-rtl.demo' });
     // Alarmdisplay: ein Demo-Bildschirm und der Alarm (bis 10 Min. nach Demo-Start, danach zeigt der TV das Mehrfachereignis)
     c.set('ad_screens/demo-tv', { code: 'DEMO01', t: T - 86400e3, seen: T + 365 * 86400e3, ua: 'Demo', paired: true, name: 'Demo-TV Depot Rheineck', layout: 'karte' });
-    c.set('ad_state/current', { aktiv: true, test: false, t: tA, bis: T + 10 * M, stw: 'DEMO Brand Mehrfamilienhaus', stufe: 'Stufe 2', adr: E.adr, bem: 'Starke Rauchentwicklung, Person am Fenster im 2. OG gemeldet', lat: E.lat, lng: E.lng, plaene: window.FWMuster ? FWMuster.hits('muster-mfh-rheineck') : [], route: { dep: 'Depot Rheineck', depPos: { la: 47.4655, lo: 9.5905 }, min: 2.4, km: 0.5, path: '47.46550,9.59050;47.46600,9.59080;47.46650,9.59110;47.46695,9.59135', sperrBahn: 0 }, by: 'demo@fw-rtl.demo' });
+    c.set('ad_state/current', { aktiv: true, test: false, t: tA, bis: T + 10 * M, stw: E.bez, stufe: STUFE, adr: E.adr, bem: BEM, lat: E.lat, lng: E.lng, plaene: window.FWMuster ? FWMuster.hits(PLAN) : [], route: ROUTE, by: 'demo@fw-rtl.demo' });
     c.set('ad_state/ruhe', { text: 'DEMO – Beispielanzeige', mfOn: true });
   });
 
   /* ---------- Einsatzjournal (Brand) ---------- */
+  if (!AP) {
   J(tA, 'Alarmierung: Brand Mehrfamilienhaus, Hauptstrasse 12, Rheineck – Person im 2. OG gemeldet', 'auto', 'Alarm');
   J(tA + 5 * M, 'Ankunft TLF: starke Rauchentwicklung aus 2. OG, eine Person am Fenster');
   J(tA + 6 * M, 'Entschluss EL: Menschenrettung über Treppenhaus mit AS-Trupp 1, Autodrehleiter in Stellung bringen', 'text', 'Hptm Marco Demo');
@@ -95,6 +107,21 @@ function build(T, opt) {
   J(T + 46 * M, 'Ablösung der Mannschaft, Verpflegung im Depot Rheineck bestellt');
   J(T + 62 * M, 'Brandwache bis morgen 07:00 Uhr organisiert (2 AdF pro Schicht)');
   J(T + 75 * M, 'Material retabliert, Fahrzeuge wieder einsatzbereit');
+  } else {
+    // Journal passend zum Musterplan (kurz und allgemein)
+    const TX = {
+      brand: ['Ankunft TLF: Rauch sichtbar, Erkundung läuft', 'Entschluss EL: Brandbekämpfung mit AS-Trupps, Riegelstellung zu den Nachbargebäuden', 'Feuer unter Kontrolle', 'Feuer aus', 'Nachkontrolle mit Wärmebildkamera'],
+      bma: ['Ankunft TLF: BMA-Tableau abgefragt, Melder lokalisiert', 'Erkundung mit AS-Trupp im betroffenen Geschoss', 'Ursache gefunden: leichte Rauchentwicklung, keine Ausbreitung', 'Räume belüftet, BMA zurückgestellt', 'Übergabe an Betreiber'],
+      vu: ['Ankunft: Unfallstelle abgesichert, Fahrbahn durch Polizei gesperrt', 'Entschluss EL: Brandschutz aufbauen, Personen betreuen', 'Eingeklemmte Person befreit und dem Rettungsdienst übergeben', 'Auslaufende Betriebsstoffe gebunden', 'Fahrbahn gereinigt, Übergabe an Polizei und Strassenunterhalt'],
+      wasser: ['Ankunft: Ufer abgesucht, Boot angefordert', 'Entschluss EL: Ufer in Abschnitte aufteilen, Seerettung alarmiert', 'Sperre / Suche im Wasser im Gang', 'Lage stabil, Einsatz läuft weiter', 'Übergabe an Polizei'],
+      chemie: ['Ankunft: Gefahrenbereich abgesperrt (Windrichtung beachten)', 'Entschluss EL: Chemiewehr aufgeboten, Dekontaminationsplatz einrichten', 'Austritt gestoppt, Stoff gebunden', 'Messungen unauffällig', 'Übergabe an Betreiber und Fachstelle'],
+      tech: ['Ankunft: Bahn informiert, Strom der Fahrleitung abgeschaltet und geerdet', 'Entschluss EL: Gleisbereich ausleuchten, Bergung vorbereiten', 'Person geborgen und dem Rettungsdienst übergeben', 'Gleis frei gemeldet', 'Übergabe an Polizei']
+    }[ART] || [];
+    J(tA, `Alarmierung: ${AP.stw}, ${E.adr} – ${BEM}`, 'auto', 'Alarm');
+    J(tA + 3 * M, `Einsatzplan vorhanden: ${AP.plan}`, 'auto', 'Einsatzpläne');
+    [tA + 6 * M, tA + 8 * M, T + 6 * M, T + 18 * M, T + 40 * M].forEach((t, i) => TX[i] && J(t, TX[i], 'text', i === 1 ? 'Hptm Marco Demo' : undefined, i === 2));
+    J(T + 75 * M, 'Material retabliert, Fahrzeuge wieder einsatzbereit');
+  }
 
   /* ---------- Führungsrhythmus beim Einsatzleiter ---------- */
   for (let k = 1; k <= 9; k++) { const t = T - 3 * M + k * 10 * M;
@@ -140,6 +167,7 @@ function build(T, opt) {
     J(o.tout, `Atemschutz: Trupp ${o.nr} draussen nach ${Math.round((o.tout - o.tin) / M)} Min.`, 'asue', 'Atemschutzüberwachung');
   }
   alog(tA + 4 * M, 'Einsatz von der Startseite übernommen');
+  if (HAUS) {
   trupp({ id: 'demo-t1', nr: '1', kanal: 'K 12', auftrag: 'Menschenrettung', mem: [['Meier', 300], ['Keller', 300]], reg: tA + 5 * M, tin: T - 14 * M, stock: '2. OG', trz: T + 2 * M, tout: T + 6 * M, equip: ['WBK'] });
   trupp({ id: 'demo-t2', nr: '2', kanal: 'K 12', auftrag: 'Brandbekämpfung', mem: [['Huber', 300], ['Graf', 290]], reg: tA + 7 * M, tin: T - 9 * M, stock: '1. OG', trz: T + 8 * M, tout: T + 12 * M });
   trupp({ id: 'demo-t3', nr: '3', kanal: 'K 14', auftrag: 'Rettungstrupp', rett: true, mem: [['Frei', 300], ['Lenz', 300], ['Brunner', 300]], reg: tA + 9 * M });
@@ -148,6 +176,7 @@ function build(T, opt) {
   trupp({ id: 'demo-t6', nr: '6', kanal: 'K 12', auftrag: 'Glutnester ablöschen', mem: [['Meier', 300], ['Keller', 300]], reg: T + 28 * M, tin: T + 32 * M, stock: '2. OG', trz: T + 54 * M, tout: T + 58 * M, rate: -1 });
   step('asue-end', T + 80 * M, c => { const m = c.get(`einsaetze/${ASUE}`); if (m) c.set(`einsaetze/${ASUE}`, { ...m, end: T + 80 * M }); });
   alog(T + 80 * M, 'Atemschutzeinsatz beendet');
+  }
 
   /* ---------- Einsatzbilder ---------- */
   const FOTOS = [
@@ -155,8 +184,8 @@ function build(T, opt) {
     [T - 3 * M, 'rauch', 'Rauch im Dachstock', 'Sdt Weber', 'qr'], [T + 4 * M, 'brand', 'Löschangriff über Treppenhaus', 'Kpl Brunner', 'qr'], [T + 10 * M, 'luefter', 'Lüfter am Hauseingang', 'KP', 'kp'],
     [T + 19 * M, 'waerme', 'Wärmebild Zwischendecke', 'Wm Graf', 'qr'], [T + 29 * M, 'nach', 'Brandraum nach dem Löschen', 'KP', 'kp'], [T + 44 * M, 'nach', 'Übergabe an Polizei', 'Lt Frei', 'qr']
   ];
-  FOTOS.forEach(([t, kind, name, by, src], i) => step('foto' + i, t, c => {
-    let im; try { im = drawFoto(kind, name, t); } catch (e) { return; }
+  (HAUS ? FOTOS : []).forEach(([t, kind, name, by, src], i) => step('foto' + i, t, c => {
+    let im; try { im = drawFoto(kind, name, t, AP ? E.adr.split(',')[0] : ''); } catch (e) { return; }
     const fid = 'demo-f' + i, CH = 700000, parts = []; for (let k = 0; k < im.full.length; k += CH) parts.push(im.full.slice(k, k + CH));
     parts.forEach((d, k) => c.set(`bi_einsaetze/${JID}/fotos/${fid}/chunks/${String(k).padStart(3, '0')}`, { d }));
     c.set(`bi_einsaetze/${JID}/fotos/${fid}`, { name, t, by, w: im.w, h: im.h, n: parts.length, size: im.full.length, thumb: im.thumb, src, uid: 'demo' });
@@ -190,16 +219,16 @@ function build(T, opt) {
       sym('l-wind', 'sig_wind', 40, 40, { rotation: 225 }), sym('l-rauch', 'sig_rauch', 18, 24))(d);
     addL(poly('l-gz', 'gefahrenzone', [[-14, -10], [14, -10], [14, 14], [-14, 14]]),
       poly('l-ra', 'rettungsachse', [[-160, -30], [-80, -28], [0, -26], [90, -24]]))(d); });
-  lage('2', tA + 10 * M, addS(sym('l-adl', 'sig_adl', 30, -42), sym('l-txt1', 'text', 85, 12, { text: 'Person 2. OG', color: '#D32F2F' })));
+  if (!AP) lage('2', tA + 10 * M, addS(sym('l-adl', 'sig_adl', 30, -42), sym('l-txt1', 'text', 85, 12, { text: 'Person 2. OG', color: '#D32F2F' })));
   lage('3', tA + 13 * M, addL(poly('l-sz', 'sperrzone', [[-60, -45], [60, -45], [60, 50], [-60, 50]])));
   lage('4', tA + 15 * M, addS(sym('l-psa', 'patientensammelstelle', -110, -60), sym('l-hlf', 'sig_hlf', -90, -42)));
-  lage('5', T + 3 * M, d => { d.symbols = d.symbols.filter(x => x.id !== 'l-txt1'); addS(sym('l-txt2', 'text', 85, 12, { text: 'Person gerettet ' + hm(T + M), color: '#2E7D32' }))(d); });
+  if (!AP) lage('5', T + 3 * M, d => { d.symbols = d.symbols.filter(x => x.id !== 'l-txt1'); addS(sym('l-txt2', 'text', 85, 12, { text: 'Person gerettet ' + hm(T + M), color: '#2E7D32' }))(d); });
   lage('6', T + 9 * M, addS(sym('l-lue', 'sig_luefter', -2, -17, { rotation: 90 })));
-  lage('7', T + 12 * M, addS(sym('l-sus', 'sammelstelle', -95, 30), sym('l-txt3', 'text', -95, 48, { text: '6 Bewohner', color: '#000000' })));
-  lage('8', T + 16 * M, d => { d.symbols = d.symbols.filter(x => x.id !== 'l-f' && x.id !== 'l-rauch'); addS(sym('l-txt4', 'text', 85, -2, { text: 'Feuer aus ' + hm(T + 16 * M), color: '#2E7D32' }))(d); });
+  if (!AP) lage('7', T + 12 * M, addS(sym('l-sus', 'sammelstelle', -95, 30), sym('l-txt3', 'text', -95, 48, { text: '6 Bewohner', color: '#000000' })));
+  if (!AP) lage('8', T + 16 * M, d => { d.symbols = d.symbols.filter(x => x.id !== 'l-f' && x.id !== 'l-rauch'); addS(sym('l-txt4', 'text', 85, -2, { text: 'Feuer aus ' + hm(T + 16 * M), color: '#2E7D32' }))(d); });
   lage('9', T + 22 * M, addL(poly('l-vu', 'verkehrsumleitung', [[-220, -70], [160, -70], [160, -10], [-220, -10]])));
   lage('10', T + 30 * M, addS(sym('l-mt', 'sig_mt', -150, -42), sym('l-wr', 'warteraum', -170, -45)));
-  lage('11', T + 58 * M, d => { d.lines = d.lines.filter(x => x.id !== 'l-gz'); d.symbols = d.symbols.filter(x => x.id !== 'l-lue' && x.id !== 'l-adl'); addS(sym('l-txt5', 'text', 85, -16, { text: 'Brandwache', color: '#1565C0' }))(d); });
+  if (!AP) lage('11', T + 58 * M, d => { d.lines = d.lines.filter(x => x.id !== 'l-gz'); d.symbols = d.symbols.filter(x => x.id !== 'l-lue' && x.id !== 'l-adl'); addS(sym('l-txt5', 'text', 85, -16, { text: 'Brandwache', color: '#1565C0' }))(d); });
 
   /* ---------- Mehrfachereignis: läuft immer weiter ---------- */
   mehrfach(T, step, { MF, MFJ, mfUrl });
