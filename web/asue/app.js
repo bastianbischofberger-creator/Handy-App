@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.13.0';
+const VERSION = '3.14.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -164,7 +164,14 @@ function newMeta() { return { created: Date.now(), start: null, end: null, close
 function ensureE() { if (!S.eid) openE(BE.create(newMeta())); return S.eid; }
 function saveTeam(T) { BE.putTeam(ensureE(), T); }
 function saveMeta() { const m = { ...newMeta(), ...S.meta }; const id = ensureE(); S.meta = m; BE.putMeta(id, m); }
-function log(text, id) { BE.addLog(ensureE(), id || uid(), { t: Date.now(), text, dev: LP.get('dev') || '' }); }
+// Wer schreibt: kommt aus der angemeldeten Rolle (Einstellungen → Benutzer/Rollen), nicht mehr frei wählbar
+function who() {
+  let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
+  if (!z) return '';
+  const rolle = z.admin ? 'Administrator' : (z.rolle || ''), name = (z.name || '').trim();
+  return name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle;
+}
+function log(text, id) { BE.addLog(ensureE(), id || uid(), { t: Date.now(), text, dev: who() || '' }); }
 const team = id => S.teams.find(t => t.id === id);
 
 /* ---------- Ton ---------- */
@@ -309,7 +316,7 @@ function syErr(e) {
 }
 /* Status antippen = jetzt synchronisieren */
 function syInfo() {
-  $('#syInfo').innerHTML = `<dt>Letzte Bestätigung vom Server</dt><dd>${SY.lastOk ? hms(SY.lastOk) : '–'}</dd><dt>Offene Änderungen</dt><dd>${SY.mode === 'cloud' ? (SY.open || 0) : '–'}</dd><dt>Gerät</dt><dd>${esc(LP.get('dev') || '–')}</dd><dt>Konto</dt><dd>${esc(SY.user ? SY.user.email : '–')}</dd>`;
+  $('#syInfo').innerHTML = `<dt>Letzte Bestätigung vom Server</dt><dd>${SY.lastOk ? hms(SY.lastOk) : '–'}</dd><dt>Offene Änderungen</dt><dd>${SY.mode === 'cloud' ? (SY.open || 0) : '–'}</dd><dt>Rolle</dt><dd>${esc(who() || '–')}</dd><dt>Konto</dt><dd>${esc(SY.user ? SY.user.email : '–')}</dd>`;
 }
 let syBusy = false;
 async function runSync() {
@@ -393,8 +400,8 @@ $('#bNew').onclick = () => {
 $('#bDemo').onclick = () => { if (!need('einsatz', 'Einsatz eröffnen und abschliessen')) return; demo(); $('#dE').close(); };
 $('#bBackup').onclick = async () => {
   if (!BE.exportAll) return;
-  const d = new Date(), data = { app: 'asue', version: VERSION, exported: Date.now(), device: LP.get('dev') || '', ...BE.exportAll() };
-  const r = await deliver(new Blob([JSON.stringify(data)], { type: 'application/json' }), `ASUE-Datensicherung_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}${LP.get('dev') ? '_' + clean(LP.get('dev')).replace(/[^A-Za-z0-9]+/g, '-') : ''}.json`);
+  const d = new Date(), data = { app: 'asue', version: VERSION, exported: Date.now(), device: who() || '', ...BE.exportAll() };
+  const r = await deliver(new Blob([JSON.stringify(data)], { type: 'application/json' }), `ASUE-Datensicherung_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}${who() ? '_' + clean(who()).replace(/[^A-Za-z0-9]+/g, '-') : ''}.json`);
   $('#eMsg').textContent = r === 'abgebrochen' ? '' : 'Datensicherung ' + r + '.';
 };
 $('#fImport').addEventListener('change', async e => {
@@ -577,8 +584,6 @@ $('#fP').addEventListener('submit', e => {
 function openSettings() {
   const f = $('#fS'), st = S.settings;
   for (const k of ['org', 'kanaele', 'kanalStd', 'auftraege', 'interval', 'defP0', 'rzMode', 'rzFixed', 'pfeife', 'defRate']) f.elements[k].value = st[k];
-  { const dv = LP.get('dev') || '', opts = ['Atemschutzüberwacher', 'Atemschutzoffizier'];
-    f.elements.dev.value = dv; f.elements.devSel.value = !dv ? '' : opts.includes(dv) ? dv : '__other'; f.elements.dev.hidden = f.elements.devSel.value !== '__other'; }
   $('#sAdmin').hidden = true; $('#bAdmin').hidden = false;
   f.elements.ton.value = LP.get('mute') ? 'aus' : 'an'; f.elements.view.value = ['mini', 'gross'].includes(LP.get('view')) ? LP.get('view') : 'kompakt'; f.elements.bau.value = LP.get('bau') === 'aus' ? 'aus' : 'an';
   $('#bLogout').hidden = SY.mode !== 'cloud' || !SY.user;
@@ -589,12 +594,10 @@ $('#fS').addEventListener('submit', e => {
   const f = e.target;
   if (e.submitter && e.submitter.value === 'logout') { confirmBox('Abmelden?', 'Danach braucht dieses Gerät Internet, um sich wieder anzumelden.', () => BE.logout()); return; }
   if (e.submitter && e.submitter.value !== 'ok') return;
-  LP.set('dev', f.elements.dev.value.trim());
   if ($('#sAdmin').hidden || !may('einstellungen')) { render(); return; }
   const s = { ...S.settings };
   for (const k of ['interval', 'defP0', 'rzFixed', 'pfeife', 'defRate']) { const v = parseFloat(f.elements[k].value); if (v > 0 || (k === 'reserve' && v >= 0)) s[k] = v; }
   s.rzMode = f.elements.rzMode.value; s.org = f.elements.org.value.trim(); s.kanaele = f.elements.kanaele.value.trim(); s.kanalStd = f.elements.kanalStd.value.trim(); s.auftraege = f.elements.auftraege.value.trim();
-  LP.set('dev', f.elements.dev.value.trim());
   BE.putSettings(s);
 });
 
@@ -726,13 +729,13 @@ function notfall(T) {
   const now = Date.now(), text = `ATEMSCHUTZNOTFALL – Rettungstrupp ${T.nr} eingesetzt ${fuer}`;
   T.fuer = X ? X.nr : 'Unbekannt / Dritte'; saveTeam(T);
   if (X) { X.inNot = String(T.nr); saveTeam(X); } // betroffenen Trupp markieren (Karte und Haus)
-  BE.addLog(ensureE(), 'not-' + uid(), { t: now, text, dev: LP.get('dev') || '', prio: true });
+  BE.addLog(ensureE(), 'not-' + uid(), { t: now, text, dev: who() || '', prio: true });
   // Eintrag ins Einsatzjournal (Prio-Meldung), wenn der Einsatz mit der Startseite / dem Journal verknüpft ist
   const fw = S.meta.fw;
   if (fw && BE.putJournal) {
     const t0 = +fw.replace('fw-', '');
     BE.putJournal('fw' + t0, { title: S.meta.ereignis || 'Einsatz', ort: S.meta.ort || '', el: S.meta.el || '', fu: '', start: t0 || now, end: null, closed: false, createdBy: 'ASÜ', fw },
-      { id: 'asue-not-' + uid(), t: now, text, src: 'asue', who: 'ASÜ' + (LP.get('dev') ? ' (' + LP.get('dev') + ')' : ''), prio: true, created: now });
+      { id: 'asue-not-' + uid(), t: now, text, src: 'asue', who: 'ASÜ' + (who() ? ' (' + who() + ')' : ''), prio: true, created: now });
   }
 }
 let stCtx = null;
@@ -811,8 +814,6 @@ $('#pList').addEventListener('click', e => {
 });
 function renderAdList() {}
 const ADMIN_PIN = false; /* auf true setzen, um den Adminbereich mit PIN zu schützen */
-$('#fS').elements.devSel.addEventListener('change', e => { const f = $('#fS'), v = e.target.value;
-  if (v === '__other') { f.elements.dev.hidden = false; f.elements.dev.value = ''; f.elements.dev.focus(); } else { f.elements.dev.hidden = true; f.elements.dev.value = v; } });
 $('#bAdmin').onclick = () => !may('einstellungen') ? nope('Einstellungen der App') : ADMIN_PIN ? openPin(S.settings.adminPin ? 'unlock' : 'set') : unlockAdmin();
 $('#bPinChg').hidden = !ADMIN_PIN;
 $('#bPinChg').onclick = () => openPin('set');
@@ -990,7 +991,7 @@ function layout(R, W, pageH) {
   R.img(M, y, 52, 54);
   R.t(M + 66, y + 4, 'Atemschutzüberwachung - Journal', 17, 1, INK);
   R.t(M + 66, y + 27, S.settings.org || '', 10.5, 0, MUTE);
-  R.t(M + 66, y + 41, 'Erstellt ' + dt(now) + (LP.get('dev') ? ' auf ' + LP.get('dev') : ''), 9, 0, MUTE);
+  R.t(M + 66, y + 41, 'Erstellt ' + dt(now) + (who() ? ' von ' + who() : ''), 9, 0, MUTE);
   y += 66; R.rect(M, y, CW, 2, RED); y += 12;
   const used = S.teams.filter(t => t.tIn);
   const tEnd = used.length && used.every(t => t.tOut) ? Math.max(...used.map(t => t.tOut)) : null;
@@ -1130,7 +1131,7 @@ function dashClick(e) {
     const { id, ...meta } = ein;
     confirmBox('Einsatz abschliessen?', `«${ein.ereignis || 'Ohne Bezeichnung'}» vom ${dt(ein.start || ein.created)} wird archiviert. Du kannst ihn jederzeit wieder öffnen und das Journal exportieren.`, () => {
       BE.putMeta(id, { ...newMeta(), ...meta, closed: true, end: meta.end || Date.now() });
-      BE.addLog(id, uid(), { t: Date.now(), text: 'Einsatz abgeschlossen', dev: LP.get('dev') || '' });
+      BE.addLog(id, uid(), { t: Date.now(), text: 'Einsatz abgeschlossen', dev: who() || '' });
     });
     return;
   }
