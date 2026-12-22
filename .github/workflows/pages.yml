@@ -23,8 +23,7 @@ jobs:
       - uses: actions/configure-pages@v5
       - name: Lagekarte Privat erzeugen
         run: sh tools/build-privat.sh
-      - name: Sicherheitsregel (CSP) in alle Feuerwehr-Seiten setzen
-        run: python3 tools/csp.py
+      # Sicherheitsregel (CSP) vorübergehend aus – Fehlersuche «Startet …» (tools/csp.py)
       - uses: actions/upload-pages-artifact@v4
         with:
           path: web
