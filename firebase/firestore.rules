@@ -51,9 +51,30 @@ service cloud.firestore {
     }
 
     // ---------- ASÜ-App ----------
+    // Rechte der Rolle (Einstellungen › Rollen › Atemschutzüberwachung): 'trupps:sehen' / 'trupps:bearbeiten', 'gebaeude' (nur ansehen),
+    // 'einsatz', 'teilen', 'einstellungen'. Rolle mit der App, aber ohne gespeicherte Häkchen: alles.
+    // Schreiben darf, wer Trupps bearbeiten, den Einsatz eröffnen/abschliessen oder die Lage teilen darf (ein Einsatz entsteht auch
+    // automatisch beim ersten Trupp). Einsätze löschen gibt es in der App nicht mehr; nur der Administrator kann es noch.
+    function asHas(list) {
+      return owner() || (member() && asRolleHas(list));
+    }
+    function asRolleHas(list) {
+      let rol = get(/databases/$(database)/documents/rollen/$(get(/databases/$(database)/documents/benutzer/$(myMail())).data.rolle)).data;
+      let l = rol.get('rechte', {}).get('asue', null);
+      return l == null ? 'asue' in rol.get('apps', []) : l.hasAny(list);
+    }
+    function asWrite() {
+      return asHas(['trupps:bearbeiten', 'einsatz', 'teilen']);
+    }
     match /einsaetze/{eid} {
-      allow read, write: if staff();
-      match /{path=**} { allow read, write: if staff(); }
+      allow read: if staff();
+      allow create, update: if asWrite();
+      allow delete: if owner();
+      // Trupps und Protokoll; einzelne Trupps entfernen gehört zum Bearbeiten
+      match /{coll}/{rest=**} {
+        allow read: if staff();
+        allow write: if asWrite();
+      }
     }
     match /config/{doc} {
       // config/plattform (Einstellungen › Plattform: Name, Kurzname, Logo, Startort der Feuerwehr) ist öffentlich lesbar,

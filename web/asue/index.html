@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=3"></script>
-<script src="../shared/fwzugriff.js?v=3" data-app="asue"></script>
+<script src="../shared/fwzugriff.js?v=4" data-app="asue"></script>
 <script src="../shared/fwplattform.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -313,6 +313,20 @@ label select+input{margin-top:6px}
 .compact.mini .innotbar{font-size:12px;padding:2px 6px}
 #bView{white-space:nowrap}
 .top .sync{color:#fff}
+
+/* Rechte der Rolle (Einstellungen › Rollen › Atemschutzüberwachung) */
+.no-trupps-sehen #grid,.no-trupps-sehen .logp,.no-trupps-sehen #bAdd,.no-trupps-sehen #bView{display:none !important}
+.no-trupps-sehen .board{grid-template-columns:minmax(0,1fr)}
+.no-trupps-bearbeiten #bAdd,.no-trupps-bearbeiten .card .btns,.no-trupps-bearbeiten [data-g="add"]{display:none !important}
+.no-gebaeude-sehen #bau{display:none !important}.no-gebaeude-sehen .board{grid-template-columns:minmax(0,1fr)}
+.no-gebaeude-bearbeiten .bau-sel,.no-gebaeude-bearbeiten #bFl{display:none !important}
+.no-gebaeude-bearbeiten .card .stk{pointer-events:none}
+.no-trupps-sehen #bau{max-width:520px;margin:0 auto;width:100%}
+.no-einsatz #bNew,.no-einsatz #bDemo,.no-einsatz #bClose,.no-einsatz #dNew,.no-einsatz [data-close]{display:none !important}
+.no-export #bPdf,.no-export .xexp{display:none !important}
+.no-teilen #bExp{display:none !important}
+.no-einstellungen #bAdmin,.no-einstellungen #sAdmin{display:none !important}
+.no-trupps-sehen.no-gebaeude-sehen main::before{content:'Deine Rolle darf in der Atemschutzüberwachung weder die Trupps noch die Gebäudeansicht sehen.';display:block;padding:40px 16px;text-align:center;font-weight:600;color:var(--mute)}
 </style>
 </head>
 <body class="dashmode">
@@ -428,9 +442,8 @@ label select+input{margin-top:6px}
     <p class="hint" id="pHint"></p>
     <div class="pform"><input id="pfV" placeholder="Vorname"><input id="pfN" placeholder="Name"><input id="pfR" placeholder="Rang" list="raenge"><input id="pfNr" placeholder="Nr." inputmode="numeric"><button type="button" id="pfAdd" class="pri">Hinzufügen</button></div>
     <ul class="plist" id="pList"></ul>
-    <h4 class="admh">Einsätze löschen</h4>
-    <ul class="elist" id="adList"></ul>
-    <p class="err" id="adMsg"></p>
+    <ul class="elist" id="adList" hidden></ul>
+    <p class="err" id="adMsg" hidden></p>
     <button type="button" id="bPinChg" class="ghost">Admin-PIN ändern</button>
   </div>
   <div class="dbtn"><button value="logout" id="bLogout" class="ghost" formnovalidate>Abmelden</button><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok">Speichern</button></div>
@@ -547,6 +560,6 @@ label select+input{margin-top:6px}
 <script src="../shared/fwform.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script src="app.js?v=3.9.0"></script>
+<script src="app.js?v=3.10.0"></script>
 </body>
 </html>
