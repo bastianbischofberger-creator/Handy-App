@@ -1,7 +1,7 @@
 /* Muster-Einsatzpläne (26 Stück, frei erfunden, klar als MUSTER beschriftet) für Rheineck, Thal und Lutzenberg.
    - App «Einsatzpläne»: Knopf «Musterpläne» speichert sie in der Datenbank (nur Konten).
    - Demo-Modus: werden automatisch in die Demo-Daten geschrieben.
-   Das PDF pro Objekt wird hier mit jsPDF erzeugt (1 Seite A4 quer: Objektdaten, Merkmale, Skizze). */
+   Das PDF pro Objekt wird hier mit jsPDF erzeugt (1 Seite A4 quer: Objektdaten, Merkmale, Skizze; Altersheim Thal zusätzlich 16 Testblätter A4/A3 hoch/quer). */
 (function () {
 'use strict';
 const base = new URL('./', document.currentScript ? document.currentScript.src : location.href).href;
@@ -9,7 +9,7 @@ const L = [
   { id: 'muster-mfh-rheineck', name: 'MUSTER Mehrfamilienhaus Hauptstrasse 12', typ: 'Wohnen', adr: 'Hauptstrasse 12, 9424 Rheineck', lat: 47.46695, lng: 9.59135, radius: 60, geo: 'punkt',
     tags: ['Schlüsseldepot', 'Photovoltaik', 'Personen nachts'], bem: '12 Wohnungen, Treppenhaus Mitte, Photovoltaik auf dem Dach (DC-Leitungen Ostseite). Hauptschalter im Keller links.',
     zufahrt: 'Zufahrt über Hauptstrasse, Aufstellfläche ADL vor dem Haus', wasser: 'Hydrant H-112 vor Hauptstrasse 10', kontakt: 'Hauswart (Muster) 071 000 00 01' },
-  { id: 'muster-altersheim-thal', name: 'MUSTER Alters- und Pflegeheim Thal', typ: 'Heim', adr: 'Dorfstrasse 30, 9425 Thal', lat: 47.4669, lng: 9.5675, radius: 100, geo: 'punkt',
+  { id: 'muster-altersheim-thal', formate: true, name: 'MUSTER Alters- und Pflegeheim Thal', typ: 'Heim', adr: 'Dorfstrasse 30, 9425 Thal', lat: 47.4669, lng: 9.5675, radius: 100, geo: 'punkt',
     tags: ['BMA', 'Schlüsseldepot', 'Aufzug', 'Personen nachts', 'RWA'], bem: '45 Bewohner, nachts 3 Pflegende. Brandabschnitte pro Stockwerk, horizontale Evakuierung.',
     zufahrt: 'Feuerwehrzufahrt Nordseite, BMA-Tableau beim Haupteingang', wasser: 'Hydranten H-301 und H-302', kontakt: 'Heimleitung (Muster) 071 000 00 02' },
   { id: 'muster-lager-buriet', name: 'MUSTER Gewerbe- und Lagerhalle Buriet', typ: 'Gewerbe', adr: 'Buriet, 9425 Thal', lat: 47.4730, lng: 9.5605, radius: 150, geo: 'punkt',
@@ -104,6 +104,26 @@ const loadJsPdf = () => jsp || (jsp = new Promise((ok, no) => {
   s.onload = () => window.jspdf ? ok(window.jspdf) : no(new Error('jsPDF fehlt')); s.onerror = () => no(new Error('jsPDF nicht geladen')); document.head.appendChild(s);
 }));
 const clean = s => String(s || '').replace(/[–—]/g, '-').replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
+/* 16 Testblätter: je 4× A4 hoch, A4 quer, A3 hoch, A3 quer – mit Format, Nummer, Raster und kleiner Schrift zum Zoom-Test */
+function formatSeiten(d, o, T) {
+  const F = [['a4', 'portrait', 'A4 hoch'], ['a4', 'landscape', 'A4 quer'], ['a3', 'portrait', 'A3 hoch'], ['a3', 'landscape', 'A3 quer']];
+  let seite = 1;
+  for (const [fmt, ori, lab] of F) for (let k = 1; k <= 4; k++) {
+    seite++; d.addPage(fmt, ori); const W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight();
+    d.setFillColor('#c8102e'); d.rect(0, 0, W, 56, 'F');
+    T(28, 14, 'Einsatzplan · Testblatt', 13, 0, '#ffffff'); T(28, 30, o.name, 18, 1, '#ffffff');
+    d.setFillColor('#f2b705'); d.rect(W - 190, 12, 162, 32, 'F'); T(W - 178, 20, 'MUSTER - frei erfunden', 12, 1);
+    d.setDrawColor('#d8d4ce'); d.setLineWidth(.5);            // Raster alle 50 pt
+    for (let x = 28; x <= W - 28; x += 50) d.line(x, 76, x, H - 46);
+    for (let y = 76; y <= H - 46; y += 50) d.line(28, y, W - 28, y);
+    d.setDrawColor('#16181a'); d.setLineWidth(2); d.rect(28, 76, W - 56, H - 122);
+    const big = Math.round((W - 96) / 13); T(48, 96, lab + ' · Blatt ' + k + ' von 4', big, 1);
+    T(48, 110 + big, 'Seite ' + seite + ' von 17 · ' + (fmt === 'a4' ? '210 × 297 mm' : '297 × 420 mm') + (ori === 'portrait' ? ', hoch' : ', quer'), 16, 0, '#5b6166');
+    const y0 = H - 46 - 4 * 22;                               // kleine Schrift: zoomen, bis sie lesbar ist
+    [12, 9, 7, 5].forEach((sz, i) => T(48, y0 + i * 22, sz + ' pt: Hydrant H-301 vor Haupteingang, Schlüsseldepot links der Tür', sz));
+    T(28, H - 30, 'Feuerwehr Rheineck-Thal-Lutzenberg · Musterplan für Test und Demo - kein echtes Objekt', 9, 0, '#5b6166');
+  }
+}
 async function pdfB64(o) {
   const { jsPDF } = await loadJsPdf();
   const d = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' }), W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight();
@@ -129,6 +149,7 @@ async function pdfB64(o) {
   if (o.tags.includes('BMA')) { d.setFillColor('#c8102e'); d.rect(X + SW * .75 - 18, Y + 50 + SH * .45 - 20, 14, 14, 'F'); T(X + SW * .75 - 46, Y + 50 + SH * .45 - 18, 'BMA', 9, 1); }
   d.setFillColor('#c8102e'); d.triangle(X + SW - 30, Y + 20, X + SW - 38, Y + 40, X + SW - 22, Y + 40, 'F'); T(X + SW - 34, Y + 42, 'N', 10, 1);
   T(28, H - 30, 'Feuerwehr Rheineck-Thal-Lutzenberg · Musterplan für Test und Demo - kein echtes Objekt', 9, 0, '#5b6166');
+  if (o.formate) formatSeiten(d, o, T);   // Testblätter: wie sehen A4/A3 hoch/quer auf dem Handy aus (Bastian 2026-12-22)
   return d.output('datauristring').split(',')[1];
 }
 /* Speichern über eine einfache Schreib-Funktion put(pfad, daten) → Promise */

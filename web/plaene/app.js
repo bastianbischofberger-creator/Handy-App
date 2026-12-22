@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.7.2';
+const VERSION = '1.7.3';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -246,7 +246,7 @@ function pvGo(n, smooth) {
   if (!V.doc) return; n = Math.min(Math.max(1, n), V.doc.numPages); const d = $(`#pvB .pvpg[data-n="${n}"]`);
   if (d) d.scrollIntoView({ block: 'start', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' }); V.page = n; pvLabel();
 }
-const pvLabel = () => { $('#pvP').textContent = V.doc ? `Seite ${V.page} / ${V.doc.numPages}` : ''; };
+const pvLabel = () => { $('#pvP').textContent = V.doc ? `${V.page} / ${V.doc.numPages}` : ''; };
 $('#pvB').addEventListener('scroll', () => {
   const B = $('#pvB'), r = B.getBoundingClientRect(), y = r.top + r.height / 3; let n = V.page;
   for (const d of B.querySelectorAll('.pvpg')) { const q = d.getBoundingClientRect(); if (q.top <= y && q.bottom >= y) { n = +d.dataset.n; break; } }
