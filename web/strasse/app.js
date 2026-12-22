@@ -3,7 +3,7 @@
    (Inhalte in vorgehen-daten.js, fest in der App → geht auch ohne Internet).
    Fahrzeug › Lage › Antrieb → Gefahren + Schritte zum Abhaken (mit Uhrzeit), Skizze bei Brand.
    Originalseiten des Hefts nur für angemeldete Konten (Firestore «sr_heft»), Euro Rescue als eingebettete Webseite. */
-const VERSION = '2.0.1';
+const VERSION = '2.0.2';
 const H = window.SR_HEFT;
 const CFG = window.SR_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -97,9 +97,11 @@ function renderVorgehen() {
     h += regelnKarte(false);
   } else if (!w.l) {
     h += frage('Was liegt vor?', H.lage.map(l => ({ v: 'l:' + l.id, name: l.name, ic: ICON[l.id] })));
+    h += skizzeKarte(H.skizze.s[w.f].lage, false);
   } else if (!w.a) {
     h += frage('Welcher Antrieb?', H.antrieb.map(a => ({ v: 'a:' + a.id, name: a.name, sub: a.sub, c: a.farbe, ic: AICON[a.id] })),
       '<p class="small mute" style="margin:12px 0 0">Nicht sicher? «unbekannt» wählen – die App hilft zuerst, den Antrieb herauszufinden. Den Antrieb kannst du später jederzeit ändern, Abgehaktes bleibt.</p>');
+    h += skizzeKarte(H.skizze.s[w.f][w.l], w.l === 'brand');
   } else {
     h += ergebnis(w);
   }
@@ -132,15 +134,22 @@ function skizze() {
   </svg>`;
 }
 
+/* Skizze wie im Heft neben den Auswahlseiten (Lage, Antrieb). Auf Brand-Ergebnissen nur ein Knopf dahin (für jeden Antrieb gleich). */
+function skizzeInhalt(seite) {
+  return `${skizze()}<div class="auftrag">${H.skizze.auftrag.map(([t, d]) => `<div>${esc(t)}<br>${esc(d)}</div>`).join('')}</div><p class="small mute" style="margin:8px 0 0">Heft Seite ${seite}.</p>`;
+}
+function skizzeKarte(seite, open) {
+  return `<details class="card skizze"${open ? ' open' : ''}><summary><h3 style="margin:0">Skizze Brand</h3></summary>${skizzeInhalt(seite)}</details>`;
+}
+
 function ergebnis(w) {
   const id = `${w.f}/${w.l}/${w.a}`, E = H.wege[id];
   if (!E) return '<div class="card">Für diesen Weg fehlen die Daten.</div>';
   const a = byId(H.antrieb, w.a);
   let h = `<div class="card kopf"><div class="tit"><b>${esc(wegName(w))}</b><span>Heft Seiten ${E.s[0]} und ${E.s[1]}</span></div>
-    <div class="btns"><button type="button" data-zur="3">Antrieb ändern</button><button type="button" id="bHeft" data-s="${E.s.join(',')}">Originalseiten</button></div></div>`;
+    <div class="btns"><button type="button" data-zur="3">Antrieb ändern</button><button type="button" id="bHeft" data-s="${E.s.join(',')}">Originalseiten</button>${w.l === 'brand' ? '<button type="button" id="bSkizze">Skizze Brand</button>' : ''}</div></div>`;
   if (w.a === 'unbekannt') h += `<div class="card" style="border:3px solid ${a.farbe}"><h3>Antrieb herausfinden</h3><p style="margin:0 0 10px">Die Schritte unten helfen, den Antrieb zu klären. Sobald er klar ist: <b>«Antrieb ändern»</b> antippen – Abgehaktes bleibt.</p><div class="btns"><button type="button" class="pri" id="bEuro2">Rettungsdatenblatt (Euro Rescue)</button><button type="button" data-zur="3">Antrieb ändern</button></div></div>`;
   h += `<div class="card gefahr"><h3><span aria-hidden="true">⚠</span> Gefahren</h3><ul>${E.gefahren.map(([t, d]) => `<li><span><b class="gt">${fmt(t)}</b>${d ? fmt(d) : ''}</span></li>`).join('')}</ul>${(E.notizen || []).map(n => `<div class="notiz">${fmt(n)}</div>`).join('')}</div>`;
-  if (w.l === 'brand' && w.a !== 'konv') h += `<div class="card skizze"><h3>Skizze Brand</h3>${skizze()}<div class="auftrag">${H.skizze.auftrag.map(([t, d]) => `<div>${esc(t)}<br>${esc(d)}</div>`).join('')}</div><p class="small mute" style="margin:8px 0 0">Übersichtsskizze des Hefts (gleich auf den Seiten 4, 6, 18, 30, 32 und 44, jeweils vor der Auswahl). Nicht bei «Herkömmlich»: dort gibt es weder HV-Batterie noch Gastank zum Kühlen.</p></div>`;
   h += `<div class="card schritte"><h3>Schritte</h3><p class="small mute" style="margin:-4px 0 10px">Antippen = erledigt mit Uhrzeit. Nochmals antippen = zurücksetzen.</p><ul class="steps">${E.schritte.map(s => {
     if (typeof s === 'object') return `<li class="h">${esc(s.h)}</li>`;
     const k = key(s), d = st.haken[k];
@@ -164,6 +173,7 @@ $('#t-vorgehen').addEventListener('click', e => {
     persist(); renderVorgehen(); return;
   }
   if (t.closest('#bEuro') || t.closest('#bEuro2')) return openEuro();
+  if (t.closest('#bSkizze')) { const n = H.skizze.s[st.weg.f].brand; $('#skizzeBody').innerHTML = `<div class="card skizze" style="max-width:640px;margin:0 auto">${skizzeInhalt(n)}</div>`; return openVoll('vSkizze'); }
   if (t.closest('#bHeft')) return openHeft(t.closest('#bHeft').dataset.s.split(',').map(Number));
   if (t.closest('#bReset')) { if (!confirm('Neu beginnen? Weg und alle Häkchen werden gelöscht.')) return; st = { weg: {}, haken: {}, log: [] }; persist(); renderVorgehen(); return; }
   if (t.closest('#bCopy')) return copyProtokoll();

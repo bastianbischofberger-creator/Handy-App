@@ -72,6 +72,8 @@ h3{font:700 21px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px;display:flex;
 .notiz{margin:12px 0 0;padding:10px 12px;border:1px solid var(--warn);border-radius:8px;background:color-mix(in srgb,var(--warn) 15%,var(--card));font-size:15px}
 .tri{display:inline-block;color:var(--red);font-weight:800}
 .skizze{border:3px solid var(--warn)}
+.skizze summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
+.skizze[open] summary{margin-bottom:10px}
 .skizze svg{display:block;width:100%;max-width:520px;height:auto;margin:0 auto}
 .auftrag{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:10px}
 .auftrag div{border:2px solid var(--red);border-radius:8px;padding:8px 12px;color:var(--red);font-style:italic;font-weight:700}
@@ -129,6 +131,11 @@ input{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:
   <div class="vb" id="euroOff" hidden><div class="card hinweis"><h2>Kein Internet</h2><p>Die Webseite von Euro Rescue braucht Internet. Ohne Netz die App <b>«Euro Rescue»</b> auf dem Handy öffnen – dort sind die Rettungsdatenblätter auch offline gespeichert.</p></div></div>
 </div>
 
+<div class="voll" id="vSkizze" hidden>
+  <div class="vk"><button type="button" data-zu="vSkizze">← Zurück</button><b>Skizze Brand</b></div>
+  <div class="vb" id="skizzeBody"></div>
+</div>
+
 <div class="voll" id="vHeft" hidden>
   <div class="vk"><button type="button" data-zu="vHeft">← Zurück</button><b id="heftTit">Originalseiten</b></div>
   <div class="vb" id="heftBody"></div>
@@ -136,7 +143,7 @@ input{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:
 
 <div id="msg"></div>
 <script src="config.js?v=1.0.0"></script>
-<script src="vorgehen-daten.js?v=2.0.1"></script>
-<script type="module" src="app.js?v=2.0.1"></script>
+<script src="vorgehen-daten.js?v=2.0.2"></script>
+<script type="module" src="app.js?v=2.0.2"></script>
 </body>
 </html>
