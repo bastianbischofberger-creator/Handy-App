@@ -8,6 +8,33 @@ let ME = {}; try { ME = JSON.parse(localStorage.getItem('bi-adf')) || {}; } catc
 const saveMe = () => { try { localStorage.setItem('bi-adf', JSON.stringify(ME)); } catch (e) {} };
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
 let F, fs, uid, EV = null;
+/* Name der angemeldeten Person auf diesem Gerät (Login in den Apps, Namenswahl «Wer bist du?») – dann entfällt die Abfrage */
+function kontoName() {
+  try {
+    const z = JSON.parse(localStorage.getItem('fw-zugriff') || 'null'); if (!z || !z.email || z.unbekannt) return '';
+    const w = JSON.parse(localStorage.getItem('fw-rolle-wahl') || 'null');
+    if (w && w.email === z.email && w.name) return String(w.name).slice(0, 60);
+    return z.admin ? '' : String(z.name || '').slice(0, 60);
+  } catch (e) { return ''; }
+}
+/* Vorschläge beim Tippen: Personen aus den Grunddaten (Einstellungen), sonst gilt der getippte Name */
+function personen() {
+  let d = null; try { d = JSON.parse(localStorage.getItem('fw-stammdaten') || 'null'); } catch (e) {}
+  const l = d && d.init && Array.isArray(d.personen) ? d.personen.map(p => ({ n: [p.grad, p.name, p.vorname].filter(Boolean).join(' ').trim(), g: p.fkt || '' })) : [];
+  for (const n of (EV && Array.isArray(EV.namen) ? EV.namen : [])) if (typeof n === 'string' && n.trim()) l.push({ n: n.trim().slice(0, 60), g: '' });
+  const seen = new Set(); return l.filter(p => p.n && !seen.has(p.n) && seen.add(p.n)).sort((a, b) => a.n.localeCompare(b.n, 'de'));
+}
+function vorschlag() {
+  const q = $('#nm'), L = $('#nmL'), P = personen(), t = q.value.trim().toLowerCase();
+  const hit = !t || P.some(p => p.n.toLowerCase() === t) ? [] : P.filter(p => (p.n + ' ' + p.g).toLowerCase().includes(t)).slice(0, 8);
+  L.innerHTML = hit.map(p => `<button type="button" data-p="${BI.esc(p.n)}">${BI.esc(p.n)}${p.g ? `<small>${BI.esc(p.g)}</small>` : ''}</button>`).join(''); L.hidden = !hit.length;
+}
+$('#nm').addEventListener('input', vorschlag);
+$('#nm').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bName').click(); });
+$('#nmL').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { $('#nm').value = b.dataset.p; vorschlag(); } });
+// Angemeldet: Name aus der Anmeldung übernehmen – ausser die Person hat ihn hier für genau dieses Konto selbst geändert
+const KN = kontoName();
+if (KN && ME.eigenFuer !== KN) ME.name = KN;
 $('#org').textContent = CFG.feuerwehr || 'Feuerwehr';
 
 async function boot() {
@@ -33,13 +60,13 @@ async function boot() {
     $('#mine').innerHTML = l.map(p => `<img src="${String(p.thumb || "").startsWith("data:image/") ? BI.esc(p.thumb) : ""}" alt="">`).join('') || '<span class="mute" style="grid-column:1/-1">Noch keine.</span>';
   }, () => {});
 }
-function showName() { $('#sMain').hidden = true; $('#sName').hidden = false; $('#nm').value = ME.name || ''; }
+function showName() { $('#sMain').hidden = true; $('#sName').hidden = false; $('#nm').value = ME.name || ''; vorschlag(); }
 function showMain() {
   $('#sName').hidden = true; $('#sMain').hidden = false;
   $('#evT').textContent = EV.title; $('#evD').textContent = [EV.ort, EV.el && 'EL ' + EV.el].filter(Boolean).join(' · ');
   $('#meN').textContent = ME.name;
 }
-$('#bName').onclick = () => { const n = $('#nm').value.trim(); if (n.length < 2) return $('#nm').focus(); ME.name = n.slice(0, 60); saveMe(); showMain(); };
+$('#bName').onclick = () => { const n = $('#nm').value.trim(); if (n.length < 2) return $('#nm').focus(); ME.name = n.slice(0, 60); if (KN) ME.eigenFuer = KN; else delete ME.eigenFuer; saveMe(); showMain(); };
 $('#bEdit').onclick = showName;
 $('#bCam').onclick = () => $('#fCam').click();
 $('#bPick').onclick = () => $('#fPick').click();
