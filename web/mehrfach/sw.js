@@ -1,5 +1,7 @@
 /* Service Worker: macht die App offline verfügbar.
    Nach jedem Update der App-Dateien hier die Versionsnummer erhöhen. */
+importScripts('../shared/fwoffline-sw.js'); // Offlinemodus: Kartenkacheln aus dem Gerät
+self.fwKachelEigen = true; // Kacheln unten selbst (mit eigenem Zwischenspeicher), zuerst aber aus dem Offlinemodus
 const CACHE = 'mf-0.20.1';
 const SHELL = ['../shared/fwstamm.js', '../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwcl.js', '../shared/fwmusterplaene.js', './', './index.html', './app.js', './config.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   './apple-touch-icon.png', './vendor/jspdf.umd.min.js', '../vendor/leaflet/leaflet.js', '../vendor/leaflet/leaflet.css',
@@ -26,11 +28,11 @@ self.addEventListener('fetch', e => {
   const u = new URL(r.url);
   /* Kartenkacheln: einmal angesehene Gebiete bleiben offline verfügbar */
   if (u.hostname === 'wmts.geo.admin.ch') {
-    e.respondWith(caches.open(TILES).then(async c => {
+    e.respondWith(self.fwKachel(r, () => caches.open(TILES).then(async c => {
       const hit = await c.match(r); if (hit) return hit;
       try { const res = await fetch(r); if (res && (res.ok || res.type === 'opaque')) { c.put(r, res.clone()); trim(c); } return res; }
       catch (err) { return Response.error(); }
-    }));
+    })));
     return;
   }
   const own = u.origin === location.origin;

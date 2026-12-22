@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau, Schalter für die Muster-Knöpfe in den Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.8.0';
+const VERSION = '1.9.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -19,6 +19,7 @@ let F, fs, A, AM, auth, D, DP;
 const EMPTY = () => ({ init: true, org: CFG.feuerwehr || '', personen: [], fahrzeuge: [], geraete: [] });
 const S = { pf: window.FWPlattform ? FWPlattform.get() : {}, logo: window.FWPlattform ? FWPlattform.logo() : '', d: FWStamm.read() || EMPTY(), user: null, err: '', tab: 'personen', q: '', edit: null, rollen: [], benutzer: [], zErr: '' };
 try { S.tab = localStorage.getItem('es-tab') || 'personen'; } catch (e) {}
+if (location.hash === '#offline') S.tab = 'offline';   // Link von der Startseite
 
 function sync() {
   const el = $('#sync'); let c = 'ok', t = 'Synchronisiert';
@@ -84,6 +85,7 @@ function start() {
   F.onSnapshot(F.collection(fs, 'rollen'), q => { S.rollen = q.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => cmp(a.name || '', b.name || '')); S.zErr = ''; render(); }, zFail);
   // Musterpläne (App Einsatzpläne): nur Einträge mit muster == true
   F.onSnapshot(F.query(F.collection(fs, 'pl_objekte'), F.where('muster', '==', true)), q => { S.plMuster = q.docs.map(x => x.id); render(); }, e => console.warn('pl_objekte', e));
+  if (window.FWOffline && !(window.FWDemo && FWDemo.on)) FWOffline.auto({ F, fs });   // Offlinemodus: Vorrat alle 12 Std. nachladen
   F.onSnapshot(F.collection(fs, 'benutzer'), q => { S.benutzer = q.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => cmp(a.name || a.id, b.name || b.id)); S.zErr = ''; render(); }, zFail);
 }
 
@@ -159,10 +161,12 @@ function render() {
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === S.tab);
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
-  $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster';
+  $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
+  if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
   const nM = ['personen', 'fahrzeuge', 'geraete'].reduce((n, k) => n + d[k].filter(x => x.muster).length, 0) + (S.plMuster ? S.plMuster.length : 0);
   $('#cMu').textContent = nM || '';
   if (S.tab === 'muster') return renderMuster();
+  if (S.tab === 'offline') return renderOffline();
   if (S.tab === 'rollen') return renderRollen();
   if (S.tab === 'benutzer') return renderBenutzer();
   if (S.tab === 'allg') {
@@ -585,6 +589,80 @@ $('#bList').addEventListener('click', e => {
 });
 function confirmBox(title, text, ok, okText) {
   $('#dC').querySelector('button[value=ok]').textContent = okText || 'Löschen'; $('#dC').querySelector('button[value=ok]').style.background = $('#dC').querySelector('button[value=ok]').style.borderColor = okText ? 'var(--c)' : 'var(--red)'; $('#cTitle').textContent = title; $('#cText').textContent = text; const d = $('#dC'); d.returnValue = ''; d.onclose = () => { if (d.returnValue === 'ok') ok(); }; d.showModal(); }
+
+/* ---------- 5 · Dieses Gerät: Offlinemodus (shared/fwoffline.js) ---------- */
+const OFF = window.FWOffline;
+const mbTx = b => !b ? '' : b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB';
+const offQ = { res: [], seq: 0, est: {}, geo: 0 };
+function renderOffline() {
+  if (!OFF) { $('#offBody').innerHTML = '<p class="err">Offlinemodus konnte nicht geladen werden.</p>'; return; }
+  const o = OFF.get(), L = OFF.lauf(), demo = !!(window.FWDemo && FWDemo.on);
+  $('#offOn').checked = o.on; $('#offBody').classList.toggle('off', !o.on);
+  $('#offTeile').innerHTML = OFF.TEILE.map(t => {
+    const st = o.stand[t.id], a = t.id === 'alarm' ? o.alarm : null;
+    let s = '';
+    if (t.id === 'alarm') s = a ? `<span class="offst ${a.ok ? 'ok' : 'warn'}">${a.ok ? '✓ ' : ''}${esc(a.txt)}</span>${a.adr ? ' · ' + esc(a.adr) : ''} · ${dt(a.t)}${a.kb ? ' · ' + mbTx(a.kb * 1000) : ''}` : 'Noch kein Einsatz';
+    else if (st) s = `<span class="offst ${st.ok ? 'ok' : 'warn'}">${st.ok ? '✓ ' : ''}${esc(st.txt)}</span> · ${dt(st.t)}${st.bytes ? ' · ' + mbTx(st.bytes) : ''}`;
+    else s = 'Noch nicht geladen';
+    const del = ['plaene', 'karte', 'alarm'].includes(t.id) ? `<button type="button" class="danger" data-odel="${t.id}"${L ? ' disabled' : ''}>Löschen</button>` : '';
+    return `<li><label class="chk"><input type="checkbox" data-ot="${t.id}"${o.teile[t.id] ? ' checked' : ''}${o.on ? '' : ' disabled'}><span class="nm"><b>${esc(t.name)}</b><span class="sum">${esc(t.info)}</span><small class="mute" style="font-size:13.5px">${s}</small></span></label>${del}</li>`;
+  }).join('');
+  // Fortschritt
+  $('#offRun').hidden = !L;
+  if (L) { const p = L.total ? Math.floor(L.done / L.total * 100) : 0; $('#offBar').style.width = p + '%';
+    $('#offRunTx').textContent = (L.art === 'alarm' ? 'Einsatzort: ' : '') + (L.txt || 'Wird geladen') + ' … ' + p + ' %' + (L.total ? ` (${L.done.toLocaleString('de-CH')} von ${L.total.toLocaleString('de-CH')})` : '') + (L.voll ? ' – Speicher voll' : ''); }
+  $('#offLoad').disabled = !o.on || !!L || demo; $('#offLoad').textContent = o.vorrat ? 'Jetzt alles neu laden' : 'Jetzt laden';
+  $('#offLast').textContent = demo ? 'Im Demo nicht möglich.' : !navigator.onLine ? 'Kein Internet.' : o.vorrat ? 'Zuletzt komplett: ' + dt(o.vorrat) + '. Danach von selbst alle 12 Std. (ohne Karte), wenn eine App mit Konto offen ist.' : 'Dauert je nach Einsatzgebiet einige Minuten. Am besten mit WLAN und am Strom.';
+  // Gemeinden
+  $('#offGem').innerHTML = o.gemeinden.map(n => `<button type="button" class="on" data-ogx="${esc(n)}" title="Entfernen">${esc(n)} ✕</button>`).join('') || '<span class="mute">Keine Gemeinde gewählt.</span>';
+  $('#offTreffer').hidden = !offQ.res.length;
+  $('#offTreffer').innerHTML = offQ.res.map((a, i) => `<li><span class="tx"><b>${esc(a.name)}</b><small>Gemeinde</small></span><button type="button" data-oga="${i}">+ Hinzufügen</button></li>`).join('');
+  // Stufen mit Schätzung (Umrisse werden einmal geholt)
+  const G = OFF.gebietRingsCached();
+  if (G.fehlt && navigator.onLine && offQ.geo !== o.gemeinden.join('|')) { offQ.geo = o.gemeinden.join('|'); Promise.all(o.gemeinden.map(n => OFF.umriss(n).catch(() => null))).then(() => { offQ.est = {}; renderOffline(); }); }
+  const key = o.gemeinden.join('|');
+  $('#offStufen').innerHTML = OFF.STUFEN.map(s => {
+    let e = offQ.est[key + s.z]; if (!e && !G.fehlt) e = offQ.est[key + s.z] = OFF.schaetzung(G.rings, s.z);
+    const size = G.fehlt ? (navigator.onLine ? 'Grösse wird berechnet …' : 'Grösse: braucht Internet') : e && e.mb ? 'ca. ' + mbTx(e.mb * 1e6) + ' · ' + e.n.toLocaleString('de-CH') + ' Kartenstücke' : '–';
+    return `<button type="button" data-ost="${s.z}" class="${o.stufe === s.z ? 'on' : ''}"><b>${esc(s.name)}</b><small>${esc(s.hint)}</small><small>${size}</small></button>`;
+  }).join('');
+  // Alarm
+  $('#offRad').innerHTML = OFF.RADIEN.map(r => `<button type="button" data-orad="${r}" class="${o.radius === r ? 'on' : ''}">${r >= 1000 ? r / 1000 + ' km' : r + ' m'}</button>`).join('');
+  let fw = null; try { fw = JSON.parse(localStorage.getItem('fw-einsatz')); } catch (x) {}
+  $('#offAlarm').innerHTML = 'Luftbild in voller Schärfe und Landeskarte im Umkreis (bei 1 km ca. 50 MB, rund 2 Minuten), danach die Einsatzpläne, die nächsten zuerst. Startet von selbst, sobald auf der Startseite ein Einsatz mit Adresse eröffnet ist oder der Einsatzleiter einen Einsatz zeigt.'
+    + (fw && fw.lat != null && o.on && o.teile.alarm && !L ? ` <button type="button" id="offAlarmNow" style="margin-top:8px">Für «${esc(fw.bez)}» jetzt laden</button>` : '');
+  OFF.speicher().then(m => { if (m) $('#offMem').textContent = `Alle Apps zusammen belegen ${mbTx(m.used) || '0 MB'}` + (m.quota ? `, frei sind noch etwa ${mbTx(Math.max(0, m.quota - m.used))}.` : '.') + ' Gelöschtes kann jederzeit neu geladen werden.'; });
+}
+if (OFF) {
+  window.addEventListener('fw-offline', () => { if (S.tab === 'offline') renderOffline(); else render(); });
+  $('#offOn').addEventListener('change', e => {
+    OFF.set({ on: e.target.checked });
+    if (e.target.checked) { try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (x) {} msg('Offlinemodus ist an. Jetzt «Jetzt laden» tippen.'); }
+    else { OFF.stop(); msg('Offlinemodus aus. Gespeichertes bleibt, bis du es löschst.'); }
+    render();
+  });
+  $('#pOffline').addEventListener('change', e => { const c = e.target.closest('[data-ot]'); if (!c) return; const o = OFF.get(); o.teile[c.dataset.ot] = c.checked; OFF.set({ teile: o.teile }); });
+  $('#pOffline').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'offLoad') { if (!navigator.onLine) return msg('Dafür braucht es Internet.'); OFF.vorrat(F && fs && S.user ? { F, fs } : null).then(() => msg('Offline-Vorrat fertig')); renderOffline(); return; }
+    if (b.id === 'offStop') { OFF.stop(); return; }
+    if (b.id === 'offAlarmNow') { let fw = null; try { fw = JSON.parse(localStorage.getItem('fw-einsatz')); } catch (x) {} if (fw) OFF.einsatz(fw, true); return; }
+    if (b.dataset.odel) { const t = OFF.TEILE.find(x => x.id === b.dataset.odel);
+      return confirmBox(t.name + ' löschen?', 'Nur auf diesem Gerät. Ohne Internet ist es danach nicht mehr da, bis du es neu lädst.', () => OFF.loeschen(t.id).then(() => msg('Gelöscht'))); }
+    if (b.dataset.ogx) { const o = OFF.get(); OFF.set({ gemeinden: o.gemeinden.filter(n => n !== b.dataset.ogx) }); return; }
+    if (b.dataset.oga) { const a = offQ.res[+b.dataset.oga]; if (!a) return; const n = OFF.gName(a.name), o = OFF.get();
+      if (!o.gemeinden.includes(n)) { b.disabled = true; try { await OFF.umriss(n, a.id); OFF.set({ gemeinden: o.gemeinden.concat(n) }); } catch (x) { b.disabled = false; return msg('Umriss konnte nicht geladen werden.'); } }
+      offQ.res = []; $('#offQ').value = ''; renderOffline(); return; }
+    if (b.dataset.ost) { OFF.set({ stufe: +b.dataset.ost }); return; }
+    if (b.dataset.orad) { OFF.set({ radius: +b.dataset.orad }); return; }
+  });
+  let offT;
+  $('#offQ').addEventListener('input', e => {
+    clearTimeout(offT); const q = e.target.value.trim();
+    if (q.length < 2) { offQ.res = []; renderOffline(); return; }
+    offT = setTimeout(async () => { const my = ++offQ.seq; try { const l = await OFF.suche(q); if (my === offQ.seq) { offQ.res = l; renderOffline(); } } catch (x) { if (my === offQ.seq) msg('Suche geht nicht (kein Internet?)'); } }, 300);
+  });
+}
 
 boot();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

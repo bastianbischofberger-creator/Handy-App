@@ -48,6 +48,9 @@ rep('// Karte drehen (Erweiterung leaflet-rotate)', '// Karte drehen (eigene Kar
 # (Versionsnummer ?v=… egal, sonst bricht das Veröffentlichen bei jeder neuen fwzugriff-Version ab)
 _n = len(src); src = re.sub(r'<script src="shared/fwzugriff\.js(\?v=[^"]*)?" data-app="lagekarte"></script>\n', '', src)
 if len(src) == _n: raise SystemExit('build-privat: fwzugriff-Zeile nicht gefunden')
+# Offlinemodus der Feuerwehr (shared/fwoffline.js); die Polizei hat ihre eigenen Offline-Karten (privat/offline.js)
+_n = len(src); src = re.sub(r'<script src="shared/fwoffline\.js(\?v=[^"]*)?" defer></script>\n', '', src)
+if len(src) == _n: raise SystemExit('build-privat: fwoffline-Zeile nicht gefunden')
 # Schnellwahl-Leiste des Einsatzleiters gehört ebenfalls nur zur Feuerwehr
 src = re.sub(r'<script src="shared/fwschnell\.js(\?v=[^"]*)?" data-app="lagekarte" defer></script>\n', '', src)
 # Plattform der Feuerwehr (Name, Logo, Startort aus den Einstellungen) gilt nicht für die Polizei Lagekarte
