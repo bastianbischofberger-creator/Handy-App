@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=4"></script>
-<script src="../shared/fwzugriff.js?v=6" data-app="einsatzleiter"></script>
+<script src="../shared/fwzugriff.js?v=7" data-app="einsatzleiter"></script>
+<script src="../shared/fwschnell.js?v=1" data-app="einsatzleiter" defer></script>
 <script src="../shared/fwplattform.js?v=3"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -24,10 +25,6 @@
 [hidden]{display:none !important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
 .top{position:sticky;top:0;z-index:1000;background:var(--red);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}
-.quick{flex-basis:calc(100% + 2 * max(3vw,14px));display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * max(3vw,14px));padding:0 max(3vw,14px)}
-.quick::-webkit-scrollbar{display:none}
-.quick a{flex:1 0 auto;min-height:44px;padding:6px 14px;border-radius:10px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;text-decoration:none;font:600 16px Barlow,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
-.quick a:active{background:rgba(255,255,255,.32)}
 .top a.logo{flex:none;width:52px;height:54px;display:grid;place-items:center}
 .top a.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
 .top h1{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1}
@@ -148,13 +145,6 @@ main{max-width:1600px}
   <button type="button" class="rh" id="bRh" hidden title="Führungsrhythmus: nächste Lagebeurteilung"><span>Lage in</span><b id="rhT">--:--</b></button>
   <div id="clock">--:--</div>
   <span class="sync" id="sync">Startet …</span>
-  <nav class="quick" aria-label="Schnellzugriff">
-    <a href="../journal/">📓 Journal</a>
-    <a href="../checkliste/">✅ Checklisten</a>
-    <a href="../">🗺️ Lagekarte</a>
-    <a href="../wiki/">📖 RTL Wiki</a>
-    <a href="../plaene/">📄 Einsatzpläne</a>
-  </nav>
 </header>
 <main>
 
