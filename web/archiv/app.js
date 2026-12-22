@@ -3,7 +3,7 @@
    Lageskizze, Einsatzleiter), gruppiert nach dem Einsatz-Schlüssel «fw-<Zeit>» der Startseite.
    Dashboard pro Einsatz + Downloadcenter (alles oder Auswahl als ZIP, einzelne Dateien direkt).
    Nur lesen – nichts wird verändert. Nur mit Konto (staff). PDF/ZIP-Bausteine: shared/fwarchiv.js. */
-const VERSION = '1.2.2';
+const VERSION = '1.3.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -19,7 +19,7 @@ $('#ver').textContent = 'Einsatzarchiv v' + VERSION + ' · nur lesen, es wird ni
 const A = window.FWArchiv;
 // Rechte der Rolle (Einstellungen › Rollen › Einsatzarchiv): was man sehen und herunterladen darf. Gilt nur in dieser App.
 const darf = (app, r) => !window.FWZugriff || FWZugriff.darf(app, r);
-const SEE = { journale: 'journal', asue: 'asue', mf: 'mf', bilder: 'bilder', lk: 'lage', el: 'el' };
+const SEE = { journale: 'journal', asue: 'asue', mf: 'mf', bilder: 'bilder', lk: 'lage', el: 'el', mittel: 'mittel' };
 const sieht = k => !SEE[k] || darf('archiv', SEE[k]);
 const mayDl = () => darf('archiv', 'download');
 
@@ -176,6 +176,7 @@ async function loadData(g) {
   // was die Rolle nicht sehen darf, wird gar nicht geladen (also auch nicht im Zeitstrahl, in den Zahlen, PDFs und ZIPs)
   ['journale', 'asue', 'mf', 'bilder'].forEach(k => { if (!sieht(k)) D[k] = []; });
   if (!sieht('el')) D.el = null; if (!sieht('lk')) D.lk = null;
+  if (!sieht('mittel')) D.journale.forEach(j => { delete j.mittel; });
   await A.fill(D);
   // Einträge, die ASÜ oder Mehrfachereignis ins Journal gespiegelt haben
   D.journale.forEach(j => { j.eintraege = (j.eintraege || []).filter(e => !(e.src === 'asue' && !sieht('asue')) && !(e.src === 'mf' && !sieht('mf'))); });
@@ -206,6 +207,10 @@ async function openE(g) {
     // offene Pendenzen (Einsatzleiter / Journal), z. B. was bei Einsatzende noch offen war
     const pz = D.journale.flatMap(j => (j.pend || []).filter(p => !p.done)).map(p => p.txt + (p.wer ? ' (' + p.wer + ')' : ''));
     if (pz.length) $('#eKv').insertAdjacentHTML('beforeend', `<dt>Offene Pendenzen</dt><dd>${pz.map(esc).join(' · ')}</dd>`);
+    // Mittelübersicht (App «Mittel»): was im Einsatz war
+    if (window.FWMittel) D.journale.forEach(j => { if (!j.mittel) return; const B = FWMittel.bericht(j.mittel); if (B.leer) return;
+      const t = [B.fz.length ? B.fz.join(', ') : '', B.adf != null ? B.adf + ' AdF' : '', ...B.ex.map(([g, l]) => g + ': ' + l.join(', '))].filter(Boolean).join(' · ');
+      $('#eKv').insertAdjacentHTML('beforeend', `<dt>Mittel</dt><dd>${esc(t)}</dd>`); });
   } catch (e) { if (S.cur === g) $('#eStats').innerHTML = `<div class="empty">Daten konnten nicht geladen werden (${esc(e && (e.code || e.message))}).</div>`; }
 }
 const TAB_OK = { bilder: () => sieht('bilder'), lage: () => sieht('lk'), download: mayDl };

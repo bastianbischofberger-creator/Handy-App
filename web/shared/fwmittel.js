@@ -32,9 +32,9 @@
 
   function liste(m) {
     const fz = obj(obj(m).fz), st = stamm() || [], ids = new Set();
-    const L = st.filter(f => f && f.id && f.name).map(f => { ids.add(f.id); const x = obj(fz[f.id]); return { id: f.id, name: f.name, info: f.info || '', ein: !!x.ein, t: x.t || 0, by: x.by || '' }; });
+    const L = st.filter(f => f && f.id && f.name).map(f => { ids.add(f.id); const x = obj(fz[f.id]); return { id: f.id, name: f.name, info: f.info || '', ein: !!x.ein, war: !!(x.ein || x.war), t: x.t || 0, by: x.by || '' }; });
     // Fahrzeuge, die abgehakt waren und inzwischen aus den Grunddaten entfernt wurden, bleiben sichtbar
-    for (const [id, x] of Object.entries(fz)) if (!ids.has(id) && x && x.ein) L.push({ id, name: x.name || id, info: '', ein: true, t: x.t || 0, by: x.by || '', alt: true });
+    for (const [id, x] of Object.entries(fz)) if (!ids.has(id) && x && (x.ein || x.war)) L.push({ id, name: x.name || id, info: '', ein: !!x.ein, war: true, t: x.t || 0, by: x.by || '', alt: true });
     return L;
   }
   /* Weitere Mittel: Grunddaten + freie Einträge (+ abgehakte, die aus den Grunddaten entfernt wurden) */
@@ -43,8 +43,8 @@
   const grLab = g => ST() && ST().gruppeLabel ? ST().gruppeLabel(g) : g;
   function exListe(m) {
     const ex = obj(obj(m).ex), S = ST(), d = S && S.read(), st = S && S.active(d) && S.partner ? S.partner(d) : [], ids = new Set();
-    const L = st.filter(x => x && x.id && x.name).map(x => { ids.add(x.id); const y = obj(ex[x.id]); return { id: x.id, name: x.name, gruppe: x.typ || 'Partner', info: x.info || '', ein: !!y.ein, bem: y.bem || '' }; });
-    for (const [id, y] of Object.entries(ex)) if (!ids.has(id) && y && !y.weg && (y.frei || y.ein)) L.push({ id, name: y.name || id, gruppe: y.gruppe || 'Partner', info: '', ein: !!y.ein, bem: y.bem || '', frei: !!y.frei, alt: !y.frei });
+    const L = st.filter(x => x && x.id && x.name).map(x => { ids.add(x.id); const y = obj(ex[x.id]); return { id: x.id, name: x.name, gruppe: x.typ || 'Partner', info: x.info || '', ein: !!y.ein, war: !!(y.ein || y.war), bem: y.bem || '' }; });
+    for (const [id, y] of Object.entries(ex)) if (!ids.has(id) && y && !y.weg && (y.frei || y.ein)) L.push({ id, name: y.name || id, gruppe: y.gruppe || 'Partner', info: '', ein: !!y.ein, war: !!(y.ein || y.war), bem: y.bem || '', frei: !!y.frei, alt: !y.frei });
     return L;
   }
   function sum(m) {
@@ -56,6 +56,36 @@
   function kurz(m, mf) {
     const s = sum(m), n = mf ? mf.n : s.n, adf = mf ? mf.adf : s.adf;
     return n + ' Fahrzeug' + (n === 1 ? '' : 'e') + ' · ' + (adf == null ? '– AdF' : adf + ' AdF') + (s.exN ? ' · ' + s.exN + ' extern' : '');
+  }
+
+  /* Zusammenfassung «was war im Einsatz» (Bastian 2026-12-22) – ohne Uhrzeiten (die Zeit des Abhakens stimmt nicht).
+     Eigene Fahrzeuge, höchste AdF-Zahl, Partner & Externe nach Gruppe mit Bemerkung. Nur gespeicherte Namen nötig. */
+  function bericht(m) {
+    m = obj(m); const fz = Object.values(obj(m.fz)).filter(x => x && (x.ein || x.war)).map(x => x.name).filter(Boolean);
+    const ex = Object.entries(obj(m.ex)).filter(([, y]) => y && !y.weg && (y.ein || y.war)).map(([, y]) => ({ name: y.name || '', gruppe: y.gruppe || 'Partner', bem: y.bem || '' }));
+    const num = v => typeof v === 'number' && v >= 0 ? v : null, adf = Math.max(num(m.adfMax) || 0, num(m.adf) || 0);
+    const grs = [...GR(), ...new Set(ex.map(x => x.gruppe).filter(g => !GR().includes(g)))];
+    return { fz: fz.sort((a, b) => a.localeCompare(b, 'de', { numeric: true })), adf: adf || (num(m.adf) === 0 ? 0 : null),
+      ex: grs.map(g => [grLab(g), ex.filter(x => x.gruppe === g).map(exTxt)]).filter(x => x[1].length), leer: !fz.length && !ex.length && !adf };
+  }
+  /* PDF (braucht window.jspdf). meta: { title, ort, el, start, end, org } → ArrayBuffer */
+  function pdf(m, meta) {
+    const B = bericht(m), M = obj(meta), doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), X = 40;
+    const cl = t => String(t ?? '').replace(/[–—]/g, '-').replace(/[«»]/g, '"').replace(/[^\x20-\x7E\xA0-\xFF\n]/g, '');
+    let y = 40;
+    const need = h => { if (y + h > H - 50) { doc.addPage(); y = 40; } };
+    const tx = (t, size, bold, col, x) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(col || '#16181a'); const L = doc.splitTextToSize(cl(t), W - 2 * X - ((x || X) - X)); need(L.length * size * 1.3); doc.text(L, x || X, y, { baseline: 'top' }); y += L.length * size * 1.3; };
+    tx('Mittelübersicht - was im Einsatz war', 18, 1, '#c8102e'); y += 4;
+    tx(M.title || 'Einsatz', 13, 1);
+    tx([M.ort, M.el ? 'Einsatzleiter: ' + M.el : '', M.start ? new Date(M.start).toLocaleDateString('de-CH') : ''].filter(Boolean).join('  -  '), 10, 0, '#5b6166');
+    y += 6; doc.setFillColor('#c8102e'); doc.rect(X, y, W - 2 * X, 2, 'F'); y += 14;
+    const sec = (t, lines) => { need(40); tx(t, 12, 1, '#1557c0'); y += 2; if (!lines.length) tx('keine', 10, 0, '#5b6166', X + 12); lines.forEach(l => tx('- ' + l, 10.5, 0, null, X + 12)); y += 10; };
+    sec('Eigene Fahrzeuge', B.fz);
+    sec('AdF (höchste eingetragene Zahl)', B.adf != null ? [B.adf + ' AdF eingerückt'] : []);
+    if (B.ex.length) B.ex.forEach(([g, l]) => sec(g, l)); else sec('Partner & Externe', []);
+    y += 4; tx('Ohne Uhrzeiten: Die Zeit des Abhakens ist nicht die echte Ausrück- oder Einrückzeit.', 8.5, 0, '#5b6166');
+    const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor('#5b6166'); doc.text(cl([M.org, M.title, 'erstellt ' + new Date().toLocaleString('de-CH')].filter(Boolean).join(' - ')), X, H - 22); doc.text(`Seite ${i} / ${n}`, W - X, H - 22, { align: 'right' }); }
+    return doc.output('arraybuffer');
   }
 
   /* Laufendes Mehrfachereignis zum Einsatz: nicht abgeschlossen und frühestens 12 h vor dem Einsatzbeginn eröffnet */
@@ -97,6 +127,7 @@
 .fwmi-r:disabled{opacity:1;cursor:default}
 .fwmi-bem{display:flex;gap:6px;padding:0 10px 10px 54px}
 .fwmi-bem input{flex:1;margin:0;min-height:40px;padding:6px 10px;font-size:15px}
+.fwmi-wx{flex:none;align-self:center;margin:0 8px;min-height:36px;padding:2px 10px;font-size:13px;font-weight:600;color:var(--mute,#5b6166);background:none;border:1px dashed var(--line,#d8d4ce);border-radius:999px}
 .fwmi-x{flex:none;min-width:44px;min-height:44px;padding:0;margin-right:6px;border:0;background:none;color:var(--mute,#5b6166);font-size:18px}
 .fwmi-g{border:1px solid var(--line,#d8d4ce);border-radius:10px;margin-bottom:8px}
 .fwmi-g>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:12px;font:700 17px Barlow,sans-serif;min-height:48px}
@@ -138,14 +169,18 @@
     const r = dlg.querySelector('#fwmiRo'); r.hidden = !ro();
     r.textContent = O.closed() ? 'Einsatz abgeschlossen – nur ansehen.' : 'Deine Rolle darf hier nur ansehen.';
   }
+  // «war im Einsatz» bleibt nach dem Abhaken für die Zusammenfassung; ein versehentlicher Haken lässt sich hier entfernen
+  const warX = (k, id) => `<button type="button" class="fwmi-wx" data-wx="${k}:${esc(id)}" title="Nicht in der Zusammenfassung (war ein Versehen)">nicht im Einsatz gewesen</button>`;
   function renderOwn() {
     const m = O.mittel() || {}, R = ro(), L = liste(m), s = sum(m);
     const inp = dlg.querySelector('#fwmiAdf');
     if (document.activeElement !== inp && !adfT) inp.value = s.adf == null ? '' : s.adf;
     dlg.querySelectorAll('.fwmi-adf button, .fwmi-adf input').forEach(x => x.disabled = R);
-    dlg.querySelector('#fwmiAdfN').textContent = s.adf != null && s.adfT && obj(m).adfBy ? 'Zuletzt geändert von ' + obj(m).adfBy : '';
+    const mx = obj(m).adfMax;
+    dlg.querySelector('#fwmiAdfN').innerHTML = [s.adf != null && obj(m).adfBy ? 'Zuletzt geändert von ' + esc(obj(m).adfBy) : '',
+      typeof mx === 'number' && mx > (s.adf || 0) ? `Höchste Zahl bisher: <b>${mx}</b> (für die Zusammenfassung)${R ? '' : ' <button type="button" class="fwmi-wx" data-mx="1">auf ' + (s.adf || 0) + ' zurücksetzen</button>'}` : ''].filter(Boolean).join(' · ');
     dlg.querySelector('#fwmiFzN').textContent = L.length ? `EIGENE FAHRZEUGE · ${s.n} IM EINSATZ` : 'EIGENE FAHRZEUGE';
-    dlg.querySelector('.fwmi-own .fwmi-l').innerHTML = L.length ? L.map(f => `<div class="fwmi-w${f.ein ? ' on' : ''}"><button type="button" class="fwmi-r" data-fz="${esc(f.id)}"${R ? ' disabled' : ''}><i>${f.ein ? '✓' : ''}</i><span>${esc(f.name)}<small>${f.ein ? '<b>im Einsatz</b>' : esc(f.info || 'nicht im Einsatz')}${f.alt ? ' · nicht mehr in den Grunddaten' : ''}</small></span></button></div>`).join('')
+    dlg.querySelector('.fwmi-own .fwmi-l').innerHTML = L.length ? L.map(f => `<div class="fwmi-w${f.ein ? ' on' : ''}"><button type="button" class="fwmi-r" data-fz="${esc(f.id)}"${R ? ' disabled' : ''}><i>${f.ein ? '✓' : ''}</i><span>${esc(f.name)}<small>${f.ein ? '<b>im Einsatz</b>' : f.war ? 'war im Einsatz' : esc(f.info || 'nicht im Einsatz')}${f.alt ? ' · nicht mehr in den Grunddaten' : ''}</small></span></button>${!f.ein && f.war && !R ? warX('fz', f.id) : ''}</div>`).join('')
       : `<p class="fwmi-e">Die Fahrzeuge kommen aus Einstellungen › Grunddaten › Fahrzeuge. Dort sind noch keine erfasst.</p>`;
   }
   /* Mehrfachereignis führt die eigenen Fahrzeuge und AdF: nur anzeigen */
@@ -165,7 +200,7 @@
     const html = grs.map(g => { const l = L.filter(x => x.gruppe === g); if (!l.length) return '';
       const n = l.filter(x => x.ein).length, open = n > 0 || opened.has(g);
       return `<details class="fwmi-g" data-g="${esc(g)}"${open ? ' open' : ''}><summary>${esc(grLab(g))}<em class="${n ? 'on' : ''}">${n ? n + ' im Einsatz' : l.length}</em></summary><div class="fwmi-l">${l.map(x => `
-        <div class="fwmi-w${x.ein ? ' on' : ''}"><div style="display:flex;align-items:center"><button type="button" class="fwmi-r" data-ex="${esc(x.id)}"${R ? ' disabled' : ''}><i>${x.ein ? '✓' : ''}</i><span>${esc(x.name)}<small>${x.ein ? '<b>im Einsatz</b>' + (x.bem ? ' · ' + esc(x.bem) : '') : esc(x.info || (x.frei ? 'eigener Eintrag' : ''))}</small></span></button>${x.frei && !R ? `<button type="button" class="fwmi-x" data-weg="${esc(x.id)}" title="Eintrag entfernen" aria-label="Entfernen">✕</button>` : ''}</div>
+        <div class="fwmi-w${x.ein ? ' on' : ''}"><div style="display:flex;align-items:center"><button type="button" class="fwmi-r" data-ex="${esc(x.id)}"${R ? ' disabled' : ''}><i>${x.ein ? '✓' : ''}</i><span>${esc(x.name)}<small>${x.ein ? '<b>im Einsatz</b>' + (x.bem ? ' · ' + esc(x.bem) : '') : x.war ? 'war im Einsatz' + (x.bem ? ' · ' + esc(x.bem) : '') : esc(x.info || (x.frei ? 'eigener Eintrag' : ''))}</small></span></button>${!x.ein && x.war && !x.frei && !R ? warX('ex', x.id) : ''}${x.frei && !R ? `<button type="button" class="fwmi-x" data-weg="${esc(x.id)}" title="Eintrag entfernen" aria-label="Entfernen">✕</button>` : ''}</div>
         ${x.ein ? `<div class="fwmi-bem"><input data-bem="${esc(x.id)}" value="${esc(x.bem)}" maxlength="80" placeholder="Anzahl / Bemerkung, z. B. 2 RTW"${R ? ' disabled' : ''}></div>` : ''}</div>`).join('')}</div></details>`; }).join('');
     box.innerHTML = html || '<p class="fwmi-e">Noch keine Partner oder Externe. In Einstellungen › Grunddaten › Partner &amp; Externe erfassen oder unten direkt eintragen.</p>';
     dlg.querySelector('.fwmi-neu').hidden = R;
@@ -179,7 +214,8 @@
     const alt = adfLast !== undefined ? adfLast : sum(O.mittel()).adf;
     if (v === alt) return;
     adfLast = v;
-    O.put({ adf: v, adfT: Date.now(), adfBy: O.who() });
+    const mx = obj(O.mittel()).adfMax, max = Math.max(typeof mx === 'number' ? mx : 0, v || 0);
+    O.put({ adf: v, adfT: Date.now(), adfBy: O.who(), adfMax: max });
   }
   const putEx = (id, patch) => O.put({ ex: { [id]: { ...patch, t: Date.now(), by: O.who() } } });
   function saveBem(inp) {
@@ -215,17 +251,23 @@
       if (e.target.closest('[data-a=ok]')) return dlg.close();
       if (ro()) return;
       const r = e.target.closest('[data-fz]');
-      if (r && !(O.mf && O.mf())) { const f = liste(O.mittel()).find(x => x.id === r.dataset.fz); if (f) O.put({ fz: { [f.id]: { ein: !f.ein, name: f.name, t: Date.now(), by: O.who() } } }); return; }
+      if (r && !(O.mf && O.mf())) { const f = liste(O.mittel()).find(x => x.id === r.dataset.fz); if (f) O.put({ fz: { [f.id]: { ein: !f.ein, name: f.name, t: Date.now(), by: O.who(), ...(!f.ein ? { war: true } : {}) } } }); return; }
       const x = e.target.closest('[data-ex]');
-      if (x) { const it = exListe(O.mittel()).find(y => y.id === x.dataset.ex); if (it) { opened.add(it.gruppe); putEx(it.id, { ein: !it.ein, name: it.name, gruppe: it.gruppe, bem: it.bem, ...(it.frei ? { frei: true } : {}) }); } return; }
+      if (x) { const it = exListe(O.mittel()).find(y => y.id === x.dataset.ex); if (it) { opened.add(it.gruppe); putEx(it.id, { ein: !it.ein, name: it.name, gruppe: it.gruppe, bem: it.bem, ...(it.frei ? { frei: true } : {}), ...(!it.ein ? { war: true } : {}) }); } return; }
+      if (e.target.closest('[data-mx]')) { const a = sum(O.mittel()).adf; O.put({ adfMax: a || 0 }); return; }
+      const wx = e.target.closest('[data-wx]');
+      if (wx) { const [k, id] = wx.dataset.wx.split(':'); const m = O.mittel() || {};
+        if (k === 'fz') { const f = liste(m).find(x => x.id === id); if (f) O.put({ fz: { [id]: { ein: false, war: false, name: f.name, t: Date.now(), by: O.who() } } }); }
+        else { const it = exListe(m).find(x => x.id === id); if (it) putEx(id, { ein: false, war: false, name: it.name, gruppe: it.gruppe, bem: it.bem }); }
+        return; }
       const w = e.target.closest('[data-weg]');
-      if (w) { const it = exListe(O.mittel()).find(y => y.id === w.dataset.weg); if (it) putEx(it.id, { ein: false, weg: true, name: it.name, gruppe: it.gruppe, frei: true }); }
+      if (w) { const it = exListe(O.mittel()).find(y => y.id === w.dataset.weg); if (it) putEx(it.id, { ein: false, war: false, weg: true, name: it.name, gruppe: it.gruppe, frei: true }); }
     });
     dlg.addEventListener('toggle', e => { const g = e.target.closest && e.target.closest('.fwmi-g'); if (g) { if (g.open) opened.add(g.dataset.g); else opened.delete(g.dataset.g); } }, true);
     dlg.querySelector('.fwmi-neu').addEventListener('submit', e => {
       e.preventDefault(); if (ro()) return; const f = e.target.elements, n = f.n.value.trim().slice(0, 60); if (!n) return f.n.focus();
       const g = f.g.value, id = 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-      opened.add(g); putEx(id, { ein: true, name: n, gruppe: g, bem: '', frei: true }); f.n.value = ''; f.n.blur(); setTimeout(render, 0);
+      opened.add(g); putEx(id, { ein: true, war: true, name: n, gruppe: g, bem: '', frei: true }); f.n.value = ''; f.n.blur(); setTimeout(render, 0);
     });
     dlg.addEventListener('change', e => { if (e.target.matches('[data-bem]')) saveBem(e.target); });
     dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-bem]')) { e.preventDefault(); e.target.blur(); } });
@@ -253,5 +295,5 @@
     if (!dlg.open) dlg.showModal();
     render();
   }
-  window.FWMittel = { liste, exListe, sum, kurz, exTxt, open, mount, darf, mfPick, mfStand, render: () => render() };
+  window.FWMittel = { liste, exListe, sum, kurz, exTxt, bericht, pdf, open, mount, darf, mfPick, mfStand, render: () => render() };
 })();

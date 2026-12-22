@@ -78,6 +78,7 @@
       { id: 'bilder', name: 'Bilder ansehen', standard: true },
       { id: 'lage', name: 'Lageskizze ansehen', standard: true },
       { id: 'el', name: 'Einsatzleiter-Angaben ansehen (Checkliste, Alarmstufe)', standard: true },
+      { id: 'mittel', name: 'Mittelübersicht ansehen (was im Einsatz war)', standard: true },
       { id: 'download', name: 'Herunterladen (Downloadcenter und ZIP)', standard: true },
       { id: 'abschliessen', name: 'Einsätze abschliessen (Journal und Mehrfachereignis nur mit deren Recht)', standard: true }
     ] },
