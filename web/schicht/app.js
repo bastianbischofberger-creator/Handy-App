@@ -248,8 +248,8 @@ $('#bPrint').onclick = () => {
     ${p.ort ? `<p>Ort: <b>${esc(p.ort)}</b></p>` : ''}${p.ver ? `<p>Verantwortlich: <b>${esc(p.ver)}</b></p>` : ''}${p.note ? `<p>Hinweis: ${esc(p.note)}</p>` : ''}</div>${qr}</header>
     <table><thead><tr><th>Zeit</th>${Array.from({ length: p.adf }, (_, i) => `<th>AdF ${i + 1}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
     <p style="margin-top:8px;color:#666;font-size:10px">${esc(CFG.feuerwehr || '')} · Stand ${dmy(Date.now())} ${hm(Date.now())} · Besetzt ${s.n}/${s.tot}</p>
-    <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
-  w.document.close();
+    </body></html>`);
+  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 500);
 };
 
 /* ---------- Löschen ---------- */
@@ -354,8 +354,8 @@ $('#bQrPrint').onclick = () => {
     h1{font-size:32px;margin:10px 0}p{font-size:18px}svg{width:340px;height:340px}img{width:110px}</style></head><body>
     <img src="${new URL('logo.png', location.href).href}" alt=""><h1>Brandwache: ${esc(p.title)}</h1><p>${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)}${p.ort ? ' · ' + esc(p.ort) : ''}</p>${qrSvg(u, 10)}
     <p><b>1.</b> QR-Code mit dem Handy scannen &nbsp; <b>2.</b> Name und Telefon eingeben &nbsp; <b>3.</b> Freien Slot antippen</p><p style="font-size:13px;color:#555">${esc(u)}</p>
-    <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
-  w.document.close();
+    </body></html>`);
+  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 500);
 };
 
 /* ---------- Sync-Anzeige ---------- */

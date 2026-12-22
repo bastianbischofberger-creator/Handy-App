@@ -248,8 +248,8 @@ $('#bPrint').onclick = () => {
     <table><tr><th>Pumpe</th><th>Standort</th><th>Koordinaten LV95</th><th>Teilstrecke</th><th>Druck Ende</th><th>Schläuche</th></tr>
     ${r.segs.map((s, n) => { const p = r.pumps[n]; return `<tr><td><b>P${n + 1}</b> ${esc(s.pumpe)}</td><td>${n === 0 ? 'Wasserbezug' : 'nach ' + m0(p.d) + ' m'}, ${m0(p.h)} m ü. M.</td><td>${r.mode === 'map' ? m0(p.e) + ' / ' + m0(p.n) : '–'}</td><td>${m0(s.laenge)} m (${s.dh >= 0 ? '+' : ''}${m0(s.dh)} m)</td><td>${f1(s.pEnde)} bar</td><td>${s.schlaeuche}</td></tr>`; }).join('')}</table>
     <p class="lg">Mindestdruck ${P.minDruck} bar, Reibungsverlust ${(Math.round(r.fr * 100) / 100).toFixed(2)} bar/100 m, Höhe ${P.hoehe} bar/m, Reserve ${P.reserve} %. Richtwerte – ersetzen keine Beurteilung vor Ort. Höhendaten © swisstopo.</p>
-    <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
-  w.document.close();
+    </body></html>`);
+  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 500);
 };
 
 /* ================= Pendelverkehr ================= */

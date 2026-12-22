@@ -76,7 +76,7 @@ function renderRun() {
       <button type="button" class="danger" id="bEnd">Alarm beenden</button></div>
     <div class="cnt"><div class="k"><b>${z.komme.length}</b>komme</div><div class="n"><b>${z.nicht.length}</b>komme nicht</div><div class="o"><b>${z.offen.length}</b>keine Antwort</div></div>
     <div class="cols">
-      <div><h3>Komme</h3><ul class="ppl">${li(z.komme, r => `<li><span>${esc(r.name)}</span>${r.eta ? `<em>${r.eta} Min.</em>` : ''}<small>${hm(r.t)}</small></li>`)}</ul></div>
+      <div><h3>Komme</h3><ul class="ppl">${li(z.komme, r => `<li><span>${esc(r.name)}</span>${+r.eta > 0 ? `<em>${Math.round(+r.eta)} Min.</em>` : ''}<small>${hm(r.t)}</small></li>`)}</ul></div>
       <div><h3>Komme nicht</h3><ul class="ppl">${li(z.nicht, r => `<li><span>${esc(r.name)}</span><small>${hm(r.t)}</small></li>`)}</ul></div>
       <div><h3>Keine Antwort</h3><ul class="ppl">${li(z.offen, p => `<li><span>${esc(AL.name(p))}</span></li>`)}</ul></div>
     </div>`;

@@ -104,6 +104,15 @@ service cloud.firestore {
       match /checkin/{uid} {
         allow read: if request.auth != null && request.auth.uid == uid;
         allow create, update: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name', 'vorname', 'nachname', 'rang', 'masch', 'tel', 'status', 'code', 't', 'tIn', 'rm'])
+          && request.resource.data.status in ['an', 'ab']
+          && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 80))
+          && (!('vorname' in request.resource.data) || request.resource.data.vorname == null || (request.resource.data.vorname is string && request.resource.data.vorname.size() <= 60))
+          && (!('nachname' in request.resource.data) || request.resource.data.nachname == null || (request.resource.data.nachname is string && request.resource.data.nachname.size() <= 60))
+          && (!('rang' in request.resource.data) || request.resource.data.rang == null || (request.resource.data.rang is string && request.resource.data.rang.size() <= 40))
+          && (!('tel' in request.resource.data) || request.resource.data.tel == null || (request.resource.data.tel is string && request.resource.data.tel.size() <= 30))
+          && (!('t' in request.resource.data) || request.resource.data.t is int)
+          && (!('tIn' in request.resource.data) || request.resource.data.tIn == null || request.resource.data.tIn is int)
           && request.resource.data.code is string
           && request.resource.data.code == get(/databases/$(database)/documents/mf_ereignisse/$(eid)).data.code
           && get(/databases/$(database)/documents/mf_ereignisse/$(eid)).data.closed == false;
@@ -210,6 +219,9 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/al_geraete/$(request.auth.uid)).data.pid == pid
           && request.resource.data.keys().hasOnly(['st', 'eta', 'pid', 'name', 't'])
           && request.resource.data.st in ['komme', 'nicht']
+          && (!('eta' in request.resource.data) || request.resource.data.eta == null
+              || (request.resource.data.eta is int && request.resource.data.eta >= 0 && request.resource.data.eta <= 600))
+          && (!('t' in request.resource.data) || request.resource.data.t is int)
           && request.resource.data.pid == pid
           && request.resource.data.name == get(/databases/$(database)/documents/al_geraete/$(request.auth.uid)).data.name
           && get(/databases/$(database)/documents/al_alarme/$(aid)).data.aktiv == true);
@@ -258,6 +270,8 @@ service cloud.firestore {
           && request.resource.data.src == 'qr'
           && request.resource.data.n is int && request.resource.data.n >= 1 && request.resource.data.n <= 6
           && request.resource.data.thumb is string && request.resource.data.thumb.size() < 60000
+          && request.resource.data.thumb.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+')
+          && request.resource.data.t is int
           && request.resource.data.name is string && request.resource.data.name.size() <= 80
           && request.resource.data.by is string && request.resource.data.by.size() <= 60);
         allow update, delete: if staff();

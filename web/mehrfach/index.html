@@ -412,7 +412,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <!-- Abschliessen -->
 <dialog id="dFile" style="width:min(900px,96vw)"><div class="dp">
   <h3 id="fvTitle"></h3><div id="fvBody"></div>
-  <div class="dbtn"><span id="fvLinks" class="row"></span><button class="dark" onclick="this.closest('dialog').close()">Schliessen</button></div>
+  <div class="dbtn"><span id="fvLinks" class="row"></span><button class="dark" data-close-dialog>Schliessen</button></div>
 </div></dialog>
 
 <dialog id="dZw"><form class="dp" id="fZw" method="dialog">
@@ -426,7 +426,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <dialog id="dZu"><div class="dp">
   <h3 id="zuTitle"></h3>
   <ul class="elist" id="zuList"></ul>
-  <div class="dbtn"><button onclick="this.closest('dialog').close()">Abbrechen</button></div>
+  <div class="dbtn"><button data-close-dialog>Abbrechen</button></div>
 </div></dialog>
 
 <dialog id="dAbg"><form class="dp" id="fAbg" method="dialog">
@@ -502,6 +502,6 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <script src="../shared/fwsync.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=3"></script>
-<script src="app.js?v=0.14.0"></script>
+<script src="app.js?v=0.14.1"></script>
 </body>
 </html>

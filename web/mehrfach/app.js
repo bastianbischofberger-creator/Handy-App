@@ -16,6 +16,8 @@ const dmy = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.
 const dt = t => t ? dmy(t) + ' ' + hm(t) : '–';
 const durH = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60); };
 const since = t => { const m = Math.max(0, Math.floor((Date.now() - t) / 60000)); return Math.floor(m / 60) + ':' + pad(m % 60); };
+// Nur echte Bild-Daten (data:image/…) als Bildquelle zulassen
+const imgSrc = d => /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(String(d || '')) ? String(d) : '';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const set = (id, v) => { const e = document.getElementById(id); if (e && e.textContent !== String(v)) e.textContent = v; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -445,7 +447,7 @@ function go(v, opt) {
   if (v === 'karte') setTimeout(initLageMap, 30);
   if (v === 'erfassen') setTimeout(initErfMap, 30);
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); const c = e.target.closest('[data-close-dialog]'); if (c) c.closest('dialog').close(); });
 // Logo: in einer Funktion → Dashboard; im Dashboard bzw. Start → Startseite aller Apps
 $('#bHome').onclick = () => { if (S.view === 'dash' || S.view === 'start') location.href = '../start/'; else go(S.eid ? 'dash' : 'start'); };
 $('#bBack').onclick = () => go('dash');
@@ -821,14 +823,14 @@ function renderDetail() {
     <dl class="dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd style="white-space:pre-line">${esc(v)}</dd>`).join('')}</dl>
     ${a.parent ? `<p>Folgeauftrag von <button class="ghost" data-act="goA" data-id="${a.parent}">Auftrag ${a.parentNr}</button></p>` : ''}${a.folge ? `<p>Folgeauftrag: <button class="ghost" data-act="goA" data-id="${a.folge}">Auftrag ${a.folgeNr}</button></p>` : ''}
     ${(a.anh || []).length ? `<span class="flab">Anhänge</span><div class="anh">${a.anh.map((f, i) => `<button class="file" data-file="${i}">${SVGF}${esc(f.name)} <small>${kb(f.size)}</small></button>`).join('')}</div>` : ''}
-    ${(a.fotos || []).length ? `<span class="flab">Fotos vom Handy</span><div class="anh">${a.fotos.map((f, i) => `<button class="file" data-foto="${i}" style="padding:4px"><img src="${f.data}" alt="Foto ${i + 1}" style="height:70px;border-radius:6px"> <small>${hm(f.t)} ${esc(f.von || '')}</small></button>`).join('')}</div>` : ''}
+    ${(a.fotos || []).length ? `<span class="flab">Fotos vom Handy</span><div class="anh">${a.fotos.map((f, i) => `<button class="file" data-foto="${i}" style="padding:4px"><img src="${esc(imgSrc(f.data))}" alt="Foto ${i + 1}" style="height:70px;border-radius:6px"> <small>${hm(f.t)} ${esc(f.von || '')}</small></button>`).join('')}</div>` : ''}
     ${isReady(a) ? '<div class="note ok"><b>Die benötigten Mittel sind verfügbar.</b></div>' : ''}
     <div class="acts2">${acts.join('')}</div>
     <div class="dbtn"><button data-act="edit" class="ghost">Bearbeiten</button>${a.lat != null ? '<button data-act="map" class="ghost">Auf Karte zeigen</button>' : ''}<button data-act="close" class="dark">Schliessen</button></div>`;
 }
 $('#dABody').addEventListener('click', e => {
   const fb = e.target.closest('[data-file]'); if (fb) return openFile(A(S.sel).anh[+fb.dataset.file]);
-  const fo = e.target.closest('[data-foto]'); if (fo) { const w = window.open(); if (w) w.document.write(`<img src="${A(S.sel).fotos[+fo.dataset.foto].data}" style="max-width:100%">`); return; }
+  const fo = e.target.closest('[data-foto]'); if (fo) { const w = window.open(); if (w) { const im = w.document.createElement('img'); im.src = imgSrc(A(S.sel).fotos[+fo.dataset.foto].data); im.style.maxWidth = '100%'; w.document.body.appendChild(im); } return; }
   const pb = e.target.closest('[data-prio]'); if (pb) { const a = A(S.sel); setPrio(a, a.prio === pb.dataset.prio ? null : pb.dataset.prio, 'KP'); saveA(a); return; }
   const sb = e.target.closest('[data-sosi]'); if (sb) { const a = A(S.sel), v = sb.dataset.sosi === '1'; if (!!a.sosi !== v) { a.sosi = v; log(`Auftrag ${a.nr}: ${v ? 'mit' : 'ohne'} Sondersignal`); saveA(a); } return; }
   const b = e.target.closest('[data-act]'); if (!b) return; const a = A(S.sel), act = b.dataset.act, now = Date.now();
@@ -1084,8 +1086,8 @@ $('#bQrPrint').onclick = () => {
     h1{font-size:34px;margin:10px 0}p{font-size:18px}svg{width:340px;height:340px}img{width:110px}</style></head><body>
     <img src="${new URL('logo.png', location.href).href}" alt=""><h1>Anmeldung im Depot</h1><p>${esc(S.settings.org || '')}</p>${qrSvg(u, 10)}
     <p><b>1.</b> QR-Code mit dem Handy scannen &nbsp; <b>2.</b> Angaben erfassen (nur beim ersten Mal) &nbsp; <b>3.</b> Code vom Bildschirm im KP eingeben</p><p style="font-size:13px;color:#555">${esc(u)}</p>
-    <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
-  w.document.close();
+    </body></html>`);
+  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 500);
 };
 $('#bQrClose').onclick = () => $('#dQR').close();
 
