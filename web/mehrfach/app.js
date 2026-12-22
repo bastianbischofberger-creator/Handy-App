@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.15.0';
+const VERSION = '0.16.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -596,10 +596,10 @@ function renderErf() {
   $('#erfAnh').innerHTML = ERF.anh.map((f, i) => `<span class="file">${SVGF}<a href="#" data-of="${i}">${esc(f.name)}</a> <small>${kb(f.size)}${SY.mode === 'cloud' && !f.cloud ? ' · nur dieses Gerät' : ''}</small><button type="button" data-rm="${i}" aria-label="Anhang entfernen">${SVGX}</button></span>`).join('') +
     `<button type="button" class="add" id="bAnh"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/></svg>Datei / PDF</button>
      <button type="button" class="add" id="bFoto"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto aufnehmen</button>`;
-  const r = [...S.A].sort((x, y) => y.tEin - x.tEin).slice(0, 6);
-  $('#recent').innerHTML = r.length ? r.map(a => `<li data-a="${a.id}"><b>${a.nr}</b><span style="flex:1">${esc(a.art)} · ${esc(a.adresse)}</span><span class="bc" style="color:var(--mute)">${hm(a.tEin)}</span></li>`).join('') : '<li class="empty">Noch keine Aufträge.</li>';
+  drawErfOld(); checkDup();
+  $('#log2').innerHTML = S.log.length ? [...S.log].reverse().slice(0, 40).map(l => `<li><time>${hm(l.t)}</time><span>${esc(l.text)}</span>${l.dev ? `<em>${esc(l.dev)}</em>` : ''}</li>`).join('') : '<li class="empty">Noch keine Einträge.</li>';
 }
-$('#recent').addEventListener('click', e => { const li = e.target.closest('[data-a]'); if (li) openDetail(li.dataset.a); });
+$('#fJournal2').addEventListener('submit', e => { e.preventDefault(); if (!may('journal:bearbeiten')) return nope(); const i = e.target.elements.t, v = i.value.trim(); if (!v) return; log(v); i.value = ''; });
 for (const [id, key] of [['#cQuelle', 'quelle'], ['#cArt', 'art'], ['#cPrio', 'dringend']]) $(id).addEventListener('click', e => {
   const b = e.target.closest('[data-v]'); if (!b) return; ERF[key] = key === 'dringend' ? b.dataset.v === '1' : b.dataset.v;
   if (key === 'art') { const i = $('#fErf').elements.artFrei; i.hidden = ERF.art !== '__other'; if (!i.hidden) i.focus(); }
@@ -681,13 +681,14 @@ const TILES = {
 };
 const ATTR = '© <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a>';
 const mkTiles = k => L.tileLayer(TILES[k], { maxZoom: 19, maxNativeZoom: k === 'karte' ? 18 : 19, attribution: ATTR });
-let erfMap = null, erfMk = null;
+let erfMap = null, erfMk = null, erfOld = null;
 function initErfMap() {
   if (!window.L) { $('#erfMap').innerHTML = '<p class="empty">Karte nicht geladen (App einmal mit Internet öffnen).</p>'; return; }
   if (!erfMap) {
     L.Control.Attribution.prototype.options.prefix = false; // nur «© swisstopo» anzeigen
     erfMap = L.map('erfMap', { zoomControl: true, attributionControl: true }).setView([KS.lat, KS.lng], KS.zoom);
     mkTiles('karte').addTo(erfMap);
+    erfOld = L.layerGroup().addTo(erfMap);
     erfMap.on('click', ev => { ERF.lat = +ev.latlng.lat.toFixed(6); ERF.lng = +ev.latlng.lng.toFixed(6); placeErfMarker(false); });
   }
   erfMap.invalidateSize(); placeErfMarker(true);
@@ -695,10 +696,37 @@ function initErfMap() {
 function placeErfMarker(center) {
   if (!erfMap) return;
   if (erfMk) { erfMk.remove(); erfMk = null; }
-  if (ERF.lat != null) { erfMk = L.marker([ERF.lat, ERF.lng], { icon: pinIcon('offen', '!', false) }).addTo(erfMap); if (center) erfMap.setView([ERF.lat, ERF.lng], 17); }
+  if (ERF.lat != null) { erfMk = L.marker([ERF.lat, ERF.lng], { icon: pinIcon('offen', '!', false), zIndexOffset: 1000, interactive: false }).addTo(erfMap); if (center) erfMap.setView([ERF.lat, ERF.lng], 17); }
   else if (center) erfMap.setView([KS.lat, KS.lng], KS.zoom);
-  $('#erfMapHint').textContent = ERF.lat != null ? 'Punkt gesetzt. Zum Korrigieren auf die Karte tippen.' : 'Noch kein Punkt: Adresse aus den Vorschlägen wählen oder auf die Karte tippen.';
+  $('#erfMapHint').textContent = ERF.lat != null ? 'Roter Punkt = dieser Auftrag. Zum Korrigieren auf die Karte tippen.' : 'Noch kein Punkt: Adresse aus den Vorschlägen wählen oder auf die Karte tippen.';
+  drawErfOld(); checkDup();
 }
+/* Bereits erfasste Aufträge grau auf der Erfassungskarte (gegen Doppelerfassung) */
+const STXT = { offen: 'Offen', reko: 'Reko', pendent: 'Pendent', disp: 'Disponiert', bew: 'In Bewältigung', vorort: 'Vor Ort', nach: 'Nacharbeiten', abg: 'Abgeschlossen' };
+const others = () => S.A.filter(a => a.id !== ERF.edit && a.lat != null && a.lng != null);
+function oldInfo(a) { return `Auftrag ${a.nr} · ${esc(a.art)} · ${esc(a.adresse)} · ${hm(a.tEin)}${may('bewaeltigung:sehen') && STXT[a.status] ? ' · ' + STXT[a.status] : ''}`; }
+function drawErfOld() {
+  if (!erfMap || !erfOld) return;
+  erfOld.clearLayers();
+  others().forEach(a => L.marker([a.lat, a.lng], { icon: L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14], html: `<div class="pin old${a.status === 'abg' ? ' done' : ''}">${esc(a.nr)}</div>` }) })
+    .bindPopup(`<b>Schon erfasst</b><br>${oldInfo(a)}`).addTo(erfOld));
+}
+const normAdr = t => String(t || '').toLowerCase().replace(/[^a-z0-9äöüé]+/g, ' ').trim();
+function distM(a, b, c, d) { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * 6371000; }
+function checkDup() {
+  const box = $('#erfDup'); if (!box) return;
+  const ad = normAdr(adrIn.value), hits = [];
+  S.A.forEach(a => {
+    if (a.id === ERF.edit) return;
+    const d = ERF.lat != null && a.lat != null ? distM(ERF.lat, ERF.lng, a.lat, a.lng) : null;
+    const same = ad.length > 3 && normAdr(a.adresse) === ad;
+    if (same || (d != null && d <= 150)) hits.push({ a, d, same });
+  });
+  hits.sort((x, y) => (x.d ?? 0) - (y.d ?? 0));
+  box.hidden = !hits.length;
+  box.innerHTML = hits.length ? `<b>Achtung: In der Nähe ist schon ${hits.length === 1 ? 'ein Auftrag' : hits.length + ' Aufträge'} erfasst</b><ul>${hits.slice(0, 4).map(h => `<li>${oldInfo(h.a)} <small>(${h.same ? 'gleiche Adresse' : Math.round(h.d) + ' m'})</small></li>`).join('')}</ul><small>Bitte prüfen, ob es derselbe Einsatz ist. Speichern ist trotzdem möglich.</small>` : '';
+}
+adrIn.addEventListener('input', () => checkDup());
 function pinIcon(st, nr, sel, bl) { return L.divIcon({ className: '', iconSize: [34, 34], iconAnchor: [17, 17], html: `<div class="pin${sel ? ' sel' : ''}${bl ? ' blink' : ''}" style="background:${PINC[st]};${st === 'pendent' ? 'color:#1a1a1a' : ''}">${esc(nr)}</div>` }); }
 let lageMap = null, lageLayer = null, baseK = null, baseL = null;
 function initLageMap() {
