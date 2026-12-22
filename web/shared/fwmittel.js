@@ -13,7 +13,12 @@
    FWMittel.mfPick(ereignisse, start) → laufendes Mehrfachereignis zum Einsatz (gleiche Regel wie Einsatzleiter)
    FWMittel.mfStand(mf, res, stamm, mfSettings) → { name, fz: [{ name, st, lab }], n, total, adf }
 
-   FWMittel.sum(mittel)            → { fz: [Namen im Einsatz], n, adf }
+   Weitere Mittel (Bastian 2026-12-22): Nachbarwehren, Blaulicht (Rettung, Polizei), Spezialisten, Behörden, Partner
+   aus Einstellungen › Grunddaten › Partner & Externe (FWStamm.partner), dazu freie Einträge direkt im Fenster.
+   mittel.ex = { <ID>: { ein, name, gruppe, bem, frei, weg, t, by } } – bleibt auch bei laufendem Mehrfachereignis erfassbar
+   (diese App führt sie nicht).
+
+   FWMittel.sum(mittel)            → { fz: [Namen im Einsatz], n, adf, ex: [{name, bem, gruppe}], exN }
    FWMittel.liste(mittel)          → [{ id, name, info, ein, t, by }] alle Fahrzeuge (Grunddaten + früher abgehakte)
    FWMittel.open({ mittel: () => aktuelles mittel, put: patch => …, who: () => 'Rolle (Name)',
                    may: () => true, closed: () => false, msg })  → Fenster zum Abhaken */
@@ -32,13 +37,25 @@
     for (const [id, x] of Object.entries(fz)) if (!ids.has(id) && x && x.ein) L.push({ id, name: x.name || id, info: '', ein: true, t: x.t || 0, by: x.by || '', alt: true });
     return L;
   }
-  function sum(m) {
-    const L = liste(m), ein = L.filter(f => f.ein), a = obj(m).adf;
-    return { fz: ein.map(f => f.name), n: ein.length, total: L.filter(f => !f.alt).length, adf: typeof a === 'number' && a >= 0 ? a : null, adfT: obj(m).adfT || 0 };
+  /* Weitere Mittel: Grunddaten + freie Einträge (+ abgehakte, die aus den Grunddaten entfernt wurden) */
+  const ST = () => window.FWStamm;
+  const GR = () => (ST() && ST().GRUPPEN) || ['Nachbarwehr', 'Blaulicht', 'Spezialisten', 'Behörden', 'Partner'];
+  const grLab = g => ST() && ST().gruppeLabel ? ST().gruppeLabel(g) : g;
+  function exListe(m) {
+    const ex = obj(obj(m).ex), S = ST(), d = S && S.read(), st = S && S.active(d) && S.partner ? S.partner(d) : [], ids = new Set();
+    const L = st.filter(x => x && x.id && x.name).map(x => { ids.add(x.id); const y = obj(ex[x.id]); return { id: x.id, name: x.name, gruppe: x.typ || 'Partner', info: x.info || '', ein: !!y.ein, bem: y.bem || '' }; });
+    for (const [id, y] of Object.entries(ex)) if (!ids.has(id) && y && !y.weg && (y.frei || y.ein)) L.push({ id, name: y.name || id, gruppe: y.gruppe || 'Partner', info: '', ein: !!y.ein, bem: y.bem || '', frei: !!y.frei, alt: !y.frei });
+    return L;
   }
-  function kurz(m) {
-    const s = sum(m);
-    return s.n + ' Fahrzeug' + (s.n === 1 ? '' : 'e') + ' · ' + (s.adf == null ? '– AdF' : s.adf + ' AdF');
+  function sum(m) {
+    const L = liste(m), ein = L.filter(f => f.ein), a = obj(m).adf, ex = exListe(m).filter(x => x.ein);
+    return { fz: ein.map(f => f.name), n: ein.length, total: L.filter(f => !f.alt).length, adf: typeof a === 'number' && a >= 0 ? a : null, adfT: obj(m).adfT || 0,
+      ex: ex.map(x => ({ name: x.name, bem: x.bem, gruppe: x.gruppe })), exN: ex.length };
+  }
+  const exTxt = x => x.name + (x.bem ? ' (' + x.bem + ')' : '');
+  function kurz(m, mf) {
+    const s = sum(m), n = mf ? mf.n : s.n, adf = mf ? mf.adf : s.adf;
+    return n + ' Fahrzeug' + (n === 1 ? '' : 'e') + ' · ' + (adf == null ? '– AdF' : adf + ' AdF') + (s.exN ? ' · ' + s.exN + ' extern' : '');
   }
 
   /* Laufendes Mehrfachereignis zum Einsatz: nicht abgeschlossen und frühestens 12 h vor dem Einsatzbeginn eröffnet */
@@ -57,27 +74,41 @@
   }
 
   const CSS = `
-.fwmi-dlg{border:0;border-radius:14px;padding:0;width:min(520px,94vw);max-height:88vh;background:var(--card,#fff);color:var(--ink,#16181a);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.fwmi-dlg{border:0;border-radius:14px;padding:0;width:min(540px,94vw);max-height:90vh;background:var(--card,#fff);color:var(--ink,#16181a);box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .fwmi-dlg[open]{display:flex;flex-direction:column}
 .fwmi-dlg::backdrop{background:rgba(0,0,0,.55)}
 .fwmi-h{display:flex;align-items:center;gap:10px;padding:16px 18px 8px}
 .fwmi-h h3{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1}
 .fwmi-b{overflow:auto;padding:4px 18px 8px;flex:1 1 auto}
-.fwmi-sec{font:700 13px Barlow,sans-serif;letter-spacing:.06em;color:var(--mute,#5b6166);margin:10px 0 8px}
+.fwmi-sec{font:700 13px Barlow,sans-serif;letter-spacing:.06em;color:var(--mute,#5b6166);margin:12px 0 8px}
 .fwmi-adf{display:flex;align-items:center;gap:8px}
 .fwmi-adf button{flex:none;min-width:56px;min-height:56px;font-size:26px;font-weight:700;padding:0}
 .fwmi-adf input{flex:1;min-width:0;margin:0;text-align:center;font:700 32px/1 "Barlow Condensed",sans-serif;min-height:56px;padding:4px}
-.fwmi-adf small{display:block}
 .fwmi-note{font-size:13px;color:var(--mute,#5b6166);margin:6px 0 0}
 .fwmi-l{display:flex;flex-direction:column;gap:6px}
-.fwmi-r{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 12px;text-align:left;border:1px solid var(--line,#d8d4ce);border-radius:10px;background:var(--field,#f7f6f4);color:inherit;font:600 18px Barlow,sans-serif;justify-content:flex-start}
+.fwmi-w{display:flex;flex-direction:column;border:1px solid var(--line,#d8d4ce);border-radius:10px;background:var(--field,#f7f6f4)}
+.fwmi-w.on{border:2px solid #1557c0;background:color-mix(in srgb,#1557c0 12%,var(--field,#f7f6f4))}
+.fwmi-r{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 12px;text-align:left;border:0;border-radius:10px;background:transparent;color:inherit;font:600 18px Barlow,sans-serif;justify-content:flex-start}
 .fwmi-r i{flex:none;width:30px;height:30px;border:2px solid var(--mute,#5b6166);border-radius:7px;display:grid;place-items:center;font-style:normal;font-size:19px;color:#fff}
 .fwmi-r span{flex:1;min-width:0}
 .fwmi-r small{display:block;font-size:13px;font-weight:500;color:var(--mute,#5b6166)}
-.fwmi-r.on{border:2px solid #1557c0;background:color-mix(in srgb,#1557c0 12%,var(--field,#f7f6f4))}
-.fwmi-r.on i{background:#1557c0;border-color:#1557c0}
-.fwmi-r.on small b{color:#1557c0}
+.fwmi-w.on .fwmi-r i{background:#1557c0;border-color:#1557c0}
+.fwmi-w.on .fwmi-r small b{color:#1557c0}
 .fwmi-r:disabled{opacity:1;cursor:default}
+.fwmi-bem{display:flex;gap:6px;padding:0 10px 10px 54px}
+.fwmi-bem input{flex:1;margin:0;min-height:40px;padding:6px 10px;font-size:15px}
+.fwmi-x{flex:none;min-width:44px;min-height:44px;padding:0;margin-right:6px;border:0;background:none;color:var(--mute,#5b6166);font-size:18px}
+.fwmi-g{border:1px solid var(--line,#d8d4ce);border-radius:10px;margin-bottom:8px}
+.fwmi-g>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:12px;font:700 17px Barlow,sans-serif;min-height:48px}
+.fwmi-g>summary::-webkit-details-marker{display:none}
+.fwmi-g>summary::before{content:"▸";color:var(--mute,#5b6166)}.fwmi-g[open]>summary::before{content:"▾"}
+.fwmi-g>summary em{margin-left:auto;font-style:normal;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--field,#f7f6f4);border:1px solid var(--line,#d8d4ce);color:var(--mute,#5b6166)}
+.fwmi-g>summary em.on{background:#1557c0;border-color:#1557c0;color:#fff}
+.fwmi-g .fwmi-l{padding:0 8px 8px}
+.fwmi-neu{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.fwmi-neu input{flex:1 1 180px;margin:0;min-height:44px}
+.fwmi-neu select{flex:0 1 170px;min-height:44px;font:16px Barlow,sans-serif;border-radius:8px;border:1px solid var(--line,#d8d4ce);background:var(--field,#f7f6f4);color:var(--ink,#16181a);padding:6px 8px}
+.fwmi-neu button{flex:none}
 .fwmi-e{color:var(--mute,#5b6166);text-align:center;padding:12px 0;margin:0}
 .fwmi-mf{border:2px solid #1557c0;border-radius:10px;padding:10px 12px;margin:6px 0 4px;background:color-mix(in srgb,#1557c0 8%,transparent);font-size:15px}
 .fwmi-mf b{display:block;font:700 19px/1.2 "Barlow Condensed",sans-serif}
@@ -90,46 +121,68 @@
   let cssDone = false;
   const addCss = () => { if (cssDone) return; cssDone = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); };
 
-  let dlg = null, O = null, adfT = null, adfLast;   // adfLast: zuletzt gesendeter Wert (Server-Antwort kann noch ausstehen)
+  let dlg = null, O = null, adfT = null, adfLast, opened = new Set(), pend = false;   // adfLast: zuletzt gesendeter Wert
+  const ro = () => !O || !O.may() || O.closed();
+  const tippt = () => { const a = document.activeElement; return !!(dlg && a && dlg.contains(a) && a.matches('input[type=text],input:not([type]),.fwmi-bem input')); };
   function render() {
-    if (!dlg || !O) return;
+    if (!dlg || !O || !dlg.open) return;
+    if (tippt()) { pend = true; return; }   // nicht neu zeichnen, solange jemand tippt (nach dem Verlassen des Felds)
+    pend = false;
     const mf = O.mf ? O.mf() : null;
     dlg.querySelector('.fwmi-own').hidden = !!mf; dlg.querySelector('.fwmi-mfv').hidden = !mf;
-    if (mf) return renderMf(mf);
-    const m = O.mittel() || {}, ro = !O.may() || O.closed(), L = liste(m), s = sum(m);
+    if (mf) renderMf(mf); else renderOwn();
+    renderEx();
+    const r = dlg.querySelector('#fwmiRo'); r.hidden = !ro();
+    r.textContent = O.closed() ? 'Einsatz abgeschlossen – nur ansehen.' : 'Deine Rolle darf hier nur ansehen.';
+  }
+  function renderOwn() {
+    const m = O.mittel() || {}, R = ro(), L = liste(m), s = sum(m);
     const inp = dlg.querySelector('#fwmiAdf');
     if (document.activeElement !== inp && !adfT) inp.value = s.adf == null ? '' : s.adf;
-    dlg.querySelectorAll('.fwmi-adf button, .fwmi-adf input').forEach(x => x.disabled = ro);
-    dlg.querySelector('#fwmiAdfN').textContent = s.adf != null && s.adfT ? 'Zuletzt geändert ' + hm(s.adfT) + (obj(m).adfBy ? ' von ' + obj(m).adfBy : '') : '';
-    dlg.querySelector('#fwmiFzN').textContent = L.length ? `FAHRZEUGE · ${s.n} IM EINSATZ` : 'FAHRZEUGE';
-    const st = stamm();
-    dlg.querySelector('.fwmi-l').innerHTML = L.length ? L.map(f => `<button type="button" class="fwmi-r${f.ein ? ' on' : ''}" data-id="${esc(f.id)}"${ro ? ' disabled' : ''}><i>${f.ein ? '✓' : ''}</i><span>${esc(f.name)}<small>${f.ein ? '<b>im Einsatz</b>' : esc(f.info || 'nicht im Einsatz')}${f.alt ? ' · nicht mehr in den Grunddaten' : ''}</small></span></button>`).join('')
-      : `<p class="fwmi-e">${st ? 'In den Einstellungen sind noch keine Fahrzeuge erfasst.' : 'Die Fahrzeuge kommen aus Einstellungen › Grunddaten › Fahrzeuge. Dort sind noch keine erfasst.'}</p>`;
-    dlg.querySelector('#fwmiRo').hidden = !ro;
-    dlg.querySelector('#fwmiRo').textContent = O.closed() ? 'Einsatz abgeschlossen – nur ansehen.' : 'Deine Rolle darf hier nur ansehen.';
+    dlg.querySelectorAll('.fwmi-adf button, .fwmi-adf input').forEach(x => x.disabled = R);
+    dlg.querySelector('#fwmiAdfN').textContent = s.adf != null && s.adfT && obj(m).adfBy ? 'Zuletzt geändert von ' + obj(m).adfBy : '';
+    dlg.querySelector('#fwmiFzN').textContent = L.length ? `EIGENE FAHRZEUGE · ${s.n} IM EINSATZ` : 'EIGENE FAHRZEUGE';
+    dlg.querySelector('.fwmi-own .fwmi-l').innerHTML = L.length ? L.map(f => `<div class="fwmi-w${f.ein ? ' on' : ''}"><button type="button" class="fwmi-r" data-fz="${esc(f.id)}"${R ? ' disabled' : ''}><i>${f.ein ? '✓' : ''}</i><span>${esc(f.name)}<small>${f.ein ? '<b>im Einsatz</b>' : esc(f.info || 'nicht im Einsatz')}${f.alt ? ' · nicht mehr in den Grunddaten' : ''}</small></span></button></div>`).join('')
+      : `<p class="fwmi-e">Die Fahrzeuge kommen aus Einstellungen › Grunddaten › Fahrzeuge. Dort sind noch keine erfasst.</p>`;
   }
-  /* Mehrfachereignis führt die Mittel: nur anzeigen */
+  /* Mehrfachereignis führt die eigenen Fahrzeuge und AdF: nur anzeigen */
   function renderMf(mf) {
     const v = dlg.querySelector('.fwmi-mfv'), m = O.mittel() || {}, s = sum(m);
     const vor = [s.n ? s.fz.join(', ') : '', s.adf != null ? s.adf + ' AdF eingerückt' : ''].filter(Boolean).join(' · ');
-    v.innerHTML = `<div class="fwmi-mf"><b>Läuft: ${esc(mf.name)}</b>Die Mittel führt jetzt die App Mehrfachereignisse. Hier wird nur angezeigt; ändern dort.<br><a href="${esc(O.mfHref || '../mehrfach/')}">Mehrfachereignisse öffnen →</a></div>
+    v.innerHTML = `<div class="fwmi-mf"><b>Läuft: ${esc(mf.name)}</b>Eigene Fahrzeuge und AdF führt jetzt die App Mehrfachereignisse. Hier wird nur angezeigt; ändern dort. Partner &amp; Externe (unten) trägst du weiterhin hier ein.<br><a href="${esc(O.mfHref || '../mehrfach/')}">Mehrfachereignisse öffnen →</a></div>
       <div class="fwmi-sec">AdF · ${mf.adf} EINGERÜCKT</div><p style="margin:0 0 4px;font-weight:600">${mf.adfEin} im Einsatz · ${mf.adfFrei} verfügbar</p>
-      <div class="fwmi-sec">FAHRZEUGE · ${mf.n} IM EINSATZ</div>
+      <div class="fwmi-sec">EIGENE FAHRZEUGE · ${mf.n} IM EINSATZ</div>
       <div class="fwmi-l">${mf.fz.length ? mf.fz.map(f => `<div class="fwmi-st ${esc(f.st)}"><span>${esc(f.name)}</span><em>${esc(f.lab)}</em></div>`).join('') : '<p class="fwmi-e">Keine Fahrzeuge erfasst.</p>'}</div>
       ${vor ? `<p class="fwmi-note">Vor dem Mehrfachereignis hier eingetragen: ${esc(vor)}. Bleibt gespeichert und gilt wieder, wenn das Mehrfachereignis abgeschlossen ist.</p>` : ''}`;
   }
-  function saveAdf(force) {
+  /* Weitere Mittel: pro Gruppe aufklappbar; Gruppen mit Abgehakten sind offen */
+  function renderEx() {
+    const R = ro(), L = exListe(O.mittel() || {}), box = dlg.querySelector('.fwmi-exl');
+    const grs = [...GR(), ...new Set(L.map(x => x.gruppe).filter(g => !GR().includes(g)))];
+    const html = grs.map(g => { const l = L.filter(x => x.gruppe === g); if (!l.length) return '';
+      const n = l.filter(x => x.ein).length, open = n > 0 || opened.has(g);
+      return `<details class="fwmi-g" data-g="${esc(g)}"${open ? ' open' : ''}><summary>${esc(grLab(g))}<em class="${n ? 'on' : ''}">${n ? n + ' im Einsatz' : l.length}</em></summary><div class="fwmi-l">${l.map(x => `
+        <div class="fwmi-w${x.ein ? ' on' : ''}"><div style="display:flex;align-items:center"><button type="button" class="fwmi-r" data-ex="${esc(x.id)}"${R ? ' disabled' : ''}><i>${x.ein ? '✓' : ''}</i><span>${esc(x.name)}<small>${x.ein ? '<b>im Einsatz</b>' + (x.bem ? ' · ' + esc(x.bem) : '') : esc(x.info || (x.frei ? 'eigener Eintrag' : ''))}</small></span></button>${x.frei && !R ? `<button type="button" class="fwmi-x" data-weg="${esc(x.id)}" title="Eintrag entfernen" aria-label="Entfernen">✕</button>` : ''}</div>
+        ${x.ein ? `<div class="fwmi-bem"><input data-bem="${esc(x.id)}" value="${esc(x.bem)}" maxlength="80" placeholder="Anzahl / Bemerkung, z. B. 2 RTW"${R ? ' disabled' : ''}></div>` : ''}</div>`).join('')}</div></details>`; }).join('');
+    box.innerHTML = html || '<p class="fwmi-e">Noch keine Partner oder Externe. In Einstellungen › Grunddaten › Partner &amp; Externe erfassen oder unten direkt eintragen.</p>';
+    dlg.querySelector('.fwmi-neu').hidden = R;
+  }
+  function saveAdf() {
     clearTimeout(adfT); adfT = null;
-    if (!O || !O.may() || O.closed() || (O.mf && O.mf())) return;
+    if (ro() || (O.mf && O.mf())) return;
     const inp = dlg.querySelector('#fwmiAdf'), raw = inp.value.trim();
     const v = raw === '' ? null : Math.max(0, Math.min(999, Math.round(+raw)));
     if (raw !== '' && !isFinite(v)) return;
     const alt = adfLast !== undefined ? adfLast : sum(O.mittel()).adf;
     if (v === alt) return;
     adfLast = v;
-    const now = Date.now();
-    O.put({ adf: v, adfT: now, adfBy: O.who() });
-    void force;
+    O.put({ adf: v, adfT: Date.now(), adfBy: O.who() });
+  }
+  const putEx = (id, patch) => O.put({ ex: { [id]: { ...patch, t: Date.now(), by: O.who() } } });
+  function saveBem(inp) {
+    if (ro()) return; const id = inp.dataset.bem, x = exListe(O.mittel()).find(y => y.id === id); if (!x) return;
+    const v = inp.value.trim().slice(0, 80); if (v === x.bem) return;
+    putEx(id, { ein: true, name: x.name, gruppe: x.gruppe, bem: v, ...(x.frei ? { frei: true } : {}) });
   }
   function build() {
     addCss();
@@ -139,10 +192,14 @@
         <div class="fwmi-sec">EINGERÜCKTE AdF</div>
         <div class="fwmi-adf"><button type="button" data-d="-1" aria-label="Eins weniger">−</button><input id="fwmiAdf" type="number" inputmode="numeric" min="0" max="999" placeholder="Anzahl" aria-label="Anzahl eingerückte AdF"><button type="button" data-d="1" aria-label="Eins mehr">+</button></div>
         <p class="fwmi-note" id="fwmiAdfN"></p>
-        <div class="fwmi-sec" id="fwmiFzN">FAHRZEUGE</div>
+        <div class="fwmi-sec" id="fwmiFzN">EIGENE FAHRZEUGE</div>
         <div class="fwmi-l"></div>
+      </div>
+        <div class="fwmi-sec">PARTNER &amp; EXTERNE</div>
+        <div class="fwmi-exl"></div>
+        <form class="fwmi-neu"><input name="n" maxlength="60" placeholder="Nicht auf der Liste? z. B. Feuerwehr XY" aria-label="Weiteres Mittel eintragen"><select name="g" aria-label="Gruppe">${GR().map(g => `<option value="${esc(g)}">${esc(grLab(g))}</option>`).join('')}</select><button type="submit">Hinzufügen</button></form>
         <p class="fwmi-note" id="fwmiRo" hidden></p>
-      </div></div>
+      </div>
       <div class="fwmi-f"><button type="button" class="pri" data-a="ok">Fertig</button></div>`;
     document.body.appendChild(dlg);
     const inp = dlg.querySelector('#fwmiAdf');
@@ -151,21 +208,34 @@
       const d = e.target.closest('[data-d]');
       if (d) { const v = Math.max(0, (parseInt(inp.value, 10) || 0) + +d.dataset.d); inp.value = v; clearTimeout(adfT); adfT = setTimeout(saveAdf, 1200); return; }
       if (e.target.closest('[data-a=ok]')) return dlg.close();
-      const r = e.target.closest('.fwmi-r[data-id]'); if (!r || r.disabled || !O || !O.may() || O.closed() || (O.mf && O.mf())) return;
-      const f = liste(O.mittel()).find(x => x.id === r.dataset.id); if (!f) return;
-      const ein = !f.ein, now = Date.now();
-      O.put({ fz: { [f.id]: { ein, name: f.name, t: now, by: O.who() } } });
+      if (ro()) return;
+      const r = e.target.closest('[data-fz]');
+      if (r && !(O.mf && O.mf())) { const f = liste(O.mittel()).find(x => x.id === r.dataset.fz); if (f) O.put({ fz: { [f.id]: { ein: !f.ein, name: f.name, t: Date.now(), by: O.who() } } }); return; }
+      const x = e.target.closest('[data-ex]');
+      if (x) { const it = exListe(O.mittel()).find(y => y.id === x.dataset.ex); if (it) { opened.add(it.gruppe); putEx(it.id, { ein: !it.ein, name: it.name, gruppe: it.gruppe, bem: it.bem, ...(it.frei ? { frei: true } : {}) }); } return; }
+      const w = e.target.closest('[data-weg]');
+      if (w) { const it = exListe(O.mittel()).find(y => y.id === w.dataset.weg); if (it) putEx(it.id, { ein: false, weg: true, name: it.name, gruppe: it.gruppe, frei: true }); }
     });
+    dlg.addEventListener('toggle', e => { const g = e.target.closest && e.target.closest('.fwmi-g'); if (g) { if (g.open) opened.add(g.dataset.g); else opened.delete(g.dataset.g); } }, true);
+    dlg.querySelector('.fwmi-neu').addEventListener('submit', e => {
+      e.preventDefault(); if (ro()) return; const f = e.target.elements, n = f.n.value.trim().slice(0, 60); if (!n) return f.n.focus();
+      const g = f.g.value, id = 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      opened.add(g); putEx(id, { ein: true, name: n, gruppe: g, bem: '', frei: true }); f.n.value = ''; f.n.blur(); setTimeout(render, 0);
+    });
+    dlg.addEventListener('change', e => { if (e.target.matches('[data-bem]')) saveBem(e.target); });
+    dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-bem]')) { e.preventDefault(); e.target.blur(); } });
+    dlg.addEventListener('focusout', () => setTimeout(() => { if (pend && !tippt()) render(); }, 0));
     inp.addEventListener('input', () => { clearTimeout(adfT); adfT = setTimeout(saveAdf, 1500); });
     inp.addEventListener('change', () => saveAdf());
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); saveAdf(); } });
-    dlg.addEventListener('close', () => { if (adfT) saveAdf(); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+    dlg.addEventListener('close', () => { if (adfT) saveAdf(); const b = dlg.querySelector('[data-bem]:focus'); if (b) saveBem(b); });
     addEventListener('storage', e => { if (e.key === 'fw-stammdaten') render(); });
   }
   function open(o) {
     if (!dlg) build();
-    O = o; adfT = null; adfLast = undefined; render();
+    O = o; adfT = null; adfLast = undefined; opened = new Set();
     if (!dlg.open) dlg.showModal();
+    render();
   }
-  window.FWMittel = { liste, sum, kurz, open, mfPick, mfStand, render: () => render() };
+  window.FWMittel = { liste, exListe, sum, kurz, exTxt, open, mfPick, mfStand, render: () => render() };
 })();

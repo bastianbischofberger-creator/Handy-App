@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.9.1';
+const VERSION = '1.10.0';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -60,7 +60,7 @@ function LocalBackend() {
     putEntry(id, e) { const j = db.journale[id]; if (!j) return; j.eintraege[e.id] = clone(e); ch(); },
     delEntry(id, eid) { const j = db.journale[id]; if (!j) return; delete j.eintraege[eid]; ch(); },
     // Mittelübersicht: nur die geänderten Teile (ein Fahrzeug bzw. AdF) übernehmen
-    putMittel(id, patch) { const j = db.journale[id]; if (!j) return; const m = j.meta.mittel || {}; j.meta.mittel = { ...m, ...clone(patch), fz: { ...(m.fz || {}), ...clone(patch.fz || {}) } }; ch(); },
+    putMittel(id, patch) { const j = db.journale[id]; if (!j) return; const m = j.meta.mittel || {}; j.meta.mittel = { ...m, ...clone(patch), fz: { ...(m.fz || {}), ...clone(patch.fz || {}) }, ex: { ...(m.ex || {}), ...clone(patch.ex || {}) } }; ch(); },
     delJournal(id) { delete db.journale[id]; ch(); }
   };
 }
@@ -580,15 +580,10 @@ function mfPick() {
 const mfStand = () => MF.cur && window.FWMittel ? FWMittel.mfStand(MF.cur, MF.res, window.FWStamm && FWStamm.active(FWStamm.read()) ? FWStamm.read() : null, MF.set) : null;
 function renderMi() {
   if (!window.FWMittel) { $('#bMi').hidden = true; return; }
-  const mf = mfStand();
-  if (mf) {
-    $('#miSum').textContent = `${mf.n} Fahrzeug${mf.n === 1 ? '' : 'e'} · ${mf.adf} AdF`;
-    $('#miFz').textContent = 'aus Mehrfachereignisse: ' + mf.name;
-  } else {
-    const m = (S.meta && S.meta.mittel) || {}, s = FWMittel.sum(m);
-    $('#miSum').textContent = FWMittel.kurz(m);
-    $('#miFz').textContent = s.fz.join(' · ');
-  }
+  const mf = mfStand(), m = (S.meta && S.meta.mittel) || {}, s = FWMittel.sum(m);
+  $('#miSum').textContent = FWMittel.kurz(m, mf);
+  const ex = s.ex.map(FWMittel.exTxt);
+  $('#miFz').textContent = mf ? ['aus Mehrfachereignisse: ' + mf.name, ...ex].join(' · ') : [...s.fz, ...ex].join(' · ');
   FWMittel.render();
 }
 function miAuf() { if (S.jid && S.view === 'vJ') $('#bMi').click(); else if (S.jid) setTimeout(miAuf, 300); }
