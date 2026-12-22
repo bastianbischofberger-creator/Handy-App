@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.7.1';
+const VERSION = '1.7.2';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -101,6 +101,9 @@ function renderList() {
     : `<li class="empty">${S.list.length ? 'Keine Treffer.' : (S.user ? 'Noch keine Einsatzpläne. Mit «+ Plan hinzufügen» den ersten Testplan erfassen.' : 'Anmelden, um die Einsatzpläne zu sehen.')}</li>`;
 }
 let map = null, pins = null;
+// Namensschild nur mit Maus (PC); auf iPhone/iPad blitzte es beim Antippen kurz auf
+const HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;
+const tip = (l, t, op) => HOVER ? l.bindTooltip(t, op) : l;
 const metersPerPx = () => map ? 156543.03 * Math.cos(map.getCenter().lat * Math.PI / 180) / Math.pow(2, map.getZoom()) : 1;
 function renderMap() {
   if (!window.L) return;
@@ -117,12 +120,11 @@ function renderMap() {
   for (const o of l) {
     const sel = o.id === S.sel;
     const g = o.geo || 'punkt', P = ptsOf(o);
-    if (g === 'linie' && P.length > 1) { L.polyline(P, { color: sel ? '#44546a' : '#c8102e', weight: sel ? 7 : 5, opacity: .85, bubblingMouseEvents: false }).bindTooltip(esc(o.name)).on('click', () => select(o.id, true)).addTo(pins);
+    if (g === 'linie' && P.length > 1) { tip(L.polyline(P, { color: sel ? '#44546a' : '#c8102e', weight: sel ? 7 : 5, opacity: .85, bubblingMouseEvents: false }), esc(o.name)).on('click', () => select(o.id, true)).addTo(pins);
       if (sel) L.polyline(P, { color: '#44546a', weight: Math.max(8, 2 * RAD(o) / metersPerPx()), opacity: .15, interactive: false }).addTo(pins); }
-    else if (g === 'flaeche' && P.length > 2) L.polygon(P, { color: sel ? '#44546a' : '#c8102e', weight: 3, fillOpacity: sel ? .25 : .12, bubblingMouseEvents: false }).bindTooltip(esc(o.name)).on('click', () => select(o.id, true)).addTo(pins);
+    else if (g === 'flaeche' && P.length > 2) tip(L.polygon(P, { color: sel ? '#44546a' : '#c8102e', weight: 3, fillOpacity: sel ? .25 : .12, bubblingMouseEvents: false }), esc(o.name)).on('click', () => select(o.id, true)).addTo(pins);
     else if (sel) L.circle([o.lat, o.lng], { radius: RAD(o), color: '#44546a', weight: 2, fillOpacity: .12, interactive: false }).addTo(pins);
-    L.circleMarker([o.lat, o.lng], { radius: sel ? 11 : 8, color: '#fff', weight: 3, fillColor: sel ? '#44546a' : (isOld(o) ? '#8a5a00' : '#c8102e'), fillOpacity: 1, bubblingMouseEvents: false })
-      .bindTooltip(esc(o.name), { direction: 'top', offset: [0, -8] }).on('click', () => select(o.id, true)).addTo(pins);
+    tip(L.circleMarker([o.lat, o.lng], { radius: sel ? 11 : 8, color: '#fff', weight: 3, fillColor: sel ? '#44546a' : (isOld(o) ? '#8a5a00' : '#c8102e'), fillOpacity: 1, bubblingMouseEvents: false }), esc(o.name), { direction: 'top', offset: [0, -8] }).on('click', () => select(o.id, true)).addTo(pins);
   }
 }
 function renderDet() {
