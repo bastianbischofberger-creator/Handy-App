@@ -117,15 +117,18 @@
 .fwmi-st em{font-style:normal;font-size:14px;color:var(--mute,#5b6166);white-space:nowrap}
 .fwmi-st.einsatz,.fwmi-st.belassen{border:2px solid #1557c0}.fwmi-st.einsatz em,.fwmi-st.belassen em{color:#1557c0;font-weight:700}
 .fwmi-st.ausser{opacity:.55}.fwmi-st.ausser span{text-decoration:line-through}
+.fwmi-page .fwmi-b{overflow:visible;padding:0}
+@media(min-width:900px){.fwmi-page .fwmi-b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}}
+.fwmi-page .fwmi-c1,.fwmi-page .fwmi-c2{background:var(--card,#fff);border:1px solid var(--line,#d8d4ce);border-radius:12px;padding:4px 14px 14px;margin-bottom:14px}
 .fwmi-f{display:flex;gap:8px;justify-content:flex-end;padding:10px 18px 16px;border-top:1px solid var(--line,#d8d4ce)}`;
   let cssDone = false;
   const addCss = () => { if (cssDone) return; cssDone = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); };
 
-  let dlg = null, O = null, adfT = null, adfLast, opened = new Set(), pend = false;   // adfLast: zuletzt gesendeter Wert
+  let dlg = null, O = null, adfT = null, adfLast, opened = new Set(), pend = false, inline = false;   // adfLast: zuletzt gesendeter Wert
   const ro = () => !O || !O.may() || O.closed();
   const tippt = () => { const a = document.activeElement; return !!(dlg && a && dlg.contains(a) && a.matches('input[type=text],input:not([type]),.fwmi-bem input')); };
   function render() {
-    if (!dlg || !O || !dlg.open) return;
+    if (!dlg || !O || !(inline || dlg.open)) return;
     if (tippt()) { pend = true; return; }   // nicht neu zeichnen, solange jemand tippt (nach dem Verlassen des Felds)
     pend = false;
     const mf = O.mf ? O.mf() : null;
@@ -184,27 +187,29 @@
     const v = inp.value.trim().slice(0, 80); if (v === x.bem) return;
     putEx(id, { ein: true, name: x.name, gruppe: x.gruppe, bem: v, ...(x.frei ? { frei: true } : {}) });
   }
-  function build() {
+  function build(el) {
     addCss();
-    dlg = document.createElement('dialog'); dlg.className = 'fwmi-dlg'; dlg.setAttribute('aria-label', 'Mittelübersicht');
-    dlg.innerHTML = `<div class="fwmi-h"><h3>Mittelübersicht</h3></div>
-      <div class="fwmi-b"><div class="fwmi-mfv" hidden></div><div class="fwmi-own">
+    inline = !!el;
+    if (el) { dlg = el; el.classList.add('fwmi-page'); }
+    else { dlg = document.createElement('dialog'); dlg.className = 'fwmi-dlg'; dlg.setAttribute('aria-label', 'Mittelübersicht'); }
+    dlg.innerHTML = (inline ? '' : `<div class="fwmi-h"><h3>Mittelübersicht</h3></div>`) + `
+      <div class="fwmi-b"><div class="fwmi-c1"><div class="fwmi-mfv" hidden></div><div class="fwmi-own">
         <div class="fwmi-sec">EINGERÜCKTE AdF</div>
         <div class="fwmi-adf"><button type="button" data-d="-1" aria-label="Eins weniger">−</button><input id="fwmiAdf" type="number" inputmode="numeric" min="0" max="999" placeholder="Anzahl" aria-label="Anzahl eingerückte AdF"><button type="button" data-d="1" aria-label="Eins mehr">+</button></div>
         <p class="fwmi-note" id="fwmiAdfN"></p>
         <div class="fwmi-sec" id="fwmiFzN">EIGENE FAHRZEUGE</div>
         <div class="fwmi-l"></div>
-      </div>
+      </div></div><div class="fwmi-c2">
         <div class="fwmi-sec">PARTNER &amp; EXTERNE</div>
         <div class="fwmi-exl"></div>
         <form class="fwmi-neu"><input name="n" maxlength="60" placeholder="Nicht auf der Liste? z. B. Feuerwehr XY" aria-label="Weiteres Mittel eintragen"><select name="g" aria-label="Gruppe">${GR().map(g => `<option value="${esc(g)}">${esc(grLab(g))}</option>`).join('')}</select><button type="submit">Hinzufügen</button></form>
-        <p class="fwmi-note" id="fwmiRo" hidden></p>
       </div>
-      <div class="fwmi-f"><button type="button" class="pri" data-a="ok">Fertig</button></div>`;
-    document.body.appendChild(dlg);
+        <p class="fwmi-note" id="fwmiRo" hidden></p>
+      </div>` + (inline ? '' : `<div class="fwmi-f"><button type="button" class="pri" data-a="ok">Fertig</button></div>`);
+    if (!inline) document.body.appendChild(dlg);
     const inp = dlg.querySelector('#fwmiAdf');
     dlg.addEventListener('click', e => {
-      if (e.target === dlg) return dlg.close();
+      if (!inline && e.target === dlg) return dlg.close();
       const d = e.target.closest('[data-d]');
       if (d) { const v = Math.max(0, (parseInt(inp.value, 10) || 0) + +d.dataset.d); inp.value = v; clearTimeout(adfT); adfT = setTimeout(saveAdf, 1200); return; }
       if (e.target.closest('[data-a=ok]')) return dlg.close();
@@ -231,11 +236,22 @@
     dlg.addEventListener('close', () => { if (adfT) saveAdf(); const b = dlg.querySelector('[data-bem]:focus'); if (b) saveBem(b); });
     addEventListener('storage', e => { if (e.key === 'fw-stammdaten') render(); });
   }
+  /* Eigene App «Mittel»: dasselbe direkt in der Seite (zwei Spalten ab iPad-Breite) */
+  function mount(el, o) {
+    if (!dlg) build(el);
+    O = o; adfT = null; adfLast = undefined; render();
+  }
+  /* Recht: App «Mittel» › Bearbeiten. Rollen, die die App Mittel (noch) nicht haben, dürfen wie bisher mit «Journal › Einträge schreiben». */
+  function darf() {
+    const Z = window.FWZugriff; if (!Z) return true;
+    try { const z = Z.read(); if (!z || z.admin) return true; return Z.allows(z, 'mittel') ? Z.darf('mittel', 'bearbeiten') : Z.darf('journal', 'schreiben'); } catch (e) { return true; }
+  }
   function open(o) {
+    if (inline) return;
     if (!dlg) build();
     O = o; adfT = null; adfLast = undefined; opened = new Set();
     if (!dlg.open) dlg.showModal();
     render();
   }
-  window.FWMittel = { liste, exListe, sum, kurz, exTxt, open, mfPick, mfStand, render: () => render() };
+  window.FWMittel = { liste, exListe, sum, kurz, exTxt, open, mount, darf, mfPick, mfStand, render: () => render() };
 })();

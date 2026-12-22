@@ -615,7 +615,7 @@ function miOpen() {
   FWMittel.open({ mittel: () => (S.key === key && S.jm) || {}, who,
     put: p => { jEnsure(); F.setDoc(F.doc(fs, 'journale', key), { mittel: p }, { merge: true }).catch(fail); },
     mf: () => S.mf ? FWMittel.mfStand(S.mf, S.mfRes, S.stamm, S.mfSet) : null,
-    may: () => !window.FWZugriff || FWZugriff.darf('journal', 'schreiben'), closed: () => !!(S.E && S.E.closed), msg });
+    may: () => FWMittel.darf(), closed: () => !!(S.E && S.E.closed), msg });
 }
 $('#bMi').onclick = miOpen;
 addEventListener('fw-mittel', e => { if (S.E && window.FWMittel) { e.preventDefault(); miOpen(); } });   // Schnellwahl «Mittel»

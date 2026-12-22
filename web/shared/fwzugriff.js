@@ -44,6 +44,10 @@
       { id: 'journal_loeschen', name: 'Ganzes Journal löschen' },
       { id: 'pdf', name: 'PDF exportieren' }
     ] },
+    // Mittelübersicht (eigene Fahrzeuge, eingerückte AdF, Partner & Externe) – gleiche Daten wie im Journal und Einsatzleiter
+    { id: 'mittel', name: 'Mittel', path: 'mittel', rechte: [
+      { id: 'bearbeiten', name: 'Mittel abhaken, AdF und Partner & Externe eintragen', standard: true }
+    ] },
     { id: 'schicht', name: 'Schichtplanung', path: 'schicht' },
     { id: 'schaden', name: 'Schadenmeldung', path: 'schaden' },
     { id: 'wasser', name: 'Wassertransport', path: 'wasser' },
