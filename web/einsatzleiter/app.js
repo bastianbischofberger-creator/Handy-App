@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.5.1';
+const VERSION = '1.6.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -69,7 +69,7 @@ function start() {
   // Vorlagen der Kachel «Checkliste»
   F.onSnapshot(F.collection(fs, 'cl_vorlagen'), q => { const l = q.docs.map(d => ({ id: d.id, ...d.data() })); if (l.length || !q.metadata.fromCache) { S.cl = l.length ? l : FWCL.DEFAULTS; FWCL.writeCache(S.cl); } render(); }, e => { if (!S.cl.length) S.cl = FWCL.DEFAULTS; render(); fail(e); });
   // Einsatzpläne (Ort und Stichwort) – direkt aus der Datenbank, falls auf diesem Gerät noch kein Index liegt
-  F.onSnapshot(F.collection(fs, 'pl_objekte'), q => { S.plans = q.docs.map(d => { const o = d.data(); return { id: d.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: decL(o.line), trig: o.trig || '', pdf: !!o.pdf }; }); renderDocs(); drawMap(); }, soft);
+  F.onSnapshot(F.collection(fs, 'pl_objekte'), q => { S.plans = q.docs.map(d => { const o = d.data(); return { id: d.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: decL(o.line), trig: o.trig || '', pdf: !!o.pdf, pdfm: o.pdf || null, upd: o.upd || 0 }; }); renderDocs(); drawMap(); }, soft);
   // Standard-Distanz für Pläne auf einem Punkt (App Einsatzpläne › Einstellungen)
   F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => { if ((d.exists() || !d.metadata.fromCache) && window.FWPlattform && FWPlattform.setPlanDef(d.exists() ? d.data().radius : null)) { renderDocs(); drawMap(); } }, () => {});
   // laufende Einsätze (für «Einsatz wechseln»)
@@ -275,10 +275,119 @@ setInterval(() => { if (S.E && S.teams.length) renderBau(); }, 30000);
 /* ---------- Einsatzdokumente ---------- */
 function curPlans() { return FWMatch.plans(eText(), S.plans || FWMatch.readPlans()); }
 function renderDocs() {
-  if (!S.E) return; const hits = curPlans();
-  $('#docs').innerHTML = hits.map(o => `<a class="doc" href="../plaene/#o=${encodeURIComponent(o.id)}"><span class="pdf">${o.pdf === false ? '–' : 'PDF'}</span><span><b>${esc(o.name)}</b><small>${esc(o.why)}${o.tags && o.tags.length ? ' · ' + esc(o.tags.slice(0, 3).join(' · ')) : ''}</small></span></a>`).join('')
+  if (!S.E) return; const hits = curPlans(), el = $('#docs');
+  // Zuletzt angeschauter Plan dieses Einsatzes: Seite verkleinert im Feld (Bastian 2026-12-22)
+  const pv = docPrev(), po = pv && (S.plans || []).find(o => o.id === pv.id && o.pdfm);
+  if (po) {
+    if (el.dataset.pv !== po.id + '|' + pv.page + '|' + po.upd) {
+      el.dataset.pv = po.id + '|' + pv.page + '|' + po.upd;
+      el.innerHTML = `<div class="pvw"><div class="pvh"><b>${esc(po.name)}</b><small id="pvS">Seite ${pv.page}</small><button type="button" data-pv="x" title="Vorschau schliessen, zurück zur Liste der Pläne">✕ Liste</button></div>
+        <button type="button" class="pvc" data-pv="open" title="Plan gross öffnen"><canvas id="pvC" aria-label="Seite ${pv.page} von ${esc(po.name)}"></canvas><span class="pvl" id="pvL">Seite wird geladen …</span></button></div>`;
+      el.classList.add('haspv'); pvDraw();
+    }
+    return;
+  }
+  delete el.dataset.pv; el.classList.remove('haspv');
+  el.innerHTML = hits.map(o => `<a class="doc" href="../plaene/#o=${encodeURIComponent(o.id)}"${o.pdfm ? ` data-plan="${esc(o.id)}"` : ''}><span class="pdf">${o.pdf === false ? '–' : 'PDF'}</span><span><b>${esc(o.name)}</b><small>${esc(o.why)}${o.tags && o.tags.length ? ' · ' + esc(o.tags.slice(0, 3).join(' · ')) : ''}</small></span></a>`).join('')
     || '<p class="empty">Keine Einsatzpläne für diesen Ort oder dieses Stichwort.</p>';
 }
+const pvKey = () => 'doc-' + S.key;
+function docPrev() { try { const v = JSON.parse(LP.get(pvKey())); return v && v.id ? v : null; } catch (e) { return null; } }
+$('#docs').addEventListener('click', e => {
+  const a = e.target.closest('[data-plan]'); if (a && S.plans) { e.preventDefault(); return pvOpen(a.dataset.plan, 1); }
+  const b = e.target.closest('[data-pv]'); if (!b) return; const pv = docPrev();
+  if (b.dataset.pv === 'x') { LP.set(pvKey(), null); renderDocs(); }
+  if (b.dataset.pv === 'open' && pv) pvOpen(pv.id, pv.page);
+});
+
+/* PDF lesen: zuerst vom Gerät (Offlinemodus), dann Zwischenspeicher, dann Server – wie die App Einsatzpläne */
+const PJ = '../vendor/pdfjs/';
+const pdfLib = () => window.pdfjsLib ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = PJ + 'pdf.min.js'; sc.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = PJ + 'pdf.worker.min.js'; res(); }; sc.onerror = () => rej(new Error('PDF-Leser konnte nicht geladen werden')); document.head.appendChild(sc); });
+async function planBytes(o, fromCache) {
+  const C = F.collection(fs, 'pl_objekte', o.id, 'chunks'), get = fromCache ? F.getDocsFromCache : F.getDocs;
+  const q = await get(o.pdfm.v ? F.query(C, F.where('v', '==', o.pdfm.v)) : F.query(C, F.orderBy(F.documentId())));
+  if (q.size < (o.pdfm.n || 1)) throw new Error('unvollständig');
+  const bin = atob([...q.docs].sort((a, b) => a.id < b.id ? -1 : 1).map(d => d.data().d).join('')), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8;
+}
+const pdfCache = {};
+function pdfDoc(o) {
+  const k = o.id + '|' + ((o.pdfm && o.pdfm.v) || o.upd);
+  if (!pdfCache[k]) pdfCache[k] = (async () => {
+    await pdfLib(); let data = null;
+    if (window.FWOffline) { const b = await FWOffline.planPdf({ id: o.id, pdf: o.pdfm, upd: o.upd }); if (b) data = new Uint8Array(await b.arrayBuffer()); }
+    if (!data) try { data = await planBytes(o, true); } catch (e) { data = await planBytes(o, false); }
+    return pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
+  })().catch(e => { delete pdfCache[k]; throw e; });
+  return pdfCache[k];
+}
+async function pageTo(doc, n, cv, wCss, hCss) {   // Seite n so gross wie möglich in wCss × hCss (ganz sichtbar)
+  const pg = await doc.getPage(n), v1 = pg.getViewport({ scale: 1 }), sc = Math.min(wCss / v1.width, hCss ? hCss / v1.height : Infinity), dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const vp = pg.getViewport({ scale: sc * dpr });
+  cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); cv.style.width = Math.round(vp.width / dpr) + 'px'; cv.style.height = Math.round(vp.height / dpr) + 'px';
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  if (cv._task) try { cv._task.cancel(); } catch (e) {}
+  cv._task = pg.render({ canvasContext: g, viewport: vp }); try { await cv._task.promise; } catch (e) { if (e && e.name === 'RenderingCancelledException') return; throw e; }
+}
+let pvT = null;
+async function pvDraw() {
+  const pv = docPrev(), o = pv && (S.plans || []).find(x => x.id === pv.id), cv = $('#pvC'); if (!o || !cv) return;
+  const box = cv.parentElement, w = box.clientWidth - 4, h = box.clientHeight - 4; if (w < 20 || h < 20) return;
+  try { const doc = await pdfDoc(o), n = Math.min(Math.max(1, pv.page), doc.numPages);
+    await pageTo(doc, n, cv, w, h); const l = $('#pvL'); if (l) l.remove();
+    const st = $('#pvS'); if (st) st.textContent = `Seite ${n} von ${doc.numPages}`;
+  } catch (e) { const l = $('#pvL'); if (l) l.textContent = navigator.onLine ? 'Plan konnte nicht geladen werden – antippen' : 'Plan ist offline nicht auf diesem Gerät'; }
+}
+// Feld grösser / kleiner oder iPad gedreht: Seite neu einpassen
+if (window.ResizeObserver) new ResizeObserver(() => { clearTimeout(pvT); pvT = setTimeout(pvDraw, 150); }).observe($('#docs'));
+
+/* Plan gross ansehen (eigenes Fenster im Einsatzleiter): alle Seiten untereinander, − / + zum Vergrössern.
+   «Verkleinern» bringt zurück zum Einsatzleiter; die Seite bleibt dort im Feld «Einsatzdokumente». */
+const V = { o: null, doc: null, zoom: 1, page: 1, io: null };
+async function pvOpen(id, page) {
+  const o = (S.plans || []).find(x => x.id === id); if (!o || !o.pdfm) return;
+  V.o = o; V.doc = null; V.page = page || 1; V.zoom = 1;
+  $('#pvT').textContent = o.name; $('#pvA').href = '../plaene/#o=' + encodeURIComponent(o.id); $('#pvP').textContent = 'wird geladen …';
+  $('#pvB').innerHTML = '<p class="empty">Plan wird geladen …</p>'; $('#dPv').showModal();
+  try { V.doc = await pdfDoc(o); } catch (e) { $('#pvB').innerHTML = `<p class="empty">${navigator.onLine ? 'Plan konnte nicht geladen werden.' : 'Plan ist auf diesem Gerät noch nicht offline verfügbar.'}</p>`; return; }
+  if (V.o !== o) return; pvBuild(V.page);
+}
+function pvBuild(go) {
+  const B = $('#pvB'), doc = V.doc; if (!doc) return;
+  if (V.io) V.io.disconnect();
+  B.innerHTML = Array.from({ length: doc.numPages }, (_, i) => `<div class="pvpg" data-n="${i + 1}"><canvas></canvas><span>${i + 1}</span></div>`).join('');
+  const w = (B.clientWidth - 24) * V.zoom, h = V.zoom === 1 ? B.clientHeight - 24 : 0;
+  // Platz reservieren (Seitenverhältnis der 1. Seite), dann nur sichtbare Seiten zeichnen
+  doc.getPage(1).then(p => { const v = p.getViewport({ scale: 1 }), sc = Math.min(w / v.width, h ? h / v.height : Infinity);
+    B.querySelectorAll('.pvpg').forEach(d => { d.style.minHeight = Math.round(v.height * sc) + 'px'; });
+    V.io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting && !en.target._done) { en.target._done = true; pageTo(doc, +en.target.dataset.n, en.target.querySelector('canvas'), w, h).then(() => { en.target.style.minHeight = ''; }).catch(() => {}); } }), { root: B, rootMargin: '600px 0px' });
+    B.querySelectorAll('.pvpg').forEach(d => V.io.observe(d));
+    pvGo(go, false); });
+}
+function pvGo(n, smooth) {
+  if (!V.doc) return; n = Math.min(Math.max(1, n), V.doc.numPages); const d = $(`#pvB .pvpg[data-n="${n}"]`);
+  if (d) d.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' }); V.page = n; pvLabel();
+}
+const pvSave = () => { if (V.o && V.doc && S.key) LP.set(pvKey(), JSON.stringify({ id: V.o.id, page: V.page, t: Date.now() })); };
+// Seite gleich merken (auch wenn man über «In Einsatzpläne» weggeht)
+const pvLabel = () => { $('#pvP').textContent = V.doc ? `Seite ${V.page} von ${V.doc.numPages}` : ''; pvSave(); };
+// Aktuelle Seite = die Seite, die die Mitte des Fensters füllt
+$('#pvB').addEventListener('scroll', () => {
+  const B = $('#pvB'), r = B.getBoundingClientRect(), y = r.top + r.height / 3; let n = V.page;
+  for (const d of B.querySelectorAll('.pvpg')) { const q = d.getBoundingClientRect(); if (q.top <= y && q.bottom >= y) { n = +d.dataset.n; break; } }
+  if (n !== V.page) { V.page = n; pvLabel(); }
+}, { passive: true });
+$('#dPv').addEventListener('click', e => {
+  const b = e.target.closest('[data-v]'); if (!b) return; const a = b.dataset.v;
+  if (a === 'prev') pvGo(V.page - 1, true); if (a === 'next') pvGo(V.page + 1, true);
+  if (a === 'zin' || a === 'zout') { V.zoom = Math.min(4, Math.max(1, V.zoom * (a === 'zin' ? 1.5 : 1 / 1.5))); if (V.zoom < 1.1) V.zoom = 1; pvBuild(V.page); }
+  if (a === 'klein') $('#dPv').close();
+});
+$('#dPv').addEventListener('close', () => {
+  if (V.io) V.io.disconnect(); $('#pvB').innerHTML = '';
+  if (V.o && V.doc && S.key) { pvSave(); delete $('#docs').dataset.pv; renderDocs(); }
+  V.o = null; V.doc = null;
+});
 
 /* ---------- Mittel (Mehrfachereignisse) ---------- */
 function renderMittel() {
