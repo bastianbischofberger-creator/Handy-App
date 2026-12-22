@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.4.3';
+const VERSION = '1.4.4';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -160,6 +160,7 @@ function render() {
     const f = $('#fOrg'), P = S.pf || {};
     if (!S.orgDirty) {
       f.elements.org.value = P.name || d.org || ''; f.elements.kurz.value = P.kurz || '';
+      $('#qOrt').value = P.ort || ''; S.ortGewaehlt = P.ort || '';
       f.elements.lat.value = P.lat != null ? P.lat : ''; f.elements.lng.value = P.lng != null ? P.lng : ''; f.elements.zoom.value = P.zoom || '';
       S.logoNeu = undefined;
     }
@@ -183,24 +184,41 @@ $('#q').addEventListener('input', e => { S.q = e.target.value; render(); });
 const fOrg = $('#fOrg');
 fOrg.addEventListener('input', () => { S.orgDirty = true; });
 const numIn = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
-fOrg.addEventListener('submit', e => {
-  e.preventDefault(); const f = e.target.elements; $('#orgErr').textContent = '';
-  if (!fs || !S.user) { $('#orgErr').textContent = 'Bitte zuerst anmelden.'; return; }
-  if (!S.pfSrv || !S.srv) { $('#orgErr').textContent = 'Bitte warten, die Daten werden noch vom Server geladen …'; return; }
-  const name = f.org.value.trim(); if (!name) { $('#orgErr').textContent = 'Bitte den Namen der Feuerwehr eingeben.'; return; }
+const ortLabel = a => String(a && a.label || '').replace(/<[^>]*>/g, '').trim();
+async function suche(q) {
+  const r = await fetch('https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&sr=4326&limit=6&searchText=' + encodeURIComponent(q));
+  const j = await r.json(); return (j.results || []).map(x => x.attrs).filter(a => a && isFinite(a.lat) && isFinite(a.lon));
+}
+function orgStatus(t, ok) { const el = $('#orgErr'); el.textContent = t; el.style.color = ok ? 'var(--ok)' : ''; }
+fOrg.addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target.elements; orgStatus('');
+  if (!fs || !S.user) { orgStatus('Nicht gespeichert: bitte zuerst anmelden.'); return; }
+  if (!S.pfSrv || !S.srv) { orgStatus('Nicht gespeichert: die Daten werden noch vom Server geladen. Bitte in ein paar Sekunden nochmals «Speichern».'); return; }
+  const name = f.org.value.trim(); if (!name) { orgStatus('Nicht gespeichert: bitte den Namen der Feuerwehr eingeben.'); return; }
+  // Adresse eingetippt, aber keinen Treffer gewählt → ersten Treffer der Suche nehmen
+  const q = $('#qOrt').value.trim();
+  if (q && q !== S.ortGewaehlt) {
+    orgStatus('Adresse wird gesucht …', true);
+    let a; try { a = (await suche(q))[0]; } catch (x) {}
+    if (!a) { orgStatus('Nicht gespeichert: Adresse «' + q + '» nicht gefunden. Bitte anders schreiben oder einen Treffer aus der Liste wählen.'); return; }
+    setOrt(a.lat, a.lon, 14); S.ortGewaehlt = ortLabel(a); $('#qOrt').value = S.ortGewaehlt;
+  }
   const lat = numIn(f.lat.value), lng = numIn(f.lng.value), zoom = numIn(f.zoom.value);
-  if ((lat == null) !== (lng == null) || (lat != null && (Math.abs(lat) > 90 || Math.abs(lng) > 180))) { $('#orgErr').textContent = 'Startort: bitte Breite und Länge zusammen angeben (oder eine Adresse suchen).'; return; }
-  if (zoom != null && (zoom < 5 || zoom > 19)) { $('#orgErr').textContent = 'Zoomstufe: zwischen 5 und 19.'; return; }
+  if ((lat == null) !== (lng == null) || (lat != null && (Math.abs(lat) > 90 || Math.abs(lng) > 180))) { orgStatus('Nicht gespeichert: beim Startort bitte Breite und Länge zusammen angeben (oder eine Adresse suchen).'); return; }
+  if (zoom != null && (zoom < 5 || zoom > 19)) { orgStatus('Nicht gespeichert: Zoomstufe zwischen 5 und 19.'); return; }
   const logo = S.logoNeu !== undefined ? S.logoNeu : S.logo;
   const v = { name, kurz: f.kurz.value.trim(), logo: logo || '', upd: Date.now(), by: S.user.email };
-  if (lat != null) { v.lat = lat; v.lng = lng; }
+  if (lat != null) { v.lat = lat; v.lng = lng; v.ort = $('#qOrt').value.trim() || (S.pf && S.pf.ort) || ''; }
   if (zoom != null) v.zoom = Math.round(zoom);
-  if (JSON.stringify(v).length > 900000) { $('#orgErr').textContent = 'Das Logo ist zu gross. Bitte ein kleineres Bild wählen.'; return; }
+  if (JSON.stringify(v).length > 900000) { orgStatus('Nicht gespeichert: das Logo ist zu gross. Bitte ein kleineres Bild wählen.'); return; }
+  orgStatus('Speichert …', true);
+  try { await F.setDoc(DP, v); }
+  catch (x) { orgStatus('Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen und nochmals versuchen.')); return; }
   if (window.FWPlattform) { FWPlattform.write(v); S.pf = FWPlattform.get(); S.logo = FWPlattform.logo(); }
   S.orgDirty = false; S.logoNeu = undefined; S.pfUpd = v.upd; S.pfBy = v.by;
-  F.setDoc(DP, v).catch(fail);
   // Name auch in den Grunddaten nachführen (ältere Apps lesen ihn dort)
-  if (S.d.org !== name) save({ ...S.d, org: name }, 'Gespeichert'); else { render(); msg('Gespeichert'); }
+  if (S.d.org !== name) save({ ...S.d, org: name }); render();
+  orgStatus('✓ Gespeichert' + (v.lat != null ? ` · Startort ${v.ort ? v.ort + ' ' : ''}(${v.lat.toFixed(4)}, ${v.lng.toFixed(4)})` : ''), true); msg('Gespeichert');
 });
 $('#bLogo').onclick = () => $('#iLogo').click();
 $('#bLogoDel').onclick = () => { S.logoNeu = ''; S.orgDirty = true; render(); msg('Standard-Logo gewählt – mit «Speichern» übernehmen.'); };
@@ -223,20 +241,21 @@ function setOrt(lat, lng, zoom) {
 }
 let ortT, ortRes = [];
 $('#qOrt').addEventListener('input', e => {
-  clearTimeout(ortT); const q = e.target.value.trim(); if (q.length < 3) { $('#ortTreffer').hidden = true; return; }
+  clearTimeout(ortT); S.ortGewaehlt = ''; const q = e.target.value.trim(); if (q.length < 3) { $('#ortTreffer').hidden = true; return; }
   ortT = setTimeout(async () => {
     try {
-      const r = await fetch('https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&sr=4326&limit=6&searchText=' + encodeURIComponent(q));
-      const j = await r.json(); ortRes = (j.results || []).map(x => x.attrs).filter(a => a && isFinite(a.lat) && isFinite(a.lon));
+      ortRes = await suche(q);
       $('#ortTreffer').innerHTML = ortRes.map((a, i) => `<li><span class="tx">${esc(String(a.label || '').replace(/<[^>]*>/g, ''))}</span><button type="button" data-o="${i}">Übernehmen</button></li>`).join('') || '<li class="empty">Nichts gefunden.</li>';
       $('#ortTreffer').hidden = false;
     } catch (x) { msg('Suche geht gerade nicht (Internet?).'); }
   }, 350);
 });
-$('#ortTreffer').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; const a = ortRes[+b.dataset.o]; setOrt(a.lat, a.lon, 14); $('#qOrt').value = String(a.label || '').replace(/<[^>]*>/g, ''); });
+$('#ortTreffer').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; const a = ortRes[+b.dataset.o]; setOrt(a.lat, a.lon, 14); S.ortGewaehlt = ortLabel(a); $('#qOrt').value = S.ortGewaehlt; orgStatus('Startort gewählt – jetzt «Speichern» tippen.', true); });
+// Enter im Suchfeld: ersten Treffer übernehmen statt das ganze Formular abzuschicken
+$('#qOrt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = $('#ortTreffer [data-o]'); if (b && !$('#ortTreffer').hidden) b.click(); } });
 $('#bGps').onclick = () => {
   if (!navigator.geolocation) return msg('Standort geht auf diesem Gerät nicht.');
-  navigator.geolocation.getCurrentPosition(p => { setOrt(p.coords.latitude, p.coords.longitude, 15); msg('Standort übernommen – mit «Speichern» übernehmen.'); }, () => msg('Standort nicht freigegeben.'), { enableHighAccuracy: true, timeout: 15000 });
+  navigator.geolocation.getCurrentPosition(p => { setOrt(p.coords.latitude, p.coords.longitude, 15); $('#qOrt').value = 'Mein Standort'; S.ortGewaehlt = 'Mein Standort'; orgStatus('Standort übernommen – jetzt «Speichern» tippen.', true); }, () => msg('Standort nicht freigegeben.'), { enableHighAccuracy: true, timeout: 15000 });
 };
 
 /* ---------- Bearbeiten ---------- */

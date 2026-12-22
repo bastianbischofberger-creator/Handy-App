@@ -1,6 +1,6 @@
 /* Plattform – unterste Ebene für alle Feuerwehr-Apps: Name der Feuerwehr, Kurzname, Logo, Startort der Karten.
    Ebenen: Plattform → Grunddaten (fwstamm.js) → Zugriffe (fwzugriff.js) → Apps.
-   Gepflegt in Einstellungen › Plattform. Firestore: config/plattform { name, kurz, logo (data:-URL), lat, lng, zoom, upd, by }.
+   Gepflegt in Einstellungen › Plattform. Firestore: config/plattform { name, kurz, logo (data:-URL), lat, lng, ort (Adresse), zoom, upd, by }.
    Einbinden im <head>, vor config.js der App:  <script src="../shared/fwplattform.js?v=1"></script>
    - setzt «feuerwehr» in der Konfiguration der App (FW_CONFIG, JR_CONFIG, …) auf den Namen aus den Einstellungen (alle bisherigen Stellen, die CFG.feuerwehr nutzen, stimmen damit)
    - ersetzt das Logo bei <img data-fw-logo>, den Namen bei [data-fw-name], den Kurznamen bei [data-fw-kurz]
@@ -20,6 +20,7 @@
     // Logo nur als eingebettetes Bild (data:image/…), nie als fremde Adresse
     if (typeof v.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v.logo)) o.logo = v.logo;
     if (num(v.lat) && num(v.lng) && Math.abs(v.lat) <= 90 && Math.abs(v.lng) <= 180) { o.lat = v.lat; o.lng = v.lng; }
+    if (typeof v.ort === 'string') o.ort = v.ort.trim().slice(0, 160);
     if (num(v.zoom) && v.zoom >= 5 && v.zoom <= 19) o.zoom = Math.round(v.zoom);
     if (num(v.upd)) o.upd = v.upd;
     return o;
