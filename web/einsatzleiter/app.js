@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -63,6 +63,7 @@ $('#fLogin').addEventListener('submit', async e => {
 let started = false;
 function start() {
   if (started) return; started = true;
+  pzStart();
   felderCloud();
   // Vorlagen der Kachel «Checkliste»
   F.onSnapshot(F.collection(fs, 'cl_vorlagen'), q => { const l = q.docs.map(d => ({ id: d.id, ...d.data() })); if (l.length || !q.metadata.fromCache) { S.cl = l.length ? l : FWCL.DEFAULTS; FWCL.writeCache(S.cl); } render(); }, e => { if (!S.cl.length) S.cl = FWCL.DEFAULTS; render(); fail(e); });
@@ -155,6 +156,7 @@ function render() {
   $('#dEinT').textContent = E.bez; $('#dEinS').textContent = $('#sub').textContent;
   if (document.activeElement !== $('#eStufe')) $('#eStufe').value = E.stufe || '';
   renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderJ(); rhTick();
+  if (PZ) PZ.open(S.key, { closed: !!E.closed });
 }
 const eText = () => S.E ? { bez: S.E.bez, stufe: S.E.stufe, lat: S.E.lat, lng: S.E.lng } : null;
 
@@ -227,6 +229,15 @@ let qPrio = false;
 $('#qPrio').onclick = () => { qPrio = !qPrio; $('#qPrio').classList.toggle('on', qPrio); };
 const qAdd = () => { const t = $('#qTxt').value.trim(); if (!t) return; jEntry(t, 'text', qPrio); $('#qTxt').value = ''; qPrio = false; $('#qPrio').classList.remove('on'); msg('Eingetragen ✓'); };
 $('#qAdd').onclick = qAdd; $('#qTxt').addEventListener('keydown', e => { if (e.key === 'Enter') qAdd(); });
+
+/* ---------- Pendenzen (shared/fwpend.js, gleiche Liste wie im Einsatzjournal) ---------- */
+let PZ = null;
+function pzStart() {
+  if (PZ || !window.FWPend) return;
+  PZ = FWPend.mount($('#pz'), { F, fs, who, log: t => jEntry(t, 'pendenz'), msg, fail, countEl: $('#pzN'), scrollCls: 'wgb' });
+  if (S.E) PZ.open(S.key, { closed: !!S.E.closed });
+}
+const pzText = () => PZ ? PZ.text() : [];
 
 /* ---------- Gebäude (ASÜ) ---------- */
 const isEG = f => /^(eg|erdgeschoss|parterre)$/i.test(f.replace(/\s+/g, ''));
@@ -361,21 +372,22 @@ $('#bEin').onclick = () => $('#dEin').showModal();
 // Knöpfe im Einsatz-Fenster: Fenster zuerst schliessen, dann wie bisher (Beenden fragt weiterhin nach)
 ['#bUeb', '#bSw', '#bEnd'].forEach(id => $(id).addEventListener('click', () => { if ($('#dEin').open) $('#dEin').close(); }, true));
 $('#bUeb').onclick = () => {
-  if (!S.E) return; const n = prompt('Neuer Einsatzleiter (Name):', ''); if (!n || !n.trim()) return;
+  if (!S.E) return; const pzo = pzText(); const n = prompt((pzo.length ? `Offene Pendenzen:\n- ${pzo.join('\n- ')}\n\n` : '') + 'Neuer Einsatzleiter (Name):', ''); if (!n || !n.trim()) return;
   const offen = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => i.pflicht ? '! ' + i.text : null)).filter(Boolean);
-  upd({ el: n.trim() }); jEntry(`Übergabe Einsatzleitung von ${S.E.el || '–'} an ${n.trim()}` + (offen.length ? ` · offene Pflichtpunkte: ${offen.map(x => x.slice(2)).join('; ')}` : ''), 'text', true);
+  upd({ el: n.trim() }); jEntry(`Übergabe Einsatzleitung von ${S.E.el || '–'} an ${n.trim()}` + (offen.length ? ` · offene Pflichtpunkte: ${offen.map(x => x.slice(2)).join('; ')}` : '') + (pzo.length ? ` · offene Pendenzen: ${pzo.join('; ')}` : ''), 'text', true);
   msg('Übergabe eingetragen');
 };
 $('#bEnd').onclick = () => {
   if (!S.E) return;
   const pf = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => i.pflicht && !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => c.name + ': ' + i.text));
-  if (!confirm((pf.length ? `Noch offene Pflichtpunkte:\n- ${pf.join('\n- ')}\n\n` : '') + 'Einsatz in der Kachel «Einsatzleiter» beenden?')) return;
-  upd({ closed: true, end: Date.now() }); jEntry('Einsatzleiter-Übersicht beendet' + (pf.length ? ` (offen: ${pf.join('; ')})` : ''), 'auto');
+  const pz = pzText();
+  if (!confirm((pf.length ? `Noch offene Pflichtpunkte:\n- ${pf.join('\n- ')}\n\n` : '') + (pz.length ? `Noch offene Pendenzen:\n- ${pz.join('\n- ')}\n\n` : '') + 'Einsatz in der Kachel «Einsatzleiter» beenden?')) return;
+  upd({ closed: true, end: Date.now() }); jEntry('Einsatzleiter-Übersicht beendet' + (pf.length ? ` (offen: ${pf.join('; ')})` : '') + (pz.length ? ` (offene Pendenzen: ${pz.join('; ')})` : ''), 'auto');
   $('#bSw').click();
 };
 
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 boot();
-window.EL_TEST = { S, render, renderBau, renderDocs, renderMittel, drawMap, wetter };
+window.EL_TEST = { S, pz: () => PZ, render, renderBau, renderDocs, renderMittel, drawMap, wetter };
 window.EL_VERSION = VERSION;

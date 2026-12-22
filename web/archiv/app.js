@@ -3,7 +3,7 @@
    Lageskizze, Einsatzleiter), gruppiert nach dem Einsatz-Schlüssel «fw-<Zeit>» der Startseite.
    Dashboard pro Einsatz + Downloadcenter (alles oder Auswahl als ZIP, einzelne Dateien direkt).
    Nur lesen – nichts wird verändert. Nur mit Konto (staff). PDF/ZIP-Bausteine: shared/fwarchiv.js. */
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -203,6 +203,9 @@ async function openE(g) {
   try {
     const D = await loadData(g); if (S.cur !== g) return;
     S.D = D; S.files = A.fileList(D, g.E); renderE(); $('#bAllZip').disabled = false;
+    // offene Pendenzen (Einsatzleiter / Journal), z. B. was bei Einsatzende noch offen war
+    const pz = D.journale.flatMap(j => (j.pend || []).filter(p => !p.done)).map(p => p.txt + (p.wer ? ' (' + p.wer + ')' : ''));
+    if (pz.length) $('#eKv').insertAdjacentHTML('beforeend', `<dt>Offene Pendenzen</dt><dd>${pz.map(esc).join(' · ')}</dd>`);
   } catch (e) { if (S.cur === g) $('#eStats').innerHTML = `<div class="empty">Daten konnten nicht geladen werden (${esc(e && (e.code || e.message))}).</div>`; }
 }
 const TAB_OK = { bilder: () => sieht('bilder'), lage: () => sieht('lk'), download: mayDl };
