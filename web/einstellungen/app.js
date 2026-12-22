@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -165,7 +165,7 @@ function render() {
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
-  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#qBar').hidden = l.length < 8;
+  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#bMusterTab').textContent = 'Muster einfügen'; $('#bMusterTab').title = 'Muster-' + T.t + ' einfügen'; $('#qBar').hidden = l.length < 8;
   const q = norm(S.q);
   const hit = x => !q || norm(Object.values(x).join(' ')).includes(q);
   const rows = l.filter(hit).map(x => S.tab === 'personen'
@@ -267,15 +267,23 @@ $('#fEd').addEventListener('submit', e => {
   save({ ...S.d, [E.tab]: l }, 'Gespeichert');
 });
 /* ---------- Musterdaten ---------- */
-$('#bMuster').onclick = () => {
+function musterEinfuegen(tab) {
   if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
-  // Alte Muster-AdF ersetzen (bearbeitete sind keine Muster mehr und bleiben)
-  const own = S.d.personen.filter(p => !p.muster);
-  const key = p => norm(p.vorname) + '|' + norm(p.name), have = new Set(own.map(key)), ids = new Set(own.map(p => p.id)), nrs = new Set(own.map(p => p.nr).filter(Boolean));
-  const add = FWStamm.musterPersonen().filter(p => !have.has(key(p))).map(p => ({ ...p, id: ids.has(p.id) ? uid('p') : p.id, nr: p.nr && nrs.has(p.nr) ? '' : p.nr }));
-  if (!add.length) return msg('Nichts einzufügen.');
-  save({ ...S.d, personen: [...own, ...add] }, `${add.length} Muster-AdF eingefügt`); S.tab = 'personen'; render();
-};
+  // Alte Muster ersetzen (bearbeitete sind keine Muster mehr und bleiben)
+  const own = S.d[tab].filter(x => !x.muster), ids = new Set(own.map(x => x.id));
+  let add;
+  if (tab === 'personen') {
+    const key = p => norm(p.vorname) + '|' + norm(p.name), have = new Set(own.map(key)), nrs = new Set(own.map(p => p.nr).filter(Boolean));
+    add = FWStamm.musterPersonen().filter(p => !have.has(key(p))).map(p => ({ ...p, id: ids.has(p.id) ? uid('p') : p.id, nr: p.nr && nrs.has(p.nr) ? '' : p.nr }));
+  } else {
+    const have = new Set(own.map(m => norm(m.name)));
+    add = (tab === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : FWStamm.musterGeraete()).filter(m => !have.has(norm(m.name))).map(m => ({ ...m, id: ids.has(m.id) ? uid('m') : m.id }));
+  }
+  if (!add.length) return msg('Nichts einzufügen – alles schon da.');
+  save({ ...S.d, [tab]: [...own, ...add] }, `${add.length} Muster-${TAB[tab].t} eingefügt`); S.tab = tab; render();
+}
+$('#bMuster').onclick = () => musterEinfuegen('personen');
+$('#bMusterTab').onclick = () => { if (TAB[S.tab]) musterEinfuegen(S.tab); };
 $('#bMusterDel').onclick = () => confirmBox('Musterdaten löschen?', 'Alle mit «Muster» markierten Einträge werden in allen Apps entfernt. Eigene Einträge bleiben.', () => {
   const k = l => l.filter(x => !x.muster);
   save({ ...S.d, personen: k(S.d.personen), fahrzeuge: k(S.d.fahrzeuge), geraete: k(S.d.geraete) }, 'Musterdaten gelöscht');
