@@ -15,7 +15,8 @@ import os
 import re
 import sys
 
-ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web')
+_ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
+ROOT = _ARGS[0] if _ARGS else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web')
 SKIP = {'arbeitszeit', 'vendor'}
 SCRIPT = re.compile(r'<script\b([^>]*)>(.*?)</script>', re.S | re.I)
 HEAD = re.compile(r'<head\b[^>]*>', re.I)
@@ -34,7 +35,28 @@ def policy(html):
         "worker-src 'self' blob:; object-src 'none'; base-uri 'self'"
 
 
-def main():
+def testcopies():
+    """Probelauf: legt neben jeder App eine Kopie «<app>-csptest/» mit Sicherheitsregel an (die echten Seiten bleiben ohne).
+    So lässt sich die Regel mit echter Anmeldung prüfen, bevor sie für alle gilt."""
+    import shutil
+    n = 0
+    for d in sorted(os.listdir(ROOT)):
+        src = os.path.join(ROOT, d)
+        if d in SKIP or d.endswith('-csptest') or not os.path.isdir(src):
+            continue
+        if not any(f.endswith('.html') for f in os.listdir(src)):
+            continue
+        dst = src + '-csptest'
+        shutil.rmtree(dst, ignore_errors=True)
+        shutil.copytree(src, dst, ignore=shutil.ignore_patterns('sw.js'))
+        n += 1
+    # Lagekarte (web/index.html) als index-csptest.html
+    shutil.copyfile(os.path.join(ROOT, 'index.html'), os.path.join(ROOT, 'index-csptest.html'))
+    print('csp: Probe-Kopien:', n)
+    main(only=lambda path: '-csptest' in path)
+
+
+def main(only=None):
     n = 0
     for dirpath, dirs, files in os.walk(ROOT):
         rel = os.path.relpath(dirpath, ROOT)
@@ -45,6 +67,8 @@ def main():
             if not f.endswith('.html'):
                 continue
             path = os.path.join(dirpath, f)
+            if only and not only(path):
+                continue
             html = open(path, encoding='utf-8').read()
             if MARK in html:
                 continue
@@ -59,4 +83,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    if '--probe' in sys.argv:
+        testcopies()
+    else:
+        main()
