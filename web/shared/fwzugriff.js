@@ -16,7 +16,17 @@
     { id: 'einsatzleiter', name: 'Einsatzleiter', path: 'einsatzleiter' },
     { id: 'checkliste', name: 'Checkliste', path: 'checkliste' },
     { id: 'asue', name: 'Atemschutzüberwachung', path: 'asue' },
-    { id: 'mehrfach', name: 'Mehrfachereignisse', path: 'mehrfach' },
+    // Rechte mit «stufen»: pro Bereich kein Zugriff / Ansehen / Bearbeiten (gespeichert als 'bereich:sehen' oder 'bereich:bearbeiten').
+    // standard = was gilt, solange eine Rolle für diese App noch keine Häkchen gespeichert hat (und was bei neuen Häkchen vorgewählt ist).
+    { id: 'mehrfach', name: 'Mehrfachereignisse', path: 'mehrfach', rechte: [
+      { id: 'erfassung', name: 'Auftragserfassung', stufen: true, standard: 'bearbeiten' },
+      { id: 'bewaeltigung', name: 'Ereignisbewältigung', stufen: true, standard: 'bearbeiten' },
+      { id: 'personal', name: 'Personal & Mittel', stufen: true, standard: 'bearbeiten' },
+      { id: 'journal', name: 'Journal & Infos für den Bildschirm', stufen: true, standard: 'bearbeiten' },
+      { id: 'eroeffnen', name: 'Ereignis eröffnen und abschliessen', standard: true },
+      { id: 'rapport', name: 'Rapport als PDF exportieren', standard: true },
+      { id: 'loeschen', name: 'Aufträge oder ganzes Ereignis löschen', standard: false }
+    ] },
     { id: 'lagekarte', name: 'Lagekarte & Kartendruck', path: '' },
     { id: 'journal', name: 'Einsatzjournal', path: 'journal', rechte: [
       { id: 'neu', name: 'Neues Journal eröffnen' },
@@ -190,7 +200,13 @@
   const darf = (app, recht, z = read()) => {
     if (!z || z.admin) return true; if (!allows(z, app)) return false;
     const a = APPS.find(x => x.id === app); if (!a || !a.rechte || !a.rechte.length) return true;
-    const r = z.rechte && z.rechte[app]; return Array.isArray(r) ? r.includes(recht) : false;
+    // Bereiche mit Stufen: darf('mehrfach', 'personal:sehen') gilt auch bei «bearbeiten»
+    const [id, stufe] = String(recht).split(':'), want = stufe === 'sehen' ? [id + ':sehen', id + ':bearbeiten'] : [recht];
+    const r = z.rechte && z.rechte[app]; if (Array.isArray(r)) return want.some(w => r.includes(w));
+    // Rolle hat die App, aber noch keine Häkchen dafür gespeichert: der Standard gilt
+    const x = a.rechte.find(y => y.id === id); if (!x) return false;
+    if (x.stufen) return x.standard === 'bearbeiten' || (stufe === 'sehen' && x.standard === 'sehen');
+    return x.standard === true;
   };
   window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, app: APP };
   if (demo()) { const z = testRolle(); if (z) { banner(z); apply(z); } return; }
