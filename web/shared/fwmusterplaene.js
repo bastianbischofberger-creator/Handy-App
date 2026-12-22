@@ -109,6 +109,13 @@ const loadJsPdf = () => jsp || (jsp = new Promise((ok, no) => {
   s.onload = () => window.jspdf ? ok(window.jspdf) : no(new Error('jsPDF fehlt')); s.onerror = () => no(new Error('jsPDF nicht geladen')); document.head.appendChild(s);
 }));
 const clean = s => String(s || '').replace(/[–—]/g, '-').replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
+/* Name passt neben das gelbe MUSTER-Schild (Bastian 2026-12-22: bei Hochformat verdeckt): Schrift kleiner, sonst kürzen */
+function nameFit(d, s, maxW) {
+  s = clean(s); d.setFont('helvetica', 'bold');
+  for (let z = 18; z >= 11; z--) { d.setFontSize(z); if (d.getTextWidth(s) <= maxW) return [s, z]; }
+  while (s.length > 4 && d.getTextWidth(s + '...') > maxW) s = s.slice(0, -1);
+  return [s.trimEnd() + '...', 11];
+}
 /* Testblätter (Bastian 2026-12-22): je 4 einzelne PDF A4 hoch, A4 quer, A3 hoch, A3 quer – Format, Nummer, Raster, kleine Schrift zum Zoom-Test */
 const FORMATE = [['a4', 'portrait', 'A4 hoch'], ['a4', 'landscape', 'A4 quer'], ['a3', 'portrait', 'A3 hoch'], ['a3', 'landscape', 'A3 quer']];
 const blaetter = () => FORMATE.flatMap(([fmt, ori, lab]) => [1, 2, 3, 4].map(k => ({ fmt, ori, lab, k, titel: lab + ' ' + k })));
@@ -117,7 +124,7 @@ async function blattB64(o, b) {
   const d = new jsPDF({ unit: 'pt', format: b.fmt, orientation: b.ori }), W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight();
   const T = (x, y, s, size, bold, col) => { d.setFont('helvetica', bold ? 'bold' : 'normal'); d.setFontSize(size); d.setTextColor(col || '#16181a'); d.text(clean(s), x, y, { baseline: 'top' }); };
   d.setFillColor('#c8102e'); d.rect(0, 0, W, 56, 'F');
-  T(28, 14, 'Einsatzplan · Testblatt', 13, 0, '#ffffff'); T(28, 30, o.name, 18, 1, '#ffffff');
+  T(28, 14, 'Einsatzplan · Testblatt', 13, 0, '#ffffff'); (f => T(28, 30, f[0], f[1], 1, '#ffffff'))(nameFit(d, o.name, W - 28 - 200));
   d.setFillColor('#f2b705'); d.rect(W - 190, 12, 162, 32, 'F'); T(W - 178, 20, 'MUSTER - frei erfunden', 12, 1);
   d.setDrawColor('#d8d4ce'); d.setLineWidth(.5);            // Raster alle 50 pt
   for (let x = 28; x <= W - 28; x += 50) d.line(x, 76, x, H - 46);
@@ -135,7 +142,7 @@ async function pdfB64(o) {
   const d = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' }), W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight();
   const T = (x, y, s, size, b, col) => { d.setFont('helvetica', b ? 'bold' : 'normal'); d.setFontSize(size); d.setTextColor(col || '#16181a'); d.text(clean(s), x, y, { baseline: 'top' }); };
   d.setFillColor('#c8102e'); d.rect(0, 0, W, 56, 'F');
-  T(28, 14, 'Einsatzplan', 13, 0, '#ffffff'); T(28, 30, o.name, 18, 1, '#ffffff');
+  T(28, 14, 'Einsatzplan', 13, 0, '#ffffff'); (f => T(28, 30, f[0], f[1], 1, '#ffffff'))(nameFit(d, o.name, W - 28 - 200));
   d.setFillColor('#f2b705'); d.rect(W - 190, 12, 162, 32, 'F'); T(W - 178, 20, 'MUSTER - frei erfunden', 12, 1);
   let y = 76;
   const row = (k, v) => { T(28, y, k, 10, 1, '#5b6166'); const lines = d.splitTextToSize(clean(v || '-'), 300); d.setFont('helvetica', 'normal'); d.setFontSize(11); d.setTextColor('#16181a'); d.text(lines, 130, y, { baseline: 'top' }); y += Math.max(18, lines.length * 14 + 6); };

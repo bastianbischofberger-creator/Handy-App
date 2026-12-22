@@ -90,6 +90,14 @@ dialog.pvd.one .pvnav.pg{display:none}
 .docs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}.docs button{min-height:40px;padding:4px 12px;font-size:15px}
 .pdfb{font:700 10px Barlow,sans-serif;background:rgba(255,255,255,.22);border-radius:4px;padding:1px 4px}
 .docrow{margin-bottom:8px;flex-wrap:wrap;gap:6px 8px;padding:10px}.drop.docrow .t{flex:1 1 100%}.docrow .pdfic{display:none}.docrow small{overflow-wrap:anywhere}.docrow input{margin:0 0 2px;min-height:38px;padding:6px 10px}.docrow .btn,.docrow button{min-height:38px;padding:4px 10px;font-size:14px}
+/* Zweite Zeile im offenen Plan: alle PDF als kleine Vorschau (wie die Schnellwahl), aktuelles markiert */
+.pvs{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px 12px;background:#3d4247;scrollbar-width:none}
+.pvs .st{flex:none;width:92px;min-height:0;padding:4px;display:flex;flex-direction:column;align-items:stretch;gap:3px;background:rgba(255,255,255,.08);border:2px solid transparent;border-radius:8px;color:#fff;font-size:12px;font-weight:600;line-height:1.15;text-align:left}
+.pvs .st.on{border-color:#fff;background:rgba(255,255,255,.22)}
+.pvs .st .thi{height:56px;border-radius:4px;background:rgba(255,255,255,.12);display:grid;place-items:center;overflow:hidden;font:700 10px Barlow,sans-serif;color:#fff}
+.pvs .st .thi img{max-width:100%;max-height:100%;display:block;background:#fff}
+.pvs .st>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-height:640px){.pvs{display:none}}
 /* Formular */
 dialog{border:0;border-radius:14px;padding:0;width:min(1100px,96vw);max-height:94vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
@@ -210,7 +218,7 @@ input[type=range]:disabled{opacity:.45}
   <span class="pvnav"><button type="button" data-v="zout" aria-label="kleiner">−</button><button type="button" data-v="zin" aria-label="grösser">+</button></span>
   <button type="button" data-v="teilen" title="PDF teilen oder in «Dateien» sichern">Teilen</button>
   <button type="button" class="pri" data-v="zu">Schliessen</button>
-</div><div class="pvbody" id="pvB" tabindex="-1" autofocus></div></dialog>
+</div><div class="pvs" id="pvS" hidden></div><div class="pvbody" id="pvB" tabindex="-1" autofocus></div></dialog>
 <dialog id="dF"><form method="dialog" id="fF">
   <h2 id="fT">Neuer Einsatzplan</h2>
   <div class="fgrid">
@@ -274,8 +282,8 @@ input[type=range]:disabled{opacity:.45}
 <script src="../shared/fwsync.js?v=3"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwpinch.js?v=1"></script>
-<script src="../shared/fwmusterplaene.js?v=5"></script>
+<script src="../shared/fwmusterplaene.js?v=6"></script>
 <script src="../shared/fwoffline.js?v=1"></script>
-<script type="module" src="app.js?v=1.10.0"></script>
+<script type="module" src="app.js?v=1.11.0"></script>
 </body>
 </html>

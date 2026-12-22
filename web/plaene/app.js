@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -158,10 +158,12 @@ function fmtOf(w, h) { const a = Math.min(w, h) * 25.4 / 72, b = Math.max(w, h) 
   return (f ? f[0] : Math.round(a) + '×' + Math.round(b) + ' mm') + (w > h ? ' quer' : ' hoch'); }
 async function blobOf(o, dm) { const k = thKey(o, dm); if (BL.has(k)) return BL.get(k);
   const b = await pdfBlob(o, dm); BL.set(k, b); if (BL.size > 40) BL.delete(BL.keys().next().value); return b; }
-function thWatch(o) {
+let thO = null;
+function thWatch(o, sel) {
+  thO = o;
   if (!thIO) thIO = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; thIO.unobserve(e.target); const k = e.target.dataset.k;
-    if (!TH.has(k) && !thQ.some(q => q.k === k)) { const oo = S.list.find(x => x.id === S.sel); const x = oo && docsOf(oo)[+e.target.dataset.d]; if (x) { thQ.push({ k, o: oo, x }); thNext(); } } }), { rootMargin: '120px' });
-  document.querySelectorAll('#det .th').forEach(b => { if (!TH.has(b.dataset.k)) thIO.observe(b); });
+    if (!TH.has(k) && !thQ.some(q => q.k === k)) { const x = thO && docsOf(thO)[+e.target.dataset.d]; if (x) { thQ.push({ k, o: thO, x }); thNext(); } } }), { rootMargin: '120px' });
+  document.querySelectorAll(sel || '#det .th').forEach(b => { if (!TH.has(b.dataset.k)) thIO.observe(b); });
 }
 async function thNext() {
   if (thRun >= 2 || !thQ.length) return; const j = thQ.shift(); thRun++;
@@ -174,7 +176,7 @@ async function thNext() {
     await pg.render({ canvasContext: g, viewport: vp }).promise;
     const t = { url: cv.toDataURL('image/jpeg', .82), info: fmtOf(v.width, v.height) + (doc.numPages > 1 ? ' · ' + doc.numPages + ' S.' : '') };
     cv.width = cv.height = 0; doc.destroy(); TH.set(j.k, t);
-    document.querySelectorAll('#det .th').forEach(b => { if (b.dataset.k === j.k) { b.querySelector('.thi').innerHTML = `<img alt="" src="${t.url}">`; b.querySelector('.tht small').textContent = t.info; } });
+    document.querySelectorAll('[data-k]').forEach(b => { if (b.dataset.k === j.k) { b.querySelector('.thi').innerHTML = `<img alt="" src="${t.url}">`; const s = b.querySelector('.tht small'); if (s) s.textContent = t.info; } });
   } catch (e) { TH.set(j.k, { url: '', info: navigator.onLine ? 'Vorschau fehlt' : 'offline nicht da' }); }
   thRun--; thNext();
 }
@@ -249,6 +251,14 @@ async function openPdf(o, di, last) {
   V.o = o; V.dm = dm; V.di = di; V.nd = D.length; V.doc = null; V.blob = null; V.page = 1; V.zoom = 1;
   $('#pvT').textContent = o.name; $('#pvP').textContent = '';
   const sel = $('#pvD'); sel.hidden = D.length < 2;
+  const st = $('#pvS'); st.hidden = D.length < 2;
+  if (D.length > 1) {
+    if (st.dataset.o !== o.id + '|' + o.upd) { st.dataset.o = o.id + '|' + o.upd;
+      st.innerHTML = D.map((x, i) => { const k = thKey(o, x), t = TH.get(k); return `<button type="button" class="st" data-st="${i}" data-d="${i}" data-k="${esc(k)}" title="${esc(x.titel || x.name)}"><span class="thi">${t && t.url ? `<img alt="" src="${t.url}">` : 'PDF'}</span><span>${esc(x.titel || x.name || 'Plan')}</span></button>`; }).join('');
+      setTimeout(() => thWatch(o, '#pvS .st'), 50); }
+    st.querySelectorAll('.st').forEach(b => b.classList.toggle('on', +b.dataset.st === di));
+    const cur = st.querySelector('.st.on'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
   if (D.length > 1) { sel.innerHTML = D.map((x, i) => `<option value="${i}">${i + 1}/${D.length} · ${esc(x.titel || x.name)}</option>`).join(''); sel.value = String(di); }
   $('#pvB').innerHTML = '<p class="empty">Plan wird geladen …</p>'; if (!$('#dPv').open) $('#dPv').showModal();
   try {
@@ -299,6 +309,7 @@ $('#pvB').addEventListener('scroll', () => {
   for (const d of B.querySelectorAll('.pvpg')) { const q = d.getBoundingClientRect(); if (q.top <= y && q.bottom >= y) { n = +d.dataset.n; break; } }
   if (n !== V.page) { V.page = n; pvLabel(); }
 }, { passive: true });
+$('#pvS').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b && V.o) openPdf(V.o, +b.dataset.st); });
 $('#pvD').addEventListener('change', e => { if (V.o) openPdf(V.o, +e.target.value); });
 { let sx = 0, sy = 0, one = false;   // Wischen links/rechts (nur ungezoomt): nächstes/voriges Blatt
   $('#pvB').addEventListener('touchstart', e => { one = e.touches.length === 1; if (one) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
@@ -315,7 +326,7 @@ $('#dPv').addEventListener('click', async e => {
     const u = URL.createObjectURL(V.blob), l = document.createElement('a'); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000);
   }
 });
-$('#dPv').addEventListener('close', () => { if (V.io) V.io.disconnect(); $('#pvB').innerHTML = ''; V.o = null; V.doc = null; V.blob = null; });
+$('#dPv').addEventListener('close', () => { delete $('#pvS').dataset.o; if (V.io) V.io.disconnect(); $('#pvB').innerHTML = ''; V.o = null; V.doc = null; V.blob = null; });
 $('#bOff').onclick = async () => {
   if (!S.user) return msg('Zuerst anmelden');
   if (!navigator.onLine) return msg('Dafür braucht es Internet');

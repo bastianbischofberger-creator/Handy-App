@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -287,7 +287,7 @@ function renderDocs() {
   if (po) {
     if (el.dataset.pv !== po.id + '|' + (pv.d || 0) + '|' + pv.page + '|' + po.upd) {
       el.dataset.pv = po.id + '|' + (pv.d || 0) + '|' + pv.page + '|' + po.upd;
-      el.innerHTML = `<div class="pvw"><div class="pvh"><b>${esc(po.name)}${(po.docs || []).length > 1 && po.docs[pv.d || 0] ? ' · ' + esc(po.docs[pv.d || 0].titel || po.docs[pv.d || 0].name) : ''}</b><small id="pvS">Seite ${pv.page}</small><button type="button" data-pv="x" title="Vorschau schliessen, zurück zur Liste der Pläne">✕ Liste</button></div>
+      el.innerHTML = `<div class="pvw"><div class="pvh"><b>${esc(po.name)}${(po.docs || []).length > 1 && po.docs[pv.d || 0] ? ' · ' + esc(po.docs[pv.d || 0].titel || po.docs[pv.d || 0].name) : ''}</b><small id="pvS">Seite ${pv.page}</small><button type="button" class="pvnb" data-pv="prev" aria-label="Zurück blättern">‹</button><button type="button" class="pvnb" data-pv="next" aria-label="Weiter blättern">›</button><button type="button" data-pv="x" title="Vorschau schliessen, zurück zur Liste der Pläne">✕ Liste</button></div>
         <button type="button" class="pvc" data-pv="open" title="Plan gross öffnen"><canvas id="pvC" aria-label="Seite ${pv.page} von ${esc(po.name)}"></canvas><span class="pvl" id="pvL">Seite wird geladen …</span></button></div>`;
       el.classList.add('haspv'); pvDraw();
     }
@@ -304,7 +304,22 @@ $('#docs').addEventListener('click', e => {
   const b = e.target.closest('[data-pv]'); if (!b) return; const pv = docPrev();
   if (b.dataset.pv === 'x') { LP.set(pvKey(), null); renderDocs(); }
   if (b.dataset.pv === 'open' && pv) pvOpen(pv.id, pv.page, pv.d || 0);
+  if (b.dataset.pv === 'prev' || b.dataset.pv === 'next') fieldGo(b.dataset.pv === 'next' ? 1 : -1);
 });
+/* Im Feld blättern (Bastian 2026-12-22): Seite für Seite, am Ende weiter zum nächsten PDF des Objekts; ‹ › oder wischen */
+async function fieldGo(dir) {
+  const pv = docPrev(), o = pv && (S.plans || []).find(x => x.id === pv.id); if (!o) return;
+  const nd = Math.max(1, (o.docs || []).length); let d = pv.d || 0, page = pv.page || 1;
+  try { const doc = await pdfDoc(o, d); page += dir;
+    if (page > doc.numPages) { if (d >= nd - 1) return; d++; page = 1; }
+    else if (page < 1) { if (d <= 0) return; d--; page = (await pdfDoc(o, d)).numPages; }
+  } catch (e) { if (dir > 0 && d < nd - 1) { d++; page = 1; } else if (dir < 0 && d > 0) { d--; page = 1; } else return; }
+  LP.set(pvKey(), JSON.stringify({ id: o.id, d, page, t: Date.now() })); renderDocs();
+}
+{ let sx = 0, sy = 0, on = false;
+  $('#docs').addEventListener('touchstart', e => { on = e.touches.length === 1 && !!e.target.closest('.pvc'); if (on) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+  $('#docs').addEventListener('touchend', e => { if (!on || e.touches.length) return; on = false; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) { e.preventDefault(); fieldGo(dx < 0 ? 1 : -1); } }); }
 
 /* PDF lesen: zuerst vom Gerät (Offlinemodus), dann Zwischenspeicher, dann Server – wie die App Einsatzpläne */
 const PJ = '../vendor/pdfjs/';
@@ -349,7 +364,7 @@ async function pvDraw() {
   const box = cv.parentElement, w = box.clientWidth - 4, h = box.clientHeight - 4; if (w < 20 || h < 20) return;
   try { const doc = await pdfDoc(o, pv.d || 0), n = Math.min(Math.max(1, pv.page), doc.numPages);
     await pageTo(doc, n, cv, w, h); const l = $('#pvL'); if (l) l.remove();
-    const st = $('#pvS'); if (st) st.textContent = `Seite ${n} von ${doc.numPages}`;
+    const st = $('#pvS'), nd = (o.docs || []).length; if (st) st.textContent = (nd > 1 ? `PDF ${(pv.d || 0) + 1}/${nd}` : '') + (nd > 1 && doc.numPages > 1 ? ' · ' : '') + (doc.numPages > 1 || nd < 2 ? `Seite ${n} von ${doc.numPages}` : '');
   } catch (e) { const l = $('#pvL'); if (l) l.textContent = navigator.onLine ? 'Plan konnte nicht geladen werden – antippen' : 'Plan ist offline nicht auf diesem Gerät'; }
 }
 // Feld grösser / kleiner oder iPad gedreht: Seite neu einpassen
@@ -360,17 +375,43 @@ if (window.ResizeObserver) new ResizeObserver(() => { clearTimeout(pvT); pvT = s
 const V = { o: null, doc: null, zoom: 1, page: 1, io: null };
 async function pvOpen(id, page, di) {
   const o = (S.plans || []).find(x => x.id === id); if (!o || !o.pdfm) return;
-  V.o = o; V.di = di || 0; V.doc = null; V.page = page || 1; V.zoom = 1;
+  V.o = o; V.di = di || 0; V.nd = Math.max(1, (o.docs || []).length); V.doc = null; V.page = page || 1; V.zoom = 1;
+  pvStrip(o);
   $('#pvT').textContent = o.name + ((o.docs || []).length > 1 && o.docs[V.di] ? ' · ' + (o.docs[V.di].titel || o.docs[V.di].name) : ''); $('#pvA').href = '../plaene/#o=' + encodeURIComponent(o.id); $('#pvP').textContent = 'wird geladen …';
-  $('#pvB').innerHTML = '<p class="empty">Plan wird geladen …</p>'; $('#dPv').showModal();
+  $('#pvB').innerHTML = '<p class="empty">Plan wird geladen …</p>'; if (!$('#dPv').open) $('#dPv').showModal();
   try { V.doc = await pdfDoc(o, V.di); } catch (e) { $('#pvB').innerHTML = `<p class="empty">${navigator.onLine ? 'Plan konnte nicht geladen werden.' : 'Plan ist auf diesem Gerät noch nicht offline verfügbar.'}</p>`; return; }
-  if (V.o !== o) return; pvBuild(V.page);
+  if (V.o !== o || V.di !== (di || 0)) return; pvBuild(page === -1 ? V.doc.numPages : V.page);
 }
+/* Zeile mit kleinen Vorschaubildern aller PDF des Objekts; Bilder erst laden, wenn sichtbar */
+const TH = new Map(); let thIO = null, thRun = 0; const thQ = [];
+function pvStrip(o) {
+  const st = $('#pvR'), D = o.docs || []; st.hidden = D.length < 2; if (D.length < 2) return;
+  if (st.dataset.o !== o.id + '|' + o.upd) { st.dataset.o = o.id + '|' + o.upd;
+    st.innerHTML = D.map((x, i) => { const k = o.id + '|' + i + '|' + (x.v || o.upd), u = TH.get(k); return `<button type="button" class="st" data-st="${i}" data-k="${esc(k)}" title="${esc(x.titel || x.name)}"><span class="thi">${u ? `<img alt="" src="${u}">` : 'PDF'}</span><span>${esc(x.titel || x.name || 'Plan')}</span></button>`; }).join('');
+    if (!thIO) thIO = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; thIO.unobserve(e.target); thQ.push({ o: V.o, i: +e.target.dataset.st, k: e.target.dataset.k }); thNext(); }), { rootMargin: '100px' });
+    setTimeout(() => st.querySelectorAll('.st').forEach(b => { if (!TH.has(b.dataset.k)) thIO.observe(b); }), 50); }
+  st.querySelectorAll('.st').forEach(b => b.classList.toggle('on', +b.dataset.st === V.di));
+  const cur = st.querySelector('.st.on'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+async function thNext() {
+  if (thRun >= 2 || !thQ.length) return; const j = thQ.shift(); if (!j.o || TH.has(j.k)) return thNext(); thRun++;
+  try { const doc = await pdfDoc(j.o, j.i), pg = await doc.getPage(1), v = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(180 / v.width, 120 / v.height) });
+    const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    await pg.render({ canvasContext: g, viewport: vp }).promise; const u = cv.toDataURL('image/jpeg', .8); cv.width = cv.height = 0; TH.set(j.k, u);
+    document.querySelectorAll('#pvR [data-k]').forEach(b => { if (b.dataset.k === j.k) b.querySelector('.thi').innerHTML = `<img alt="" src="${u}">`; });
+  } catch (e) {}
+  thRun--; thNext();
+}
+$('#pvR').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b && V.o) pvOpen(V.o.id, 1, +b.dataset.st); });
+{ let sx = 0, sy = 0, one = false;
+  $('#pvB').addEventListener('touchstart', e => { one = e.touches.length === 1; if (one) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+  $('#pvB').addEventListener('touchend', e => { if (!one || e.touches.length || V.zoom > 1 || !V.doc) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) pvGo(V.page + (dx < 0 ? 1 : -1), true); }, { passive: true }); }
 function pvBuild(go) {
   const B = $('#pvB'), doc = V.doc; if (!doc) return;
   if (V.io) V.io.disconnect();
   B.innerHTML = '<div class="pvin">' + Array.from({ length: doc.numPages }, (_, i) => `<div class="pvpg" data-n="${i + 1}"><canvas></canvas><span>${i + 1}</span></div>`).join('') + '</div>';
-  $('#dPv').classList.toggle('one', doc.numPages < 2);
+  $('#dPv').classList.toggle('one', doc.numPages < 2 && (V.nd || 1) < 2);
   V.fw = B.clientWidth - 24; V.fh = B.clientHeight - 24;   // Zoom 1 = ganze Seite sichtbar; Zoom z = z-mal so gross
   // Platz reservieren (Seitenverhältnis der 1. Seite), dann nur sichtbare Seiten zeichnen
   doc.getPage(1).then(p => { const v = p.getViewport({ scale: 1 }), sc = Math.min(V.fw / v.width, V.fh / v.height) * V.zoom;
@@ -395,12 +436,15 @@ function pvZoom(z, fx, fy, mx, my) {
 const pvZoomBtn = f => { const B = $('#pvB'), mx = B.clientWidth / 2, my = B.clientHeight / 2; pvZoom(V.zoom * f, B.scrollLeft + mx, B.scrollTop + my, mx, my); };
 if (window.FWPinch) FWPinch.attach($('#pvB'), { zoom: () => V.zoom, min: 1, max: 5, done: pvZoom });
 function pvGo(n, smooth) {
-  if (!V.doc) return; n = Math.min(Math.max(1, n), V.doc.numPages); const d = $(`#pvB .pvpg[data-n="${n}"]`);
+  if (!V.doc) return;
+  if (n > V.doc.numPages && V.di < V.nd - 1) return pvOpen(V.o.id, 1, V.di + 1);     // nächstes PDF
+  if (n < 1 && V.di > 0) return pvOpen(V.o.id, -1, V.di - 1);                        // voriges PDF, letzte Seite
+  n = Math.min(Math.max(1, n), V.doc.numPages); const d = $(`#pvB .pvpg[data-n="${n}"]`);
   if (d) d.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' }); V.page = n; pvLabel();
 }
 const pvSave = () => { if (V.o && V.doc && S.key) LP.set(pvKey(), JSON.stringify({ id: V.o.id, d: V.di || 0, page: V.page, t: Date.now() })); };
 // Seite gleich merken (auch wenn man über «In Einsatzpläne» weggeht)
-const pvLabel = () => { $('#pvP').textContent = V.doc ? `Seite ${V.page} von ${V.doc.numPages}` : ''; pvSave(); };
+const pvLabel = () => { $('#pvP').textContent = !V.doc ? '' : (V.nd > 1 ? `PDF ${V.di + 1}/${V.nd}` : '') + (V.nd > 1 && V.doc.numPages > 1 ? ' · ' : '') + (V.doc.numPages > 1 ? `Seite ${V.page}/${V.doc.numPages}` : ''); pvSave(); };
 // Aktuelle Seite = die Seite, die die Mitte des Fensters füllt
 $('#pvB').addEventListener('scroll', () => {
   const B = $('#pvB'), r = B.getBoundingClientRect(), y = r.top + r.height / 3; let n = V.page;
@@ -416,7 +460,7 @@ $('#dPv').addEventListener('click', e => {
 $('#dPv').addEventListener('close', () => {
   if (V.io) V.io.disconnect(); $('#pvB').innerHTML = '';
   if (V.o && V.doc && S.key) { pvSave(); delete $('#docs').dataset.pv; renderDocs(); }
-  V.o = null; V.doc = null;
+  V.o = null; V.doc = null; delete $('#pvR').dataset.o;
 });
 
 /* ---------- Bilder (App «Einsatzbilder») – Bastian 2026-12-22: Bilder im Einsatzleiter durchblättern ----------
