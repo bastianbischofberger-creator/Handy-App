@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.4.6';
+const VERSION = '1.5.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -317,10 +317,12 @@ $('#bMusterDel').onclick = () => confirmBox('Musterdaten löschen?', 'Alle mit �
 const ZA = window.FWZugriff ? FWZugriff.APPS : [];
 const appName = id => (ZA.find(a => a.id === id) || { name: id }).name;
 const rolle = id => S.rollen.find(r => r.id === id);
+// Rollen einer Person: neu «rollen» (Liste, max. 3), früher nur «rolle»
+const rollenVon = b => Array.isArray(b.rollen) && b.rollen.length ? b.rollen : b.rolle ? [b.rolle] : [];
 function warn(el) { el.hidden = !S.zErr; el.textContent = S.zErr; }
 function renderRollen() {
   warn($('#rWarn'));
-  const n = id => S.benutzer.filter(b => b.rolle === id).length;
+  const n = id => S.benutzer.filter(b => rollenVon(b).includes(id)).length;
   const rows = S.rollen.map(r => { const a = Array.isArray(r.apps) ? r.apps : [];
     return `<li><span class="tx"><b>${esc(r.name || 'Ohne Name')}</b><small>${a.length === ZA.length ? 'Alle Apps' : a.length ? esc(a.map(x => { const A2 = ZA.find(z => z.id === x), rr = r.rechte && r.rechte[x]; return appName(x) + (A2 && A2.rechte && A2.rechte.length ? ` (${vollZahl(A2, Array.isArray(rr) ? rr : null)}/${A2.rechte.length} Rechte)` : ''); }).join(', ')) : 'Keine App freigegeben'} · ${n(r.id)} Benutzer</small></span><button type="button" data-rt="${esc(r.id)}" title="Apps so ausprobieren, wie diese Rolle sie sieht – mit Beispieldaten">Testen</button><button type="button" data-re="${esc(r.id)}">Bearbeiten</button><button type="button" class="danger" data-rd="${esc(r.id)}" aria-label="Löschen">✕</button></li>`; });
   $('#rList').innerHTML = rows.join('') || '<li class="empty" style="justify-content:center">Noch keine Rollen. Mit «+ Neue Rolle» anlegen, z. B. «Gruppenführer» oder «Atemschutz».</li>';
@@ -328,8 +330,8 @@ function renderRollen() {
 function renderBenutzer() {
   warn($('#bWarn'));
   const own = (window.FWZugriff ? FWZugriff.OWNER : []).map(e => `<li><span class="tx"><b>${esc(e)}</b><small>Administrator · immer alle Apps (kann nicht gesperrt werden)</small></span></li>`);
-  const rows = S.benutzer.map(b => { const r = rolle(b.rolle);
-    return `<li class="${b.aktiv === false ? 'off' : ''}"><span class="tx"><b>${esc(b.name || b.id)}</b><small>${esc(b.id)} · ${r ? 'Rolle «' + esc(r.name) + '»' : '<span style="color:var(--red)">keine Rolle</span>'}${b.aktiv === false ? ' · <b>gesperrt</b>' : ''}</small></span><button type="button" data-bp="${esc(b.id)}" title="Schickt eine E-Mail zum Passwort neu setzen">Passwort-Mail</button><button type="button" data-be="${esc(b.id)}">Bearbeiten</button><button type="button" class="danger" data-bd="${esc(b.id)}" aria-label="Löschen">✕</button></li>`; });
+  const rows = S.benutzer.map(b => { const rs = rollenVon(b).map(rolle).filter(Boolean), r = rs.length ? { name: rs.map(x => x.name).join('», «') } : null;
+    return `<li class="${b.aktiv === false ? 'off' : ''}"><span class="tx"><b>${esc(b.name || b.id)}</b><small>${esc(b.id)} · ${r ? (rs.length > 1 ? 'Rollen «' : 'Rolle «') + esc(r.name) + '»' : '<span style="color:var(--red)">keine Rolle</span>'}${b.aktiv === false ? ' · <b>gesperrt</b>' : ''}</small></span><button type="button" data-bp="${esc(b.id)}" title="Schickt eine E-Mail zum Passwort neu setzen">Passwort-Mail</button><button type="button" data-be="${esc(b.id)}">Bearbeiten</button><button type="button" class="danger" data-bd="${esc(b.id)}" aria-label="Löschen">✕</button></li>`; });
   $('#bList').innerHTML = own.join('') + (rows.join('') || '<li class="empty" style="justify-content:center">Noch keine weiteren Benutzer. Zuerst eine Rolle anlegen, dann mit «+ Neuer Benutzer» erfassen.</li>');
 }
 const need = () => { if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return false; } return true; };
@@ -413,7 +415,7 @@ $('#rList').addEventListener('click', e => {
   if (ts) { const r = rolle(ts.dataset.rt); if (!r || !window.FWZugriff || !window.FWDemo) return;
     confirmBox(`Rolle «${r.name}» testen?`, 'Die Apps zeigen sich so, wie diese Rolle sie sieht. Es läuft ein Mustereinsatz mit Beispieldaten auf diesem Gerät – nichts geht an echte Handys, TVs oder in eure Daten. Oben steht «Test beenden»; danach bist du wieder Administrator.', () => FWZugriff.startTest(r), 'Test starten'); }
   if (dl) { const r = rolle(dl.dataset.rd); if (!r || !need()) return;
-    const n = S.benutzer.filter(b => b.rolle === r.id).length;
+    const n = S.benutzer.filter(b => rollenVon(b).includes(r.id)).length;
     if (n) return msg(`Die Rolle hat noch ${n} Benutzer. Zuerst diesen eine andere Rolle geben.`);
     confirmBox('Rolle löschen?', `«${r.name}» wird gelöscht.`, () => F.deleteDoc(F.doc(fs, 'rollen', r.id)).then(() => msg('Gelöscht'), fail)); }
 });
@@ -423,9 +425,10 @@ function openBenutzer(id) {
   if (!S.rollen.length) { S.tab = 'rollen'; render(); return msg('Zuerst eine Rolle anlegen.'); }
   const b = id ? S.benutzer.find(x => x.id === id) : null, f = $('#fB'); f.reset(); S.bedit = b ? b.id : null; $('#bErr').textContent = '';
   $('#bTitle').textContent = b ? 'Benutzer bearbeiten' : 'Neuer Benutzer';
-  f.elements.brolle.innerHTML = S.rollen.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+  const mine = b ? rollenVon(b).filter(rolle) : [];
+  $('#bRollen').innerHTML = S.rollen.map(r => `<label class="chk"><input type="checkbox" data-br value="${esc(r.id)}"${mine.includes(r.id) || (!b && S.rollen.length === 1) ? ' checked' : ''}> ${esc(r.name)}</label>`).join('');
   f.elements.bname.value = b ? b.name || '' : ''; f.elements.bemail.value = b ? b.id : ''; f.elements.bemail.disabled = !!b;
-  f.elements.brolle.value = b && rolle(b.rolle) ? b.rolle : S.rollen[0].id; f.elements.baktiv.checked = !b || b.aktiv !== false;
+  f.elements.baktiv.checked = !b || b.aktiv !== false;
   $('#bPwL').hidden = !!b; $('#dB').showModal();
 }
 $('#bBAdd').onclick = () => openBenutzer(null);
@@ -442,14 +445,18 @@ $('#fB').addEventListener('submit', async e => {
   if (!e.submitter || e.submitter.value !== 'ok') return;
   e.preventDefault();
   const f = e.target.elements, err = t => { $('#bErr').textContent = t; };
-  const name = f.bname.value.trim(), email = String(f.bemail.value).trim().toLowerCase(), pw = f.bpw.value, rid = f.brolle.value, aktiv = f.baktiv.checked;
+  const name = f.bname.value.trim(), email = String(f.bemail.value).trim().toLowerCase(), pw = f.bpw.value, aktiv = f.baktiv.checked;
+  const rids = [...document.querySelectorAll('#bRollen input[data-br]:checked')].map(x => x.value).filter(rolle);
   if (!S.bedit) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err('Bitte eine gültige E-Mail eingeben.');
     if (FWZugriff.isOwner(email)) return err('Das ist das Administrator-Konto – es hat schon alle Apps.');
     if (S.benutzer.some(b => b.id === email)) return err('Diesen Benutzer gibt es schon.');
     if (pw.length < 8) return err('Das Passwort braucht mindestens 8 Zeichen.');
   }
-  if (!rolle(rid)) return err('Bitte eine Rolle wählen.');
+  if (!rids.length) return err('Bitte mindestens eine Rolle wählen.');
+  if (rids.length > 3) return err('Höchstens 3 Rollen pro Person.');
+  const alt = S.bedit ? rollenVon(S.benutzer.find(b => b.id === S.bedit) || {}) : [];
+  const rid = rids.includes(alt[0]) ? alt[0] : rids[0]; // «rolle» = Hauptrolle (für ältere Geräte)
   const id = S.bedit || email, ok = $('#bOk'); ok.disabled = true;
   try {
     let info = 'Benutzer gespeichert';
@@ -459,7 +466,7 @@ $('#fB').addEventListener('submit', async e => {
     }
     const old = S.benutzer.find(b => b.id === id) || {};
     const { id: _i, ...keep } = old;
-    await F.setDoc(F.doc(fs, 'benutzer', id), { ...keep, name, email: id, rolle: rid, aktiv, upd: Date.now(), by: S.user.email, t: old.t || Date.now() });
+    await F.setDoc(F.doc(fs, 'benutzer', id), { ...keep, name, email: id, rolle: rid, rollen: [rid, ...rids.filter(x => x !== rid)], aktiv, upd: Date.now(), by: S.user.email, t: old.t || Date.now() });
     $('#dB').close(); msg(info);
   } catch (x) {
     err(x.code === 'auth/weak-password' ? 'Das Passwort ist zu schwach.' : x.code === 'auth/invalid-email' ? 'Die E-Mail ist ungültig.' : x.code === 'auth/operation-not-allowed' ? 'In Firebase ist die Anmeldung mit E-Mail/Passwort ausgeschaltet.' : x.code === 'permission-denied' ? 'Kein Zugriff – sind die neuen Firebase-Regeln veröffentlicht?' : 'Fehler: ' + (x.code || x.message));
