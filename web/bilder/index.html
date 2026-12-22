@@ -84,7 +84,7 @@ input{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:
 .ph .mt .qr{font-size:10px;font-weight:700;background:var(--ok);color:#fff;border-radius:3px;padding:0 4px;margin-right:4px}
 .empty{color:var(--mute);text-align:center;padding:24px 0}
 /* Lightbox */
-#lb{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.92);color:#fff;display:flex;flex-direction:column}
+#lb{position:fixed;inset:0;z-index:200;background:#0d0e10;color:#fff;display:flex;flex-direction:column}
 #lb .lbtop{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;flex-wrap:wrap}
 #lb .lbtop b{flex:1;font:700 20px "Barlow Condensed",sans-serif}
 #lb .lbtop small{display:block;font:500 13px Barlow,sans-serif;opacity:.8}
@@ -93,6 +93,23 @@ input{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:
 #lb img{max-width:100%;max-height:100%;object-fit:contain}
 #lb .nav{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:72px;font-size:30px}
 #lb .nav.p{left:8px}#lb .nav.n{right:8px}
+/* Vorschauzeile aller Bilder (wie bei den Plänen im Einsatzleiter) */
+#lb .lbs{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px 12px;background:rgba(255,255,255,.06);scrollbar-width:none}
+#lb .lbs button{flex:none;width:92px;min-height:0;padding:4px;display:flex;flex-direction:column;gap:3px;border:2px solid transparent;border-radius:8px;font-size:12px;font-weight:600;line-height:1.15;text-align:left;background:rgba(255,255,255,.08)}
+#lb .lbs button.on{border-color:#fff;background:rgba(255,255,255,.22)}
+#lb .lbs img{width:100%;height:56px;object-fit:cover;border-radius:4px;display:block;background:#16181a}
+#lb .lbs span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lb .lbx{background:#fff;color:#16181a;border-color:#fff}
+#lb .lbimg{touch-action:pan-y}
+@media(max-height:560px){#lb .lbs{display:none}}
+/* Vorschauzeile: iPad quer und PC als Spalte links, hochkant als Zeile oben (Bastian 2026-12-22). Umstellen: nur diese Bedingung ändern. */
+@media (orientation: landscape) and (min-width: 700px) {
+  :root #lb:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  #lb .lbs, #lb .lbimg { min-height: 0; grid-row: 2; }
+  #lb .lbtop { grid-column: 1 / -1; }
+  #lb .lbs { display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; width: 128px; padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); }
+  #lb .lbs button { width: 100%; }
+}
 #lb .ld{position:absolute;inset:0;display:grid;place-items:center;font-weight:600}
 dialog{border:0;border-radius:14px;padding:18px;width:min(460px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
@@ -157,7 +174,8 @@ dialog h2{margin-bottom:8px}
 <!-- Grossansicht -->
 <div id="lb" hidden data-zoom-ok>
   <div class="lbtop"><b id="lbName"></b>
-    <button id="lbRen">Umbenennen</button><button id="lbDl">Herunterladen</button><button id="lbShare">Teilen</button><button id="lbDel">Löschen</button><button id="lbX">✕</button></div>
+    <button id="lbRen">Umbenennen</button><button id="lbDl">Herunterladen</button><button id="lbShare">Teilen</button><button id="lbDel">Löschen</button><button id="lbX" class="lbx">Zurück</button></div>
+  <div class="lbs" id="lbS"></div>
   <div class="lbimg"><img id="lbImg" alt=""><div class="ld" id="lbLd">Lädt …</div>
     <button class="nav p" id="lbP" aria-label="Vorheriges Bild">‹</button><button class="nav n" id="lbN" aria-label="Nächstes Bild">›</button></div>
 </div>
@@ -186,6 +204,6 @@ dialog h2{margin-bottom:8px}
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
 <script src="../shared/fwsync.js?v=3"></script>
 <script src="../shared/fwui.js?v=1"></script>
-<script type="module" src="app.js?v=1.0.1"></script>
+<script type="module" src="app.js?v=1.1.0"></script>
 </body>
 </html>

@@ -98,6 +98,17 @@ dialog.pvd.one .pvnav.pg{display:none}
 .pvs .st .thi img{max-width:100%;max-height:100%;display:block;background:#fff}
 .pvs .st>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-height:640px){.pvs{display:none}}
+/* Vorschauzeile: iPad quer und PC als Spalte links, iPad hochkant und Handy als Zeile oben (Bastian 2026-12-22).
+   Umstellen: nur die Bedingung dieser Media-Query ändern (gleich in Einsatzleiter, Einsatzpläne, Einsatzbilder). */
+@media (orientation: landscape) and (min-width: 700px) {
+  :root dialog.pvd[open], :root dialog.bid[open] { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  dialog.pvd > :not(.pvbar), dialog.bid > :not(.pvbar) { min-height: 0; grid-row: 2; }
+  dialog.pvd > .pvbar, dialog.bid > .pvbar { grid-column: 1 / -1; }
+  dialog.pvd > .pvs:not([hidden]), dialog.bid > .pvs:not([hidden]) { display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; width: 128px; padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); }
+  .pvs .st { width: 100%; }
+  dialog.pvd > .pvs[hidden] + *, dialog.bid > .pvs[hidden] + * { grid-column: 1 / -1; }
+}
+
 /* Formular */
 dialog{border:0;border-radius:14px;padding:0;width:min(1100px,96vw);max-height:94vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
@@ -284,6 +295,6 @@ input[type=range]:disabled{opacity:.45}
 <script src="../shared/fwpinch.js?v=1"></script>
 <script src="../shared/fwmusterplaene.js?v=6"></script>
 <script src="../shared/fwoffline.js?v=1"></script>
-<script type="module" src="app.js?v=1.11.0"></script>
+<script type="module" src="app.js?v=1.11.1"></script>
 </body>
 </html>
