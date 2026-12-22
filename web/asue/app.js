@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.12.1';
+const VERSION = '3.12.2';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -424,7 +424,7 @@ function openTeam(id, again) {
   if (T) { f.elements.nr.value = T.nr; f.elements.kanal.value = T.kanal || ''; f.elements.auftrag.value = T.auftrag || ''; f.elements.zusatz.value = T.zusatz || ''; T.members.forEach((m, i) => { f.elements['n' + i].value = m.name; f.elements['p' + i].value = m.full === false ? m.p0 : ''; }); }
   else if (O) { f.elements.nr.value = O.nr; f.elements.kanal.value = O.kanal || ''; f.elements.auftrag.value = O.auftrag || ''; f.elements.zusatz.value = O.zusatz || ''; f.elements.rett.checked = !!O.rett; eqSel = [...(O.equip || [])]; renderEq(); f.elements.stock.value = ''; O.members.forEach((m, i) => { f.elements['n' + i].value = m.name; f.elements['p' + i].value = ''; }); }
   else { const max = S.teams.reduce((a, t) => Math.max(a, parseInt(t.nr) || 0), 0); f.elements.nr.value = max + 1; const last = S.teams[S.teams.length - 1]; f.elements.kanal.value = kanalStd() || presets()[0] || ''; f.elements.auftrag.value = ''; }
-  for (let i = 0; i < 3; i++) { f.elements['p' + i].placeholder = S.settings.defP0 + '+'; const locked = T && T.status !== 'bereit'; f.elements['p' + i].disabled = !!locked; f.elements['n' + i].disabled = !!(locked && !T.members[i]); const qb = document.querySelector(`[data-qr="n${i}"]`); if (qb) qb.disabled = f.elements['n' + i].disabled; }
+  for (let i = 0; i < 3; i++) { const pi = f.elements['p' + i]; pi.placeholder = O ? 'Pflicht, voll = ' + S.settings.defP0 : S.settings.defP0 + '+'; pi.parentNode.firstChild.textContent = O ? 'Anfangsdruck neu (Pflicht)' : `Anfangsdruck (leer = ${S.settings.defP0}+)`; const locked = T && T.status !== 'bereit'; f.elements['p' + i].disabled = !!locked; f.elements['n' + i].disabled = !!(locked && !T.members[i]); const qb = document.querySelector(`[data-qr="n${i}"]`); if (qb) qb.disabled = f.elements['n' + i].disabled; }
   for (let i = 0; i < 3; i++) { const inp = f.elements['n' + i], pick = personal().length > 0; inp.readOnly = pick; inp.classList.toggle('np', pick); }
   f.elements.kanal.hidden = true; renderPick('kChips', 'kanal', presets(), 'Anderer …');
   fillSel('aufSel', 'auftrag', auftraege(), f.elements.auftrag.value.trim(), 'Freitext …', '– Auftrag wählen –'); syncZusatz();
@@ -437,6 +437,8 @@ $('#fTeam').addEventListener('submit', e => {
   for (let i = 0; i < 3; i++) { const inp = f.elements['n' + i], byNr = personal().find(p => p.nr && p.nr === inp.value.trim()); if (byNr) inp.value = pName(byNr); }
   for (let i = 0; i < 3; i++) { const n = f.elements['n' + i].value.trim(); if (n) { const v = parseInt(f.elements['p' + i].value), full = isNaN(v) || v >= S.settings.defP0; mem.push({ name: n, p0: full ? S.settings.defP0 : v, full, readings: [], pArr: null }); } }
   if (!mem.length) { e.preventDefault(); $('#tErr').textContent = 'Mindestens einen Namen erfassen.'; return; }
+  // erneuter Einsatz: Druck pro Person muss bewusst neu erfasst werden (Flaschen evtl. nicht gewechselt)
+  if (againId) for (let i = 0; i < 3; i++) if (f.elements['n' + i].value.trim() && isNaN(parseInt(f.elements['p' + i].value))) { e.preventDefault(); $('#tErr').textContent = `Erneuter Einsatz: Anfangsdruck für ${f.elements['n' + i].value.trim()} eingeben (volle Flasche = ${S.settings.defP0}).`; f.elements['p' + i].focus(); return; }
   { const nr = f.elements.nr.value.trim(), act = S.teams.filter(t => t.id !== editId && !t.hidden && t.status !== 'draussen');
     const norm = x => String(x || '').trim().toLowerCase();
     if (!nr) { e.preventDefault(); $('#tErr').textContent = 'Trupp-Nr. fehlt.'; return; }
