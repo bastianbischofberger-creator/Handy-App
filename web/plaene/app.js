@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -76,6 +76,7 @@ function start() {
     const v = d.exists() ? d.data() : {}; S.pdUpd = v.upd || 0; S.pdBy = v.by || '';
     if (window.FWPlattform) FWPlattform.setPlanDef(v.radius); renderAll(); renderSet();
   }, e => console.warn('config/plaene', e));
+  if (window.FWOffline && !(window.FWDemo && FWDemo.on)) FWOffline.auto({ F, fs });   // Offlinemodus: Vorrat alle 12 Std. nachladen
 }
 // kleiner Index für den Hinweis auf der Startseite (gleiche Herkunft → gleicher Speicher)
 function writeIndex() {
@@ -167,7 +168,9 @@ async function openPdf(o) {
   const w = window.open('', '_blank'); // im Klick öffnen, sonst blockiert Safari das Fenster
   msg('Plan wird geladen …');
   try {
-    let blob; try { blob = await loadPdf(o, true); } catch (e) { blob = await loadPdf(o, false); }
+    // Offlinemodus (Einstellungen): PDF liegt schon auf dem Gerät
+    let blob = window.FWOffline ? await FWOffline.planPdf(o) : null;
+    if (!blob) try { blob = await loadPdf(o, true); } catch (e) { blob = await loadPdf(o, false); }
     const url = URL.createObjectURL(blob);
     if (w) w.location.href = url; else location.href = url;
     S.off[o.id] = o.upd; localStorage.setItem('pl-offline', JSON.stringify(S.off)); renderList(); msg('');

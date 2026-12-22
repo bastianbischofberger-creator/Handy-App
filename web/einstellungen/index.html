@@ -114,6 +114,17 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 #bList li,#rList li{flex-wrap:wrap}#bList .tx,#rList .tx{flex:1 1 60%}
 .uses{margin:0;padding-left:20px;color:var(--mute);font-size:14.5px}.uses li{margin:3px 0}
 .top .sync{color:#fff}
+.offrun{border:2px solid var(--c);border-radius:10px;padding:10px 12px;margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.offrun p{margin:0;flex:1 1 220px;font-weight:600}
+.offbar{flex:1 1 100%;height:8px;border-radius:4px;background:var(--field);border:1px solid var(--line);overflow:hidden}.offbar i{display:block;height:100%;width:0;background:var(--ok)}
+.offst{font-weight:600}.offst.ok{color:var(--ok)}.offst.warn{color:var(--old)}
+#offTeile li{flex-wrap:wrap}#offTeile .tx{flex:1 1 60%}
+#offTeile label.chk{flex:1 1 60%;align-items:flex-start;padding:6px 0}#offTeile label.chk input{margin-top:2px}
+.offstufen{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.offstufen button{flex-direction:column;align-items:flex-start;text-align:left;min-height:64px;gap:2px}
+.offstufen button small{font-weight:500;font-size:13px;color:var(--mute)}
+.offstufen button.on{background:var(--c);border-color:var(--c);color:#fff}.offstufen button.on small{color:#fff;opacity:.9}
+#offBody.off{opacity:.55}
 </style>
 </head>
 <body>
@@ -139,6 +150,9 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     </div></div>
     <div class="grp"><span class="gl">4 · Muster / Demo</span><div class="gb">
       <button type="button" data-t="muster">Muster / Demo <small id="cMu"></small></button>
+    </div></div>
+    <div class="grp"><span class="gl">5 · Dieses Gerät</span><div class="gb">
+      <button type="button" data-t="offline">Offlinemodus <small id="cOff"></small></button>
     </div></div>
   </nav>
   <section class="card" id="pList">
@@ -214,6 +228,35 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <p class="mute" style="margin:0 0 10px;font-size:14.5px">Zeigt, was ein Benutzer nach dem Anmelden sieht: zuerst «Als was arbeitest du?» (bei mehreren Rollen), dann «Wer bist du?». Mit allen deinen Rollen. Es wird nichts gespeichert, deine Wahl auf diesem Gerät bleibt.</p>
     <div class="bar"><button type="button" id="bLoginPv">Vorschau zeigen</button></div>
   </section>
+  <section class="card" id="pOffline" hidden>
+    <h2>Offlinemodus</h2>
+    <p class="info">Speichert alles Wichtige auf <b>diesem Gerät</b>, damit es am Einsatzort auch ohne Internet geht. Gilt nur für dieses Gerät: auf jedem iPad einzeln einschalten.<br><b>Wichtig:</b> Ein iPad lädt nur, solange eine der Apps offen ist. Darum den Vorrat im Depot laden und beim Alarm eine App (Startseite, Einsatzleiter oder Lagekarte) offen lassen, bis «Offline bereit ✓» erscheint.</p>
+    <label class="chk" style="min-height:56px;font-size:17px;font-weight:600"><input type="checkbox" id="offOn"> Offlinemodus auf diesem Gerät einschalten</label>
+    <div id="offBody">
+      <div class="sec" style="margin-top:12px">WAS GESPEICHERT WIRD</div>
+      <ul class="lst" id="offTeile"></ul>
+      <div class="offrun" id="offRun" hidden><div class="offbar"><i id="offBar"></i></div><p id="offRunTx"></p><button type="button" id="offStop">Anhalten</button></div>
+      <div class="bar" style="margin-top:12px"><button type="button" class="pri" id="offLoad">Jetzt laden</button><span class="mute" id="offLast" style="font-size:14px"></span></div>
+
+      <div class="sec" style="margin-top:20px">KARTE EINSATZGEBIET</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">Diese Gemeinden werden gespeichert. Weitere hinzufügen, z. B. Nachbargemeinden an der A1.</p>
+      <div class="chips" id="offGem"></div>
+      <div class="bar" style="margin-top:10px"><input id="offQ" type="search" placeholder="Gemeinde hinzufügen …" autocomplete="off" style="margin:0"></div>
+      <ul class="lst" id="offTreffer" hidden></ul>
+      <div class="sec" style="margin-top:12px">FEINSTE STUFE</div>
+      <div class="offstufen" id="offStufen"></div>
+
+      <div class="sec" style="margin-top:20px">BEIM ALARM: UMKREIS UM DEN EINSATZORT</div>
+      <div class="chips" id="offRad"></div>
+      <p class="mute" id="offAlarm" style="margin:8px 0 0;font-size:14.5px"></p>
+
+      <div class="sec" style="margin-top:20px">SPEICHER AUF DIESEM GERÄT</div>
+      <p class="mute" id="offMem" style="margin:0;font-size:14.5px"></p>
+
+      <div class="sec" style="margin-top:20px">OHNE INTERNET GEHT NICHT</div>
+      <p class="mute" style="margin:0;font-size:14.5px">Adressen suchen, Euro Rescue, Wetter, Route berechnen und das Abgleichen mit anderen Geräten. Was du im Journal oder bei der Atemschutzüberwachung einträgst, bleibt auf dem Gerät und geht von selbst weiter, sobald wieder Internet da ist.</p>
+    </div>
+  </section>
   <section class="card" id="pStammMehr" hidden>
     <details>
       <summary style="cursor:pointer;font-weight:600">Mehr zu den Grunddaten: wo sie genutzt werden, übernehmen</summary>
@@ -278,6 +321,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
 <script src="../shared/fwmusterplaene.js?v=3"></script>
-<script type="module" src="app.js?v=1.8.0"></script>
+<script src="../shared/fwoffline.js?v=1"></script>
+<script type="module" src="app.js?v=1.9.0"></script>
 </body>
 </html>
