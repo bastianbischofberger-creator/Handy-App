@@ -48,6 +48,10 @@
     { id: 'mittel', name: 'Mittel', path: 'mittel', rechte: [
       { id: 'bearbeiten', name: 'Mittel abhaken, AdF und Partner & Externe eintragen', standard: true }
     ] },
+    // Führungsorganisation (Führungswechsel): Ansehen = App öffnen dürfen
+    { id: 'fuehrung', name: 'Führungsorganisation', path: 'fuehrung', rechte: [
+      { id: 'bearbeiten', name: 'Führungswechsel erfassen und Führungsorganisation ändern', standard: true }
+    ] },
     { id: 'schicht', name: 'Schichtplanung', path: 'schicht' },
     { id: 'schaden', name: 'Schadenmeldung', path: 'schaden' },
     { id: 'wasser', name: 'Wassertransport', path: 'wasser' },
