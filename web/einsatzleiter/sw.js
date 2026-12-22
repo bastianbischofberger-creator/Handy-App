@@ -1,8 +1,8 @@
 /* Service Worker: macht die App offline verfügbar.
    Nach jedem Update der App-Dateien hier die Versionsnummer erhöhen. */
 importScripts('../shared/fwoffline-sw.js'); // Offlinemodus: Kartenkacheln aus dem Gerät
-const CACHE = 'el-1.3.0';
-const SHELL = ['../shared/fwoffline.js', '../shared/fwstamm.js', '../shared/lagetypen.js', '../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwcl.js', '../shared/fwmusterplaene.js', './', './index.html', './app.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './config.js', '../vendor/leaflet/leaflet.js', '../vendor/leaflet/leaflet.css', '../shared/fwsync.js', '../shared/fwui.js', '../shared/fwmatch.js'];
+const CACHE = 'el-1.4.0';
+const SHELL = ['../shared/fwoffline.js', '../shared/fwstamm.js', '../shared/lagetypen.js', '../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwcl.js', '../shared/fwmusterplaene.js', './', './index.html', './app.js', './felder.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './config.js', '../vendor/leaflet/leaflet.js', '../vendor/leaflet/leaflet.css', '../shared/fwsync.js', '../shared/fwui.js', '../shared/fwmatch.js'];
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const EXTRA = [];
 const FBMODS = [FB + 'firebase-app.js', FB + 'firebase-auth.js', FB + 'firebase-firestore.js'];
