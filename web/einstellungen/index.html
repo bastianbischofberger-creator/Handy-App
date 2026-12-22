@@ -79,13 +79,22 @@ dialog form{padding:18px}
 .mu{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--old);border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:6px;vertical-align:2px}
 .info{font-size:14px;color:var(--mute);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px}
 .info b{color:var(--ink)}
-dialog{width:min(520px,96vw)}
-.apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;margin-bottom:8px}
-@media(max-width:520px){.apps{grid-template-columns:1fr}}
-.apps label,label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;color:var(--ink);font-weight:500;font-size:15.5px}
-.apps input,label.chk input{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--c)}
-button.mini{min-height:32px;padding:2px 10px;font-size:13px;margin-left:6px;vertical-align:1px}
-.rechte{grid-column:1/-1;margin:-4px 0 6px 32px;padding-left:10px;border-left:3px solid var(--line)}.rechte label{min-height:38px;font-size:14.5px}
+dialog{width:min(620px,96vw)}
+.apps{margin:4px 0 8px}
+.grp{font:700 12.5px Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:14px 0 6px}
+.arow{border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--field)}
+.arow.on{background:var(--card);border-color:var(--c)}
+.ahead{display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;min-height:52px}
+.ahead label{flex:1;display:flex;align-items:center;gap:12px;margin:0;min-height:52px;color:var(--ink);font-weight:600;font-size:16px;cursor:pointer}
+.arow:not(.on) .ahead label{font-weight:500;color:var(--mute)}
+.nm{display:flex;flex-direction:column;line-height:1.2;padding:6px 0}.sum{font-size:13px;font-weight:500;color:var(--mute);margin-top:2px}
+.arow.on .sum{color:var(--ok);font-weight:600}
+button.tog{min-height:38px;padding:2px 10px;font-size:14px}
+.arow input,label.chk input{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--c)}
+label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;color:var(--ink);font-weight:500;font-size:15.5px}
+.rechte{border-top:1px solid var(--line);padding:4px 12px 8px 46px}
+.rechte label{display:flex;align-items:center;gap:12px;margin:0;min-height:42px;color:var(--ink);font-weight:500;font-size:15px}
+@media(max-width:520px){.rechte{padding-left:16px}}
 .warnbox{border-color:var(--warn);color:var(--ink)}
 .off{opacity:.55}
 #bList li{flex-wrap:wrap}#bList .tx{flex:1 1 60%}
@@ -194,6 +203,6 @@ button.mini{min-height:32px;padding:2px 10px;font-size:13px;margin-left:6px;vert
 <script src="../shared/fwsync.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=3"></script>
-<script type="module" src="app.js?v=1.2.0"></script>
+<script type="module" src="app.js?v=1.2.1"></script>
 </body>
 </html>
