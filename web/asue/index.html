@@ -49,7 +49,7 @@ body.dashmode main,body.dashmode .top .tb,body.dashmode .top .ez{display:none}
 #dash{padding:18px max(3vw,14px) 30px;max-width:1100px;margin:0 auto}
 body:not(.dashmode) #dash{display:none}
 .dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-bottom:16px}
-.dt{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-top:6px solid var(--c,#c8102e);border-radius:12px;padding:18px;min-height:130px;font:400 16px Barlow,sans-serif;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.dt{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px;text-align:left;background:var(--card);color:var(--ink);border:3px solid var(--c,#c8102e);border-radius:12px;padding:18px;min-height:130px;font:400 16px Barlow,sans-serif;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .dt b{font:700 25px/1.05 "Barlow Condensed",sans-serif}.dt span{color:var(--mute);font-size:15px}
 .dt.wide{grid-column:1/-1}
 .dt.cur{grid-column:1/-1;background:var(--red);color:#fff;border-color:var(--red);min-height:0}
@@ -311,6 +311,7 @@ label select+input{margin-top:6px}
 .compact.mini .btns [data-a=hide]::after{content:"Ausblenden";font-size:13px}.compact.mini .btns [data-a=del]::after{content:"✕";font-size:15px}
 .compact.mini .innotbar{font-size:12px;padding:2px 6px}
 #bView{white-space:nowrap}
+.top .sync{color:#fff}
 </style>
 </head>
 <body class="dashmode">
