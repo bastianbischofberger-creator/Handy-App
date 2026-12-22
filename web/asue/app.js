@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.14.0';
+const VERSION = '3.14.1';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -167,9 +167,10 @@ function saveMeta() { const m = { ...newMeta(), ...S.meta }; const id = ensureE(
 // Wer schreibt: kommt aus der angemeldeten Rolle (Einstellungen → Benutzer/Rollen), nicht mehr frei wählbar
 function who() {
   let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
-  if (!z) return '';
+  const alt = LP.get('dev') || ''; // früher im Gerät gewählter Name – nur noch Rückfall, bis die Rollenwahl nach dem Login aktiv ist
+  if (!z) return alt;
   const rolle = z.admin ? 'Administrator' : (z.rolle || ''), name = (z.name || '').trim();
-  return name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle;
+  return (name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle) || alt;
 }
 function log(text, id) { BE.addLog(ensureE(), id || uid(), { t: Date.now(), text, dev: who() || '' }); }
 const team = id => S.teams.find(t => t.id === id);
