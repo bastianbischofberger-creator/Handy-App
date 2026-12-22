@@ -16,7 +16,7 @@
     { id: 'einsatzleiter', name: 'Einsatzleiter', path: 'einsatzleiter' },
     { id: 'checkliste', name: 'Checkliste', path: 'checkliste' },
     { id: 'asue', name: 'Atemschutzüberwachung', path: 'asue', rechte: [
-      { id: 'trupps', name: 'Trupps und Überwachung (Bearbeiten: inkl. Stockwerke im Gebäude und Atemschutznotfall; Ansehen: inkl. Protokoll als PDF)', stufen: true, standard: 'bearbeiten' },
+      { id: 'trupps', name: 'Trupps und Überwachung (Bearbeiten: inkl. Stockwerke im Gebäude und Atemschutznotfall; Ansehen: inkl. Journal als PDF)', stufen: true, standard: 'bearbeiten' },
       { id: 'gebaeude', name: 'Gebäudeansicht ansehen (auch allein, z. B. für FU)', standard: true },
       { id: 'einsatz', name: 'Einsatz eröffnen und abschliessen', standard: true },
       { id: 'teilen', name: 'Lage per QR-Code teilen', standard: true },
