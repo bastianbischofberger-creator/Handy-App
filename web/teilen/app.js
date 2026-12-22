@@ -2,7 +2,7 @@
    Erstellt Freigaben (Firestore «sh_freigaben», ID = geheimer Schlüssel) mit ausgewählten Feldern.
    Live: Dieses Gerät liest laufend Einsatz (Startseite), Atemschutzüberwachung, Journal und Sperren und schreibt eine Kopie
    der gewählten Felder in die Freigabe. Momentaufnahme: einmalige Kopie. Empfänger: ansicht.html?k=… */
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CFG = window.SH_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -73,8 +73,13 @@ $('#fLogin').addEventListener('submit', async e => {
 let srcFw = null, unsub = [];
 async function watchSources() {
   const FW = fwRead(); const k = FW ? 'fw-' + FW.t : null;
-  if (k === srcFw) return; srcFw = k; unsub.forEach(u => u()); unsub = []; S.src = { asue: null, journal: [], sperren: S.src.sperren };
+  if (k === srcFw) return; srcFw = k; unsub.forEach(u => u()); unsub = []; S.src = { asue: null, journal: [], sperren: S.src.sperren, lk: null, ap: null, mittel: null };
   if (!FW) return;
+  // Lageskizze (Lagekarte), Absprachepunkte (Einsatzleiter) und Mittelübersicht (Journal-Dokument) – gleiche Dokumente wie im Einsatzleiter
+  const jk = 'fw' + FW.t, soft = () => {};
+  unsub.push(F.onSnapshot(F.doc(fs, 'lk_skizzen', jk), d => { let dr = null; try { dr = d.exists() ? JSON.parse(d.data().d) : null; } catch (e) {} S.src.lk = dr ? { dr, apT: d.data().apT || {} } : null; pushLive(); }, soft));
+  unsub.push(F.onSnapshot(F.doc(fs, 'journale', jk, 'lage', 'ap'), d => { S.src.ap = d.exists() ? (d.data().p || null) : null; pushLive(); }, soft));
+  unsub.push(F.onSnapshot(F.doc(fs, 'journale', jk), d => { S.src.mittel = d.exists() ? (d.data().mittel || {}) : {}; pushLive(); }, soft));
   // ASÜ: Einsatz mit gleichem Startseiten-Schlüssel
   try {
     const q = await F.getDocs(F.query(F.collection(fs, 'einsaetze'), F.where('fw', '==', k), F.limit(1)));
@@ -121,6 +126,26 @@ function build(sh) {
     d.asue = { innen: inn.length, total: T.length, notfall: inn.some(t => t.inNot), trupps: inn.map(t => ({ nr: t.nr, status: t.status === 'rueckzug' ? 'Rückzug' : 'im Einsatz', auftrag: [t.auftrag, t.zusatz].filter(Boolean).join(' – '), not: !!t.inNot })) };
   }
   if (f.has('sperren')) d.sperren = S.src.sperren || [];
+  // Lageskizze und Absprachepunkte: Skizze + Angaben des Einsatzleiters zusammen (wie im Einsatzleiter)
+  if ((f.has('skizze') || f.has('ap')) && window.LAGE_TYPEN && (S.src.lk || S.src.ap)) {
+    const LT = LAGE_TYPEN, lk = S.src.lk, dr = JSON.parse(JSON.stringify(lk ? { symbols: lk.dr.symbols || [], lines: lk.dr.lines || [], pin: lk.dr.pin || null } : { symbols: [], lines: [] }));
+    const apT = Object.assign({}, lk && lk.apT); if (S.src.ap) LT.applyAP(dr, S.src.ap, apT);
+    if (f.has('skizze')) d.skizze = JSON.stringify(dr);
+    if (f.has('ap')) d.ap = LT.SYMBOL_TYPES.map(t => {
+      const e = S.src.ap && S.src.ap[t.id] && !S.src.ap[t.id].del ? S.src.ap[t.id] : null;
+      if (t.id === 'rettungsachse') { const l = dr.lines.find(x => x.typeId === 'rettungsachse'); return l && l.points.length > 1 ? { id: t.id, pts: l.points.map(q => [q.latitude, q.longitude]), von: e && e.von || '', bis: e && e.bis || '' } : { id: t.id }; }
+      const y = dr.symbols.find(x => x.typeId === t.id); if (!y || !y.coordinate) return { id: t.id };
+      const ll = [y.coordinate.latitude, y.coordinate.longitude];
+      return { id: t.id, ll, adr: e && e.lat === ll[0] && e.lng === ll[1] ? e.adr || '' : '' };
+    });
+  }
+  // Mittel: nur was jetzt im Einsatz ist (Fahrzeugnamen, Anzahl AdF, Partner & Externe) – keine Personen, keine Zeiten
+  if (f.has('mittel') && S.src.mittel) {
+    const m = S.src.mittel, o = v => v && typeof v === 'object' ? v : {};
+    d.mittel = { fz: Object.values(o(m.fz)).filter(x => x && x.ein && x.name).map(x => x.name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true })),
+      adf: typeof m.adf === 'number' && m.adf >= 0 ? m.adf : null,
+      ex: Object.values(o(m.ex)).filter(x => x && x.ein && !x.weg && x.name).map(x => ({ name: x.name, gruppe: x.gruppe || 'Partner', bem: x.bem || '' })) };
+  }
   return d;
 }
 let liveT = null;
@@ -192,7 +217,8 @@ $('#bNew').onclick = async () => {
   else if (bisSel === 'zeit') { const v = $('#bisZeit').value; if (!v) { $('#fErr').textContent = 'Uhrzeit wählen.'; return; } const [h, m] = v.split(':').map(Number); const d = new Date(); d.setHours(h, m, 0, 0); if (+d <= now) d.setDate(d.getDate() + 1); bis = +d; }
   else bis = now + (+bisSel) * 3600000;
   const sh = { emp, mode, felder: [...fsel], bisArt: bisSel, bis, aktiv: true, created: now, upd: now, by: S.user.email, fw: FW ? 'fw-' + FW.t : null,
-    lage: $('#lage').value.trim(), treff: $('#treff').value.trim(), tel: $('#tel').value.trim(), dev: DEV };
+    lage: $('#lage').value.trim(), treff: $('#treff').value.trim(), tel: $('#tel').value.trim(), dev: DEV,
+    rechte: {} }; // vorbereitet für später (z. B. journal, mittel) – heute immer leer: Empfänger sehen nur an
   const mail = $('#mail').value.trim(); if (mail && !FWTeilen.mailOk(mail)) { $('#fErr').textContent = 'Die Mailadresse stimmt nicht (z. B. name@feuerwehr.ch).'; return; }
   if (mail) sh.mail = mail;
   sh.data = build(sh);
