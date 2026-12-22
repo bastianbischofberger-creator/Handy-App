@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -21,6 +21,18 @@ const ptsOf = o => decL(o.line);
 const center = pts => { const n = pts.length; return n ? [pts.reduce((s, p) => s + p[0], 0) / n, pts.reduce((s, p) => s + p[1], 0) / n] : null; };
 const TAGS = ['BMA', 'Schlüsseldepot', 'Sprinkler', 'Gefahrstoffe', 'Photovoltaik', 'Gas', 'Personen nachts', 'Hydrant', 'Aufzug', 'RWA'];
 const TILE = 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg';
+/* Distanz für den automatischen Hinweis: Plan auf einem Punkt ohne eigenen Radius → Standard-Distanz (⚙ Einstellungen, Firestore config/plaene).
+   Gleiche Regel in allen Apps: shared/fwplattform.js › planR. */
+const P_DEF = 50;
+const planDef = () => window.FWPlattform ? FWPlattform.planDef() : P_DEF;
+const eigen = o => window.FWPlattform ? FWPlattform.planEigen(o) : !!(o && o.rEigen);
+const RAD = o => window.FWPlattform ? FWPlattform.planR(o) : (o.geo === 'flaeche' ? (o.radius || 0) : o.geo === 'linie' ? (o.radius || 100) : (eigen(o) ? o.radius : P_DEF));
+/* Rechte der Rolle (Einstellungen › Rollen › Einsatzpläne); ohne Rolle / Administrator: alles */
+const may = r => !window.FWZugriff || FWZugriff.darf('plaene', r);
+function rechte() {
+  $('#bAdd').hidden = !may('bearbeiten'); $('#bMuster').classList.toggle('nr', !may('bearbeiten')); $('#bSet').hidden = !may('einstellungen');
+}
+addEventListener('fw-zugriff', () => { rechte(); renderDet(); });
 const HOME = (window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]); // Startort aus Einstellungen › Plattform
 
 /* ---------- Firebase ---------- */
@@ -59,10 +71,15 @@ function start() {
     writeIndex(); renderAll();
     const h = location.hash.match(/o=([\w-]+)/); if (h && !S.sel) select(h[1], true);
   }, fail);
+  F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => {
+    if (!d.exists() && d.metadata.fromCache) return; // noch nichts vom Server: gemerkten Wert behalten
+    const v = d.exists() ? d.data() : {}; S.pdUpd = v.upd || 0; S.pdBy = v.by || '';
+    if (window.FWPlattform) FWPlattform.setPlanDef(v.radius); renderAll(); renderSet();
+  }, e => console.warn('config/plaene', e));
 }
 // kleiner Index für den Hinweis auf der Startseite (gleiche Herkunft → gleicher Speicher)
 function writeIndex() {
-  const idx = S.list.filter(o => o.lat != null || o.trig).map(o => ({ id: o.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || 100, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: ptsOf(o), trig: o.trig || '', pdf: !!o.pdf }));
+  const idx = S.list.filter(o => o.lat != null || o.trig).map(o => ({ id: o.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: ptsOf(o), trig: o.trig || '', pdf: !!o.pdf }));
   try { localStorage.setItem('fw-plaene', JSON.stringify({ t: Date.now(), list: idx })); } catch (e) {}
 }
 
@@ -99,9 +116,9 @@ function renderMap() {
     const sel = o.id === S.sel;
     const g = o.geo || 'punkt', P = ptsOf(o);
     if (g === 'linie' && P.length > 1) { L.polyline(P, { color: sel ? '#44546a' : '#c8102e', weight: sel ? 7 : 5, opacity: .85 }).bindTooltip(esc(o.name)).on('click', () => select(o.id, true)).addTo(pins);
-      if (sel) L.polyline(P, { color: '#44546a', weight: Math.max(8, 2 * (o.radius || 100) / metersPerPx()), opacity: .15 }).addTo(pins); }
+      if (sel) L.polyline(P, { color: '#44546a', weight: Math.max(8, 2 * RAD(o) / metersPerPx()), opacity: .15 }).addTo(pins); }
     else if (g === 'flaeche' && P.length > 2) L.polygon(P, { color: sel ? '#44546a' : '#c8102e', weight: 3, fillOpacity: sel ? .25 : .12 }).bindTooltip(esc(o.name)).on('click', () => select(o.id, true)).addTo(pins);
-    else if (sel) L.circle([o.lat, o.lng], { radius: o.radius || 100, color: '#44546a', weight: 2, fillOpacity: .12 }).addTo(pins);
+    else if (sel) L.circle([o.lat, o.lng], { radius: RAD(o), color: '#44546a', weight: 2, fillOpacity: .12 }).addTo(pins);
     L.circleMarker([o.lat, o.lng], { radius: sel ? 11 : 8, color: '#fff', weight: 3, fillColor: sel ? '#44546a' : (isOld(o) ? '#8a5a00' : '#c8102e'), fillOpacity: 1 })
       .bindTooltip(esc(o.name), { direction: 'top', offset: [0, -8] }).on('click', () => select(o.id, true)).addTo(pins);
   }
@@ -111,11 +128,11 @@ function renderDet() {
   if (!o) { d.hidden = true; return; }
   d.hidden = false;
   d.innerHTML = `<div class="info"><span class="mute" style="font-size:13px;font-weight:700;letter-spacing:.06em">AUSGEWÄHLT</span><b>${esc(o.name)}</b>
-    <div class="mute">${esc(o.adr || 'ohne Adresse')} · ${o.geo === 'linie' ? 'Strecke, Bereich ±' + (o.radius || 100) + ' m' : o.geo === 'flaeche' ? 'Fläche + ' + (o.radius || 0) + ' m Rand' : 'Radius ' + (o.radius || 100) + ' m'}</div>
+    <div class="mute">${esc(o.adr || 'ohne Adresse')} · ${o.geo === 'linie' ? 'Strecke, Bereich ±' + RAD(o) + ' m' : o.geo === 'flaeche' ? 'Fläche + ' + RAD(o) + ' m Rand' : 'Radius ' + RAD(o) + ' m' + (eigen(o) ? ' (eigener Wert)' : ' (Standard)')}</div>
     <div class="mute">${o.stand ? 'Stand ' + esc(o.stand) : 'ohne Stand'}${o.pruef ? ' · Überprüfung ' + esc(o.pruef) : ''}${o.pdf ? ' · ' + esc(o.pdf.name) + ' (' + Math.round(o.pdf.size / 1024) + ' KB)' : ' · noch kein PDF'}</div>
     ${o.tags && o.tags.length ? `<div class="tags">${o.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
     ${o.bem ? `<p style="margin:8px 0 0">${esc(o.bem)}</p>` : ''}</div>
-    <div class="acts"><button type="button" class="pri" data-a="open"${o.pdf ? '' : ' disabled'}>Plan öffnen</button><button type="button" data-a="edit">Bearbeiten</button><button type="button" class="danger" data-a="del">Löschen</button></div>`;
+    <div class="acts"><button type="button" class="pri" data-a="open"${o.pdf ? '' : ' disabled'}>Plan öffnen</button>${may('bearbeiten') ? '<button type="button" data-a="edit">Bearbeiten</button>' : ''}${may('loeschen') ? '<button type="button" class="danger" data-a="del">Löschen</button>' : ''}</div>`;
 }
 function renderAll() { renderChips(); renderList(); renderMap(); renderDet(); }
 function select(id, doCenter) { const center = doCenter;
@@ -129,8 +146,8 @@ $('#list').addEventListener('click', e => { const b = e.target.closest('[data-o]
 $('#det').addEventListener('click', async e => {
   const a = e.target.closest('[data-a]'); if (!a) return; const o = S.list.find(x => x.id === S.sel); if (!o) return;
   if (a.dataset.a === 'open') openPdf(o);
-  if (a.dataset.a === 'edit') openForm(o);
-  if (a.dataset.a === 'del') {
+  if (a.dataset.a === 'edit' && may('bearbeiten')) openForm(o);
+  if (a.dataset.a === 'del' && may('loeschen')) {
     if (!confirm(`«${o.name}» mit dem Plan endgültig löschen – auf allen Geräten?`)) return;
     try { const q = await F.getDocs(F.collection(O, o.id, 'chunks')); await Promise.all(q.docs.map(d => F.deleteDoc(d.ref))); await F.deleteDoc(F.doc(O, o.id)); select(null); msg('Gelöscht'); }
     catch (err) { fail(err); }
@@ -166,6 +183,7 @@ $('#bOff').onclick = async () => {
 
 /* ---------- Musterpläne (frei erfunden, shared/fwmusterplaene.js) ---------- */
 $('#bMuster').onclick = async () => {
+  if (!may('bearbeiten')) return msg('Deine Rolle darf keine Pläne hinzufügen');
   if (!S.user) return msg('Zuerst anmelden');
   if (!window.FWMuster) return msg('Musterpläne nicht geladen');
   const have = FWMuster.list.filter(o => S.list.some(x => x.id === o.id)).length;
@@ -179,7 +197,7 @@ $('#bMuster').onclick = async () => {
 /* ---------- Formular ---------- */
 let edit = null, fpos = null, pdfFile = null, ftags = [], fmap = null, fpin = null, fcirc = null, fgeo = 'punkt', fline = [], flay = null;
 const GEO = {
-  punkt: { hint: 'Adresse wählen oder Karte antippen, um den Punkt zu setzen.', rl: 'Radius für automatischen Hinweis', info: 'Liegt der Einsatzort in diesem Kreis, zeigt die Startseite «Einsatzplan vorhanden».', min: 20, max: 500, step: 10, def: 100 },
+  punkt: { hint: 'Adresse wählen oder Karte antippen, um den Punkt zu setzen.', rl: 'Radius für automatischen Hinweis', info: 'Liegt der Einsatzort in diesem Kreis, zeigt die Startseite «Einsatzplan vorhanden».', min: 20, max: 500, step: 10, def: 50 },
   linie: { hint: 'Strecke entlang der Strasse/Autobahn Punkt für Punkt antippen (z. B. Anschluss bis Anschluss).', rl: 'Bereich links und rechts der Strecke', info: 'Liegt der Einsatzort in diesem Band entlang der Strecke, zeigt die Startseite «Einsatzplan vorhanden».', min: 20, max: 300, step: 10, def: 60 },
   flaeche: { hint: 'Ecken des Sektors der Reihe nach antippen (mind. 3 Punkte).', rl: 'Zusätzlicher Rand um die Fläche', info: 'Liegt der Einsatzort in der Fläche oder im Rand, zeigt die Startseite «Einsatzplan vorhanden».', min: 0, max: 300, step: 10, def: 0 }
 };
@@ -187,7 +205,8 @@ function setGeo(g, keepR) {
   fgeo = g; const c = GEO[g];
   document.querySelectorAll('#cGeo button').forEach(b => b.classList.toggle('on', b.dataset.geo === g));
   $('#geoHint').textContent = c.hint; $('#rL').textContent = c.rl; $('#geoInfo').textContent = c.info; $('#geoTools').hidden = g === 'punkt';
-  const R = f.elements.radius; R.min = c.min; R.max = c.max; R.step = c.step; if (!keepR) R.value = c.def;
+  const R = f.elements.radius; R.min = c.min; R.max = c.max; R.step = c.step; if (!keepR) R.value = g === 'punkt' ? planDef() : c.def;
+  $('#rStdL').hidden = g !== 'punkt'; if (!keepR) f.elements.rStd.checked = true; stdF();
   drawF();
 }
 $('#cGeo').addEventListener('click', e => { const b = e.target.closest('[data-geo]'); if (b && b.dataset.geo !== fgeo) { fline = []; setGeo(b.dataset.geo); } });
@@ -214,6 +233,15 @@ function drawF() {
   fcirc = L.circle([fpos.lat, fpos.lng], { radius: r, color: '#44546a', weight: 3, fillOpacity: .15 }).addTo(fmap);
   fpin = L.circleMarker([fpos.lat, fpos.lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#44546a', fillOpacity: 1 }).addTo(fmap);
 }
+/* Punkt: «Standard-Distanz verwenden» oder eigener Radius */
+function stdF() {
+  const std = fgeo === 'punkt' && f.elements.rStd.checked, R = f.elements.radius;
+  if (std) R.value = planDef();
+  R.disabled = std; $('#rStdT').textContent = `Standard-Distanz verwenden (zurzeit ${planDef()} m)`;
+  $('#rL').textContent = fgeo === 'punkt' ? (std ? 'Radius (Standard)' : 'Radius (eigener Wert für diesen Plan)') : GEO[fgeo].rl;
+  drawF();
+}
+f.elements.rStd.addEventListener('change', stdF);
 f.elements.radius.addEventListener('input', drawF);
 function openForm(o) {
   edit = o || null; f.reset(); $('#fErr').textContent = ''; pdfFile = null;
@@ -221,7 +249,7 @@ function openForm(o) {
   ftags = o ? [...(o.tags || [])] : []; renderTags();
   fpos = o && o.lat != null ? { lat: o.lat, lng: o.lng } : null;
   fline = o ? ptsOf(o) : []; setGeo(o && o.geo ? o.geo : 'punkt', true);
-  if (o) { for (const k of ['name', 'typ', 'adr', 'stand', 'pruef', 'bem', 'trig']) if (o[k] != null) f.elements[k].value = o[k]; f.elements.radius.value = o.radius || 100; }
+  if (o) { for (const k of ['name', 'typ', 'adr', 'stand', 'pruef', 'bem', 'trig']) if (o[k] != null) f.elements[k].value = o[k]; f.elements.radius.value = RAD(o); f.elements.rStd.checked = !eigen(o); stdF(); }
   $('#pdfN').textContent = o && o.pdf ? o.pdf.name : 'Noch kein PDF'; $('#pdfI').textContent = o && o.pdf ? Math.round(o.pdf.size / 1024) + ' KB · neues PDF wählen zum Ersetzen' : 'max. 8 MB';
   $('#dF').showModal();
   if (!fmap) {
@@ -232,7 +260,7 @@ function openForm(o) {
   }
   setTimeout(() => { fmap.invalidateSize(); if (fgeo !== 'punkt' && fline.length > 1) fmap.fitBounds(L.latLngBounds(fline).pad(.2)); else fmap.setView(fpos ? [fpos.lat, fpos.lng] : HOME, fpos ? 17 : 14); drawF(); }, 60);
 }
-$('#bAdd').onclick = () => { if (!S.user) return msg('Zuerst anmelden'); openForm(null); };
+$('#bAdd').onclick = () => { if (!S.user) return msg('Zuerst anmelden'); if (!may('bearbeiten')) return msg('Deine Rolle darf keine Pläne hinzufügen'); openForm(null); };
 $('#pdf').addEventListener('change', e => {
   const file = e.target.files[0]; if (!file) return;
   if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) { msg('Bitte eine PDF-Datei wählen'); return; }
@@ -270,7 +298,8 @@ f.addEventListener('submit', async e => {
   if (fgeo === 'flaeche' && fline.length < 3) { $('#fErr').textContent = 'Fläche fehlt: mindestens 3 Ecken auf der Karte antippen.'; return; }
   const repr = fgeo === 'punkt' ? fpos : (c => ({ lat: c[0], lng: c[1] }))(fgeo === 'linie' ? fline[Math.floor(fline.length / 2)] : center(fline));
   const id = edit ? edit.id : uid(), now = Date.now();
-  const data = { name: v('name'), typ: v('typ'), adr: v('adr'), gemeinde: (v('adr').match(/\d{4}\s+([^,]+)$/) || [])[1] || '', lat: repr.lat, lng: repr.lng, radius: +f.elements.radius.value, geo: fgeo, line: fgeo === 'punkt' ? [] : encL(fline),
+  const data = { name: v('name'), typ: v('typ'), adr: v('adr'), gemeinde: (v('adr').match(/\d{4}\s+([^,]+)$/) || [])[1] || '', lat: repr.lat, lng: repr.lng, radius: +f.elements.radius.value, geo: fgeo,
+    ...(fgeo === 'punkt' ? { rEigen: !f.elements.rStd.checked } : {}), line: fgeo === 'punkt' ? [] : encL(fline),
     stand: v('stand'), pruef: v('pruef'), tags: ftags, bem: v('bem'), trig: v('trig'), upd: now, by: S.user.email, test: true, created: edit ? (edit.created || now) : now, pdf: edit ? (edit.pdf || null) : null };
   $('#bSave').disabled = true;
   try {
@@ -288,7 +317,30 @@ f.addEventListener('submit', async e => {
   $('#bSave').disabled = false;
 });
 
-renderList(); renderMap(); boot();
+/* ---------- ⚙ Einstellungen: Standard-Distanz ---------- */
+const dt = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + hm(t); };
+function renderSet() {
+  const n = $('#sR'); if (!n || !$('#dSet').open || S.setDirty) return;
+  n.value = planDef(); $('#sRV').textContent = planDef() + ' m';
+  $('#sMeta').textContent = S.pdUpd ? `Zuletzt geändert ${dt(S.pdUpd)}${S.pdBy ? ' von ' + S.pdBy : ''}` : 'Noch nicht geändert (Voreinstellung 50 m).';
+}
+$('#bSet').onclick = () => { if (!may('einstellungen')) return; S.setDirty = false; $('#sErr').textContent = ''; $('#dSet').showModal(); renderSet(); };
+$('#sR').addEventListener('input', () => { S.setDirty = true; $('#sRV').textContent = $('#sR').value + ' m'; });
+$('#fSet').addEventListener('submit', async e => {
+  if (!e.submitter || e.submitter.value !== 'ok') { S.setDirty = false; return; }
+  e.preventDefault();
+  if (!S.user || !F) { $('#sErr').textContent = 'Zuerst anmelden.'; return; }
+  if (!may('einstellungen')) { $('#sErr').textContent = 'Deine Rolle darf die Einstellungen nicht ändern.'; return; }
+  const r = Math.round(+$('#sR').value), now = Date.now();
+  if (!(r >= 20 && r <= 500)) { $('#sErr').textContent = 'Bitte 20 bis 500 m wählen.'; return; }
+  $('#sErr').textContent = 'Speichert …';
+  try { await F.setDoc(F.doc(fs, 'config', 'plaene'), { radius: r, upd: now, by: S.user.email }); }
+  catch (x) { $('#sErr').textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  if (window.FWPlattform) FWPlattform.setPlanDef(r); S.pdUpd = now; S.pdBy = S.user.email; S.setDirty = false;
+  $('#dSet').close(); renderAll(); msg(`Gespeichert: Pläne ohne eigenen Radius gelten jetzt bis ${r} m`);
+});
+
+renderList(); renderMap(); rechte(); boot();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }

@@ -115,7 +115,7 @@ function planHits(p) {
   const dLine = P => { let m = Infinity; for (let i = 0; i < P.length - 1; i++) m = Math.min(m, dSeg(P[i], P[i + 1])); return m; };
   const inside = P => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const A2 = xy(P[i]), B = xy(P[j]); if ((A2[1] > 0) !== (B[1] > 0) && 0 < (B[0] - A2[0]) * (0 - A2[1]) / (B[1] - A2[1]) + A2[0]) c = !c; } return c; };
   const d = o => { const P = o.pts || []; if (o.geo === 'linie' && P.length > 1) return dLine(P); if (o.geo === 'flaeche' && P.length > 2) return inside(P) ? 0 : dLine([...P, P[0]]); return Math.hypot(...xy([o.lat, o.lng])); };
-  return idx.map(o => ({ o, d: d(o) })).filter(x => x.d <= (x.o.geo === 'flaeche' ? (x.o.radius || 0) : (x.o.radius || 100))).sort((a, b) => a.d - b.d).slice(0, 3).map(x => ({ name: x.o.name, tags: (x.o.tags || []).slice(0, 4) }));
+  return idx.map(o => ({ o, d: d(o) })).filter(x => x.d <= (window.FWPlattform ? FWPlattform.planR(x.o) : (x.o.geo === 'flaeche' ? (x.o.radius || 0) : (x.o.radius || 100)))).sort((a, b) => a.d - b.d).slice(0, 3).map(x => ({ name: x.o.name, tags: (x.o.tags || []).slice(0, 4) }));
 }
 async function bestRoute(p) {
   const deps = (S.routing && S.routing.depots) || []; if (!deps.length || !window.FWRoute) return null;

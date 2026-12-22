@@ -96,6 +96,26 @@
   }
   if (navigator.onLine !== false) setTimeout(refresh, 1500);
 
+  /* Einsatzpläne: Standard-Distanz für Pläne auf einem Punkt (App Einsatzpläne › Einstellungen, Firestore config/plaene { radius }).
+     Lokal als «fw-plan-radius» gemerkt, damit auch Startseite, Alarm und Seiten ohne Anmeldung/offline denselben Wert nehmen. Ohne Angabe 50 m.
+     Ein Plan nimmt seinen eigenen Radius nur, wenn er einen hat: rEigen == true, oder (ältere Pläne) ein Wert ungleich 100 –
+     100 war früher die Voreinstellung und gilt darum als «Standard». Strecke und Fläche bleiben wie bisher. */
+  const PKEY = 'fw-plan-radius', PDEF = 50;
+  const okR = n => typeof n === 'number' && isFinite(n) && n >= 20 && n <= 500;
+  function planDef() { let n = PDEF; try { const v = +localStorage.getItem(PKEY); if (okR(v)) n = Math.round(v); } catch (e) {} return n; }
+  function setPlanDef(n) {
+    n = +n; if (!okR(n)) n = null; const old = planDef();
+    try { if (n == null) localStorage.removeItem(PKEY); else localStorage.setItem(PKEY, String(Math.round(n))); } catch (e) {}
+    return old !== planDef();
+  }
+  const planEigen = o => !!o && (o.rEigen === true || (o.rEigen !== false && typeof o.radius === 'number' && o.radius > 0 && o.radius !== 100));
+  function planR(o) {
+    if (!o) return 0;
+    if (o.geo === 'flaeche') return o.radius || 0;
+    if (o.geo === 'linie') return o.radius || 100;
+    return planEigen(o) && o.radius > 0 ? o.radius : planDef();
+  }
+
   window.FWPlattform = {
     KEY, DEF,
     get,
@@ -106,6 +126,7 @@
     home: def => own.lat != null ? [own.lat, own.lng] : (Array.isArray(def) ? def : [DEF.lat, DEF.lng]),
     zoom: z => own.zoom != null ? own.zoom : (z != null ? z : DEF.zoom),
     muster: () => own.muster === true,
+    planDef, setPlanDef, planR, planEigen,
     write, apply, refresh, clean
   };
 })();
