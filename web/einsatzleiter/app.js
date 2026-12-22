@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -94,11 +94,16 @@ function openKey(key) {
   S.key = key; LP.set('cur', key); jMetaOk = false;
   ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes', 'lk'].forEach(k => unsub(k));
   S.lk = null; lkFit = true;
-  /* Lageskizze aus der Lagekarte (wird dort alle 30 Sek. hochgeladen, wenn geändert) */
-  subs.lk = F.onSnapshot(F.doc(fs, 'lk_skizzen', key), d => {
+  /* Lageskizze aus der Lagekarte (kommt dort 3 Sek. nach jeder Änderung und beim Verlassen) */
+  /* «Live» mit grünem Punkt nur, solange dieses Gerät wirklich mit dem Server verbunden ist (nicht nur Zwischenspeicher) */
+  S.lkLive = false;
+  subs.lk = F.onSnapshot(F.doc(fs, 'lk_skizzen', key), { includeMetadataChanges: true }, d => {
     let dr = null; try { dr = d.exists() ? JSON.parse(d.data().d) : null; } catch (e) {}
-    S.lk = dr ? { ...d.data(), dr } : null; drawMap();
-  }, soft);
+    S.lkLive = !d.metadata.fromCache && navigator.onLine;
+    const neu = dr ? { ...d.data(), dr } : null;
+    if (d.metadata.hasPendingWrites === false && S.lk && neu && S.lk.t === neu.t) { lkInfoRender(); return; } // nur Verbindung geändert
+    S.lk = neu; drawMap();
+  }, e => { S.lkLive = false; lkInfoRender(); soft(e); });
   subs.E = F.onSnapshot(F.doc(fs, 'el_einsaetze', key), { includeMetadataChanges: true }, d => {
     if (!d.exists()) { if (!d.metadata.fromCache) { S.E = null; renderNone(); } return; }
     const first = !S.E || S.E._key !== key; S.E = { ...d.data(), _key: key }; S.err = ''; sync();
@@ -289,6 +294,15 @@ function renderMittel() {
 }
 
 /* ---------- Lage-Karte ---------- */
+/* Schild unten links: «● Live» (grün, verbunden) oder «● Offline · Stand hh:mm» (grau). Ob das zeichnende Gerät verbunden ist,
+   weiss der Einsatzleiter nicht – grün heisst nur: dieses Gerät bekommt Änderungen sofort (Bastian 2026-12-22). */
+function lkInfoRender() {
+  if (!lkInfo) return;
+  const live = S.lkLive && navigator.onLine;
+  lkInfo.innerHTML = '<i class="dot' + (live ? ' on' : '') + '"></i>' + (live ? 'Live' : 'Offline') + (S.lk ? (live ? '' : ' · Stand ' + hm(S.lk.t)) : ' · noch keine Lageskizze');
+  lkInfo.classList.toggle('live', live); lkInfo.title = S.lk ? 'Lageskizze, zuletzt geändert ' + hm(S.lk.t) : '';
+}
+addEventListener('online', () => lkInfoRender()); addEventListener('offline', () => { S.lkLive = false; lkInfoRender(); });
 let map = null, lay = null, mapReset = false, lkFit = false, lkInfo = null;
 function drawMap() {
   if (!S.E || !window.L) return;
@@ -307,7 +321,7 @@ function drawMap() {
   }
   const LT = window.LAGE_TYPEN, sk = S.lk && S.lk.dr;
   if (sk && LT) LT.drawReadOnly(L, map, lay, sk, { noPin: S.E.lat != null });
-  if (lkInfo) { lkInfo.textContent = S.lk ? 'Lageskizze · Stand ' + hm(S.lk.t) : 'Noch keine Lageskizze'; lkInfo.classList.toggle('none', !S.lk); }
+  lkInfoRender();
   if (sk && LT && lkFit) { const b = LT.bounds(sk); if (b) { if (S.E.lat != null) { b[0] = [Math.min(b[0][0], S.E.lat), Math.min(b[0][1], S.E.lng)]; b[1] = [Math.max(b[1][0], S.E.lat), Math.max(b[1][1], S.E.lng)]; }
     map.fitBounds(b, { padding: [24, 24], maxZoom: 18 }); lkFit = false; mapReset = false; } }
   const pz = sk ? 18 : 26;   // mit Skizze kleiner, damit sie sichtbar bleibt
