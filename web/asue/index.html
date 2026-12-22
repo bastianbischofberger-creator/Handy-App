@@ -28,7 +28,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system
 .logo{flex:none;width:58px;height:60px;display:grid;place-items:center;background:none !important;border:0 !important;padding:0;min-height:0;cursor:pointer}
 .logo img{filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
 .logo img{width:100%;height:100%;object-fit:contain}
-#clock{font-size:clamp(34px,6vw,52px);font-weight:700;line-height:1}
+#clock{font-size:clamp(26px,3.6vw,34px);font-weight:700;line-height:1}
 .ez{font-size:14px;line-height:1.2}.ez b{display:block;font:700 24px/1 "Barlow Condensed",sans-serif}
 .sync{font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap}
 .sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb;vertical-align:1px}
@@ -236,7 +236,7 @@ input,select{display:block;width:100%;font:500 17px Barlow,sans-serif;min-height
 .stpick button{font-size:20px;min-height:50px}.stpick button.on{background:var(--red);border-color:var(--red);color:#fff}
 .stpick .gl{height:5px;background:repeating-linear-gradient(45deg,#7a5c3a 0 5px,#4e3820 5px 10px);border-radius:3px}
 .card.flash{outline:4px solid var(--warn);outline-offset:2px}
-@media(max-width:1000px){.board{grid-template-columns:215px minmax(0,1fr);gap:10px}.bau{padding:8px}.fl{grid-template-columns:46px minmax(0,1fr);min-height:44px}.fl .fn{font-size:13px}#clock{font-size:40px}}
+@media(max-width:1000px){.board{grid-template-columns:215px minmax(0,1fr);gap:10px}.bau{padding:8px}.fl{grid-template-columns:46px minmax(0,1fr);min-height:44px}.fl .fn{font-size:13px}}
 @media(max-width:700px){.board{grid-template-columns:minmax(0,1fr)}.bau{position:static;max-height:none}}
 /* Kompaktansicht */
 .compact .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:10px}
@@ -316,6 +316,7 @@ label select+input{margin-top:6px}
 .compact.mini .innotbar{font-size:12px;padding:2px 6px}
 #bView{white-space:nowrap}
 .top .sync{color:#fff}
+.top>.sync{margin-left:auto}
 
 /* Rechte der Rolle (Einstellungen › Rollen › Atemschutzüberwachung) */
 .no-trupps-sehen #grid,.no-trupps-sehen .logp,.no-trupps-sehen #bAdd,.no-trupps-sehen #bView,.no-trupps-sehen #bLog{display:none !important}
@@ -337,8 +338,6 @@ label select+input{margin-top:6px}
   <button class="logo" id="bHome" aria-label="Zum Dashboard / zur Startseite"><img id="logo" src="logo.png" alt="Logo Feuerwehr"></button>
   <h1>Atemschutzüberwachung<small id="sub"></small></h1>
   <div id="clock">--:--:--</div>
-  <div class="ez">Einsatzzeit<b id="einsatz">00:00:00</b></div>
-  <button type="button" class="sync" id="sync" title="Antippen: jetzt synchronisieren">Startet …</button>
   <button id="muteInd" class="muteind" hidden title="Ton ist aus – tippen zum Einschalten"></button>
   <div class="tb">
     <button class="add" id="bAdd">+ Trupp</button>
@@ -347,6 +346,7 @@ label select+input{margin-top:6px}
     <button id="bExp" class="icob" title="Lage per QR-Code teilen" aria-label="Lage teilen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
     <button id="bSet" class="icob" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   </div>
+  <button type="button" class="sync" id="sync" title="Antippen: jetzt synchronisieren">Startet …</button>
 </div>
 <div class="fwbar" id="fwbar" hidden></div>
 <section id="dash" aria-label="Dashboard">
@@ -564,6 +564,6 @@ label select+input{margin-top:6px}
 <script src="../shared/fwform.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script src="app.js?v=3.12.0"></script>
+<script src="app.js?v=3.12.1"></script>
 </body>
 </html>
