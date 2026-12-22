@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.18.0';
+const VERSION = '0.18.1';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -503,6 +503,11 @@ function render() {
   $('#bNewA').hidden = !(v === 'lage' || v === 'karte' || v === 'mittel');
   $('#bKmp').hidden = v !== 'lage'; const km = LP.get('kmp') === true; document.body.classList.toggle('kmp', km); $('#bKmp').textContent = '▦ ' + (km ? 'Kompakt' : 'Normal');
   $('#title').firstChild.textContent = TITLES[v] || 'Mehrfachereignisse';
+  // Ereignis-Knöpfe in der roten Kopfleiste (links von PDF, nicht direkt neben dem Zahnrad)
+  const ebH = v === 'start' || !S.meta.created ? '' : S.meta.closed
+    ? '<button type="button" class="ebn" data-eb="neu">Neues Ereignis</button><button type="button" class="ebr" data-eb="reopen">Wieder öffnen</button>'
+    : '<button type="button" class="ebz ebr" data-eb="close" title="Ereignis abschliessen (mit Rückfrage)">Ereignis abschliessen</button>';
+  if ($('#eBar').dataset.h !== ebH) { $('#eBar').dataset.h = ebH; $('#eBar').innerHTML = ebH; }
   set('sub', [S.meta.name, S.meta.el ? 'Einsatzleiter: ' + S.meta.el : '', S.meta.closed ? 'abgeschlossen' : ''].filter(Boolean).join(' · '));
   if (v === 'start') renderStart(); else if (v === 'dash') renderDash(); else if (v === 'erfassen') renderErf();
   else if (v === 'lage') renderBoard(); else if (v === 'karte') renderKarte(); else if (v === 'mittel') renderMittel();
@@ -529,7 +534,7 @@ function tick() {
   const now = Date.now(); set('clock', hms(now));
   // abgeschlossen: keine laufende Uhr, sondern die Gesamtdauer («Dauer total: 18 Tage 14 h»)
   const zu = !!(S.meta.closed && S.meta.end);
-  set('durL', zu ? 'Dauer total' : 'Ereignisdauer');
+  set('durL', !S.meta.start ? 'Ereignisdauer' : zu ? 'Abgeschlossen · Dauer total' : 'Läuft seit ' + dt(S.meta.start));
   set('dauer', !S.meta.start ? '00:00:00' : zu ? durTot(S.meta.end - S.meta.start) : durH(now - S.meta.start));
   $$('[data-since]').forEach(e => { const v = 'seit ' + since(+e.dataset.since); if (e.textContent !== v) e.textContent = v; });
 }
@@ -659,11 +664,6 @@ function uebernehmen(L) {
 
 /* ---------- 1 Dashboard ---------- */
 function renderDash() {
-  const eb = $('#eBar'), cl = !!S.meta.closed;
-  eb.className = 'ebar' + (cl ? ' zu' : '');
-  eb.innerHTML = cl ? `<div><b>Ereignis abgeschlossen</b><span>${S.meta.end ? dt(S.meta.end) + ' · ' : ''}nur noch ansehen, Rapport als PDF bleibt möglich</span></div>
-      <div class="row"><button type="button" class="pri" data-eb="neu">Neues Ereignis</button><button type="button" data-eb="reopen" class="ebr">Wieder öffnen</button></div>`
-    : `<div><b>Ereignis läuft</b><span>seit ${dt(S.meta.start)}</span></div><div class="row"><button type="button" class="warnb ebr" data-eb="close">Ereignis abschliessen</button></div>`;
   const c = s => S.A.filter(a => a.status === s).length;
   const ein = personal().filter(p => ['verfuegbar', 'einsatz'].includes(resOf(p.id, 'p').status)).length;
   const k = [['Offen', c('offen'), '#c8102e'], ['Reko', c('reko'), '#7a3db8'], ['Pendent', c('pendent'), '#f2b705'], ['In Bewältigung', c('bew'), '#1557c0'], ['Nacharbeiten', c('nach'), '#0f766e'], ['Abgeschlossen', c('abg'), '#8f969c'], ['AdF verfügbar', freeP().length + ' / ' + ein, '#1d7a46']];
