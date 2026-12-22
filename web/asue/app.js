@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.15.1';
+const VERSION = '3.16.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -187,7 +187,7 @@ function myKey() {
 const mine = T => !T.by || T.by.k === myKey();
 const ownerName = T => T.by ? (T.by.n || 'ohne Namen') : '';
 const ownerShort = T => { const n = ownerName(T), m = n.match(/\(([^)]+)\)\s*$/); return m ? m[1] : n; }; // «Atemschutzüberwacher (Ruedi)» → «Ruedi»
-function log(text, id) { BE.addLog(ensureE(), id || uid(), { t: Date.now(), text, dev: who() || '' }); }
+function log(text, id, prio) { BE.addLog(ensureE(), id || uid(), { t: Date.now(), text, dev: who() || '', ...(prio ? { prio: true } : {}) }); }
 const team = id => S.teams.find(t => t.id === id);
 
 /* ---------- Ton ---------- */
@@ -331,7 +331,7 @@ function render() {
   const st = $('#eState'); st.textContent = S.eid ? (S.meta.closed ? 'Abgeschlossen' : 'Laufend') : 'Kein Einsatz'; st.className = 'tag' + (S.eid && !S.meta.closed ? ' on' : '');
   $('#bClose').hidden = !S.eid || !!S.meta.closed;
   $('#fLog').hidden = !S.eid || !!S.meta.closed || !may('trupps:bearbeiten');
-  $('#log').innerHTML = S.log.length ? [...S.log].reverse().map(l => `<li${l.prio ? ' class="prio"' : ''}><time>${hms(l.t)}</time><span>${esc(l.text)}</span>${l.dev ? `<em>${esc(l.dev)}</em>` : ''}</li>`).join('') : '<li><span style="color:var(--mute)">Noch keine Einträge.</span></li>';
+  $('#log').innerHTML = S.log.length ? [...S.log].reverse().map(l => `<li${l.prio ? ' class="prio"' : ''}><time>${hms(l.t)}</time><span>${l.prio ? '! ' : ''}${esc(l.text)}${l.dev ? `<small>${esc(l.dev)}</small>` : ''}</span></li>`).join('') : '<li><span style="color:var(--mute)">Noch keine Einträge.</span></li>';
   document.body.classList.toggle('nobau', LP.get('bau') === 'aus' && may('trupps:sehen')); // nur Gebäudeansicht (z. B. FU): Gebäude immer zeigen
   renderBau(); renderList(); renderSync(); tick(); applyRechte();
 }
@@ -971,8 +971,10 @@ $('#bSet').onclick = openSettings;
 $('#fLog').addEventListener('submit', e => {
   e.preventDefault(); const i = $('#logIn'), t = i.value.trim();
   if (!t || !S.eid || S.meta.closed || !need('trupps:bearbeiten', 'Journal-Einträge schreiben')) return;
-  log(t); i.value = ''; i.focus();
+  const pb = $('#logPrio'), pr = pb.classList.contains('on'); log(t, null, pr); i.value = ''; i.focus(); pb.classList.remove('on'); pb.setAttribute('aria-pressed', 'false');
 });
+// «!» = Prio-Meldung (wie in allen Journal-Feldern)
+$('#logPrio').addEventListener('click', e => { const b = e.currentTarget, on = !b.classList.contains('on'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); $('#logIn').focus(); });
 // Journal ein-/ausblenden (Standard: ausgeblendet, Gerät merkt sich die Wahl); Einträge werden immer geschrieben
 const logShow = v => { document.body.classList.toggle('logshow', v); $('#bLog').setAttribute('aria-pressed', v ? 'true' : 'false'); };
 logShow(LP.get('logshow') === true || LP.get('logshow') === '1');
@@ -1060,7 +1062,8 @@ function layout(R, W, pageH) {
   if (!ev.length) { R.t(M, y, 'Keine Einträge.', 9.5, 0, MUTE); y += 16; }
   for (const l of ev) {
     const lines = wrap(R, l.text + (l.dev ? ' (' + l.dev + ')' : ''), CW - 62, 9.5, 0); need(lines.length * 13 + 4);
-    R.t(M, y, hms(l.t), 9.5, 1, MUTE); lines.forEach((ln, i) => R.t(M + 62, y + i * 13, ln, 9.5, 0, INK)); y += lines.length * 13 + 4;
+    if (l.prio) R.rect(M + 59, y - 1, CW - 59, lines.length * 13 + 2, '#ffe600');   // Prio-Meldung: gelb hinterlegt, fett
+    R.t(M, y, hms(l.t), 9.5, 1, MUTE); lines.forEach((ln, i) => R.t(M + 62, y + i * 13, ln, 9.5, !!l.prio, INK)); y += lines.length * 13 + 4;
   }
   return y + 10 + M;
 }
