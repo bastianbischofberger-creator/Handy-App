@@ -653,7 +653,8 @@ $('#sugg').addEventListener('pointerdown', e => { const b = e.target.closest('[d
 function pickAdr(x) { adrIn.value = x.label; ERF.lat = x.lat; ERF.lng = x.lng; $('#sugg').hidden = true; placeErfMarker(true); }
 
 /* ---------- Karten ---------- */
-const KS = CFG.karte || { lat: 47.4655, lng: 9.5905, zoom: 13 };
+const KS0 = CFG.karte || { lat: 47.4655, lng: 9.5905, zoom: 13 }, KH = window.FWPlattform ? FWPlattform.home([KS0.lat, KS0.lng]) : [KS0.lat, KS0.lng];
+const KS = { lat: KH[0], lng: KH[1], zoom: window.FWPlattform ? FWPlattform.zoom(KS0.zoom) : KS0.zoom }; // Startort aus Einstellungen › Plattform
 const TILES = {
   karte: 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg',
   luft: 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg'

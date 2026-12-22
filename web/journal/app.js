@@ -9,6 +9,7 @@ const FB_VERSION = '10.12.2';
 
 /* ---------- Hilfen ---------- */
 const $ = s => document.querySelector(s);
+if (window.FWPlattform) $('#hTitle').textContent = FWPlattform.kurz(); // Kurzname aus Einstellungen › Plattform
 const pad = n => String(n).padStart(2, '0');
 const hms = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
 const hm = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -532,7 +533,7 @@ async function exportPdf() {
   }
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor('#5b6166');
-    doc.text(clean(`Einsatzjournal - ${j.title} - ${CFG.feuerwehr || 'Feuerwehr RTL'}`), M, H - 26); doc.text(`Seite ${i} / ${n}`, W - M, H - 26, { align: 'right' }); }
+    doc.text(clean(`Einsatzjournal - ${j.title} - ${CFG.feuerwehr || (window.FWPlattform ? FWPlattform.kurz() : 'FW RTL')}`), M, H - 26); doc.text(`Seite ${i} / ${n}`, W - M, H - 26, { align: 'right' }); }
   const d = new Date(j.start);
   const slug = clean(j.title).replace(/[^A-Za-z0-9äöüÄÖÜ]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
   const name = `Einsatzjournal_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${slug ? '_' + slug : ''}.pdf`;
@@ -552,6 +553,8 @@ let started = false;
 function start() {
   if (started) return; started = true;
   migrateV1(); migrateLocal();
+  // Personen aus Einstellungen › Grunddaten als Vorschläge (Name, Einsatzleiter, Journalführer)
+  if (window.FWStamm) { FWStamm.vorschlaege(['#myName', '#eEl', '#eFu', '#nEl', '#nFu']); if (BE.fb) FWStamm.watch(BE.fb.F, BE.fb.fs, () => {}); }
   BE.watchSettings(o => { if (o && typeof o.words === 'string') { SETT.words = o.words; buildDict(o.words); } });
   let first = true;
   BE.watchList(l => {

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="de-CH">
 <head>
+<script src="../shared/fwplattform.js?v=1"></script>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=3"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -115,15 +116,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
 </head>
 <body>
 <div class="v" id="vPair">
-  <img src="logo.png" alt="">
-  <p>Alarmdisplay Feuerwehr RTL – Bildschirm koppeln</p>
+  <img src="logo.png" data-fw-logo alt="">
+  <p>Alarmdisplay <span data-fw-kurz>FW RTL</span> – Bildschirm koppeln</p>
   <div class="code" id="code">······</div>
   <p>Code in der Kachel «Alarmdisplay» unter «Bildschirme» eingeben.</p>
   <p id="pairInfo" style="font-size:2.2vh"></p>
 </div>
 
 <div class="v" id="vRuhe" hidden><div id="ruheIn" style="display:flex;flex-direction:column;gap:2vh;height:100%">
-  <div class="rh"><img src="logo.png" alt=""><div class="t">Feuerwehr<br>Rheineck · Thal · Lutzenberg</div>
+  <div class="rh"><img src="logo.png" data-fw-logo alt=""><div class="t">Feuerwehr<br>Rheineck · Thal · Lutzenberg</div>
     <div><div class="clock" id="clock">--:--</div><div class="date" id="date"></div></div></div>
   <div class="wxrow"><div class="wx" id="wx" hidden><div class="wxnow"><span class="wxi" id="wxI"></span><div><div class="wxt" id="wxT"></div><div class="wxd" id="wxD"></div></div></div><div class="wxdays" id="wxDays"></div></div><div class="glatt" id="glatt" hidden></div></div>
   <div class="rgrid" id="rgrid">
@@ -143,7 +144,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
   </div>
 </div>
 <div class="v" id="vMf" hidden>
-  <div class="mh"><img src="logo.png" alt=""><div class="tt"><small>MEHRFACHEREIGNISSE</small><b id="mName"></b></div><div class="dur"><span id="mDur">00:00</span><small id="mSeit"></small></div></div>
+  <div class="mh"><img src="logo.png" data-fw-logo alt=""><div class="tt"><small>MEHRFACHEREIGNISSE</small><b id="mName"></b></div><div class="dur"><span id="mDur">00:00</span><small id="mSeit"></small></div></div>
   <div class="mbody">
     <div class="mside">
       <div class="mtop"><div class="mk" id="mKpi"></div></div>

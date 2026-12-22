@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=3"></script>
 <script src="../shared/fwzugriff.js?v=2" data-app="aufgebot"></script>
+<script src="../shared/fwplattform.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Handy-Alarm</title>
@@ -102,7 +103,7 @@ ol.steps{margin:0 0 6px;padding-left:22px;font-size:15px}ol.steps li{margin:3px 
 </head>
 <body>
 <header class="top">
-  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" alt="FW RTL"></a>
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
   <h1>Handy-Alarm<small>Aufgebot aufs Handy · komme / komme nicht</small></h1>
   <span class="sync" id="sync">Startet …</span>
   <div id="clock">--:--</div>
@@ -154,7 +155,7 @@ ol.steps{margin:0 0 6px;padding-left:22px;font-size:15px}ol.steps li{margin:3px 
 <dialog id="dC"><form method="dialog"><h2 id="cTitle"></h2><p id="cText"></p><div class="dbtn"><button value="cancel">Abbrechen</button><button class="pri" value="ok" id="cOk" style="background:var(--red);border-color:var(--red)">OK</button></div></form></dialog>
 
 <div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
-  <img src="logo.png" alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center">Anmelden</h2>
+  <img src="logo.png" data-fw-logo alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center">Anmelden</h2>
   <p class="mute" style="margin:0 0 12px;font-size:14px">Alarm auslösen dürfen nur Konten (gleiches Konto wie ASÜ und Einstellungen). AdF benutzen die <a href="handy.html">Handy-Seite</a>.</p>
   <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
   <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
@@ -165,7 +166,7 @@ ol.steps{margin:0 0 6px;padding-left:22px;font-size:15px}ol.steps li{margin:3px 
 <script src="config.js?v=1"></script>
 <script src="../shared/fwsync.js?v=2"></script>
 <script src="../shared/fwui.js?v=1"></script>
-<script src="../shared/fwstamm.js?v=3"></script>
+<script src="../shared/fwstamm.js?v=5"></script>
 <script src="../shared/fwalarm.js?v=1"></script>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
 <script type="module" src="app.js?v=1.1.1"></script>

@@ -9,7 +9,7 @@ const VALHALLA = 'https://valhalla1.openstreetmap.de/route';
 // Öffentliche OpenStreetMap-Abfragedienste – oft überlastet, darum mehrere der Reihe nach versuchen
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 const TILE = 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg';
-const HOME = [47.4655, 9.5905];
+const HOME = (window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]); // Startort aus Einstellungen › Plattform
 const W_SP = 14, W_BX = 15;          // halbe Breite Sperr-Korridor / Bahnübergangs-Quadrat in Metern
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');

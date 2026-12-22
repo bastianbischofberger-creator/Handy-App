@@ -127,7 +127,7 @@ function draw() {
 }
 function initMap() {
   if (map || !window.L) return;
-  const F = fw(), c = W.lat != null ? [W.lat, W.lng] : F && F.lat ? [F.lat, F.lng] : [47.467, 9.589];
+  const F = fw(), c = W.lat != null ? [W.lat, W.lng] : F && F.lat ? [F.lat, F.lng] : (window.FWPlattform ? FWPlattform.home([47.467, 9.589]) : [47.467, 9.589]);
   if (W.lat == null && F && F.lat) { W.lat = F.lat; W.lng = F.lng; save('gg-karte', W); }
   map = L.map('map').setView(c, 16);
   L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 19, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(map);

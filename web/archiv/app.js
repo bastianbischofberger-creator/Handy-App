@@ -215,7 +215,7 @@ $('#eStats').addEventListener('click', e => { const b = e.target.closest('[data-
 let map = null, lay = null, lkDrawn = false;
 function drawLk() {
   const D = S.D, sk = D && lkData(D); if (!sk || !window.L || lkDrawn) return;
-  if (!map) { map = L.map('map', { attributionControl: false }).setView([47.4655, 9.5905], 15);
+  if (!map) { map = L.map('map', { attributionControl: false }).setView((window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]), 15);
     L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 20 }).addTo(map); lay = L.layerGroup().addTo(map); }
   map.invalidateSize(); lay.clearLayers();
   window.LAGE_TYPEN.drawReadOnly(L, map, lay, sk, {});

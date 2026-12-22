@@ -174,14 +174,14 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <summary style="cursor:pointer;font-weight:600">Mehr zu den Grunddaten: wo sie genutzt werden, übernehmen, Musterdaten</summary>
       <div class="sec" style="margin-top:14px">WO DIE GRUNDDATEN GENUTZT WERDEN</div>
       <ul class="uses">
-        <li><b>Personen</b>: ASÜ (Namen beim Trupp erfassen, Atemschutz-Nr. im QR-Code), Mehrfachereignisse (Personal disponieren), Handy-Alarm (Handys anmelden, wer kommt)</li>
-        <li><b>Fahrzeuge und Geräte</b>: Mehrfachereignisse (Mittel), Einsatzleiter (Mittel-Übersicht), Schadenmeldung (Vorschläge im Feld «Fahrzeug»)</li>
+        <li><b>Personen</b>: ASÜ (Namen beim Trupp erfassen, Atemschutz-Nr. im QR-Code), Mehrfachereignisse (Personal disponieren), Handy-Alarm (Handys anmelden, wer kommt), als Vorschläge beim Tippen: Startseite (Einsatzleiter), Einsatzjournal (Name, Einsatzleiter, Journalführer), Schichtplanung (Verantwortlich, Eintragen), Schadenmeldung (Gemeldet von)</li>
+        <li><b>Fahrzeuge und Geräte</b>: Mehrfachereignisse (Mittel), Einsatzleiter (Mittel-Übersicht), Schadenmeldung (Vorschläge bei «Fahrzeug» und «Gegenstand / Gerät»)</li>
       </ul>
       <div class="sec" style="margin-top:18px">AUS DEN APPS ÜBERNEHMEN</div>
       <p class="mute" style="margin:0 0 10px;font-size:14.5px">Holt Personen, Fahrzeuge und Geräte, die noch in der ASÜ oder bei den Mehrfachereignissen erfasst sind und hier fehlen. Musterdaten werden übersprungen.</p>
       <button type="button" id="bImp">Fehlende übernehmen</button>
       <div class="sec" style="margin-top:18px">MUSTERDATEN ZUM AUSPROBIEREN</div>
-      <p class="mute" style="margin:0 0 10px;font-size:14.5px">60 erfundene AdF mit Grad, Funktion und Atemschutz-Nr., 5 Fahrzeuge und 7 Geräte (je mit dem Knopf «Muster-… einfügen» oben in der Liste). Sie sind mit «Muster» markiert und lassen sich jederzeit mit einem Tipp wieder entfernen. Eigene Einträge bleiben dabei erhalten.</p>
+      <p class="mute" style="margin:0 0 10px;font-size:14.5px">60 erfundene AdF mit Grad, Funktion und Atemschutz-Nr., 10 Fahrzeuge und 7 Geräte (je mit dem Knopf «Muster-… einfügen» oben in der Liste). Sie sind mit «Muster» markiert und lassen sich jederzeit mit einem Tipp wieder entfernen. Eigene Einträge bleiben dabei erhalten.</p>
       <div class="bar"><button type="button" id="bMuster">60 Muster-AdF einfügen</button><button type="button" class="danger" id="bMusterDel">Musterdaten löschen <span id="cM"></span></button></div>
     </details>
   </section>
@@ -222,7 +222,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <dialog id="dC"><form method="dialog"><h2 id="cTitle"></h2><p id="cText"></p><div class="dbtn"><button value="cancel">Abbrechen</button><button class="pri" value="ok" style="background:var(--red);border-color:var(--red)">Löschen</button></div></form></dialog>
 <datalist id="grade"></datalist>
 <div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
-  <img src="logo.png" alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center">Anmelden</h2>
+  <img src="logo.png" data-fw-logo alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center">Anmelden</h2>
   <p class="mute" style="margin:0 0 12px;font-size:14px">Gleiches Konto wie ASÜ und Mehrfachereignisse.</p>
   <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
   <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
@@ -233,7 +233,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="config.js?v=1"></script>
 <script src="../shared/fwsync.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
-<script src="../shared/fwstamm.js?v=3"></script>
-<script type="module" src="app.js?v=1.4.2"></script>
+<script src="../shared/fwstamm.js?v=5"></script>
+<script type="module" src="app.js?v=1.4.3"></script>
 </body>
 </html>

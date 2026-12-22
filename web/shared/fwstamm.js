@@ -27,7 +27,7 @@ Oliver|Dörig|Wm|Gruppenführer|132;Karin|Signer|Sdt|Atemschutz|133;Luca|Nef|Sdt
     /* Live mitlesen. cb(daten | null). Fehler (z. B. keine Regeln) → null, App nutzt eigene Listen. */
     watch(F, fs, cb) {
       try {
-        return F.onSnapshot(F.doc(fs, 'config', 'stammdaten'), d => { const v = d.exists() ? d.data() : null; if (v && v.init) S.write(v); cb(v && v.init ? v : null); }, () => cb(null));
+        return F.onSnapshot(F.doc(fs, 'config', 'stammdaten'), d => { const v = d.exists() ? d.data() : null; if (v && v.init) { S.write(v); S.vorschlaegeNeu(); } cb(v && v.init ? v : null); }, () => cb(null));
       } catch (e) { cb(null); return () => {}; }
     },
     personen: d => arr(d && d.personen),
@@ -37,10 +37,38 @@ Oliver|Dörig|Wm|Gruppenführer|132;Karin|Signer|Sdt|Atemschutz|133;Luca|Nef|Sdt
     mfPersonal: d => S.personen(d).map(p => ({ id: p.id, vorname: p.vorname || '', name: p.name || '', rang: p.grad || '', fkt: p.fkt || '' })),
     /* Mehrfachereignisse: Fahrzeuge + Geräte als «Mittel» { id, name, gattung, info } */
     mfMittel: d => [...arr(d && d.fahrzeuge), ...arr(d && d.geraete)].map(m => ({ id: m.id, name: m.name || '', gattung: m.typ || String(m.name || '').replace(/\s*\d+$/, ''), info: m.info || '' })),
-    musterPersonen, musterFahrzeuge: () => musterMittel('f'), musterGeraete: () => musterMittel('g'),
+    musterPersonen,
+    /* Muster-Fahrzeuge für Einstellungen › Fahrzeuge (Bastians Liste 2026-12-22). Der Demo-Modus nutzt weiter MM (musterDoc), weil das Demo-Szenario deren IDs kennt. */
+    musterFahrzeuge: () => [['TLF', 'Tanklöschfahrzeug'], ['HLF', 'Hilfeleistungslöschfahrzeug'], ['RW', 'Rüstwagen'], ['ADL', 'Autodrehleiter'], ['MT', ''], ['VD-Bus', ''], ['AS-Bus', ''], ['Unimog', ''], ['Dodge', ''], ['ELF', '']]
+      .map(([name, info], i) => ({ id: 'mf' + i, name, typ: name, info, muster: true })),
+    musterGeraete: () => musterMittel('g'),
     /* Komplettes Muster-Dokument (Demo-Modus) */
     musterDoc: org => ({ init: true, org: org || 'Feuerwehr Rheineck-Thal-Lutzenberg', personen: musterPersonen(), fahrzeuge: musterMittel('f'), geraete: musterMittel('g'), muster: true }),
-    fahrzeugNamen: d => arr(d && d.fahrzeuge).map(f => f.name).filter(Boolean)
+    fahrzeugNamen: d => arr(d && d.fahrzeuge).map(f => f.name).filter(Boolean),
+    /* Anzeige einer Person: «Grad Name Vorname» */
+    label: p => [p && p.grad, p && p.name, p && p.vorname].filter(Boolean).join(' '),
+    /* Vorschläge in Eingabefeldern (Ebene Grunddaten → Apps): füllt eine <datalist> mit den Personen bzw. Fahrzeugen/Geräten
+       aus den Einstellungen und hängt sie an die Felder. Eigene Eingaben bleiben möglich (z. B. Gäste).
+       vorschlaege(['#eEl', '#nFu'])            → Personen
+       vorschlaege(['#alWas'], 'mittel')         → Fahrzeuge und Geräte
+       Ohne Grunddaten (noch nicht eingerichtet) passiert nichts. */
+    vorschlaege(sel, art) {
+      const id = art === 'mittel' ? 'fw-stamm-mittel' : 'fw-stamm-personen';
+      const run = () => {
+        const d = S.read(); if (!S.active(d)) return;
+        let dl = document.getElementById(id);
+        if (!dl) { dl = document.createElement('datalist'); dl.id = id; document.body.appendChild(dl); }
+        const werte = art === 'mittel' ? [...arr(d.fahrzeuge), ...arr(d.geraete)].map(m => m.name) : S.personen(d).map(S.label);
+        dl.replaceChildren(...[...new Set(werte.filter(Boolean))].map(v => { const o = document.createElement('option'); o.value = v; return o; }));
+        for (const q of [].concat(sel || [])) for (const el of document.querySelectorAll(q)) if (!el.getAttribute('list')) el.setAttribute('list', id);
+      };
+      if (document.body) run(); else document.addEventListener('DOMContentLoaded', run, { once: true });
+      if (!S._vs) { S._vs = []; addEventListener('storage', e => { if (e.key === KEY) S._vs.forEach(f => f()); }); }
+      S._vs.push(run);
+      return run;
+    },
+    /* Nach einer Änderung (z. B. watch) alle Vorschlagslisten neu füllen */
+    vorschlaegeNeu() { (S._vs || []).forEach(f => f()); }
   };
   window.FWStamm = S;
 })();
