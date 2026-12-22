@@ -40,7 +40,6 @@
     { id: 'route', name: 'Route & Sperren', path: 'route' },
     { id: 'plaene', name: 'Einsatzpläne', path: 'plaene' },
     { id: 'archiv', name: 'Einsatzarchiv', path: 'archiv' },
-    { id: 'arbeitszeit', name: 'Arbeitszeit', path: 'arbeitszeit' },
     { id: 'einstellungen', name: 'Einstellungen (inkl. Rollen & Benutzer)', path: 'einstellungen' }
   ];
   const lc = s => String(s || '').trim().toLowerCase();
