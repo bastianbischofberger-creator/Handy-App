@@ -23,7 +23,9 @@ jobs:
       - uses: actions/configure-pages@v5
       - name: Lagekarte Privat erzeugen
         run: sh tools/build-privat.sh
-      # Sicherheitsregel (CSP) vorübergehend aus – Fehlersuche «Startet …» (tools/csp.py)
+      # Sicherheitsregel (CSP): vorerst nur als Probe-Kopien (<app>-csptest/), die echten Seiten bleiben ohne
+      - name: Sicherheitsregel als Probe-Kopien
+        run: python3 tools/csp.py --probe
       - uses: actions/upload-pages-artifact@v4
         with:
           path: web
