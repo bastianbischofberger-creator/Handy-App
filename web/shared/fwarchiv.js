@@ -254,7 +254,7 @@ const CSS = `
 .fwa ul{list-style:none;margin:0 0 12px;padding:0;border:1px solid #e5e1dc;border-radius:10px}
 .fwa li{display:flex;gap:10px;padding:8px 12px;border-bottom:1px solid #eee}.fwa li:last-child{border:0}.fwa li b{flex:1}.fwa li span{color:#5b6166;text-align:right}
 .fwa .st{min-height:24px;font-weight:600;margin:6px 0 10px}.fwa .st.err{color:#c8102e}.fwa .st.ok{color:#1d7a46}
-.fwa .note{background:#fff6dc;border-left:4px solid #f2b705;padding:8px 12px;border-radius:6px;font-size:14.5px;margin:0 0 12px}
+.fwa .note{background:#fff6dc;border:2px solid #f2b705;padding:8px 12px;border-radius:6px;font-size:14.5px;margin:0 0 12px}
 .fwa .bt{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .fwa button{font:600 16px Barlow,sans-serif;min-height:46px;padding:8px 14px;border-radius:8px;border:1px solid #d8d4ce;background:#f7f6f4;color:#16181a;cursor:pointer}
 .fwa button.pri{background:#c8102e;border-color:#c8102e;color:#fff}.fwa button:disabled{opacity:.5;cursor:default}`;
