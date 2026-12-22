@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.20.1';
+const VERSION = '0.20.2';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -11,6 +11,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { if (!t) return '–'; const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const tagD = t => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? '' : pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.'; };  // Datum nur, wenn nicht von heute
 const hms = t => { const d = new Date(t); return hm(t) + ':' + pad(d.getSeconds()); };
 const dmy = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(); };
 const dt = t => t ? dmy(t) + ' ' + hm(t) : '–';
@@ -421,7 +422,7 @@ function who() {
   return (name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle) || alt;
 }
 /* Journal-Liste wie im Einsatzleiter: Zeit fett, Text, darunter klein wer; Prio-Meldungen markiert */
-const logLi = l => `<li class="${l.prio ? 'prio' : ''}"><time>${hm(l.t)}</time><span>${l.prio ? '<b>!</b> ' : ''}${esc(l.text)}${l.dev ? `<small>${esc(l.dev)}</small>` : ''}</span></li>`;
+const logLi = l => `<li class="${l.prio ? 'prio' : ''}"><time>${hm(l.t)}${tagD(l.t) ? `<small class="d">${tagD(l.t)}</small>` : ''}</time><span>${l.prio ? '<b>!</b> ' : ''}${esc(l.text)}${l.dev ? `<small>${esc(l.dev)}</small>` : ''}</span></li>`;
 const personal = () => {
   const l = Array.isArray(S.settings.personal) ? S.settings.personal : [];
   const g = Object.values(S.ci).filter(c => ciPid(c).startsWith('g_')).map(c => ({ id: 'g_' + c.id, vorname: c.vorname || '', name: c.nachname || c.name || 'Unbekannt', rang: c.rang || '', fkt: c.masch ? 'Maschinist' : '', gast: true }));

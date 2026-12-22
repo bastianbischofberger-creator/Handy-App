@@ -133,7 +133,7 @@ body.startmode .top{display:none}
 #qrBody svg{width:280px;height:280px}
 .jform{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
 .jform input{margin:0;min-height:42px}.jform button{min-height:42px}
-.qj{border-bottom:0;border-top:1px solid var(--line)}.qj button{flex:none;font-weight:700}.qj #jPrio{width:46px}.qj #jPrio.on{background:var(--warn);border-color:var(--warn);color:#16181a}.qj .jadd{background:#46536a;border-color:#46536a;color:#fff}
+.qj{border-bottom:1px solid var(--line)}#log time small.d,#log2 time small.d{display:block;font:400 11.5px Barlow,sans-serif;color:var(--mute)}.qj button{flex:none;font-weight:700}.qj #jPrio{width:46px}.qj #jPrio.on{background:var(--warn);border-color:var(--warn);color:#16181a}.qj .jadd{background:#46536a;border-color:#46536a;color:#fff}
 #log,#log2{list-style:none;margin:0;padding:0 0 6px;overflow:auto;font-size:14.5px}
 #tvInfos{list-style:none;margin:0;padding:0}#tvInfos li{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 14px;border-bottom:1px solid var(--line2)}#tvInfos li span{flex:1}#tvInfos li time{color:var(--mute);font-variant-numeric:tabular-nums}#tvInfos li button{min-height:34px;padding:0 10px}#tvInfos li.empty{color:var(--mute);font-size:14px}
 #log li,#log2 li{display:flex;gap:10px;padding:7px 14px;border-bottom:1px solid var(--line2)}
@@ -342,8 +342,8 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
       </div>
       <div class="box journal">
         <div class="boxh"><h2>Journal</h2><a class="btn" id="aJournal" href="../journal/">Öffnen</a></div>
-        <ul id="log"></ul>
         <form class="jform qj" id="fJournal"><input name="t" placeholder="Meldung eintragen …" autocomplete="off" aria-label="Meldung ins Journal"><button type="button" id="jPrio" title="Prio-Meldung" aria-pressed="false">!</button><button class="jadd">Eintragen</button></form>
+        <ul id="log"></ul>
       </div>
       </div>
     </div>
@@ -538,6 +538,6 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <script src="../shared/fwsync.js?v=3"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script src="app.js?v=0.20.1"></script>
+<script src="app.js?v=0.20.2"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
    Nach jedem Update der App-Dateien hier die Versionsnummer erhöhen. */
 importScripts('../shared/fwoffline-sw.js'); // Offlinemodus: Kartenkacheln aus dem Gerät
 self.fwKachelEigen = true; // Kacheln unten selbst (mit eigenem Zwischenspeicher), zuerst aber aus dem Offlinemodus
-const CACHE = 'mf-0.20.1';
+const CACHE = 'mf-0.20.2';
 const SHELL = ['../shared/fwstamm.js', '../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwcl.js', '../shared/fwmusterplaene.js', './', './index.html', './app.js', './config.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   './apple-touch-icon.png', './vendor/jspdf.umd.min.js', '../vendor/leaflet/leaflet.js', '../vendor/leaflet/leaflet.css',
   '../vendor/qrcode-generator/qrcode.js', './checkin.html', './checkin.js', '../shared/fwform.js', '../shared/fwsync.js', '../shared/fwui.js'];
