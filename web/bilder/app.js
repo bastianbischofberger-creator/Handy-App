@@ -1,6 +1,8 @@
 /* Einsatzbilder – Feuerwehr RTL (KP/iPad). Fotos pro Einsatz, Upload durch AdF per QR-Code (upload.html). */
 const CFG = window.BI_CONFIG || {}, BI = window.BI;
 const { esc, hm, dmy, uid } = BI;
+// Nur echte Bild-Daten (data:image/…) als Bildquelle zulassen
+const imgSrc = d => /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(String(d || '')) ? String(d) : '';
 // Einsatz-ID = langer Zufallsschlüssel: steckt im QR-Code für den Upload und ist nicht erratbar
 const key = () => Array.from(crypto.getRandomValues(new Uint8Array(15)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 24);
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -123,7 +125,7 @@ function renderHead() {
 }
 function renderGal() {
   $('#cnt').textContent = S.fotos.length ? `(${S.fotos.length})` : '';
-  $('#gal').innerHTML = S.fotos.length ? S.fotos.map((p, i) => `<div class="ph" data-i="${i}"><img src="${p.thumb}" alt="${esc(p.name)}" data-a="open" loading="lazy">
+  $('#gal').innerHTML = S.fotos.length ? S.fotos.map((p, i) => `<div class="ph" data-i="${i}"><img src="${esc(imgSrc(p.thumb))}" alt="${esc(p.name)}" data-a="open" loading="lazy">
       <div class="nm" data-a="ren" title="Umbenennen">${esc(p.name)}</div><div class="mt">${p.src === 'qr' ? '<span class="qr">QR</span>' : ''}${hm(p.t)} · ${esc(p.by || '')}</div></div>`).join('')
     : '<p class="empty" style="grid-column:1/-1">Noch keine Bilder. Foto aufnehmen, aus der Galerie wählen oder per QR-Code von den Handys der AdF.</p>';
 }
@@ -179,7 +181,7 @@ function lbOpen(i) { LB.open = true; LB.i = i; $('#lb').hidden = false; lbRender
 async function lbRender() {
   const p = S.fotos[LB.i]; if (!p) return lbClose();
   $('#lbName').innerHTML = `${esc(p.name)}<small>${dmy(p.t)} ${hm(p.t)} · ${esc(p.by || '')}${p.src === 'qr' ? ' · per QR' : ''} · ${LB.i + 1} / ${S.fotos.length}</small>`;
-  $('#lbImg').src = p.thumb; $('#lbLd').hidden = false; $('#lbLd').textContent = 'Lädt …';
+  $('#lbImg').src = imgSrc(p.thumb); $('#lbLd').hidden = false; $('#lbLd').textContent = 'Lädt …';
   $('#lbP').disabled = LB.i <= 0; $('#lbN').disabled = LB.i >= S.fotos.length - 1;
   try { const u = await full(p); if (S.fotos[LB.i] === p) { $('#lbImg').src = u; $('#lbLd').hidden = true; } }
   catch (e) { $('#lbLd').textContent = navigator.onLine ? 'Bild wird noch hochgeladen …' : 'Offline – nur Vorschau'; }
@@ -226,8 +228,8 @@ $('#qrPrint').onclick = () => {
   const e = cur(), w = window.open('', '_blank'); if (!w) return;
   w.document.write(`<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><title>Einsatzbilder</title><style>body{font-family:Helvetica,Arial,sans-serif;text-align:center;margin:40px}h1{font-size:30px}svg{width:340px;height:340px}img{width:100px}</style></head><body>
     <img src="${new URL('logo.png', location.href).href}" alt=""><h1>Einsatzbilder: ${esc(e.title)}</h1><p style="font-size:18px">Fotos vom Einsatz hier hochladen</p>${qrSvg(upUrl(), 10)}
-    <p style="font-size:18px"><b>1.</b> QR-Code scannen &nbsp; <b>2.</b> Name eingeben &nbsp; <b>3.</b> Fotografieren oder Bilder wählen</p><script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
-  w.document.close();
+    <p style="font-size:18px"><b>1.</b> QR-Code scannen &nbsp; <b>2.</b> Name eingeben &nbsp; <b>3.</b> Fotografieren oder Bilder wählen</p></body></html>`);
+  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 500);
 };
 
 boot();

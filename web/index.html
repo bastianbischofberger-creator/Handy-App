@@ -2208,27 +2208,29 @@
     }
     function decodeLage(b64) {
       const data = JSON.parse(decodeURIComponent(escape(atob(b64.replace(/-/g, '+').replace(/_/g, '/')))));
-      if (!data || data.v !== 1 || !Array.isArray(data.s) || !Array.isArray(data.l)) throw new Error('lage');
-      const symbols = data.s.filter((x) => ITEM_TYPES.some((t) => t.id === x[0])).map((x) => {
-        const it = { id: newId(), typeId: x[0], coordinate: { latitude: x[1] / 1e5, longitude: x[2] / 1e5 }, z: x[5] };
-        if (x[3]) it.rotation = x[3];
-        if (x[4] !== 1) it.scale = x[4];
+      if (!data || data.v !== 1 || !Array.isArray(data.s) || !Array.isArray(data.l) || !Array.isArray(data.c)) throw new Error('lage');
+      // Ein Link kann von irgendwem gebastelt sein: nur Zahlen übernehmen, wo Zahlen hingehören (Schutz vor eingeschleustem Code)
+      const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+      const symbols = data.s.filter((x) => Array.isArray(x) && ITEM_TYPES.some((t) => t.id === x[0])).map((x) => {
+        const it = { id: newId(), typeId: x[0], coordinate: { latitude: num(x[1], 0) / 1e5, longitude: num(x[2], 0) / 1e5 }, z: num(x[5], 17) };
+        if (num(x[3], 0)) it.rotation = num(x[3], 0);
+        if (num(x[4], 1) !== 1) it.scale = Math.min(10, Math.max(0.05, num(x[4], 1)));
         if (x[0] === 'text') {
           it.text = String(x[6] || '').slice(0, 80);
           it.color = isPenColor(x[7]) ? x[7] : '#000000';
         }
         return it;
       }).filter((it) => it.typeId !== 'text' || it.text);
-      const lines = data.l.filter((x) => LINE_TYPES.some((t) => t.id === x[0])).map((x) => {
+      const lines = data.l.filter((x) => Array.isArray(x) && Array.isArray(x[1]) && LINE_TYPES.some((t) => t.id === x[0])).map((x) => {
         const points = [];
         let a = 0, o = 0;
         for (let i = 0; i + 1 < x[1].length; i += 2) {
-          a += x[1][i]; o += x[1][i + 1];
+          a += num(x[1][i], 0); o += num(x[1][i + 1], 0);
           points.push({ latitude: a / 1e5, longitude: o / 1e5 });
         }
         const ln = { id: newId(), typeId: x[0], points };
-        if (x[2] !== 1) ln.scale = x[2];
-        if (x[3]) ln.color = x[3];
+        if (num(x[2], 1) !== 1) ln.scale = Math.min(10, Math.max(0.05, num(x[2], 1)));
+        if (x[3] && isPenColor(x[3])) ln.color = x[3];
         return ln;
       });
       const d = { symbols, lines };
@@ -2240,7 +2242,7 @@
       if (Array.isArray(data.p) && typeof data.p[0] === 'number' && typeof data.p[1] === 'number') {
         d.pin = { latitude: data.p[0] / 1e5, longitude: data.p[1] / 1e5, label: String(data.p[2] || '').slice(0, 120) };
       }
-      return { editable: data.e === 1, center: [data.c[0] / 1e5, data.c[1] / 1e5], zoom: data.c[2], drawing: d };
+      return { editable: data.e === 1, center: [num(data.c[0], 4700000) / 1e5, num(data.c[1], 900000) / 1e5], zoom: num(data.c[2], 13), drawing: d };
     }
 
     // ---------- Optionen ----------
@@ -2588,10 +2590,10 @@
     // Adresse oder Ort suchen (kostenlose Suche von swisstopo) und dort die rote Nadel setzen
     const SEARCH_URL = 'https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&sr=4326&limit=8&searchText=';
     const plainLabel = (html) => {
-      const d = document.createElement('div');
       // «Bahnhofstrasse 5 <b>8001 Zürich</b>» → «Bahnhofstrasse 5, 8001 Zürich»
-      d.innerHTML = String(html).replace(/([^>\s])\s+<b>/, '$1, <b>');
-      return d.textContent.replace(/\s+/g, ' ').trim();
+      // DOMParser statt innerHTML: so wird nichts geladen oder ausgeführt
+      const doc = new DOMParser().parseFromString(String(html).replace(/([^>\s])\s+<b>/, '$1, <b>'), 'text/html');
+      return doc.body.textContent.replace(/\s+/g, ' ').trim();
     };
     function searchAddress(prefill, onPick, title) {
       dialog(title || '🔍 Adresse suchen', '', [], true);

@@ -30,7 +30,7 @@ async function boot() {
   F.onSnapshot(F.query(F.collection(fs, 'bi_einsaetze', eid, 'fotos'), F.where('uid', '==', uid)), q => {
     const l = q.docs.map(d => d.data()).sort((a, b) => b.t - a.t);
     $('#cnt').textContent = l.length ? `(${l.length})` : '';
-    $('#mine').innerHTML = l.map(p => `<img src="${p.thumb}" alt="">`).join('') || '<span class="mute" style="grid-column:1/-1">Noch keine.</span>';
+    $('#mine').innerHTML = l.map(p => `<img src="${String(p.thumb || "").startsWith("data:image/") ? BI.esc(p.thumb) : ""}" alt="">`).join('') || '<span class="mute" style="grid-column:1/-1">Noch keine.</span>';
   }, () => {});
 }
 function showName() { $('#sMain').hidden = true; $('#sName').hidden = false; $('#nm').value = ME.name || ''; }

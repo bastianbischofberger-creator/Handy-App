@@ -37,7 +37,7 @@ async function boot() {
     appRef = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     auth = Au.getAuth(appRef); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
     try { fs = F.initializeFirestore(appRef, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(appRef); }
-  } catch (e) { $('#vLoad').innerHTML = '<p class="err">Keine Verbindung. Beim ersten Öffnen braucht es Internet.</p><button class="wide" onclick="location.reload()">Nochmals versuchen</button>'; return; }
+  } catch (e) { $('#vLoad').innerHTML = '<p class="err">Keine Verbindung. Beim ersten Öffnen braucht es Internet.</p><button class="wide" id="vRetry">Nochmals versuchen</button>'; $('#vRetry').onclick = () => location.reload(); return; }
   A.onAuthStateChanged(auth, u => {
     if (!u) { A.signInAnonymously(auth).catch(() => { $('#vLoad').innerHTML = '<p class="err">Anmeldung nicht möglich – Internet prüfen.</p>'; }); return; }
     if (S.uid === u.uid) return; S.uid = u.uid; watchDev();
@@ -140,7 +140,7 @@ function renderAlarm() {
   $('#eta').hidden = !(m && m.st === 'komme');
   $('#etaB').innerHTML = AL.ETA.map(n => `<button type="button" data-eta="${n}" class="${m && m.eta === n ? 'on' : ''}">${n}${n === 20 ? '+' : ''} Min.</button>`).join(' ');
   const z = AL.zaehlen([], S.antw, []);
-  $('#whoBox').innerHTML = `<h3>Es kommen ${z.komme.length}${z.nicht.length ? ` · ${z.nicht.length} nicht` : ''}</h3><ul>${z.komme.map(r => `<li><span>${esc(r.name)}</span>${r.eta ? `<em>${r.eta} Min.</em>` : ''}</li>`).join('') || '<li class="mute">Noch niemand</li>'}</ul>`;
+  $('#whoBox').innerHTML = `<h3>Es kommen ${z.komme.length}${z.nicht.length ? ` · ${z.nicht.length} nicht` : ''}</h3><ul>${z.komme.map(r => `<li><span>${esc(r.name)}</span>${+r.eta > 0 ? `<em>${Math.round(+r.eta)} Min.</em>` : ''}</li>`).join('') || '<li class="mute">Noch niemand</li>'}</ul>`;
 }
 async function antworten(st, eta) {
   if (!S.alarm || !S.dev) return; stopAlarm(); LS.set('al-quiet', S.alarm.id);
