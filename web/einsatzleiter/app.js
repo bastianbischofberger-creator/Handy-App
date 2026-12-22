@@ -96,10 +96,18 @@ function openKey(key) {
   subs.E = F.onSnapshot(F.doc(fs, 'el_einsaetze', key), { includeMetadataChanges: true }, d => {
     if (!d.exists()) { if (!d.metadata.fromCache) { S.E = null; renderNone(); } return; }
     const first = !S.E || S.E._key !== key; S.E = { ...d.data(), _key: key }; S.err = ''; sync();
-    if (first) { $('#eStufe').value = S.E.stufe || ''; watchOthers(); mapReset = true; }
+    if (first) { $('#eStufe').value = S.E.stufe || ''; watchOthers(); mapReset = true; fwSetzen(); }
     render(); drawMap(); if (first) wetter();
   }, fail);
   subs.jl = F.onSnapshot(F.query(F.collection(fs, 'journale', key, 'eintraege'), F.orderBy('t', 'desc'), F.limit(10)), q => { S.jl = q.docs.map(d => d.data()); renderJ(); }, soft);
+}
+/* Der im Einsatzleiter geöffnete Einsatz wird auf diesem Gerät der aktive Einsatz – so öffnen Lagekarte, Journal,
+   Atemschutz und Bilder aus der Schnellwahl direkt diesen Einsatz */
+function fwSetzen() {
+  const E = S.E; if (!E || E.closed || !E.t || !E.bez || (E.fw && E.fw !== 'fw-' + E.t)) return;
+  const FW = fwRead(); if (FW && FW.t === E.t) return;
+  try { localStorage.setItem('fw-einsatz', JSON.stringify({ bez: E.bez, adr: E.adr || '', el: E.el || '', lat: E.lat ?? null, lng: E.lng ?? null, t: E.t, quelle: 'Einsatzleiter' })); } catch (e) {}
+  try { window.dispatchEvent(new Event('fw-einsatz')); } catch (e) {}
 }
 /* ASÜ-Einsatz und Mehrfachereignis zum gleichen Einsatz */
 function watchOthers() {
@@ -264,15 +272,15 @@ let map = null, lay = null, mapReset = false, lkFit = false, lkInfo = null;
 function drawMap() {
   if (!S.E || !window.L) return;
   if (!map) { map = L.map('map', { zoomControl: true, attributionControl: false }).setView((window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]), window.FWPlattform ? FWPlattform.zoom(14) : 14);
-    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 19 }).addTo(map); lay = L.layerGroup().addTo(map);
+    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 20 }).addTo(map); // Luftbild (Bastian 2026-12-22) lay = L.layerGroup().addTo(map);
     map.on('zoomend', () => { if (S.lk) drawMap(); });   // Symbole der Skizze wachsen mit dem Zoom
     const Info = L.Control.extend({ onAdd: () => { lkInfo = L.DomUtil.create('div', 'lkInfo'); return lkInfo; } });
     new Info({ position: 'bottomleft' }).addTo(map); }
   lay.clearLayers();
   for (const o of curPlans()) {
-    if (o.geo === 'linie' && o.pts.length > 1) L.polyline(o.pts, { color: '#44546a', weight: 5 }).bindTooltip(o.name).addTo(lay);
-    else if (o.geo === 'flaeche' && o.pts.length > 2) L.polygon(o.pts, { color: '#44546a', weight: 2 }).bindTooltip(o.name).addTo(lay);
-    else if (o.lat != null) L.circle([o.lat, o.lng], { radius: window.FWPlattform ? FWPlattform.planR(o) : (o.radius || 100), color: '#44546a', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
+    if (o.geo === 'linie' && o.pts.length > 1) L.polyline(o.pts, { color: '#fff', weight: 5, opacity: .85 }).bindTooltip(o.name).addTo(lay);
+    else if (o.geo === 'flaeche' && o.pts.length > 2) L.polygon(o.pts, { color: '#fff', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
+    else if (o.lat != null) L.circle([o.lat, o.lng], { radius: window.FWPlattform ? FWPlattform.planR(o) : (o.radius || 100), color: '#fff', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
   }
   const LT = window.LAGE_TYPEN, sk = S.lk && S.lk.dr;
   if (sk && LT) LT.drawReadOnly(L, map, lay, sk, { noPin: S.E.lat != null });

@@ -237,7 +237,9 @@ function openFw(FW) {
 function goHome() {
   if (!myName()) { $('#myName').value = ''; show('vName'); return; }
   const FW = fwRead();
-  if (FW) { const j = S.list.find(x => x.id === fwId(FW)); if (!j || !j.closed) return openFw(FW); }
+  // aus der Schnellwahl des Einsatzleiters (#einsatz): Journal dieses Einsatzes öffnen, auch wenn es abgeschlossen ist
+  const ein = location.hash === '#einsatz'; if (ein) history.replaceState(null, '', location.pathname + location.search);
+  if (FW) { const j = S.list.find(x => x.id === fwId(FW)); if (!j || !j.closed) return openFw(FW); if (ein) { S.view = null; return openJ(j.id); } }
   const cur = LP.get('cur');
   if (cur) return openJ(cur);
   const open = S.list.filter(j => !j.closed);

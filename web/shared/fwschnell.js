@@ -5,7 +5,9 @@
    Es erscheinen nur Apps, die die Rolle öffnen darf (FWZugriff.allows, wie die Kacheln der Startseite).
    Einbinden (nach fwzugriff.js):  <script src="../shared/fwschnell.js?v=1" data-app="journal" defer></script>
    Die Leiste kommt in den roten Kopf (header.top / .dTop), immer als eigene Zeile unter Logo und Titel
-   (in jeder App gleich); hat sie nicht Platz, wischt man sie zur Seite. In der Kartenansicht der Lagekarte
+   (in jeder App gleich); hat sie nicht Platz, wischt man sie zur Seite.
+   Lagekarte und Journal öffnen mit «#einsatz» direkt die Skizze bzw. das Journal des aktiven Einsatzes (fw-einsatz);
+   Atemschutz und Bilder öffnen den aktiven Einsatz ohnehin von selbst. In der Kartenansicht der Lagekarte
    (ohne roten Kopf) liegt sie als schmaler roter Streifen oben über der Karte. */
 (function () {
   'use strict';
@@ -63,10 +65,13 @@ body.fwq-karte #top{top:calc(var(--fwq-h,54px) + 8px)}`;
     const Z = window.FWZugriff; if (!Z) return true;
     try { return Z.allows(Z.read(), id); } catch (e) { return true; }
   }
+  const aktiv = () => { try { const e = JSON.parse(localStorage.getItem('fw-einsatz') || 'null'); return !!(e && e.bez); } catch (x) { return false; } };
   function html() {
     return LISTE.filter(x => darf(x.id)).map(x => {
       const cur = x.id === APP;
-      return `<a href="${esc(ROOT + x.p)}"${cur ? ' class="cur" aria-current="page"' : ''} title="${esc(x.t)}"><svg viewBox="0 0 24 24" aria-hidden="true">${x.i}</svg><span>${esc(x.t)}</span></a>`;
+      // Lagekarte und Journal: direkt den Einsatz öffnen (Skizze / Journal), statt der Übersicht
+      const h = (x.id === 'lagekarte' || x.id === 'journal') && aktiv() ? '#einsatz' : '';
+      return `<a href="${esc(ROOT + x.p + h)}"${cur ? ' class="cur" aria-current="page"' : ''} title="${esc(x.t)}"><svg viewBox="0 0 24 24" aria-hidden="true">${x.i}</svg><span>${esc(x.t)}</span></a>`;
     }).join('');
   }
   const navs = [];
@@ -107,8 +112,8 @@ body.fwq-karte #top{top:calc(var(--fwq-h,54px) + 8px)}`;
     if (APP === 'lagekarte' && document.getElementById('map')) karte();
     fill();
     // Rolle wird nach dem Login nachgeladen (fwzugriff.js meldet das) – dann Knöpfe neu
-    window.addEventListener('fw-zugriff', fill);
-    window.addEventListener('storage', e => { if (e.key === 'fw-zugriff' || e.key === 'fw-rolle-wahl') fill(); });
+    window.addEventListener('fw-zugriff', fill); window.addEventListener('fw-einsatz', fill);
+    window.addEventListener('storage', e => { if (e.key === 'fw-zugriff' || e.key === 'fw-rolle-wahl' || e.key === 'fw-einsatz') fill(); });
     window.addEventListener('resize', () => requestAnimationFrame(fit));
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
   }

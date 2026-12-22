@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=4"></script>
 <script src="../shared/fwzugriff.js?v=8" data-app="einsatzleiter"></script>
-<script src="../shared/fwschnell.js?v=3" data-app="einsatzleiter" defer></script>
+<script src="../shared/fwschnell.js?v=4" data-app="einsatzleiter" defer></script>
 <script src="../shared/fwplattform.js?v=4"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -169,12 +169,12 @@ main{max-width:1600px}
       </div>
       <div class="col">
         <section class="card"><h2>Gebäude · Atemschutz <a class="btn" href="../asue/">Atemschutzüberwachung öffnen</a></h2><div id="bau"></div></section>
-        <section class="card"><h2>Lage <a class="btn" href="../">Lagekarte öffnen</a></h2><div id="map"></div></section>
+        <section class="card"><h2>Lage <a class="btn" href="../#einsatz">Lagekarte öffnen</a></h2><div id="map"></div></section>
       </div>
       <div class="col c3">
         <section class="card"><h2>Einsatzdokumente <a class="btn" href="../plaene/">Alle Pläne</a></h2><div id="docs"></div></section>
         <section class="card"><h2>Mittel <a class="btn" href="../mehrfach/" id="aMf">Mehrfachereignisse</a></h2><div id="mittel"></div></section>
-        <section class="card"><h2>Kurzjournal <a class="btn" href="../journal/">Journal</a></h2><ul class="log" id="jLog"></ul>
+        <section class="card"><h2>Kurzjournal <a class="btn" href="../journal/#einsatz">Journal</a></h2><ul class="log" id="jLog"></ul>
           <div class="qj"><input id="qTxt" placeholder="Meldung eintragen …" autocomplete="off"><button type="button" id="qPrio" title="Prio-Meldung">!</button><button type="button" class="pri" id="qAdd">Eintragen</button></div></section>
       </div>
     </div>
@@ -205,6 +205,6 @@ main{max-width:1600px}
 <script src="../shared/fwmatch.js?v=2"></script>
 <script src="../shared/fwcl.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script type="module" src="app.js?v=1.2.2"></script>
+<script type="module" src="app.js?v=1.2.3"></script>
 </body>
 </html>
