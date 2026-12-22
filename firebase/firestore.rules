@@ -32,6 +32,12 @@ service cloud.firestore {
         && 'einstellungen' in get(/databases/$(database)/documents/rollen/$(get(/databases/$(database)/documents/benutzer/$(myMail())).data.rolle)).data.apps);
     }
 
+    // Einzelrecht einer Rolle in einer App (Einstellungen › Rollen, Häkchen unter der App)
+    function recht(app, r) {
+      return owner() || (member()
+        && r in get(/databases/$(database)/documents/rollen/$(get(/databases/$(database)/documents/benutzer/$(myMail())).data.rolle)).data.rechte[app]);
+    }
+
     // ---------- Rollen & Benutzer (App «Einstellungen») ----------
     match /rollen/{rid} {
       allow read: if staff();
@@ -169,35 +175,45 @@ service cloud.firestore {
     function alDev() {
       return request.auth != null && exists(/databases/$(database)/documents/al_geraete/$(request.auth.uid));
     }
+    // Rechte der Rolle (Einstellungen › Rollen › Handy-Alarm): ansehen, ausloesen, beenden, handys
+    function alSee() {
+      return recht('aufgebot', 'ansehen') || recht('aufgebot', 'ausloesen') || recht('aufgebot', 'beenden') || recht('aufgebot', 'handys');
+    }
     match /al_einladungen/{code} {
-      allow get: if staff() || (request.auth != null && resource.data.aktiv == true);
-      allow list, write: if staff();
+      allow get: if alSee() || (request.auth != null && resource.data.aktiv == true);
+      allow list: if alSee();
+      allow write: if recht('aufgebot', 'handys');
     }
     match /al_geraete/{uid} {
-      allow get: if staff() || (request.auth != null && request.auth.uid == uid);
-      allow list: if staff();
-      allow delete: if staff() || (request.auth != null && request.auth.uid == uid);
+      allow get: if alSee() || (request.auth != null && request.auth.uid == uid);
+      allow list: if alSee();
+      allow delete: if recht('aufgebot', 'handys') || (request.auth != null && request.auth.uid == uid);
       allow create: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['inv', 'pid', 'name', 't', 'ua', 'seen'])
         && request.resource.data.inv is string
         && get(/databases/$(database)/documents/al_einladungen/$(request.resource.data.inv)).data.aktiv == true
         && request.resource.data.pid == get(/databases/$(database)/documents/al_einladungen/$(request.resource.data.inv)).data.pid
         && request.resource.data.name == get(/databases/$(database)/documents/al_einladungen/$(request.resource.data.inv)).data.name;
-      allow update: if staff() || (request.auth != null && request.auth.uid == uid
+      allow update: if recht('aufgebot', 'handys') || (request.auth != null && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen', 'ua', 'push']));
     }
     match /al_alarme/{aid} {
-      allow read: if staff() || alDev();
-      allow write: if staff();
+      allow read: if alSee() || alDev();
+      // Auslösen = neuer, laufender Alarm; Beenden = nur «aktiv» und «ende» ändern
+      allow create: if recht('aufgebot', 'ausloesen') && request.resource.data.aktiv == true;
+      allow update: if owner() || (recht('aufgebot', 'beenden')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aktiv', 'ende']));
+      allow delete: if owner();
       match /antw/{pid} {
-        allow read: if staff() || alDev();
-        allow create, update: if staff() || (alDev()
+        allow read: if alSee() || alDev();
+        allow create, update: if owner() || (alDev()
           && get(/databases/$(database)/documents/al_geraete/$(request.auth.uid)).data.pid == pid
           && request.resource.data.keys().hasOnly(['st', 'eta', 'pid', 'name', 't'])
           && request.resource.data.st in ['komme', 'nicht']
           && request.resource.data.pid == pid
           && request.resource.data.name == get(/databases/$(database)/documents/al_geraete/$(request.auth.uid)).data.name
           && get(/databases/$(database)/documents/al_alarme/$(aid)).data.aktiv == true);
+        allow delete: if owner();
       }
     }
 
