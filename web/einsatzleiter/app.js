@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -327,13 +327,20 @@ function pdfDoc(o) {
   })().catch(e => { delete pdfCache[k]; throw e; });
   return pdfCache[k];
 }
-async function pageTo(doc, n, cv, wCss, hCss) {   // Seite n so gross wie möglich in wCss × hCss (ganz sichtbar)
-  const pg = await doc.getPage(n), v1 = pg.getViewport({ scale: 1 }), sc = Math.min(wCss / v1.width, hCss ? hCss / v1.height : Infinity), dpr = Math.min(window.devicePixelRatio || 1, 3);
+async function pageTo(doc, n, cv, wCss, hCss, z) {   // Seite n so gross wie möglich in wCss × hCss (ganz sichtbar), mal Zoom z
+  const pg = await doc.getPage(n), v1 = pg.getViewport({ scale: 1 }), sc = Math.min(wCss / v1.width, hCss ? hCss / v1.height : Infinity) * (z || 1);
+  const dpr = Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(12e6 / (v1.width * v1.height * sc * sc)));   // Leinwand höchstens 12 MP (iPhone-Grenze)
   const vp = pg.getViewport({ scale: sc * dpr });
-  cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); cv.style.width = Math.round(vp.width / dpr) + 'px'; cv.style.height = Math.round(vp.height / dpr) + 'px';
-  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  // zuerst unsichtbar zeichnen, dann austauschen: beim Zoomen bleibt das alte Bild stehen, bis das scharfe fertig ist
+  const tmp = document.createElement('canvas'); tmp.width = Math.round(vp.width); tmp.height = Math.round(vp.height);
+  const g = tmp.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, tmp.width, tmp.height);
   if (cv._task) try { cv._task.cancel(); } catch (e) {}
-  cv._task = pg.render({ canvasContext: g, viewport: vp }); try { await cv._task.promise; } catch (e) { if (e && e.name === 'RenderingCancelledException') return; throw e; }
+  const task = cv._task = pg.render({ canvasContext: g, viewport: vp });
+  try { await task.promise; } catch (e) { if (e && e.name === 'RenderingCancelledException') return; throw e; }
+  if (cv._task !== task) return; cv._task = null;
+  cv.width = tmp.width; cv.height = tmp.height; cv.getContext('2d').drawImage(tmp, 0, 0);
+  cv.style.width = Math.round(vp.width / dpr) + 'px'; cv.style.height = Math.round(vp.height / dpr) + 'px';
+  tmp.width = tmp.height = 0;
 }
 let pvT = null;
 async function pvDraw() {
@@ -361,15 +368,31 @@ async function pvOpen(id, page) {
 function pvBuild(go) {
   const B = $('#pvB'), doc = V.doc; if (!doc) return;
   if (V.io) V.io.disconnect();
-  B.innerHTML = Array.from({ length: doc.numPages }, (_, i) => `<div class="pvpg" data-n="${i + 1}"><canvas></canvas><span>${i + 1}</span></div>`).join('');
-  const w = (B.clientWidth - 24) * V.zoom, h = V.zoom === 1 ? B.clientHeight - 24 : 0;
+  B.innerHTML = '<div class="pvin">' + Array.from({ length: doc.numPages }, (_, i) => `<div class="pvpg" data-n="${i + 1}"><canvas></canvas><span>${i + 1}</span></div>`).join('') + '</div>';
+  $('#dPv').classList.toggle('one', doc.numPages < 2);
+  V.fw = B.clientWidth - 24; V.fh = B.clientHeight - 24;   // Zoom 1 = ganze Seite sichtbar; Zoom z = z-mal so gross
   // Platz reservieren (Seitenverhältnis der 1. Seite), dann nur sichtbare Seiten zeichnen
-  doc.getPage(1).then(p => { const v = p.getViewport({ scale: 1 }), sc = Math.min(w / v.width, h ? h / v.height : Infinity);
-    B.querySelectorAll('.pvpg').forEach(d => { d.style.minHeight = Math.round(v.height * sc) + 'px'; });
-    V.io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting && !en.target._done) { en.target._done = true; pageTo(doc, +en.target.dataset.n, en.target.querySelector('canvas'), w, h).then(() => { en.target.style.minHeight = ''; }).catch(() => {}); } }), { root: B, rootMargin: '600px 0px' });
+  doc.getPage(1).then(p => { const v = p.getViewport({ scale: 1 }), sc = Math.min(V.fw / v.width, V.fh / v.height) * V.zoom;
+    B.querySelectorAll('.pvpg').forEach(d => { d.style.minHeight = Math.round(v.height * sc) + 'px'; d.style.minWidth = Math.round(v.width * sc) + 'px'; });
+    V.io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting && !en.target._done) { en.target._done = true; pageTo(doc, +en.target.dataset.n, en.target.querySelector('canvas'), V.fw, V.fh, V.zoom).then(() => { en.target.style.minHeight = ''; en.target.style.minWidth = ''; }).catch(() => {}); } }), { root: B, rootMargin: '600px 600px' });
     B.querySelectorAll('.pvpg').forEach(d => V.io.observe(d));
     pvGo(go, false); });
 }
+/* Zoomen (Zwei Finger, Doppeltipp, − / +): Seiten sofort grösser/kleiner (unscharf), dann scharf neu zeichnen.
+   fx/fy = Punkt im Inhalt, der unter mx/my im Fenster bleiben soll. */
+function pvZoom(z, fx, fy, mx, my) {
+  const B = $('#pvB'), el = B.querySelector('.pvin'); z = Math.min(5, Math.max(1, z)); if (z < 1.05) z = 1;
+  const k = z / V.zoom; V.zoom = z; if (!el) return;
+  el.style.transform = '';
+  const px = (s, f) => s ? (parseFloat(s) * f) + 'px' : s;
+  el.querySelectorAll('.pvpg').forEach(d => { const c = d.querySelector('canvas');
+    c.style.width = px(c.style.width, k); c.style.height = px(c.style.height, k);
+    d.style.minHeight = px(d.style.minHeight, k); d.style.minWidth = px(d.style.minWidth, k);
+    d._done = false; if (V.io) { V.io.unobserve(d); V.io.observe(d); } });
+  B.scrollLeft = (fx - 12) * k + 12 - mx; B.scrollTop = (fy - 12) * k + 12 - my;
+}
+const pvZoomBtn = f => { const B = $('#pvB'), mx = B.clientWidth / 2, my = B.clientHeight / 2; pvZoom(V.zoom * f, B.scrollLeft + mx, B.scrollTop + my, mx, my); };
+if (window.FWPinch) FWPinch.attach($('#pvB'), { zoom: () => V.zoom, min: 1, max: 5, done: pvZoom });
 function pvGo(n, smooth) {
   if (!V.doc) return; n = Math.min(Math.max(1, n), V.doc.numPages); const d = $(`#pvB .pvpg[data-n="${n}"]`);
   if (d) d.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' }); V.page = n; pvLabel();
@@ -386,7 +409,7 @@ $('#pvB').addEventListener('scroll', () => {
 $('#dPv').addEventListener('click', e => {
   const b = e.target.closest('[data-v]'); if (!b) return; const a = b.dataset.v;
   if (a === 'prev') pvGo(V.page - 1, true); if (a === 'next') pvGo(V.page + 1, true);
-  if (a === 'zin' || a === 'zout') { V.zoom = Math.min(4, Math.max(1, V.zoom * (a === 'zin' ? 1.5 : 1 / 1.5))); if (V.zoom < 1.1) V.zoom = 1; pvBuild(V.page); }
+  if (a === 'zin' || a === 'zout') pvZoomBtn(a === 'zin' ? 1.5 : 1 / 1.5);
   if (a === 'klein') $('#dPv').close();
 });
 $('#dPv').addEventListener('close', () => {

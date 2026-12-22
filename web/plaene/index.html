@@ -79,8 +79,13 @@ dialog.pvd[open]{display:flex}
 .pvbody .empty{color:#fff}
 .pvpg{position:relative;flex:none}.pvpg canvas{display:block;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .pvpg span{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:700;padding:1px 7px;border-radius:6px}
+.pvbody{display:block}.pvin{display:flex;flex-direction:column;align-items:flex-start;gap:12px;width:max-content;min-width:100%;transform-origin:0 0}
+.pvin .pvpg{margin-inline:auto}
+dialog.pvd.one .pvnav.pg{display:none}
+.pvbody:focus{outline:none}
 .pdfic.no{color:var(--mute);font-size:10px;text-align:center;line-height:1.1}
 .li-t .nopdf{color:var(--red);font-weight:700}
+#tabs{display:none}
 /* Formular */
 dialog{border:0;border-radius:14px;padding:0;width:min(1100px,96vw);max-height:94vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
@@ -105,6 +110,7 @@ input[type=range]{padding:0;min-height:36px;accent-color:var(--c)}
 .top .sync{color:#fff}
 /* Handy (schmal): flacher Kopf, Karte zuoberst, Liste darunter. iPad/PC unverändert. */
 @media(max-width:600px){
+#tabs{display:flex}
 .top{gap:8px 10px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;flex-wrap:nowrap}
 .top a.logo{width:38px;height:40px}
 .top h1{font-size:20px}
@@ -116,7 +122,17 @@ main{display:flex;flex-direction:column;padding-top:10px}
 .lay>section:last-child{order:1;margin-bottom:12px}
 .bar{order:2}
 .lay>section.card{order:3}
-#map{height:42vh;min-height:240px}
+/* Umschalter «Karte | Einsatzpläne» (Bastian 2026-12-22) */
+.tabs{display:flex;order:0;margin-bottom:10px;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.tabs button{flex:1;min-height:42px;border:0;border-radius:8px;background:transparent;font-size:17px}
+.tabs button.on{background:var(--c);color:#fff}
+body.t-karte .bar,body.t-karte .lay>section.card{display:none}
+body.t-liste .lay>section:last-child{display:none}
+#map{height:calc(100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:280px}
+.bar{gap:8px}
+.bar>button{min-height:36px;padding:4px 10px;font-size:14px}
+section:has(#det:not([hidden])) #map{height:45dvh;min-height:240px}
+.pvbar>b{flex-basis:100%}
 .det{margin-top:10px}.det .info{overflow-wrap:anywhere}
 .det .acts{flex-direction:row;flex-wrap:wrap;min-width:0;width:100%}.det .acts button{flex:1 1 auto}
 #cG{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:2px;scrollbar-width:none}
@@ -139,6 +155,7 @@ input[type=range]:disabled{opacity:.45}
   <span class="sync" id="sync">Startet …</span>
 </header>
 <main>
+  <div class="tabs" id="tabs" role="tablist"><button type="button" data-t="karte">Karte</button><button type="button" data-t="liste">Einsatzpläne</button></div>
   <div class="bar">
     <input id="q" type="search" placeholder="Objekt, Adresse oder Strasse suchen" autocomplete="off" aria-label="Suchen">
     <div class="chips" id="cG"></div>
@@ -157,11 +174,11 @@ input[type=range]:disabled{opacity:.45}
 
 <dialog id="dPv" class="pvd" aria-label="Einsatzplan"><div class="pvbar">
   <b id="pvT">Plan</b>
-  <span class="pvnav"><button type="button" data-v="prev" aria-label="Seite zurück">◀</button><span id="pvP"></span><button type="button" data-v="next" aria-label="Seite vor">▶</button></span>
+  <span class="pvnav pg"><button type="button" data-v="prev" aria-label="Seite zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="pvP"></span><button type="button" data-v="next" aria-label="Seite vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
   <span class="pvnav"><button type="button" data-v="zout" aria-label="kleiner">−</button><button type="button" data-v="zin" aria-label="grösser">+</button></span>
   <button type="button" data-v="teilen" title="PDF teilen oder in «Dateien» sichern">Teilen</button>
   <button type="button" class="pri" data-v="zu">Schliessen</button>
-</div><div class="pvbody" id="pvB"></div></dialog>
+</div><div class="pvbody" id="pvB" tabindex="-1" autofocus></div></dialog>
 <dialog id="dF"><form method="dialog" id="fF">
   <h2 id="fT">Neuer Einsatzplan</h2>
   <div class="fgrid">
@@ -222,8 +239,9 @@ input[type=range]:disabled{opacity:.45}
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="../shared/fwsync.js?v=3"></script>
 <script src="../shared/fwui.js?v=1"></script>
+<script src="../shared/fwpinch.js?v=1"></script>
 <script src="../shared/fwmusterplaene.js?v=3"></script>
 <script src="../shared/fwoffline.js?v=1"></script>
-<script type="module" src="app.js?v=1.6.0"></script>
+<script type="module" src="app.js?v=1.7.0"></script>
 </body>
 </html>
