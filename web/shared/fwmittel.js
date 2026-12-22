@@ -15,7 +15,7 @@
 
    Weitere Mittel (Bastian 2026-12-22): Nachbarwehren, Blaulicht (Rettung, Polizei), Spezialisten, Behörden, Partner
    aus Einstellungen › Grunddaten › Partner & Externe (FWStamm.partner), dazu freie Einträge direkt im Fenster.
-   mittel.ex = { <ID>: { ein, name, gruppe, bem, frei, weg, t, by } } – bleibt auch bei laufendem Mehrfachereignis erfassbar
+   mittel.ex = { <ID>: { ein, auf, name, gruppe, bem, frei, weg, t, by } } (auf = aufgeboten über Alarmstufe, noch nicht vor Ort) – bleibt auch bei laufendem Mehrfachereignis erfassbar
    (diese App führt sie nicht).
 
    FWMittel.sum(mittel)            → { fz: [Namen im Einsatz], n, adf, ex: [{name, bem, gruppe}], exN }
@@ -43,16 +43,17 @@
   const grLab = g => ST() && ST().gruppeLabel ? ST().gruppeLabel(g) : g;
   function exListe(m) {
     const ex = obj(obj(m).ex), S = ST(), d = S && S.read(), st = S && S.active(d) && S.partner ? S.partner(d) : [], ids = new Set();
-    const L = st.filter(x => x && x.id && x.name).map(x => { ids.add(x.id); const y = obj(ex[x.id]); return { id: x.id, name: x.name, gruppe: x.typ || 'Partner', info: x.info || '', ein: !!y.ein, war: !!(y.ein || y.war), bem: y.bem || '' }; });
-    for (const [id, y] of Object.entries(ex)) if (!ids.has(id) && y && !y.weg && (y.frei || y.ein)) L.push({ id, name: y.name || id, gruppe: y.gruppe || 'Partner', info: '', ein: !!y.ein, war: !!(y.ein || y.war), bem: y.bem || '', frei: !!y.frei, alt: !y.frei });
+    const L = st.filter(x => x && x.id && x.name).map(x => { ids.add(x.id); const y = obj(ex[x.id]); return { id: x.id, name: x.name, gruppe: x.typ || 'Partner', info: x.info || '', ein: !!y.ein, war: !!(y.ein || y.war), auf: !!(y.ein && y.auf), bem: y.bem || '' }; });
+    for (const [id, y] of Object.entries(ex)) if (!ids.has(id) && y && !y.weg && (y.frei || y.ein)) L.push({ id, name: y.name || id, gruppe: y.gruppe || 'Partner', info: '', ein: !!y.ein, war: !!(y.ein || y.war), auf: !!(y.ein && y.auf), bem: y.bem || '', frei: !!y.frei, alt: !y.frei });
     return L;
   }
   function sum(m) {
     const L = liste(m), ein = L.filter(f => f.ein), a = obj(m).adf, ex = exListe(m).filter(x => x.ein);
     return { fz: ein.map(f => f.name), n: ein.length, total: L.filter(f => !f.alt).length, adf: typeof a === 'number' && a >= 0 ? a : null, adfT: obj(m).adfT || 0,
-      ex: ex.map(x => ({ name: x.name, bem: x.bem, gruppe: x.gruppe })), exN: ex.length };
+      ex: ex.map(x => ({ name: x.name, bem: x.bem, gruppe: x.gruppe, auf: x.auf })), exN: ex.length };
   }
-  const exTxt = x => x.name + (x.bem ? ' (' + x.bem + ')' : '');
+  // auf = über «Alarmstufe / Nachaufgebot» aufgeboten, noch nicht vor Ort (shared/fwnach.js)
+  const exTxt = x => x.name + (x.bem ? ' (' + x.bem + ')' : '') + (x.auf ? ' – aufgeboten' : '');
   function kurz(m, mf) {
     const s = sum(m), n = mf ? mf.n : s.n, adf = mf ? mf.adf : s.adf;
     return n + ' Fahrzeug' + (n === 1 ? '' : 'e') + ' · ' + (adf == null ? '– AdF' : adf + ' AdF') + (s.exN ? ' · ' + s.exN + ' extern' : '');
@@ -200,7 +201,7 @@
     const html = grs.map(g => { const l = L.filter(x => x.gruppe === g); if (!l.length) return '';
       const n = l.filter(x => x.ein).length, open = n > 0 || opened.has(g);
       return `<details class="fwmi-g" data-g="${esc(g)}"${open ? ' open' : ''}><summary>${esc(grLab(g))}<em class="${n ? 'on' : ''}">${n ? n + ' im Einsatz' : l.length}</em></summary><div class="fwmi-l">${l.map(x => `
-        <div class="fwmi-w${x.ein ? ' on' : ''}"><div style="display:flex;align-items:center"><button type="button" class="fwmi-r" data-ex="${esc(x.id)}"${R ? ' disabled' : ''}><i>${x.ein ? '✓' : ''}</i><span>${esc(x.name)}<small>${x.ein ? '<b>im Einsatz</b>' + (x.bem ? ' · ' + esc(x.bem) : '') : x.war ? 'war im Einsatz' + (x.bem ? ' · ' + esc(x.bem) : '') : esc(x.info || (x.frei ? 'eigener Eintrag' : ''))}</small></span></button>${!x.ein && x.war && !x.frei && !R ? warX('ex', x.id) : ''}${x.frei && !R ? `<button type="button" class="fwmi-x" data-weg="${esc(x.id)}" title="Eintrag entfernen" aria-label="Entfernen">✕</button>` : ''}</div>
+        <div class="fwmi-w${x.ein ? ' on' : ''}"><div style="display:flex;align-items:center"><button type="button" class="fwmi-r" data-ex="${esc(x.id)}"${R ? ' disabled' : ''}><i>${x.ein ? '✓' : ''}</i><span>${esc(x.name)}<small>${x.ein ? (x.auf ? '<b>aufgeboten</b> (noch nicht vor Ort)' : '<b>im Einsatz</b>') + (x.bem ? ' · ' + esc(x.bem) : '') : x.war ? 'war im Einsatz' + (x.bem ? ' · ' + esc(x.bem) : '') : esc(x.info || (x.frei ? 'eigener Eintrag' : ''))}</small></span></button>${!x.ein && x.war && !x.frei && !R ? warX('ex', x.id) : ''}${x.frei && !R ? `<button type="button" class="fwmi-x" data-weg="${esc(x.id)}" title="Eintrag entfernen" aria-label="Entfernen">✕</button>` : ''}</div>
         ${x.ein ? `<div class="fwmi-bem"><input data-bem="${esc(x.id)}" value="${esc(x.bem)}" maxlength="80" placeholder="Anzahl / Bemerkung, z. B. 2 RTW"${R ? ' disabled' : ''}></div>` : ''}</div>`).join('')}</div></details>`; }).join('');
     box.innerHTML = html || '<p class="fwmi-e">Noch keine Partner oder Externe. In Einstellungen › Grunddaten › Partner &amp; Externe erfassen oder unten direkt eintragen.</p>';
     dlg.querySelector('.fwmi-neu').hidden = R;
@@ -253,7 +254,7 @@
       const r = e.target.closest('[data-fz]');
       if (r && !(O.mf && O.mf())) { const f = liste(O.mittel()).find(x => x.id === r.dataset.fz); if (f) O.put({ fz: { [f.id]: { ein: !f.ein, name: f.name, t: Date.now(), by: O.who(), ...(!f.ein ? { war: true } : {}) } } }); return; }
       const x = e.target.closest('[data-ex]');
-      if (x) { const it = exListe(O.mittel()).find(y => y.id === x.dataset.ex); if (it) { opened.add(it.gruppe); putEx(it.id, { ein: !it.ein, name: it.name, gruppe: it.gruppe, bem: it.bem, ...(it.frei ? { frei: true } : {}), ...(!it.ein ? { war: true } : {}) }); } return; }
+      if (x) { const it = exListe(O.mittel()).find(y => y.id === x.dataset.ex); if (it) { opened.add(it.gruppe); putEx(it.id, { ein: !it.ein, auf: false, name: it.name, gruppe: it.gruppe, bem: it.bem, ...(it.frei ? { frei: true } : {}), ...(!it.ein ? { war: true } : {}) }); } return; }
       if (e.target.closest('[data-mx]')) { const a = sum(O.mittel()).adf; O.put({ adfMax: a || 0 }); return; }
       const wx = e.target.closest('[data-wx]');
       if (wx) { const [k, id] = wx.dataset.wx.split(':'); const m = O.mittel() || {};

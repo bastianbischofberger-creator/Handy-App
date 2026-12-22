@@ -2,7 +2,7 @@
    Erstellt Freigaben (Firestore «sh_freigaben», ID = geheimer Schlüssel) mit ausgewählten Feldern.
    Live: Dieses Gerät liest laufend Einsatz (Startseite), Atemschutzüberwachung, Journal und Sperren und schreibt eine Kopie
    der gewählten Felder in die Freigabe. Momentaufnahme: einmalige Kopie. Empfänger: ansicht.html?k=… */
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const CFG = window.SH_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -27,7 +27,9 @@ const partner = () => { const d = window.FWStamm && FWStamm.read(); return FWSta
 const partnerMail = name => { const x = partner().find(p => p.name === name); return x && x.mail ? x.mail : ''; };
 
 /* ---------- Formular ---------- */
+let qMail = () => {};
 function renderForm() {
+  qMail();
   const P = partner(), cur = $('#emp').value, chip = (n, m) => `<button type="button" data-e="${esc(n)}" class="${cur === n ? 'on' : ''}">${esc(n)}${m ? ' <small>✉</small>' : ''}</button>`;
   if (P.length) {
     const G = new Map(); for (const x of P) { const g = x.typ || 'Partner'; if (!G.has(g)) G.set(g, []); G.get(g).push(x); }
@@ -250,6 +252,15 @@ $('#qMail').onclick = () => {
 };
 $('#qShare').onclick = () => navigator.share({ title: 'Einsatzdaten ' + (window.FWPlattform ? FWPlattform.kurz() : 'FW RTL'), text: `Einsatzdaten für ${qrSh.emp}`, url: url(qrSh.id) }).catch(() => {});
 
+/* Aus «Alarmstufe / Nachaufgebot»: ?emp=<Name> setzt den Empfänger (und seine Mailadresse aus Partner & Externe).
+   Die Standard-Auswahl aus den Einstellungen bleibt angehakt; Empfänger sehen immer nur an. */
+const Q = new URLSearchParams(location.search), qEmp = (Q.get('emp') || '').trim().slice(0, 80);
+if (qEmp) {
+  $('#emp').value = qEmp;
+  qMail = () => { if (!$('#mail').value && $('#emp').value.trim() === qEmp) { const m = partnerMail(qEmp); if (m) $('#mail').value = m; } };   // auch wenn die Grunddaten erst später kommen (renderForm)
+  const h = $('#nachH'); h.hidden = false;
+  h.textContent = Q.get('von') === 'alarmstufe' ? `Nachaufgebot: Empfänger «${qEmp}» ist eingesetzt. Auswahl prüfen, dann «Freigabe erstellen». ${qEmp} kann die Daten nur ansehen.` : `Empfänger «${qEmp}» ist eingesetzt.`;
+}
 renderForm(); renderEin(); renderList(); boot();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

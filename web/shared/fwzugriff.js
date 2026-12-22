@@ -48,6 +48,11 @@
     { id: 'mittel', name: 'Mittel', path: 'mittel', rechte: [
       { id: 'bearbeiten', name: 'Mittel abhaken, AdF und Partner & Externe eintragen', standard: true }
     ] },
+    // Alarmstufenerhöhung / Nachaufgebot (shared/fwnach.js) – gleiche Daten im Einsatzleiter-Feld und im Einsatzjournal.
+    // Die App alarmiert nicht selbst; «Aufbieten» hält fest, was über die Notrufzentrale aufgeboten wurde (Journal + Mittel).
+    { id: 'alarmstufe', name: 'Alarmstufe (Nachaufgebot)', path: 'alarmstufe', rechte: [
+      { id: 'aufbieten', name: 'Alarmstufe erhöhen, nachalarmieren, «vor Ort» und «abbestellt» eintragen', standard: true }
+    ] },
     { id: 'schicht', name: 'Schichtplanung', path: 'schicht' },
     { id: 'schaden', name: 'Schadenmeldung', path: 'schaden' },
     { id: 'wasser', name: 'Wassertransport', path: 'wasser' },

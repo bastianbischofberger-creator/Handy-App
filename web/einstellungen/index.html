@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=4"></script>
-<script src="../shared/fwzugriff.js?v=10" data-app="einstellungen"></script>
+<script src="../shared/fwzugriff.js?v=11" data-app="einstellungen"></script>
 <script src="../shared/fwplattform.js?v=4"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -148,6 +148,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <button type="button" data-t="fahrzeuge">Fahrzeuge <small id="cF"></small></button>
       <button type="button" data-t="geraete">Geräte <small id="cG"></small></button>
       <button type="button" data-t="partner">Partner &amp; Externe <small id="cX"></small></button>
+      <button type="button" data-t="alarmstufen">Alarmstufen <small id="cA"></small></button>
     </div></div>
     <div class="grp"><span class="gl">3 · Zugriffe</span><div class="gb">
       <button type="button" data-t="rollen">Rollen <small id="cR"></small></button>
@@ -165,6 +166,18 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <p class="info" id="lInfo"></p>
     <div class="bar" id="qBar"><input id="q" type="search" placeholder="Suchen …" autocomplete="off" style="margin:0"></div>
     <ul class="lst" id="list"></ul>
+  </section>
+  <section class="card" id="pAlarm" hidden>
+    <div class="bar"><h2 style="margin:0;flex:1 1 140px">Alarmstufen</h2><button type="button" class="pri" id="bAAdd">+ Neue Stufe</button></div>
+    <p class="info">Für «Alarmstufe / Nachaufgebot» im Einsatzleiter, im Einsatzjournal und in der App «Alarmstufe». Pro Stufe festlegen, wer aufgeboten wird (aus Partner &amp; Externe). <b>Die App alarmiert nicht selbst</b>, das Aufgebot macht die Notrufzentrale.</p>
+    <form id="fNz" autocomplete="off">
+      <div class="sec">NOTRUFZENTRALE</div>
+      <div class="row"><label>Name<input name="nzname" maxlength="60" placeholder="z. B. Kantonale Notrufzentrale"></label><label>Telefonnummer für das Nachaufgebot<input name="nztel" type="tel" inputmode="tel" maxlength="30" placeholder="z. B. 071 …"></label></div>
+      <p class="err" id="nzErr"></p>
+      <div class="dbtn" style="justify-content:flex-start;margin-top:0"><button class="pri" id="bNz">Speichern</button></div>
+    </form>
+    <div class="sec" style="margin-top:18px">STUFEN (VON TIEF NACH HOCH)</div>
+    <ul class="lst" id="aList"></ul>
   </section>
   <section class="card" id="pRollen" hidden>
     <div class="bar"><h2 style="margin:0;flex:1">Rollen</h2><button type="button" class="pri" id="bRAdd">+ Neue Rolle</button></div>
@@ -300,6 +313,15 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   <p class="err" id="edErr"></p>
   <div class="dbtn"><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok" id="edOk">Speichern</button></div>
 </form></dialog>
+<dialog id="dA"><form id="fA" method="dialog" autocomplete="off">
+  <h2 id="aTitle">Alarmstufe</h2>
+  <label>Name der Stufe<input name="aname" maxlength="60" placeholder="z. B. Alarmstufe 2"></label>
+  <label>Bedarf (freiwillig, erscheint im Text für die Notrufzentrale)<input name="abedarf" maxlength="200" placeholder="z. B. 1 TLF, 10 AdF mit Atemschutz"></label>
+  <div class="sec">WER WIRD BEI DIESER STUFE AUFGEBOTEN</div>
+  <div id="aPartner"></div>
+  <p class="err" id="aErr"></p>
+  <div class="dbtn"><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok">Speichern</button></div>
+</form></dialog>
 <dialog id="dR"><form id="fR" method="dialog" autocomplete="off">
   <h2 id="rTitle">Rolle</h2>
   <label>Name der Rolle<input name="rname" placeholder="z. B. Gruppenführer, Atemschutz, Kommando"></label>
@@ -336,6 +358,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwmusterplaene.js?v=6"></script>
 <script src="../shared/fwoffline.js?v=2"></script>
 <script src="../shared/fwteilen.js?v=2"></script>
-<script type="module" src="app.js?v=1.11.0"></script>
+<script src="../shared/fwnach.js?v=1"></script>
+<script type="module" src="app.js?v=1.12.0"></script>
 </body>
 </html>
