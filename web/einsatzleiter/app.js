@@ -130,7 +130,7 @@ function watchOthers() {
 
 /* ---------- Kein Einsatz ---------- */
 function renderNone() {
-  if (S.E) return; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#sub').textContent = 'Übersicht für den Einsatzleiter';
+  if (S.E) return; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#hT').textContent = 'Einsatzleiter'; $('#sub').textContent = 'Übersicht für den Einsatzleiter'; ['#eStufe', '#bEin', '#wx'].forEach(x => $(x).hidden = true);
   const FW = fwRead();
   $('#noneFw').innerHTML = FW ? `<button type="button" class="pri" id="bTake">Einsatz «${esc(FW.bez)}» von der Startseite übernehmen</button>` : '';
   const open = S.list.filter(e => !e.closed);
@@ -144,8 +144,11 @@ function render() {
   if (!S.E) return renderNone();
   $('#vNone').hidden = true; $('#vMain').hidden = false; $('#bRh').hidden = false;
   const E = S.E;
-  $('#eBez').textContent = E.bez; $('#eAdr').textContent = E.adr || 'ohne Adresse'; $('#sub').textContent = E.bez + (E.closed ? ' · beendet' : '');
-  $('#eEl').textContent = 'Einsatzleiter: ' + (E.el || '–') + ' · eröffnet ' + dt(E.t);
+  // Einsatzangaben im roten Kopf: Name gross, darunter Adresse · Einsatzleiter · eröffnet
+  $('#hT').textContent = E.bez + (E.closed ? ' · beendet' : ''); $('#hT').title = E.bez;
+  $('#sub').textContent = [E.adr || 'ohne Adresse', 'EL ' + (E.el || '–'), 'eröffnet ' + dt(E.t)].join(' · ');
+  $('#eStufe').hidden = false; $('#bEin').hidden = false;
+  $('#dEinT').textContent = E.bez; $('#dEinS').textContent = $('#sub').textContent;
   if (document.activeElement !== $('#eStufe')) $('#eStufe').value = E.stufe || '';
   renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderJ(); rhTick();
 }
@@ -334,6 +337,9 @@ $('#dRh').addEventListener('close', () => {
 });
 
 /* ---------- Übergabe / Ende ---------- */
+$('#bEin').onclick = () => $('#dEin').showModal();
+// Knöpfe im Einsatz-Fenster: Fenster zuerst schliessen, dann wie bisher (Beenden fragt weiterhin nach)
+['#bUeb', '#bSw', '#bEnd'].forEach(id => $(id).addEventListener('click', () => { if ($('#dEin').open) $('#dEin').close(); }, true));
 $('#bUeb').onclick = () => {
   if (!S.E) return; const n = prompt('Neuer Einsatzleiter (Name):', ''); if (!n || !n.trim()) return;
   const offen = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => i.pflicht ? '! ' + i.text : null)).filter(Boolean);
