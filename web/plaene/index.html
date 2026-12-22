@@ -24,7 +24,7 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none !important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
-.top{position:sticky;top:0;z-index:1000;background:var(--red);color:#fff;display:flex;align-items:center;gap:10px 16px;padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}
+.top{position:sticky;top:0;z-index:1100;background:var(--red);color:#fff;display:flex;align-items:center;gap:10px 16px;padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}
 .top a.logo{flex:none;width:52px;height:54px;display:grid;place-items:center}
 .top a.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
 .top h1{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1}
@@ -89,6 +89,26 @@ input[type=range]{padding:0;min-height:36px;accent-color:var(--c)}
 #msg:empty{display:none}
 @media(max-width:520px){.top h1 small{display:none}.row{grid-template-columns:1fr}}
 .top .sync{color:#fff}
+/* Handy (schmal): flacher Kopf, Karte zuoberst, Liste darunter. iPad/PC unverändert. */
+@media(max-width:600px){
+.top{gap:8px 10px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;flex-wrap:nowrap}
+.top a.logo{width:38px;height:40px}
+.top h1{font-size:20px}
+#clock{font-size:26px}
+.top .sync{order:0;margin-left:0;font-size:0;padding:6px;line-height:0}
+.top .sync::before{margin:0;width:11px;height:11px}
+main{display:flex;flex-direction:column;padding-top:10px}
+.lay{display:contents}
+.lay>section:last-child{order:1;margin-bottom:12px}
+.bar{order:2}
+.lay>section.card{order:3}
+#map{height:42vh;min-height:240px}
+.det{margin-top:10px}.det .info{overflow-wrap:anywhere}
+.det .acts{flex-direction:row;flex-wrap:wrap;min-width:0;width:100%}.det .acts button{flex:1 1 auto}
+#cG{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:2px;scrollbar-width:none}
+#cG button{flex:none}
+.list{max-height:none}
+}
 .top .icob{flex:none;width:38px;height:38px;min-height:0;padding:0;display:inline-grid;place-items:center;border-radius:8px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;cursor:pointer}.top .icob svg{width:20px;height:20px}
 #bMuster.nr{display:none !important}
 dialog.small{width:min(480px,94vw)}
@@ -183,6 +203,6 @@ input[type=range]:disabled{opacity:.45}
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwmusterplaene.js?v=3"></script>
 <script src="../shared/fwoffline.js?v=1"></script>
-<script type="module" src="app.js?v=1.4.1"></script>
+<script type="module" src="app.js?v=1.5.0"></script>
 </body>
 </html>

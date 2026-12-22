@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -41,7 +41,7 @@ const S = { list: [], sel: null, user: null, err: '', gem: '', q: '', off: JSON.
 function sync() {
   const el = $('#sync'); let c = 'ok', t = 'Synchronisiert';
   if (S.err) { c = 'err'; t = S.err; } else if (!navigator.onLine) { c = 'warn'; t = 'Offline'; } else if (!S.user) { c = 'warn'; t = 'Nicht angemeldet'; }
-  el.className = 'sync ' + c; el.textContent = t;
+  el.className = 'sync ' + c; el.textContent = t; el.title = t;
 }
 addEventListener('online', sync); addEventListener('offline', sync);
 $('#sync').addEventListener('click', () => { if (F && fs && S.user && window.FWSync) FWSync.open({ F, fs, user: S.user.email, onDone: () => { S.err = ''; sync(); } }); });
@@ -143,7 +143,8 @@ function select(id, doCenter) { const center = doCenter;
 }
 $('#q').addEventListener('input', e => { S.q = e.target.value; renderList(); renderMap(); });
 $('#cG').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; S.gem = b.dataset.g; renderAll(); });
-$('#list').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) select(b.dataset.o, true); });
+$('#list').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; select(b.dataset.o, true);
+  if (matchMedia('(max-width:600px)').matches) scrollTo({ top: 0, behavior: 'smooth' }); }); // Handy: Karte steht oben → hinaufspringen
 $('#det').addEventListener('click', async e => {
   const a = e.target.closest('[data-a]'); if (!a) return; const o = S.list.find(x => x.id === S.sel); if (!o) return;
   if (a.dataset.a === 'open') openPdf(o);
