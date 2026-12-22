@@ -15,6 +15,7 @@
     { id: 'bilder', name: 'Bilder', app: 'bilder', w: 2, h: 2 },
     { id: 'docs', name: 'Einsatzdokumente', app: 'plaene', w: 2, h: 2 },
     { id: 'mittel', name: 'Mittel', app: null, w: 2, h: 2 },
+    { id: 'alarm', name: 'Alarmstufe', app: 'alarmstufe', w: 2, h: 2 },
     { id: 'lage', name: 'Lage', app: 'lagekarte', w: 2, h: 2 },
     { id: 'ap', name: 'Absprachepunkte', app: 'lagekarte', w: 2, h: 3 },
     { id: 'pendenzen', name: 'Pendenzen', app: null, w: 2, h: 2 },

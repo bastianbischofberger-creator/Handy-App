@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.15.0';
+const VERSION = '1.16.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -75,7 +75,8 @@ function start() {
   // laufende Einsätze (für «Einsatz wechseln»)
   F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.E) renderNone(); }, fail);
   // Grunddaten (Kachel «Einstellungen»): Fahrzeuge und Geräte
-  if (window.FWStamm) FWStamm.watch(F, fs, d => { S.stamm = d; renderMittel(); });
+  if (window.FWStamm) FWStamm.watch(F, fs, d => { S.stamm = d; renderMittel(); renderNach(); });
+  if (window.FWNach) FWNach.watch(F, fs, () => renderNach());   // Alarmstufen + Notrufzentrale (Einstellungen)
   if (window.FWOffline && !(window.FWDemo && FWDemo.on)) FWOffline.auto({ F, fs });   // Offlinemodus: Vorrat alle 12 Std. nachladen
   // ASÜ-Standard-Stockwerke
   F.onSnapshot(F.doc(fs, 'config', 'settings'), d => { S.floorsDef = (d.exists() && d.data().floors) || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach'; renderBau(); }, soft);
@@ -117,8 +118,8 @@ function openKey(key) {
     if (first && window.FWOffline && S.E.lat != null && !(window.FWDemo && FWDemo.on)) FWOffline.einsatz({ t: S.E.t, lat: S.E.lat, lng: S.E.lng, adr: S.E.adr, bez: S.E.bez });
   }, fail);
   // Mittelübersicht steht im Journal-Dokument (gleich wie Einsatzjournal)
-  S.jm = null;
-  subs.jm = F.onSnapshot(F.doc(fs, 'journale', key), d => { S.jm = d.exists() ? (d.data().mittel || {}) : {}; renderMittel(); }, soft);
+  S.jm = null; S.jn = null;
+  subs.jm = F.onSnapshot(F.doc(fs, 'journale', key), d => { S.jm = d.exists() ? (d.data().mittel || {}) : {}; S.jn = d.exists() ? (d.data().nach || {}) : {}; renderMittel(); renderNach(); }, soft);
   subs.jl = F.onSnapshot(F.query(F.collection(fs, 'journale', key, 'eintraege'), F.orderBy('t', 'desc'), F.limit(10)), q => { S.jl = q.docs.map(d => d.data()); renderJ(); }, soft);
 }
 /* Der im Einsatzleiter geöffnete Einsatz wird auf diesem Gerät der aktive Einsatz – so öffnen Lagekarte, Journal,
@@ -174,7 +175,7 @@ function render() {
   $('#eStufe').hidden = false; $('#bEin').hidden = false;
   $('#dEinT').textContent = E.bez; $('#dEinS').textContent = $('#sub').textContent;
   if (document.activeElement !== $('#eStufe')) $('#eStufe').value = E.stufe || '';
-  renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderAp(); renderJ(); rhTick();
+  renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderNach(); renderAp(); renderJ(); rhTick();
   if (PZ) PZ.open(S.key, { closed: !!E.closed });
 }
 const eText = () => S.E ? { bez: S.E.bez, stufe: S.E.stufe, lat: S.E.lat, lng: S.E.lng } : null;
@@ -622,6 +623,28 @@ function miOpen() {
 $('#bMi').onclick = miOpen;
 addEventListener('fw-mittel', e => { if (S.E && window.FWMittel) { e.preventDefault(); miOpen(); } });   // Schnellwahl «Mittel»
 $('#mittel').addEventListener('click', e => { if (e.target.closest('#miOpen')) miOpen(); });
+
+/* ---------- Alarmstufe / Nachaufgebot (shared/fwnach.js) ----------
+   Gleiche Daten wie App «Alarmstufe» und Einsatzjournal: journale/{key}.nach, Aufgebot im Journal, Wehr als «aufgeboten» bei den Mitteln. */
+function renderNach() {
+  const el = $('#nach'); if (!S.E || !el || !window.FWNach) return;
+  const s = FWNach.sum(S.jn || {}), L = s.L.filter(x => x.st !== 'ab');
+  el.innerHTML = `<button type="button" class="mib" id="naOpen" title="Antippen: Alarmstufe erhöhen oder einzeln nachalarmieren"><div class="sums" style="grid-template-columns:repeat(2,1fr)"><div><span>Alarmstufe</span><b class="nast">${esc(s.stufe || 'Keine Erhöhung')}</b></div><div><span>Nachalarmiert</span><b>${s.n}</b></div></div>
+    <div class="mtl">${L.map(x => `<span class="${x.st === 'vor' ? 'ein' : 'auf'}">${x.st === 'vor' ? '✓ ' : ''}${esc(x.name)} · ${x.st === 'vor' ? 'vor Ort' : 'aufgeboten ' + hm(x.t)}</span>`).join('') || '<span class="frei">Noch niemand nachalarmiert</span>'}</div><span class="naGo">${S.E.closed ? 'Ansehen' : 'Erhöhen / Nachalarmieren'} →</span></button>`;
+  if (window.FWFelder) FWFelder.mark('alarm', s.stufe + '|' + s.L.map(x => x.st).join(''));
+  FWNach.render();
+}
+function naOpen() {
+  if (!S.E || !S.key || !window.FWNach) return;
+  const key = S.key;
+  FWNach.open({ nach: () => (S.key === key && S.jn) || {}, who,
+    put: p => { jEnsure(); F.setDoc(F.doc(fs, 'journale', key), p, { merge: true }).catch(fail); },
+    entry: (text, prio) => jEntry(text, 'alarmstufe', prio),
+    info: () => ({ bez: [S.E.bez, S.E.stufe].filter(Boolean).join(' · '), adr: S.E.adr || '', el: S.E.el || '' }),
+    may: () => FWNach.darf(), closed: () => !!(S.E && S.E.closed), msg,
+    teilen: name => { location.href = FWNach.teilenHref(name); } });
+}
+$('#nach').addEventListener('click', e => { if (e.target.closest('#naOpen')) naOpen(); });
 
 /* ---------- Lage-Karte ---------- */
 /* Schild unten links: «● Live» (grün, verbunden) oder «● Offline · Stand hh:mm» (grau). Ob das zeichnende Gerät verbunden ist,
