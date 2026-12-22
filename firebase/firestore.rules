@@ -35,7 +35,7 @@ service cloud.firestore {
     // Einzelrecht einer Rolle in einer App (Einstellungen › Rollen, Häkchen unter der App)
     function recht(app, r) {
       return owner() || (member()
-        && r in get(/databases/$(database)/documents/rollen/$(get(/databases/$(database)/documents/benutzer/$(myMail())).data.rolle)).data.rechte[app]);
+        && r in get(/databases/$(database)/documents/rollen/$(get(/databases/$(database)/documents/benutzer/$(myMail())).data.rolle)).data.get('rechte', {}).get(app, []));
     }
 
     // ---------- Rollen & Benutzer (App «Einstellungen») ----------
