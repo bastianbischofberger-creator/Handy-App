@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.18.3';
+const VERSION = '0.18.4';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -501,6 +501,7 @@ function render() {
   $('#segLage').hidden = !(v === 'lage' || v === 'karte');
   $$('#segLage button').forEach(b => b.classList.toggle('on', b.dataset.go === v));
   $('#bNewA').hidden = !(v === 'lage' || v === 'karte' || v === 'mittel');
+  $('#bMap').hidden = v === 'start' || v === 'karte' || !S.eid;  // Kartensymbol: direkt zur Karte mit allen Aufträgen
   $('#bKmp').hidden = v !== 'lage'; const km = LP.get('kmp') === true; document.body.classList.toggle('kmp', km); $('#bKmp').textContent = '▦ ' + (km ? 'Kompakt' : 'Normal');
   $('#title').firstChild.textContent = TITLES[v] || 'Mehrfachereignisse';
   // Ereignis-Knöpfe in der roten Kopfleiste (links von PDF, nicht direkt neben dem Zahnrad)
