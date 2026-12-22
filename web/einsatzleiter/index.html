@@ -147,7 +147,7 @@ main{max-width:1600px}
 #map{height:260px;border-radius:10px;border:1px solid var(--line)}
 @media(min-width:700px){#map{height:340px}}
 .lkInfo{background:rgba(255,255,255,.9);border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;color:#16181a;box-shadow:0 1px 3px rgba(0,0,0,.3)}.lkInfo{display:flex;align-items:center;gap:5px}.lkInfo .dot{width:9px;height:9px;border-radius:50%;background:#8a9096;flex:none}.lkInfo .dot.on{background:#1e9e4a;box-shadow:0 0 0 2px rgba(30,158,74,.25)}.lkInfo:not(.live){color:#5b6166}
-.wind{font-size:30px;color:#1557c0;text-shadow:0 0 3px #fff}
+.lkWind{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.92);border-radius:8px;padding:3px 9px 3px 5px;font-size:12.5px;font-weight:600;color:#16181a;box-shadow:0 1px 3px rgba(0,0,0,.3)}.lkWind svg{flex:none}.lkWind[hidden]{display:none}
 .qj{display:flex;gap:6px;margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid var(--line)}.log li time small.d{display:block;font-weight:400;font-size:11.5px;color:var(--mute)}.qj input{margin:0;flex:1}.qj button{flex:none}.qj button.on{background:var(--warn);border-color:var(--warn);color:#16181a}
 /* Felder wie Widgets (felder.js): 6 Spalten quer, 2 Spalten hoch, 1 Spalte Handy; Höhe in Zeilen */
 .wg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:var(--wgr,66px);grid-auto-flow:row dense;gap:12px}
@@ -395,6 +395,6 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwpend.js?v=2"></script>
 <script src="../shared/fwmittel.js?v=5"></script>
 <script src="felder.js?v=6"></script>
-<script type="module" src="app.js?v=1.14.0"></script>
+<script type="module" src="app.js?v=1.14.1"></script>
 </body>
 </html>
