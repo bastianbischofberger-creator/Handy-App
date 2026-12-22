@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.6.1';
+const VERSION = '1.7.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -69,7 +69,7 @@ function start() {
   // Vorlagen der Kachel «Checkliste»
   F.onSnapshot(F.collection(fs, 'cl_vorlagen'), q => { const l = q.docs.map(d => ({ id: d.id, ...d.data() })); if (l.length || !q.metadata.fromCache) { S.cl = l.length ? l : FWCL.DEFAULTS; FWCL.writeCache(S.cl); } render(); }, e => { if (!S.cl.length) S.cl = FWCL.DEFAULTS; render(); fail(e); });
   // Einsatzpläne (Ort und Stichwort) – direkt aus der Datenbank, falls auf diesem Gerät noch kein Index liegt
-  F.onSnapshot(F.collection(fs, 'pl_objekte'), q => { S.plans = q.docs.map(d => { const o = d.data(); return { id: d.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: decL(o.line), trig: o.trig || '', pdf: !!o.pdf, pdfm: o.pdf || null, upd: o.upd || 0 }; }); renderDocs(); drawMap(); }, soft);
+  F.onSnapshot(F.collection(fs, 'pl_objekte'), q => { S.plans = q.docs.map(d => { const o = d.data(); return { id: d.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: decL(o.line), trig: o.trig || '', pdf: !!o.pdf, pdfm: o.pdf || null, docs: (o.pdfs && o.pdfs.length) ? o.pdfs : (o.pdf ? [o.pdf] : []), upd: o.upd || 0 }; }); renderDocs(); drawMap(); }, soft);
   // Standard-Distanz für Pläne auf einem Punkt (App Einsatzpläne › Einstellungen)
   F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => { if ((d.exists() || !d.metadata.fromCache) && window.FWPlattform && FWPlattform.setPlanDef(d.exists() ? d.data().radius : null)) { renderDocs(); drawMap(); } }, () => {});
   // laufende Einsätze (für «Einsatz wechseln»)
@@ -285,44 +285,45 @@ function renderDocs() {
   // Zuletzt angeschauter Plan dieses Einsatzes: Seite verkleinert im Feld (Bastian 2026-12-22)
   const pv = docPrev(), po = pv && (S.plans || []).find(o => o.id === pv.id && o.pdfm);
   if (po) {
-    if (el.dataset.pv !== po.id + '|' + pv.page + '|' + po.upd) {
-      el.dataset.pv = po.id + '|' + pv.page + '|' + po.upd;
-      el.innerHTML = `<div class="pvw"><div class="pvh"><b>${esc(po.name)}</b><small id="pvS">Seite ${pv.page}</small><button type="button" data-pv="x" title="Vorschau schliessen, zurück zur Liste der Pläne">✕ Liste</button></div>
+    if (el.dataset.pv !== po.id + '|' + (pv.d || 0) + '|' + pv.page + '|' + po.upd) {
+      el.dataset.pv = po.id + '|' + (pv.d || 0) + '|' + pv.page + '|' + po.upd;
+      el.innerHTML = `<div class="pvw"><div class="pvh"><b>${esc(po.name)}${(po.docs || []).length > 1 && po.docs[pv.d || 0] ? ' · ' + esc(po.docs[pv.d || 0].titel || po.docs[pv.d || 0].name) : ''}</b><small id="pvS">Seite ${pv.page}</small><button type="button" data-pv="x" title="Vorschau schliessen, zurück zur Liste der Pläne">✕ Liste</button></div>
         <button type="button" class="pvc" data-pv="open" title="Plan gross öffnen"><canvas id="pvC" aria-label="Seite ${pv.page} von ${esc(po.name)}"></canvas><span class="pvl" id="pvL">Seite wird geladen …</span></button></div>`;
       el.classList.add('haspv'); pvDraw();
     }
     return;
   }
   delete el.dataset.pv; el.classList.remove('haspv');
-  el.innerHTML = hits.map(o => `<a class="doc" href="../plaene/#o=${encodeURIComponent(o.id)}"${o.pdfm ? ` data-plan="${esc(o.id)}"` : ''}><span class="pdf">${o.pdf === false ? '–' : 'PDF'}</span><span><b>${esc(o.name)}</b><small>${esc(o.why)}${o.tags && o.tags.length ? ' · ' + esc(o.tags.slice(0, 3).join(' · ')) : ''}</small></span></a>`).join('')
+  el.innerHTML = hits.map(o => `<a class="doc" href="../plaene/#o=${encodeURIComponent(o.id)}"${o.pdfm ? ` data-plan="${esc(o.id)}"` : ''}><span class="pdf">${o.pdf === false ? '–' : 'PDF'}</span><span><b>${esc(o.name)}</b><small>${esc(o.why)}${o.tags && o.tags.length ? ' · ' + esc(o.tags.slice(0, 3).join(' · ')) : ''}</small></span></a>${(o.docs || []).length > 1 ? `<div class="docd">${o.docs.map((d, k) => `<button type="button" data-plan="${esc(o.id)}" data-d="${k}">${esc(d.titel || d.name)}</button>`).join('')}</div>` : ''}`).join('')
     || '<p class="empty">Keine Einsatzpläne für diesen Ort oder dieses Stichwort.</p>';
 }
 const pvKey = () => 'doc-' + S.key;
 function docPrev() { try { const v = JSON.parse(LP.get(pvKey())); return v && v.id ? v : null; } catch (e) { return null; } }
 $('#docs').addEventListener('click', e => {
-  const a = e.target.closest('[data-plan]'); if (a && S.plans) { e.preventDefault(); return pvOpen(a.dataset.plan, 1); }
+  const a = e.target.closest('[data-plan]'); if (a && S.plans) { e.preventDefault(); return pvOpen(a.dataset.plan, 1, +(a.dataset.d || 0)); }
   const b = e.target.closest('[data-pv]'); if (!b) return; const pv = docPrev();
   if (b.dataset.pv === 'x') { LP.set(pvKey(), null); renderDocs(); }
-  if (b.dataset.pv === 'open' && pv) pvOpen(pv.id, pv.page);
+  if (b.dataset.pv === 'open' && pv) pvOpen(pv.id, pv.page, pv.d || 0);
 });
 
 /* PDF lesen: zuerst vom Gerät (Offlinemodus), dann Zwischenspeicher, dann Server – wie die App Einsatzpläne */
 const PJ = '../vendor/pdfjs/';
 const pdfLib = () => window.pdfjsLib ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = PJ + 'pdf.min.js'; sc.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = PJ + 'pdf.worker.min.js'; res(); }; sc.onerror = () => rej(new Error('PDF-Leser konnte nicht geladen werden')); document.head.appendChild(sc); });
-async function planBytes(o, fromCache) {
+const docOf = (o, di) => (o.docs && o.docs[di || 0]) || o.pdfm;   // mehrere PDF pro Plan (App Einsatzpläne 1.9)
+async function planBytes(o, dm, fromCache) {
   const C = F.collection(fs, 'pl_objekte', o.id, 'chunks'), get = fromCache ? F.getDocsFromCache : F.getDocs;
-  const q = await get(o.pdfm.v ? F.query(C, F.where('v', '==', o.pdfm.v)) : F.query(C, F.orderBy(F.documentId())));
-  if (q.size < (o.pdfm.n || 1)) throw new Error('unvollständig');
+  const q = await get(dm.v ? F.query(C, F.where('v', '==', dm.v)) : F.query(C, F.orderBy(F.documentId())));
+  if (q.size < (dm.n || 1)) throw new Error('unvollständig');
   const bin = atob([...q.docs].sort((a, b) => a.id < b.id ? -1 : 1).map(d => d.data().d).join('')), u8 = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8;
 }
 const pdfCache = {};
-function pdfDoc(o) {
-  const k = o.id + '|' + ((o.pdfm && o.pdfm.v) || o.upd);
+function pdfDoc(o, di) {
+  const dm = docOf(o, di), k = o.id + '|' + (di || 0) + '|' + ((dm && dm.v) || o.upd);
   if (!pdfCache[k]) pdfCache[k] = (async () => {
     await pdfLib(); let data = null;
-    if (window.FWOffline) { const b = await FWOffline.planPdf({ id: o.id, pdf: o.pdfm, upd: o.upd }); if (b) data = new Uint8Array(await b.arrayBuffer()); }
-    if (!data) try { data = await planBytes(o, true); } catch (e) { data = await planBytes(o, false); }
+    if (window.FWOffline) { const b = await FWOffline.planPdf({ id: o.id, pdf: o.pdfm, upd: o.upd }, dm); if (b) data = new Uint8Array(await b.arrayBuffer()); }
+    if (!data) try { data = await planBytes(o, dm, true); } catch (e) { data = await planBytes(o, dm, false); }
     return pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
   })().catch(e => { delete pdfCache[k]; throw e; });
   return pdfCache[k];
@@ -346,7 +347,7 @@ let pvT = null;
 async function pvDraw() {
   const pv = docPrev(), o = pv && (S.plans || []).find(x => x.id === pv.id), cv = $('#pvC'); if (!o || !cv) return;
   const box = cv.parentElement, w = box.clientWidth - 4, h = box.clientHeight - 4; if (w < 20 || h < 20) return;
-  try { const doc = await pdfDoc(o), n = Math.min(Math.max(1, pv.page), doc.numPages);
+  try { const doc = await pdfDoc(o, pv.d || 0), n = Math.min(Math.max(1, pv.page), doc.numPages);
     await pageTo(doc, n, cv, w, h); const l = $('#pvL'); if (l) l.remove();
     const st = $('#pvS'); if (st) st.textContent = `Seite ${n} von ${doc.numPages}`;
   } catch (e) { const l = $('#pvL'); if (l) l.textContent = navigator.onLine ? 'Plan konnte nicht geladen werden – antippen' : 'Plan ist offline nicht auf diesem Gerät'; }
@@ -357,12 +358,12 @@ if (window.ResizeObserver) new ResizeObserver(() => { clearTimeout(pvT); pvT = s
 /* Plan gross ansehen (eigenes Fenster im Einsatzleiter): alle Seiten untereinander, − / + zum Vergrössern.
    «Verkleinern» bringt zurück zum Einsatzleiter; die Seite bleibt dort im Feld «Einsatzdokumente». */
 const V = { o: null, doc: null, zoom: 1, page: 1, io: null };
-async function pvOpen(id, page) {
+async function pvOpen(id, page, di) {
   const o = (S.plans || []).find(x => x.id === id); if (!o || !o.pdfm) return;
-  V.o = o; V.doc = null; V.page = page || 1; V.zoom = 1;
-  $('#pvT').textContent = o.name; $('#pvA').href = '../plaene/#o=' + encodeURIComponent(o.id); $('#pvP').textContent = 'wird geladen …';
+  V.o = o; V.di = di || 0; V.doc = null; V.page = page || 1; V.zoom = 1;
+  $('#pvT').textContent = o.name + ((o.docs || []).length > 1 && o.docs[V.di] ? ' · ' + (o.docs[V.di].titel || o.docs[V.di].name) : ''); $('#pvA').href = '../plaene/#o=' + encodeURIComponent(o.id); $('#pvP').textContent = 'wird geladen …';
   $('#pvB').innerHTML = '<p class="empty">Plan wird geladen …</p>'; $('#dPv').showModal();
-  try { V.doc = await pdfDoc(o); } catch (e) { $('#pvB').innerHTML = `<p class="empty">${navigator.onLine ? 'Plan konnte nicht geladen werden.' : 'Plan ist auf diesem Gerät noch nicht offline verfügbar.'}</p>`; return; }
+  try { V.doc = await pdfDoc(o, V.di); } catch (e) { $('#pvB').innerHTML = `<p class="empty">${navigator.onLine ? 'Plan konnte nicht geladen werden.' : 'Plan ist auf diesem Gerät noch nicht offline verfügbar.'}</p>`; return; }
   if (V.o !== o) return; pvBuild(V.page);
 }
 function pvBuild(go) {
@@ -397,7 +398,7 @@ function pvGo(n, smooth) {
   if (!V.doc) return; n = Math.min(Math.max(1, n), V.doc.numPages); const d = $(`#pvB .pvpg[data-n="${n}"]`);
   if (d) d.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' }); V.page = n; pvLabel();
 }
-const pvSave = () => { if (V.o && V.doc && S.key) LP.set(pvKey(), JSON.stringify({ id: V.o.id, page: V.page, t: Date.now() })); };
+const pvSave = () => { if (V.o && V.doc && S.key) LP.set(pvKey(), JSON.stringify({ id: V.o.id, d: V.di || 0, page: V.page, t: Date.now() })); };
 // Seite gleich merken (auch wenn man über «In Einsatzpläne» weggeht)
 const pvLabel = () => { $('#pvP').textContent = V.doc ? `Seite ${V.page} von ${V.doc.numPages}` : ''; pvSave(); };
 // Aktuelle Seite = die Seite, die die Mitte des Fensters füllt

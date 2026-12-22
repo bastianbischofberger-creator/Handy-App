@@ -1,7 +1,7 @@
 /* Muster-Einsatzpläne (26 Stück, frei erfunden, klar als MUSTER beschriftet) für Rheineck, Thal und Lutzenberg.
    - App «Einsatzpläne»: Knopf «Musterpläne» speichert sie in der Datenbank (nur Konten).
    - Demo-Modus: werden automatisch in die Demo-Daten geschrieben.
-   Das PDF pro Objekt wird hier mit jsPDF erzeugt (1 Seite A4 quer: Objektdaten, Merkmale, Skizze; Altersheim Thal zusätzlich 16 Testblätter A4/A3 hoch/quer). */
+   Das PDF pro Objekt wird hier mit jsPDF erzeugt (1 Seite A4 quer: Objektdaten, Merkmale, Skizze). Pläne mit «formate» bekommen dazu 16 einzelne Testblatt-PDF (A4/A3 hoch/quer). */
 (function () {
 'use strict';
 const base = new URL('./', document.currentScript ? document.currentScript.src : location.href).href;
@@ -9,6 +9,11 @@ const L = [
   { id: 'muster-mfh-rheineck', name: 'MUSTER Mehrfamilienhaus Hauptstrasse 12', typ: 'Wohnen', adr: 'Hauptstrasse 12, 9424 Rheineck', lat: 47.46695, lng: 9.59135, radius: 60, geo: 'punkt',
     tags: ['Schlüsseldepot', 'Photovoltaik', 'Personen nachts'], bem: '12 Wohnungen, Treppenhaus Mitte, Photovoltaik auf dem Dach (DC-Leitungen Ostseite). Hauptschalter im Keller links.',
     zufahrt: 'Zufahrt über Hauptstrasse, Aufstellfläche ADL vor dem Haus', wasser: 'Hydrant H-112 vor Hauptstrasse 10', kontakt: 'Hauswart (Muster) 071 000 00 01' },
+  // Echte Adresse, Inhalt frei erfunden. Geozone = Grundstück Nr. 1272 Thal (amtliche Vermessung, geo.admin.ch, vereinfacht auf ~0.5 m).
+  { id: 'muster-wiesental-thal', formate: true, name: 'MUSTER Wiesentalstrasse 10 Thal (Grundstück)', typ: 'Anderes', adr: 'Wiesentalstrasse 10, 9425 Thal', lat: 47.478515, lng: 9.576502, radius: 0, geo: 'flaeche',
+    line: [[47.478492, 9.575718], [47.478699, 9.575887], [47.478763, 9.575797], [47.478765, 9.576218], [47.478732, 9.576245], [47.478705, 9.576294], [47.478416, 9.577339], [47.478415, 9.577308], [47.478403, 9.57729], [47.477999, 9.577062], [47.478276, 9.576364]],
+    tags: [], bem: 'Testplan: Geozone = Grundstück Nr. 1272 (amtliche Vermessung). Alle übrigen Angaben frei erfunden.',
+    zufahrt: 'Wiesentalstrasse (Muster)', wasser: 'Muster - keine Angabe', kontakt: 'Muster - keine Angabe' },
   { id: 'muster-altersheim-thal', formate: true, name: 'MUSTER Alters- und Pflegeheim Thal', typ: 'Heim', adr: 'Dorfstrasse 30, 9425 Thal', lat: 47.4669, lng: 9.5675, radius: 100, geo: 'punkt',
     tags: ['BMA', 'Schlüsseldepot', 'Aufzug', 'Personen nachts', 'RWA'], bem: '45 Bewohner, nachts 3 Pflegende. Brandabschnitte pro Stockwerk, horizontale Evakuierung.',
     zufahrt: 'Feuerwehrzufahrt Nordseite, BMA-Tableau beim Haupteingang', wasser: 'Hydranten H-301 und H-302', kontakt: 'Heimleitung (Muster) 071 000 00 02' },
@@ -104,25 +109,26 @@ const loadJsPdf = () => jsp || (jsp = new Promise((ok, no) => {
   s.onload = () => window.jspdf ? ok(window.jspdf) : no(new Error('jsPDF fehlt')); s.onerror = () => no(new Error('jsPDF nicht geladen')); document.head.appendChild(s);
 }));
 const clean = s => String(s || '').replace(/[–—]/g, '-').replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
-/* 16 Testblätter: je 4× A4 hoch, A4 quer, A3 hoch, A3 quer – mit Format, Nummer, Raster und kleiner Schrift zum Zoom-Test */
-function formatSeiten(d, o, T) {
-  const F = [['a4', 'portrait', 'A4 hoch'], ['a4', 'landscape', 'A4 quer'], ['a3', 'portrait', 'A3 hoch'], ['a3', 'landscape', 'A3 quer']];
-  let seite = 1;
-  for (const [fmt, ori, lab] of F) for (let k = 1; k <= 4; k++) {
-    seite++; d.addPage(fmt, ori); const W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight();
-    d.setFillColor('#c8102e'); d.rect(0, 0, W, 56, 'F');
-    T(28, 14, 'Einsatzplan · Testblatt', 13, 0, '#ffffff'); T(28, 30, o.name, 18, 1, '#ffffff');
-    d.setFillColor('#f2b705'); d.rect(W - 190, 12, 162, 32, 'F'); T(W - 178, 20, 'MUSTER - frei erfunden', 12, 1);
-    d.setDrawColor('#d8d4ce'); d.setLineWidth(.5);            // Raster alle 50 pt
-    for (let x = 28; x <= W - 28; x += 50) d.line(x, 76, x, H - 46);
-    for (let y = 76; y <= H - 46; y += 50) d.line(28, y, W - 28, y);
-    d.setDrawColor('#16181a'); d.setLineWidth(2); d.rect(28, 76, W - 56, H - 122);
-    const big = Math.round((W - 96) / 13); T(48, 96, lab + ' · Blatt ' + k + ' von 4', big, 1);
-    T(48, 110 + big, 'Seite ' + seite + ' von 17 · ' + (fmt === 'a4' ? '210 × 297 mm' : '297 × 420 mm') + (ori === 'portrait' ? ', hoch' : ', quer'), 16, 0, '#5b6166');
-    const y0 = H - 46 - 4 * 22;                               // kleine Schrift: zoomen, bis sie lesbar ist
-    [12, 9, 7, 5].forEach((sz, i) => T(48, y0 + i * 22, sz + ' pt: Hydrant H-301 vor Haupteingang, Schlüsseldepot links der Tür', sz));
-    T(28, H - 30, 'Feuerwehr Rheineck-Thal-Lutzenberg · Musterplan für Test und Demo - kein echtes Objekt', 9, 0, '#5b6166');
-  }
+/* Testblätter (Bastian 2026-12-22): je 4 einzelne PDF A4 hoch, A4 quer, A3 hoch, A3 quer – Format, Nummer, Raster, kleine Schrift zum Zoom-Test */
+const FORMATE = [['a4', 'portrait', 'A4 hoch'], ['a4', 'landscape', 'A4 quer'], ['a3', 'portrait', 'A3 hoch'], ['a3', 'landscape', 'A3 quer']];
+const blaetter = () => FORMATE.flatMap(([fmt, ori, lab]) => [1, 2, 3, 4].map(k => ({ fmt, ori, lab, k, titel: lab + ' ' + k })));
+async function blattB64(o, b) {
+  const { jsPDF } = await loadJsPdf();
+  const d = new jsPDF({ unit: 'pt', format: b.fmt, orientation: b.ori }), W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight();
+  const T = (x, y, s, size, bold, col) => { d.setFont('helvetica', bold ? 'bold' : 'normal'); d.setFontSize(size); d.setTextColor(col || '#16181a'); d.text(clean(s), x, y, { baseline: 'top' }); };
+  d.setFillColor('#c8102e'); d.rect(0, 0, W, 56, 'F');
+  T(28, 14, 'Einsatzplan · Testblatt', 13, 0, '#ffffff'); T(28, 30, o.name, 18, 1, '#ffffff');
+  d.setFillColor('#f2b705'); d.rect(W - 190, 12, 162, 32, 'F'); T(W - 178, 20, 'MUSTER - frei erfunden', 12, 1);
+  d.setDrawColor('#d8d4ce'); d.setLineWidth(.5);            // Raster alle 50 pt
+  for (let x = 28; x <= W - 28; x += 50) d.line(x, 76, x, H - 46);
+  for (let y = 76; y <= H - 46; y += 50) d.line(28, y, W - 28, y);
+  d.setDrawColor('#16181a'); d.setLineWidth(2); d.rect(28, 76, W - 56, H - 122);
+  const big = Math.round((W - 96) / 13); T(48, 96, b.lab + ' · Blatt ' + b.k + ' von 4', big, 1);
+  T(48, 110 + big, (b.fmt === 'a4' ? '210 × 297 mm' : '297 × 420 mm') + (b.ori === 'portrait' ? ', hoch' : ', quer') + ' · eigenes PDF', 16, 0, '#5b6166');
+  const y0 = H - 46 - 4 * 22;                               // kleine Schrift: zoomen, bis sie lesbar ist
+  [12, 9, 7, 5].forEach((sz, i) => T(48, y0 + i * 22, sz + ' pt: Hydrant H-301 vor Haupteingang, Schlüsseldepot links der Tür', sz));
+  T(28, H - 30, 'Feuerwehr Rheineck-Thal-Lutzenberg · Musterplan für Test und Demo - kein echtes Objekt', 9, 0, '#5b6166');
+  return d.output('datauristring').split(',')[1];
 }
 async function pdfB64(o) {
   const { jsPDF } = await loadJsPdf();
@@ -149,30 +155,35 @@ async function pdfB64(o) {
   if (o.tags.includes('BMA')) { d.setFillColor('#c8102e'); d.rect(X + SW * .75 - 18, Y + 50 + SH * .45 - 20, 14, 14, 'F'); T(X + SW * .75 - 46, Y + 50 + SH * .45 - 18, 'BMA', 9, 1); }
   d.setFillColor('#c8102e'); d.triangle(X + SW - 30, Y + 20, X + SW - 38, Y + 40, X + SW - 22, Y + 40, 'F'); T(X + SW - 34, Y + 42, 'N', 10, 1);
   T(28, H - 30, 'Feuerwehr Rheineck-Thal-Lutzenberg · Musterplan für Test und Demo - kein echtes Objekt', 9, 0, '#5b6166');
-  if (o.formate) formatSeiten(d, o, T);   // Testblätter: wie sehen A4/A3 hoch/quer auf dem Handy aus (Bastian 2026-12-22)
   return d.output('datauristring').split(',')[1];
 }
 /* Speichern über eine einfache Schreib-Funktion put(pfad, daten) → Promise */
 async function saveAll(put, by, onProg) {
   const now = Date.now(); let n = 0;
+  const file = s => s.replace(/[^\wäöüÄÖÜ\- ]+/g, '').replace(/\s+/g, '_') + '.pdf';
   for (const o of L) {
     n++; if (onProg) onProg(n, L.length);
-    let pdf = null;
-    try { const b64 = await pdfB64(o), CH = 700000, parts = []; for (let i = 0; i < b64.length; i += CH) parts.push(b64.slice(i, i + CH));
-      for (let k = 0; k < parts.length; k++) await put(`pl_objekte/${o.id}/chunks/${now}_${String(k).padStart(3, '0')}`, { d: parts[k], v: now });
-      pdf = { name: o.name.replace(/[^\wäöüÄÖÜ\- ]+/g, '').replace(/\s+/g, '_') + '.pdf', size: Math.round(b64.length * .75), n: parts.length, t: now, v: now }; } catch (e) {}
-    await put(`pl_objekte/${o.id}`, data(o, now, by, pdf));
+    const pdfs = [], teile = [{ titel: 'Einsatzplan', name: file(o.name), b64: () => pdfB64(o) }]
+      .concat(o.formate ? blaetter().map(b => ({ titel: b.titel, name: file(o.name.replace(/^MUSTER\s+/, 'MUSTER_') + ' ' + b.titel), b64: () => blattB64(o, b) })) : []);
+    for (let i = 0; i < teile.length; i++) {
+      const t = teile[i], v = now + i;   // v: eigene Kennung je PDF (Stücke unter chunks)
+      try { const b64 = await t.b64(), CH = 700000, parts = []; for (let j = 0; j < b64.length; j += CH) parts.push(b64.slice(j, j + CH));
+        for (let k = 0; k < parts.length; k++) await put(`pl_objekte/${o.id}/chunks/${v}_${String(k).padStart(3, '0')}`, { d: parts[k], v });
+        pdfs.push({ id: 'd' + i, titel: t.titel, name: t.name, size: Math.round(b64.length * .75), n: parts.length, t: now, v }); } catch (e) {}
+    }
+    await put(`pl_objekte/${o.id}`, data(o, now, by, pdfs));
   }
 }
 function data(o, now, by, pdf) {
   return { name: o.name, typ: o.typ, adr: o.adr, gemeinde: (o.adr.match(/\d{4}\s+([^,]+)$/) || [])[1] || '', lat: o.lat, lng: o.lng, radius: o.radius, geo: o.geo, line: (o.line || []).map(p => ({ la: p[0], lo: p[1] })),
-    stand: STAND, pruef: PRUEF, tags: o.tags, bem: o.bem, trig: o.trig || '', upd: now, by: by || 'Muster', test: true, muster: true, created: now, pdf: pdf || null };
+    stand: STAND, pruef: PRUEF, tags: o.tags, bem: o.bem, trig: o.trig || '', upd: now, by: by || 'Muster', test: true, muster: true, created: now, pdf: (pdf && pdf[0]) || null, pdfs: pdf || [] };
 }
 
 /* Demo-Alarm pro Musterplan (Einstellungen › Muster / Demo › «Demo-Einsatz auslösen»): Stichwort, Stufe, Meldung, Art des Ablaufs.
    Art: brand | bma | vu | wasser | chemie | tech. Ort = Plan-Ort (bei Strecken ein Punkt mitten auf der Strecke). */
 const AL = {
   'muster-mfh-rheineck': ['Brand Mehrfamilienhaus', 'Stufe 2', 'Starke Rauchentwicklung, Person am Fenster im 2. OG gemeldet', 'brand'],
+  'muster-wiesental-thal': ['Brandmeldung Gebäude (Muster)', 'Stufe 1', 'Musteralarm für Test – Geozone ist das Grundstück', 'brand'],
   'muster-altersheim-thal': ['BMA Alters- und Pflegeheim', 'Stufe 2', 'Brandmeldeanlage ausgelöst, Melder 2. OG Zimmer 214', 'bma'],
   'muster-lager-buriet': ['Brand Lagerhalle', 'Stufe 3', 'Rauch aus dem Dach, Lösungsmittel im Lager', 'chemie'],
   'muster-schule-lutzenberg': ['BMA Schulhaus', 'Stufe 1', 'Brandmeldeanlage ausgelöst, Unterricht läuft', 'bma'],

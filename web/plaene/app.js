@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.7.3';
+const VERSION = '1.9.0';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -18,6 +18,8 @@ const M_LAT = 111320, mLng = lat => 111320 * Math.cos(lat * Math.PI / 180);
 const encL = a => (a || []).map(p => ({ la: p[0], lo: p[1] }));       // Firestore: keine verschachtelten Listen
 const decL = a => (a || []).map(p => Array.isArray(p) ? p : [p.la, p.lo]);
 const ptsOf = o => decL(o.line);
+/* Mehrere PDF pro Plan (Bastian 2026-12-22): o.pdfs = [{ id, titel, name, size, n, t, v }], o.pdf = erstes PDF (für ältere Apps). Alte Pläne: nur o.pdf. */
+const docsOf = o => (o && o.pdfs && o.pdfs.length) ? o.pdfs : (o && o.pdf ? [Object.assign({ id: 'd0', titel: 'Plan' }, o.pdf)] : []);
 const center = pts => { const n = pts.length; return n ? [pts.reduce((s, p) => s + p[0], 0) / n, pts.reduce((s, p) => s + p[1], 0) / n] : null; };
 const TAGS = ['BMA', 'Schlüsseldepot', 'Sprinkler', 'Gefahrstoffe', 'Photovoltaik', 'Gas', 'Personen nachts', 'Hydrant', 'Aufzug', 'RWA'];
 const TILE = 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg';
@@ -80,7 +82,7 @@ function start() {
 }
 // kleiner Index für den Hinweis auf der Startseite (gleiche Herkunft → gleicher Speicher)
 function writeIndex() {
-  const idx = S.list.filter(o => o.lat != null || o.trig).map(o => ({ id: o.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: ptsOf(o), trig: o.trig || '', pdf: !!o.pdf }));
+  const idx = S.list.filter(o => o.lat != null || o.trig).map(o => ({ id: o.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: ptsOf(o), trig: o.trig || '', pdf: docsOf(o).length > 0 }));
   try { localStorage.setItem('fw-plaene', JSON.stringify({ t: Date.now(), list: idx })); } catch (e) {}
 }
 
@@ -97,7 +99,7 @@ function renderChips() {
 }
 function renderList() {
   const l = filtered();
-  $('#list').innerHTML = l.length ? l.map(o => `<li><button type="button" data-o="${o.id}" class="${S.sel === o.id ? 'sel' : ''}">${o.pdf ? '<span class="pdfic">PDF</span>' : '<span class="pdfic no">kein<br>PDF</span>'}<span class="li-t"><b>${esc(o.name)}</b><small>${esc(o.adr || 'ohne Adresse')}</small><small class="${isOld(o) ? 'old' : ''}">${o.stand ? 'Stand ' + esc(o.stand) : 'ohne Stand'}${isOld(o) ? ' – überprüfen' : ''}${S.off[o.id] === o.upd ? ' · offline ✓' : ''}</small>${o.pdf ? '' : '<small class="nopdf">Kein Plan hinterlegt</small>'}</span><span class="typ">${esc(o.typ || '')}</span></button></li>`).join('')
+  $('#list').innerHTML = l.length ? l.map(o => `<li><button type="button" data-o="${o.id}" class="${S.sel === o.id ? 'sel' : ''}">${(n => n > 1 ? `<span class="pdfic">${n}<br>PDF</span>` : n ? '<span class="pdfic">PDF</span>' : '<span class="pdfic no">kein<br>PDF</span>')(docsOf(o).length)}<span class="li-t"><b>${esc(o.name)}</b><small>${esc(o.adr || 'ohne Adresse')}</small><small class="${isOld(o) ? 'old' : ''}">${o.stand ? 'Stand ' + esc(o.stand) : 'ohne Stand'}${isOld(o) ? ' – überprüfen' : ''}${S.off[o.id] === o.upd ? ' · offline ✓' : ''}</small>${docsOf(o).length ? '' : '<small class="nopdf">Kein Plan hinterlegt</small>'}</span><span class="typ">${esc(o.typ || '')}</span></button></li>`).join('')
     : `<li class="empty">${S.list.length ? 'Keine Treffer.' : (S.user ? 'Noch keine Einsatzpläne. Mit «+ Plan hinzufügen» den ersten Testplan erfassen.' : 'Anmelden, um die Einsatzpläne zu sehen.')}</li>`;
 }
 let map = null, pins = null;
@@ -128,16 +130,17 @@ function renderMap() {
   }
 }
 function renderDet() {
-  const o = S.list.find(x => x.id === S.sel), d = $('#det');
+  const o = S.list.find(x => x.id === S.sel), d = $('#det'), D = docsOf(o);
   if (!o) { d.hidden = true; return; }
   d.hidden = false;
   d.innerHTML = `<div class="info"><span class="mute" style="font-size:13px;font-weight:700;letter-spacing:.06em">AUSGEWÄHLT</span><b>${esc(o.name)}</b>
     <div class="mute">${esc(o.adr || 'ohne Adresse')} · ${o.geo === 'linie' ? 'Strecke, Bereich ±' + RAD(o) + ' m' : o.geo === 'flaeche' ? 'Fläche + ' + RAD(o) + ' m Rand' : 'Radius ' + RAD(o) + ' m' + (eigen(o) ? ' (eigener Wert)' : ' (Standard)')}</div>
-    <div class="mute">${o.stand ? 'Stand ' + esc(o.stand) : 'ohne Stand'}${o.pruef ? ' · Überprüfung ' + esc(o.pruef) : ''}${o.pdf ? ' · ' + esc(o.pdf.name) + ' (' + Math.round(o.pdf.size / 1024) + ' KB)' : ''}</div>
-    ${o.pdf ? '' : '<div style="color:var(--red);font-weight:700;margin-top:4px">Kein Plan (PDF) hinterlegt</div>'}
+    <div class="mute">${o.stand ? 'Stand ' + esc(o.stand) : 'ohne Stand'}${o.pruef ? ' · Überprüfung ' + esc(o.pruef) : ''}${D.length > 1 ? ' · ' + D.length + ' PDF' : D.length ? ' · ' + esc(D[0].name) + ' (' + Math.round((D[0].size || 0) / 1024) + ' KB)' : ''}</div>
+    ${D.length ? '' : '<div style="color:var(--red);font-weight:700;margin-top:4px">Kein Plan (PDF) hinterlegt</div>'}
     ${o.tags && o.tags.length ? `<div class="tags">${o.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
     ${o.bem ? `<p style="margin:8px 0 0">${esc(o.bem)}</p>` : ''}</div>
-    <div class="acts"><button type="button" class="pri" data-a="open"${o.pdf ? '' : ' disabled'}>Plan öffnen</button>${may('bearbeiten') ? '<button type="button" data-a="edit">Bearbeiten</button>' : ''}${may('loeschen') ? '<button type="button" class="danger" data-a="del">Löschen</button>' : ''}</div>`;
+    ${D.length ? `<div class="docs">${D.length > 1 ? D.map((x, i) => `<button type="button" class="pri" data-a="open" data-d="${i}"><span class="pdfb">PDF</span>${esc(x.titel || x.name)}</button>`).join('') : '<button type="button" class="pri" data-a="open" data-d="0">Plan öffnen</button>'}</div>` : ''}
+    <div class="acts">${may('bearbeiten') ? '<button type="button" data-a="edit">Bearbeiten</button>' : ''}${may('loeschen') ? '<button type="button" class="danger" data-a="del">Löschen</button>' : ''}</div>`;
 }
 function renderAll() { renderChips(); renderList(); renderMap(); renderDet(); }
 function select(id, doCenter) { const center = doCenter;
@@ -156,11 +159,12 @@ tab(localStorage.getItem('pl-tab') || 'liste');
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { tab(b.dataset.t); scrollTo(0, 0); } });
 $('#q').addEventListener('input', e => { S.q = e.target.value; renderList(); renderMap(); });
 $('#cG').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; S.gem = b.dataset.g; renderAll(); });
-$('#list').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; select(b.dataset.o, true);
-  if (matchMedia('(max-width:600px)').matches) { tab('karte'); scrollTo(0, 0); } }); // Handy: zur Karte wechseln und Plan zeigen
+$('#list').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return;
+  if (matchMedia('(max-width:600px)').matches) { tab('karte'); scrollTo(0, 0); if (map) map.invalidateSize(); }   // Karte zuerst sichtbar, sonst passt der Ausschnitt nicht
+  select(b.dataset.o, true); }); // Handy: zur Karte wechseln und Plan zeigen
 $('#det').addEventListener('click', async e => {
   const a = e.target.closest('[data-a]'); if (!a) return; const o = S.list.find(x => x.id === S.sel); if (!o) return;
-  if (a.dataset.a === 'open') openPdf(o);
+  if (a.dataset.a === 'open') openPdf(o, +(a.dataset.d || 0));
   if (a.dataset.a === 'edit' && may('bearbeiten')) openForm(o);
   if (a.dataset.a === 'del' && may('loeschen')) {
     if (!confirm(`«${o.name}» mit dem Plan endgültig löschen – auf allen Geräten?`)) return;
@@ -170,10 +174,10 @@ $('#det').addEventListener('click', async e => {
 });
 
 /* ---------- PDF ---------- */
-async function loadPdf(o, fromCache) {
+async function loadPdf(o, dm, fromCache) {
   const get = fromCache ? F.getDocsFromCache : F.getDocs;
-  const q = await get(o.pdf.v ? F.query(F.collection(O, o.id, 'chunks'), F.where('v', '==', o.pdf.v)) : F.query(F.collection(O, o.id, 'chunks'), F.orderBy(F.documentId())));
-  if (q.size < (o.pdf.n || 1)) throw new Error('unvollständig');
+  const q = await get(dm.v ? F.query(F.collection(O, o.id, 'chunks'), F.where('v', '==', dm.v)) : F.query(F.collection(O, o.id, 'chunks'), F.orderBy(F.documentId())));
+  if (q.size < (dm.n || 1)) throw new Error('unvollständig');
   const b64 = [...q.docs].sort((a, b) => a.id < b.id ? -1 : 1).map(d => d.data().d).join(''), bin = atob(b64), u8 = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   return new Blob([u8], { type: 'application/pdf' });
@@ -181,9 +185,9 @@ async function loadPdf(o, fromCache) {
 /* Plan in der App ansehen (pdf.js): window.open mit Blob-Adresse bleibt in der iPhone-Heimbildschirm-App leer */
 const PJ = '../vendor/pdfjs/';
 const pdfLib = () => window.pdfjsLib ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = PJ + 'pdf.min.js'; sc.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = PJ + 'pdf.worker.min.js'; res(); }; sc.onerror = () => rej(new Error('PDF-Leser fehlt')); document.head.appendChild(sc); });
-async function pdfBlob(o) {
-  let blob = window.FWOffline ? await FWOffline.planPdf(o) : null;   // Offlinemodus: PDF liegt schon auf dem Gerät
-  if (!blob) try { blob = await loadPdf(o, true); } catch (e) { blob = await loadPdf(o, false); }
+async function pdfBlob(o, dm) {
+  let blob = window.FWOffline ? await FWOffline.planPdf(o, dm) : null;   // Offlinemodus: PDF liegt schon auf dem Gerät
+  if (!blob) try { blob = await loadPdf(o, dm, true); } catch (e) { blob = await loadPdf(o, dm, false); }
   return blob;
 }
 const V = { o: null, doc: null, blob: null, zoom: 1, page: 1, io: null };
@@ -202,13 +206,13 @@ async function pageTo(doc, n, cv, wCss, hCss, z) {   // Seite n so gross wie mö
   cv.style.width = Math.round(vp.width / dpr) + 'px'; cv.style.height = Math.round(vp.height / dpr) + 'px';
   tmp.width = tmp.height = 0;
 }
-async function openPdf(o) {
-  if (!o.pdf) return msg('Bei diesem Objekt ist kein Plan hinterlegt.');
-  V.o = o; V.doc = null; V.blob = null; V.page = 1; V.zoom = 1;
-  $('#pvT').textContent = o.name; $('#pvP').textContent = '';
+async function openPdf(o, di) {
+  const D = docsOf(o), dm = D[di || 0]; if (!dm) return msg('Bei diesem Objekt ist kein Plan hinterlegt.');
+  V.o = o; V.dm = dm; V.doc = null; V.blob = null; V.page = 1; V.zoom = 1;
+  $('#pvT').textContent = o.name + (D.length > 1 ? ' · ' + (dm.titel || dm.name) : ''); $('#pvP').textContent = '';
   $('#pvB').innerHTML = '<p class="empty">Plan wird geladen …</p>'; $('#dPv').showModal();
   try {
-    await pdfLib(); const blob = await pdfBlob(o); if (V.o !== o) return;
+    await pdfLib(); const blob = await pdfBlob(o, dm); if (V.o !== o || V.dm !== dm) return;
     V.blob = blob; V.doc = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
     S.off[o.id] = o.upd; localStorage.setItem('pl-offline', JSON.stringify(S.off)); renderList();
   } catch (e) { if (V.o === o) $('#pvB').innerHTML = `<p class="empty">${!navigator.onLine ? 'Plan ist auf diesem Gerät noch nicht offline verfügbar.' : 'Plan konnte nicht geladen werden.'}</p>`; return; }
@@ -258,7 +262,7 @@ $('#dPv').addEventListener('click', async e => {
   if (a === 'zin' || a === 'zout') pvZoomBtn(a === 'zin' ? 1.5 : 1 / 1.5);
   if (a === 'zu') $('#dPv').close();
   if (a === 'teilen') {   // PDF weitergeben oder in «Dateien» sichern
-    if (!V.blob) return; const name = (V.o.pdf && V.o.pdf.name) || 'Einsatzplan.pdf', f = new File([V.blob], name, { type: 'application/pdf' });
+    if (!V.blob) return; const name = (V.dm && V.dm.name) || 'Einsatzplan.pdf', f = new File([V.blob], name, { type: 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: V.o.name }); } catch (err) {} return; }
     const u = URL.createObjectURL(V.blob), l = document.createElement('a'); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000);
   }
@@ -267,8 +271,8 @@ $('#dPv').addEventListener('close', () => { if (V.io) V.io.disconnect(); $('#pvB
 $('#bOff').onclick = async () => {
   if (!S.user) return msg('Zuerst anmelden');
   if (!navigator.onLine) return msg('Dafür braucht es Internet');
-  const l = S.list.filter(o => o.pdf); let n = 0;
-  for (const o of l) { msg(`Lade ${++n} von ${l.length} …`); try { await loadPdf(o, false); S.off[o.id] = o.upd; } catch (e) {} }
+  const l = S.list.filter(o => docsOf(o).length); let n = 0;
+  for (const o of l) { msg(`Lade ${++n} von ${l.length} …`); try { for (const dm of docsOf(o)) await loadPdf(o, dm, false); S.off[o.id] = o.upd; } catch (e) {} }
   localStorage.setItem('pl-offline', JSON.stringify(S.off)); renderList(); msg(`${n} Pläne offline verfügbar`);
 };
 
@@ -286,7 +290,7 @@ $('#bMuster').onclick = async () => {
 };
 
 /* ---------- Formular ---------- */
-let edit = null, fpos = null, pdfFile = null, ftags = [], fmap = null, fpin = null, fcirc = null, fgeo = 'punkt', fline = [], flay = null;
+let edit = null, fpos = null, fdocs = [], ftags = [], fmap = null, fpin = null, fcirc = null, fgeo = 'punkt', fline = [], flay = null;
 const GEO = {
   punkt: { hint: 'Adresse wählen oder Karte antippen, um den Punkt zu setzen.', rl: 'Radius für automatischen Hinweis', info: 'Liegt der Einsatzort in diesem Kreis, zeigt die Startseite «Einsatzplan vorhanden».', min: 20, max: 500, step: 10, def: 50 },
   linie: { hint: 'Strecke entlang der Strasse/Autobahn Punkt für Punkt antippen (z. B. Anschluss bis Anschluss).', rl: 'Bereich links und rechts der Strecke', info: 'Liegt der Einsatzort in diesem Band entlang der Strecke, zeigt die Startseite «Einsatzplan vorhanden».', min: 20, max: 300, step: 10, def: 60 },
@@ -295,12 +299,40 @@ const GEO = {
 function setGeo(g, keepR) {
   fgeo = g; const c = GEO[g];
   document.querySelectorAll('#cGeo button').forEach(b => b.classList.toggle('on', b.dataset.geo === g));
-  $('#geoHint').textContent = c.hint; $('#rL').textContent = c.rl; $('#geoInfo').textContent = c.info; $('#geoTools').hidden = g === 'punkt';
+  $('#geoHint').textContent = c.hint; $('#rL').textContent = c.rl; $('#geoInfo').textContent = c.info; $('#geoTools').hidden = g === 'punkt'; $('#gParz').hidden = g !== 'flaeche';
   const R = f.elements.radius; R.min = c.min; R.max = c.max; R.step = c.step; if (!keepR) R.value = g === 'punkt' ? planDef() : c.def;
   $('#rStdL').hidden = g !== 'punkt'; if (!keepR) f.elements.rStd.checked = true; stdF();
   drawF();
 }
 $('#cGeo').addEventListener('click', e => { const b = e.target.closest('[data-geo]'); if (b && b.dataset.geo !== fgeo) { fline = []; setGeo(b.dataset.geo); } });
+/* Grundstück übernehmen (Bastian 2026-12-22): Parzelle der amtlichen Vermessung an der Adresse (oder Kartenmitte) als Fläche */
+function simplify(P, eps) {   // Douglas-Peucker in Metern, P = [[lat,lng],…]
+  const k = Math.cos(P[0][0] * Math.PI / 180) * 111320, Q = P.map(p => [p[1] * k, p[0] * 111320]);
+  const dp = (a, b) => { let m = 0, i = -1; const [x1, y1] = Q[a], [x2, y2] = Q[b], L = Math.hypot(x2 - x1, y2 - y1) || 1e-9;
+    for (let j = a + 1; j < b; j++) { const d = Math.abs((y2 - y1) * Q[j][0] - (x2 - x1) * Q[j][1] + x2 * y1 - y2 * x1) / L; if (d > m) { m = d; i = j; } }
+    return m > eps ? [...dp(a, i).slice(0, -1), ...dp(i, b)] : [a, b]; };
+  let far = 0; Q.forEach((q, j) => { if (Math.hypot(q[0] - Q[0][0], q[1] - Q[0][1]) > Math.hypot(Q[far][0] - Q[0][0], Q[far][1] - Q[0][1])) far = j; });
+  if (!far) return P;
+  Q.push(Q[0]); const idx = [...dp(0, far).slice(0, -1), ...dp(far, Q.length - 1).slice(0, -1)];
+  return idx.map(j => P[j % P.length]);
+}
+$('#gParz').onclick = async () => {
+  const c = fpos || (fmap && (m => ({ lat: m.lat, lng: m.lng }))(fmap.getCenter())); if (!c) return;
+  const b = $('#gParz'); b.disabled = true; $('#geoHint').textContent = 'Grundstück wird gesucht …';
+  try {
+    const u = 'https://api3.geo.admin.ch/rest/services/api/MapServer/identify?geometryType=esriGeometryPoint&sr=4326&layers=all:ch.kantone.cadastralwebmap-farbe&tolerance=0&returnGeometry=true&geometryFormat=geojson&imageDisplay=100,100,96&lang=de'
+      + `&geometry=${c.lng},${c.lat}&mapExtent=${c.lng - .005},${c.lat - .005},${c.lng + .005},${c.lat + .005}`;
+    const r = await fetch(u).then(r => r.json()), ft = (r.results || []).find(x => x.geometry && /Polygon/.test(x.geometry.type));
+    if (!ft) throw new Error('kein Grundstück');
+    const ring = (ft.geometry.type === 'Polygon' ? ft.geometry.coordinates : ft.geometry.coordinates[0])[0].map(p => [+p[1].toFixed(6), +p[0].toFixed(6)]);
+    if (ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]) ring.pop();
+    fline = simplify(ring, .5); drawF(); fmap.fitBounds(L.latLngBounds(fline).pad(.3));
+    const nr = ft.properties && ft.properties.number;
+    $('#geoHint').textContent = `Grundstück${nr ? ' Nr. ' + nr : ''} übernommen (amtliche Vermessung, ${fline.length} Ecken). Ecken bei Bedarf mit «Neu zeichnen» ändern.`;
+    if (f.elements.bem && nr && !/Grundstück Nr\./.test(f.elements.bem.value)) f.elements.bem.value = (f.elements.bem.value ? f.elements.bem.value + ' ' : '') + `Geozone = Grundstück Nr. ${nr}.`;
+  } catch (e) { $('#geoHint').textContent = navigator.onLine ? 'Kein Grundstück gefunden. Zuerst die Adresse wählen oder die Karte aufs Grundstück schieben.' : 'Dafür braucht es Internet.'; }
+  b.disabled = false;
+};
 $('#gUndo').onclick = () => { fline.pop(); drawF(); };
 $('#gClear').onclick = () => { fline = []; drawF(); };
 const f = $('#fF');
@@ -335,13 +367,13 @@ function stdF() {
 f.elements.rStd.addEventListener('change', stdF);
 f.elements.radius.addEventListener('input', drawF);
 function openForm(o) {
-  edit = o || null; f.reset(); $('#fErr').textContent = ''; pdfFile = null;
+  edit = o || null; f.reset(); $('#fErr').textContent = '';
+  fdocs = docsOf(o).map(d => ({ titel: d.titel || d.name.replace(/\.pdf$/i, ''), meta: d, file: null })); renderDocsF();
   $('#fT').textContent = o ? 'Einsatzplan bearbeiten' : 'Neuer Einsatzplan';
   ftags = o ? [...(o.tags || [])] : []; renderTags();
   fpos = o && o.lat != null ? { lat: o.lat, lng: o.lng } : null;
   fline = o ? ptsOf(o) : []; setGeo(o && o.geo ? o.geo : 'punkt', true);
   if (o) { for (const k of ['name', 'typ', 'adr', 'stand', 'pruef', 'bem', 'trig']) if (o[k] != null) f.elements[k].value = o[k]; f.elements.radius.value = RAD(o); f.elements.rStd.checked = !eigen(o); stdF(); }
-  $('#pdfN').textContent = o && o.pdf ? o.pdf.name : 'Noch kein PDF'; $('#pdfI').textContent = o && o.pdf ? Math.round(o.pdf.size / 1024) + ' KB · neues PDF wählen zum Ersetzen' : 'max. 8 MB';
   $('#dF').showModal();
   if (!fmap) {
     fmap = L.map('fMap').setView(HOME, 14);
@@ -352,11 +384,19 @@ function openForm(o) {
   setTimeout(() => { fmap.invalidateSize(); if (fgeo !== 'punkt' && fline.length > 1) fmap.fitBounds(L.latLngBounds(fline).pad(.2)); else fmap.setView(fpos ? [fpos.lat, fpos.lng] : HOME, fpos ? 17 : 14); drawF(); }, 60);
 }
 $('#bAdd').onclick = () => { if (!S.user) return msg('Zuerst anmelden'); if (!may('bearbeiten')) return msg('Deine Rolle darf keine Pläne hinzufügen'); openForm(null); };
+/* PDF im Formular: mehrere, je mit Titel; einzeln ersetzen oder entfernen */
+const okPdf = file => { if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) { msg('Bitte nur PDF-Dateien wählen'); return false; } if (file.size > MAXPDF) { msg(`«${file.name}» ist grösser als 8 MB`); return false; } return true; };
+function renderDocsF() {
+  $('#docsF').innerHTML = fdocs.map((d, i) => `<div class="drop docrow"><span class="pdfic">PDF</span><div class="t"><input data-ti="${i}" value="${esc(d.titel)}" aria-label="Titel des PDF" placeholder="Titel, z. B. Erdgeschoss"><small>${esc(d.file ? d.file.name : d.meta.name)} · ${Math.round((d.file ? d.file.size : d.meta.size || 0) / 1024)} KB${d.file ? (d.meta ? ' · wird ersetzt' : ' · neu') : ''}</small></div>
+    <label class="btn" style="margin:0">Ersetzen<input type="file" data-rep="${i}" accept="application/pdf" hidden></label><button type="button" data-rm="${i}" class="danger" aria-label="PDF entfernen">Entfernen</button></div>`).join('')
+    || '<p class="mute" style="margin:0 0 8px">Noch kein PDF.</p>';
+}
+$('#docsF').addEventListener('input', e => { const t = e.target.closest('[data-ti]'); if (t) fdocs[+t.dataset.ti].titel = t.value; });
+$('#docsF').addEventListener('change', e => { const t = e.target.closest('[data-rep]'); if (!t || !t.files[0] || !okPdf(t.files[0])) return; fdocs[+t.dataset.rep].file = t.files[0]; renderDocsF(); });
+$('#docsF').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { fdocs.splice(+b.dataset.rm, 1); renderDocsF(); } });
 $('#pdf').addEventListener('change', e => {
-  const file = e.target.files[0]; if (!file) return;
-  if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) { msg('Bitte eine PDF-Datei wählen'); return; }
-  if (file.size > MAXPDF) { msg('PDF ist grösser als 8 MB'); return; }
-  pdfFile = file; $('#pdfN').textContent = file.name; $('#pdfI').textContent = Math.round(file.size / 1024) + ' KB · wird beim Speichern hochgeladen';
+  for (const file of e.target.files) if (okPdf(file)) fdocs.push({ titel: file.name.replace(/\.pdf$/i, ''), meta: null, file });
+  e.target.value = ''; renderDocsF();
 });
 // Adresssuche (amtliches Verzeichnis swisstopo)
 let sT, res = [];
@@ -391,18 +431,27 @@ f.addEventListener('submit', async e => {
   const id = edit ? edit.id : uid(), now = Date.now();
   const data = { name: v('name'), typ: v('typ'), adr: v('adr'), gemeinde: (v('adr').match(/\d{4}\s+([^,]+)$/) || [])[1] || '', lat: repr.lat, lng: repr.lng, radius: +f.elements.radius.value, geo: fgeo,
     ...(fgeo === 'punkt' ? { rEigen: !f.elements.rStd.checked } : {}), line: fgeo === 'punkt' ? [] : encL(fline),
-    stand: v('stand'), pruef: v('pruef'), tags: ftags, bem: v('bem'), trig: v('trig'), upd: now, by: S.user.email, test: true, created: edit ? (edit.created || now) : now, pdf: edit ? (edit.pdf || null) : null };
+    stand: v('stand'), pruef: v('pruef'), tags: ftags, bem: v('bem'), trig: v('trig'), upd: now, by: S.user.email, test: true, created: edit ? (edit.created || now) : now };
   $('#bSave').disabled = true;
   try {
-    if (pdfFile) {
-      $('#fErr').textContent = 'PDF wird hochgeladen …';
-      const b64 = await toB64(pdfFile), parts = [];
-      for (let i = 0; i < b64.length; i += CHUNK) parts.push(b64.slice(i, i + CHUNK));
-      for (let k = 0; k < parts.length; k++) { $('#fErr').textContent = `PDF wird hochgeladen … ${k + 1}/${parts.length}`; await F.setDoc(F.doc(O, id, 'chunks', now + '_' + String(k).padStart(3, '0')), { d: parts[k], v: now }); }
-      data.pdf = { name: pdfFile.name, size: pdfFile.size, n: parts.length, t: now, v: now };
+    // ältere Pläne: Stücke ohne Kennung v bekommen eine, damit weitere PDF dazukommen können
+    if (edit && fdocs.some(d => d.meta && !d.meta.v)) {
+      const mv = now - 1, q = await F.getDocs(F.collection(O, id, 'chunks'));
+      await Promise.all(q.docs.filter(x => !x.data().v).map(x => F.setDoc(x.ref, { v: mv }, { merge: true })));
+      fdocs.forEach(d => { if (d.meta && !d.meta.v) d.meta = Object.assign({}, d.meta, { v: mv }); });
     }
+    const pdfs = [];
+    for (let i = 0; i < fdocs.length; i++) {
+      const d = fdocs[i], titel = d.titel.trim() || (d.file || d.meta).name.replace(/\.pdf$/i, '');
+      if (!d.file) { pdfs.push(Object.assign({}, d.meta, { id: d.meta.id || 'd' + i, titel })); continue; }
+      const vv = now + i, b64 = await toB64(d.file), parts = [];
+      for (let j = 0; j < b64.length; j += CHUNK) parts.push(b64.slice(j, j + CHUNK));
+      for (let k = 0; k < parts.length; k++) { $('#fErr').textContent = `PDF ${i + 1} von ${fdocs.length} wird hochgeladen … ${k + 1}/${parts.length}`; await F.setDoc(F.doc(O, id, 'chunks', vv + '_' + String(k).padStart(3, '0')), { d: parts[k], v: vv }); }
+      pdfs.push({ id: 'd' + vv, titel, name: d.file.name, size: d.file.size, n: parts.length, t: now, v: vv });
+    }
+    data.pdfs = pdfs; data.pdf = pdfs[0] || null;
     await F.setDoc(F.doc(O, id), data);
-    if (pdfFile && edit && edit.pdf) { const q = await F.getDocs(F.collection(O, id, 'chunks')); await Promise.all(q.docs.filter(d => d.data().v !== now).map(d => F.deleteDoc(d.ref))); }
+    if (edit) { const keep = new Set(pdfs.map(d => d.v)), q = await F.getDocs(F.collection(O, id, 'chunks')); await Promise.all(q.docs.filter(x => !keep.has(x.data().v)).map(x => F.deleteDoc(x.ref))); }
     $('#dF').close(); select(id, true); msg('Gespeichert');
   } catch (err) { $('#fErr').textContent = err && err.code === 'permission-denied' ? 'Kein Zugriff: In der Firebase-Konsole die Regeln (Abschnitt «Einsatzpläne») veröffentlichen.' : 'Speichern fehlgeschlagen: ' + (err.code || err.message); }
   $('#bSave').disabled = false;
