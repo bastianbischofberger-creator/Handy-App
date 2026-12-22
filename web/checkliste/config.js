@@ -1,5 +1,5 @@
 /* ===== Konfiguration Checklisten =====
-   Gleiches Firebase-Projekt und gleiches Konto wie ASÜ, Einsatzpläne und Wiki (nur Konten haben Zugriff).
+   Gleiches Firebase-Projekt und gleiches Konto wie Atemschutzüberwachung, Einsatzpläne und Wiki (nur Konten haben Zugriff).
    Firestore-Regeln: Abschnitt «Checklisten / Einsatzleiter» in firebase/firestore.rules. */
 window.FW_CONFIG = {
   feuerwehr: 'Feuerwehr Rheineck-Thal-Lutzenberg',

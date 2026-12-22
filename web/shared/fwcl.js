@@ -35,7 +35,7 @@ Brandobjekt, Brandausdehnung und Rauchausbreitung beurteilt
 # Entschluss / Befehle
 Retten vor Halten vor Schützen vor Bewältigen
 Einsatzabschnitte festgelegt, falls nötig
-! Atemschutzüberwachung (ASÜ) gestartet
+! Atemschutzüberwachung gestartet
 ! Sicherheitstrupp bereitgestellt
 Wasserversorgung sichergestellt (Hydrant, Relais)
 # Führung

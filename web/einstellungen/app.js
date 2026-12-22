@@ -143,7 +143,7 @@ function save(d, ok) {
 
 /* ---------- Anzeige ---------- */
 const TAB = {
-  personen: { t: 'Personen', one: 'Person', info: 'Name, Grad und Funktion. Bitte keine Telefonnummern oder Adressen. Die Atemschutz-Nr. braucht die ASÜ für den QR-Code.' },
+  personen: { t: 'Personen', one: 'Person', info: 'Name, Grad und Funktion. Bitte keine Telefonnummern oder Adressen. Die Atemschutz-Nr. braucht die Atemschutzüberwachung für den QR-Code.' },
   fahrzeuge: { t: 'Fahrzeuge', one: 'Fahrzeug', info: 'Erscheinen bei den Mehrfachereignissen als Mittel, beim Einsatzleiter und als Vorschlag in der Schadenmeldung.' },
   geraete: { t: 'Geräte', one: 'Gerät', info: 'Z. B. Wassersauger, Tauchpumpe, Motorsäge, Notstromaggregat. Erscheinen bei den Mehrfachereignissen als Mittel.' }
 };

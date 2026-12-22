@@ -1,5 +1,5 @@
 /* ===== Konfiguration Einsatzjournal =====
-   Synchronisation über Firebase – gleiches Projekt und gleiche Konten wie ASÜ und Mehrfachereignisse.
+   Synchronisation über Firebase – gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse.
    Damit es funktioniert: Firestore-Regeln aus firebase/firestore.rules übernehmen
    (Firebase-Konsole > Firestore > Regeln > einfügen > «Veröffentlichen»).
    Ohne Synchronisation: «firebase: null» setzen – dann speichert jedes Gerät nur für sich.

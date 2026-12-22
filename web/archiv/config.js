@@ -1,5 +1,5 @@
 /* ===== Konfiguration Einsatzarchiv =====
-   Gleiches Firebase-Projekt und gleiches Konto wie ASÜ, Einsatzpläne und Wiki (nur Konten haben Zugriff).
+   Gleiches Firebase-Projekt und gleiches Konto wie Atemschutzüberwachung, Einsatzpläne und Wiki (nur Konten haben Zugriff).
    Liest alle Einsätze (nur Konten, keine neue Regel nötig). */
 window.FW_CONFIG = {
   feuerwehr: 'Feuerwehr Rheineck-Thal-Lutzenberg',

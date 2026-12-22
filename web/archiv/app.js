@@ -229,7 +229,7 @@ function renderE() {
     stat('zeit', 'journale', nE, 'Journal-Einträge', D.journale.length ? D.journale.length + (D.journale.length > 1 ? ' Journale' : ' Journal') : 'kein Journal'),
     stat('bilder', 'bilder', nF, 'Fotos', nF ? 'Einsatzbilder' : 'keine Bilder'),
     stat('lage', 'lk', nL, 'Elemente Lageskizze', D.lk ? 'Stand ' + dt(D.lk.t) : 'keine Skizze'),
-    stat('zeit', 'asue', nT, 'Atemschutztrupps', D.asue.length ? 'ASÜ-Journal' : 'keine ASÜ'),
+    stat('zeit', 'asue', nT, 'Atemschutztrupps', D.asue.length ? 'Atemschutz-Journal' : 'keine Atemschutzüberwachung'),
     stat('zeit', 'mf', nA, 'Aufträge', D.mf.length ? D.mf.map(m => m.name).join(', ') : 'kein Mehrfachereignis'),
     stat('uebersicht', 'el', cl, 'Checklisten-Punkte erledigt', D.el ? 'Einsatzleiter' + (D.el.stufe ? ' · ' + D.el.stufe : '') : 'nicht im Einsatzleiter'),
     stat('download', 'shares', S.files.length, 'Dateien zum Herunterladen', 'Downloadcenter')

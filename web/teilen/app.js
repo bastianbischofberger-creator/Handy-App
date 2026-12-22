@@ -1,6 +1,6 @@
 /* Einsatzdaten teilen – Feuerwehr RTL.
    Erstellt Freigaben (Firestore «sh_freigaben», ID = geheimer Schlüssel) mit ausgewählten Feldern.
-   Live: Dieses Gerät liest laufend Einsatz (Startseite), ASÜ, Journal und Sperren und schreibt eine Kopie
+   Live: Dieses Gerät liest laufend Einsatz (Startseite), Atemschutzüberwachung, Journal und Sperren und schreibt eine Kopie
    der gewählten Felder in die Freigabe. Momentaufnahme: einmalige Kopie. Empfänger: ansicht.html?k=… */
 const VERSION = '1.0.1';
 const CFG = window.SH_CONFIG || {};

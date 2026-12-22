@@ -1,6 +1,6 @@
 {
   "name": "Atemschutzüberwachung FW RTL",
-  "short_name": "ASÜ",
+  "short_name": "Atemschutz",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
