@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.14.0';
+const VERSION = '1.14.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -634,6 +634,18 @@ function lkInfoRender() {
 }
 addEventListener('online', () => lkInfoRender()); addEventListener('offline', () => { S.lkLive = false; lkInfoRender(); });
 let map = null, lay = null, mapReset = false, lkFit = false, lkInfo = null;
+// Namensschild der Pläne nur mit Maus (auf iPad/iPhone stand es beim Antippen im Weg, wie in Einsatzpläne PR #197)
+const HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;
+const tipP = (l, o) => HOVER ? l.bindTooltip(o.name) : l;
+/* Wind: gezeichneter Pfeil in der Kartenecke (statt Zeichen auf der Skizze, das auf iPhone/iPad wie ein Emoji aussah).
+   Pfeil zeigt, wohin der Wind weht (wie der Pfeil im roten Kopf). */
+let windEl = null;
+function windBox() {
+  if (!windEl) return; if (!S.wx) { windEl.hidden = true; return; } windEl.hidden = false;
+  const d = DIRS[Math.round(S.wx.dir / 45) % 8];
+  windEl.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="transform:rotate(${Math.round(S.wx.dir)}deg)"><path d="M12 3v15" stroke="#1557c0" stroke-width="3" stroke-linecap="round"/><path d="M6 13l6 7 6-7" fill="none" stroke="#1557c0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Wind</b> ${Math.round(S.wx.v)} km/h aus ${d}</span>`;
+  windEl.title = `Wind aus ${d}, Böen ${Math.round(S.wx.g)} km/h`;
+}
 function drawMap() {
   if (!S.E || !window.L) return;
   if (!map) { map = L.map('map', { zoomControl: true, attributionControl: false }).setView((window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]), window.FWPlattform ? FWPlattform.zoom(14) : 14);
@@ -642,13 +654,16 @@ function drawMap() {
     if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe($('#map'));   // Feld grösser / kleiner
     map.on('zoomend', () => { if (S.lk || S.ap) drawMap(); });   // Symbole der Skizze wachsen mit dem Zoom
     const Info = L.Control.extend({ onAdd: () => { lkInfo = L.DomUtil.create('div', 'lkInfo'); return lkInfo; } });
-    new Info({ position: 'bottomleft' }).addTo(map); }
+    new Info({ position: 'bottomleft' }).addTo(map);
+    const Wind = L.Control.extend({ onAdd: () => { windEl = L.DomUtil.create('div', 'lkWind'); windEl.hidden = true; return windEl; } });
+    new Wind({ position: 'topright' }).addTo(map); }
   lay.clearLayers();
   for (const o of curPlans()) {
-    if (o.geo === 'linie' && o.pts.length > 1) L.polyline(o.pts, { color: '#fff', weight: 5, opacity: .85 }).bindTooltip(o.name).addTo(lay);
-    else if (o.geo === 'flaeche' && o.pts.length > 2) L.polygon(o.pts, { color: '#fff', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
-    else if (o.lat != null) L.circle([o.lat, o.lng], { radius: window.FWPlattform ? FWPlattform.planR(o) : (o.radius || 100), color: '#fff', weight: 2, fillOpacity: .08 }).bindTooltip(o.name).addTo(lay);
+    if (o.geo === 'linie' && o.pts.length > 1) tipP(L.polyline(o.pts, { color: '#fff', weight: 5, opacity: .85 }), o).addTo(lay);
+    else if (o.geo === 'flaeche' && o.pts.length > 2) tipP(L.polygon(o.pts, { color: '#fff', weight: 2, fillOpacity: .08 }), o).addTo(lay);
+    else if (o.lat != null) tipP(L.circle([o.lat, o.lng], { radius: window.FWPlattform ? FWPlattform.planR(o) : (o.radius || 100), color: '#fff', weight: 2, fillOpacity: .08 }), o).addTo(lay);
   }
+  windBox();
   const LT = window.LAGE_TYPEN, sk = lkDraw();
   if (sk && LT) LT.drawReadOnly(L, map, lay, sk, { noPin: S.E.lat != null });
   lkInfoRender();
@@ -657,7 +672,6 @@ function drawMap() {
   const pz = sk ? 18 : 26;   // mit Skizze kleiner, damit sie sichtbar bleibt
   if (S.E.lat != null) {
     L.marker([S.E.lat, S.E.lng], { icon: L.divIcon({ className: '', html: `<div style="width:${pz}px;height:${pz}px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c8102e;border:${sk ? 2 : 3}px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)"></div>`, iconSize: [pz, pz], iconAnchor: [pz / 2, pz] }) }).addTo(lay);
-    if (S.wx) L.marker([S.E.lat, S.E.lng], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="wind" style="transform:translate(34px,-40px) rotate(${S.wx.dir}deg)" title="Wind">⬇</div>`, iconSize: [0, 0] }) }).addTo(lay);
     if (mapReset) { map.setView([S.E.lat, S.E.lng], 16); mapReset = false; }
   }
   setTimeout(() => map.invalidateSize(), 50);
