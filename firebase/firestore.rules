@@ -233,7 +233,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen', 'ua', 'push']));
     }
     match /al_alarme/{aid} {
-      allow read: if alSee() || alDev();
+      // Mehrfachereignisse: wer ein Ereignis eröffnen darf, sieht die Alarme der letzten Stunden (zum Übernehmen als Aufträge)
+      allow read: if alSee() || alDev() || mfHas(['eroeffnen']);
       // Auslösen = neuer, laufender Alarm; Beenden = nur «aktiv» und «ende» ändern
       allow create: if recht('aufgebot', 'ausloesen') && request.resource.data.aktiv == true;
       allow update: if owner() || (recht('aufgebot', 'beenden')
