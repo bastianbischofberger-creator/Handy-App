@@ -504,7 +504,7 @@ function render() {
   $('#bMap').hidden = v === 'start' || v === 'karte' || !S.eid;  // Kartensymbol: direkt zur Karte mit allen Aufträgen
   $('#bKmp').hidden = v !== 'lage'; const km = LP.get('kmp') === true; document.body.classList.toggle('kmp', km); $('#bKmp').textContent = '▦ ' + (km ? 'Kompakt' : 'Normal');
   $('#title').firstChild.textContent = TITLES[v] || 'Mehrfachereignisse';
-  // Ereignis-Knöpfe in der roten Kopfleiste (links von PDF, nicht direkt neben dem Optionen-Knopf)
+  // Ereignis-Knöpfe in der roten Kopfleiste (links von PDF, nicht direkt neben dem Zahnrad)
   const ebH = v === 'start' || !S.meta.created ? '' : S.meta.closed
     ? '<button type="button" class="eb2 ebn" data-eb="neu">Neues<br>Ereignis</button><button type="button" class="eb2 ebr" data-eb="reopen">Wieder<br>öffnen</button>'
     : '<button type="button" class="eb2 ebz ebr" data-eb="close" title="Ereignis abschliessen (mit Rückfrage)">Ereignis<br>abschliessen</button>';
@@ -933,7 +933,7 @@ function renderMittel() {
       + (r.status === 'verfuegbar' ? '<button data-pa="zu" class="blue">Zuweisen</button>' : '');
     const ci = ciOf(p.id), det = ci ? [ci.masch && !p.gast ? 'Maschinist' : '', ci.tel ? 'Tel. ' + ci.tel : '', p.gast ? 'nicht in Stammliste' : ''].filter(Boolean).join(' · ') : '';
     return `<li data-p="${p.id}"><span class="rg">${esc(p.rang || '')}</span><span><b style="font-weight:600">${esc(p.name)} ${esc(p.vorname)}</b> <span class="fk">${esc(p.fkt || '')}</span>${ci ? `<br><span class="fk"><span class="tag" title="per QR-Code">QR ${ci.status === 'an' ? hm(ci.t) : 'ab ' + hm(ci.t)}</span> ${esc(det)}</span>` : ''}</span><span class="acts">${r.status === 'verfuegbar' && r.unterwegs ? `<span class="tag s-rueck" title="Fährt ${esc(resName(r.unterwegs.fz))} zurück">Rückfahrt</span>` : `<span class="tag st-${r.status}">${PST[r.status]}</span>`}${b}</span></li>`;
-  }).join('') : '<li class="empty">Noch kein Personal erfasst (Optionen → Stammdaten).</li>';
+  }).join('') : '<li class="empty">Noch kein Personal erfasst (Einstellungen → Stammdaten).</li>';
   $('#mGrid').innerHTML = mittel().map(m => {
     const r = resOf(m.id, 'm'), a = r.auftrag && A(r.auftrag);
     const b = r.status === 'verfuegbar' && r.unterwegs ? '<button data-ma="depot">Zurück im Depot</button>' : r.status === 'verfuegbar' ? '<button data-ma="aus" class="ghost">Ausser Betrieb</button>' : r.status === 'ausser' ? '<button data-ma="ok">Wieder verfügbar</button>'
