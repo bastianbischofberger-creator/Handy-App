@@ -1,6 +1,6 @@
 /* Einstellungen – Feuerwehr RTL. Grunddaten (Personen, Fahrzeuge, Geräte, Feuerwehr-Name) für alle Apps.
    Firestore: config/stammdaten (nur Konten). Siehe shared/fwstamm.js. */
-const VERSION = '1.2.1';
+const VERSION = '1.3.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -218,7 +218,7 @@ function renderRollen() {
   warn($('#rWarn'));
   const n = id => S.benutzer.filter(b => b.rolle === id).length;
   const rows = S.rollen.map(r => { const a = Array.isArray(r.apps) ? r.apps : [];
-    return `<li><span class="tx"><b>${esc(r.name || 'Ohne Name')}</b><small>${a.length === ZA.length ? 'Alle Apps' : a.length ? esc(a.map(x => { const A2 = ZA.find(z => z.id === x), rr = r.rechte && r.rechte[x]; return appName(x) + (A2 && A2.rechte && Array.isArray(rr) ? ` (${rr.length}/${A2.rechte.length} Rechte)` : ''); }).join(', ')) : 'Keine App freigegeben'} · ${n(r.id)} Benutzer</small></span><button type="button" data-re="${esc(r.id)}">Bearbeiten</button><button type="button" class="danger" data-rd="${esc(r.id)}" aria-label="Löschen">✕</button></li>`; });
+    return `<li><span class="tx"><b>${esc(r.name || 'Ohne Name')}</b><small>${a.length === ZA.length ? 'Alle Apps' : a.length ? esc(a.map(x => { const A2 = ZA.find(z => z.id === x), rr = r.rechte && r.rechte[x]; return appName(x) + (A2 && A2.rechte && Array.isArray(rr) ? ` (${rr.length}/${A2.rechte.length} Rechte)` : ''); }).join(', ')) : 'Keine App freigegeben'} · ${n(r.id)} Benutzer</small></span><button type="button" data-rt="${esc(r.id)}" title="Apps so ausprobieren, wie diese Rolle sie sieht – mit Beispieldaten">Testen</button><button type="button" data-re="${esc(r.id)}">Bearbeiten</button><button type="button" class="danger" data-rd="${esc(r.id)}" aria-label="Löschen">✕</button></li>`; });
   $('#rList').innerHTML = rows.join('') || '<li class="empty" style="justify-content:center">Noch keine Rollen. Mit «+ Neue Rolle» anlegen, z. B. «Gruppenführer» oder «Atemschutz».</li>';
 }
 function renderBenutzer() {
@@ -295,8 +295,10 @@ $('#fR').addEventListener('submit', e => {
   F.setDoc(F.doc(fs, 'rollen', id), { name, apps, rechte, upd: Date.now(), by: S.user.email }).then(() => msg('Rolle gespeichert'), e2 => { S.zErr = ''; fail(e2); });
 });
 $('#rList').addEventListener('click', e => {
-  const ed = e.target.closest('[data-re]'), dl = e.target.closest('[data-rd]');
+  const ed = e.target.closest('[data-re]'), dl = e.target.closest('[data-rd]'), ts = e.target.closest('[data-rt]');
   if (ed) openRolle(ed.dataset.re);
+  if (ts) { const r = rolle(ts.dataset.rt); if (!r || !window.FWZugriff || !window.FWDemo) return;
+    confirmBox(`Rolle «${r.name}» testen?`, 'Die Apps zeigen sich so, wie diese Rolle sie sieht. Es läuft ein Mustereinsatz mit Beispieldaten auf diesem Gerät – nichts geht an echte Handys, TVs oder in eure Daten. Oben steht «Test beenden»; danach bist du wieder Administrator.', () => FWZugriff.startTest(r), 'Test starten'); }
   if (dl) { const r = rolle(dl.dataset.rd); if (!r || !need()) return;
     const n = S.benutzer.filter(b => b.rolle === r.id).length;
     if (n) return msg(`Die Rolle hat noch ${n} Benutzer. Zuerst diesen eine andere Rolle geben.`);
@@ -358,7 +360,8 @@ $('#bList').addEventListener('click', e => {
   if (dl) { const b = S.benutzer.find(x => x.id === dl.dataset.bd); if (!b || !need()) return;
     confirmBox('Benutzer löschen?', `«${b.name || b.id}» kann danach keine App mehr öffnen. (Das Konto selbst bleibt in Firebase und kann später wieder eine Rolle bekommen.)`, () => F.deleteDoc(F.doc(fs, 'benutzer', b.id)).then(() => msg('Gelöscht'), fail)); }
 });
-function confirmBox(title, text, ok) { $('#cTitle').textContent = title; $('#cText').textContent = text; const d = $('#dC'); d.returnValue = ''; d.onclose = () => { if (d.returnValue === 'ok') ok(); }; d.showModal(); }
+function confirmBox(title, text, ok, okText) {
+  $('#dC').querySelector('button[value=ok]').textContent = okText || 'Löschen'; $('#dC').querySelector('button[value=ok]').style.background = $('#dC').querySelector('button[value=ok]').style.borderColor = okText ? 'var(--c)' : 'var(--red)'; $('#cTitle').textContent = title; $('#cText').textContent = text; const d = $('#dC'); d.returnValue = ''; d.onclose = () => { if (d.returnValue === 'ok') ok(); }; d.showModal(); }
 
 boot();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
