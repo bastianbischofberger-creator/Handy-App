@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.4.1';
+const VERSION = '1.4.2';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -59,12 +59,14 @@ function start() {
   F.onSnapshot(D, { includeMetadataChanges: true }, d => {
     const v = d.exists() ? d.data() : null;
     // Erstes Öffnen: bestehende Listen aus ASÜ und Mehrfachereignissen einmalig übernehmen
+    if (!d.metadata.fromCache) S.srv = true; // Grunddaten wirklich vom Server geladen → erst jetzt darf gespeichert werden
     if ((!v || !v.init) && !d.metadata.fromCache && !migrating) { migrating = true; migrate(v); return; }
     if (!v || !v.init) return;
     S.d = { ...EMPTY(), ...v }; S.err = ''; FWStamm.write(S.d); sync(); render();
   }, fail);
   // Plattform (Name, Logo, Startort)
-  F.onSnapshot(DP, d => {
+  F.onSnapshot(DP, { includeMetadataChanges: true }, d => {
+    if (!d.metadata.fromCache) S.pfSrv = true;
     const v = d.exists() ? d.data() : null;
     if (window.FWPlattform) { FWPlattform.write(v || {}); S.pf = FWPlattform.get(); S.logo = FWPlattform.logo(); }
     S.pfUpd = v && v.upd; S.pfBy = v && v.by; render();
@@ -129,6 +131,8 @@ function sortAll(d) {
   d.fahrzeuge.sort((a, b) => cmp(a.name, b.name)); d.geraete.sort((a, b) => cmp(a.name, b.name));
 }
 function save(d, ok) {
+  // Nie speichern, bevor der aktuelle Stand vom Server da ist (sonst könnte ein alter Gerätestand die zentralen Daten überschreiben)
+  if (!S.srv) { msg('Bitte warten, die Grunddaten werden noch geladen …'); return false; }
   sortAll(d); d.init = true; d.upd = Date.now(); d.by = S.user ? S.user.email : '';
   S.d = d; FWStamm.write(d); render();
   F.setDoc(D, JSON.parse(JSON.stringify(d))).then(() => { if (S.err) { S.err = ''; sync(); } }, fail);
@@ -182,6 +186,7 @@ const numIn = v => { const n = parseFloat(String(v).replace(',', '.')); return i
 fOrg.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target.elements; $('#orgErr').textContent = '';
   if (!fs || !S.user) { $('#orgErr').textContent = 'Bitte zuerst anmelden.'; return; }
+  if (!S.pfSrv || !S.srv) { $('#orgErr').textContent = 'Bitte warten, die Daten werden noch vom Server geladen …'; return; }
   const name = f.org.value.trim(); if (!name) { $('#orgErr').textContent = 'Bitte den Namen der Feuerwehr eingeben.'; return; }
   const lat = numIn(f.lat.value), lng = numIn(f.lng.value), zoom = numIn(f.zoom.value);
   if ((lat == null) !== (lng == null) || (lat != null && (Math.abs(lat) > 90 || Math.abs(lng) > 180))) { $('#orgErr').textContent = 'Startort: bitte Breite und Länge zusammen angeben (oder eine Adresse suchen).'; return; }
@@ -264,6 +269,7 @@ $('#fEd').addEventListener('submit', e => {
   }
   if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o, { muster: false }); else l.push({ id: uid(P ? 'p' : 'm'), ...o });
   if (!fs || !S.user) { e.preventDefault(); $('#edErr').textContent = 'Bitte zuerst anmelden.'; return; }
+  if (!S.srv) { e.preventDefault(); $('#edErr').textContent = 'Bitte kurz warten, die Grunddaten werden noch vom Server geladen.'; return; }
   save({ ...S.d, [E.tab]: l }, 'Gespeichert');
 });
 /* ---------- Musterdaten ---------- */
