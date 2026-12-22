@@ -553,6 +553,8 @@ let started = false;
 function start() {
   if (started) return; started = true;
   migrateV1(); migrateLocal();
+  // Personen aus Einstellungen › Grunddaten als Vorschläge (Name, Einsatzleiter, Journalführer)
+  if (window.FWStamm) { FWStamm.vorschlaege(['#myName', '#eEl', '#eFu', '#nEl', '#nFu']); if (BE.fb) FWStamm.watch(BE.fb.F, BE.fb.fs, () => {}); }
   BE.watchSettings(o => { if (o && typeof o.words === 'string') { SETT.words = o.words; buildDict(o.words); } });
   let first = true;
   BE.watchList(l => {

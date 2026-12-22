@@ -304,7 +304,10 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
 <script src="../shared/fwarchiv.js?v=2"></script>
 <script src="../shared/fwzugriff.js?v=2" data-app="start"></script>
 <script src="../shared/fwplattform.js?v=1"></script>
+<script src="../shared/fwstamm.js?v=4"></script>
 <script>
+// Einsatzleiter: Personen aus Einstellungen › Grunddaten als Vorschläge
+if (window.FWStamm) FWStamm.vorschlaege(['#eEl']);
 // Rollen (Einstellungen › Rollen): Kacheln ausblenden, die die Rolle des angemeldeten Kontos nicht freigibt
 (function () {
   if (!window.FWZugriff) return;

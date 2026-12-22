@@ -159,3 +159,6 @@ $('#aHome').onclick = e => {
 };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
+
+/* Grunddaten (Einstellungen): Personen bei «Gemeldet von», Fahrzeuge/Geräte bei «Gegenstand / Gerät» als Vorschläge */
+if (window.FWStamm) { FWStamm.vorschlaege(['#who']); FWStamm.vorschlaege(['#alWas'], 'mittel'); }

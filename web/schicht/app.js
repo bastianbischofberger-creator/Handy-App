@@ -189,7 +189,9 @@ function openAssign(slotA, pos) {
   asTarget = { slotA, pos };
   $('#asSlot').textContent = `${dm(s.a)} ${hm(s.a)}–${hm(s.b)} · Position ${pos} von ${p.adf}`;
   $('#asName').value = ''; $('#asTel').value = ''; $('#asErr').textContent = '';
-  $('#names').innerHTML = (DB.names || []).map(n => `<option value="${esc(n.name)}">`).join('');
+  // zuletzt eingetragene Namen (mit Telefon) zuerst, dann die Personen aus Einstellungen › Grunddaten
+  const st = window.FWStamm && FWStamm.read(), stN = st && FWStamm.active(st) ? FWStamm.personen(st).map(FWStamm.label) : [];
+  $('#names').innerHTML = [...new Set([...(DB.names || []).map(n => n.name), ...stN])].filter(Boolean).map(n => `<option value="${esc(n)}">`).join('');
   $('#dAs').showModal(); setTimeout(() => $('#asName').focus(), 50);
 }
 $('#asName').addEventListener('change', () => { const n = (DB.names || []).find(x => x.name === $('#asName').value); if (n && n.tel && !$('#asTel').value) $('#asTel').value = n.tel; });
@@ -275,7 +277,7 @@ function initCloud() {
     const auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
     let fs; try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
     Object.assign(cloud, { F, fs, Au, auth });
-    await new Promise(res => { let first = true; Au.onAuthStateChanged(auth, u => { cloud.user = u && !u.isAnonymous ? u : null; renderSync(); if (first) { first = false; res(); } }); });
+    await new Promise(res => { let first = true; Au.onAuthStateChanged(auth, u => { cloud.user = u && !u.isAnonymous ? u : null; renderSync(); if (cloud.user && window.FWStamm && !cloud.stamm) cloud.stamm = FWStamm.watch(F, fs, () => {}); if (first) { first = false; res(); } }); });
   })();
   cloud.ready.catch(() => { cloud.ready = null; });
   return cloud.ready;
@@ -381,3 +383,6 @@ if (m && DB.plaene[m[1]]) go('plan', m[1]); else go('dash');
 $('#aHome').onclick = e => { if ($('#vDash').hidden) { e.preventDefault(); go('dash'); } };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
+
+/* Grunddaten (Einstellungen): Personen als Vorschläge bei «Verantwortlich» */
+if (window.FWStamm) FWStamm.vorschlaege(['#fVer']);
