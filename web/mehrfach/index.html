@@ -255,7 +255,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 .leaflet-container{font:inherit}
 @media(max-width:1000px){.dashgrid,.erfgrid{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.board{grid-template-columns:repeat(6,minmax(200px,1fr));overflow-x:auto}.mapwrap{grid-template-columns:minmax(0,1fr);height:auto}.maplist{max-height:260px}#lageMap{height:60vh}.pmgrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.urg li{grid-template-columns:32px minmax(0,1fr) auto;row-gap:4px}.urg li .pt{grid-column:2/4;grid-row:2}.urg li>span:nth-child(3){grid-column:2;grid-row:1}.urg li .since{grid-column:3;grid-row:1}.tiles{grid-template-columns:minmax(0,1fr)}.g2{grid-template-columns:minmax(0,1fr)}.sform{grid-template-columns:1fr 1fr}#clock{font-size:28px}.top .dur{display:none}}
-.top .sync{color:#fff}
+.top .sync{color:#fff;margin-left:auto}
 /* Rechte der Rolle (Einstellungen › Rollen): Bereiche Ansehen/Bearbeiten */
 .no-eroeffnen #fStart,.no-eroeffnen #bCloseE,.no-eroeffnen #bDemo,.no-rapport #bExp,
 .no-erfassung-sehen [data-go=erfassen],.no-erfassung-bearbeiten #bNewA,.no-erfassung-bearbeiten #dABody [data-act=edit],.no-erfassung-bearbeiten #fErf [type=submit],
@@ -280,7 +280,6 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
   <div class="seg" id="segLage" hidden><button data-go="lage">Spalten</button><button data-go="karte">Karte</button></div>
   <div class="dur"><span id="durL">Ereignisdauer</span><b id="dauer" class="bc">00:00:00</b></div>
   <div id="clock">--:--:--</div>
-  <span class="sync" id="sync">Startet …</span>
   <div class="tb">
     <span class="eb" id="eBar"></span>
     <button id="bMap" data-go="karte" hidden title="Karte mit allen Aufträgen" aria-label="Karte mit allen Aufträgen"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
@@ -289,6 +288,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
     <button id="bExp" title="Rapport als PDF">PDF</button>
     <button id="bSet" title="Einstellungen" aria-label="Einstellungen"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
+  <span class="sync" id="sync">Startet …</span>
 </header>
 
 <main>
