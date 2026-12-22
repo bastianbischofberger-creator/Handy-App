@@ -34,7 +34,12 @@
     { id: 'strasse', name: 'Strassenrettung', path: 'strasse' },
     { id: 'gefahrgut', name: 'Gefahrgut', path: 'gefahrgut' },
     { id: 'alarm', name: 'Alarmdisplay', path: 'alarm' },
-    { id: 'aufgebot', name: 'Handy-Alarm', path: 'aufgebot' },
+    { id: 'aufgebot', name: 'Handy-Alarm', path: 'aufgebot', rechte: [
+      { id: 'ansehen', name: 'Alarme und Rückmeldungen ansehen' },
+      { id: 'ausloesen', name: 'Alarm auslösen' },
+      { id: 'beenden', name: 'Alarm beenden' },
+      { id: 'handys', name: 'Handys anmelden und entfernen' }
+    ] },
     { id: 'wiki', name: 'RTLWiki', path: 'wiki' },
     { id: 'teilen', name: 'Einsatzdaten teilen', path: 'teilen' },
     { id: 'route', name: 'Route & Sperren', path: 'route' },

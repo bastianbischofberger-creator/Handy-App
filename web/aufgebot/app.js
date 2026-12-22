@@ -1,6 +1,6 @@
 /* Handy-Alarm – Zentrale (nur Konten). Alarm auslösen, Rückmeldungen «komme / komme nicht» live sehen,
    Handys der AdF per Code anmelden. Datenmodell und Logik: shared/fwalarm.js (auch für die spätere native App). */
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CFG = window.AL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const AL = window.FWAlarm;
@@ -56,6 +56,12 @@ function start() {
 }
 const personen = () => FWStamm.personen(S.stamm);
 
+/* ---------- Rechte der Rolle (Einstellungen › Rollen, shared/fwzugriff.js). Ohne Rolle/Administrator: alles. ---------- */
+const may = r => !window.FWZugriff || FWZugriff.darf('aufgebot', r);
+const nope = () => { msg('Das darf deine Rolle nicht.'); return false; };
+function applyRechte() { for (const r of ['ansehen', 'ausloesen', 'beenden', 'handys']) document.body.classList.toggle('no-' + r, !may(r)); }
+applyRechte(); setInterval(applyRechte, 5000);
+
 /* ---------- Laufender Alarm ---------- */
 function renderRun() {
   const a = S.alarme[0], el = $('#run');
@@ -74,7 +80,7 @@ function renderRun() {
       <div><h3>Komme nicht</h3><ul class="ppl">${li(z.nicht, r => `<li><span>${esc(r.name)}</span><small>${hm(r.t)}</small></li>`)}</ul></div>
       <div><h3>Keine Antwort</h3><ul class="ppl">${li(z.offen, p => `<li><span>${esc(AL.name(p))}</span></li>`)}</ul></div>
     </div>`;
-  $('#bEnd').onclick = () => ask('Alarm beenden?', 'Die Handys zeigen danach wieder «Bereit». Die Rückmeldungen bleiben im Verlauf.', 'Beenden', async () => {
+  $('#bEnd').onclick = () => !may('beenden') ? nope() : ask('Alarm beenden?', 'Die Handys zeigen danach wieder «Bereit». Die Rückmeldungen bleiben im Verlauf.', 'Beenden', async () => {
     try { await AL.beenden(F, fs, a.id); msg('Alarm beendet'); } catch (e) { fail(e); }
   });
 }
@@ -105,6 +111,7 @@ document.addEventListener('click', e => { if (!e.target.closest('.addr')) { res 
 async function senden(test) {
   $('#aErr').textContent = '';
   if (!S.user) return msg('Zuerst anmelden');
+  if (!may('ausloesen')) return nope();
   const stw = test ? 'Test-Alarm' : $('#stw').value.trim(), adr = test ? 'Nur ein Test – bitte trotzdem antworten' : $('#adr').value.trim();
   if (!stw) { $('#aErr').textContent = 'Stichwort fehlt.'; return; }
   if (!test && !adr) { $('#aErr').textContent = 'Adresse fehlt.'; return; }
@@ -141,6 +148,7 @@ function renderM() {
 }
 $('#mList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (!may('handys')) return nope();
   if (b.dataset.inv) openInv(b.dataset.inv);
   if (b.dataset.del) { const g = S.geraete.find(x => x.uid === b.dataset.del); if (g) ask('Handy entfernen?', `${g.name} (${g.ua || 'Gerät'}) bekommt keine Alarme mehr. Zum erneuten Anmelden braucht es einen Code.`, 'Entfernen', () => F.deleteDoc(F.doc(fs, 'al_geraete', g.uid)).catch(fail)); }
 });
@@ -167,7 +175,7 @@ $('#iShare').onclick = async () => {
   if (navigator.share) { try { await navigator.share({ title: 'Handy-Alarm', text, url: invLink(i.code) }); } catch (e) {} }
   else location.href = 'mailto:?subject=' + encodeURIComponent('Handy-Alarm für ' + (p ? AL.name(p) : '')) + '&body=' + encodeURIComponent(text + '\n\n' + invLink(i.code));
 };
-$('#iNew').onclick = () => ask('Neuen Code machen?', 'Der alte Code gilt dann nicht mehr. Bereits angemeldete Handys bleiben angemeldet.', 'Neuer Code', async () => {
+$('#iNew').onclick = () => !may('handys') ? nope() : ask('Neuen Code machen?', 'Der alte Code gilt dann nicht mehr. Bereits angemeldete Handys bleiben angemeldet.', 'Neuer Code', async () => {
   const p = personen().find(x => x.id === invPid); if (!p) return;
   try { for (const i of S.inv.filter(x => x.pid === invPid)) await F.deleteDoc(F.doc(fs, 'al_einladungen', i.code)); await AL.einladen(F, fs, p, S.user.email); } catch (e) { fail(e); }
 });
