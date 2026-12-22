@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Setzt beim Veröffentlichen in jede Feuerwehr-Seite (web/**/*.html) eine Sicherheitsregel (Content-Security-Policy).
 
-Wirkung: Der Browser führt nur noch Skripte aus, die von der eigenen Webseite oder von Firebase (www.gstatic.com) kommen,
+Wirkung: Der Browser führt nur noch Skripte aus, die von der eigenen Webseite oder von Firebase (www.gstatic.com, apis.google.com – braucht die Firebase-Anmeldung auf iPhone/iPad/Safari) kommen,
 plus die Inline-Skripte, die genau so in der Seite stehen (Prüfsumme sha256). Eingeschleuster Code – z. B. über einen
 gebastelten Link, einen Namen oder ein Foto von einem QR-Handy – wird damit blockiert, selbst wenn irgendwo eine
 Lücke beim Anzeigen wäre.
@@ -30,7 +30,7 @@ def policy(html):
         h = "'sha256-" + base64.b64encode(hashlib.sha256(body.encode('utf-8')).digest()).decode() + "'"
         if h not in hashes:
             hashes.append(h)
-    return ('script-src \'self\' https://www.gstatic.com \'unsafe-eval\' ' + ' '.join(hashes)).strip() + '; ' \
+    return ('script-src \'self\' https://www.gstatic.com https://apis.google.com \'unsafe-eval\' ' + ' '.join(hashes)).strip() + '; ' \
         "worker-src 'self' blob:; object-src 'none'; base-uri 'self'"
 
 
