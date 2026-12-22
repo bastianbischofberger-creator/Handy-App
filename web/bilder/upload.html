@@ -31,6 +31,9 @@ button svg{width:30px;height:30px}
 .err{color:var(--red);font-weight:600;margin:8px 0}.err:empty{display:none}
 .mine{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
 .mine img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#eee}
+.ls{display:grid;gap:6px;margin:-4px 0 12px;max-height:300px;overflow:auto}
+.ls button{justify-content:space-between;text-align:left;min-height:46px;width:100%;background:#fff;border:2px solid var(--line)}
+.ls small{font:500 14px Barlow,sans-serif;color:var(--mute)}
 h2{font:700 19px "Barlow Condensed",sans-serif;margin:16px 0 4px}
 </style>
 </head>
@@ -41,7 +44,8 @@ h2{font:700 19px "Barlow Condensed",sans-serif;margin:16px 0 4px}
 
   <section id="sName" hidden>
     <p class="mute" style="margin-top:0">Einmal ausfüllen – bleibt auf diesem Handy gespeichert.</p>
-    <label>Grad und Name *<input id="nm" autocomplete="name" placeholder="z. B. Sdt Muster Hans"></label>
+    <label>Name *<input id="nm" autocomplete="off" autocapitalize="words" placeholder="Name eintippen, z. B. Muster"></label>
+    <div class="ls" id="nmL" hidden></div>
     <button class="pri" id="bName" style="width:100%">Weiter</button>
   </section>
 
@@ -62,6 +66,6 @@ h2{font:700 19px "Barlow Condensed",sans-serif;margin:16px 0 4px}
 </div>
 <script src="config.js?v=1.0.0"></script>
 <script src="foto.js?v=1.0.0"></script>
-<script type="module" src="upload.js?v=1.0.1"></script>
+<script type="module" src="upload.js?v=1.0.2"></script>
 </body>
 </html>
