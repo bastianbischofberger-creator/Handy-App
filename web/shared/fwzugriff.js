@@ -53,6 +53,10 @@
     { id: 'alarmstufe', name: 'Alarmstufe (Nachaufgebot)', path: 'alarmstufe', rechte: [
       { id: 'aufbieten', name: 'Alarmstufe erhöhen, nachalarmieren, «vor Ort» und «abbestellt» eintragen', standard: true }
     ] },
+    // Führungsorganisation (Führungswechsel): Ansehen = App öffnen dürfen
+    { id: 'fuehrung', name: 'Führungsorganisation', path: 'fuehrung', rechte: [
+      { id: 'bearbeiten', name: 'Führungswechsel erfassen und Führungsorganisation ändern', standard: true }
+    ] },
     // Einsatzdisplay ELW: einstellen, was der Bildschirm (TV) im ELW zeigt. Der TV selbst braucht keine Anmeldung (fester Link).
     { id: 'elw', name: 'Einsatzdisplay ELW', path: 'elw' },
     { id: 'schicht', name: 'Schichtplanung', path: 'schicht' },
