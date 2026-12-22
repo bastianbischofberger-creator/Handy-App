@@ -107,7 +107,7 @@ main{max-width:1600px}
 .addcl{display:flex;gap:8px}.addcl select{margin:0}
 .log{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}
 .log li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:14.5px}
-.log li time{font-weight:700;font-variant-numeric:tabular-nums}.log li small{color:var(--mute)}
+.log li time{font-weight:700;font-variant-numeric:tabular-nums}.log li small{display:block;color:var(--mute);font-size:12.5px;margin-top:1px}
 .log li.prio span{background:color-mix(in srgb,var(--warn) 45%,transparent)}
 /* Gebäude */
 .bau{display:flex;flex-direction:column;gap:3px}
@@ -174,7 +174,7 @@ main{max-width:1600px}
       <div class="col c3">
         <section class="card"><h2>Einsatzdokumente <a class="btn" href="../plaene/">Alle Pläne</a></h2><div id="docs"></div></section>
         <section class="card"><h2>Mittel <a class="btn" href="../mehrfach/" id="aMf">Mehrfachereignisse</a></h2><div id="mittel"></div></section>
-        <section class="card"><h2>Kurzjournal <a class="btn" href="../journal/#einsatz">Journal</a></h2><ul class="log" id="jLog"></ul>
+        <section class="card"><h2>Journal <a class="btn" href="../journal/#einsatz">Öffnen</a></h2><ul class="log" id="jLog"></ul>
           <div class="qj"><input id="qTxt" placeholder="Meldung eintragen …" autocomplete="off"><button type="button" id="qPrio" title="Prio-Meldung">!</button><button type="button" class="pri" id="qAdd">Eintragen</button></div></section>
       </div>
     </div>
