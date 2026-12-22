@@ -24,6 +24,10 @@
   const lab = p => p.txt + (p.wer ? ' (' + p.wer + ')' : '');
   const rot = p => !p.done && p.bis && p.bis < Date.now();
   const bisT = n => n ? Date.now() + n * 60000 : null;
+  // Eigene Uhrzeit «19:30»: heute; ist sie schon vorbei, dann morgen
+  const uhr = v => { const m = /^(\d{1,2}):(\d{2})/.exec(v || ''); if (!m) return null; const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1); return d.getTime(); };
+  const morgen = t => { const a = new Date(t), b = new Date(); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0); const n = Math.round((a - b) / 864e5); return n === 1 ? ' (morgen)' : n > 1 ? ' (' + a.getDate() + '.' + (a.getMonth() + 1) + '.)' : ''; };
+  const hmB = t => hm(t) + morgen(t);
   const chip = (n, on, dis) => `<button type="button" data-n="${n}" class="${on ? 'on' : ''}"${dis ? ' disabled' : ''}>${n ? n + "'" : 'ohne Zeit'}</button>`;
 
   const CSS = `
@@ -49,6 +53,10 @@
 .fwpz-o input{flex:1 1 130px;margin:0;min-height:40px;padding:6px 10px}
 .fwpz-ch{display:flex;flex-wrap:wrap;gap:6px}
 .fwpz-ch button{min-height:40px;padding:4px 10px;border-radius:999px}
+.fwpz-u,.fwpz-dlg label.fwpz-u{display:flex;white-space:nowrap;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--mute,#5b6166);margin:0}
+.fwpz-u input{width:auto;min-width:112px;min-height:40px;margin:0;padding:4px 8px}
+.fwpz-u.on input{border:2px solid var(--c,#44546a);font-weight:700;color:var(--ink,#16181a)}
+.fwpz-u em{font-style:normal;color:var(--ink,#16181a)}
 .fwpz-ch button.on{background:var(--c,#44546a);border-color:var(--c,#44546a);color:#fff}
 .fwpz-n{font:700 13px Barlow,sans-serif;padding:3px 9px;border-radius:999px;background:var(--field,#f7f6f4);border:1px solid var(--line,#d8d4ce);color:var(--mute,#5b6166);vertical-align:middle}
 .fwpz-n.rot{background:var(--red,#c8102e);border-color:var(--red,#c8102e);color:#fff}
@@ -67,16 +75,16 @@
   function mount(root, o) {
     addCss();
     const { F, fs } = o;
-    let jid = null, unsub = null, L = [], zu = false, bis = 0, openDone = false, cur = null, eBis;
+    let jid = null, unsub = null, L = [], zu = false, bis = 0, bisAbs = null, openDone = false, cur = null, eBis, eAbs = null;
     root.classList.add('fwpz');
     root.innerHTML = `<div class="fwpz-l ${o.scrollCls || ''}"></div>
       <div class="fwpz-in"><div class="fwpz-q"><input class="fwpz-t" placeholder="Pendenz eintragen …" autocomplete="off" enterkeyhint="done" maxlength="300" aria-label="Neue Pendenz"><button type="button" class="pri fwpz-a">Hinzufügen</button></div>
-        <div class="fwpz-o"><input class="fwpz-w" placeholder="Wer (optional)" autocomplete="off" maxlength="80" aria-label="Wer erledigt die Pendenz"><div class="fwpz-ch fwpz-b" aria-label="Bis wann"></div></div></div>`;
+        <div class="fwpz-o"><input class="fwpz-w" placeholder="Wer (optional)" autocomplete="off" maxlength="80" aria-label="Wer erledigt die Pendenz"><div class="fwpz-ch fwpz-b" aria-label="Bis wann"></div><label class="fwpz-u">oder Uhrzeit <input type="time" class="fwpz-ut" aria-label="Bis Uhrzeit"><em></em></label></div></div>`;
     const dlg = document.createElement('dialog'); dlg.className = 'fwpz-dlg';
     dlg.innerHTML = `<form method="dialog"><h3>Pendenz</h3>
       <label>Was<input name="txt" autocomplete="off" required maxlength="300"></label>
       <label>Wer<input name="wer" class="fwpz-w2" autocomplete="off" placeholder="optional" maxlength="80"></label>
-      <div class="sec">BIS WANN (AB JETZT)</div><div class="fwpz-ch fwpz-eb"></div>
+      <div class="sec">BIS WANN</div><div class="fwpz-ch fwpz-eb"></div><label class="fwpz-u" style="margin-top:8px">oder Uhrzeit <input type="time" class="fwpz-et" aria-label="Bis Uhrzeit"><em></em></label>
       <p class="fwpz-info" style="font-size:14px;margin:10px 0 0;color:var(--mute,#5b6166)"></p>
       <div class="bt"><button type="button" class="del">Löschen</button><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok">Speichern</button></div></form>`;
     document.body.appendChild(dlg);
@@ -89,25 +97,29 @@
     const put = p => F.setDoc(ref(p.id), { ...p, upd: Date.now() }).catch(e => o.fail && o.fail(e));
     const offen = () => L.filter(p => !p.done).sort((a, b) => (a.bis || Infinity) - (b.bis || Infinity) || a.t - b.t);
     const wann = p => { if (!p.bis) return ''; const m = Math.round((p.bis - Date.now()) / 60000);
-      return m < 0 ? `<b>überfällig seit ${-m} Min.</b> (bis ${hm(p.bis)})` : `bis ${hm(p.bis)} · noch ${m} Min.`; };
+      return m < 0 ? `<b>überfällig seit ${m <= -60 ? Math.floor(-m / 60) + ' Std. ' + (-m % 60) : -m} Min.</b> (bis ${hmB(p.bis)})` : `bis ${hmB(p.bis)} · noch ${m >= 60 ? Math.floor(m / 60) + ' Std. ' + (m % 60) : m} Min.`; };
     const row = p => `<div class="fwpz-r${rot(p) ? ' rot' : ''}${p.done ? ' ok' : ''}" data-pz="${esc(p.id)}"><button type="button" class="c" data-a="tick" aria-label="${p.done ? 'wieder öffnen' : 'erledigt'}"><i>${p.done ? '✓' : ''}</i></button>
-      <button type="button" class="x" data-a="edit"><span>${esc(p.txt)}</span><small>${p.done ? `erledigt ${hm(p.done.t)}${p.done.by ? ' · ' + esc(p.done.by) : ''}` : [p.wer ? esc(p.wer) : '', wann(p)].filter(Boolean).join(' · ') || 'eingetragen ' + hm(p.t)}</small></button></div>`;
+      <button type="button" class="x" data-a="edit"><span>${esc(p.txt)}</span><small>${p.done ? `erledigt ${hm(p.done.t)}${p.done.by ? ' · ' + esc(p.done.by) : ''}` : [p.wer ? esc(p.wer) : '', wann(p), 'eingetragen ' + hm(p.t)].filter(Boolean).join(' · ')}</small></button></div>`;
     function render() {
       const of = offen(), r = of.filter(rot), done = L.filter(p => p.done).sort((a, b) => b.done.t - a.done.t);
       if (o.countEl) { o.countEl.textContent = of.length ? (r.length ? r.length + ' überfällig · ' : '') + of.length + ' offen' : ''; o.countEl.hidden = !of.length; o.countEl.classList.add('fwpz-n'); o.countEl.classList.toggle('rot', r.length > 0); }
       lst.innerHTML = ([...r, ...of.filter(p => !rot(p))].map(row).join('') || '<p class="fwpz-e">Keine offenen Pendenzen.</p>')
         + (done.length ? `<details class="fwpz-d"${openDone ? ' open' : ''}><summary>Erledigt (${done.length})</summary>${done.map(row).join('')}</details>` : '');
       root.classList.toggle('zu', zu || !may());
-      q('.fwpz-b').innerHTML = BIS.map(n => chip(n, bis === n)).join('');
+      q('.fwpz-b').innerHTML = BIS.map(n => chip(n, bisAbs == null && bis === n)).join('');
+      uSet(q('.fwpz-u'), bisAbs);
       if (o.onChange) o.onChange(api);
     }
     lst.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('fwpz-d')) openDone = e.target.open; }, true);
-    q('.fwpz-b').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) { bis = +b.dataset.n; render(); } });
+    // Uhrzeit-Feld: markiert, mit «heute/morgen»; Schnellwahl löscht die Uhrzeit
+    function uSet(l, abs) { const i = l.querySelector('input'); if (abs == null) i.value = ''; l.classList.toggle('on', abs != null); l.querySelector('em').textContent = abs != null ? (morgen(abs) ? 'morgen' : 'heute') : ''; }
+    q('.fwpz-b').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) { bis = +b.dataset.n; bisAbs = null; render(); } });
+    q('.fwpz-ut').addEventListener('change', e => { bisAbs = uhr(e.target.value); render(); });
     function add() {
       const txt = tIn.value.trim(); if (!txt || !jid || zu) return; if (!may()) return no();
-      const p = { id: uid(), txt: txt.slice(0, 300), wer: wIn.value.trim().slice(0, 80), bis: bisT(bis), t: Date.now(), by: o.who(), done: null };
-      put(p); o.log(`Pendenz: ${lab(p)}${p.bis ? ' · bis ' + hm(p.bis) : ''}`);
-      L = [...L.filter(x => x.id !== p.id), p]; tIn.value = ''; wIn.value = ''; bis = 0; tipp(); render();
+      const p = { id: uid(), txt: txt.slice(0, 300), wer: wIn.value.trim().slice(0, 80), bis: bisAbs != null ? bisAbs : bisT(bis), t: Date.now(), by: o.who(), done: null };
+      put(p); o.log(`Pendenz: ${lab(p)}${p.bis ? ' · bis ' + hmB(p.bis) : ''}`);
+      L = [...L.filter(x => x.id !== p.id), p]; tIn.value = ''; wIn.value = ''; bis = 0; bisAbs = null; tipp(); render();
       if (o.msg) o.msg('Pendenz eingetragen ✓');
     }
     q('.fwpz-a').onclick = add; tIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
@@ -124,21 +136,22 @@
         else { put({ ...p, done: { t: Date.now(), by: o.who() } }); o.log(`Pendenz erledigt: ${lab(p)}`); if (o.msg) o.msg('Erledigt ✓'); }
         return;
       }
-      cur = p; eBis = undefined; const f = dlg.querySelector('form'); f.txt.value = p.txt; f.wer.value = p.wer || '';
-      dlg.querySelector('.fwpz-info').textContent = `Eingetragen ${hm(p.t)}${p.by ? ' von ' + p.by : ''}${p.bis ? ' · bis ' + hm(p.bis) : ''}${p.done ? ' · erledigt ' + hm(p.done.t) : ''}`;
+      cur = p; eBis = undefined; eAbs = null; const f = dlg.querySelector('form'); f.txt.value = p.txt; f.wer.value = p.wer || '';
+      dlg.querySelector('.fwpz-info').textContent = `Eingetragen ${hm(p.t)}${p.by ? ' von ' + p.by : ''}${p.bis ? ' · bis ' + hmB(p.bis) : ''}${p.done ? ' · erledigt ' + hm(p.done.t) : ''}`;
       renderE(); dlg.showModal();
     });
-    const renderE = () => { dlg.querySelector('.fwpz-eb').innerHTML = `<button type="button" data-n="-1" class="${eBis === undefined ? 'on' : ''}">unverändert</button>` + BIS.map(n => chip(n, eBis === n)).join(''); };
-    dlg.querySelector('.fwpz-eb').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) { eBis = +b.dataset.n < 0 ? undefined : +b.dataset.n; renderE(); } });
+    const renderE = () => { dlg.querySelector('.fwpz-eb').innerHTML = `<button type="button" data-n="-1" class="${eBis === undefined && eAbs == null ? 'on' : ''}">unverändert</button>` + BIS.map(n => chip(n, eAbs == null && eBis === n)).join(''); uSet(dlg.querySelector('.fwpz-u'), eAbs); };
+    dlg.querySelector('.fwpz-eb').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) { eBis = +b.dataset.n < 0 ? undefined : +b.dataset.n; eAbs = null; renderE(); } });
+    dlg.querySelector('.fwpz-et').addEventListener('change', e => { eAbs = uhr(e.target.value); renderE(); });
     dlg.querySelector('.del').onclick = () => {
       const p = cur; if (!p || !confirm(`Pendenz «${p.txt}» löschen?`)) return; dlg.close();
       F.deleteDoc(ref(p.id)).catch(e => o.fail && o.fail(e)); o.log(`Pendenz gelöscht: ${lab(p)}`);
     };
     dlg.addEventListener('close', () => {
       const p = cur; cur = null; if (dlg.returnValue !== 'ok' || !p || !jid) return;
-      const f = dlg.querySelector('form'), txt = f.txt.value.trim().slice(0, 300), wer = f.wer.value.trim().slice(0, 80), b = eBis === undefined ? p.bis : bisT(eBis);
+      const f = dlg.querySelector('form'), txt = f.txt.value.trim().slice(0, 300), wer = f.wer.value.trim().slice(0, 80), b = eAbs != null ? eAbs : eBis === undefined ? p.bis : bisT(eBis);
       if (!txt || (txt === p.txt && wer === (p.wer || '') && b === p.bis)) return;
-      const n = { ...p, txt, wer, bis: b }; put(n); o.log(`Pendenz geändert: ${lab(n)}${b ? ' · bis ' + hm(b) : ''}`);
+      const n = { ...p, txt, wer, bis: b }; put(n); o.log(`Pendenz geändert: ${lab(n)}${b ? ' · bis ' + hmB(b) : ''}`);
     });
     const timer = setInterval(() => { if (L.length) render(); }, 20000);
 
@@ -154,7 +167,7 @@
       render,
       offen,
       alle: () => L.slice(),
-      text: () => offen().map(p => lab(p) + (p.bis ? ' bis ' + hm(p.bis) : '')),
+      text: () => offen().map(p => lab(p) + (p.bis ? ' bis ' + hmB(p.bis) : '')),
       stop() { if (unsub) unsub(); unsub = null; clearInterval(timer); dlg.remove(); }
     };
     render();
