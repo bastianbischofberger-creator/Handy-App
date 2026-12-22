@@ -39,7 +39,10 @@ rep('href="manifest.webmanifest"', 'href="' + v('privat/manifest.webmanifest') +
 src = src.replace('src="logo.png"', 'src="' + v('privat/logo.png') + '"')
 rep("s.src = 'privat/offline.js';", "s.src = '" + v('privat/offline.js') + "';")
 # Zusatzmodul Live-Zusammenarbeit: nur in der Polizei Lagekarte (ohne Server-Adresse unsichtbar)
-rep('<script src="shared/lagetypen.js?v=1"></script>\n', '<script src="shared/lagetypen.js?v=1"></script>\n  <script src="' + v('privat/live.js') + '"></script>\n')
+# Versionsnummer von lagetypen.js ändert sich (?v=…): Zeile per Muster suchen
+_m = re.search(r'<script src="shared/lagetypen\.js\?v=[0-9]+"></script>\n', src)
+if not _m: raise SystemExit('build-privat: nicht gefunden: shared/lagetypen.js')
+rep(_m.group(0), _m.group(0) + '  <script src="' + v('privat/live.js') + '"></script>\n')
 # Kartendrehung: eigene Umsetzung (privat/kartendrehung.js) statt der GPL-Erweiterung leaflet-rotate,
 # damit die Polizei Lagekarte ohne GPL-Code weitergegeben werden kann. Die Feuerwehr-Lagekarte bleibt unverändert.
 rep('<script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>', '<script src="' + v('privat/kartendrehung.js') + '"></script>')
