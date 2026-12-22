@@ -1,6 +1,6 @@
 /* Einstellungen – Feuerwehr RTL. Grunddaten (Personen, Fahrzeuge, Geräte, Feuerwehr-Name) für alle Apps.
    Firestore: config/stammdaten (nur Konten). Siehe shared/fwstamm.js. */
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -14,9 +14,9 @@ function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); m
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
 $('#grade').innerHTML = FWStamm.GRADE.map(g => `<option value="${g}">`).join('');
 
-let F, fs, A, auth, D;
+let F, fs, A, AM, auth, D;
 const EMPTY = () => ({ init: true, org: CFG.feuerwehr || '', personen: [], fahrzeuge: [], geraete: [] });
-const S = { d: FWStamm.read() || EMPTY(), user: null, err: '', tab: 'personen', q: '', edit: null };
+const S = { d: FWStamm.read() || EMPTY(), user: null, err: '', tab: 'personen', q: '', edit: null, rollen: [], benutzer: [], zErr: '' };
 try { S.tab = localStorage.getItem('es-tab') || 'personen'; } catch (e) {}
 
 function sync() {
@@ -38,7 +38,7 @@ async function boot() {
   render();
   try {
     const [appM, Au, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
-    F = Fm; A = Au;
+    F = Fm; A = Au; AM = appM;
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
     try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
@@ -62,6 +62,12 @@ function start() {
     if (!v || !v.init) return;
     S.d = { ...EMPTY(), ...v }; S.err = ''; FWStamm.write(S.d); sync(); render();
   }, fail);
+  // Rollen und Benutzer (App-Zugriff)
+  const zFail = e => { S.zErr = e && e.code === 'permission-denied'
+    ? 'Rollen und Benutzer brauchen die neuen Firebase-Regeln. Bitte zuerst die Regeln in der Firebase-Konsole veröffentlichen (Anleitung von Claude).'
+    : 'Rollen/Benutzer: Sync-Fehler ' + (e && (e.code || e.message)); render(); };
+  F.onSnapshot(F.collection(fs, 'rollen'), q => { S.rollen = q.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => cmp(a.name || '', b.name || '')); S.zErr = ''; render(); }, zFail);
+  F.onSnapshot(F.collection(fs, 'benutzer'), q => { S.benutzer = q.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => cmp(a.name || a.id, b.name || b.id)); S.zErr = ''; render(); }, zFail);
 }
 
 /* ---------- Übernahme aus den Apps ---------- */
@@ -132,7 +138,11 @@ function render() {
   const d = S.d;
   $('#cP').textContent = d.personen.length; $('#cF').textContent = d.fahrzeuge.length; $('#cG').textContent = d.geraete.length;
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === S.tab);
-  $('#pAllg').hidden = S.tab !== 'allg'; $('#pList').hidden = S.tab === 'allg';
+  $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
+  $('#pAllg').hidden = S.tab !== 'allg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
+  $('#pList').hidden = !TAB[S.tab];
+  if (S.tab === 'rollen') return renderRollen();
+  if (S.tab === 'benutzer') return renderBenutzer();
   if (S.tab === 'allg') {
     const f = $('#fOrg'); if (document.activeElement !== f.elements.org) f.elements.org.value = d.org || '';
     const nM = ['personen', 'fahrzeuge', 'geraete'].reduce((n, k) => n + d[k].filter(x => x.muster).length, 0);
@@ -198,6 +208,118 @@ $('#bMuster').onclick = () => {
 $('#bMusterDel').onclick = () => confirmBox('Musterdaten löschen?', 'Alle mit «Muster» markierten Einträge werden in allen Apps entfernt. Eigene Einträge bleiben.', () => {
   const k = l => l.filter(x => !x.muster);
   save({ ...S.d, personen: k(S.d.personen), fahrzeuge: k(S.d.fahrzeuge), geraete: k(S.d.geraete) }, 'Musterdaten gelöscht');
+});
+/* ---------- Rollen & Benutzer (App-Zugriff, shared/fwzugriff.js) ---------- */
+const ZA = window.FWZugriff ? FWZugriff.APPS : [];
+const appName = id => (ZA.find(a => a.id === id) || { name: id }).name;
+const rolle = id => S.rollen.find(r => r.id === id);
+function warn(el) { el.hidden = !S.zErr; el.textContent = S.zErr; }
+function renderRollen() {
+  warn($('#rWarn'));
+  const n = id => S.benutzer.filter(b => b.rolle === id).length;
+  const rows = S.rollen.map(r => { const a = Array.isArray(r.apps) ? r.apps : [];
+    return `<li><span class="tx"><b>${esc(r.name || 'Ohne Name')}</b><small>${a.length === ZA.length ? 'Alle Apps' : a.length ? esc(a.map(x => { const A2 = ZA.find(z => z.id === x), rr = r.rechte && r.rechte[x]; return appName(x) + (A2 && A2.rechte && Array.isArray(rr) ? ` (${rr.length}/${A2.rechte.length} Rechte)` : ''); }).join(', ')) : 'Keine App freigegeben'} · ${n(r.id)} Benutzer</small></span><button type="button" data-re="${esc(r.id)}">Bearbeiten</button><button type="button" class="danger" data-rd="${esc(r.id)}" aria-label="Löschen">✕</button></li>`; });
+  $('#rList').innerHTML = rows.join('') || '<li class="empty" style="justify-content:center">Noch keine Rollen. Mit «+ Neue Rolle» anlegen, z. B. «Gruppenführer» oder «Atemschutz».</li>';
+}
+function renderBenutzer() {
+  warn($('#bWarn'));
+  const own = (window.FWZugriff ? FWZugriff.OWNER : []).map(e => `<li><span class="tx"><b>${esc(e)}</b><small>Administrator · immer alle Apps (kann nicht gesperrt werden)</small></span></li>`);
+  const rows = S.benutzer.map(b => { const r = rolle(b.rolle);
+    return `<li class="${b.aktiv === false ? 'off' : ''}"><span class="tx"><b>${esc(b.name || b.id)}</b><small>${esc(b.id)} · ${r ? 'Rolle «' + esc(r.name) + '»' : '<span style="color:var(--red)">keine Rolle</span>'}${b.aktiv === false ? ' · <b>gesperrt</b>' : ''}</small></span><button type="button" data-bp="${esc(b.id)}" title="Schickt eine E-Mail zum Passwort neu setzen">Passwort-Mail</button><button type="button" data-be="${esc(b.id)}">Bearbeiten</button><button type="button" class="danger" data-bd="${esc(b.id)}" aria-label="Löschen">✕</button></li>`; });
+  $('#bList').innerHTML = own.join('') + (rows.join('') || '<li class="empty" style="justify-content:center">Noch keine weiteren Benutzer. Zuerst eine Rolle anlegen, dann mit «+ Neuer Benutzer» erfassen.</li>');
+}
+const need = () => { if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return false; } return true; };
+// Rolle bearbeiten
+function openRolle(id) {
+  if (!need()) return;
+  const r = id ? rolle(id) : null, f = $('#fR'); f.reset(); S.redit = r ? r.id : null; $('#rErr').textContent = '';
+  $('#rTitle').textContent = r ? 'Rolle bearbeiten' : 'Neue Rolle';
+  f.elements.rname.value = r ? r.name || '' : '';
+  const on = new Set(r && Array.isArray(r.apps) ? r.apps : []);
+  const rr = r && r.rechte ? r.rechte : {};
+  $('#rApps').innerHTML = ZA.map(a => `<label><input type="checkbox" value="${esc(a.id)}"${on.has(a.id) ? ' checked' : ''}> ${esc(a.name)}</label>` +
+    (a.rechte && a.rechte.length ? `<div class="rechte" data-for="${esc(a.id)}"${on.has(a.id) ? '' : ' hidden'}>${a.rechte.map(x => `<label><input type="checkbox" data-r="${esc(a.id)}" value="${esc(x.id)}"${!r || !rr[a.id] || rr[a.id].includes(x.id) ? ' checked' : ''}> ${esc(x.name)}</label>`).join('')}</div>` : '')).join('');
+  $('#dR').showModal();
+}
+$('#bRAdd').onclick = () => openRolle(null);
+$('#rApps').addEventListener('change', e => { const c = e.target; if (c.dataset.r) return; const d = $('#rApps').querySelector(`.rechte[data-for="${c.value}"]`); if (d) d.hidden = !c.checked; });
+$('#rAll').onclick = () => { for (const c of $('#rApps').querySelectorAll('input')) c.checked = true; for (const d of $('#rApps').querySelectorAll('.rechte')) d.hidden = false; };
+$('#rNone').onclick = () => { for (const c of $('#rApps').querySelectorAll('input')) c.checked = false; for (const d of $('#rApps').querySelectorAll('.rechte')) d.hidden = true; };
+$('#fR').addEventListener('submit', e => {
+  if (!e.submitter || e.submitter.value !== 'ok') return;
+  const name = e.target.elements.rname.value.trim();
+  if (!name) { e.preventDefault(); $('#rErr').textContent = 'Bitte einen Namen eingeben.'; return; }
+  if (S.rollen.some(r => norm(r.name) === norm(name) && r.id !== S.redit)) { e.preventDefault(); $('#rErr').textContent = 'Diese Rolle gibt es schon.'; return; }
+  const apps = [...$('#rApps').querySelectorAll('input:checked:not([data-r])')].map(c => c.value);
+  const id = S.redit || uid('r');
+  // rechte: pro App die angehakten Einzelrechte (nur für Apps, die eine Rechte-Liste haben)
+  const rechte = {};
+  for (const x of apps) { const A2 = ZA.find(z => z.id === x); if (A2 && A2.rechte && A2.rechte.length) rechte[x] = [...$('#rApps').querySelectorAll(`input[data-r="${x}"]:checked`)].map(c => c.value); }
+  F.setDoc(F.doc(fs, 'rollen', id), { name, apps, rechte, upd: Date.now(), by: S.user.email }).then(() => msg('Rolle gespeichert'), e2 => { S.zErr = ''; fail(e2); });
+});
+$('#rList').addEventListener('click', e => {
+  const ed = e.target.closest('[data-re]'), dl = e.target.closest('[data-rd]');
+  if (ed) openRolle(ed.dataset.re);
+  if (dl) { const r = rolle(dl.dataset.rd); if (!r || !need()) return;
+    const n = S.benutzer.filter(b => b.rolle === r.id).length;
+    if (n) return msg(`Die Rolle hat noch ${n} Benutzer. Zuerst diesen eine andere Rolle geben.`);
+    confirmBox('Rolle löschen?', `«${r.name}» wird gelöscht.`, () => F.deleteDoc(F.doc(fs, 'rollen', r.id)).then(() => msg('Gelöscht'), fail)); }
+});
+// Benutzer bearbeiten
+function openBenutzer(id) {
+  if (!need()) return;
+  if (!S.rollen.length) { S.tab = 'rollen'; render(); return msg('Zuerst eine Rolle anlegen.'); }
+  const b = id ? S.benutzer.find(x => x.id === id) : null, f = $('#fB'); f.reset(); S.bedit = b ? b.id : null; $('#bErr').textContent = '';
+  $('#bTitle').textContent = b ? 'Benutzer bearbeiten' : 'Neuer Benutzer';
+  f.elements.brolle.innerHTML = S.rollen.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+  f.elements.bname.value = b ? b.name || '' : ''; f.elements.bemail.value = b ? b.id : ''; f.elements.bemail.disabled = !!b;
+  f.elements.brolle.value = b && rolle(b.rolle) ? b.rolle : S.rollen[0].id; f.elements.baktiv.checked = !b || b.aktiv !== false;
+  $('#bPwL').hidden = !!b; $('#dB').showModal();
+}
+$('#bBAdd').onclick = () => openBenutzer(null);
+// Neues Firebase-Konto anlegen, ohne dass der Administrator dabei abgemeldet wird (zweite App-Instanz)
+async function createAccount(email, pw) {
+  if (window.FWDemo && FWDemo.on) return 'demo';
+  const app2 = AM.getApps().find(x => x.name === 'fw-konto-neu') || AM.initializeApp(CFG.firebase, 'fw-konto-neu');
+  const a2 = A.getAuth(app2); await A.setPersistence(a2, A.inMemoryPersistence).catch(() => {});
+  try { await A.createUserWithEmailAndPassword(a2, email, pw); return 'neu'; }
+  catch (e) { if (e.code === 'auth/email-already-in-use') return 'vorhanden'; throw e; }
+  finally { A.signOut(a2).catch(() => {}); }
+}
+$('#fB').addEventListener('submit', async e => {
+  if (!e.submitter || e.submitter.value !== 'ok') return;
+  e.preventDefault();
+  const f = e.target.elements, err = t => { $('#bErr').textContent = t; };
+  const name = f.bname.value.trim(), email = String(f.bemail.value).trim().toLowerCase(), pw = f.bpw.value, rid = f.brolle.value, aktiv = f.baktiv.checked;
+  if (!S.bedit) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err('Bitte eine gültige E-Mail eingeben.');
+    if (FWZugriff.isOwner(email)) return err('Das ist das Administrator-Konto – es hat schon alle Apps.');
+    if (S.benutzer.some(b => b.id === email)) return err('Diesen Benutzer gibt es schon.');
+    if (pw.length < 8) return err('Das Passwort braucht mindestens 8 Zeichen.');
+  }
+  if (!rolle(rid)) return err('Bitte eine Rolle wählen.');
+  const id = S.bedit || email, ok = $('#bOk'); ok.disabled = true;
+  try {
+    let info = 'Benutzer gespeichert';
+    if (!S.bedit) {
+      const r = await createAccount(email, pw);
+      info = r === 'vorhanden' ? 'Konto gab es schon – es gilt das bisherige Passwort. Rolle zugeteilt.' : 'Konto erstellt. E-Mail und Passwort der Person weitergeben.';
+    }
+    const old = S.benutzer.find(b => b.id === id) || {};
+    const { id: _i, ...keep } = old;
+    await F.setDoc(F.doc(fs, 'benutzer', id), { ...keep, name, email: id, rolle: rid, aktiv, upd: Date.now(), by: S.user.email, t: old.t || Date.now() });
+    $('#dB').close(); msg(info);
+  } catch (x) {
+    err(x.code === 'auth/weak-password' ? 'Das Passwort ist zu schwach.' : x.code === 'auth/invalid-email' ? 'Die E-Mail ist ungültig.' : x.code === 'auth/operation-not-allowed' ? 'In Firebase ist die Anmeldung mit E-Mail/Passwort ausgeschaltet.' : x.code === 'permission-denied' ? 'Kein Zugriff – sind die neuen Firebase-Regeln veröffentlicht?' : 'Fehler: ' + (x.code || x.message));
+  } finally { ok.disabled = false; }
+});
+$('#bList').addEventListener('click', e => {
+  const ed = e.target.closest('[data-be]'), dl = e.target.closest('[data-bd]'), pw = e.target.closest('[data-bp]');
+  if (ed) openBenutzer(ed.dataset.be);
+  if (pw && need()) { if (window.FWDemo && FWDemo.on) return msg('Im Demo wird keine E-Mail verschickt.');
+    A.sendPasswordResetEmail(auth, pw.dataset.bp).then(() => msg('E-Mail zum Passwort setzen an ' + pw.dataset.bp + ' geschickt.'), x => msg('Fehler: ' + (x.code || x.message))); }
+  if (dl) { const b = S.benutzer.find(x => x.id === dl.dataset.bd); if (!b || !need()) return;
+    confirmBox('Benutzer löschen?', `«${b.name || b.id}» kann danach keine App mehr öffnen. (Das Konto selbst bleibt in Firebase und kann später wieder eine Rolle bekommen.)`, () => F.deleteDoc(F.doc(fs, 'benutzer', b.id)).then(() => msg('Gelöscht'), fail)); }
 });
 function confirmBox(title, text, ok) { $('#cTitle').textContent = title; $('#cText').textContent = text; const d = $('#dC'); d.returnValue = ''; d.onclose = () => { if (d.returnValue === 'ok') ok(); }; d.showModal(); }
 

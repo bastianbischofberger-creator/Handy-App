@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=3"></script>
+<script src="../shared/fwzugriff.js?v=1" data-app="journal"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Einsatzjournal</title>
@@ -112,6 +113,9 @@ li.g .x{line-height:1.35;padding-top:1px}li.g .by{font-size:11px;color:var(--mut
 .prioBtn .mk{background:linear-gradient(180deg,transparent 12%,#ffe600 12%,#ffe600 88%,transparent 88%);color:#16181a;padding:0 4px}
 .prioBtn.on{background:#ffe600;border-color:#c9a800;color:#16181a}.prioBtn.on .mk{background:none}
 #txt.prio{background:#fffbd1;border-color:#e6c200}
+/* Rechte der Rolle (Einstellungen › Rollen) */
+.no-neu #bNew,.no-neu #bOpen,.no-schreiben #comp,.no-aendern #list [data-a=edit],.no-aendern #list [data-a=prio],.no-aendern #bEdit,
+.no-eintrag_loeschen #list [data-a=del],.no-abschliessen #bClose,.no-journal_loeschen #jList [data-a=del],.no-pdf #bPdf{display:none !important}
 </style>
 </head>
 <body>
@@ -266,7 +270,7 @@ li.g .x{line-height:1.35;padding-top:1px}li.g .by{font-size:11px;color:var(--mut
 <script src="../shared/fwform.js?v=1"></script>
 <script src="../shared/fwsync.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
-<script src="app.js?v=1.7.4"></script>
+<script src="app.js?v=1.7.5"></script>
 <script src="gesamt.js?v=1.7.4"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie ASÜ und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.7.4';
+const VERSION = '1.7.5';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -201,6 +201,12 @@ function renderEntries() {
       </div>
     </li>`).join('') : '<li class="empty">Noch keine Einträge. Schreib oder sprich den ersten Eintrag.</li>';
 }
+/* Rechte der Rolle (Einstellungen › Rollen, shared/fwzugriff.js). Ohne Rolle/Administrator: alles erlaubt. */
+const RECHTE = ['neu', 'schreiben', 'aendern', 'eintrag_loeschen', 'abschliessen', 'journal_loeschen', 'pdf'];
+const may = r => !window.FWZugriff || FWZugriff.darf('journal', r);
+const nope = () => { msg('Das darf deine Rolle nicht.'); return false; };
+function applyRechte() { for (const r of RECHTE) document.body.classList.toggle('no-' + r, !may(r)); }
+applyRechte(); setInterval(applyRechte, 5000);
 function renderList() {
   const FW = fwRead(), fj = FW && S.list.find(x => x.id === fwId(FW));
   $('#fwCard').hidden = !FW;
@@ -254,6 +260,7 @@ $('#aChName').onclick = e => { e.preventDefault(); askName(() => renderJ()); };
 
 /* ---------- Journale ---------- */
 $('#bOpen').onclick = () => {
+  if (!may('neu')) return nope();
   const title = $('#nTitle').value.trim(), fu = $('#nFu').value.trim();
   if (!title) { $('#nTitle').focus(); return msg('Bitte ein Ereignis eintragen.'); }
   if (!fu) { $('#nFu').focus(); return msg('Bitte den Journalführer eintragen.'); }
@@ -265,6 +272,7 @@ $('#bOpen').onclick = () => {
   S.view = null; openJ(id); setTimeout(() => $('#txt').focus(), 50);
 };
 $('#bNew').onclick = async () => {
+  if (!may('neu')) return nope();
   // gemeinsames Fenster wie auf der Startseite; Journalführer = Name dieses Geräts (später unter «Bearbeiten» änderbar)
   const r = await window.FWForm.open({ app: 'Journal' }); if (!r) return;
   const id = r.fw ? 'fw' + r.t : uid();
@@ -275,6 +283,7 @@ $('#fwCard').addEventListener('click', e => { if (e.target.closest('#bFw')) { co
 $('#bBack').onclick = () => renderJ();
 $('#bJournals').onclick = () => { stopRec(); renderList(); show('vList'); };
 $('#bClose').onclick = () => {
+  if (!may('abschliessen')) return nope();
   const j = S.meta; if (!j) return;
   if (j.closed) { if (!confirm('Journal wieder öffnen, um weiterzuschreiben?')) return; BE.putMeta(S.jid, { closed: false, end: null }); return; }
   if (!confirm(`Journal «${j.title}» abschliessen? Es bleibt gespeichert und kann als PDF exportiert werden. Danach kann niemand mehr Einträge hinzufügen.`)) return;
@@ -285,6 +294,7 @@ $('#jList').onclick = e => {
   const id = b.closest('.jl').dataset.id, j = S.list.find(x => x.id === id); if (!j) return;
   if (b.dataset.a === 'open') { S.view = null; openJ(id); }
   if (b.dataset.a === 'del') {
+    if (!may('journal_loeschen')) return nope();
     if (!confirm(`Journal «${j.title}» mit allen Einträgen endgültig löschen? Es wird auf allen Geräten gelöscht.`)) return;
     if (S.jid === id) leaveJ();
     Promise.resolve(BE.delJournal(id)).catch(() => msg('Löschen fehlgeschlagen.'));
@@ -293,6 +303,7 @@ $('#jList').onclick = e => {
 
 /* Journal bearbeiten (z. B. Wechsel des Journalführers) */
 $('#bEdit').onclick = () => {
+  if (!may('aendern')) return nope();
   const j = S.meta; if (!j) return;
   $('#eTitle').value = j.title || ''; $('#eOrt').value = j.ort || ''; $('#eEl').value = j.el || ''; $('#eFu').value = j.fu || '';
   stopRec(); show('vEdit');
@@ -318,6 +329,7 @@ $('#txt').addEventListener('input', () => {
 });
 function addEntry() {
   if (!S.jid || !S.meta || S.meta.closed) return;
+  if (!may('schreiben')) return nope();
   stopRec();
   const it = $('#interim').textContent.trim();
   const text = tidy(($('#txt').value + (it ? ' ' + applyDict(it) : '')).trim());
@@ -346,7 +358,9 @@ $('#tEdit').addEventListener('blur', () => { $('#tEdit').hidden = true; $('#tBad
 $('#list').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   const li = b.closest('.e'), en = S.entries.find(x => x.id === li.dataset.id); if (!en) return;
+  if ((b.dataset.a === 'edit' || b.dataset.a === 'prio' || b.dataset.a === 'save') && !may('aendern')) return nope();
   if (b.dataset.a === 'del') {
+    if (!may('eintrag_loeschen')) return nope();
     if (!confirm(`Eintrag von ${hms(en.t)} (${en.who || 'unbekannt'}) löschen?`)) return;
     BE.delEntry(S.jid, en.id);
   }
@@ -531,7 +545,7 @@ async function exportPdf() {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   msg('PDF gespeichert.');
 }
-$('#bPdf').onclick = () => { if (S.jid && S.meta) exportPdf(); else { renderList(); show('vList'); msg('Bitte zuerst ein Journal öffnen.'); } };
+$('#bPdf').onclick = () => { if (!may('pdf')) return nope(); if (S.jid && S.meta) exportPdf(); else { renderList(); show('vList'); msg('Bitte zuerst ein Journal öffnen.'); } };
 
 /* ---------- Start ---------- */
 let started = false;
