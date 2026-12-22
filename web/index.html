@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="de-CH">
 <head>
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' https://www.gstatic.com https://apis.google.com 'unsafe-eval' 'sha256-pJHdOeiaQwZAEWC2RvnVf5AkU2gHRiVTODJFb08UWVs='; worker-src 'self' blob:; object-src 'none'; base-uri 'self'" />
   <meta charset="utf-8" />
   <script src="shared/fwdemo.js?v=3"></script>
 <script src="shared/fwzugriff.js?v=8" data-app="lagekarte"></script>
@@ -510,6 +511,7 @@
       if (LIVE && LIVE.active) { LIVE.changed(); return; } // Live-Lage: an den Server statt in den Gerätespeicher
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(drawing)); } catch (e) {}
       saveSketch();
+      if (typeof elSyncSoon === 'function') elSyncSoon(); // Einsatzleiter: fertige Änderung bald senden
     }
 
     // ---------- Mehrere Skizzen ----------
@@ -3714,41 +3716,87 @@
     }
 
     // ---------- Lageskizze an den Einsatzleiter ----------
-    // Die Skizze des aktiven Einsatzes (Startseite) geht alle 30 Sekunden – nur wenn geändert – nach Firestore
-    // «lk_skizzen/fw<Zeit>» (gleiche ID wie Einsatzleiter und Journal). Nur mit Konto (Anmeldung aus den anderen Apps).
+    // Die Skizze des aktiven Einsatzes (Startseite) geht nach Firestore «lk_skizzen/fw<Zeit>» (gleiche ID wie Einsatzleiter
+    // und Journal), damit der Einsatzleiter sie fast live sieht (Bastian 2026-12-22): 3 Sekunden nach der letzten fertigen
+    // Änderung (Symbol gesetzt, Linie fertig …), sofort beim Verlassen der Lagekarte, sonst alle 30 Sekunden als Rückfall –
+    // immer nur, wenn sich etwas geändert hat. Nur mit Konto (Anmeldung aus den anderen Apps).
+    // Klappt das Senden nicht, sagt die Lagekarte es oben links (statt still zu scheitern).
     const LK_FB = { apiKey: 'AIzaSyAUV3mBtsPkXjf4by7VXVARBoCIZffsjHw', authDomain: 'asue-e0f21.firebaseapp.com', projectId: 'asue-e0f21',
       storageBucket: 'asue-e0f21.firebasestorage.app', messagingSenderId: '699558716705', appId: '1:699558716705:web:71049c0b29ef0d4b160a60' };
-    const elSync = { F: null, fs: null, user: null, last: '', busy: false };
+    const elSync = { F: null, fs: null, user: null, ready: false, offline: false, last: '', timer: null, warned: '', pending: null };
     async function elSyncStart() {
       if (CFG.privat || viewOnly) return;
       try {
         const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
         const [appM, Au, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
         const app = appM.getApps().find((x) => x.name === '[DEFAULT]') || appM.initializeApp(LK_FB);
-        elSync.F = Fm; elSync.fs = Fm.getFirestore(app);
-        Au.onAuthStateChanged(Au.getAuth(app), (u) => { elSync.user = u && !u.isAnonymous ? u : null; if (elSync.user) elSyncPush(); });
-      } catch (e) { /* ohne Verbindung: Skizze bleibt nur auf dem Gerät */ }
+        elSync.F = Fm;
+        // Gerätespeicher wie in den anderen Apps: eine Änderung geht auch dann noch raus, wenn man die Lagekarte sofort verlässt
+        try { elSync.fs = Fm.initializeFirestore(app, { localCache: Fm.persistentLocalCache({ tabManager: Fm.persistentMultipleTabManager() }) }); } catch (e) { elSync.fs = Fm.getFirestore(app); }
+        Au.onAuthStateChanged(Au.getAuth(app), (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; elSyncPush(); });
+      } catch (e) { elSync.ready = true; elSync.offline = true; elSyncPush(); }
     }
-    async function elSyncPush() {
-      const FW = fwRead(); if (!elSync.user || !elSync.fs || !FW || elSync.busy) return;
+    // Hinweis oben links (gleiches Feld wie die Adresse); jede Art nur einmal, bis das Senden wieder klappt
+    function elWarn(kind, main, sub) {
+      if (elSync.warned === kind) return; elSync.warned = kind;
+      const el = document.getElementById('addrToast'); if (!el) return;
+      clearTimeout(toastTimer); el.classList.remove('fade');
+      el.innerHTML = '⚠️ ' + esc(main) + '<small>' + esc(sub) + '</small>';
+      document.getElementById('top').classList.add('toasting');
+      toastTimer = setTimeout(() => { el.classList.add('fade'); toastTimer = setTimeout(() => { el.innerHTML = ''; el.classList.remove('fade'); document.getElementById('top').classList.remove('toasting'); }, 400); }, 7000);
+    }
+    // Skizze, die zum aktiven Einsatz gehört (oder null)
+    function elSkizze() {
+      const FW = fwRead(); if (!FW) return null;
       const key = 'fw-' + FW.t, sk = sketches.filter((x) => x.fw === key).sort((a, b) => b.updated - a.updated)[0];
-      if (!sk) return;
+      if (!sk) return null;
       const d = sk.id === activeId && !viewOnly && !printOnly ? drawing : lsGet(SK(sk.id), null);
-      if (!d) return;
-      const str = JSON.stringify({ symbols: d.symbols || [], lines: d.lines || [], pin: d.pin || null });
-      if (str === elSync.last) return;
-      elSync.busy = true;
-      try {
-        await elSync.F.setDoc(elSync.F.doc(elSync.fs, 'lk_skizzen', 'fw' + FW.t),
-          { d: str, t: Date.now(), name: sk.name || '', n: countOf(d), by: (elSync.user.email || '').split('@')[0] });
-        elSync.last = str;
-      } catch (e) { /* z. B. Regel noch nicht veröffentlicht: später nochmals */ }
-      elSync.busy = false;
+      return d ? { FW, sk, d } : null;
     }
+    function elSyncPush() {
+      clearTimeout(elSync.timer); elSync.timer = null;
+      if (CFG.privat || viewOnly) return Promise.resolve();
+      const x = elSkizze(); if (!x) return Promise.resolve();
+      const str = JSON.stringify({ symbols: x.d.symbols || [], lines: x.d.lines || [], pin: x.d.pin || null });
+      if (str === elSync.last) return elSync.pending || Promise.resolve();
+      if (!elSync.ready) return Promise.resolve(); // Anmeldung wird noch geprüft: kommt gleich danach
+      if (!elSync.user || !elSync.fs) {
+        if (elSync.offline) elWarn('offline', 'Lageskizze nicht an den Einsatzleiter gesendet', 'Keine Verbindung – bleibt auf diesem Gerät gespeichert');
+        else elWarn('konto', 'Lageskizze geht nicht an den Einsatzleiter', 'Nicht angemeldet – zuerst im Einsatzleiter anmelden');
+        return Promise.resolve();
+      }
+      elSync.last = str; // sofort merken: die nächste Änderung wartet nicht auf die Antwort des Servers
+      const p = elSync.F.setDoc(elSync.F.doc(elSync.fs, 'lk_skizzen', 'fw' + x.FW.t),
+        { d: str, t: Date.now(), name: x.sk.name || '', n: countOf(x.d), by: (elSync.user.email || '').split('@')[0] })
+        .then(() => { if (elSync.warned) { elSync.warned = ''; } })
+        .catch((e) => {
+          if (elSync.last === str) elSync.last = ''; // beim nächsten Mal nochmals versuchen
+          const recht = e && /permission/i.test(e.code || e.message || '');
+          elWarn(recht ? 'recht' : 'fehler', 'Lageskizze nicht an den Einsatzleiter gesendet',
+            recht ? 'Keine Berechtigung für dieses Konto' : 'Fehler beim Senden – neuer Versuch bei der nächsten Änderung');
+        });
+      elSync.pending = p; p.finally(() => { if (elSync.pending === p) elSync.pending = null; });
+      return p;
+    }
+    // nach jeder fertigen Änderung: 3 Sekunden warten (weitere Änderungen sammeln), dann senden
+    function elSyncSoon() { if (CFG.privat || viewOnly) return; clearTimeout(elSync.timer); elSync.timer = setTimeout(elSyncPush, 3000); }
     if (!CFG.privat) {
-      setTimeout(elSyncStart, 1500);
+      setTimeout(elSyncStart, 300);
       setInterval(elSyncPush, 30000);
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') elSyncPush(); });
+      window.addEventListener('pagehide', () => { elSyncPush(); });
+      // Wechsel in eine andere App (Schnellwahl, Logo …): zuerst die letzte Änderung senden (höchstens 2 Sekunden warten)
+      document.addEventListener('click', (e) => {
+        const a = e.target.closest && e.target.closest('a[href]');
+        if (!a || e.defaultPrevented || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        let u; try { u = new URL(a.href, location.href); } catch (er) { return; }
+        if (u.origin !== location.origin || (u.pathname === location.pathname && u.hash)) return;
+        const x = elSkizze(); if (!x || !elSync.user) return;
+        const str = JSON.stringify({ symbols: x.d.symbols || [], lines: x.d.lines || [], pin: x.d.pin || null });
+        if (str === elSync.last && !elSync.pending) return;
+        e.preventDefault();
+        Promise.race([elSyncPush(), new Promise((r) => setTimeout(r, 2000))]).then(() => { location.href = a.href; });
+      }, true);
     }
 
     // ---------- Start ----------

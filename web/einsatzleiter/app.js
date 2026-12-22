@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -94,7 +94,7 @@ function openKey(key) {
   S.key = key; LP.set('cur', key); jMetaOk = false;
   ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes', 'lk'].forEach(k => unsub(k));
   S.lk = null; lkFit = true;
-  /* Lageskizze aus der Lagekarte (wird dort alle 30 Sek. hochgeladen, wenn geändert) */
+  /* Lageskizze aus der Lagekarte (kommt dort 3 Sek. nach jeder Änderung und beim Verlassen) */
   subs.lk = F.onSnapshot(F.doc(fs, 'lk_skizzen', key), d => {
     let dr = null; try { dr = d.exists() ? JSON.parse(d.data().d) : null; } catch (e) {}
     S.lk = dr ? { ...d.data(), dr } : null; drawMap();
