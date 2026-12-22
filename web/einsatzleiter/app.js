@@ -93,7 +93,7 @@ async function openFw(FW) {
 }
 function openKey(key) {
   S.key = key; LP.set('cur', key); jMetaOk = false;
-  ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes', 'lk'].forEach(k => unsub(k));
+  ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF'].forEach(k => unsub(k));
   S.lk = null; lkFit = true;
   /* Lageskizze aus der Lagekarte (kommt dort 3 Sek. nach jeder Änderung und beim Verlassen) */
   /* «Live» mit grünem Punkt nur, solange dieses Gerät wirklich mit dem Server verbunden ist (nicht nur Zwischenspeicher) */
@@ -136,7 +136,13 @@ function watchOthers() {
     if (d) subs.mfRes = F.onSnapshot(F.collection(fs, 'mf_ereignisse', d.id, 'res'), qq => { S.mfRes = qq.docs.map(x => ({ id: x.id, ...x.data() })); renderMittel(); }, soft);
     renderMittel();
   }, soft);
-  if (!subs.mfSet) subs.mfSet = F.onSnapshot(F.doc(fs, 'config', 'mf_settings'), d => { S.mfSet = d.exists() ? d.data() : {}; renderMittel(); }, soft);
+  // Einsatzbilder zum gleichen Einsatz (App «Einsatzbilder»: bi_einsaetze mit fw = Einsatz der Startseite)
+  BIL.eid = null; BIL.fotos = []; BIL.i = -1; renderBilder();
+  subs.bi = F.onSnapshot(F.query(F.collection(fs, 'bi_einsaetze'), F.where('fw', '==', fwk), F.limit(1)), q => {
+    const d = q.docs[0]; if ((d && d.id) === BIL.eid) return; unsub('biF'); BIL.eid = d ? d.id : null; BIL.fotos = []; BIL.i = -1; renderBilder();
+    if (d) subs.biF = F.onSnapshot(F.query(F.collection(fs, 'bi_einsaetze', d.id, 'fotos'), F.orderBy('t', 'asc')), qq => { biSet(qq.docs.map(x => ({ id: x.id, ...x.data() }))); }, soft);
+  }, soft);
+ subs.mfSet = F.onSnapshot(F.doc(fs, 'config', 'mf_settings'), d => { S.mfSet = d.exists() ? d.data() : {}; renderMittel(); }, soft);
 }
 
 /* ---------- Kein Einsatz ---------- */
@@ -148,7 +154,7 @@ function renderNone() {
   $('#noneList').innerHTML = open.length ? '<li class="sec">LAUFENDE EINSÄTZE</li>' + open.map(e => `<li><button type="button" data-k="${e.id}"><span><b>${esc(e.bez)}</b><small>${esc(e.adr || '')} · eröffnet ${dt(e.t)}</small></span></button></li>`).join('') : '';
 }
 $('#vNone').addEventListener('click', e => { if (e.target.id === 'bTake') return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
-$('#bSw').onclick = () => { ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes', 'lk'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.key = null; LP.set('cur', null); renderNone(); };
+$('#bSw').onclick = () => { ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.key = null; LP.set('cur', null); renderNone(); };
 
 /* ---------- Darstellung ---------- */
 function render() {
@@ -389,6 +395,65 @@ $('#dPv').addEventListener('close', () => {
   V.o = null; V.doc = null;
 });
 
+/* ---------- Bilder (App «Einsatzbilder») – Bastian 2026-12-22: Bilder im Einsatzleiter durchblättern ----------
+   Ein Bild aufs Mal, ◀ ▶ oder wischen; antippen = Vollbild. Steht man auf dem neusten Bild, rückt es bei neuen Bildern mit.
+   Im Feld zuerst das kleine Vorschaubild, das grosse Bild nur, wenn das Feld grösser ist oder im Vollbild. */
+const BIL = { eid: null, fotos: [], i: -1, full: new Map(), lb: false };
+const biImg = d => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(d || '')) ? String(d) : '';
+function biSet(list) {
+  const last = BIL.i < 0 || BIL.i >= BIL.fotos.length - 1, cur = BIL.fotos[BIL.i] && BIL.fotos[BIL.i].id;
+  BIL.fotos = list;
+  const k = cur ? list.findIndex(x => x.id === cur) : -1;
+  BIL.i = !list.length ? -1 : (last || k < 0) ? list.length - 1 : k;   // auf dem neusten: mitrücken
+  renderBilder(); if (BIL.lb) biLb();
+}
+async function biFull(p) {
+  if (BIL.full.has(p.id)) return BIL.full.get(p.id);
+  const pr = (async () => { const C = F.collection(fs, 'bi_einsaetze', BIL.eid, 'fotos', p.id, 'chunks');
+    let q; try { q = await F.getDocsFromCache(C); if (q.size < (p.n || 1)) throw 0; } catch (e) { q = await F.getDocs(C); }
+    const b64 = [...q.docs].sort((a, b) => a.id.localeCompare(b.id)).map(d => d.data().d).join('');
+    if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new Error('leer'); return 'data:image/jpeg;base64,' + b64; })();
+  BIL.full.set(p.id, pr); pr.catch(() => BIL.full.delete(p.id)); return pr;
+}
+const biCap = p => `${BIL.i + 1} / ${BIL.fotos.length} · ${hm(p.t)}${p.by ? ' · ' + esc(p.by) : ''}`;
+function renderBilder() {
+  const el = $('#bi'); if (!el) return; const n = BIL.fotos.length; $('#biN').textContent = n ? '(' + n + ')' : '';
+  if (!n) { delete el.dataset.cur; el.innerHTML = `<p class="empty">Noch keine Bilder zu diesem Einsatz.<br><a class="btn" href="../bilder/" style="margin-top:8px">Bild hinzufügen</a></p>`; return; }
+  const p = BIL.fotos[BIL.i];
+  if (el.dataset.cur !== p.id + '|' + n) {
+    el.dataset.cur = p.id + '|' + n;
+    el.innerHTML = `<button type="button" class="bist" data-b="lb" title="Gross anzeigen"><img id="biImg" alt="${esc(p.name || 'Bild')}" src="${esc(biImg(p.thumb))}"></button>
+      <button type="button" class="bia l" data-b="prev" aria-label="Bild zurück"${BIL.i <= 0 ? ' disabled' : ''}>‹</button><button type="button" class="bia r" data-b="next" aria-label="Bild vor"${BIL.i >= n - 1 ? ' disabled' : ''}>›</button>
+      <div class="bicap"><b>${esc(p.name || '')}</b><small>${biCap(p)}</small></div>`;
+  }
+  const box = el.querySelector('.bist');
+  if (box && (box.clientWidth > 340 || box.clientHeight > 340)) biFull(p).then(u => { const im = $('#biImg'); if (im && BIL.fotos[BIL.i] === p) im.src = u; }).catch(() => {});
+}
+function biGo(d) { const n = BIL.fotos.length; if (!n) return; const j = Math.min(n - 1, Math.max(0, BIL.i + d)); if (j === BIL.i) return; BIL.i = j; renderBilder(); if (BIL.lb) biLb(); }
+$('#bi').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b || b.disabled) return;
+  if (b.dataset.b === 'prev') biGo(-1); if (b.dataset.b === 'next') biGo(1); if (b.dataset.b === 'lb' && BIL.i >= 0) { BIL.lb = true; $('#dBi').showModal(); biLb(); } });
+// wischen (Finger): nach links = nächstes Bild
+function biSwipe(el) {
+  let x0 = null, y0 = 0;
+  el.addEventListener('pointerdown', e => { el._sw = false; if (window.FWFelder && FWFelder.editing) return; x0 = e.clientX; y0 = e.clientY; });
+  el.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { biGo(dx < 0 ? 1 : -1); el._sw = true; } });
+  el.addEventListener('click', e => { if (el._sw) { el._sw = false; e.stopPropagation(); e.preventDefault(); } }, true);   // Wischen ist kein Antippen
+}
+biSwipe($('#bi')); biSwipe($('#biLbS'));
+if (window.ResizeObserver) { let t = null; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(renderBilder, 200); }).observe($('#bi')); }
+async function biLb() {
+  const p = BIL.fotos[BIL.i]; if (!p) return $('#dBi').close();
+  $('#biLbT').textContent = p.name || 'Bild'; $('#biLbC').textContent = `${BIL.i + 1} / ${BIL.fotos.length} · ${hm(p.t)}${p.by ? ' · ' + p.by : ''}`;
+  $('#biLbP').disabled = BIL.i <= 0; $('#biLbN').disabled = BIL.i >= BIL.fotos.length - 1;
+  const im = $('#biLbI'); im.src = biImg(p.thumb); $('#biLbL').hidden = false;
+  try { const u = await biFull(p); if (BIL.fotos[BIL.i] === p) { im.src = u; $('#biLbL').hidden = true; } } catch (e) { $('#biLbL').textContent = navigator.onLine ? 'Grosses Bild nicht verfügbar' : 'Offline – nur Vorschau'; }
+  const nx = BIL.fotos[BIL.i + 1]; if (nx) biFull(nx).catch(() => {});   // nächstes schon holen
+}
+$('#biLbP').onclick = () => biGo(-1); $('#biLbN').onclick = () => biGo(1);
+$('#dBi').addEventListener('close', () => { BIL.lb = false; $('#biLbI').removeAttribute('src'); });
+addEventListener('keydown', e => { if (!BIL.lb) return; if (e.key === 'ArrowLeft') biGo(-1); if (e.key === 'ArrowRight') biGo(1); });
+
 /* ---------- Mittel (Mehrfachereignisse) ---------- */
 function renderMittel() {
   const el = $('#mittel'); if (!S.E) return;
@@ -513,5 +578,5 @@ $('#bEnd').onclick = () => {
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 boot();
-window.EL_TEST = { S, pz: () => PZ, render, renderBau, renderDocs, renderMittel, drawMap, wetter };
+window.EL_TEST = { S, BIL, pz: () => PZ, render, renderBau, renderDocs, renderMittel, drawMap, wetter };
 window.EL_VERSION = VERSION;
