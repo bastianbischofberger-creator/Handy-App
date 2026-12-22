@@ -1,6 +1,6 @@
 /* Einstellungen – Feuerwehr RTL. Grunddaten (Personen, Fahrzeuge, Geräte, Feuerwehr-Name) für alle Apps.
    Firestore: config/stammdaten (nur Konten). Siehe shared/fwstamm.js. */
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -230,27 +230,64 @@ function renderBenutzer() {
 }
 const need = () => { if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return false; } return true; };
 // Rolle bearbeiten
+// Gruppen für die Übersicht (Apps, die hier fehlen, erscheinen unter «Weitere Apps»)
+const GRUPPEN = [
+  ['Im Einsatz', ['einsatzleiter', 'lagekarte', 'journal', 'asue', 'mehrfach', 'checkliste', 'bilder', 'wasser', 'strasse', 'gefahrgut', 'route']],
+  ['Alarm', ['aufgebot', 'alarm']],
+  ['Planung & Wissen', ['plaene', 'schicht', 'wiki', 'teilen', 'schaden']],
+  ['Verwaltung', ['archiv', 'einstellungen']]
+];
+function gruppiert() {
+  const used = new Set(GRUPPEN.flatMap(g => g[1]));
+  const g = GRUPPEN.map(([t, ids]) => [t, ids.map(id => ZA.find(a => a.id === id)).filter(Boolean)]);
+  const rest = ZA.filter(a => !used.has(a.id)); if (rest.length) g.push(['Weitere Apps', rest]);
+  return g.filter(x => x[1].length);
+}
+const hasR = a => a && a.rechte && a.rechte.length;
+// Zusammenfassung rechts neben der App
+function zus(row) {
+  const app = row.querySelector('input.app'), A2 = ZA.find(z => z.id === app.value), el = row.querySelector('.sum');
+  row.classList.toggle('on', app.checked);
+  if (!app.checked) { el.textContent = 'kein Zugriff'; return; }
+  if (!hasR(A2)) { el.textContent = 'voller Zugriff'; return; }
+  const n = row.querySelectorAll('input[data-r]:checked').length, t = A2.rechte.length;
+  el.textContent = n === t ? `alle ${t} Rechte` : `${n} von ${t} Rechten`;
+}
 function openRolle(id) {
   if (!need()) return;
   const r = id ? rolle(id) : null, f = $('#fR'); f.reset(); S.redit = r ? r.id : null; $('#rErr').textContent = '';
   $('#rTitle').textContent = r ? 'Rolle bearbeiten' : 'Neue Rolle';
   f.elements.rname.value = r ? r.name || '' : '';
-  const on = new Set(r && Array.isArray(r.apps) ? r.apps : []);
-  const rr = r && r.rechte ? r.rechte : {};
-  $('#rApps').innerHTML = ZA.map(a => `<label><input type="checkbox" value="${esc(a.id)}"${on.has(a.id) ? ' checked' : ''}> ${esc(a.name)}</label>` +
-    (a.rechte && a.rechte.length ? `<div class="rechte" data-for="${esc(a.id)}"${on.has(a.id) ? '' : ' hidden'}>${a.rechte.map(x => `<label><input type="checkbox" data-r="${esc(a.id)}" value="${esc(x.id)}"${!r || !rr[a.id] || rr[a.id].includes(x.id) ? ' checked' : ''}> ${esc(x.name)}</label>`).join('')}</div>` : '')).join('');
+  const on = new Set(r && Array.isArray(r.apps) ? r.apps : []), rr = r && r.rechte ? r.rechte : {};
+  const row = a => `<div class="arow" data-app="${esc(a.id)}">
+      <div class="ahead"><label><input type="checkbox" class="app" value="${esc(a.id)}"${on.has(a.id) ? ' checked' : ''}><span class="nm">${esc(a.name)}<small class="sum"></small></span></label>${hasR(a) ? `<button type="button" class="tog" aria-expanded="false" aria-label="Rechte für ${esc(a.name)} zeigen">Rechte ▾</button>` : ''}</div>
+      ${hasR(a) ? `<div class="rechte" hidden>${a.rechte.map(x => `<label><input type="checkbox" data-r="${esc(a.id)}" value="${esc(x.id)}"${!r || !rr[a.id] || rr[a.id].includes(x.id) ? ' checked' : ''}> ${esc(x.name)}</label>`).join('')}</div>` : ''}
+    </div>`;
+  $('#rApps').innerHTML = gruppiert().map(([t, l]) => `<div class="grp">${esc(t)}</div>${l.map(row).join('')}`).join('');
+  for (const x of $('#rApps').querySelectorAll('.arow')) zus(x);
   $('#dR').showModal();
 }
 $('#bRAdd').onclick = () => openRolle(null);
-$('#rApps').addEventListener('change', e => { const c = e.target; if (c.dataset.r) return; const d = $('#rApps').querySelector(`.rechte[data-for="${c.value}"]`); if (d) d.hidden = !c.checked; });
-$('#rAll').onclick = () => { for (const c of $('#rApps').querySelectorAll('input')) c.checked = true; for (const d of $('#rApps').querySelectorAll('.rechte')) d.hidden = false; };
-$('#rNone').onclick = () => { for (const c of $('#rApps').querySelectorAll('input')) c.checked = false; for (const d of $('#rApps').querySelectorAll('.rechte')) d.hidden = true; };
+function aufzu(row, open) {
+  const d = row.querySelector('.rechte'), b = row.querySelector('.tog'); if (!d) return;
+  d.hidden = !open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Rechte ▴' : 'Rechte ▾';
+}
+$('#rApps').addEventListener('click', e => { const b = e.target.closest('.tog'); if (!b) return; const row = b.closest('.arow'); aufzu(row, row.querySelector('.rechte').hidden); });
+$('#rApps').addEventListener('change', e => {
+  const c = e.target, row = c.closest('.arow'); if (!row) return;
+  if (c.classList.contains('app')) { if (!c.checked) aufzu(row, false); }
+  else if (c.dataset.r && c.checked) row.querySelector('input.app').checked = true;
+  zus(row);
+});
+const alle = v => { for (const c of $('#rApps').querySelectorAll('input')) c.checked = v; for (const x of $('#rApps').querySelectorAll('.arow')) { aufzu(x, false); zus(x); } };
+$('#rAll').onclick = () => alle(true);
+$('#rNone').onclick = () => alle(false);
 $('#fR').addEventListener('submit', e => {
   if (!e.submitter || e.submitter.value !== 'ok') return;
   const name = e.target.elements.rname.value.trim();
   if (!name) { e.preventDefault(); $('#rErr').textContent = 'Bitte einen Namen eingeben.'; return; }
   if (S.rollen.some(r => norm(r.name) === norm(name) && r.id !== S.redit)) { e.preventDefault(); $('#rErr').textContent = 'Diese Rolle gibt es schon.'; return; }
-  const apps = [...$('#rApps').querySelectorAll('input:checked:not([data-r])')].map(c => c.value);
+  const apps = [...$('#rApps').querySelectorAll('input.app:checked')].map(c => c.value);
   const id = S.redit || uid('r');
   // rechte: pro App die angehakten Einzelrechte (nur für Apps, die eine Rechte-Liste haben)
   const rechte = {};
