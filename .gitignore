@@ -48,3 +48,7 @@ verkauf-paket/
 
 # Impeccable engine binary (downloaded on first use)
 .claude/skills/impeccable/scripts/bin/
+.impeccable/live/
+.impeccable/history/
+.impeccable/config.local.json
+**/.impeccable/hook.cache.json
