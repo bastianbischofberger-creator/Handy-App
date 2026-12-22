@@ -1,6 +1,7 @@
-/* Einstellungen – Feuerwehr RTL. Grunddaten (Personen, Fahrzeuge, Geräte, Feuerwehr-Name) für alle Apps.
-   Firestore: config/stammdaten (nur Konten). Siehe shared/fwstamm.js. */
-const VERSION = '1.3.0';
+/* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
+   → 3 Zugriffe (Rollen, Benutzer) → Apps.
+   Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
+const VERSION = '1.4.2';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -14,9 +15,9 @@ function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); m
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
 $('#grade').innerHTML = FWStamm.GRADE.map(g => `<option value="${g}">`).join('');
 
-let F, fs, A, AM, auth, D;
+let F, fs, A, AM, auth, D, DP;
 const EMPTY = () => ({ init: true, org: CFG.feuerwehr || '', personen: [], fahrzeuge: [], geraete: [] });
-const S = { d: FWStamm.read() || EMPTY(), user: null, err: '', tab: 'personen', q: '', edit: null, rollen: [], benutzer: [], zErr: '' };
+const S = { pf: window.FWPlattform ? FWPlattform.get() : {}, logo: window.FWPlattform ? FWPlattform.logo() : '', d: FWStamm.read() || EMPTY(), user: null, err: '', tab: 'personen', q: '', edit: null, rollen: [], benutzer: [], zErr: '' };
 try { S.tab = localStorage.getItem('es-tab') || 'personen'; } catch (e) {}
 
 function sync() {
@@ -42,7 +43,7 @@ async function boot() {
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
     try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
-    D = F.doc(fs, 'config', 'stammdaten');
+    D = F.doc(fs, 'config', 'stammdaten'); DP = F.doc(fs, 'config', 'plattform');
   } catch (e) { bootFail(e); return; }
   A.onAuthStateChanged(auth, u => { S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync(); if (S.user) start(); });
 }
@@ -58,10 +59,18 @@ function start() {
   F.onSnapshot(D, { includeMetadataChanges: true }, d => {
     const v = d.exists() ? d.data() : null;
     // Erstes Öffnen: bestehende Listen aus ASÜ und Mehrfachereignissen einmalig übernehmen
+    if (!d.metadata.fromCache) S.srv = true; // Grunddaten wirklich vom Server geladen → erst jetzt darf gespeichert werden
     if ((!v || !v.init) && !d.metadata.fromCache && !migrating) { migrating = true; migrate(v); return; }
     if (!v || !v.init) return;
     S.d = { ...EMPTY(), ...v }; S.err = ''; FWStamm.write(S.d); sync(); render();
   }, fail);
+  // Plattform (Name, Logo, Startort)
+  F.onSnapshot(DP, { includeMetadataChanges: true }, d => {
+    if (!d.metadata.fromCache) S.pfSrv = true;
+    const v = d.exists() ? d.data() : null;
+    if (window.FWPlattform) { FWPlattform.write(v || {}); S.pf = FWPlattform.get(); S.logo = FWPlattform.logo(); }
+    S.pfUpd = v && v.upd; S.pfBy = v && v.by; render();
+  }, e => console.warn('config/plattform', e));
   // Rollen und Benutzer (App-Zugriff)
   const zFail = e => { S.zErr = e && e.code === 'permission-denied'
     ? 'Rollen und Benutzer brauchen die neuen Firebase-Regeln. Bitte zuerst die Regeln in der Firebase-Konsole veröffentlichen (Anleitung von Claude).'
@@ -122,6 +131,8 @@ function sortAll(d) {
   d.fahrzeuge.sort((a, b) => cmp(a.name, b.name)); d.geraete.sort((a, b) => cmp(a.name, b.name));
 }
 function save(d, ok) {
+  // Nie speichern, bevor der aktuelle Stand vom Server da ist (sonst könnte ein alter Gerätestand die zentralen Daten überschreiben)
+  if (!S.srv) { msg('Bitte warten, die Grunddaten werden noch geladen …'); return false; }
   sortAll(d); d.init = true; d.upd = Date.now(); d.by = S.user ? S.user.email : '';
   S.d = d; FWStamm.write(d); render();
   F.setDoc(D, JSON.parse(JSON.stringify(d))).then(() => { if (S.err) { S.err = ''; sync(); } }, fail);
@@ -140,18 +151,25 @@ function render() {
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === S.tab);
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
-  $('#pList').hidden = !TAB[S.tab];
+  $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab];
+  const nM = ['personen', 'fahrzeuge', 'geraete'].reduce((n, k) => n + d[k].filter(x => x.muster).length, 0);
+  $('#cM').textContent = nM ? `(${nM})` : ''; $('#bMusterDel').disabled = !nM;
   if (S.tab === 'rollen') return renderRollen();
   if (S.tab === 'benutzer') return renderBenutzer();
   if (S.tab === 'allg') {
-    const f = $('#fOrg'); if (document.activeElement !== f.elements.org) f.elements.org.value = d.org || '';
-    const nM = ['personen', 'fahrzeuge', 'geraete'].reduce((n, k) => n + d[k].filter(x => x.muster).length, 0);
-    $('#cM').textContent = nM ? `(${nM})` : ''; $('#bMusterDel').disabled = !nM;
-    $('#meta').textContent = `Version ${VERSION}` + (d.upd ? ` · zuletzt geändert ${dt(d.upd)}${d.by ? ' von ' + d.by : ''}` : '') + (S.user ? ` · angemeldet als ${S.user.email}` : '');
+    const f = $('#fOrg'), P = S.pf || {};
+    if (!S.orgDirty) {
+      f.elements.org.value = P.name || d.org || ''; f.elements.kurz.value = P.kurz || '';
+      f.elements.lat.value = P.lat != null ? P.lat : ''; f.elements.lng.value = P.lng != null ? P.lng : ''; f.elements.zoom.value = P.zoom || '';
+      S.logoNeu = undefined;
+    }
+    const lg = S.logoNeu !== undefined ? S.logoNeu : S.logo; $('#logoPrev').src = lg || 'logo.png'; $('#bLogoDel').disabled = !lg;
+    const upd = S.pfUpd || d.upd, by = S.pfUpd ? S.pfBy : d.by;
+    $('#meta').textContent = `Version ${VERSION}` + (upd ? ` · zuletzt geändert ${dt(upd)}${by ? ' von ' + by : ''}` : '') + (S.user ? ` · angemeldet als ${S.user.email}` : '');
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
-  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#qBar').hidden = l.length < 8;
+  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#bMusterTab').textContent = 'Muster einfügen'; $('#bMusterTab').title = 'Muster-' + T.t + ' einfügen'; $('#qBar').hidden = l.length < 8;
   const q = norm(S.q);
   const hit = x => !q || norm(Object.values(x).join(' ')).includes(q);
   const rows = l.filter(hit).map(x => S.tab === 'personen'
@@ -161,7 +179,65 @@ function render() {
 }
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; S.tab = b.dataset.t; S.q = ''; $('#q').value = ''; try { localStorage.setItem('es-tab', S.tab); } catch (x) {} render(); });
 $('#q').addEventListener('input', e => { S.q = e.target.value; render(); });
-$('#fOrg').addEventListener('submit', e => { e.preventDefault(); const v = e.target.elements.org.value.trim(); if (!v) return; save({ ...S.d, org: v }, 'Gespeichert'); });
+/* ---------- Ebene 1: Plattform ---------- */
+const fOrg = $('#fOrg');
+fOrg.addEventListener('input', () => { S.orgDirty = true; });
+const numIn = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
+fOrg.addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target.elements; $('#orgErr').textContent = '';
+  if (!fs || !S.user) { $('#orgErr').textContent = 'Bitte zuerst anmelden.'; return; }
+  if (!S.pfSrv || !S.srv) { $('#orgErr').textContent = 'Bitte warten, die Daten werden noch vom Server geladen …'; return; }
+  const name = f.org.value.trim(); if (!name) { $('#orgErr').textContent = 'Bitte den Namen der Feuerwehr eingeben.'; return; }
+  const lat = numIn(f.lat.value), lng = numIn(f.lng.value), zoom = numIn(f.zoom.value);
+  if ((lat == null) !== (lng == null) || (lat != null && (Math.abs(lat) > 90 || Math.abs(lng) > 180))) { $('#orgErr').textContent = 'Startort: bitte Breite und Länge zusammen angeben (oder eine Adresse suchen).'; return; }
+  if (zoom != null && (zoom < 5 || zoom > 19)) { $('#orgErr').textContent = 'Zoomstufe: zwischen 5 und 19.'; return; }
+  const logo = S.logoNeu !== undefined ? S.logoNeu : S.logo;
+  const v = { name, kurz: f.kurz.value.trim(), logo: logo || '', upd: Date.now(), by: S.user.email };
+  if (lat != null) { v.lat = lat; v.lng = lng; }
+  if (zoom != null) v.zoom = Math.round(zoom);
+  if (JSON.stringify(v).length > 900000) { $('#orgErr').textContent = 'Das Logo ist zu gross. Bitte ein kleineres Bild wählen.'; return; }
+  if (window.FWPlattform) { FWPlattform.write(v); S.pf = FWPlattform.get(); S.logo = FWPlattform.logo(); }
+  S.orgDirty = false; S.logoNeu = undefined; S.pfUpd = v.upd; S.pfBy = v.by;
+  F.setDoc(DP, v).catch(fail);
+  // Name auch in den Grunddaten nachführen (ältere Apps lesen ihn dort)
+  if (S.d.org !== name) save({ ...S.d, org: name }, 'Gespeichert'); else { render(); msg('Gespeichert'); }
+});
+$('#bLogo').onclick = () => $('#iLogo').click();
+$('#bLogoDel').onclick = () => { S.logoNeu = ''; S.orgDirty = true; render(); msg('Standard-Logo gewählt – mit «Speichern» übernehmen.'); };
+$('#iLogo').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0]; e.target.value = ''; if (!file) return;
+  try {
+    const url = URL.createObjectURL(file), img = new Image();
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+    const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
+    const k = Math.min(N / img.naturalWidth, N / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+    c.getContext('2d').drawImage(img, (N - w) / 2, (N - h) / 2, w, h); URL.revokeObjectURL(url);
+    let d = c.toDataURL('image/png'); if (d.length > 200000) d = c.toDataURL('image/webp', .9);
+    if (!/^data:image\/(png|webp)/.test(d)) d = c.toDataURL('image/jpeg', .9);
+    S.logoNeu = d; S.orgDirty = true; render(); msg('Logo geladen – mit «Speichern» übernehmen.');
+  } catch (x) { msg('Dieses Bild lässt sich nicht öffnen.'); }
+});
+function setOrt(lat, lng, zoom) {
+  const f = fOrg.elements; f.lat.value = lat.toFixed(5); f.lng.value = lng.toFixed(5); if (zoom && !f.zoom.value) f.zoom.value = zoom;
+  S.orgDirty = true; $('#ortTreffer').hidden = true;
+}
+let ortT, ortRes = [];
+$('#qOrt').addEventListener('input', e => {
+  clearTimeout(ortT); const q = e.target.value.trim(); if (q.length < 3) { $('#ortTreffer').hidden = true; return; }
+  ortT = setTimeout(async () => {
+    try {
+      const r = await fetch('https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&sr=4326&limit=6&searchText=' + encodeURIComponent(q));
+      const j = await r.json(); ortRes = (j.results || []).map(x => x.attrs).filter(a => a && isFinite(a.lat) && isFinite(a.lon));
+      $('#ortTreffer').innerHTML = ortRes.map((a, i) => `<li><span class="tx">${esc(String(a.label || '').replace(/<[^>]*>/g, ''))}</span><button type="button" data-o="${i}">Übernehmen</button></li>`).join('') || '<li class="empty">Nichts gefunden.</li>';
+      $('#ortTreffer').hidden = false;
+    } catch (x) { msg('Suche geht gerade nicht (Internet?).'); }
+  }, 350);
+});
+$('#ortTreffer').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; const a = ortRes[+b.dataset.o]; setOrt(a.lat, a.lon, 14); $('#qOrt').value = String(a.label || '').replace(/<[^>]*>/g, ''); });
+$('#bGps').onclick = () => {
+  if (!navigator.geolocation) return msg('Standort geht auf diesem Gerät nicht.');
+  navigator.geolocation.getCurrentPosition(p => { setOrt(p.coords.latitude, p.coords.longitude, 15); msg('Standort übernommen – mit «Speichern» übernehmen.'); }, () => msg('Standort nicht freigegeben.'), { enableHighAccuracy: true, timeout: 15000 });
+};
 
 /* ---------- Bearbeiten ---------- */
 function openEd(id) {
@@ -193,18 +269,27 @@ $('#fEd').addEventListener('submit', e => {
   }
   if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o, { muster: false }); else l.push({ id: uid(P ? 'p' : 'm'), ...o });
   if (!fs || !S.user) { e.preventDefault(); $('#edErr').textContent = 'Bitte zuerst anmelden.'; return; }
+  if (!S.srv) { e.preventDefault(); $('#edErr').textContent = 'Bitte kurz warten, die Grunddaten werden noch vom Server geladen.'; return; }
   save({ ...S.d, [E.tab]: l }, 'Gespeichert');
 });
 /* ---------- Musterdaten ---------- */
-$('#bMuster').onclick = () => {
+function musterEinfuegen(tab) {
   if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
-  // Alte Muster-AdF ersetzen (bearbeitete sind keine Muster mehr und bleiben)
-  const own = S.d.personen.filter(p => !p.muster);
-  const key = p => norm(p.vorname) + '|' + norm(p.name), have = new Set(own.map(key)), ids = new Set(own.map(p => p.id)), nrs = new Set(own.map(p => p.nr).filter(Boolean));
-  const add = FWStamm.musterPersonen().filter(p => !have.has(key(p))).map(p => ({ ...p, id: ids.has(p.id) ? uid('p') : p.id, nr: p.nr && nrs.has(p.nr) ? '' : p.nr }));
-  if (!add.length) return msg('Nichts einzufügen.');
-  save({ ...S.d, personen: [...own, ...add] }, `${add.length} Muster-AdF eingefügt`); S.tab = 'personen'; render();
-};
+  // Alte Muster ersetzen (bearbeitete sind keine Muster mehr und bleiben)
+  const own = S.d[tab].filter(x => !x.muster), ids = new Set(own.map(x => x.id));
+  let add;
+  if (tab === 'personen') {
+    const key = p => norm(p.vorname) + '|' + norm(p.name), have = new Set(own.map(key)), nrs = new Set(own.map(p => p.nr).filter(Boolean));
+    add = FWStamm.musterPersonen().filter(p => !have.has(key(p))).map(p => ({ ...p, id: ids.has(p.id) ? uid('p') : p.id, nr: p.nr && nrs.has(p.nr) ? '' : p.nr }));
+  } else {
+    const have = new Set(own.map(m => norm(m.name)));
+    add = (tab === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : FWStamm.musterGeraete()).filter(m => !have.has(norm(m.name))).map(m => ({ ...m, id: ids.has(m.id) ? uid('m') : m.id }));
+  }
+  if (!add.length) return msg('Nichts einzufügen – alles schon da.');
+  save({ ...S.d, [tab]: [...own, ...add] }, `${add.length} Muster-${TAB[tab].t} eingefügt`); S.tab = tab; render();
+}
+$('#bMuster').onclick = () => musterEinfuegen('personen');
+$('#bMusterTab').onclick = () => { if (TAB[S.tab]) musterEinfuegen(S.tab); };
 $('#bMusterDel').onclick = () => confirmBox('Musterdaten löschen?', 'Alle mit «Muster» markierten Einträge werden in allen Apps entfernt. Eigene Einträge bleiben.', () => {
   const k = l => l.filter(x => !x.muster);
   save({ ...S.d, personen: k(S.d.personen), fahrzeuge: k(S.d.fahrzeuge), geraete: k(S.d.geraete) }, 'Musterdaten gelöscht');

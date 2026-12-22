@@ -56,7 +56,11 @@ service cloud.firestore {
       match /{path=**} { allow read, write: if staff(); }
     }
     match /config/{doc} {
-      allow read, write: if staff();
+      // config/plattform (Einstellungen › Plattform: Name, Kurzname, Logo, Startort der Feuerwehr) ist öffentlich lesbar,
+      // damit auch Seiten ohne Anmeldung (QR-Handys, Upload) Name und Logo zeigen. Ändern nur der Administrator.
+      allow get: if staff() || doc == 'plattform';
+      allow list: if staff();
+      allow write: if (doc != 'plattform' && staff()) || (doc == 'plattform' && admin());
     }
     // Geteilte Lage (QR-Code im Tableau): nur Gebäude + Trupps, ohne Namen; lesen mit Link (anonym)
     // nur einzeln abrufen (Schlüssel aus dem QR-Code), kein Auflisten

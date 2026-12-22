@@ -1,0 +1,96 @@
+/* Plattform – unterste Ebene für alle Feuerwehr-Apps: Name der Feuerwehr, Kurzname, Logo, Startort der Karten.
+   Ebenen: Plattform → Grunddaten (fwstamm.js) → Zugriffe (fwzugriff.js) → Apps.
+   Gepflegt in Einstellungen › Plattform. Firestore: config/plattform { name, kurz, logo (data:-URL), lat, lng, zoom, upd, by }.
+   Einbinden im <head>, vor config.js der App:  <script src="../shared/fwplattform.js?v=1"></script>
+   - setzt FW_CONFIG.feuerwehr auf den Namen aus den Einstellungen (alle bisherigen Stellen, die CFG.feuerwehr nutzen, stimmen damit)
+   - ersetzt das Logo bei <img data-fw-logo>, den Namen bei [data-fw-name], den Kurznamen bei [data-fw-kurz]
+   - FWPlattform.home() → [lat, lng] und FWPlattform.zoom(z) für den Startort der Karten
+   Ohne eigene Angaben bleibt alles wie bisher (Standard = Feuerwehr Rheineck-Thal-Lutzenberg). */
+(function () {
+  'use strict';
+  const KEY = 'fw-plattform';
+  const PROJECT = 'asue-e0f21';
+  const DEF = { name: 'Feuerwehr Rheineck-Thal-Lutzenberg', kurz: 'FW RTL', logo: '', lat: 47.4655, lng: 9.5905, zoom: 14 };
+  const num = v => typeof v === 'number' && isFinite(v);
+  const clean = v => {
+    const o = {};
+    if (!v || typeof v !== 'object') return o;
+    if (typeof v.name === 'string' && v.name.trim()) o.name = v.name.trim().slice(0, 120);
+    if (typeof v.kurz === 'string' && v.kurz.trim()) o.kurz = v.kurz.trim().slice(0, 40);
+    // Logo nur als eingebettetes Bild (data:image/…), nie als fremde Adresse
+    if (typeof v.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v.logo)) o.logo = v.logo;
+    if (num(v.lat) && num(v.lng) && Math.abs(v.lat) <= 90 && Math.abs(v.lng) <= 180) { o.lat = v.lat; o.lng = v.lng; }
+    if (num(v.zoom) && v.zoom >= 5 && v.zoom <= 19) o.zoom = Math.round(v.zoom);
+    if (num(v.upd)) o.upd = v.upd;
+    return o;
+  };
+  const read = () => { try { return clean(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { return {}; } };
+  let own = read();
+  const get = () => ({ ...DEF, ...own });
+
+  /* Name in die App-Konfiguration übernehmen – auch wenn config.js erst danach geladen wird */
+  function patch(c) { if (c && typeof c === 'object' && own.name) c.feuerwehr = own.name; return c; }
+  if (window.FW_CONFIG) patch(window.FW_CONFIG);
+  else {
+    let cfg;
+    try {
+      Object.defineProperty(window, 'FW_CONFIG', { configurable: true, enumerable: true, get: () => cfg, set: v => { cfg = patch(v); } });
+    } catch (e) {}
+  }
+
+  /* Seite anpassen */
+  function apply(root) {
+    const P = get(), r = root || document;
+    if (own.logo) for (const i of r.querySelectorAll('img[data-fw-logo]')) if (i.getAttribute('src') !== own.logo) i.src = own.logo;
+    for (const i of r.querySelectorAll('img[data-fw-logo]')) i.alt = P.kurz;
+    for (const e of r.querySelectorAll('[data-fw-name]')) e.textContent = P.name;
+    for (const e of r.querySelectorAll('[data-fw-kurz]')) e.textContent = P.kurz;
+    if (own.kurz && document.title) document.title = document.title.replace(/\bFW RTL\b|\bFeuerwehr RTL\b/g, own.kurz);
+    if (own.name && document.title) document.title = document.title.replace(/Feuerwehr Rheineck-Thal-Lutzenberg/g, own.name);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => apply(), { once: true }); else apply();
+
+  /* Speichern (aus den Einstellungen oder nach dem Nachladen) */
+  function write(v) {
+    const n = clean(v), changed = JSON.stringify(n) !== JSON.stringify(own);
+    own = n;
+    // Im Demo-Modus nur für diese Seite, nichts auf dem Gerät speichern
+    if (!(window.FWDemo && window.FWDemo.on)) try { if (Object.keys(n).length) localStorage.setItem(KEY, JSON.stringify(n)); else localStorage.removeItem(KEY); } catch (e) {}
+    if (changed) { patch(window.FW_CONFIG); apply(); try { dispatchEvent(new CustomEvent('fwplattform', { detail: get() })); } catch (e) {} }
+    return changed;
+  }
+
+  /* Neuesten Stand holen (öffentlich lesbar, keine Anmeldung nötig). Höchstens alle 10 Minuten, nicht im Demo-Modus. */
+  function val(v) {
+    if (!v) return null;
+    if ('stringValue' in v) return v.stringValue;
+    if ('integerValue' in v) return Number(v.integerValue);
+    if ('doubleValue' in v) return v.doubleValue;
+    return null;
+  }
+  async function refresh(force) {
+    if (window.FWDemo && window.FWDemo.on) return;
+    let t = 0; try { t = +localStorage.getItem(KEY + '-t') || 0; } catch (e) {}
+    if (!force && Date.now() - t < 600000) return;
+    try { localStorage.setItem(KEY + '-t', String(Date.now())); } catch (e) {}
+    try {
+      const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/config/plattform`);
+      if (r.status === 404) { write({}); return; }
+      if (!r.ok) return; // z. B. Regeln noch nicht veröffentlicht: bisherigen Stand behalten
+      const j = await r.json(), f = j.fields || {};
+      write(Object.fromEntries(Object.keys(f).map(k => [k, val(f[k])])));
+    } catch (e) {}
+  }
+  if (navigator.onLine !== false) setTimeout(refresh, 1500);
+
+  window.FWPlattform = {
+    KEY, DEF,
+    get,
+    name: () => get().name,
+    kurz: () => get().kurz,
+    logo: () => own.logo || '',
+    home: () => { const P = get(); return [P.lat, P.lng]; },
+    zoom: z => own.zoom != null ? own.zoom : (z != null ? z : DEF.zoom),
+    write, apply, refresh, clean
+  };
+})();
