@@ -112,6 +112,23 @@ input[type=range]{padding:0;min-height:36px;accent-color:var(--c)}
 #msg:empty{display:none}
 @media(max-width:520px){.top h1 small{display:none}.row{grid-template-columns:1fr}}
 .top .sync{color:#fff}
+/* Objektseite (Bastian 2026-12-22): Klick auf Punkt/Eintrag zeigt links statt der Liste Infos + Pläne als Vorschaubilder */
+.det .back{min-height:38px;padding:4px 12px;font-size:15px;align-self:flex-start;margin-bottom:6px}
+.docs{display:block;width:100%}
+.docs .dh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 8px}
+.docs .dh b{font:700 19px/1.1 "Barlow Condensed",sans-serif;display:inline}
+.docs .dh button{min-height:38px;padding:4px 12px;font-size:15px}
+.ths{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.th{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;padding:6px;min-height:0;text-align:left;background:var(--field);border:1px solid var(--line);border-radius:10px}
+.th .thi{height:110px;border-radius:6px;background:light-dark(#e4e1dc,#2c3135);display:grid;place-items:center;overflow:hidden;font:700 12px Barlow,sans-serif;color:var(--red)}
+.th .thi img{max-width:100%;max-height:100%;display:block;box-shadow:0 1px 3px rgba(0,0,0,.3);background:#fff}
+.th .tht{display:flex;flex-direction:column;line-height:1.2}.th .tht b{font-size:14.5px;font-weight:700;overflow-wrap:anywhere}.th .tht small{font-size:12.5px;color:var(--mute);font-weight:500}
+@media(min-width:601px){
+#map{height:min(72vh,760px)}.list{max-height:min(72vh,760px)}
+#lsec .det{border:0;border-radius:0;margin:0;display:flex;flex-direction:column;flex-wrap:nowrap;gap:4px;max-height:min(72vh,760px);overflow:auto;padding:14px}
+#lsec .det .info{flex:none}#lsec .det .acts{flex-direction:row;flex-wrap:wrap;min-width:0;margin-top:14px}
+#lsec:has(#det:not([hidden])) #list{display:none}
+}
 /* Handy (schmal): flacher Kopf, Karte zuoberst, Liste darunter. iPad/PC unverändert. */
 @media(max-width:600px){
 #tabs{display:flex}
@@ -148,6 +165,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .pvbar button{padding:4px 10px;min-height:38px}
 .pvbar .pvnav:has([data-v=zin]){display:none}#pvP:empty{display:none}#pvD{max-width:42vw}
 .det{margin-top:10px}.det .info{overflow-wrap:anywhere}
+.det .back{display:none}.docs .dh{margin:6px 0 6px}.ths{display:flex;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.th{flex:none;width:118px}.th .thi{height:92px}
 .det .acts{flex-direction:row;flex-wrap:wrap;min-width:0;width:100%}.det .acts button{flex:1 1 auto}
 #cG{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:2px;scrollbar-width:none}
 #cG button{flex:none}
@@ -178,7 +196,7 @@ input[type=range]:disabled{opacity:.45}
     <button type="button" class="pri" id="bAdd">+ Plan hinzufügen</button>
   </div>
   <div class="lay">
-    <section class="card" style="padding:0;overflow:hidden"><ul class="list" id="list"></ul></section>
+    <section class="card" id="lsec" style="padding:0;overflow:hidden"><ul class="list" id="list"></ul></section>
     <section>
       <div id="map"></div>
       <div class="card det" id="det" hidden></div>
@@ -258,6 +276,6 @@ input[type=range]:disabled{opacity:.45}
 <script src="../shared/fwpinch.js?v=1"></script>
 <script src="../shared/fwmusterplaene.js?v=5"></script>
 <script src="../shared/fwoffline.js?v=1"></script>
-<script type="module" src="app.js?v=1.9.1"></script>
+<script type="module" src="app.js?v=1.10.0"></script>
 </body>
 </html>
