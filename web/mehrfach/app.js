@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.18.2';
+const VERSION = '0.18.3';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -505,8 +505,8 @@ function render() {
   $('#title').firstChild.textContent = TITLES[v] || 'Mehrfachereignisse';
   // Ereignis-Knöpfe in der roten Kopfleiste (links von PDF, nicht direkt neben dem Zahnrad)
   const ebH = v === 'start' || !S.meta.created ? '' : S.meta.closed
-    ? '<button type="button" class="ebn" data-eb="neu">Neues Ereignis</button><button type="button" class="ebr" data-eb="reopen">Wieder öffnen</button>'
-    : '<button type="button" class="ebz ebr" data-eb="close" title="Ereignis abschliessen (mit Rückfrage)">Ereignis abschliessen</button>';
+    ? '<button type="button" class="eb2 ebn" data-eb="neu">Neues<br>Ereignis</button><button type="button" class="eb2 ebr" data-eb="reopen">Wieder<br>öffnen</button>'
+    : '<button type="button" class="eb2 ebz ebr" data-eb="close" title="Ereignis abschliessen (mit Rückfrage)">Ereignis<br>abschliessen</button>';
   if ($('#eBar').dataset.h !== ebH) { $('#eBar').dataset.h = ebH; $('#eBar').innerHTML = ebH; }
   set('sub', [S.meta.name, S.meta.el ? 'Einsatzleiter: ' + S.meta.el : '', S.meta.closed ? 'abgeschlossen' : ''].filter(Boolean).join(' · '));
   if (v === 'start') renderStart(); else if (v === 'dash') renderDash(); else if (v === 'erfassen') renderErf();
