@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=4"></script>
-<script src="../shared/fwzugriff.js?v=11" data-app="journal"></script>
+<script src="../shared/fwzugriff.js?v=12" data-app="journal"></script>
 <script src="../shared/fwschnell.js?v=8" data-app="journal" defer></script>
 <script src="../shared/fwplattform.js?v=4"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -93,7 +93,10 @@ textarea{resize:vertical;min-height:110px;line-height:1.4}
 .sync.ok::before{background:#5ee08f}.sync.warn::before{background:var(--warn)}.sync.err::before{background:#fff;outline:2px solid #000}
 .jf{display:flex;align-items:center;gap:12px;background:var(--card);border:3px solid #7a3db8;border-radius:12px;padding:12px 14px;margin-bottom:10px}
 .jfrow{display:grid;grid-template-columns:minmax(0,1fr);gap:0 10px;margin-bottom:10px}.jfrow .jf{margin-bottom:10px}
-@media(min-width:700px){.jfrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.jfrow .jf{margin-bottom:0}}
+@media(min-width:700px){.jfrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.jfrow .jf{margin-bottom:0}.jfrow .na{grid-column:1 / -1}}
+.mi.na{border-color:#d35400;margin-top:10px}
+@media(min-width:1100px){.jfrow:has(.na:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}.jfrow .mi.na{grid-column:auto;margin-top:0}}
+#naL{display:block;font-size:13.5px;font-weight:600;color:#d35400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#naL:empty{display:none}
 /* Mittelübersicht (Bastian 2026-12-22): rechts neben dem Journalführer, Tipp = Fahrzeuge abhaken + eingerückte AdF */
 .mi{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:3px solid #1557c0;border-radius:12px;padding:12px 14px;min-height:0;font-weight:400}
 .mi div{flex:1;min-width:0}.mi small{display:block;font-size:13px;color:var(--mute);font-weight:600}.mi b{display:block;font:700 22px/1.1 "Barlow Condensed",sans-serif;color:var(--ink)}
@@ -245,6 +248,10 @@ li.g .x{line-height:1.35;padding-top:1px}li.g .by{font-size:11px;color:var(--mut
       <div><small>MITTELÜBERSICHT</small><b id="miSum">–</b><span id="miFz"></span></div>
       <span class="miGo">Öffnen</span>
     </button>
+    <button type="button" class="mi na" id="bNa" title="Alarmstufe erhöhen oder einzeln nachalarmieren (Notrufzentrale)" hidden>
+      <div><small>ALARMSTUFE · NACHAUFGEBOT</small><b id="naSum">–</b><span id="naL"></span></div>
+      <span class="miGo">Öffnen</span>
+    </button>
     </div>
     <div class="meta" id="meta"></div>
 
@@ -302,8 +309,9 @@ li.g .x{line-height:1.35;padding-top:1px}li.g .by{font-size:11px;color:var(--mut
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=6"></script>
 <script src="../shared/fwpend.js?v=2"></script>
-<script src="../shared/fwmittel.js?v=5"></script>
-<script src="app.js?v=1.10.0"></script>
+<script src="../shared/fwmittel.js?v=6"></script>
+<script src="../shared/fwnach.js?v=1"></script>
+<script src="app.js?v=1.11.0"></script>
 <script src="gesamt.js?v=1.7.4"></script>
 </body>
 </html>

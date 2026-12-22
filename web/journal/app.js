@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -61,6 +61,8 @@ function LocalBackend() {
     delEntry(id, eid) { const j = db.journale[id]; if (!j) return; delete j.eintraege[eid]; ch(); },
     // Mittelübersicht: nur die geänderten Teile (ein Fahrzeug bzw. AdF) übernehmen
     putMittel(id, patch) { const j = db.journale[id]; if (!j) return; const m = j.meta.mittel || {}; j.meta.mittel = { ...m, ...clone(patch), fz: { ...(m.fz || {}), ...clone(patch.fz || {}) }, ex: { ...(m.ex || {}), ...clone(patch.ex || {}) } }; ch(); },
+    // Alarmstufe / Nachaufgebot (fwnach.js): { nach, mittel } tief zusammenführen wie Firestore merge
+    putDeep(id, patch) { const j = db.journale[id]; if (!j) return; const deep = (a, b) => { const o = { ...(a && typeof a === 'object' ? a : {}) }; for (const [k, v] of Object.entries(b || {})) o[k] = v && typeof v === 'object' && !Array.isArray(v) ? deep(o[k], v) : v; return o; }; j.meta = deep(j.meta, clone(patch)); ch(); },
     delJournal(id) { delete db.journale[id]; ch(); }
   };
 }
@@ -101,6 +103,7 @@ async function CloudBackend(fbConfig) {
     putEntry(id, e) { w(F.setDoc(F.doc(J, id, 'eintraege', e.id), clone(e))); },
     // Mittelübersicht: merge schreibt nur das geänderte Fahrzeug, so überschreiben sich zwei Geräte nicht
     putMittel(id, patch) { w(F.setDoc(F.doc(J, id), { mittel: clone(patch) }, { merge: true })); },
+    putDeep(id, patch) { w(F.setDoc(F.doc(J, id), clone(patch), { merge: true })); },
     delEntry(id, eid) { w(F.deleteDoc(F.doc(J, id, 'eintraege', eid))); },
     async delJournal(id) { const q = await F.getDocs(F.collection(J, id, 'eintraege')); await Promise.all(q.docs.map(d => F.deleteDoc(d.ref))); await F.deleteDoc(F.doc(J, id)); }
   };
@@ -192,6 +195,7 @@ function renderJ() {
   $('#comp').hidden = !!j.closed;
   if (PZ) { PZ.open(S.jid, { closed: !!j.closed }); $('#pzCard').hidden = false; }
   if (MF.started) mfPick(); else renderMi();
+  renderNa();
   $('#bClose').textContent = j.closed ? 'Wieder öffnen' : 'Journal abschliessen';
   renderEntries();
   show('vJ');
@@ -595,6 +599,26 @@ $('#bMi').onclick = () => {
     mf: mfStand, mfHref: '../mehrfach/',
     may: () => FWMittel.darf(), closed: () => !!(S.meta && S.meta.closed), msg });
 };
+/* ---------- Alarmstufe / Nachaufgebot (shared/fwnach.js) – gleiche Daten wie Einsatzleiter und App «Alarmstufe» ---------- */
+function renderNa() {
+  const b = $('#bNa'); if (!window.FWNach) { b.hidden = true; return; }
+  let ok = true; try { ok = !window.FWZugriff || FWZugriff.allows(FWZugriff.read(), 'alarmstufe'); } catch (e) {}
+  b.hidden = !ok || !S.jid; if (b.hidden) return;
+  const s = FWNach.sum(S.meta && S.meta.nach);
+  $('#naSum').textContent = s.stufe || 'Keine Erhöhung';
+  $('#naL').textContent = s.L.filter(x => x.st !== 'ab').map(x => x.name + (x.st === 'vor' ? ' (vor Ort)' : ' (aufgeboten)')).join(' · ');
+  FWNach.render();
+}
+addEventListener('fw-zugriff', () => { if (S.view === 'vJ') renderNa(); });
+$('#bNa').onclick = () => {
+  if (!S.jid || !window.FWNach) return;
+  const jid = S.jid;
+  FWNach.open({ nach: () => (S.jid === jid && S.meta && S.meta.nach) || {}, put: p => BE.putDeep(jid, p),
+    entry: (text, prio) => { const now = Date.now(); BE.putEntry(jid, { id: uid(), t: now, text, src: 'alarmstufe', who: myName(), dev: LP.get('dev'), created: now, ...(prio ? { prio: true } : {}) }); },
+    info: () => { const m = S.meta || {}; return { bez: m.title || '', adr: m.ort || '', el: m.el || '' }; },
+    who: () => myName() || 'unbekannt', may: () => FWNach.darf() && may('schreiben'), closed: () => !!(S.meta && S.meta.closed), msg,
+    teilen: BE.fb ? name => { location.href = FWNach.teilenHref(name); } : null });
+};
 /* ---------- Pendenzen (shared/fwpend.js) – gleiche Liste wie im Einsatzleiter, nur mit Synchronisation ---------- */
 function pzStart() {
   if (PZ || !window.FWPend || !BE || !BE.fb) return;
@@ -607,6 +631,7 @@ let started = false;
 function start() {
   if (started) return; started = true;
   migrateV1(); migrateLocal(); pzStart(); mfWatch();
+  if (window.FWNach && BE.fb) FWNach.watch(BE.fb.F, BE.fb.fs, () => { if (S.view === 'vJ') renderNa(); });
   // Personen aus Einstellungen › Grunddaten als Vorschläge (Name, Einsatzleiter, Journalführer)
   if (window.FWStamm) { FWStamm.vorschlaege(['#myName', '#eEl', '#eFu', '#nEl', '#nFu']); if (BE.fb) FWStamm.watch(BE.fb.F, BE.fb.fs, () => { if (S.view === 'vJ') renderMi(); }); }
   BE.watchSettings(o => { if (o && typeof o.words === 'string') { SETT.words = o.words; buildDict(o.words); } });

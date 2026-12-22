@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau, Schalter für die Muster-Knöpfe in den Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -20,6 +20,7 @@ const EMPTY = () => ({ init: true, org: CFG.feuerwehr || '', personen: [], fahrz
 const S = { pf: window.FWPlattform ? FWPlattform.get() : {}, logo: window.FWPlattform ? FWPlattform.logo() : '', d: FWStamm.read() || EMPTY(), user: null, err: '', tab: 'personen', q: '', edit: null, rollen: [], benutzer: [], zErr: '' };
 try { S.tab = localStorage.getItem('es-tab') || 'personen'; } catch (e) {}
 if (location.hash === '#offline') S.tab = 'offline';   // Link von der Startseite
+if (location.hash === '#alarmstufen') S.tab = 'alarmstufen';   // Link aus der App «Alarmstufe»
 
 function sync() {
   const el = $('#sync'); let c = 'ok', t = 'Synchronisiert';
@@ -80,6 +81,8 @@ function start() {
   }, e => console.warn('config/plaene', e));
   // Einsatzdaten teilen: Standard-Auswahl (config/teilen)
   if (window.FWTeilen) FWTeilen.watch(F, fs, () => { S.tDirty = false; renderTeilen(); });
+  // Alarmstufen + Notrufzentrale (config/alarmstufen, shared/fwnach.js)
+  if (window.FWNach) FWNach.watch(F, fs, () => { S.aSrv = true; render(); });
   // Rollen und Benutzer (App-Zugriff)
   const zFail = e => { S.zErr = e && e.code === 'permission-denied'
     ? 'Rollen und Benutzer brauchen die neuen Firebase-Regeln. Bitte zuerst die Regeln in der Firebase-Konsole veröffentlichen (Anleitung von Claude).'
@@ -167,6 +170,7 @@ function render() {
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === S.tab);
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
+  $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
   $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
   if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
   const nM = ['personen', 'fahrzeuge', 'geraete', 'partner'].reduce((n, k) => n + (d[k] || []).filter(x => x.muster).length, 0) + (S.plMuster ? S.plMuster.length : 0);
@@ -174,6 +178,7 @@ function render() {
   if (S.tab === 'muster') return renderMuster();
   if (S.tab === 'offline') return renderOffline();
   if (S.tab === 'rollen') return renderRollen();
+  if (S.tab === 'alarmstufen') return renderAlarm();
   if (S.tab === 'benutzer') return renderBenutzer();
   if (S.tab === 'allg') {
     const f = $('#fOrg'), P = S.pf || {};
@@ -478,8 +483,8 @@ const need = () => { if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return
 // Rolle bearbeiten
 // Gruppen für die Übersicht (Apps, die hier fehlen, erscheinen unter «Weitere Apps»)
 const GRUPPEN = [
-  ['Im Einsatz', ['einsatzleiter', 'fuehrung', 'lagekarte', 'journal', 'asue', 'mehrfach', 'checkliste', 'bilder', 'wasser', 'strasse', 'gefahrgut', 'route']],
-  ['Alarm', ['aufgebot', 'alarm']],
+  ['Im Einsatz', ['einsatzleiter', 'fuehrung', 'lagekarte', 'journal', 'mittel', 'asue', 'mehrfach', 'checkliste', 'bilder', 'wasser', 'strasse', 'gefahrgut', 'route']],
+  ['Alarm', ['aufgebot', 'alarmstufe', 'alarm']],
   ['Planung & Wissen', ['plaene', 'schicht', 'wiki', 'teilen', 'schaden']],
   ['Verwaltung', ['archiv', 'einstellungen']]
 ];
@@ -619,6 +624,61 @@ $('#bList').addEventListener('click', e => {
     A.sendPasswordResetEmail(auth, pw.dataset.bp).then(() => msg('E-Mail zum Passwort setzen an ' + pw.dataset.bp + ' geschickt.'), x => msg('Fehler: ' + (x.code || x.message))); }
   if (dl) { const b = S.benutzer.find(x => x.id === dl.dataset.bd); if (!b || !need()) return;
     confirmBox('Benutzer löschen?', `«${b.name || b.id}» kann danach keine App mehr öffnen. (Das Konto selbst bleibt in Firebase und kann später wieder eine Rolle bekommen.)`, () => F.deleteDoc(F.doc(fs, 'benutzer', b.id)).then(() => msg('Gelöscht'), fail)); }
+});
+/* ---------- Alarmstufen (config/alarmstufen) ---------- */
+function renderAlarm() {
+  const C = FWNach.cfg(), P = FWStamm.partner(S.d), f = $('#fNz');
+  if (!S.nzDirty) { f.elements.nzname.value = C.nz.name === 'Notrufzentrale' && !C.upd ? '' : C.nz.name; f.elements.nztel.value = C.nz.tel; }
+  $('#aList').innerHTML = C.stufen.length ? C.stufen.map((x, i) => {
+    const names = x.partner.map(id => (P.find(p => p.id === id) || {}).name).filter(Boolean);
+    return `<li><span class="nr">${i + 1}</span><span class="tx"><b>${esc(x.name)}</b><small>${esc([names.length ? names.join(', ') : 'Noch niemand zugeordnet', x.bedarf].filter(Boolean).join(' · '))}</small></span>
+      <button type="button" data-au="${i}" aria-label="Nach oben"${i ? '' : ' disabled'}>↑</button><button type="button" data-ad="${i}" aria-label="Nach unten"${i < C.stufen.length - 1 ? '' : ' disabled'}>↓</button>
+      <button type="button" data-ae="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-ax="${esc(x.id)}" aria-label="Löschen">✕</button></li>`; }).join('')
+    : '<li class="empty" style="justify-content:center">Noch keine Alarmstufen. Mit «+ Neue Stufe» erfassen, z. B. eure Stufen und wer dabei aufgeboten wird.</li>';
+}
+async function saveAlarm(patch, ok) {
+  if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return false; }
+  if (!S.aSrv) { msg('Bitte warten, die Alarmstufen werden noch geladen …'); return false; }
+  const v = FWNach.clean({ ...FWNach.cfg(), ...patch, upd: Date.now(), by: S.user.email });
+  FWNach.write(v); render();
+  try { await F.setDoc(F.doc(fs, 'config', 'alarmstufen'), JSON.parse(JSON.stringify(v))); if (ok) msg(ok); return true; }
+  catch (x) { fail(x); return false; }
+}
+$('#fNz').addEventListener('input', () => { S.nzDirty = true; $('#nzErr').textContent = ''; });
+$('#fNz').addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target.elements, tel = f.nztel.value.trim();
+  if (tel && !/^[+0-9 ()/.-]{6,30}$/.test(tel)) { $('#nzErr').textContent = 'Die Telefonnummer enthält ungültige Zeichen.'; return; }
+  const C = FWNach.cfg();
+  if (await saveAlarm({ nz: { name: f.nzname.value.trim() || 'Notrufzentrale', tel } }, 'Gespeichert')) { S.nzDirty = false; renderAlarm(); }
+  void C;
+});
+let aEdit = null;
+function aOpen(id) {
+  const C = FWNach.cfg(), x = C.stufen.find(s => s.id === id) || null, f = $('#fA'), P = FWStamm.partner(S.d).filter(p => p && p.id && p.name);
+  aEdit = x ? x.id : null; f.reset(); $('#aErr').textContent = '';
+  $('#aTitle').textContent = x ? 'Alarmstufe bearbeiten' : 'Neue Alarmstufe';
+  f.elements.aname.value = x ? x.name : ''; f.elements.abedarf.value = x ? x.bedarf : '';
+  const sel = new Set(x ? x.partner : []), grs = [...FWStamm.GRUPPEN, ...new Set(P.map(p => p.typ).filter(g => g && !FWStamm.GRUPPEN.includes(g)))];
+  $('#aPartner').innerHTML = P.length ? grs.map(g => { const l = P.filter(p => (p.typ || 'Partner') === g); return l.length ? `<p class="mute" style="margin:10px 0 2px;font-size:13px;font-weight:700">${esc(FWStamm.gruppeLabel(g))}</p>` + l.map(p => `<label class="chk"><input type="checkbox" data-ap="${esc(p.id)}"${sel.has(p.id) ? ' checked' : ''}> ${esc(p.name)}</label>`).join('') : ''; }).join('')
+    : '<p class="mute" style="margin:0">Noch keine Einträge unter Grunddaten › Partner &amp; Externe. Zuerst dort die Feuerwehren und Partner erfassen.</p>';
+  $('#dA').showModal();
+}
+$('#bAAdd').onclick = () => { if (need()) aOpen(null); };
+$('#fA').addEventListener('submit', e => {
+  if (e.submitter && e.submitter.value === 'cancel') return;
+  const f = e.target.elements, name = f.aname.value.trim();
+  if (!name) { e.preventDefault(); $('#aErr').textContent = 'Bitte einen Namen eingeben.'; return; }
+  const C = FWNach.cfg(), partner = [...document.querySelectorAll('#aPartner [data-ap]:checked')].map(c => c.dataset.ap);
+  const st = { id: aEdit || uid('s'), name, bedarf: f.abedarf.value.trim(), partner };
+  const stufen = aEdit ? C.stufen.map(s => s.id === aEdit ? st : s) : [...C.stufen, st];
+  saveAlarm({ stufen }, 'Gespeichert');
+});
+$('#aList').addEventListener('click', e => {
+  const C = FWNach.cfg(), L = [...C.stufen];
+  const u = e.target.closest('[data-au]'), d = e.target.closest('[data-ad]'), ed = e.target.closest('[data-ae]'), x = e.target.closest('[data-ax]');
+  if (u || d) { const i = +(u || d).dataset[u ? 'au' : 'ad'], j = u ? i - 1 : i + 1; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; saveAlarm({ stufen: L }); return; }
+  if (ed) return aOpen(ed.dataset.ae);
+  if (x) { const s = L.find(y => y.id === x.dataset.ax); if (s) confirmBox('Alarmstufe löschen?', `«${s.name}» wird entfernt. Laufende Einsätze behalten ihre Einträge im Journal.`, () => saveAlarm({ stufen: L.filter(y => y.id !== s.id) }, 'Gelöscht')); }
 });
 function confirmBox(title, text, ok, okText) {
   $('#dC').querySelector('button[value=ok]').textContent = okText || 'Löschen'; $('#dC').querySelector('button[value=ok]').style.background = $('#dC').querySelector('button[value=ok]').style.borderColor = okText ? 'var(--c)' : 'var(--red)'; $('#cTitle').textContent = title; $('#cText').textContent = text; const d = $('#dC'); d.returnValue = ''; d.onclose = () => { if (d.returnValue === 'ok') ok(); }; d.showModal(); }

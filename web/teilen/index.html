@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=4"></script>
-<script src="../shared/fwzugriff.js?v=11" data-app="teilen"></script>
+<script src="../shared/fwzugriff.js?v=12" data-app="teilen"></script>
 <script src="../shared/fwplattform.js?v=4"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -81,6 +81,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 #msg:empty{display:none}
 @media(max-width:520px){.top h1 small{display:none}}
 .top .sync{color:#fff}
+.nachH{border:2px solid #d35400;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:15px}
 </style>
 </head>
 <body>
@@ -96,6 +97,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
   <section class="card">
     <h2>Neue Freigabe</h2>
+    <p class="nachH" id="nachH" hidden></p>
     <div class="sec">EMPFÄNGER</div>
     <div id="cEmp"></div>
     <input id="emp" placeholder="Empfänger (z. B. Kantonspolizei, Rettungsdienst)" autocomplete="off" style="margin-top:8px">
@@ -152,6 +154,6 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <script src="../shared/fwstamm.js?v=6"></script>
 <script src="../shared/lagetypen.js?v=2"></script>
 <script src="../shared/fwteilen.js?v=2"></script>
-<script type="module" src="app.js?v=1.3.0"></script>
+<script type="module" src="app.js?v=1.4.0"></script>
 </body>
 </html>
