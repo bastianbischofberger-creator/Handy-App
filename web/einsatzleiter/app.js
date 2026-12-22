@@ -1,8 +1,8 @@
 /* Einsatzleiter – Feuerwehr RTL. Übersicht für den Einsatzleiter, führt Daten aus den anderen Apps zusammen:
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
-   Mittel (Mehrfachereignisse), Kurzjournal, Führungsrhythmus, Wind und Wetter.
+   Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.2.2';
+const VERSION = '1.2.3';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -19,7 +19,10 @@ const decL = a => (a || []).map(p => Array.isArray(p) ? p : [p.la, p.lo]);
 let F, fs, A, auth;
 const S = { user: null, err: '', key: LP.get('cur'), E: null, cl: FWCL.readCache() || [], jl: [], asue: null, teams: [], floorsDef: '', mf: null, mfRes: [], mfSet: {}, plans: null, list: [], wx: null };
 const subs = {}; const unsub = k => { if (subs[k]) { subs[k](); delete subs[k]; } };
-const who = () => LP.get('name') || (S.user ? S.user.email.split('@')[0] : 'Einsatzleiter');
+// Wer schreibt: angemeldete Rolle und Name (wie Atemschutz und Mehrfachereignisse); sonst wie bisher
+const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
+  if (z) { const rolle = z.admin ? 'Administrator' : (z.rolle || ''), name = (z.name || '').trim(), r = (name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle); if (r) return r; }
+  return LP.get('name') || (S.user ? S.user.email.split('@')[0] : 'Einsatzleiter'); };
 
 /* ---------- Status ---------- */
 function sync() {
@@ -211,7 +214,7 @@ function jEntry(text, src, prio) {
   F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', id), { id, t: now, text, src: src || 'text', who: who(), dev: 'Einsatzleiter', created: now, ...(prio ? { prio: true } : {}) }).catch(fail);
 }
 function renderJ() {
-  $('#jLog').innerHTML = S.jl.slice(0, 8).map(e => `<li class="${e.prio ? 'prio' : ''}"><time>${hm(e.t)}</time><span>${esc(e.text)} <small>· ${esc(e.who || '')}</small></span></li>`).join('') || '<li class="empty" style="display:block">Noch keine Einträge.</li>';
+  $('#jLog').innerHTML = S.jl.slice(0, 8).map(e => `<li class="${e.prio ? 'prio' : ''}"><time>${hm(e.t)}</time><span>${esc(e.text)}${e.who ? `<small>${esc(e.who)}</small>` : ''}</span></li>`).join('') || '<li class="empty" style="display:block">Noch keine Einträge.</li>';
 }
 let qPrio = false;
 $('#qPrio').onclick = () => { qPrio = !qPrio; $('#qPrio').classList.toggle('on', qPrio); };

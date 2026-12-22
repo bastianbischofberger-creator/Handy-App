@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.19.0';
+const VERSION = '0.20.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -233,7 +233,7 @@ async function journalSync() {
     JS.busy = false; if (JS.key !== jid) return; }
   for (const l of S.log) { if (!l || !l.t || !l.text) continue;
     const id = 'mf-' + l.t + '-' + jHash(l.text); if (JS.ids.has(id)) continue; JS.ids.add(id);
-    BE.putJournal(jid, { id, t: l.t, text: l.text, src: 'mf', who: 'Mehrfachereignisse' + (l.dev ? ' (' + l.dev + ')' : ''), created: l.t }); }
+    BE.putJournal(jid, { id, t: l.t, text: l.text, src: 'mf', who: 'Mehrfachereignisse' + (l.dev ? ' (' + l.dev + ')' : ''), created: l.t, ...(l.prio ? { prio: true } : {}) }); }
 }
 const newCode = () => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);   // 6-stellig, nicht durchprobierbar wie 4 Ziffern
 /* Öffentliche Angaben für die Anmeldeseite (nur mit Synchronisation) */
@@ -412,7 +412,16 @@ setTimeout(applyRechte, 0); setInterval(applyRechte, 5000);
 const ACT_RECHT = { edit: 'erfassung:bearbeiten', disp: 'personal:bearbeiten', reko: 'bewaeltigung:bearbeiten', ohne: 'bewaeltigung:bearbeiten', rekoEnd: 'bewaeltigung:bearbeiten', lage: 'bewaeltigung:bearbeiten', rekoVor: 'bewaeltigung:bearbeiten', zw: 'bewaeltigung:bearbeiten', bedarf: 'bewaeltigung:bearbeiten', abg: 'bewaeltigung:bearbeiten', rekoCancel: 'bewaeltigung:bearbeiten', vorort: 'bewaeltigung:bearbeiten', back: 'bewaeltigung:bearbeiten', reopen: 'bewaeltigung:bearbeiten' };
 function saveA(a) { BE.put(S.eid, 'auftraege', a.id, a); }
 function saveMeta() { BE.putMeta(S.eid, S.meta); }
-function log(text, id) { if (S.eid) BE.put(S.eid, 'log', id || uid(), { t: Date.now(), text, dev: LP.get('dev') || '' }); }
+function log(text, id, prio) { if (S.eid) BE.put(S.eid, 'log', id || uid(), { t: Date.now(), text, dev: who(), ...(prio ? { prio: true } : {}) }); }
+// Wer schreibt: angemeldete Rolle und Name (wie Atemschutz), sonst früherer Gerätename
+function who() {
+  let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
+  const alt = LP.get('dev') || ''; if (!z) return alt;
+  const rolle = z.admin ? 'Administrator' : (z.rolle || ''), name = (z.name || '').trim();
+  return (name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle) || alt;
+}
+/* Journal-Liste wie im Einsatzleiter: Zeit fett, Text, darunter klein wer; Prio-Meldungen markiert */
+const logLi = l => `<li class="${l.prio ? 'prio' : ''}"><time>${hm(l.t)}</time><span>${l.prio ? '<b>!</b> ' : ''}${esc(l.text)}${l.dev ? `<small>${esc(l.dev)}</small>` : ''}</span></li>`;
 const personal = () => {
   const l = Array.isArray(S.settings.personal) ? S.settings.personal : [];
   const g = Object.values(S.ci).filter(c => ciPid(c).startsWith('g_')).map(c => ({ id: 'g_' + c.id, vorname: c.vorname || '', name: c.nachname || c.name || 'Unbekannt', rang: c.rang || '', fkt: c.masch ? 'Maschinist' : '', gast: true }));
@@ -678,7 +687,8 @@ function renderDash() {
   const inf = S.meta.infos || [];
   $('#tvInfos').innerHTML = inf.length ? inf.map(i => `<li><time>${hm(i.t)}</time><span>${esc(i.text)}</span><button type="button" class="ghost" data-tvdel="${i.id}" title="Vom Bildschirm entfernen" aria-label="Entfernen">✕</button></li>`).join('')
     : `<li class="empty">${SY.mode === 'cloud' ? 'Keine Infos. Text eingeben, z. B. «Verpflegung um 19:00 Uhr».' : 'Bildschirm braucht die Synchronisation (config.js).'}</li>`;
-  $('#log').innerHTML = S.log.length ? [...S.log].reverse().map(l => `<li><time>${hm(l.t)}</time><span>${esc(l.text)}</span>${l.dev ? `<em>${esc(l.dev)}</em>` : ''}</li>`).join('') : '<li class="empty">Noch keine Einträge.</li>';
+  $('#log').innerHTML = S.log.length ? [...S.log].reverse().map(logLi).join('') : '<li class="empty">Noch keine Einträge.</li>';
+  $('#aJournal').href = '../journal/' + (S.meta.fw ? '#einsatz' : '');
 }
 $('#urg').addEventListener('click', e => { const li = e.target.closest('[data-a]'); if (li) openDetail(li.dataset.a); });
 /* Infos für den Bildschirm (Laufschrift auf dem Alarmdisplay) */
@@ -686,7 +696,9 @@ $('#fTvInfo').addEventListener('submit', e => { e.preventDefault(); if (!may('jo
   S.meta.infos = [...(S.meta.infos || []), { id: uid(), t: Date.now(), text: v.slice(0, 200) }]; saveMeta(); log('Info auf Bildschirm: ' + v); i.value = ''; });
 $('#tvInfos').addEventListener('click', e => { if (e.target.closest('[data-tvdel]') && !may('journal:bearbeiten')) return nope(); const b = e.target.closest('[data-tvdel]'); if (!b) return; const x = (S.meta.infos || []).find(i => i.id === b.dataset.tvdel); if (!x) return;
   S.meta.infos = S.meta.infos.filter(i => i.id !== x.id); saveMeta(); log('Info vom Bildschirm entfernt: ' + x.text); });
-$('#fJournal').addEventListener('submit', e => { e.preventDefault(); if (!may('journal:bearbeiten')) return nope(); const i = e.target.elements.t, v = i.value.trim(); if (!v) return; log(v); i.value = ''; });
+$('#fJournal').addEventListener('submit', e => { e.preventDefault(); if (!may('journal:bearbeiten')) return nope(); const i = e.target.elements.t, v = i.value.trim(); if (!v) return;
+  const pb = $('#jPrio'), pr = pb.classList.contains('on'); log(v, null, pr); i.value = ''; pb.classList.remove('on'); pb.setAttribute('aria-pressed', 'false'); });
+$('#jPrio').addEventListener('click', e => { const b = e.currentTarget, on = !b.classList.contains('on'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); $('#fJournal').elements.t.focus(); });
 
 /* ---------- 2 Auftragserfassung ---------- */
 const ERF = { quelle: 'Anruf', art: '', dringend: false, lat: null, lng: null, anh: [], edit: null, adrPicked: '' };
@@ -714,7 +726,7 @@ function renderErf() {
     `<button type="button" class="add" id="bAnh"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/></svg>Datei / PDF</button>
      <button type="button" class="add" id="bFoto"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto aufnehmen</button>`;
   drawErfOld(); checkDup();
-  $('#log2').innerHTML = S.log.length ? [...S.log].reverse().slice(0, 40).map(l => `<li><time>${hm(l.t)}</time><span>${esc(l.text)}</span>${l.dev ? `<em>${esc(l.dev)}</em>` : ''}</li>`).join('') : '<li class="empty">Noch keine Einträge.</li>';
+  $('#log2').innerHTML = S.log.length ? [...S.log].reverse().slice(0, 40).map(logLi).join('') : '<li class="empty">Noch keine Einträge.</li>';
 }
 $('#fJournal2').addEventListener('submit', e => { e.preventDefault(); if (!may('journal:bearbeiten')) return nope(); const i = e.target.elements.t, v = i.value.trim(); if (!v) return; log(v); i.value = ''; });
 for (const [id, key] of [['#cQuelle', 'quelle'], ['#cArt', 'art'], ['#cPrio', 'dringend']]) $(id).addEventListener('click', e => {
