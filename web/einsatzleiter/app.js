@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.8.0';
+const VERSION = '1.9.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -235,6 +235,7 @@ function jEntry(text, src, prio) {
   F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', id), { id, t: now, text, src: src || 'text', who: who(), dev: 'Einsatzleiter', created: now, ...(prio ? { prio: true } : {}) }).catch(fail);
 }
 function renderJ() {
+  if (window.FWFelder) FWFelder.mark('journal', S.jl.length ? (S.jl[0].id || S.jl[0].t) : '');
   $('#jLog').innerHTML = S.jl.slice(0, 8).map(e => `<li class="${e.prio ? 'prio' : ''}"><time>${hm(e.t)}${tagD(e.t) ? `<small class="d">${tagD(e.t)}</small>` : ''}</time><span>${esc(e.text)}${e.who ? `<small>${esc(e.who)}</small>` : ''}</span></li>`).join('') || '<li class="empty" style="display:block">Noch keine Einträge.</li>';
 }
 let qPrio = false;
@@ -246,7 +247,7 @@ $('#qAdd').onclick = qAdd; $('#qTxt').addEventListener('keydown', e => { if (e.k
 let PZ = null;
 function pzStart() {
   if (PZ || !window.FWPend) return;
-  PZ = FWPend.mount($('#pz'), { F, fs, who, log: t => jEntry(t, 'pendenz'), msg, fail, countEl: $('#pzN'), scrollCls: 'wgb' });
+  PZ = FWPend.mount($('#pz'), { F, fs, who, log: t => jEntry(t, 'pendenz'), msg, fail, countEl: $('#pzN'), scrollCls: 'wgb', onChange: () => { if (window.FWFelder) FWFelder.mark('pendenzen', $('#pzN').hidden ? '' : $('#pzN').textContent); } });
   if (S.E) PZ.open(S.key, { closed: !!S.E.closed });
 }
 const pzText = () => PZ ? PZ.text() : [];
@@ -260,6 +261,9 @@ function tBadge(T) {
 }
 function renderBau() {
   const el = $('#bau'); if (!S.E) return;
+  // zugeklappt: neue Trupps / Wechsel blinken leicht; Rückzug oder Atemschutznotfall immer rot im Titel
+  if (window.FWFelder) { const v = S.teams.filter(t => !t.hidden), al = v.filter(t => (t.status === 'rueckzug') || ((t.status === 'innen') && (t.inNot || t.fuer)));
+    FWFelder.mark('bau', v.map(t => t.nr + ':' + t.status + ':' + (t.stock || '')).sort().join(','), al.length ? (al.some(t => t.inNot || t.fuer) ? 'Atemschutznotfall' : 'Rückzug') + ' · Trupp ' + al.map(t => t.nr).join(', ') : ''); }
   if (!S.asue) { el.innerHTML = '<p class="empty">Keine Atemschutzüberwachung zu diesem Einsatz. In der Atemschutzüberwachung den Einsatz von der Startseite öffnen.</p>'; return; }
   const fl = String(S.asue.floors || S.floorsDef || '').split(',').map(f => f.trim()).filter(Boolean);
   const vis = S.teams.filter(t => !t.hidden), inside = vis.filter(t => t.status === 'innen' || t.status === 'rueckzug'), nr = (a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true });
@@ -474,6 +478,7 @@ function biSet(list) {
   const k = cur ? list.findIndex(x => x.id === cur) : -1;
   BIL.i = !list.length ? -1 : (last || k < 0) ? list.length - 1 : k;   // auf dem neusten: mitrücken
   renderBilder(); if (BIL.lb) biLb();
+  if (window.FWFelder) FWFelder.mark('bilder', list.length ? list[list.length - 1].id + '|' + list.length : '');
 }
 async function biFull(p) {
   if (BIL.full.has(p.id)) return BIL.full.get(p.id);

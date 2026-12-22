@@ -136,10 +136,28 @@ main{max-width:1600px}
 .wind{font-size:30px;color:#1557c0;text-shadow:0 0 3px #fff}
 .qj{display:flex;gap:6px;margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid var(--line)}.log li time small.d{display:block;font-weight:400;font-size:11.5px;color:var(--mute)}.qj input{margin:0;flex:1}.qj button{flex:none}.qj button.on{background:var(--warn);border-color:var(--warn);color:#16181a}
 /* Felder wie Widgets (felder.js): 6 Spalten quer, 2 Spalten hoch, 1 Spalte Handy; Höhe in Zeilen */
-.wg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:var(--wgr,150px);grid-auto-flow:row dense;gap:12px}
-.wg>.card{display:flex;flex-direction:column;overflow:hidden;position:relative;grid-column:span 2;grid-row:span 1}
+.wg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:var(--wgr,66px);grid-auto-flow:row dense;gap:12px}
+.wg>.card{display:flex;flex-direction:column;overflow:hidden;position:relative;grid-column:span 2;grid-row:span 2}
 .wg>.card[data-w="3"]{grid-column:span 3}.wg>.card[data-w="4"]{grid-column:span 4}.wg>.card[data-w="6"]{grid-column:span 6}
-.wg>.card[data-h="2"]{grid-row:span 2}.wg>.card[data-h="3"]{grid-row:span 3}.wg>.card[data-h="4"]{grid-row:span 4}
+.wg>.card[data-h="2"]{grid-row:span 4}.wg>.card[data-h="3"]{grid-row:span 6}.wg>.card[data-h="4"]{grid-row:span 8}
+/* Zuklappen: Titel antippen (Bastian 2026-12-22) */
+.wg>.card>h2.zuH{cursor:pointer;-webkit-tap-highlight-color:transparent;justify-content:flex-start}
+.wg>.card>h2.zuH>a,.wg>.card>h2.zuH>.addcl{margin-left:auto}
+.zuI{flex:none;width:22px;height:22px;display:inline-grid;place-items:center;border-radius:6px;color:var(--mute);margin-right:-2px}
+.zuI::before{content:"";width:8px;height:8px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+.wg>.card.zu{grid-row:span 1 !important;padding-top:10px;padding-bottom:10px;justify-content:center}
+.wg>.card.zu>:not(h2):not(.wgo){display:none !important}
+.wg>.card.zu>h2{margin:0;flex-wrap:nowrap;white-space:nowrap;min-width:0}.wg>.card.zu>h2>a{flex:none}.wg>.card.zu>h2 .addcl,.wg>.card.zu>h2>select{display:none}
+.wg>.card.zu .zuI::before{transform:translateX(-2px) rotate(-45deg)}
+.wg>.card.zu.neu{animation:zuNeu 1.8s ease-in-out infinite;border-color:var(--warn)}
+.wg>.card.zu.neu>h2::after{content:"Neu";font:700 12px Barlow,sans-serif;background:var(--warn);color:#16181a;border-radius:999px;padding:2px 8px;order:1}
+@keyframes zuNeu{50%{background:color-mix(in srgb,var(--warn) 22%,var(--card))}}
+.wg>.card.zu.alarm{background:var(--red);border-color:var(--red);color:#fff;animation:zuAl 1s steps(2) infinite}
+.wg>.card.zu.alarm .zuI{color:#fff}.wg>.card.zu.alarm h2>a{display:none}
+.wg>.card.zu.alarm>h2::after{display:none}
+.zuA{flex:0 1 auto;min-width:0;font:700 14px Barlow,sans-serif;background:#fff;color:var(--red);border-radius:8px;padding:2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes zuAl{50%{background:#8f0b21}}
+@media(prefers-reduced-motion:reduce){.wg>.card.zu.neu,.wg>.card.zu.alarm{animation:none}}
 .wg>.card>h2{flex:none}
 .wg .wgb{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .wg .log{max-height:none}
@@ -300,7 +318,7 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwstamm.js?v=5"></script>
 <script src="../shared/fwoffline.js?v=1"></script>
 <script src="../shared/fwpend.js?v=2"></script>
-<script src="felder.js?v=2"></script>
-<script type="module" src="app.js?v=1.8.0"></script>
+<script src="felder.js?v=3"></script>
+<script type="module" src="app.js?v=1.9.0"></script>
 </body>
 </html>
