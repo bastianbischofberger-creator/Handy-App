@@ -1,7 +1,7 @@
 /* Zugriff pro Rolle – Feuerwehr RTL.
    In den Einstellungen legt der Administrator Rollen an (welche Apps) und Benutzer (E-Mail-Konto + Rolle).
    Firestore: rollen/{rid} {name, apps:[...]}, benutzer/{email} {name, email, rolle, aktiv}.
-   Dieses Skript wird in jede App eingebunden: <script src="../shared/fwzugriff.js?v=3" data-app="asue"></script>
+   Dieses Skript wird in jede App eingebunden: <script src="../shared/fwzugriff.js?v=4" data-app="asue"></script>
    Es meldet sich NICHT selbst an. Ist in der App ein Konto angemeldet, prüft es dessen Rolle (Firestore REST)
    und sperrt die App mit einem Hinweis, wenn die Rolle sie nicht freigibt. Ohne Anmeldung bleibt alles wie bisher.
    Der Administrator (OWNER) hat immer alle Apps – er kann sich nicht aussperren. */
@@ -15,7 +15,12 @@
   const APPS = [
     { id: 'einsatzleiter', name: 'Einsatzleiter', path: 'einsatzleiter' },
     { id: 'checkliste', name: 'Checkliste', path: 'checkliste' },
-    { id: 'asue', name: 'Atemschutzüberwachung', path: 'asue' },
+    { id: 'asue', name: 'Atemschutzüberwachung', path: 'asue', rechte: [
+      { id: 'trupps', name: 'Trupps und Überwachung (Bearbeiten: inkl. Stockwerke im Gebäude und Atemschutznotfall; Ansehen: inkl. Protokoll als PDF)', stufen: true, standard: 'bearbeiten' },
+      { id: 'gebaeude', name: 'Gebäudeansicht ansehen (auch allein, z. B. für FU)', standard: true },
+      { id: 'einsatz', name: 'Einsatz eröffnen und abschliessen', standard: true },
+      { id: 'teilen', name: 'Lage per QR-Code teilen', standard: true },
+      { id: 'einstellungen', name: 'Einstellungen der App ändern (Grunddaten, Personal)', standard: true } ] },
     // Rechte mit «stufen»: pro Bereich kein Zugriff / Ansehen / Bearbeiten (gespeichert als 'bereich:sehen' oder 'bereich:bearbeiten').
     // standard = was gilt, solange eine Rolle für diese App noch keine Häkchen gespeichert hat (und was bei neuen Häkchen vorgewählt ist).
     { id: 'mehrfach', name: 'Mehrfachereignisse', path: 'mehrfach', rechte: [

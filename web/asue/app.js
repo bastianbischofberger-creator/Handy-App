@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.9.0';
+const VERSION = '3.10.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -29,6 +29,31 @@ const DEF = { interval: 10, rzMode: 'half', rzFixed: 150, reserve: 50, pfeife: 5
 const S = { settings: { ...DEF }, eid: null, meta: {}, teams: [], log: [], list: [] };
 const SY = { mode: 'local', pending: false, error: '', user: null };
 let BE = null;
+
+/* ---------- Rechte der Rolle (Einstellungen › Rollen › Atemschutzüberwachung) ----------
+   Bereich «trupps» mit ':sehen' / ':bearbeiten' (Bearbeiten umfasst auch Stockwerke im Gebäude, Ansehen auch das PDF),
+   dazu 'gebaeude' (Gebäudeansicht nur ansehen, auch allein z. B. für die FU), 'einsatz', 'teilen', 'einstellungen'.
+   Einsätze löschen gibt es nicht mehr: nur abschliessen und archivieren.
+   Ohne Anmeldung, als Administrator oder solange die Rolle noch nicht geladen ist: alles erlaubt.
+   So sperrt eine fehlende oder langsame Abfrage nie eine laufende Überwachung.
+   Den Atemschutznotfall (Rettungstrupp) kann jeder auslösen, der Trupps bearbeiten darf – es gibt kein eigenes Recht dafür. */
+const may0 = r => { try { return !window.FWZugriff || FWZugriff.darf('asue', r); } catch (e) { return true; } };
+// abgeleitete Rechte: Gebäude sieht, wer die Gebäudeansicht oder die Trupps sieht; Gebäude ändern und Export gehören zu den Trupps
+const may = r => r === 'gebaeude:sehen' ? may0('gebaeude') || may0('trupps:sehen') : r === 'gebaeude:bearbeiten' ? may0('trupps:bearbeiten') : r === 'export' ? may0('trupps:sehen') : may0(r);
+const RECHTE = ['trupps:sehen', 'trupps:bearbeiten', 'gebaeude:sehen', 'gebaeude:bearbeiten', 'einsatz', 'export', 'teilen', 'einstellungen'];
+function nope(r) {
+  const b = document.getElementById('banner'); if (!b) return false;
+  b.textContent = 'Deine Rolle darf das nicht' + (r ? ' (' + r + ')' : '') + '.'; b.hidden = false;
+  clearTimeout(nope.t); nope.t = setTimeout(() => { b.hidden = true; }, 3500); return false;
+}
+const need = (r, label) => may(r) || nope(label);
+function applyRechte() {
+  const b = document.body; if (!b) return;
+  RECHTE.forEach(r => b.classList.toggle('no-' + r.replace(':', '-'), !may(r)));
+  const ro = !may('trupps:bearbeiten'); document.querySelectorAll('#meta [data-m]').forEach(i => { i.readOnly = ro; });
+  const adm = document.getElementById('bAdmin'); if (adm && !may('einstellungen')) adm.hidden = true;
+}
+setInterval(applyRechte, 5000);
 
 /* ================= Speicher: nur lokal ================= */
 function LocalBackend() {
@@ -271,8 +296,8 @@ function render() {
   const st = $('#eState'); st.textContent = S.eid ? (S.meta.closed ? 'Abgeschlossen' : 'Laufend') : 'Kein Einsatz'; st.className = 'tag' + (S.eid && !S.meta.closed ? ' on' : '');
   $('#bClose').hidden = !S.eid || !!S.meta.closed;
   $('#log').innerHTML = S.log.length ? [...S.log].reverse().map(l => `<li${l.prio ? ' class="prio"' : ''}><time>${hms(l.t)}</time><span>${esc(l.text)}</span>${l.dev ? `<em>${esc(l.dev)}</em>` : ''}</li>`).join('') : '<li><span style="color:var(--mute)">Noch keine Einträge.</span></li>';
-  document.body.classList.toggle('nobau', LP.get('bau') === 'aus');
-  renderBau(); renderList(); renderSync(); tick();
+  document.body.classList.toggle('nobau', LP.get('bau') === 'aus' && may('trupps:sehen')); // nur Gebäudeansicht (z. B. FU): Gebäude immer zeigen
+  renderBau(); renderList(); renderSync(); tick(); applyRechte();
 }
 function syErr(e) {
   const c = e && e.code;
@@ -355,22 +380,16 @@ function renderList() {
 $('#elist').addEventListener('click', e => {
   const b = e.target.closest('[data-open]'); if (b) { openE(b.dataset.open); $('#dE').close(); return; }
 });
-$('#adList').addEventListener('click', e => {
-  const d = e.target.closest('[data-del]'); if (!d) return;
-  const ein = S.list.find(x => x.id === d.dataset.del); if (!ein) return;
-  confirmBox('Einsatz löschen?', `«${ein.ereignis || 'Ohne Bezeichnung'}» vom ${dt(ein.start || ein.created)} wird mit allen Trupps und dem Protokoll endgültig gelöscht${SY.mode === 'cloud' ? ' – auf allen Geräten' : ''}. Exportiere das Protokoll vorher, falls du es brauchst.`, async () => {
-    try { await BE.delEinsatz(ein.id); $('#adMsg').textContent = ''; } catch (err) { $('#adMsg').textContent = 'Löschen fehlgeschlagen' + (navigator.onLine ? '.' : ' – dafür braucht es Internet.'); }
-    renderAdList();
-  });
-});
+// Einsätze löschen gibt es nicht mehr (Bastian 2026-12-22): nur abschliessen und archivieren.
 $('#bList').onclick = () => showDash();
 $('#bEClose').onclick = () => $('#dE').close();
 $('#bNew').onclick = () => {
+  if (!need('einsatz', 'Einsatz eröffnen und abschliessen')) return;
   const go = () => { openE(BE.create(newMeta())); $('#dE').close(); };
   if (S.teams.some(t => t.status === 'innen' || t.status === 'rueckzug')) { $('#dE').close(); confirmBox('Neuen Einsatz starten?', 'Im geöffneten Einsatz sind noch Trupps drin. Der Einsatz bleibt gespeichert und ist unter «Einsätze» weiter erreichbar.', go); }
   else go();
 };
-$('#bDemo').onclick = () => { demo(); $('#dE').close(); };
+$('#bDemo').onclick = () => { if (!need('einsatz', 'Einsatz eröffnen und abschliessen')) return; demo(); $('#dE').close(); };
 $('#bBackup').onclick = async () => {
   if (!BE.exportAll) return;
   const d = new Date(), data = { app: 'asue', version: VERSION, exported: Date.now(), device: LP.get('dev') || '', ...BE.exportAll() };
@@ -384,6 +403,7 @@ $('#fImport').addEventListener('change', async e => {
   catch (err) { $('#eMsg').textContent = 'Einlesen fehlgeschlagen: ' + err.message; }
 });
 $('#bClose').onclick = () => { $('#dE').close();
+  if (!need('einsatz', 'Einsatz eröffnen und abschliessen')) return;
   const inside = S.teams.filter(t => t.status === 'innen' || t.status === 'rueckzug').length;
   confirmBox('Einsatz abschliessen?', inside ? `Achtung: ${inside} Trupp(s) sind noch nicht als draussen erfasst.` : 'Der Einsatz wird archiviert. Du kannst ihn unter «Einsätze» jederzeit wieder öffnen und das Protokoll exportieren.', () => {
     S.meta.closed = true; S.meta.end = Date.now(); saveMeta(); log('Einsatz abgeschlossen');
@@ -557,7 +577,7 @@ $('#fS').addEventListener('submit', e => {
   if (e.submitter && e.submitter.value === 'logout') { confirmBox('Abmelden?', 'Danach braucht dieses Gerät Internet, um sich wieder anzumelden.', () => BE.logout()); return; }
   if (e.submitter && e.submitter.value !== 'ok') return;
   LP.set('dev', f.elements.dev.value.trim());
-  if ($('#sAdmin').hidden) { render(); return; }
+  if ($('#sAdmin').hidden || !may('einstellungen')) { render(); return; }
   const s = { ...S.settings };
   for (const k of ['interval', 'defP0', 'rzFixed', 'pfeife', 'defRate']) { const v = parseFloat(f.elements[k].value); if (v > 0 || (k === 'reserve' && v >= 0)) s[k] = v; }
   s.rzMode = f.elements.rzMode.value; s.org = f.elements.org.value.trim(); s.kanaele = f.elements.kanaele.value.trim(); s.kanalStd = f.elements.kanalStd.value.trim(); s.auftraege = f.elements.auftraege.value.trim();
@@ -641,14 +661,15 @@ function renderBau() {
 }
 $('#bau').addEventListener('change', e => {
   if (e.target.id !== 'selOG' && e.target.id !== 'selUG') return;
+  if (!need('gebaeude:bearbeiten', 'Trupps bearbeiten')) { render(); return; }
   S.meta.floors = genFloors(+$('#selOG').value, +$('#selUG').value).join(', '); saveMeta(); render();
 });
 $('#bau').addEventListener('click', e => {
-  if (e.target.closest('#bFl')) return openFloors();
+  if (e.target.closest('#bFl')) return need('gebaeude:bearbeiten', 'Trupps bearbeiten') && openFloors();
   const b = e.target.closest('[data-st]'); if (!b) return;
   const T = team(b.dataset.st); if (!T) return;
   const c = document.getElementById('c-' + T.id); if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1500); }
-  if (T.status === 'bereit') return;
+  if (T.status === 'bereit' || !may('gebaeude:bearbeiten')) return;
   openStock(T.id, 'move');
 });
 function renderSChips() {}
@@ -759,6 +780,7 @@ function renderPers() {
 }
 function savePers(list) { BE.putSettings({ ...S.settings, personal: list }); }
 $('#pfAdd').onclick = () => {
+  if (!need('einstellungen', 'Einstellungen der App')) return;
   const v = $('#pfV').value.trim(), n = $('#pfN').value.trim(), r = $('#pfR').value.trim(), nr = $('#pfNr').value.trim();
   if (!v || !n) { $('#pHint').textContent = 'Vorname und Name sind nötig.'; return; }
   const l = personal().map(p => ({ ...p }));
@@ -770,19 +792,15 @@ $('#pfAdd').onclick = () => {
 };
 $('#pList').addEventListener('click', e => {
   const ed = e.target.closest('[data-pe]'), dl = e.target.closest('[data-pd]');
+  if ((ed || dl) && !need('einstellungen', 'Einstellungen der App')) return;
   if (ed) { const p = personal().find(x => x.id === ed.dataset.pe); if (!p) return; pEdit = p.id; $('#pfV').value = p.vorname; $('#pfN').value = p.name; $('#pfR').value = p.rang || ''; $('#pfNr').value = p.nr || ''; $('#pfV').focus(); renderPers(); }
   if (dl) { const p = personal().find(x => x.id === dl.dataset.pd); if (!p) return; confirmBox('Person löschen?', `${p.rang || ''} ${p.name} ${p.vorname} wird aus dem Personalstamm entfernt.`, () => { savePers(personal().filter(x => x.id !== p.id)); setTimeout(renderPers, 50); }); }
 });
-function renderAdList() {
-  const ul = $('#adList'); if (!ul || $('#sAdmin').hidden) return;
-  const l = S.list.filter(e => e.id !== S.eid);
-  ul.innerHTML = l.length ? l.map(e => `<li><div><b>${esc(e.ereignis || 'Ohne Bezeichnung')}</b><span>${dt(e.start || e.created)}${e.ort ? ' · ' + esc(e.ort) : ''}${e.closed ? ' · abgeschlossen' : ''}</span></div><button type="button" class="ghost" data-del="${esc(e.id)}">Löschen</button></li>`).join('')
-    : '<li><span>Keine weiteren Einsätze. Der geöffnete Einsatz kann nicht gelöscht werden.</span></li>';
-}
+function renderAdList() {}
 const ADMIN_PIN = false; /* auf true setzen, um den Adminbereich mit PIN zu schützen */
 $('#fS').elements.devSel.addEventListener('change', e => { const f = $('#fS'), v = e.target.value;
   if (v === '__other') { f.elements.dev.hidden = false; f.elements.dev.value = ''; f.elements.dev.focus(); } else { f.elements.dev.hidden = true; f.elements.dev.value = v; } });
-$('#bAdmin').onclick = () => ADMIN_PIN ? openPin(S.settings.adminPin ? 'unlock' : 'set') : unlockAdmin();
+$('#bAdmin').onclick = () => !may('einstellungen') ? nope('Einstellungen der App') : ADMIN_PIN ? openPin(S.settings.adminPin ? 'unlock' : 'set') : unlockAdmin();
 $('#bPinChg').hidden = !ADMIN_PIN;
 $('#bPinChg').onclick = () => openPin('set');
 $('#pinCancel').onclick = () => $('#dPin').close();
@@ -840,13 +858,13 @@ for (let i = 0; i < 3; i++) {
 
 /* ---------- Aktionen auf der Tafel ---------- */
 $('#grid').addEventListener('click', e => {
-  if (e.target.closest('[data-g="add"]')) return openTeam();
-  const sk = e.target.closest('[data-a="stock"]'); if (sk) return openStock(sk.closest('.card').dataset.id, 'move');
+  if (e.target.closest('[data-g="add"]')) return need('trupps:bearbeiten', 'Trupps bearbeiten') && openTeam();
+  const sk = e.target.closest('[data-a="stock"]'); if (sk) return need('gebaeude:bearbeiten', 'Trupps bearbeiten') && openStock(sk.closest('.card').dataset.id, 'move');
   const hd = e.target.closest('.card header');
-  if (hd && document.body.classList.contains('compact')) { const T0 = team(hd.closest('.card').dataset.id); if (T0 && T0.status !== 'draussen') openTeam(T0.id); return; }
+  if (hd && document.body.classList.contains('compact')) { if (!may('trupps:bearbeiten')) return; const T0 = team(hd.closest('.card').dataset.id); if (T0 && T0.status !== 'draussen') openTeam(T0.id); return; }
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const id = b.closest('.card').dataset.id, T = team(id), now = Date.now(), a = b.dataset.a;
-  if (!T) return;
+  if (!T || !need('trupps:bearbeiten', 'Trupps bearbeiten')) return;
   if (a === 'in') {
     const go = () => { if (floors().length) openStock(id, 'in'); else enter(T, T.stock || ''); };
     // Rettungstrupp: zuerst fragen, ob es ein Atemschutznotfall ist
@@ -866,11 +884,12 @@ $('#grid').addEventListener('click', e => {
   else if (a === 'hide') { T.hidden = true; saveTeam(T); }
   else if (a === 'del') confirmBox('Trupp ' + T.nr + ' entfernen?', 'Der Trupp wird gelöscht, er war noch nicht im Einsatz.', () => { BE.delTeam(S.eid, id); log(`Trupp ${T.nr} gelöscht`); });
 });
-$('#bAdd').onclick = () => openTeam();
+$('#bAdd').onclick = () => need('trupps:bearbeiten', 'Trupps bearbeiten') && openTeam();
 /* Teilen: nur noch Lage per QR-Code (Gebäude mit Trupps und ihren Standorten, ohne Namen) */
 const shareUrl = k => new URL('lage.html?k=' + encodeURIComponent(k), location.href).href;
 const qrSvg = (t, c) => { const q = window.qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag(c || 7, 2); };
 $('#bExp').onclick = () => {
+  if (!need('teilen', 'Lage teilen')) return;
   if (!S.eid) return msg2('Zuerst einen Einsatz öffnen.');
   if (!BE.putPublic) return msg2('Teilen per QR-Code geht nur mit Synchronisation.');
   if (!S.meta.shareK) { S.meta.shareK = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 20); saveMeta(); log('Lage per QR-Code geteilt'); }
@@ -883,7 +902,7 @@ function renderShareErr() { const el = document.getElementById('shErr'); if (el)
 const msg2 = t => { const m = $('#banner'); m.textContent = t; m.hidden = false; setTimeout(() => m.hidden = true, 4000); };
 $('#shX').onclick = () => $('#dShare').close();
 $('#shCopy').onclick = async () => { try { await navigator.clipboard.writeText(shareUrl(S.meta.shareK)); $('#shCopy').textContent = 'Kopiert ✓'; setTimeout(() => $('#shCopy').textContent = 'Link kopieren', 2000); } catch (e) {} };
-$('#shStop').onclick = () => { const k = S.meta.shareK; if (!k) return $('#dShare').close(); BE.delPublic(k); delete S.meta.shareK; saveMeta(); log('Teilen der Lage beendet'); $('#dShare').close(); };
+$('#shStop').onclick = () => { if (!need('teilen', 'Lage teilen')) return; const k = S.meta.shareK; if (!k) return $('#dShare').close(); BE.delPublic(k); delete S.meta.shareK; saveMeta(); log('Teilen der Lage beendet'); $('#dShare').close(); };
 /* öffentliche Lage nachführen, solange geteilt wird */
 let lastPub = '', pubT = null;
 function publishLage() {
@@ -1051,7 +1070,7 @@ async function exportAs(kind) {
     if (r !== 'abgebrochen') { msg((kind === 'pdf' ? 'PDF ' : 'Foto ') + r + '.', true); log('Protokoll als ' + (kind === 'pdf' ? 'PDF' : 'Foto') + ' exportiert'); }
   } catch (e) { msg('Export fehlgeschlagen: ' + (e && e.message || e)); }
 }
-$('#bPdf').onclick = () => exportAs('pdf');
+$('#bPdf').onclick = () => need('export', 'Protokoll exportieren') && exportAs('pdf');
 
 
 
@@ -1080,6 +1099,7 @@ function dashClick(e) {
   if (pd) { e.stopPropagation(); if (pd.dataset.pdf !== S.eid) openE(pd.dataset.pdf); $('#msg').textContent = ''; setTimeout(() => $('#dX').showModal(), 150); return; }
   const c = e.target.closest('[data-close]');
   if (c) {
+    if (!need('einsatz', 'Einsatz eröffnen und abschliessen')) return;
     if (c.dataset.close === S.eid) return $('#bClose').click();
     const ein = S.list.find(x => x.id === c.dataset.close); if (!ein) return;
     const { id, ...meta } = ein;
@@ -1092,6 +1112,7 @@ function dashClick(e) {
   const b = e.target.closest('[data-open]'); if (!b) return; if (b.dataset.open !== S.eid) openE(b.dataset.open); showBoard(); }
 /* Neuer Einsatz: gemeinsames Fenster wie auf der Startseite (Bezeichnung, Adresse, Einsatzleiter) */
 $('#dNew').onclick = async () => {
+  if (!need('einsatz', 'Einsatz eröffnen und abschliessen')) return;
   const r = await window.FWForm.open({ app: 'ASÜ' }); if (!r) return;
   const hit = r.fw && S.list.find(e => e.fw === r.fw && !e.closed);
   if (hit) { openE(hit.id); showBoard(); return; }
