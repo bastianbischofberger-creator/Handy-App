@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.12.3';
+const VERSION = '3.13.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -295,6 +295,7 @@ function render() {
   $('#bView').textContent = '▦ ' + ({ mini: 'Mini', kompakt: 'Kompakt', gross: 'Gross' }[vw] || 'Kompakt');
   const st = $('#eState'); st.textContent = S.eid ? (S.meta.closed ? 'Abgeschlossen' : 'Laufend') : 'Kein Einsatz'; st.className = 'tag' + (S.eid && !S.meta.closed ? ' on' : '');
   $('#bClose').hidden = !S.eid || !!S.meta.closed;
+  $('#fLog').hidden = !S.eid || !!S.meta.closed || !may('trupps:bearbeiten');
   $('#log').innerHTML = S.log.length ? [...S.log].reverse().map(l => `<li${l.prio ? ' class="prio"' : ''}><time>${hms(l.t)}</time><span>${esc(l.text)}</span>${l.dev ? `<em>${esc(l.dev)}</em>` : ''}</li>`).join('') : '<li><span style="color:var(--mute)">Noch keine Einträge.</span></li>';
   document.body.classList.toggle('nobau', LP.get('bau') === 'aus' && may('trupps:sehen')); // nur Gebäudeansicht (z. B. FU): Gebäude immer zeigen
   renderBau(); renderList(); renderSync(); tick(); applyRechte();
@@ -930,6 +931,12 @@ $('#bXClose').onclick = () => $('#dX').close();
 $('#bView').onclick = () => { const o = ['kompakt', 'mini', 'gross'], v = LP.get('view') || 'kompakt'; LP.set('view', o[(o.indexOf(v) + 1) % 3]); render(); };
 for (const k of ['view', 'bau']) $('#fS').elements[k].addEventListener('change', e => { LP.set(k, e.target.value); render(); });
 $('#bSet').onclick = openSettings;
+// Schnelleintrag ins Journal (Überwacher oder wer gerade am Gerät ist); Text bleibt beim Neuzeichnen erhalten, da ausserhalb von #log
+$('#fLog').addEventListener('submit', e => {
+  e.preventDefault(); const i = $('#logIn'), t = i.value.trim();
+  if (!t || !S.eid || S.meta.closed || !need('trupps:bearbeiten', 'Journal-Einträge schreiben')) return;
+  log(t); i.value = ''; i.focus();
+});
 // Journal ein-/ausblenden (Standard: ausgeblendet, Gerät merkt sich die Wahl); Einträge werden immer geschrieben
 const logShow = v => { document.body.classList.toggle('logshow', v); $('#bLog').setAttribute('aria-pressed', v ? 'true' : 'false'); };
 logShow(LP.get('logshow') === true || LP.get('logshow') === '1');

@@ -117,6 +117,7 @@ body:not(.logshow) .logp{display:none}
 .top button[aria-pressed="true"]{background:#fff;color:var(--red);border-color:#fff}
 .sfoot{margin:18px 0 4px;font-size:12.5px}
 .logp{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.lognew{display:flex;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}.lognew[hidden]{display:none}.lognew input{flex:1;min-width:0;font-size:16px}
 .logp>.row{padding:10px 14px;border-bottom:1px solid var(--line)}
 .logp h2{font:600 22px "Barlow Condensed",sans-serif;margin:0;flex:1}
 .meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:0 12px;padding:12px 14px 0}
@@ -367,6 +368,7 @@ label select+input{margin-top:6px}
   <div class="board"><aside id="bau" class="bau"></aside><div class="grid" id="grid"></div></div>
   <section class="logp">
     <div class="row"><h2>Journal</h2><span class="tag" id="eState"></span></div>
+    <form id="fLog" class="lognew" hidden autocomplete="off"><input id="logIn" maxlength="500" placeholder="Eintrag ins Journal, z. B. Meldung über Funk …" aria-label="Neuer Journal-Eintrag" enterkeyhint="send"><button class="pri" type="submit">Eintragen</button></form>
     <ul id="log"></ul>
   </section>
 </main>
@@ -564,6 +566,6 @@ label select+input{margin-top:6px}
 <script src="../shared/fwform.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script src="app.js?v=3.12.3"></script>
+<script src="app.js?v=3.13.0"></script>
 </body>
 </html>
