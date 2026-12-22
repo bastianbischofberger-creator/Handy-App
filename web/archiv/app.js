@@ -3,7 +3,7 @@
    Lageskizze, Einsatzleiter), gruppiert nach dem Einsatz-Schlüssel «fw-<Zeit>» der Startseite.
    Dashboard pro Einsatz + Downloadcenter (alles oder Auswahl als ZIP, einzelne Dateien direkt).
    Nur lesen – nichts wird verändert. Nur mit Konto (staff). PDF/ZIP-Bausteine: shared/fwarchiv.js. */
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -83,6 +83,18 @@ async function loadList() {
   S.groups = gs.sort((a, b) => b.t0 - a.t0);
   $('#bReload').disabled = false; renderList();
 }
+const ALT = 72 * 3600e3;
+// Teile eines Einsatzes mit Zustand (offen/geschlossen)
+function parts(g) {
+  const P = [], now = Date.now();
+  g.journale.forEach(j => P.push({ k: 'journale', core: 1, name: `Journal «${j.title || 'ohne Titel'}»`, open: !j.closed, end: j.end, t: j.end || j.start }));
+  g.asue.forEach(a => P.push({ k: 'asue', core: 1, name: `Atemschutz «${a.ereignis || 'ohne Name'}»`, open: !a.closed, end: a.end, t: a.end || a.start || a.created }));
+  g.mf.forEach(m => P.push({ k: 'mf', core: 1, name: `Mehrfachereignis «${m.name || 'ohne Name'}»`, open: !m.closed, end: m.end, t: m.end || m.start }));
+  if (g.el) P.push({ k: 'el', name: 'Einsatzleiter-Übersicht', open: !g.el.closed, end: g.el.end, t: g.el.end || g.el.upd || g.el.t });
+  g.bilder.forEach(b => P.push({ k: 'bilder', name: `Einsatzbilder «${b.title || ''}»${b.offen && !b.closed ? ' (QR-Hochladen offen)' : ''}`, open: !b.closed, end: b.end, t: b.end || b.created }));
+  g.shares.filter(s => s.aktiv && (!s.bis || s.bis > now)).forEach(s => P.push({ k: 'shares', name: `Teilen-Link an ${s.emp || '?'}`, open: true, t: s.upd || s.created }));
+  return P;
+}
 function meta(g) {
   const j = g.journale[0], a = g.asue[0], m = g.mf[0], b = g.bilder[0], el = g.el;
   const t = /^fw-\d+$/.test(g.key) ? +g.key.slice(3) : null;
@@ -91,25 +103,34 @@ function meta(g) {
   g.el_ = (el && el.el) || (j && j.el) || (a && a.el) || (m && m.el) || (b && b.el) || '';
   const starts = [t, el && el.t, ...g.journale.map(x => x.start), ...g.asue.map(x => x.start || x.created), ...g.mf.map(x => x.start), ...g.bilder.map(x => x.created)].filter(Boolean);
   g.t0 = t || Math.min(...starts, Date.now());
-  const parts = [...g.journale, ...g.asue, ...g.mf, ...(el ? [el] : [])];
-  g.closedAt = (t && S.abschluss['k' + t]) || (parts.length && parts.every(x => x.closed) ? Math.max(...parts.map(x => x.end || 0)) || 1 : 0);
-  g.closed = !!g.closedAt;
+  // Status: abgeschlossen über die Startseite/das Archiv (Merker) oder wenn alle Hauptteile (Journal, ASÜ, Mehrfachereignis)
+  // geschlossen sind. Teile ohne eigenes Ende (Einsatzleiter, Bilder, Teilen-Links) halten den Einsatz nur offen, wenn es keine Hauptteile gibt.
+  // Ohne Aktivität seit 3 Tagen kommt ein offener Einsatz ins Archiv («nicht abgeschlossen»), damit nichts ewig «laufend» bleibt.
+  g.parts = parts(g);
+  const core = g.parts.filter(p => p.core), base = core.length ? core : g.parts;
+  const last = Math.max(g.t0, ...g.parts.map(p => p.t || 0), (g.lk && g.lk.t) || 0, (el && el.upd) || 0);
+  const mark = t && S.abschluss['k' + t];
+  g.status = mark || base.every(p => !p.open) ? 'abg' : Date.now() - last > ALT ? 'alt' : 'lauf';
+  g.closedAt = mark || (g.status === 'abg' ? Math.max(...base.map(p => p.end || 0), 0) || 1 : 0);
+  g.closed = g.status !== 'lauf';
+  g.offen = g.parts.filter(p => p.open);
   g.E = { bez: g.bez, adr: g.adr, el: g.el_, t: g.t0 };
   return g;
 }
+const tag = g => g.status === 'abg' ? '<span class="st off">abgeschlossen</span>' : g.status === 'alt' ? '<span class="st alt" title="Seit 3 Tagen keine Aktivität, aber nie abgeschlossen">nicht abgeschlossen</span>' : '<span class="st on">laufend</span>';
 const chips = g => Object.entries(SRC).filter(([k]) => Array.isArray(g[k]) ? g[k].length : g[k]).map(([k, [n, c]]) => `<i style="--k:${c}">${esc(n)}${Array.isArray(g[k]) && g[k].length > 1 ? ' ' + g[k].length : ''}</i>`).join('');
 
 /* ---------- Liste ---------- */
 function renderList() {
   const all = S.groups, lauf = all.filter(g => !g.closed), abg = all.filter(g => g.closed);
   const yr = new Date().getFullYear(), thisYear = all.filter(g => new Date(g.t0).getFullYear() === yr).length;
-  $('#lStats').innerHTML = [['Laufend', lauf.length, '#f2b705'], ['Archiv (abgeschlossen)', abg.length, '#4e5d6c'], ['Einsätze ' + yr, thisYear, '#c8102e'], ['Total im Archiv', all.length, '#16181a']]
+  $('#lStats').innerHTML = [['Laufend', lauf.length, '#f2b705'], ['Archiv', abg.length, '#4e5d6c'], ['Einsätze ' + yr, thisYear, '#c8102e'], ['Total im Archiv', all.length, '#16181a']]
     .map(([l, n, c]) => `<div class="stat" style="--k:${c}"><b>${n}</b><span>${esc(l)}</span></div>`).join('');
   const q = norm(S.q);
   const hit = g => (!q || norm([g.bez, g.adr, g.el_, dmy(g.t0)].join(' ')).includes(q)) && (S.f === 'alle' || (S.f === 'lauf') === !g.closed);
   const li = g => `<li><input type="checkbox" data-sel="${esc(g.key)}"${S.sel.has(g.key) ? ' checked' : ''} aria-label="Auswählen">
     <div class="dt"><b>${pad(new Date(g.t0).getDate())}.${pad(new Date(g.t0).getMonth() + 1)}.</b>${new Date(g.t0).getFullYear()} · ${hm(g.t0)}</div>
-    <div class="tx" data-open="${esc(g.key)}"><b>${esc(g.bez)}</b>${g.closed ? '<span class="st off">abgeschlossen</span>' : '<span class="st on">laufend</span>'}
+    <div class="tx" data-open="${esc(g.key)}"><b>${esc(g.bez)}</b>${tag(g)}
       <small>${esc([g.adr, g.el_ ? 'EL ' + g.el_ : ''].filter(Boolean).join(' · ') || '–')}</small><div class="src">${chips(g)}</div></div>
     <button type="button" data-open="${esc(g.key)}">Öffnen →</button></li>`;
   const L = lauf.filter(hit), Z = abg.filter(hit);
@@ -162,8 +183,8 @@ $('#bBack').onclick = () => { if (history.length > 1 && /#e=/.test(location.hash
 
 async function openE(g) {
   S.cur = g; S.D = null; S.files = []; S.dsel.clear();
-  $('#eTitle').innerHTML = esc(g.bez) + (g.closed ? ' <span class="st off">abgeschlossen</span>' : ' <span class="st on">laufend</span>');
-  const kv = [['Adresse', g.adr], ['Einsatzleiter', g.el_], ['Eröffnet', dt(g.t0)], ['Abgeschlossen', g.closed ? (g.closedAt > 1 ? dt(g.closedAt) : 'ja') : 'noch nicht'], ['Alarmstufe', g.el && g.el.stufe]].filter(x => x[1]);
+  $('#eTitle').innerHTML = esc(g.bez) + ' ' + tag(g); renderOpen(g);
+  const kv = [['Adresse', g.adr], ['Einsatzleiter', g.el_], ['Eröffnet', dt(g.t0)], ['Abgeschlossen', g.status === 'abg' ? (g.closedAt > 1 ? dt(g.closedAt) : 'ja') : g.status === 'alt' ? 'nein (seit 3 Tagen keine Aktivität)' : 'noch nicht'], ['Alarmstufe', g.el && g.el.stufe]].filter(x => x[1]);
   $('#eKv').innerHTML = kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   ['#eStats', '#eLast', '#eTl', '#eGal', '#dList'].forEach(s => $(s).innerHTML = '');
   $('#eStats').innerHTML = '<div class="empty">Daten werden geladen …</div>';
@@ -231,6 +252,42 @@ $('#eGal').addEventListener('click', async e => {
   try { const b = await f.make(); if (b && lbFile === f) { const u = URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })); img.onload = () => setTimeout(() => URL.revokeObjectURL(u), 1000); img.src = u; } } catch (x) {}
 });
 $('#lb').addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (e.target === $('#lb') || (a && a.dataset.a === 'x')) $('#lb').close(); else if (a && a.dataset.a === 'dl' && lbFile) one(lbFile); });
+
+/* ---------- Einsatz abschliessen (alle Teile auf allen Geräten) ---------- */
+const darf = (app, r) => !window.FWZugriff || FWZugriff.darf(app, r);
+const NEED = { journale: ['journal', 'abschliessen', 'Journal abschliessen'], mf: ['mehrfach', 'eroeffnen', 'Mehrfachereignis eröffnen und abschliessen'] };
+const blocked = p => NEED[p.k] && !darf(NEED[p.k][0], NEED[p.k][1]);
+function renderOpen(g) {
+  const box = $('#eOpen'), o = g.offen || [];
+  box.hidden = !o.length && g.status === 'abg';
+  if (box.hidden) return;
+  const mayArch = darf('archiv', 'abschliessen'), can = o.filter(p => !blocked(p));
+  const why = g.status === 'abg' ? 'Der Einsatz gilt als abgeschlossen, diese Teile sind aber noch offen:'
+    : g.status === 'alt' ? 'Seit 3 Tagen keine Aktivität, aber nie abgeschlossen. Noch offen:' : 'Der Einsatz läuft, weil diese Teile noch offen sind:';
+  box.innerHTML = `<h2>${g.status === 'lauf' ? 'Noch offen' : 'Noch nicht ganz abgeschlossen'}</h2><p class="mute" style="margin:-4px 0 8px">${o.length ? why : 'Alle Teile sind geschlossen.'}</p>
+    <ul class="open">${o.map(p => `<li><i style="--k:${SRC[p.k][1]}"></i>${esc(p.name)}${blocked(p) ? `<small>Deine Rolle darf das nicht abschliessen (Recht «${esc(NEED[p.k][2])}»).</small>` : ''}</li>`).join('')}</ul>
+    ${mayArch && (can.length || g.status !== 'abg') ? `<button type="button" class="pri" id="bClose" style="background:var(--red);border-color:var(--red)">Einsatz abschliessen</button>` : !mayArch ? '<p class="mute" style="margin:8px 0 0">Deine Rolle darf im Archiv keine Einsätze abschliessen.</p>' : ''}
+    <p class="prog" id="cProg" style="margin:8px 0 0;min-height:0"></p>`;
+}
+$('#eOpen').addEventListener('click', async e => {
+  if (!e.target.closest('#bClose') || S.busy) return;
+  const g = S.cur; if (!g) return;
+  const can = (g.offen || []).filter(p => !blocked(p)), skip = (g.offen || []).filter(blocked);
+  if (!confirm(`Einsatz «${g.bez}» abschliessen?\n\n` + (can.length ? `Auf allen Geräten wird geschlossen:\n- ${can.map(p => p.name).join('\n- ')}\n\n` : '') +
+    (skip.length ? `Bleibt offen (fehlendes Recht):\n- ${skip.map(p => p.name).join('\n- ')}\n\n` : '') + 'Die Daten bleiben gespeichert. Journale und Ereignisse lassen sich in ihrer App wieder öffnen.')) return;
+  const p = $('#cProg'), st = (t, c) => { p.textContent = t; p.className = 'prog' + (c ? ' ' + c : ''); };
+  S.busy = true; $('#bClose').disabled = true; st('Wird abgeschlossen …');
+  try {
+    let adMf = null; try { const d = await F.getDoc(F.doc(fs, 'ad_state', 'mf')); adMf = d.exists() ? d.data() : null; } catch (x) {}
+    const D = { key: g.key, journale: g.journale, mf: g.mf, asue: g.asue, bilder: g.bilder, el: g.el, shares: g.shares, alarm: null, adMf };
+    const err = await A.closeAll(D, g.E, { src: 'Einsatzarchiv', partial: skip.length > 0 });
+    // ist es der aktive Einsatz auf diesem Gerät: auch hier beenden (wie «Abschliessen & archivieren» auf der Startseite)
+    try { const a = JSON.parse(localStorage.getItem('fw-einsatz')); if (a && 'fw-' + a.t === g.key) localStorage.removeItem('fw-einsatz'); } catch (x) {}
+    S.busy = false;
+    if (err) { st(`${err} Teil(e) konnten nicht geschlossen werden (Internet oder Rechte prüfen).`, 'err'); $('#bClose').disabled = false; return; }
+    msg('✓ Einsatz abgeschlossen'); await loadList(); route();
+  } catch (x) { S.busy = false; st('Fehler: ' + (x && (x.code || x.message) || x), 'err'); $('#bClose').disabled = false; }
+});
 
 /* ---------- Downloadcenter ---------- */
 const GRP = ['Übersicht', 'Journale', 'Atemschutz', 'Mehrfachereignisse', 'Bilder', 'Lageskizze'];

@@ -217,23 +217,31 @@ async function deliver(blob, name) {
 }
 
 /* ---------- Abschliessen (auf allen Geräten) ---------- */
-async function closeAll(D, E) {
-  const { F, fs, user } = FB, now = Date.now(), by = 'Startseite' + (user && user.email ? ' (' + user.email + ')' : ''), ops = [];
+// Rechte der Rolle (Einstellungen › Rollen): Journal «abschliessen», Mehrfachereignisse «eröffnen und abschliessen»
+const darf = (app, r) => !window.FWZugriff || window.FWZugriff.darf(app, r);
+const canClose = () => ({ journal: darf('journal', 'abschliessen'), mf: darf('mehrfach', 'eroeffnen') });
+// opt.src: wer schliesst ('Startseite' | 'Einsatzarchiv'); opt.can: { journal, mf } = Rechte der Rolle (ohne Angabe: erlaubt).
+// Teile, die die Rolle nicht schliessen darf, bleiben offen. Einsätze ohne Startseiten-Schlüssel («x-…») und opt.partial (Teile bleiben wegen Rechten offen) bekommen keinen Merker.
+async function closeAll(D, E, opt) {
+  opt = opt || {}; const src = opt.src || 'Startseite', can = { ...canClose(), ...(opt.can || {}) };
+  const { F, fs, user } = FB, now = Date.now(), by = src + (user && user.email ? ' (' + user.email + ')' : ''), ops = [];
   const uid = () => now.toString(36) + Math.random().toString(36).slice(2, 8);
-  D.journale.filter(j => !j.closed).forEach(j => { ops.push(F.setDoc(F.doc(fs, 'journale', j.id), { closed: true, end: now, closedBy: by }, { merge: true }));
-    const jx = 'abschluss-' + uid(); ops.push(F.setDoc(F.doc(fs, 'journale', j.id, 'eintraege', jx), { id: jx, t: now, text: 'Einsatz abgeschlossen und archiviert (Startseite)', src: 'auto', who: 'Startseite', created: now })); });
-  D.mf.filter(e => !e.closed).forEach(e => { ops.push(F.setDoc(F.doc(fs, 'mf_ereignisse', e.id), { closed: true, end: now }, { merge: true }));
-    ops.push(F.setDoc(F.doc(fs, 'mf_ereignisse', e.id, 'log', 'abschluss-' + uid()), { t: now, text: 'Ereignis abgeschlossen (Startseite: Einsatz abschliessen)', dev: 'Startseite' }));
+  if (can.journal) D.journale.filter(j => !j.closed).forEach(j => { ops.push(F.setDoc(F.doc(fs, 'journale', j.id), { closed: true, end: now, closedBy: by }, { merge: true }));
+    const jx = 'abschluss-' + uid(); ops.push(F.setDoc(F.doc(fs, 'journale', j.id, 'eintraege', jx), { id: jx, t: now, text: `Einsatz abgeschlossen und archiviert (${src})`, src: 'auto', who: src, created: now })); });
+  if (can.mf) D.mf.filter(e => !e.closed).forEach(e => { ops.push(F.setDoc(F.doc(fs, 'mf_ereignisse', e.id), { closed: true, end: now }, { merge: true }));
+    ops.push(F.setDoc(F.doc(fs, 'mf_ereignisse', e.id, 'log', 'abschluss-' + uid()), { t: now, text: `Ereignis abgeschlossen (${src}: Einsatz abschliessen)`, dev: src }));
     ops.push((async () => { const p = await F.getDoc(F.doc(fs, 'mf_public', 'aktuell')); if (p.exists() && p.data().eid === e.id) await F.setDoc(F.doc(fs, 'mf_public', 'aktuell'), { eid: null, t: now }); })()); });
-  if (D.adMf && D.adMf.aktiv && D.mf.some(e => e.id === D.adMf.eid)) ops.push(F.setDoc(F.doc(fs, 'ad_state', 'mf'), { aktiv: false, eid: D.adMf.eid, t: now }));
+  if (can.mf && D.adMf && D.adMf.aktiv && D.mf.some(e => e.id === D.adMf.eid)) ops.push(F.setDoc(F.doc(fs, 'ad_state', 'mf'), { aktiv: false, eid: D.adMf.eid, t: now }));
   D.asue.filter(e => !e.closed).forEach(e => { ops.push(F.setDoc(F.doc(fs, 'einsaetze', e.id), { closed: true, end: now }, { merge: true }));
-    ops.push(F.setDoc(F.doc(fs, 'einsaetze', e.id, 'log', 'abschluss-' + uid()), { t: now, text: 'Einsatz abgeschlossen (Startseite)', dev: 'Startseite' })); });
+    ops.push(F.setDoc(F.doc(fs, 'einsaetze', e.id, 'log', 'abschluss-' + uid()), { t: now, text: `Einsatz abgeschlossen (${src})`, dev: src })); });
   D.bilder.filter(e => !e.closed || e.offen).forEach(e => ops.push(F.setDoc(F.doc(fs, 'bi_einsaetze', e.id), { closed: true, offen: false, end: now }, { merge: true })));
-  D.shares.forEach(s => ops.push(F.setDoc(F.doc(fs, 'sh_freigaben', s.id), { aktiv: false, endGrund: 'Einsatz abgeschlossen', upd: now }, { merge: true })));
+  if (D.el && !D.el.closed) ops.push(F.setDoc(F.doc(fs, 'el_einsaetze', D.el.id), { closed: true, end: now }, { merge: true }));
+  (D.shares || []).filter(s => s.aktiv).forEach(s => ops.push(F.setDoc(F.doc(fs, 'sh_freigaben', s.id), { aktiv: false, endGrund: 'Einsatz abgeschlossen', upd: now }, { merge: true })));
   if (D.alarm && D.alarm.aktiv) ops.push(F.setDoc(F.doc(fs, 'ad_state', 'current'), { aktiv: false, ende: now }, { merge: true }));
   // Merker für die Startseiten der anderen Geräte: dort wird der Einsatz beim nächsten Öffnen ebenfalls beendet
-  ops.push(F.setDoc(F.doc(fs, 'config', 'fw_abschluss'), { [D.key.replace('fw-', 'k')]: now, last: D.key, t: now, bez: E.bez || '' }, { merge: true }));
+  if (/^fw-\d+$/.test(D.key) && !opt.partial) ops.push(F.setDoc(F.doc(fs, 'config', 'fw_abschluss'), { [D.key.replace('fw-', 'k')]: now, last: D.key, t: now, bez: E.bez || '' }, { merge: true }));
   const r = await Promise.allSettled(ops);
+  r.filter(x => x.status === 'rejected').forEach(x => console.warn('Abschliessen', x.reason));
   return r.filter(x => x.status === 'rejected').length;
 }
 
@@ -308,5 +316,5 @@ async function checkClosed(cfg, cb) {
   const E = fwGet(); if (!E || !navigator.onLine) return;
   try { const { F, fs } = await fb(cfg); const d = await F.getDoc(F.doc(fs, 'config', 'fw_abschluss')); if (d.exists() && d.data()['k' + E.t]) { try { localStorage.removeItem(KEY); } catch (e) {} cb && cb(E); } } catch (e) {}
 }
-window.FWArchiv = { open, checkClosed, collect, fill, fileList, addZip, zipBlob, buildZip, deliver, lageLink, libs, gesamtRows, SRC, setFB: x => { FB = x; }, _t: { collect, buildZip, closeAll, gesamtRows, setFB: x => { FB = x; } } };
+window.FWArchiv = { open, checkClosed, collect, fill, fileList, addZip, zipBlob, buildZip, deliver, lageLink, libs, gesamtRows, SRC, closeAll, canClose, setFB: x => { FB = x; }, _t: { collect, buildZip, closeAll, gesamtRows, setFB: x => { FB = x; } } };
 })();
