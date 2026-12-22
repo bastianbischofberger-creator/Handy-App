@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau, Schalter für die Muster-Knöpfe in den Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.9.0';
+const VERSION = '1.10.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -16,7 +16,7 @@ const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval
 $('#grade').innerHTML = FWStamm.GRADE.map(g => `<option value="${g}">`).join('');
 
 let F, fs, A, AM, auth, D, DP;
-const EMPTY = () => ({ init: true, org: CFG.feuerwehr || '', personen: [], fahrzeuge: [], geraete: [] });
+const EMPTY = () => ({ init: true, org: CFG.feuerwehr || '', personen: [], fahrzeuge: [], geraete: [], partner: [] });
 const S = { pf: window.FWPlattform ? FWPlattform.get() : {}, logo: window.FWPlattform ? FWPlattform.logo() : '', d: FWStamm.read() || EMPTY(), user: null, err: '', tab: 'personen', q: '', edit: null, rollen: [], benutzer: [], zErr: '' };
 try { S.tab = localStorage.getItem('es-tab') || 'personen'; } catch (e) {}
 if (location.hash === '#offline') S.tab = 'offline';   // Link von der Startseite
@@ -93,7 +93,7 @@ function start() {
 const FZ_RE = /\b(tlf|hlf|mtf?|kdo|elw|rw|adl|pio|pionier|fz|bus|unimog|anh|anhänger|fahrzeug|auto|wagen|lkw|pw)\b|fahrzeug/i;
 async function collect(base) {
   const d = { ...EMPTY(), org: '', ...(base || {}), init: true };
-  d.personen = [...(d.personen || [])]; d.fahrzeuge = [...(d.fahrzeuge || [])]; d.geraete = [...(d.geraete || [])];
+  d.personen = [...(d.personen || [])]; d.fahrzeuge = [...(d.fahrzeuge || [])]; d.geraete = [...(d.geraete || [])]; d.partner = [...(d.partner || [])];
   let asue = {}, mf = {};
   try { const x = await F.getDoc(F.doc(fs, 'config', 'settings')); if (x.exists()) asue = x.data(); } catch (e) {}
   try { const x = await F.getDoc(F.doc(fs, 'config', 'mf_settings')); if (x.exists()) mf = x.data(); } catch (e) {}
@@ -139,7 +139,10 @@ const cmp = (a, b) => a.localeCompare(b, 'de', { numeric: true });
 function sortAll(d) {
   d.personen.sort((a, b) => cmp(a.name + ' ' + a.vorname, b.name + ' ' + b.vorname));
   d.fahrzeuge.sort((a, b) => cmp(a.name, b.name)); d.geraete.sort((a, b) => cmp(a.name, b.name));
+  d.partner = (d.partner || []).sort((a, b) => cmp((GI(a.typ)) + a.name, (GI(b.typ)) + b.name));
 }
+// Weitere Mittel nach Gruppe sortieren (Reihenfolge wie FWStamm.GRUPPEN)
+const GI = g => { const i = FWStamm.GRUPPEN.indexOf(g); return String(i < 0 ? 9 : i); };
 function save(d, ok) {
   // Nie speichern, bevor der aktuelle Stand vom Server da ist (sonst könnte ein alter Gerätestand die zentralen Daten überschreiben)
   if (!S.srv) { msg('Bitte warten, die Grunddaten werden noch geladen …'); return false; }
@@ -153,17 +156,18 @@ function save(d, ok) {
 const TAB = {
   personen: { t: 'Personen', one: 'Person', info: 'Name, Grad und Funktion. Bitte keine Telefonnummern oder Adressen. Die Atemschutz-Nr. braucht die Atemschutzüberwachung für den QR-Code.' },
   fahrzeuge: { t: 'Fahrzeuge', one: 'Fahrzeug', info: 'Erscheinen bei den Mehrfachereignissen als Mittel, beim Einsatzleiter und als Vorschlag in der Schadenmeldung.' },
-  geraete: { t: 'Geräte', one: 'Gerät', info: 'Z. B. Wassersauger, Tauchpumpe, Motorsäge, Notstromaggregat. Erscheinen bei den Mehrfachereignissen als Mittel.' }
+  geraete: { t: 'Geräte', one: 'Gerät', info: 'Z. B. Wassersauger, Tauchpumpe, Motorsäge, Notstromaggregat. Erscheinen bei den Mehrfachereignissen als Mittel.' },
+  partner: { t: 'Partner & Externe', one: 'Eintrag', info: 'Nachbarwehren (z. B. «Feuerwehr XY»), Blaulicht (Rettung, Polizei), Spezialisten, Behörden und Partner. Erscheinen in der Mittelübersicht (Einsatzjournal, Einsatzleiter) zum Abhaken. Gruppe: Nachbarwehr, Blaulicht, Spezialisten, Behörden oder Partner.' }
 };
 function render() {
   const d = S.d;
-  $('#cP').textContent = d.personen.length; $('#cF').textContent = d.fahrzeuge.length; $('#cG').textContent = d.geraete.length;
+  $('#cP').textContent = d.personen.length; $('#cF').textContent = d.fahrzeuge.length; $('#cG').textContent = d.geraete.length; $('#cX').textContent = (d.partner || []).length;
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === S.tab);
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
   $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
   if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
-  const nM = ['personen', 'fahrzeuge', 'geraete'].reduce((n, k) => n + d[k].filter(x => x.muster).length, 0) + (S.plMuster ? S.plMuster.length : 0);
+  const nM = ['personen', 'fahrzeuge', 'geraete', 'partner'].reduce((n, k) => n + (d[k] || []).filter(x => x.muster).length, 0) + (S.plMuster ? S.plMuster.length : 0);
   $('#cMu').textContent = nM || '';
   if (S.tab === 'muster') return renderMuster();
   if (S.tab === 'offline') return renderOffline();
@@ -295,23 +299,27 @@ $('#bGps').onclick = () => {
 
 /* ---------- Bearbeiten ---------- */
 function openEd(id) {
-  const P = S.tab === 'personen', l = S.d[S.tab], x = l.find(y => y.id === id) || null, f = $('#fEd'); f.reset();
+  const P = S.tab === 'personen', l = S.d[S.tab] || [], x = l.find(y => y.id === id) || null, f = $('#fEd'); f.reset();
   S.edit = { tab: S.tab, id: x ? x.id : null };
   $('#edTitle').textContent = (x ? '' : 'Neu: ') + TAB[S.tab].one; $('#edP').hidden = !P; $('#edM').hidden = P; $('#edErr').textContent = '';
   if (x && P) for (const k of ['vorname', 'name', 'grad', 'nr', 'fkt']) f.elements[k].value = x[k] || '';
   if (x && !P) { f.elements.mname.value = x.name || ''; f.elements.typ.value = x.typ || ''; f.elements.info.value = x.info || ''; }
+  // Weitere Mittel: «Typ» = Gruppe (Vorschläge), Name z. B. «Feuerwehr Rorschach»
+  const X = S.tab === 'partner'; $('#edTypL').textContent = X ? 'Gruppe' : 'Typ / Gattung';
+  f.elements.typ.placeholder = X ? 'z. B. Nachbarwehr' : 'z. B. Tanklöschfahrzeug'; f.elements.mname.placeholder = X ? 'z. B. Feuerwehr Rorschach' : 'z. B. TLF';
+  if (X) { let dl = $('#dlGr'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'dlGr'; dl.innerHTML = FWStamm.GRUPPEN.map(g => `<option value="${esc(g)}">`).join(''); document.body.appendChild(dl); } f.elements.typ.setAttribute('list', 'dlGr'); if (!x) f.elements.typ.value = 'Nachbarwehr'; } else f.elements.typ.removeAttribute('list');
   $('#dEd').showModal(); setTimeout(() => (P ? f.elements.vorname : f.elements.mname).focus(), 50);
 }
 $('#bAdd').onclick = () => openEd(null);
 $('#list').addEventListener('click', e => {
   const ed = e.target.closest('[data-e]'), dl = e.target.closest('[data-d]');
   if (ed) openEd(ed.dataset.e);
-  if (dl) { const x = S.d[S.tab].find(y => y.id === dl.dataset.d); if (!x) return; const tab = S.tab;
+  if (dl) { const x = (S.d[S.tab] || []).find(y => y.id === dl.dataset.d); if (!x) return; const tab = S.tab;
     confirmBox(TAB[tab].one + ' löschen?', `«${S.tab === 'personen' ? x.name + ' ' + x.vorname : x.name}» wird in allen Apps entfernt.`, () => save({ ...S.d, [tab]: S.d[tab].filter(y => y.id !== x.id) }, 'Gelöscht')); }
 });
 $('#fEd').addEventListener('submit', e => {
   if (!e.submitter || e.submitter.value !== 'ok') return;
-  const f = e.target.elements, E = S.edit, P = E.tab === 'personen', l = S.d[E.tab].map(y => ({ ...y }));
+  const f = e.target.elements, E = S.edit, P = E.tab === 'personen', l = (S.d[E.tab] || []).map(y => ({ ...y }));
   let o;
   if (P) {
     o = { vorname: f.vorname.value.trim(), name: f.name.value.trim(), grad: f.grad.value.trim(), nr: f.nr.value.trim(), fkt: f.fkt.value.trim() };
@@ -330,14 +338,14 @@ $('#fEd').addEventListener('submit', e => {
 function musterEinfuegen(tab, bleiben) {
   if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
   // Alte Muster ersetzen (bearbeitete sind keine Muster mehr und bleiben)
-  const own = S.d[tab].filter(x => !x.muster), ids = new Set(own.map(x => x.id));
+  const own = (S.d[tab] || []).filter(x => !x.muster), ids = new Set(own.map(x => x.id));
   let add;
   if (tab === 'personen') {
     const key = p => norm(p.vorname) + '|' + norm(p.name), have = new Set(own.map(key)), nrs = new Set(own.map(p => p.nr).filter(Boolean));
     add = FWStamm.musterPersonen().filter(p => !have.has(key(p))).map(p => ({ ...p, id: ids.has(p.id) ? uid('p') : p.id, nr: p.nr && nrs.has(p.nr) ? '' : p.nr }));
   } else {
     const have = new Set(own.map(m => norm(m.name)));
-    add = (tab === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : FWStamm.musterGeraete()).filter(m => !have.has(norm(m.name))).map(m => ({ ...m, id: ids.has(m.id) ? uid('m') : m.id }));
+    add = (tab === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : tab === 'partner' ? FWStamm.musterPartner() : FWStamm.musterGeraete()).filter(m => !have.has(norm(m.name))).map(m => ({ ...m, id: ids.has(m.id) ? uid('m') : m.id }));
   }
   if (!add.length) return msg('Nichts einzufügen – alles schon da.');
   save({ ...S.d, [tab]: [...own, ...add] }, `${add.length} Muster-${TAB[tab].t} eingefügt`); if (!bleiben) S.tab = tab; render();
@@ -347,10 +355,11 @@ const MU = [
   { k: 'personen', t: 'Personen', info: n => `${n} Muster-AdF mit Grad, Funktion und Atemschutz-Nr.` },
   { k: 'fahrzeuge', t: 'Fahrzeuge', info: n => `${n} Muster-Fahrzeuge (TLF, HLF, ADL …)` },
   { k: 'geraete', t: 'Geräte', info: n => `${n} Muster-Geräte (Wassersauger, Pumpen …)` },
+  { k: 'partner', t: 'Partner & Externe', info: n => `${n} Muster (Nachbarwehren, Rettung, Polizei, Spezialisten, Behörden, Partner)` },
   { k: 'plaene', t: 'Einsatzpläne', info: n => `${n} erfundene Pläne mit PDF in Rheineck, Thal, Lutzenberg und auf der A1 St. Gallen – St. Margrethen` }
 ];
 const muAnz = k => k === 'plaene' ? (S.plMuster || []).length : (S.d[k] || []).filter(x => x.muster).length;
-const muMax = k => k === 'plaene' ? (window.FWMuster ? FWMuster.list.length : 0) : k === 'personen' ? FWStamm.musterPersonen().length : (k === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : FWStamm.musterGeraete()).length;
+const muMax = k => k === 'plaene' ? (window.FWMuster ? FWMuster.list.length : 0) : k === 'personen' ? FWStamm.musterPersonen().length : (k === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : k === 'partner' ? FWStamm.musterPartner() : FWStamm.musterGeraete()).length;
 function renderMuster() {
   const sw = $('#swMuster'); sw.checked = !!(S.pf && S.pf.muster === true); sw.disabled = !S.user || S.muBusy;
   $('#muList').innerHTML = MU.map(m => { const n = muAnz(m.k);
@@ -393,7 +402,7 @@ $('#bMuAll').onclick = () => {
   if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
   const t = MU.filter(m => muAnz(m.k)).map(m => `${muAnz(m.k)} ${m.t}`).join(', ');
   confirmBox('Alle Muster löschen?', `Gelöscht werden nur Muster: ${t}. Eigene und bearbeitete Einträge, Einsätze und Journale bleiben.`, async () => {
-    if (MU.slice(0, 3).some(m => muAnz(m.k))) stammLoeschen(['personen', 'fahrzeuge', 'geraete']);
+    if (MU.slice(0, 4).some(m => muAnz(m.k))) stammLoeschen(['personen', 'fahrzeuge', 'geraete', 'partner']);
     await planeLoeschen(true); msg('Alle Muster gelöscht');
   }, 'Alle löschen');
 };

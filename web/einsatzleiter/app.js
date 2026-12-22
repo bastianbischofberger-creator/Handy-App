@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.12.2';
+const VERSION = '1.13.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -579,12 +579,12 @@ addEventListener('keydown', e => { if (!BIL.lb) return; if (e.key === 'ArrowLeft
    Sonst: Mittelübersicht aus dem Einsatzjournal (shared/fwmittel.js) – Fahrzeuge abgehakt + eingerückte AdF. */
 function renderMittel() {
   const el = $('#mittel'); if (!S.E) return;
-  $('#aMf').hidden = !S.mf; $('#bMi').hidden = !!S.mf;
+  $('#aMf').hidden = !S.mf; $('#bMi').hidden = false;   // Partner & Externe bleiben auch bei Mehrfachereignis erfassbar
   if (!S.mf) {
     if (!window.FWMittel) { el.innerHTML = '<p class="empty">Mittelübersicht nicht verfügbar.</p>'; return; }
     const m = S.jm || {}, L = FWMittel.liste(m), s = FWMittel.sum(m);
     el.innerHTML = `<button type="button" class="mib" id="miOpen" title="Antippen: Fahrzeuge abhaken, eingerückte AdF eintragen"><div class="sums" style="grid-template-columns:repeat(2,1fr)"><div><span>AdF eingerückt</span><b>${s.adf == null ? '–' : s.adf}</b></div><div><span>Fahrzeuge im Einsatz</span><b>${s.n}${s.total ? '/' + s.total : ''}</b></div></div>
-      <div class="mtl">${L.length ? L.map(f => `<span class="${f.ein ? 'ein' : 'frei'}" title="${f.ein ? 'im Einsatz' : 'nicht im Einsatz'}">${f.ein ? '✓ ' : ''}${esc(f.name)}</span>`).join('') : '<span class="frei">Keine Fahrzeuge in den Einstellungen erfasst</span>'}</div></button>`;
+      <div class="mtl">${L.length ? L.map(f => `<span class="${f.ein ? 'ein' : 'frei'}" title="${f.ein ? 'im Einsatz' : 'nicht im Einsatz'}">${f.ein ? '✓ ' : ''}${esc(f.name)}</span>`).join('') : '<span class="frei">Keine Fahrzeuge in den Einstellungen erfasst</span>'}</div>${miEx(s)}</button>`;
     FWMittel.render();
     return;
   }
@@ -593,10 +593,15 @@ function renderMittel() {
   const pc = s => S.mfRes.filter(x => x.kind === 'p' && x.status === s).length;
   const lab = x => x.status === 'verfuegbar' && x.unterwegs ? 'rueck' : x.status;
   el.innerHTML = `<p class="mute" style="margin:0 0 6px">${esc(S.mf.name || 'Mehrfachereignis')}</p><div class="sums"><div><span>AdF verfügbar</span><b>${pc('verfuegbar')}</b></div><div><span>Im Einsatz</span><b>${pc('einsatz')}</b></div><div><span>Fahrzeuge frei</span><b>${ms.filter(m => r(m.id).status === 'verfuegbar').length}/${ms.length}</b></div></div>
-    <div class="mtl">${ms.map(m => { const x = r(m.id); return `<span class="${lab(x)}" title="${esc({ verfuegbar: 'verfügbar', einsatz: 'im Einsatz', rueck: 'Rückfahrt', belassen: 'vor Ort belassen', ausser: 'ausser Betrieb' }[lab(x)] || x.status)}">${esc(m.name)}</span>`; }).join('')}</div>${mfVor()}`;
+    <div class="mtl">${ms.map(m => { const x = r(m.id); return `<span class="${lab(x)}" title="${esc({ verfuegbar: 'verfügbar', einsatz: 'im Einsatz', rueck: 'Rückfahrt', belassen: 'vor Ort belassen', ausser: 'ausser Betrieb' }[lab(x)] || x.status)}">${esc(m.name)}</span>`; }).join('')}</div>${window.FWMittel ? miEx(FWMittel.sum(S.jm || {})) : ''}${mfVor()}`;
   $('#aMf').href = '../mehrfach/';
   if (window.FWMittel) FWMittel.render();
   void ps;
+}
+/* Partner & Externe (Nachbarwehren, Rettung, Polizei …) – auch bei laufendem Mehrfachereignis aus der Mittelübersicht */
+function miEx(s) {
+  if (!s || !s.exN) return '';
+  return `<p class="mute" style="margin:8px 0 4px;font-size:12px;font-weight:700;letter-spacing:.05em">PARTNER &amp; EXTERNE</p><div class="mtl">${s.ex.map(x => `<span class="ein">✓ ${esc(FWMittel.exTxt(x))}</span>`).join('')}</div>`;
 }
 /* Vor dem Mehrfachereignis im Journal abgehakt (bleibt gespeichert, gilt wieder nach Abschluss des Mehrfachereignisses) */
 function mfVor() {

@@ -42,6 +42,17 @@ Oliver|Dörig|Wm|Gruppenführer|132;Karin|Signer|Sdt|Atemschutz|133;Luca|Nef|Sdt
     musterFahrzeuge: () => [['TLF', 'Tanklöschfahrzeug'], ['HLF', 'Hilfeleistungslöschfahrzeug'], ['RW', 'Rüstwagen'], ['ADL', 'Autodrehleiter'], ['MT', ''], ['VD-Bus', ''], ['AS-Bus', ''], ['Unimog', ''], ['Dodge', ''], ['ELF', '']]
       .map(([name, info], i) => ({ id: 'mf' + i, name, typ: name, info, muster: true })),
     musterGeraete: () => musterMittel('g'),
+    /* Weitere Mittel (Bastian 2026-12-22): Nachbarwehren, Blaulichtorganisationen, Spezialisten, Behörden, Partner.
+       { id, name, typ = Gruppe, info }. Erscheinen im Fenster «Mittelübersicht» zum Abhaken. */
+    GRUPPEN: ['Nachbarwehr', 'Blaulicht', 'Spezialisten', 'Behörden', 'Partner'],
+    gruppeLabel: g => ({ Nachbarwehr: 'Nachbarwehren', Blaulicht: 'Blaulicht (Rettung, Polizei)', Spezialisten: 'Spezialisten', Behörden: 'Behörden', Partner: 'Partner' }[g] || g || 'Weitere'),
+    partner: d => arr(d && d.partner),
+    musterPartner: () => [['Feuerwehr XY', 'Nachbarwehr'], ['Feuerwehr Z', 'Nachbarwehr'],
+      ['Rettungsdienst', 'Blaulicht'], ['Notarzt', 'Blaulicht'], ['Kantonspolizei', 'Blaulicht'], ['Rega', 'Blaulicht'],
+      ['Chemiewehr', 'Spezialisten'], ['Ölwehr', 'Spezialisten'], ['Care Team', 'Spezialisten'],
+      ['Gemeinde', 'Behörden'], ['Amt für Umwelt', 'Behörden'], ['Feuerwehrinspektorat', 'Behörden'],
+      ['Zivilschutz', 'Partner'], ['Elektrizitätswerk', 'Partner'], ['Wasserversorgung', 'Partner'], ['Werkhof', 'Partner'], ['Abschleppdienst', 'Partner']]
+      .map(([name, typ], i) => ({ id: 'mx' + i, name, typ, info: '', muster: true })),
     /* Komplettes Muster-Dokument (Demo-Modus) */
     musterDoc: org => ({ init: true, org: org || 'Feuerwehr Rheineck-Thal-Lutzenberg', personen: musterPersonen(), fahrzeuge: musterMittel('f'), geraete: musterMittel('g'), muster: true }),
     fahrzeugNamen: d => arr(d && d.fahrzeuge).map(f => f.name).filter(Boolean),

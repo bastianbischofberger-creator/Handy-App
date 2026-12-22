@@ -143,6 +143,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <button type="button" data-t="personen">Personen <small id="cP"></small></button>
       <button type="button" data-t="fahrzeuge">Fahrzeuge <small id="cF"></small></button>
       <button type="button" data-t="geraete">Geräte <small id="cG"></small></button>
+      <button type="button" data-t="partner">Partner &amp; Externe <small id="cX"></small></button>
     </div></div>
     <div class="grp"><span class="gl">3 · Zugriffe</span><div class="gb">
       <button type="button" data-t="rollen">Rollen <small id="cR"></small></button>
@@ -281,7 +282,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   </div>
   <div id="edM">
     <label>Name<input name="mname" placeholder="z. B. TLF"></label>
-    <div class="row"><label>Typ / Gattung<input name="typ" placeholder="z. B. Tanklöschfahrzeug"></label><label>Info (freiwillig)<input name="info" placeholder="z. B. Funk K 6"></label></div>
+    <div class="row"><label><span id="edTypL">Typ / Gattung</span><input name="typ" placeholder="z. B. Tanklöschfahrzeug"></label><label>Info (freiwillig)<input name="info" placeholder="z. B. Funk K 6"></label></div>
     <p class="help">«Typ» fasst Gleiches zusammen, z. B. Wassersauger 1 und 2 → Wassersauger.</p>
   </div>
   <p class="err" id="edErr"></p>
@@ -319,9 +320,9 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="config.js?v=1"></script>
 <script src="../shared/fwsync.js?v=3"></script>
 <script src="../shared/fwui.js?v=1"></script>
-<script src="../shared/fwstamm.js?v=5"></script>
+<script src="../shared/fwstamm.js?v=6"></script>
 <script src="../shared/fwmusterplaene.js?v=6"></script>
 <script src="../shared/fwoffline.js?v=1"></script>
-<script type="module" src="app.js?v=1.9.0"></script>
+<script type="module" src="app.js?v=1.10.0"></script>
 </body>
 </html>
