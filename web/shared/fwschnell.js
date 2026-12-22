@@ -26,6 +26,9 @@
     { id: 'einsatzleiter', p: 'einsatzleiter/', t: 'Einsatzleiter', i: '<path d="M12 3 4 7v5c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/>' },
     { id: 'lagekarte', p: '', t: 'Lagekarte', i: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/>' },
     { id: 'asue', p: 'asue/', t: 'Atemschutz', i: '<circle cx="12" cy="13" r="7"/><path d="M12 13V9M10 2h4M12 2v4"/>' },
+    // Mittelübersicht (Fahrzeuge + eingerückte AdF): im Einsatzleiter und Journal öffnet sich das Fenster direkt,
+    // in den anderen Apps das Journal des Einsatzes mit offenem Fenster. Recht = App «Journal».
+    { id: 'mittel', recht: 'journal', p: 'journal/', h: '#mittel', t: 'Mittel', i: '<path d="M2 7h11v9H2zM13 10h4l3 3v3h-7"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/>' },
     { id: 'journal', p: 'journal/', t: 'Journal', i: '<path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 8h6M8 12h6M8 16h4"/>' },
     { id: 'bilder', p: 'bilder/', t: 'Bilder', i: '<rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2.5h5L16 6"/>' },
     { id: 'checkliste', p: 'checkliste/', t: 'Checklisten', i: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 9 1.5 1.5L12 8M8 15l1.5 1.5L12 14M14 9h2.5M14 15h2.5"/>' },
@@ -68,15 +71,20 @@ body.fwq-karte #top{top:calc(var(--fwq-h,54px) + 8px)}`;
   }
   const aktiv = () => { try { const e = JSON.parse(localStorage.getItem('fw-einsatz') || 'null'); return !!(e && e.bez); } catch (x) { return false; } };
   function html() {
-    return LISTE.filter(x => darf(x.id)).map(x => {
+    return LISTE.filter(x => darf(x.recht || x.id)).map(x => {
       const cur = x.id === APP;
       // Lagekarte und Journal: direkt den Einsatz öffnen (Skizze / Journal), statt der Übersicht
-      const h = (x.id === 'lagekarte' || x.id === 'journal') && aktiv() ? '#einsatz' : '';
-      return `<a href="${esc(ROOT + x.p + h)}"${cur ? ' class="cur" aria-current="page"' : ''} title="${esc(x.t)}"><svg viewBox="0 0 24 24" aria-hidden="true">${x.i}</svg><span>${esc(x.t)}</span></a>`;
+      const h = x.h || ((x.id === 'lagekarte' || x.id === 'journal') && aktiv() ? '#einsatz' : '');
+      return `<a href="${esc(ROOT + x.p + h)}"${cur ? ' class="cur" aria-current="page"' : ''}${x.id === 'mittel' ? ' data-mittel="1"' : ''} title="${esc(x.t)}"><svg viewBox="0 0 24 24" aria-hidden="true">${x.i}</svg><span>${esc(x.t)}</span></a>`;
     }).join('');
   }
   const navs = [];
-  function nav() { const n = document.createElement('nav'); n.className = 'fwq'; n.setAttribute('aria-label', 'Schnellwahl Einsatz'); navs.push(n); return n; }
+  function nav() {
+    const n = document.createElement('nav'); n.className = 'fwq'; n.setAttribute('aria-label', 'Schnellwahl Einsatz'); navs.push(n);
+    // «Mittel»: kann die App das Fenster selbst öffnen (Einsatzleiter, Journal), bleibt man in der App
+    n.addEventListener('click', e => { const a = e.target.closest('a[data-mittel]'); if (!a) return; const ev = new CustomEvent('fw-mittel', { cancelable: true }); if (!window.dispatchEvent(ev)) e.preventDefault(); });
+    return n;
+  }
   function fill() { const h = html(); for (const n of navs) { n.innerHTML = h; n.hidden = !h; } fit(); }
 
   function fit() { karteHoehe(); }

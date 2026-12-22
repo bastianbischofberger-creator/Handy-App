@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.8.2';
+const VERSION = '1.9.0';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -59,6 +59,8 @@ function LocalBackend() {
     putMeta(id, patch) { const j = db.journale[id]; if (!j) return; j.meta = { ...j.meta, ...clone(patch) }; ch(); },
     putEntry(id, e) { const j = db.journale[id]; if (!j) return; j.eintraege[e.id] = clone(e); ch(); },
     delEntry(id, eid) { const j = db.journale[id]; if (!j) return; delete j.eintraege[eid]; ch(); },
+    // Mittelübersicht: nur die geänderten Teile (ein Fahrzeug bzw. AdF) übernehmen
+    putMittel(id, patch) { const j = db.journale[id]; if (!j) return; const m = j.meta.mittel || {}; j.meta.mittel = { ...m, ...clone(patch), fz: { ...(m.fz || {}), ...clone(patch.fz || {}) } }; ch(); },
     delJournal(id) { delete db.journale[id]; ch(); }
   };
 }
@@ -97,6 +99,8 @@ async function CloudBackend(fbConfig) {
     create(id, meta) { w(F.setDoc(F.doc(J, id), clone(meta))); },
     putMeta(id, patch) { w(F.setDoc(F.doc(J, id), clone(patch), { merge: true })); },
     putEntry(id, e) { w(F.setDoc(F.doc(J, id, 'eintraege', e.id), clone(e))); },
+    // Mittelübersicht: merge schreibt nur das geänderte Fahrzeug, so überschreiben sich zwei Geräte nicht
+    putMittel(id, patch) { w(F.setDoc(F.doc(J, id), { mittel: clone(patch) }, { merge: true })); },
     delEntry(id, eid) { w(F.deleteDoc(F.doc(J, id, 'eintraege', eid))); },
     async delJournal(id) { const q = await F.getDocs(F.collection(J, id, 'eintraege')); await Promise.all(q.docs.map(d => F.deleteDoc(d.ref))); await F.deleteDoc(F.doc(J, id)); }
   };
@@ -187,6 +191,7 @@ function renderJ() {
   $('#cWho').textContent = myName() || '–';
   $('#comp').hidden = !!j.closed;
   if (PZ) { PZ.open(S.jid, { closed: !!j.closed }); $('#pzCard').hidden = false; }
+  if (MF.started) mfPick(); else renderMi();
   $('#bClose').textContent = j.closed ? 'Wieder öffnen' : 'Journal abschliessen';
   renderEntries();
   show('vJ');
@@ -240,7 +245,9 @@ function goHome() {
   if (!myName()) { $('#myName').value = ''; show('vName'); return; }
   const FW = fwRead();
   // aus der Schnellwahl des Einsatzleiters (#einsatz): Journal dieses Einsatzes öffnen, auch wenn es abgeschlossen ist
-  const ein = location.hash === '#einsatz'; if (ein) history.replaceState(null, '', location.pathname + location.search);
+  const mi = location.hash === '#mittel';   // Schnellwahl «Mittel»: Journal des Einsatzes, Mittelübersicht offen
+  const ein = location.hash === '#einsatz' || mi; if (ein) history.replaceState(null, '', location.pathname + location.search);
+  if (mi) setTimeout(miAuf, 400);
   if (FW) { const j = S.list.find(x => x.id === fwId(FW)); if (!j || !j.closed) return openFw(FW); if (ein) { S.view = null; return openJ(j.id); } }
   const cur = LP.get('cur');
   if (cur) return openJ(cur);
@@ -511,7 +518,7 @@ async function exportPdf() {
   y += 24; doc.setFontSize(13); doc.setTextColor('#16181a');
   const tl = doc.splitTextToSize(clean(j.title), W - 2 * M - 60); doc.text(tl, M, y, { baseline: 'top' }); y += tl.length * 16 + 6;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor('#5b6166');
-  const meta = [['Eröffnet', `${dmy(j.start)} ${hm(j.start)}`], ['Abgeschlossen', j.closed && j.end ? `${dmy(j.end)} ${hm(j.end)}` : ''], ['Einsatzort', j.ort], ['Einsatzleiter', j.el], ['Journalführer', j.fu]].filter(x => x[1]);
+  const meta = [['Eröffnet', `${dmy(j.start)} ${hm(j.start)}`], ['Abgeschlossen', j.closed && j.end ? `${dmy(j.end)} ${hm(j.end)}` : ''], ['Einsatzort', j.ort], ['Einsatzleiter', j.el], ['Journalführer', j.fu], ['Mittel', mittelPdf(j)]].filter(x => x[1]);
   meta.forEach(([k, v]) => { doc.text(clean(`${k}: ${v}`), M, y, { baseline: 'top' }); y += 14; });
   y += 8; doc.setDrawColor('#c8102e'); doc.setLineWidth(1.5); doc.line(M, y, W - M, y); y += 10;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor('#5b6166');
@@ -552,6 +559,54 @@ async function exportPdf() {
 }
 $('#bPdf').onclick = () => { if (!may('pdf')) return nope(); if (S.jid && S.meta) exportPdf(); else { renderList(); show('vList'); msg('Bitte zuerst ein Journal öffnen.'); } };
 
+function mittelPdf(j) {
+  if (!window.FWMittel || !j.mittel) return '';
+  const s = FWMittel.sum(j.mittel); if (!s.n && s.adf == null) return '';
+  return [s.n ? s.fz.join(', ') : '', s.adf != null ? s.adf + ' AdF eingerückt' : ''].filter(Boolean).join(' · ');
+}
+/* ---------- Mittelübersicht (shared/fwmittel.js) – gleiche Daten wie Feld «Mittel» im Einsatzleiter ---------- */
+/* Laufendes Mehrfachereignis: dann führt die App Mehrfachereignisse die Mittel, hier nur Anzeige (kein Durcheinander) */
+const MF = { list: [], cur: null, res: [], set: {}, stamm: null, unRes: null, started: false };
+function mfWatch() {
+  if (MF.started || !BE || !BE.fb || !window.FWMittel) return; MF.started = true;
+  const { F, fs } = BE.fb, soft = () => {};
+  try {
+    F.onSnapshot(F.query(F.collection(fs, 'mf_ereignisse'), F.orderBy('created', 'desc'), F.limit(5)), q => { MF.list = q.docs.map(d => ({ id: d.id, ...d.data() })); mfPick(); }, soft);
+    F.onSnapshot(F.doc(fs, 'config', 'mf_settings'), d => { MF.set = d.exists() ? d.data() : {}; renderMi(); }, soft);
+  } catch (e) {}
+}
+function mfPick() {
+  const d = S.meta && !S.meta.closed ? FWMittel.mfPick(MF.list, S.meta.start) : null;
+  if ((d && d.id) !== (MF.cur && MF.cur.id)) {
+    if (MF.unRes) { MF.unRes(); MF.unRes = null; } MF.res = [];
+    if (d) { const { F, fs } = BE.fb; MF.unRes = F.onSnapshot(F.collection(fs, 'mf_ereignisse', d.id, 'res'), q => { MF.res = q.docs.map(x => ({ id: x.id, ...x.data() })); renderMi(); }, () => {}); }
+  }
+  MF.cur = d; renderMi();
+}
+const mfStand = () => MF.cur && window.FWMittel ? FWMittel.mfStand(MF.cur, MF.res, window.FWStamm && FWStamm.active(FWStamm.read()) ? FWStamm.read() : null, MF.set) : null;
+function renderMi() {
+  if (!window.FWMittel) { $('#bMi').hidden = true; return; }
+  const mf = mfStand();
+  if (mf) {
+    $('#miSum').textContent = `${mf.n} Fahrzeug${mf.n === 1 ? '' : 'e'} · ${mf.adf} AdF`;
+    $('#miFz').textContent = 'aus Mehrfachereignisse: ' + mf.name;
+  } else {
+    const m = (S.meta && S.meta.mittel) || {}, s = FWMittel.sum(m);
+    $('#miSum').textContent = FWMittel.kurz(m);
+    $('#miFz').textContent = s.fz.join(' · ');
+  }
+  FWMittel.render();
+}
+function miAuf() { if (S.jid && S.view === 'vJ') $('#bMi').click(); else if (S.jid) setTimeout(miAuf, 300); }
+addEventListener('fw-mittel', e => { if (S.jid && S.view === 'vJ' && window.FWMittel) { e.preventDefault(); $('#bMi').click(); } });
+$('#bMi').onclick = () => {
+  if (!S.jid || !window.FWMittel) return;
+  const jid = S.jid;
+  FWMittel.open({ mittel: () => (S.jid === jid && S.meta && S.meta.mittel) || {}, put: p => BE.putMittel(jid, p), who: () => myName() || 'unbekannt',
+    mf: mfStand, mfHref: '../mehrfach/',
+    log: text => { const now = Date.now(); BE.putEntry(jid, { id: uid(), t: now, text, src: 'mittel', who: myName(), dev: LP.get('dev'), created: now }); },
+    may: () => may('schreiben'), closed: () => !!(S.meta && S.meta.closed), msg });
+};
 /* ---------- Pendenzen (shared/fwpend.js) – gleiche Liste wie im Einsatzleiter, nur mit Synchronisation ---------- */
 function pzStart() {
   if (PZ || !window.FWPend || !BE || !BE.fb) return;
@@ -563,9 +618,9 @@ function pzStart() {
 let started = false;
 function start() {
   if (started) return; started = true;
-  migrateV1(); migrateLocal(); pzStart();
+  migrateV1(); migrateLocal(); pzStart(); mfWatch();
   // Personen aus Einstellungen › Grunddaten als Vorschläge (Name, Einsatzleiter, Journalführer)
-  if (window.FWStamm) { FWStamm.vorschlaege(['#myName', '#eEl', '#eFu', '#nEl', '#nFu']); if (BE.fb) FWStamm.watch(BE.fb.F, BE.fb.fs, () => {}); }
+  if (window.FWStamm) { FWStamm.vorschlaege(['#myName', '#eEl', '#eFu', '#nEl', '#nFu']); if (BE.fb) FWStamm.watch(BE.fb.F, BE.fb.fs, () => { if (S.view === 'vJ') renderMi(); }); }
   BE.watchSettings(o => { if (o && typeof o.words === 'string') { SETT.words = o.words; buildDict(o.words); } });
   let first = true;
   BE.watchList(l => {
