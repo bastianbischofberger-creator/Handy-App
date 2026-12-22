@@ -1,7 +1,7 @@
 /* Zugriff pro Rolle – Feuerwehr RTL.
    In den Einstellungen legt der Administrator Rollen an (welche Apps) und Benutzer (E-Mail-Konto + Rolle).
    Firestore: rollen/{rid} {name, apps:[...]}, benutzer/{email} {name, email, rolle, aktiv}.
-   Dieses Skript wird in jede App eingebunden: <script src="../shared/fwzugriff.js?v=2" data-app="asue"></script>
+   Dieses Skript wird in jede App eingebunden: <script src="../shared/fwzugriff.js?v=3" data-app="asue"></script>
    Es meldet sich NICHT selbst an. Ist in der App ein Konto angemeldet, prüft es dessen Rolle (Firestore REST)
    und sperrt die App mit einem Hinweis, wenn die Rolle sie nicht freigibt. Ohne Anmeldung bleibt alles wie bisher.
    Der Administrator (OWNER) hat immer alle Apps – er kann sich nicht aussperren. */
@@ -55,6 +55,13 @@
     { id: 'route', name: 'Route & Sperren', path: 'route' },
     { id: 'plaene', name: 'Einsatzpläne', path: 'plaene' },
     { id: 'archiv', name: 'Einsatzarchiv', path: 'archiv', rechte: [
+      { id: 'journal', name: 'Journale ansehen', standard: true },
+      { id: 'asue', name: 'Atemschutz (ASÜ) ansehen', standard: true },
+      { id: 'mf', name: 'Mehrfachereignisse ansehen', standard: true },
+      { id: 'bilder', name: 'Bilder ansehen', standard: true },
+      { id: 'lage', name: 'Lageskizze ansehen', standard: true },
+      { id: 'el', name: 'Einsatzleiter-Angaben ansehen (Checkliste, Alarmstufe)', standard: true },
+      { id: 'download', name: 'Herunterladen (Downloadcenter und ZIP)', standard: true },
       { id: 'abschliessen', name: 'Einsätze abschliessen (Journal und Mehrfachereignis nur mit deren Recht)', standard: true }
     ] },
     { id: 'einstellungen', name: 'Einstellungen (inkl. Rollen & Benutzer)', path: 'einstellungen' }
