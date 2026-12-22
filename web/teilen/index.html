@@ -46,6 +46,8 @@ h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
 .sec{font:700 13px Barlow,sans-serif;letter-spacing:.06em;color:var(--mute);margin:14px 0 8px}
 .mute{color:var(--mute)}.small{font-size:14px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.grp{font-size:13px;font-weight:600;color:var(--mute);margin:8px 0 4px}.grp:first-child{margin-top:0}
+.chips button small{font-weight:500;opacity:.75}
 .chips button{min-height:42px;padding:4px 12px;border-radius:999px}
 .chips button.on{background:var(--c);border-color:var(--c);color:#fff}
 .mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -95,14 +97,17 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <section class="card">
     <h2>Neue Freigabe</h2>
     <div class="sec">EMPFÄNGER</div>
-    <div class="chips" id="cEmp"></div>
+    <div id="cEmp"></div>
     <input id="emp" placeholder="Empfänger (z. B. Kantonspolizei, Rettungsdienst)" autocomplete="off" style="margin-top:8px">
+    <label class="f">Mailadresse (freiwillig, für «Per Mail»)<input id="mail" type="email" inputmode="email" placeholder="z. B. kommando@feuerwehr-xy.ch" autocomplete="off"></label>
 
     <div class="sec">ART</div>
     <div class="mode" id="cMode">
       <button type="button" data-m="live" class="on"><b>Live</b><small>Wird laufend aktualisiert</small></button>
       <button type="button" data-m="snap"><b>Momentaufnahme</b><small>Stand jetzt, bleibt unverändert</small></button>
     </div>
+
+    <p class="mute small" style="margin:8px 0 0">Der Empfänger kann die Daten nur ansehen, nie ändern.</p>
 
     <div class="sec">WAS WIRD GETEILT?</div>
     <div class="fields" id="cF"></div>
@@ -144,6 +149,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwsync.js?v=3"></script>
-<script type="module" src="app.js?v=1.1.0"></script>
+<script src="../shared/fwstamm.js?v=6"></script>
+<script src="../shared/fwteilen.js?v=1"></script>
+<script type="module" src="app.js?v=1.2.0"></script>
 </body>
 </html>
