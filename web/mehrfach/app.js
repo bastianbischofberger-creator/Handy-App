@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.17.0';
+const VERSION = '0.18.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -15,6 +15,8 @@ const hms = t => { const d = new Date(t); return hm(t) + ':' + pad(d.getSeconds(
 const dmy = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(); };
 const dt = t => t ? dmy(t) + ' ' + hm(t) : '–';
 const durH = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60); };
+const durTot = ms => { const m = Math.max(0, Math.round(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m / 60) % 24;
+  return d ? `${d} ${d === 1 ? 'Tag' : 'Tage'}${h ? ' ' + h + ' h' : ''}` : m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 const since = t => { const m = Math.max(0, Math.floor((Date.now() - t) / 60000)); return Math.floor(m / 60) + ':' + pad(m % 60); };
 // Nur echte Bild-Daten (data:image/…) als Bildquelle zulassen
 const imgSrc = d => /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(String(d || '')) ? String(d) : '';
@@ -209,7 +211,10 @@ function openE(id) {
   BE.open(id, st => {
     /* Ereignis gibt es nicht (mehr), z. B. alte Kennung aus einem Test ohne Synchronisation → zurück zum Start */
     if (st.missing && S.eid === id) { S.eid = null; LP.set('eid', null); S.meta = {}; S.A = []; S.res = {}; S.ci = {}; S.log = []; go('start'); return; }
-    S.meta = st.meta || {}; S.A = st.auftraege || []; S.res = {}; (st.res || []).forEach(r => S.res[r.id] = r);
+    /* beim App-Start nicht in einem abgeschlossenen Ereignis landen → Startfrage */
+    if (S.bootId === id && st.meta && st.meta.created) { S.bootId = null; if (st.meta.closed) { S.eid = null; LP.set('eid', null); S.meta = {}; S.A = []; S.res = {}; S.ci = {}; S.log = []; go('start'); setTimeout(askNeu, 300); return; } }
+    S.meta = st.meta || {}; S.A = st.auftraege || [];
+    document.body.classList.toggle('eclosed', !!S.meta.closed); applyRechte(); S.res = {}; (st.res || []).forEach(r => S.res[r.id] = r);
     S.ci = {}; (st.checkin || []).forEach(c => S.ci[c.id] = c); S.log = st.log || [];
     if (S.meta.created && !S.meta.closed && !S.meta.code) { S.meta.code = newCode(); saveMeta(); }
     processCheckins(); render(); publish(); publishAD(); journalSync(); syncInbox(); });
@@ -390,8 +395,9 @@ const A = id => S.A.find(a => a.id === id);
 /* Rechte der Rolle (Einstellungen › Rollen, shared/fwzugriff.js). Ohne Rolle/Administrator: alles. */
 // Bereiche: kein Zugriff / Ansehen (…:sehen) / Bearbeiten (…:bearbeiten); dazu eroeffnen, rapport, loeschen
 const RECHTE = ['erfassung:sehen', 'erfassung:bearbeiten', 'bewaeltigung:sehen', 'bewaeltigung:bearbeiten', 'personal:sehen', 'personal:bearbeiten', 'journal:sehen', 'journal:bearbeiten', 'eroeffnen', 'rapport', 'loeschen'];
-const may = r => !window.FWZugriff || FWZugriff.darf('mehrfach', r);
-const nope = () => { banner('Das darf deine Rolle nicht.'); clearTimeout(nope.t); nope.t = setTimeout(() => banner(''), 3500); return true; };
+// abgeschlossenes Ereignis: nur noch ansehen (PDF bleibt), Bearbeiten erst nach «Wieder öffnen»
+const may = r => !(S.meta.closed && /:bearbeiten$/.test(r)) && (!window.FWZugriff || FWZugriff.darf('mehrfach', r));
+const nope = () => { banner(S.meta.closed ? 'Das Ereignis ist abgeschlossen. Zum Bearbeiten zuerst «Wieder öffnen».' : 'Das darf deine Rolle nicht.'); clearTimeout(nope.t); nope.t = setTimeout(() => banner(''), 3500); return true; };
 // Ansicht → nötiger Bereich
 const VIEW_RECHT = { erfassen: 'erfassung:sehen', lage: 'bewaeltigung:sehen', karte: 'bewaeltigung:sehen', mittel: 'personal:sehen' };
 function applyRechte() {
@@ -476,6 +482,7 @@ function go(v, opt) {
   S.view = v; if (v !== 'start') LP.set('view', v);
   for (const [k, id] of Object.entries(VIEWS)) document.getElementById(id).classList.toggle('on', k === v);
   document.body.classList.toggle('startmode', v === 'start');
+  if (v === 'start') document.body.classList.remove('eclosed');
   window.scrollTo(0, 0); render();
   if (v === 'karte') setTimeout(initLageMap, 30);
   if (v === 'erfassen') setTimeout(initErfMap, 30);
@@ -520,7 +527,10 @@ addEventListener('online', renderSync); addEventListener('offline', renderSync);
 function banner(t) { const b = $('#banner'); b.hidden = !t; b.textContent = t || ''; }
 function tick() {
   const now = Date.now(); set('clock', hms(now));
-  set('dauer', S.meta.start ? durH((S.meta.closed && S.meta.end ? S.meta.end : now) - S.meta.start) : '00:00:00');
+  // abgeschlossen: keine laufende Uhr, sondern die Gesamtdauer («Dauer total: 18 Tage 14 h»)
+  const zu = !!(S.meta.closed && S.meta.end);
+  set('durL', zu ? 'Dauer total' : 'Ereignisdauer');
+  set('dauer', !S.meta.start ? '00:00:00' : zu ? durTot(S.meta.end - S.meta.start) : durH(now - S.meta.start));
   $$('[data-since]').forEach(e => { const v = 'seit ' + since(+e.dataset.since); if (e.textContent !== v) e.textContent = v; });
 }
 
@@ -649,6 +659,11 @@ function uebernehmen(L) {
 
 /* ---------- 1 Dashboard ---------- */
 function renderDash() {
+  const eb = $('#eBar'), cl = !!S.meta.closed;
+  eb.className = 'ebar' + (cl ? ' zu' : '');
+  eb.innerHTML = cl ? `<div><b>Ereignis abgeschlossen</b><span>${S.meta.end ? dt(S.meta.end) + ' · ' : ''}nur noch ansehen, Rapport als PDF bleibt möglich</span></div>
+      <div class="row"><button type="button" class="pri" data-eb="neu">Neues Ereignis</button><button type="button" data-eb="reopen" class="ebr">Wieder öffnen</button></div>`
+    : `<div><b>Ereignis läuft</b><span>seit ${dt(S.meta.start)}</span></div><div class="row"><button type="button" class="warnb ebr" data-eb="close">Ereignis abschliessen</button></div>`;
   const c = s => S.A.filter(a => a.status === s).length;
   const ein = personal().filter(p => ['verfuegbar', 'einsatz'].includes(resOf(p.id, 'p').status)).length;
   const k = [['Offen', c('offen'), '#c8102e'], ['Reko', c('reko'), '#7a3db8'], ['Pendent', c('pendent'), '#f2b705'], ['In Bewältigung', c('bew'), '#1557c0'], ['Nacharbeiten', c('nach'), '#0f766e'], ['Abgeschlossen', c('abg'), '#8f969c'], ['AdF verfügbar', freeP().length + ' / ' + ein, '#1d7a46']];
@@ -1220,13 +1235,21 @@ $('#fS').addEventListener('submit', e => {
   render();
 });
 $('#bSwitch').onclick = () => { $('#dS').close(); go('start'); };
-$('#bCloseE').onclick = () => {
+$('#eBar').addEventListener('click', e => { const b = e.target.closest('[data-eb]'); if (!b) return; const k = b.dataset.eb;
+  if (k === 'close') return closeE();
+  if (k === 'neu') { NEU.asked = false; NEU.sel = []; NEU.pick = new Set(); go('start'); setTimeout(askNeu, 50); return; }
+  if (k === 'reopen') { if (!may('eroeffnen')) return nope();
+    confirmBox('Ereignis wieder öffnen?', 'Das Ereignis läuft danach wieder: Code und QR-Code gelten wieder, der Bildschirm im Depot zeigt es an.', () => {
+      S.meta.closed = false; S.meta.end = null; saveMeta(); log('Ereignis wieder geöffnet'); document.body.classList.remove('eclosed'); applyRechte(); publish(); publishAD(); render(); }); }
+});
+$('#bCloseE').onclick = () => closeE();
+function closeE() {
   if (!may('eroeffnen')) return nope();
   const open = S.A.filter(a => a.status !== 'abg').length; $('#dS').close();
   const bel = mittel().filter(m => resOf(m.id, 'm').status === 'belassen').map(m => m.name);
   confirmBox('Ereignis abschliessen?', (open ? `Achtung: ${open} Aufträge sind noch nicht abgeschlossen. ` : '') + (bel.length ? `Noch vor Ort belassen: ${bel.join(', ')}. ` : '') + 'Das Ereignis bleibt gespeichert und kann wieder geöffnet werden.', () => {
-    S.meta.closed = true; S.meta.end = Date.now(); saveMeta(); log('Ereignis abgeschlossen'); publish(); publishAD(); });
-};
+    log('Ereignis abgeschlossen'); S.meta.closed = true; S.meta.end = Date.now(); saveMeta(); document.body.classList.add('eclosed'); applyRechte(); publish(); publishAD(); render(); });
+}
 
 /* ---------- QR-Code für die Anmeldung ---------- */
 /* QR-Code gehört genau zu diesem Ereignis (?e=Kennung); läuft das Ereignis nicht mehr, nimmt die Anmeldeseite ihn nicht an */
@@ -1343,7 +1366,7 @@ function start() {
   BE.watchStamm(d => { S.stamm = d; mergeSettings(); processCheckins(); render(); publish(); });
   BE.watchList(l => { S.list = l; if (S.view === 'start') renderStart(); if (!NEU.asked) setTimeout(askNeu, SY.mode === 'cloud' ? 1500 : 300); });
   const last = LP.get('eid');
-  if (last && (!BE.has || BE.has(last))) { openE(last); go(LP.get('view') || 'dash'); } else go('start');
+  if (last && (!BE.has || BE.has(last))) { S.bootId = last; openE(last); go(LP.get('view') || 'dash'); } else go('start');
 }
 $('#fLogin').addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target; $('#lErr').textContent = '';
