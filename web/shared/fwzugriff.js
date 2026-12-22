@@ -53,6 +53,10 @@
     { id: 'alarmstufe', name: 'Alarmstufe (Nachaufgebot)', path: 'alarmstufe', rechte: [
       { id: 'aufbieten', name: 'Alarmstufe erhöhen, nachalarmieren, «vor Ort» und «abbestellt» eintragen', standard: true }
     ] },
+    // Führungsorganisation (Führungswechsel): Ansehen = App öffnen dürfen
+    { id: 'fuehrung', name: 'Führungsorganisation', path: 'fuehrung', rechte: [
+      { id: 'bearbeiten', name: 'Führungswechsel erfassen und Führungsorganisation ändern', standard: true }
+    ] },
     { id: 'schicht', name: 'Schichtplanung', path: 'schicht' },
     { id: 'schaden', name: 'Schadenmeldung', path: 'schaden' },
     { id: 'wasser', name: 'Wassertransport', path: 'wasser' },
