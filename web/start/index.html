@@ -302,17 +302,17 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwsync.js?v=2"></script>
 <script src="../shared/fwarchiv.js?v=2"></script>
-<script src="../shared/fwzugriff.js?v=1" data-app="start"></script>
+<script src="../shared/fwzugriff.js?v=2" data-app="start"></script>
 <script>
 // Rollen (Einstellungen › Rollen): Kacheln ausblenden, die die Rolle des angemeldeten Kontos nicht freigibt
 (function () {
-  if (!window.FWZugriff || (window.FWDemo && FWDemo.on)) return;
+  if (!window.FWZugriff) return;
   const z = FWZugriff.read(); if (!z) return;
   const appOf = h => { const m = h.replace(/^\.\.\//, '').replace(/#.*$/, '').replace(/\/$/, ''); return m ? m.split('/')[0] : 'lagekarte'; };
   let n = 0;
   for (const a of document.querySelectorAll('a.tile')) { const ok = FWZugriff.allows(z, appOf(a.getAttribute('href'))); a.hidden = !ok; if (ok) n++; }
   const el = document.getElementById('zInfo'); el.hidden = false;
-  el.textContent = z.admin ? `Angemeldet als ${z.email} · Administrator (alle Apps)`
+  el.textContent = z.test ? `Test der Rolle «${z.rolle || '–'}» mit Beispieldaten · ${n} App${n === 1 ? '' : 's'} freigegeben` : z.admin ? `Angemeldet als ${z.email} · Administrator (alle Apps)`
     : `Angemeldet als ${z.name || z.email} · Rolle «${z.rolle || '–'}» · ${n} App${n === 1 ? '' : 's'} freigegeben`;
 })();
 </script>

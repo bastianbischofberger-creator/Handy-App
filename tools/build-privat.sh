@@ -45,7 +45,7 @@ rep('<script src="shared/lagetypen.js?v=1"></script>\n', '<script src="shared/la
 rep('<script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>', '<script src="' + v('privat/kartendrehung.js') + '"></script>')
 rep('// Karte drehen (Erweiterung leaflet-rotate)', '// Karte drehen (eigene Kartendrehung, privat/kartendrehung.js)')
 # Rollen/App-Zugriff der Feuerwehr (shared/fwzugriff.js) gilt nicht für die Polizei Lagekarte
-rep('<script src="shared/fwzugriff.js?v=1" data-app="lagekarte"></script>\n', '')
+rep('<script src="shared/fwzugriff.js?v=2" data-app="lagekarte"></script>\n', '')
 if 'leaflet-rotate' in src:
     raise SystemExit('build-privat: leaflet-rotate noch eingebunden')
 open('privat/index.html', 'w', encoding='utf-8').write(src)

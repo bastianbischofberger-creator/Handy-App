@@ -1,7 +1,7 @@
 /* Zugriff pro Rolle – Feuerwehr RTL.
    In den Einstellungen legt der Administrator Rollen an (welche Apps) und Benutzer (E-Mail-Konto + Rolle).
    Firestore: rollen/{rid} {name, apps:[...]}, benutzer/{email} {name, email, rolle, aktiv}.
-   Dieses Skript wird in jede App eingebunden: <script src="../shared/fwzugriff.js?v=1" data-app="asue"></script>
+   Dieses Skript wird in jede App eingebunden: <script src="../shared/fwzugriff.js?v=2" data-app="asue"></script>
    Es meldet sich NICHT selbst an. Ist in der App ein Konto angemeldet, prüft es dessen Rolle (Firestore REST)
    und sperrt die App mit einem Hinweis, wenn die Rolle sie nicht freigibt. Ohne Anmeldung bleibt alles wie bisher.
    Der Administrator (OWNER) hat immer alle Apps – er kann sich nicht aussperren. */
@@ -49,7 +49,14 @@
   ];
   const lc = s => String(s || '').trim().toLowerCase();
   const isOwner = email => OWNER.includes(lc(email));
-  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+  // Test einer Rolle (Einstellungen › Rollen › «Testen»): läuft nur im Demo-Modus, mit Beispieldaten, nichts geht an den Server.
+  // Die Test-Rolle liegt in «fw-demo-rolle» und wird beim Beenden des Demos automatisch gelöscht.
+  const TKEY = 'fw-demo-rolle';
+  const demo = () => window.FWDemo && window.FWDemo.on;
+  // Seite ohne Demo-Modus (kein shared/fwdemo.js), während ein Rollen-Test läuft: würde echte Daten zeigen
+  const testOhneDemo = () => { if (window.FWDemo) return null; try { return localStorage.getItem('fw-demo') && JSON.parse(localStorage.getItem(TKEY) || 'null'); } catch (e) { return null; } };
+  const testRolle = () => { try { return JSON.parse(localStorage.getItem(TKEY) || 'null'); } catch (e) { return null; } };
+  const read = () => { if (demo()) return testRolle(); try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
   const write = v => { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch (e) {} };
   const allows = (z, app) => !z || z.admin || (z.aktiv !== false && Array.isArray(z.apps) && z.apps.includes(app));
   const me = document.currentScript;
@@ -115,12 +122,14 @@
     if (!document.getElementById('fwzCss')) { const s = document.createElement('style'); s.id = 'fwzCss'; s.textContent = CSS; document.head.appendChild(s); }
     if (!d) { d = document.createElement('div'); d.id = 'fwzBlock'; document.body.appendChild(d); }
     const a = APPS.find(x => x.id === APP);
-    const why = z.unbekannt ? 'Dieses Konto ist noch keiner Rolle zugeteilt.'
+    const why = z.ohneDemo ? (allows(z, APP) ? `Die Rolle «${esc(z.rolle)}» darf diese App öffnen. Sie hat aber noch keine Beispieldaten, darum ist sie im Test gesperrt (sonst sähe man echte Daten).` : `Die Rolle «${esc(z.rolle || 'ohne Name')}» hat keinen Zugriff auf diese App.`)
+      : z.unbekannt ? 'Dieses Konto ist noch keiner Rolle zugeteilt.'
       : z.aktiv === false ? 'Dieses Konto ist gesperrt.'
       : `Die Rolle «${esc(z.rolle || 'ohne Name')}» hat keinen Zugriff auf diese App.`;
     d.innerHTML = `<div class="b"><h2>Kein Zugriff</h2><p><b>${esc(a ? a.name : 'Diese App')}</b></p><p>${why}</p><p style="font-size:14px;opacity:.7">Angemeldet als ${esc(z.email)}. Bitte beim Administrator melden.</p>
-      <div class="bt"><a class="pri" href="${esc(startUrl())}">Zur Startseite</a><button type="button" id="fwzOut">Mit anderem Konto anmelden</button></div></div>`;
-    d.querySelector('#fwzOut').onclick = logout;
+      <div class="bt"><a class="pri" href="${esc(startUrl())}">Zur Startseite</a><button type="button" id="fwzOut">${z.test ? 'Test beenden' : 'Mit anderem Konto anmelden'}</button></div></div>`;
+    if (z.test) d.querySelector('p[style]').textContent = 'Test der Rolle mit Beispieldaten – so sieht es diese Rolle.';
+    d.querySelector('#fwzOut').onclick = z.test ? endTest : logout;
   }
   function unblock() { const d = document.getElementById('fwzBlock'); if (d) d.remove(); }
   async function logout() {
@@ -153,7 +162,29 @@
     check(); const iv = setInterval(check, 700); setTimeout(() => clearInterval(iv), 60000);
   }
 
-  const demo = () => window.FWDemo && window.FWDemo.on;
+  // Rollen-Test: starten (aus den Einstellungen), Banner, beenden
+  function startTest(r) {
+    if (!window.FWDemo) return false;
+    if (!demo()) window.FWDemo.start();
+    localStorage.setItem(TKEY, JSON.stringify({ test: true, email: 'test', name: 'Test', rolle: r.name || '', apps: Array.isArray(r.apps) ? r.apps : [], rechte: r.rechte || {}, aktiv: true }));
+    location.href = startUrl(); return true;
+  }
+  function endTest() {
+    try { localStorage.removeItem(TKEY); } catch (e) {}
+    if (window.FWDemo) window.FWDemo.stop();
+    else { try { for (const k of Object.keys(localStorage)) if (k.startsWith('fw-demo') || k.startsWith('demo:')) localStorage.removeItem(k); } catch (e) {} }
+    location.href = new URL('../einstellungen/', startUrl()).href;
+  }
+  function banner(z) {
+    if (!document.body) return document.addEventListener('DOMContentLoaded', () => banner(z), { once: true });
+    if (document.getElementById('fwzTest')) return;
+    const b = document.createElement('div'); b.id = 'fwzTest';
+    b.style.cssText = 'position:fixed;z-index:2147483646;left:50%;transform:translateX(-50%);top:calc(1px + env(safe-area-inset-top));display:flex;align-items:center;gap:8px;background:#1d4ed8;color:#fff;font:700 12px/1 Barlow,system-ui,sans-serif;padding:3px 3px 3px 10px;border:2px solid #fff;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.35);max-width:94vw;white-space:nowrap';
+    b.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis">Test: Rolle «${esc(z.rolle || 'ohne Name')}»</span><button type="button" style="font:700 12px Barlow,sans-serif;border:0;border-radius:999px;background:#fff;color:#1d4ed8;padding:5px 9px;cursor:pointer">Test beenden</button>`;
+    b.querySelector('button').onclick = endTest; document.body.appendChild(b);
+    // statt des gelben DEMO-Knopfs (gleicher Platz oben); «Test beenden» beendet auch das Demo
+    const st = document.createElement('style'); st.textContent = '#fwDemoBtn,#demoBtn{display:none !important}'; document.head.appendChild(st);
+  }
   // Einzelne Rechte innerhalb einer App (z. B. darf('journal', 'loeschen')). Eine App bekommt ihre Rechte-Liste in APPS[].rechte;
   // solange sie keine hat, gilt: wer die App öffnen darf, darf darin alles. Ohne Anmeldung / Administrator: alles.
   const darf = (app, recht, z = read()) => {
@@ -161,8 +192,9 @@
     const a = APPS.find(x => x.id === app); if (!a || !a.rechte || !a.rechte.length) return true;
     const r = z.rechte && z.rechte[app]; return Array.isArray(r) ? r.includes(recht) : false;
   };
-  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, app: APP };
-  if (demo()) return;
+  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, app: APP };
+  if (demo()) { const z = testRolle(); if (z) { banner(z); apply(z); } return; }
+  { const z = testOhneDemo(); if (z && APP && APP !== 'start') { banner(z); block({ ...z, ohneDemo: true }); return; } }
   apply(read());
   if (APP && APP !== 'start') watch();
 })();
