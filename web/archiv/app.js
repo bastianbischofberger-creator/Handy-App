@@ -3,7 +3,7 @@
    Lageskizze, Einsatzleiter), gruppiert nach dem Einsatz-Schlüssel «fw-<Zeit>» der Startseite.
    Dashboard pro Einsatz + Downloadcenter (alles oder Auswahl als ZIP, einzelne Dateien direkt).
    Nur lesen – nichts wird verändert. Nur mit Konto (staff). PDF/ZIP-Bausteine: shared/fwarchiv.js. */
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -17,6 +17,11 @@ function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); m
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
 $('#ver').textContent = 'Einsatzarchiv v' + VERSION + ' · nur lesen, es wird nichts verändert';
 const A = window.FWArchiv;
+// Rechte der Rolle (Einstellungen › Rollen › Einsatzarchiv): was man sehen und herunterladen darf. Gilt nur in dieser App.
+const darf = (app, r) => !window.FWZugriff || FWZugriff.darf(app, r);
+const SEE = { journale: 'journal', asue: 'asue', mf: 'mf', bilder: 'bilder', lk: 'lage', el: 'el' };
+const sieht = k => !SEE[k] || darf('archiv', SEE[k]);
+const mayDl = () => darf('archiv', 'download');
 
 // Quellen: Name, Farbe (wie die Kacheln der Startseite)
 const SRC = {
@@ -118,7 +123,7 @@ function meta(g) {
   return g;
 }
 const tag = g => g.status === 'abg' ? '<span class="st off">abgeschlossen</span>' : g.status === 'alt' ? '<span class="st alt" title="Seit 3 Tagen keine Aktivität, aber nie abgeschlossen">nicht abgeschlossen</span>' : '<span class="st on">laufend</span>';
-const chips = g => Object.entries(SRC).filter(([k]) => Array.isArray(g[k]) ? g[k].length : g[k]).map(([k, [n, c]]) => `<i style="--k:${c}">${esc(n)}${Array.isArray(g[k]) && g[k].length > 1 ? ' ' + g[k].length : ''}</i>`).join('');
+const chips = g => Object.entries(SRC).filter(([k]) => sieht(k) && (k !== 'shares' || mayDl())).filter(([k]) => Array.isArray(g[k]) ? g[k].length : g[k]).map(([k, [n, c]]) => `<i style="--k:${c}">${esc(n)}${Array.isArray(g[k]) && g[k].length > 1 ? ' ' + g[k].length : ''}</i>`).join('');
 
 /* ---------- Liste ---------- */
 function renderList() {
@@ -151,7 +156,7 @@ $('#selClr').onclick = () => { S.sel.clear(); renderList(); };
 
 // Mehrere Einsätze in eine ZIP-Datei (je Einsatz ein Ordner)
 $('#selZip').onclick = async () => {
-  if (S.busy) return; const gs = S.groups.filter(g => S.sel.has(g.key)); if (!gs.length) return;
+  if (S.busy || !mayDl()) return; const gs = S.groups.filter(g => S.sel.has(g.key)); if (!gs.length) return;
   const p = $('#lProg'), st = (t, c) => { p.textContent = t; p.className = 'prog' + (c ? ' ' + c : ''); };
   S.busy = true; $('#selZip').disabled = true;
   try {
@@ -168,7 +173,13 @@ $('#selZip').onclick = async () => {
 async function loadData(g) {
   const D = { key: g.key, t0: g.t0, journale: g.journale.map(x => ({ ...x })), mf: g.mf.map(x => ({ ...x })), asue: g.asue.map(x => ({ ...x })), bilder: g.bilder.map(x => ({ ...x })),
     shares: g.shares, el: g.el, lk: g.lk };
-  return A.fill(D);
+  // was die Rolle nicht sehen darf, wird gar nicht geladen (also auch nicht im Zeitstrahl, in den Zahlen, PDFs und ZIPs)
+  ['journale', 'asue', 'mf', 'bilder'].forEach(k => { if (!sieht(k)) D[k] = []; });
+  if (!sieht('el')) D.el = null; if (!sieht('lk')) D.lk = null;
+  await A.fill(D);
+  // Einträge, die ASÜ oder Mehrfachereignis ins Journal gespiegelt haben
+  D.journale.forEach(j => { j.eintraege = (j.eintraege || []).filter(e => !(e.src === 'asue' && !sieht('asue')) && !(e.src === 'mf' && !sieht('mf'))); });
+  return D;
 }
 
 /* ---------- Ein Einsatz (Dashboard) ---------- */
@@ -183,8 +194,8 @@ $('#bBack').onclick = () => { if (history.length > 1 && /#e=/.test(location.hash
 
 async function openE(g) {
   S.cur = g; S.D = null; S.files = []; S.dsel.clear();
-  $('#eTitle').innerHTML = esc(g.bez) + ' ' + tag(g); renderOpen(g);
-  const kv = [['Adresse', g.adr], ['Einsatzleiter', g.el_], ['Eröffnet', dt(g.t0)], ['Abgeschlossen', g.status === 'abg' ? (g.closedAt > 1 ? dt(g.closedAt) : 'ja') : g.status === 'alt' ? 'nein (seit 3 Tagen keine Aktivität)' : 'noch nicht'], ['Alarmstufe', g.el && g.el.stufe]].filter(x => x[1]);
+  applyRechte(); $('#eTitle').innerHTML = esc(g.bez) + ' ' + tag(g); renderOpen(g);
+  const kv = [['Adresse', g.adr], ['Einsatzleiter', g.el_], ['Eröffnet', dt(g.t0)], ['Abgeschlossen', g.status === 'abg' ? (g.closedAt > 1 ? dt(g.closedAt) : 'ja') : g.status === 'alt' ? 'nein (seit 3 Tagen keine Aktivität)' : 'noch nicht'], ['Alarmstufe', sieht('el') && g.el && g.el.stufe]].filter(x => x[1]);
   $('#eKv').innerHTML = kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   ['#eStats', '#eLast', '#eTl', '#eGal', '#dList'].forEach(s => $(s).innerHTML = '');
   $('#eStats').innerHTML = '<div class="empty">Daten werden geladen …</div>';
@@ -194,7 +205,13 @@ async function openE(g) {
     S.D = D; S.files = A.fileList(D, g.E); renderE(); $('#bAllZip').disabled = false;
   } catch (e) { if (S.cur === g) $('#eStats').innerHTML = `<div class="empty">Daten konnten nicht geladen werden (${esc(e && (e.code || e.message))}).</div>`; }
 }
+const TAB_OK = { bilder: () => sieht('bilder'), lage: () => sieht('lk'), download: mayDl };
+function applyRechte() {
+  document.querySelectorAll('#tabs [data-t]').forEach(b => { const f = TAB_OK[b.dataset.t]; b.hidden = !!f && !f(); });
+  $('#bAllZip').hidden = !mayDl(); $('#selZip').hidden = !mayDl(); $('#lb [data-a=dl]').hidden = !mayDl();
+}
 function setTab(t) {
+  if (TAB_OK[t] && !TAB_OK[t]()) t = 'uebersicht';
   S.tab = t; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   document.querySelectorAll('#vE [data-pane]').forEach(s => s.hidden = s.dataset.pane !== t);
   if (t === 'lage') setTimeout(drawLk, 30);
@@ -216,7 +233,7 @@ function renderE() {
     stat('zeit', 'mf', nA, 'Aufträge', D.mf.length ? D.mf.map(m => m.name).join(', ') : 'kein Mehrfachereignis'),
     stat('uebersicht', 'el', cl, 'Checklisten-Punkte erledigt', D.el ? 'Einsatzleiter' + (D.el.stufe ? ' · ' + D.el.stufe : '') : 'nicht im Einsatzleiter'),
     stat('download', 'shares', S.files.length, 'Dateien zum Herunterladen', 'Downloadcenter')
-  ].join('');
+  ].filter((x, i) => sieht(['journale', 'bilder', 'lk', 'asue', 'mf', 'el', 'shares'][i]) && (i !== 6 || mayDl())).join('');
   const rows = A.gesamtRows(D);
   const tl = (list) => { let day = ''; return list.map(r => { const d = dmy(r.t), h = d !== day ? `<li class="day">${d}</li>` : ''; day = d;
     return h + `<li><span class="t">${hm(r.t)}</span><span class="s" style="--k:${r.srcC}">${esc(r.srcL)}</span><span class="x${r.prio ? ' p' : ''}">${esc(r.text)}${r.by ? `<span class="by">${esc(r.by)}</span>` : ''}</span></li>`; }).join(''); };
@@ -254,7 +271,6 @@ $('#eGal').addEventListener('click', async e => {
 $('#lb').addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (e.target === $('#lb') || (a && a.dataset.a === 'x')) $('#lb').close(); else if (a && a.dataset.a === 'dl' && lbFile) one(lbFile); });
 
 /* ---------- Einsatz abschliessen (alle Teile auf allen Geräten) ---------- */
-const darf = (app, r) => !window.FWZugriff || FWZugriff.darf(app, r);
 const NEED = { journale: ['journal', 'abschliessen', 'Journal abschliessen'], mf: ['mehrfach', 'eroeffnen', 'Mehrfachereignis eröffnen und abschliessen'] };
 const blocked = p => NEED[p.k] && !darf(NEED[p.k][0], NEED[p.k][1]);
 function renderOpen(g) {
@@ -309,7 +325,7 @@ $('#dList').addEventListener('click', e => { const b = e.target.closest('[data-d
 const eProg = (t, c) => { const p = $('#eProg'); p.textContent = t; p.className = 'prog' + (c ? ' ' + c : ''); };
 const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', html: 'text/html', txt: 'text/plain' };
 async function one(f) {
-  if (S.busy) return; S.busy = true; eProg('Datei wird erstellt …');
+  if (S.busy || !mayDl()) return; S.busy = true; eProg('Datei wird erstellt …');
   try { if (/\.pdf$/.test(f.path)) await A.libs(); const c = await f.make(); if (!c) throw new Error('Datei ist leer oder fehlt');
     const ext = f.path.split('.').pop().toLowerCase(), name = f.path.split('/').pop();
     await A.deliver(new Blob([c], { type: MIME[ext] || 'application/octet-stream' }), name); eProg('✓ ' + name, 'ok'); }
@@ -317,7 +333,7 @@ async function one(f) {
   S.busy = false; renderFiles();
 }
 async function zipSel(keep) {
-  if (S.busy || !S.D) return; S.busy = true; $('#bAllZip').disabled = true; $('#dZip').disabled = true;
+  if (S.busy || !S.D || !mayDl()) return; S.busy = true; $('#bAllZip').disabled = true; $('#dZip').disabled = true;
   const g = S.cur;
   try { await A.libs(); const zip = new window.JSZip(); const list = await A.addZip(zip, S.D, g.E, eProg, keep);
     eProg('ZIP wird erstellt …'); const blob = await A.zipBlob(zip, eProg);
