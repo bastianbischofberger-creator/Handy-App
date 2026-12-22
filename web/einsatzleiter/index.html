@@ -94,6 +94,12 @@ main{max-width:1600px}
 .top .sync::before{margin:0;width:11px;height:11px}
 .top .hst{order:4;flex:1 1 70px;width:auto}
 .top .wx{order:5}.top .rh{order:6}.top .hb{order:7}
+/* zweite Zeile bleibt eine Zeile, auch bei «+185:09»: Stichwort und Wind werden schmaler (Bastian 2026-12-22) */
+.top .hst{flex:1 1 52px !important;min-width:52px}
+.top .wx{flex:0 1 auto;min-width:0;overflow:hidden;padding:4px 8px 4px 4px}
+.top .wx>div{min-width:0}.top .wx b{display:block;overflow:hidden;text-overflow:ellipsis;font-size:16px}
+.top .rh{flex:none;padding:4px 8px !important}.top .rh b{font-size:18px !important}
+.top .hb{padding:4px 10px}
 .btn .lg{display:none}.btn .sm{display:inline}
 }
 #dEin{width:fit-content}
@@ -188,18 +194,18 @@ main{max-width:1600px}
 /* Absprachepunkte (Feld + Karte zum Setzen) */
 .apN{flex:1;font:400 14px Barlow,sans-serif;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .apL{display:flex;flex-direction:column;gap:6px}
-.apR{width:100%;justify-content:flex-start;text-align:left;gap:10px;padding:6px 10px;min-height:52px;background:var(--field);font-weight:400}
+.apR{flex:none;width:100%;display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:10px;padding:10px 10px;min-height:56px;background:var(--field);border:1px solid var(--line);border-radius:8px;color:var(--ink);cursor:pointer;font-weight:400}
+.apR[aria-disabled]{cursor:default}
 .apR.leer{border-style:dashed}
-.apR:disabled{opacity:1}
 .apI{flex:none;width:36px;height:36px;display:grid;place-items:center;background:#fff;border-radius:6px;border:1px solid var(--line)}
 .apI svg{display:block}
-.apT{flex:1;display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.apT{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.3;padding:1px 0}
 .apT b{font-weight:700;font-size:15.5px}
 .apA{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
 .apA em{font-style:normal;font-weight:700;color:var(--mute);margin-right:4px}
 .apNo{color:var(--mute);font-style:italic}
 .apM{font-weight:600;font-size:12px;color:var(--old);margin-left:6px}
-.apGo{flex:none;font-weight:600;font-size:14px;color:var(--c);border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--card)}
+.apGo{flex:none;font-weight:600;font-size:14px;color:var(--c);border:1px solid var(--line);border-radius:8px;padding:4px 12px;min-height:38px;background:var(--card)}
 .apC button.on .apI{border-color:var(--warn)}
 .apR.leer .apGo{background:var(--c);border-color:var(--c);color:#fff}
 dialog.apd{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;display:none;flex-direction:column;padding:0}
@@ -209,6 +215,8 @@ dialog.apd[open]{display:flex}
 .apC button .apI{width:34px;height:34px}
 .apC button.on{border:2px solid var(--warn);background:color-mix(in srgb,var(--warn) 20%,var(--field))}
 .apC button.ok:not(.on)>span:last-child::after{content:" ✓";color:var(--ok);font-weight:700}
+.apC i{font-style:normal}
+@media(max-width:600px){.apC{gap:5px;padding:6px 8px}.apC button{padding:3px 9px 3px 4px;min-height:42px}.apC button:not(.on) i{display:none}}
 .apW{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column}
 #apMap{flex:1 1 auto;min-height:0;cursor:crosshair}
 .apH{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
@@ -352,8 +360,8 @@ dialog.bid[open]{display:flex}
   <div class="bilb" id="biLbS"><img id="biLbI" alt=""><span id="biLbL" class="bil">Grosses Bild wird geladen …</span>
   <button type="button" class="bia l" id="biLbP" aria-label="Bild zurück">‹</button><button type="button" class="bia r" id="biLbN" aria-label="Bild vor">›</button></div></dialog>
 
-<dialog id="dAp" class="apd" aria-label="Absprachepunkte setzen"><div class="pvbar"><b>Absprachepunkte setzen</b>
-  <button type="button" id="apCancel">Abbrechen</button><button type="button" class="pri" id="apSave">Speichern</button></div>
+<dialog id="dAp" class="apd" aria-label="Absprachepunkte"><div class="pvbar"><b id="apTitle">Absprachepunkte setzen</b>
+  <button type="button" id="apEdit" hidden>Ändern</button><button type="button" id="apCancel">Abbrechen</button><button type="button" class="pri" id="apSave">Speichern</button></div>
   <div class="apC" id="apChips"></div>
   <div class="apW"><div id="apMap"></div><div class="apH"><span id="apHint"></span><span id="apAdr"></span>
     <span class="apB"><button type="button" id="apUndo" hidden>Letzten Punkt zurück</button><button type="button" class="danger" id="apDel" hidden>Entfernen</button></span></div></div></dialog>
@@ -395,6 +403,6 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwpend.js?v=2"></script>
 <script src="../shared/fwmittel.js?v=5"></script>
 <script src="felder.js?v=6"></script>
-<script type="module" src="app.js?v=1.14.1"></script>
+<script type="module" src="app.js?v=1.15.0"></script>
 </body>
 </html>
