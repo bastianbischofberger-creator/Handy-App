@@ -27,15 +27,32 @@ service cloud.firestore {
     // «staff» = angemeldet mit eurem Konto (Administrator oder aktiver Benutzer)
     function staff() { return owner() || member(); }
     // Rollen und Benutzer verwalten: Administrator oder Rolle mit der App «Einstellungen»
+    // Rollen der Person: «rollen» (Liste, bis 3; auf dem Gerät wählt man, als welche man arbeitet), früher nur «rolle».
+    // Der Server kennt die Wahl auf dem Gerät nicht: er erlaubt, was EINE der Rollen der Person darf.
+    function rollenIds() {
+      let b = get(/databases/$(database)/documents/benutzer/$(myMail())).data;
+      return b.get('rollen', [b.get('rolle', '-')]);
+    }
+    function rol(ids, i) {
+      return ids.size() > i ? get(/databases/$(database)/documents/rollen/$(ids[i])).data : {};
+    }
+    // Rolle hat in der App eines der Rechte; ohne gespeicherte Häkchen gilt «fb» (Standard), wenn sie die App hat
+    function rolHas(r, app, list, fb) {
+      let l = r.get('rechte', {}).get(app, null);
+      return l == null ? (app in r.get('apps', []) && fb) : l.hasAny(list);
+    }
+    function rollenHas(app, list, fb) {
+      let ids = rollenIds();
+      return rolHas(rol(ids, 0), app, list, fb) || rolHas(rol(ids, 1), app, list, fb) || rolHas(rol(ids, 2), app, list, fb);
+    }
     function admin() {
-      return owner() || (member()
-        && 'einstellungen' in get(/databases/$(database)/documents/rollen/$(get(/databases/$(database)/documents/benutzer/$(myMail())).data.rolle)).data.apps);
+      let ids = rollenIds();
+      return owner() || (member() && ('einstellungen' in rol(ids, 0).get('apps', []) || 'einstellungen' in rol(ids, 1).get('apps', []) || 'einstellungen' in rol(ids, 2).get('apps', [])));
     }
 
     // Einzelrecht einer Rolle in einer App (Einstellungen › Rollen, Häkchen unter der App)
     function recht(app, r) {
-      return owner() || (member()
-        && r in get(/databases/$(database)/documents/rollen/$(get(/databases/$(database)/documents/benutzer/$(myMail())).data.rolle)).data.get('rechte', {}).get(app, []));
+      return owner() || (member() && rollenHas(app, [r], false));
     }
 
     // ---------- Rollen & Benutzer (App «Einstellungen») ----------
@@ -59,9 +76,7 @@ service cloud.firestore {
       return owner() || (member() && asRolleHas(list));
     }
     function asRolleHas(list) {
-      let rol = get(/databases/$(database)/documents/rollen/$(get(/databases/$(database)/documents/benutzer/$(myMail())).data.rolle)).data;
-      let l = rol.get('rechte', {}).get('asue', null);
-      return l == null ? 'asue' in rol.get('apps', []) : l.hasAny(list);
+      return rollenHas('asue', list, true);
     }
     function asWrite() {
       return asHas(['trupps:bearbeiten', 'einsatz', 'teilen']);
@@ -118,9 +133,7 @@ service cloud.firestore {
       return owner() || (member() && mfRolleHas(list));
     }
     function mfRolleHas(list) {
-      let rol = get(/databases/$(database)/documents/rollen/$(get(/databases/$(database)/documents/benutzer/$(myMail())).data.rolle)).data;
-      let l = rol.get('rechte', {}).get('mehrfach', null);
-      return l == null ? ('mehrfach' in rol.get('apps', []) && list.removeAll(['loeschen']).size() > 0) : l.hasAny(list);
+      return rollenHas('mehrfach', list, list.removeAll(['loeschen']).size() > 0);
     }
     function mfWrite() {
       return mfHas(['erfassung:bearbeiten', 'bewaeltigung:bearbeiten', 'personal:bearbeiten', 'journal:bearbeiten', 'eroeffnen']);
@@ -233,7 +246,7 @@ service cloud.firestore {
     }
     // Rechte der Rolle (Einstellungen › Rollen › Handy-Alarm): ansehen, ausloesen, beenden, handys
     function alSee() {
-      return recht('aufgebot', 'ansehen') || recht('aufgebot', 'ausloesen') || recht('aufgebot', 'beenden') || recht('aufgebot', 'handys');
+      return owner() || (member() && rollenHas('aufgebot', ['ansehen', 'ausloesen', 'beenden', 'handys'], false));
     }
     match /al_einladungen/{code} {
       allow get: if alSee() || (request.auth != null && resource.data.aktiv == true);

@@ -1,7 +1,9 @@
 /* Zugriff pro Rolle – Feuerwehr RTL.
    In den Einstellungen legt der Administrator Rollen an (welche Apps) und Benutzer (E-Mail-Konto + Rolle).
-   Firestore: rollen/{rid} {name, apps:[...]}, benutzer/{email} {name, email, rolle, aktiv}.
-   Dieses Skript wird in jede App eingebunden: <script src="../shared/fwzugriff.js?v=4" data-app="asue"></script>
+   Firestore: rollen/{rid} {name, apps:[...]}, benutzer/{email} {name, email, rolle, rollen:[rid, …], aktiv}.
+   Mehrere Rollen pro Person: nach dem Login wählt man auf dem Gerät, als welche Rolle man arbeitet («fw-rolle-wahl»).
+   Für Journale usw.: FWZugriff.read() liefert { name: Name der Person, rolle: gewählte Rolle, email, admin }.
+   Dieses Skript wird in jede App eingebunden: <script src="../shared/fwzugriff.js?v=5" data-app="asue"></script>
    Es meldet sich NICHT selbst an. Ist in der App ein Konto angemeldet, prüft es dessen Rolle (Firestore REST)
    und sperrt die App mit einem Hinweis, wenn die Rolle sie nicht freigibt. Ohne Anmeldung bleibt alles wie bisher.
    Der Administrator (OWNER) hat immer alle Apps – er kann sich nicht aussperren. */
@@ -80,9 +82,32 @@
   // Seite ohne Demo-Modus (kein shared/fwdemo.js), während ein Rollen-Test läuft: würde echte Daten zeigen
   const testOhneDemo = () => { if (window.FWDemo) return null; try { return localStorage.getItem('fw-demo') && JSON.parse(localStorage.getItem(TKEY) || 'null'); } catch (e) { return null; } };
   const testRolle = () => { try { return JSON.parse(localStorage.getItem(TKEY) || 'null'); } catch (e) { return null; } };
-  const read = () => { if (demo()) return testRolle(); try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+  /* Gewählte Rolle auf diesem Gerät (bei mehreren Rollen, oder Administrator «arbeitet als») */
+  const WKEY = 'fw-rolle-wahl';
+  // { email, id: gewählte Rolle (leer = Administrator / einzige Rolle), name: Person, die am Gerät arbeitet }
+  const wahlRec = email => { try { const w = JSON.parse(localStorage.getItem(WKEY) || 'null'); return w && w.email === email ? w : null; } catch (e) { return null; } };
+  const wahlGet = email => { const w = wahlRec(email); return w ? w.id || null : null; };
+  const wahlSet = (email, id, name) => { try { if (email == null) localStorage.removeItem(WKEY); else localStorage.setItem(WKEY, JSON.stringify({ email, id: id || null, name: name || '', t: Date.now() })); } catch (e) {} };
+  // Standard-Rechte einer App (für Rollen ohne gespeicherte Häkchen)
+  const stdListe = app => { const a = APPS.find(x => x.id === app); return a && a.rechte ? a.rechte.flatMap(x => x.stufen ? (x.standard === 'bearbeiten' || x.standard === 'sehen' ? [x.id + ':' + x.standard] : []) : (x.standard === true ? [x.id] : [])) : []; };
+  // Aus allen Rollen der Person die wirksame machen: die gewählte – oder, solange noch keine gewählt ist, alles, was eine davon darf (sperrt nie)
+  function eff(z) {
+    if (!z || z.test || !Array.isArray(z.alle)) return z;
+    const w = wahlRec(z.email); if (w && w.name) z = { ...z, konto: z.name, name: w.name };
+    const id = wahlGet(z.email), pick = x => ({ ...z, rolle: x.name || '', rolleId: x.id, apps: Array.isArray(x.apps) ? x.apps : [], rechte: x.rechte && typeof x.rechte === 'object' ? x.rechte : {} });
+    if (z.admin) { const r = id && z.alle.find(x => x.id === id); return r ? { ...pick(r), admin: false, adminAls: true } : z; }
+    if (!z.alle.length) return z;
+    const r = z.alle.length === 1 ? z.alle[0] : id && z.alle.find(x => x.id === id);
+    if (r) return pick(r);
+    const apps = [...new Set(z.alle.flatMap(x => Array.isArray(x.apps) ? x.apps : []))], rechte = {};
+    for (const a of apps) rechte[a] = [...new Set(z.alle.filter(x => (x.apps || []).includes(a)).flatMap(x => Array.isArray(x.rechte && x.rechte[a]) ? x.rechte[a] : stdListe(a)))];
+    return { ...z, wahl: true, rolle: z.alle.map(x => x.name).join(' / '), rolleId: null, apps, rechte };
+  }
+  const raw = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+  const read = () => demo() ? testRolle() : eff(raw());
   const write = v => { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch (e) {} };
-  const allows = (z, app) => !z || z.admin || (z.aktiv !== false && Array.isArray(z.apps) && z.apps.includes(app));
+  // Administrator, der als Rolle arbeitet: «Einstellungen» bleibt immer offen (sonst käme er nicht mehr zurück)
+  const allows = (z, app) => !z || z.admin || (z.adminAls && app === 'einstellungen') || (z.aktiv !== false && Array.isArray(z.apps) && z.apps.includes(app));
   const me = document.currentScript;
   const APP = me && me.dataset ? me.dataset.app || '' : '';
 
@@ -110,22 +135,32 @@
   /* Rolle eines angemeldeten Kontos holen (und auf dem Gerät merken, für Startseite und offline) */
   async function lookup(user) {
     const email = lc(user.email);
-    if (isOwner(email)) { const z = { email, name: 'Administrator', rolle: 'Administrator', admin: true, t: Date.now() }; write(z); return z; }
-    const old = read();
+    if (isOwner(email)) {
+      let alle = (raw() || {}).alle || [];
+      try {
+        const token = await user.getIdToken();
+        const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/rollen?pageSize=300`, { headers: { Authorization: 'Bearer ' + token } });
+        if (r.ok) alle = ((await r.json()).documents || []).map(d => ({ id: d.name.split('/').pop(), ...obj(d.fields || {}) })).map(x => ({ id: x.id, name: x.name || '', apps: x.apps || [], rechte: x.rechte || {} }));
+      } catch (e) {}
+      const z = { email, name: 'Administrator', rolle: 'Administrator', admin: true, alle, t: Date.now() }; write(z); return eff(z);
+    }
+    const old = raw();
     try {
       const token = await user.getIdToken();
       const b = await getDoc(token, 'benutzer/' + encodeURIComponent(email));
       let z;
       if (!b) z = { email, name: '', rolle: '', apps: [], aktiv: false, unbekannt: true };
       else {
-        const r = b.rolle ? await getDoc(token, 'rollen/' + encodeURIComponent(b.rolle)).catch(() => null) : null;
-        z = { email, name: b.name || '', rolle: r ? r.name || '' : '', apps: r && Array.isArray(r.apps) ? r.apps : [], rechte: r && r.rechte && typeof r.rechte === 'object' ? r.rechte : {}, aktiv: b.aktiv !== false };
+        const ids = Array.isArray(b.rollen) && b.rollen.length ? b.rollen : b.rolle ? [b.rolle] : [];
+        const docs = await Promise.all(ids.map(id => getDoc(token, 'rollen/' + encodeURIComponent(id)).then(r => r && { id, name: r.name || '', apps: Array.isArray(r.apps) ? r.apps : [], rechte: r.rechte && typeof r.rechte === 'object' ? r.rechte : {} }).catch(() => null)));
+        z = { email, name: b.name || '', alle: docs.filter(Boolean), aktiv: b.aktiv !== false };
+        if (!z.alle.length) Object.assign(z, { rolle: '', apps: [], rechte: {} });
       }
-      z.t = Date.now(); write(z); return z;
+      z.t = Date.now(); write(z); return eff(z);
     } catch (e) {
       // Regeln noch nicht veröffentlicht oder offline: bisherigen Stand behalten, sonst nicht sperren
       if (e.code === 'permission-denied') { const z = { email, name: '', rolle: '', apps: [], aktiv: false, unbekannt: true, t: Date.now() }; write(z); return z; }
-      return old && old.email === email ? old : null;
+      return old && old.email === email ? eff(old) : null;
     }
   }
 
@@ -136,7 +171,16 @@
 #fwzBlock p{margin:0 0 8px;opacity:.9}
 #fwzBlock .bt{display:flex;flex-direction:column;gap:10px;margin-top:18px}
 #fwzBlock a,#fwzBlock button{font:600 17px Barlow,sans-serif;min-height:48px;border-radius:10px;border:1px solid #555;background:#24282c;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none}
-#fwzBlock a.pri{background:#c8102e;border-color:#c8102e}`;
+#fwzBlock a.pri{background:#c8102e;border-color:#c8102e}
+#fwzWahl{position:fixed;inset:0;z-index:2147483646;background:#111315;color:#fff;display:grid;place-items:center;padding:20px;font:17px/1.45 Barlow,system-ui,sans-serif;overflow:auto}
+#fwzWahl .b{max-width:440px;width:100%;text-align:center}#fwzWahl h2{font:700 28px/1.1 "Barlow Condensed",Barlow,sans-serif;margin:0 0 10px}#fwzWahl p{margin:0 0 8px;opacity:.9}
+#fwzWahl .bt{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+#fwzWahl button{font:600 18px Barlow,sans-serif;min-height:52px;border-radius:10px;border:1px solid #555;background:#24282c;color:#fff;cursor:pointer}
+#fwzWahl button.pri{background:#c8102e;border-color:#c8102e}
+#fwzWahl input{width:100%;box-sizing:border-box;font:18px Barlow,sans-serif;min-height:52px;border-radius:10px;border:1px solid #555;background:#fff;color:#111;padding:0 14px;margin-top:10px}
+#fwzWahl .ls{max-height:38vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-top:8px;text-align:left}
+#fwzWahl .ls button{min-height:44px;font-size:16px;text-align:left;padding:6px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#fwzWahl .ls button.on{border-color:#c8102e;background:#3a1218}#fwzWahl .ls small{opacity:.7;font-size:13px}`;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function startUrl() { return new URL('../start/', me && me.src ? me.src.replace(/shared\/[^/]*$/, 'shared/') : location.href).href; }
   let authsRef = [];
@@ -154,16 +198,72 @@
       <div class="bt"><a class="pri" href="${esc(startUrl())}">Zur Startseite</a><button type="button" id="fwzOut">${z.test ? 'Test beenden' : 'Mit anderem Konto anmelden'}</button></div></div>`;
     if (z.test) d.querySelector('p[style]').textContent = 'Test der Rolle mit Beispieldaten – so sieht es diese Rolle.';
     d.querySelector('#fwzOut').onclick = z.test ? endTest : logout;
+    // mehrere Rollen: hier direkt die Rolle wechseln
+    const rz = raw(); if (!z.test && rz && Array.isArray(rz.alle) && (rz.admin || rz.alle.length > 1)) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Rolle wechseln (jetzt: ' + (z.rolle || '–') + ')';
+      b.onclick = () => waehlen(true); d.querySelector('.bt').prepend(b); }
   }
   function unblock() { const d = document.getElementById('fwzBlock'); if (d) d.remove(); }
   async function logout() {
-    write(null);
+    write(null); wahlSet(null);
     try { const A = await import(FBV + 'firebase-auth.js'); await Promise.all(authsRef.map(a => A.signOut(a).catch(() => {}))); } catch (e) {}
     location.reload();
   }
   function apply(z) {
+    if (braucht(raw()) && !demo()) waehlen(false);
     if (!APP || APP === 'start') return;
     if (z && !allows(z, APP)) block(z); else unblock();
+  }
+
+  /* ---------- Rolle wählen (nach dem Login, bei mehreren Rollen; Administrator: «arbeiten als») ---------- */
+  function rollen() { const z = raw(); return z && Array.isArray(z.alle) ? z.alle : []; }
+  function waehle(id, name) { const z = raw(); if (!z) return; wahlSet(z.email, id, name); try { sessionStorage.removeItem('fw-wahl-spaeter'); } catch (e) {} location.reload(); }
+  // Nach dem Login einmal pro Gerät: 1. Rolle (nur bei mehreren), 2. Name der Person (aus den Grunddaten oder frei)
+  const braucht = z => z && !z.test && z.email && Array.isArray(z.alle) && (z.admin || z.alle.length) && !wahlRec(z.email);
+  function personen() {
+    let d = null; try { d = JSON.parse(localStorage.getItem('fw-stammdaten') || 'null'); } catch (e) {}
+    // später: Auswahl je Rolle eingrenzen (z. B. Offiziere, Unteroffiziere, FU nach Grad/Funktion)
+    return (d && Array.isArray(d.personen) ? d.personen : []).map(p => ({ n: [p.vorname, p.name].filter(Boolean).join(' ').trim(), g: [p.grad, p.fkt].filter(Boolean).join(' · ') })).filter(p => p.n)
+      .sort((a, b) => a.n.localeCompare(b.n, 'de'));
+  }
+  function waehlen(force) {
+    const z = raw(); if (!z || !Array.isArray(z.alle) || demo()) return;
+    if (!force) { try { if (sessionStorage.getItem('fw-wahl-spaeter')) return; } catch (e) {} }
+    if (!document.body) return document.addEventListener('DOMContentLoaded', () => waehlen(force), { once: true });
+    if (document.getElementById('fwzWahl')) return;
+    if (!document.getElementById('fwzCss')) { const s = document.createElement('style'); s.id = 'fwzCss'; s.textContent = CSS; document.head.appendChild(s); }
+    const w = wahlRec(z.email) || {}, d = document.createElement('div'); d.id = 'fwzWahl';
+    const opts = (z.admin ? [{ id: '', name: 'Administrator (alles)' }] : []).concat(z.alle);
+    const later = () => { try { sessionStorage.setItem('fw-wahl-spaeter', '1'); } catch (x) {} d.remove(); };
+    const step2 = rid => {
+      const P = personen(), vor = w.name || (z.admin ? '' : z.name || '');
+      d.innerHTML = `<div class="b"><h2>Wer bist du?</h2><p>${esc(opts.find(o => o.id === rid) ? 'Rolle «' + opts.find(o => o.id === rid).name + '» · ' : '')}Dein Name erscheint im Journal und in den Protokollen.</p>
+        <input id="fwzQ" placeholder="Vorname Name eintippen" value="${esc(vor)}" autocomplete="off">
+        <div class="ls" id="fwzL"></div>
+        <div class="bt"><button type="button" class="pri" data-ok>Weiter</button>${opts.length > 1 ? '<button type="button" data-back style="background:transparent">← Andere Rolle</button>' : ''}<button type="button" data-later style="background:transparent">${force ? 'Abbrechen' : 'Später'}</button></div></div>`;
+      const q = d.querySelector('#fwzQ'), L = d.querySelector('#fwzL');
+      // Schnellwahl: beim Tippen passende gespeicherte Personen vorschlagen; ohne Treffer gilt der getippte Name (wird nicht gespeichert)
+      const show = () => { const t = q.value.trim().toLowerCase(), hit = !t || P.some(p => p.n.toLowerCase() === t) ? [] : P.filter(p => (p.n + ' ' + p.g).toLowerCase().includes(t)).slice(0, 8);
+        L.innerHTML = hit.map(p => `<button type="button" data-p="${esc(p.n)}"${p.n === q.value.trim() ? ' class="on"' : ''}>${esc(p.n)}${p.g ? `<small>${esc(p.g)}</small>` : ''}</button>`).join(''); L.hidden = !hit.length; };
+      q.addEventListener('input', show); show();
+      d.onclick = e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.p) { q.value = b.dataset.p; show(); return; }
+        if ('back' in b.dataset) return step1();
+        if ('later' in b.dataset) return later();
+        if ('ok' in b.dataset) { const n = q.value.trim().slice(0, 60); if (!n) { q.focus(); q.placeholder = 'Bitte Namen eingeben'; return; } waehle(rid, n); }
+      };
+      q.addEventListener('keydown', e => { if (e.key === 'Enter') d.querySelector('[data-ok]').click(); });
+    };
+    const step1 = () => {
+      const cur = force ? wahlGet(z.email) : null;
+      d.innerHTML = `<div class="b"><h2>Als was arbeitest du?</h2><p>${esc(z.name && !z.admin ? z.name + ' · ' : '')}Die Wahl gilt auf diesem Gerät für alle Apps, bis du sie wechselst oder dich abmeldest.</p>
+        <div class="bt">${opts.map(r => `<button type="button" data-w="${esc(r.id)}" class="${force && (r.id || null) === cur ? 'pri' : ''}">${esc(r.name || 'Ohne Name')}</button>`).join('')}
+        <button type="button" data-w="-" style="background:transparent">${force ? 'Abbrechen' : 'Später'}</button></div></div>`;
+      d.onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; if (b.dataset.w === '-') return later(); step2(b.dataset.w); };
+    };
+    document.body.appendChild(d);
+    if (opts.length > 1) step1(); else step2(opts.length ? opts[0].id : '');
   }
 
   /* ---------- In der App: angemeldete Konten beobachten ---------- */
@@ -222,7 +322,7 @@
     if (x.stufen) return x.standard === 'bearbeiten' || (stufe === 'sehen' && x.standard === 'sehen');
     return x.standard === true;
   };
-  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, app: APP };
+  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, rollen, waehle, waehlen, app: APP };
   if (demo()) { const z = testRolle(); if (z) { banner(z); apply(z); } return; }
   { const z = testOhneDemo(); if (z && APP && APP !== 'start') { banner(z); block({ ...z, ohneDemo: true }); return; } }
   apply(read());

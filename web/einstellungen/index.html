@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=3"></script>
-<script src="../shared/fwzugriff.js?v=4" data-app="einstellungen"></script>
+<script src="../shared/fwzugriff.js?v=5" data-app="einstellungen"></script>
 <script src="../shared/fwplattform.js?v=2"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -223,7 +223,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   <label>Name (z. B. Vorname Name oder «Gruppenführer»)<input name="bname"></label>
   <label>E-Mail (zum Anmelden)<input name="bemail" type="email" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   <label id="bPwL">Passwort (mind. 8 Zeichen, gibst du der Person weiter)<input name="bpw" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>
-  <label>Rolle<select name="brolle"></select></label>
+  <div class="fld"><span style="display:block;font-weight:600;margin:6px 0 2px">Rollen <small class="mute" style="font-weight:400">(eine oder bis zu 3 – bei mehreren wählt die Person nach dem Anmelden, als welche sie arbeitet)</small></span><div id="bRollen"></div></div>
   <label class="chk"><input type="checkbox" name="baktiv" checked> Aktiv (abwählen = gesperrt)</label>
   <p class="err" id="bErr"></p>
   <div class="dbtn"><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok" id="bOk">Speichern</button></div>
@@ -243,6 +243,6 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwsync.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script type="module" src="app.js?v=1.4.6"></script>
+<script type="module" src="app.js?v=1.5.0"></script>
 </body>
 </html>

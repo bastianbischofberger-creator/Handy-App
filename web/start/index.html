@@ -302,7 +302,7 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwsync.js?v=2"></script>
 <script src="../shared/fwarchiv.js?v=5"></script>
-<script src="../shared/fwzugriff.js?v=4" data-app="start"></script>
+<script src="../shared/fwzugriff.js?v=5" data-app="start"></script>
 <script src="../shared/fwplattform.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
 <script>
@@ -317,7 +317,14 @@ if (window.FWStamm) FWStamm.vorschlaege(['#eEl']);
   for (const a of document.querySelectorAll('a.tile')) { const ok = FWZugriff.allows(z, appOf(a.getAttribute('href'))); a.hidden = !ok; if (ok) n++; }
   const el = document.getElementById('zInfo'); el.hidden = false;
   el.textContent = z.test ? `Test der Rolle «${z.rolle || '–'}» mit Beispieldaten · ${n} App${n === 1 ? '' : 's'} freigegeben` : z.admin ? `Angemeldet als ${z.email} · Administrator (alle Apps)`
-    : `Angemeldet als ${z.name || z.email} · Rolle «${z.rolle || '–'}» · ${n} App${n === 1 ? '' : 's'} freigegeben`;
+    : z.wahl ? `Angemeldet als ${z.name || z.email} · noch keine Rolle gewählt (alle deine Rollen zusammen) · ${n} App${n === 1 ? '' : 's'}`
+    : `Angemeldet als ${z.name || z.email} · Rolle «${z.rolle || '–'}»${z.adminAls ? ' (Administrator)' : ''} · ${n} App${n === 1 ? '' : 's'} freigegeben`;
+  // mehrere Rollen (oder Administrator): Rolle wechseln
+  if (!z.test && z.email && FWZugriff.rollen && (FWZugriff.rollen().length || z.admin || z.adminAls)) {
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'zWahl'; b.textContent = FWZugriff.rollen().length > 1 || z.admin || z.adminAls ? 'Rolle / Name wechseln' : 'Name wechseln';
+    b.style.cssText = 'margin-left:8px;font:600 13px Barlow,sans-serif;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;padding:2px 10px;cursor:pointer';
+    b.addEventListener('click', () => FWZugriff.waehlen(true)); el.appendChild(b);
+  }
 })();
 </script>
 <script>
