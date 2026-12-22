@@ -30,6 +30,9 @@ async function boot() {
   }
   if (PUB && PUB.org) $('#org').textContent = PUB.org;
   if (!PUB || !PUB.eid) { msg('Zurzeit ist kein Ereignis eröffnet. Bitte später nochmals scannen.'); return; }
+  // QR-Code eines bestimmten Ereignisses (?e=…): gilt nur, solange genau dieses Ereignis läuft
+  const WANT = new URLSearchParams(location.search).get('e');
+  if (WANT && WANT !== PUB.eid) { msg('Dieser QR-Code gehört zu einem Ereignis, das nicht mehr läuft. Bitte den aktuellen QR-Code im KP scannen.'); return; }
   try { const m = await F.getDoc(F.doc(fs, 'mf_ereignisse', PUB.eid, 'checkin', uid)); MY = m.exists() ? m.data() : null; } catch (e) { MY = null; }
   msg(''); (P.nachname && RAENGE.includes(P.rang) && P.tel ? showMain : showProfile)();
 }

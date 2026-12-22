@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.16.0';
+const VERSION = '0.17.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -83,6 +83,7 @@ function LocalBackend() {
     put(id, coll, did, o) { const e = db.ereignisse[id]; if (!e) return; (e[coll] = e[coll] || {})[did] = clone(o); ch(); },
     putPublic() {},
     putAD() {},
+    async alarme() { return []; },
     del(id, coll, did) { const e = db.ereignisse[id]; if (!e) return; delete e[coll][did]; ch(); },
     delEreignis(id) { delete db.ereignisse[id]; persist(); emitList(); },
     exportAll() { return clone(db); },
@@ -128,6 +129,20 @@ async function CloudBackend(fbConfig) {
       return new Set(q.docs.map(x => x.id));
     },
     putJournal(jid, e) { w(F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', e.id), clone(e))); },
+    /* Bereits erhaltene Alarme (Handy-Alarm al_alarme + Alarmdisplay ad_state/current) ab Zeitpunkt «seit» */
+    async alarme(seit) {
+      const out = [];
+      try { const q = await F.getDocs(F.query(F.collection(fs, 'al_alarme'), F.where('t', '>=', seit), F.orderBy('t', 'desc'), F.limit(30)));
+        q.docs.forEach(d => out.push({ ...d.data(), id: 'al:' + d.id, src: 'Handy-Alarm' })); } catch (e) {}
+      try { const d = await F.getDoc(F.doc(fs, 'ad_state', 'current')); const v = d.exists() ? d.data() : null;
+        if (v && v.t && v.t >= seit) out.push({ ...v, id: 'ad:' + v.t, src: 'Alarmdisplay' }); } catch (e) {}
+      return out;
+    },
+    async endADAlarm(ts) {
+      try { const d = await F.getDoc(F.doc(fs, 'ad_state', 'current')); const v = d.exists() ? d.data() : null;
+        if (!v || !v.aktiv || !ts.includes(v.t)) return false;
+        await F.updateDoc(F.doc(fs, 'ad_state', 'current'), { aktiv: false, ende: Date.now() }); return true; } catch (e) { return false; }
+    },
     async getAD() { const d = await F.getDoc(F.doc(fs, 'ad_state', 'mf')); return d.exists() ? d.data() : null; },
     async putFile(eid, fid, meta, parts) {
       await Promise.all(parts.map((d, i) => F.setDoc(F.doc(E, eid, 'files', fid, 'chunks', String(i).padStart(3, '0')), { d })));
@@ -516,6 +531,8 @@ function renderStart() {
   if (!f.dataset.init) { const n = Date.now(); f.elements.name.value = 'Mehrfachereignis ' + dmy(n); f.elements.datum.value = dmy(n); f.elements.beginn.value = hm(n); f.dataset.init = '1';
     // Einsatz von der Startseite übernehmen (wird für das Gesamtjournal verknüpft)
     const FW = fwRead(); if (FW && !S.list.some(e => e.fw === 'fw-' + FW.t)) { f.elements.name.value = FW.bez; f.elements.el.value = FW.el || ''; } }
+  const dl = $('#elNamen'), nm = personal().map(pName).join('|'); if (dl.dataset.k !== nm) { dl.dataset.k = nm; dl.innerHTML = personal().map(p => `<option value="${esc(pName(p))}">`).join(''); }
+  renderUeb();
   $('#eList').innerHTML = S.list.length ? S.list.map(e => `<li><div><b>${esc(e.name || 'Ohne Bezeichnung')}</b><span>${e.el ? 'EL: ' + esc(e.el) + ' · ' : ''}${dt(e.start || e.created)}${e.n != null ? ' · ' + e.n + ' Aufträge' : ''}</span></div>
     <span class="tag ${e.closed ? 's-abg' : 's-offen'}">${e.closed ? 'Abgeschlossen' : 'Laufend'}</span><button data-open="${esc(e.id)}">Öffnen</button></li>`).join('') : '<li><span>Noch keine Ereignisse.</span></li>';
   $('#bBackup').hidden = !BE.exportAll; $('#lImport').hidden = !BE.importAll;
@@ -541,10 +558,94 @@ $('#fStart').addEventListener('submit', async e => {
     name: f.elements.name.value.trim() || 'Mehrfachereignis ' + dmy(Date.now()), el, code: newCode(), fu: f.elements.fu.value.trim(), kp: f.elements.kp.value.trim(), lage: f.elements.lage.value.trim() };
   if (R) { if (R.fw) meta.fw = R.fw; meta.ort = R.adr; if (R.lat != null) { meta.lat = R.lat; meta.lng = R.lng; } }
   else { const FW = fwRead(); if (FW && meta.name === FW.bez) { meta.fw = 'fw-' + FW.t; meta.ort = FW.adr || ''; } }
+  const ueb = NEU.sel.slice(); if (ueb.length) meta.alarme = ueb.flatMap(x => x.ids);
   const id = BE.create(meta); openE(id);
   log(`Ereignis eröffnet: ${meta.name}, Einsatzleiter ${el}${meta.kp ? ', KP ' + meta.kp : ''}${meta.lage ? ' – ' + meta.lage : ''}`);
+  uebernehmen(ueb); NEU.sel = [];
+  // Alarm, der noch auf dem TV im Depot steht und ins Ereignis übernommen wurde → beenden, damit der TV auf das Mehrfachereignis umstellt
+  const adT = ueb.flatMap(x => x.ids).filter(i => i.startsWith('ad:')).map(i => +i.slice(3));
+  if (adT.length && BE.endADAlarm) BE.endADAlarm(adT).then(ok => { if (ok) log('Alarm auf dem Bildschirm im Depot beendet (ins Ereignis übernommen)'); });
   f.reset(); delete f.dataset.init; $('#startErr').textContent = ''; go('dash');
 });
+
+/* ---------- Beim Öffnen: «Neues Mehrfachereignis eröffnen?» → erhaltene Einsätze übernehmen → Angaben ---------- */
+const H12 = 12 * 3600000;
+const NEU = { asked: false, list: [], sel: [], pick: new Set() };
+const dNeu = () => $('#dNeu');
+function neuShow(html) { $('#neuBody').innerHTML = html; if (!dNeu().open) dNeu().showModal(); }
+function askNeu() {
+  if (NEU.asked || S.eid || S.view !== 'start' || !may('eroeffnen')) return;
+  NEU.asked = true;
+  const lauf = S.list.filter(e => !e.closed);
+  if (lauf.length) {
+    neuShow(`<h3>Es läuft bereits ein Ereignis</h3><p>Damit nicht aus Versehen zwei Ereignisse laufen: Möchtest du das laufende öffnen?</p>
+      <ul class="elist">${lauf.slice(0, 3).map(e => `<li><div><b>${esc(e.name || 'Ohne Bezeichnung')}</b><span>${e.el ? 'EL: ' + esc(e.el) + ' · ' : ''}seit ${dt(e.start || e.created)}</span></div><button class="pri" type="button" data-neu-open="${esc(e.id)}">Öffnen</button></li>`).join('')}</ul>
+      <div class="dbtn"><button type="button" data-neu="nein">Nein</button><button type="button" data-neu="ja">Trotzdem neues eröffnen</button></div>`);
+  } else {
+    neuShow(`<h3>Neues Mehrfachereignis eröffnen?</h3><p>Mit dem Eröffnen startet auch das Journal.</p>
+      <div class="dbtn"><button type="button" data-neu="nein">Nein</button><button class="pri" type="button" data-neu="ja">Ja, eröffnen</button></div>`);
+  }
+}
+/* gleicher Alarm aus Handy-Alarm und Alarmdisplay nur einmal zeigen */
+function alarmListe(roh) {
+  const out = [], norm = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  for (const a of roh.sort((x, y) => (x.src === 'Handy-Alarm' ? 0 : 1) - (y.src === 'Handy-Alarm' ? 0 : 1))) {
+    const d = out.find(o => Math.abs((o.t || 0) - (a.t || 0)) < 600000 && !!o.test === !!a.test && (norm(o.stw) === norm(a.stw) || (a.adr && norm(o.adr) === norm(a.adr))));
+    if (d) { d.ids.push(a.id); d.srcs.push(a.src); if (!d.adr && a.adr) d.adr = a.adr; if (d.lat == null && a.lat != null) { d.lat = a.lat; d.lng = a.lng; } if (!d.bem && a.bem) d.bem = a.bem; continue; }
+    out.push({ id: a.id, ids: [a.id], srcs: [a.src], t: a.t, test: !!a.test, stw: a.stw || '', adr: a.adr || '', bem: a.bem || '', lat: a.lat ?? null, lng: a.lng ?? null });
+  }
+  return out.sort((x, y) => y.t - x.t);
+}
+const schonIn = a => S.list.find(e => (e.alarme || []).some(i => a.ids.includes(i)));
+async function neuStep2() {
+  neuShow('<h3>Bereits erhaltene Einsätze übernehmen?</h3><p class="hint">Suche Alarme der letzten 12 Stunden …</p>');
+  let roh = []; try { roh = await BE.alarme(Date.now() - H12); } catch (e) {}
+  NEU.list = alarmListe(roh);
+  if (!NEU.pick.size && !NEU.sel.length) NEU.list.forEach(a => { if (!a.test && !schonIn(a)) NEU.pick.add(a.id); });
+  if (NEU.sel.length) NEU.pick = new Set(NEU.sel.map(a => a.id));
+  renderNeu2();
+}
+function renderNeu2() {
+  const L = NEU.list;
+  const li = L.map(a => { const sch = schonIn(a);
+    return `<li><label class="nchk"><input type="checkbox" data-neu-pick="${esc(a.id)}"${NEU.pick.has(a.id) ? ' checked' : ''}>
+      <span class="ntx"><strong>${hm(a.t)} · ${esc(a.stw || 'Alarm')}</strong>${a.test ? ' <span class="tag p3">Test</span>' : ''}${sch ? ` <span class="tag s-abg">schon in «${esc(sch.name || 'Ereignis')}»</span>` : ''}
+      <small>${esc(a.adr || (a.lat != null ? 'Kartenpunkt ohne Adresse' : 'ohne Adresse'))}${a.lat != null ? ' · auf der Karte' : ''} · ${dmy(a.t)} · ${esc([...new Set(a.srcs)].join(' + '))}</small></span></label></li>`; }).join('');
+  const n = L.filter(a => NEU.pick.has(a.id)).length;
+  neuShow(`<h3>Bereits erhaltene Einsätze übernehmen?</h3>
+    ${L.length ? `<p>Alarme der letzten 12 Stunden. Angehakte Einsätze werden als Aufträge ins neue Ereignis übernommen.</p><ul class="elist nlist">${li}</ul>`
+      : '<p>In den letzten 12 Stunden sind keine Alarme eingegangen' + (SY.mode === 'cloud' ? '' : ' (ohne Synchronisation sieht die App keine Alarme)') + '.</p>'}
+    <div class="dbtn"><button type="button" data-neu="zurueck">Zurück</button>${L.length ? '<button type="button" data-neu="keine">Keine übernehmen</button>' : ''}<button class="pri" type="button" data-neu="weiter">${n ? n + ' übernehmen, weiter' : 'Weiter'}</button></div>`);
+}
+function neuStep3(keine) {
+  NEU.sel = keine ? [] : NEU.list.filter(a => NEU.pick.has(a.id));
+  dNeu().close(); renderUeb();
+  const f = $('#fStart'); setTimeout(() => (f.elements.el.value ? f.elements.name : f.elements.el).focus(), 50);
+}
+function renderUeb() {
+  const b = $('#startUeb'), L = NEU.sel; b.hidden = !L.length;
+  b.innerHTML = L.length ? `<b>${L.length === 1 ? '1 Einsatz wird' : L.length + ' Einsätze werden'} als Auftrag übernommen</b><ul>${L.map(a => `<li>${hm(a.t)} · ${esc(a.stw || 'Alarm')} · ${esc(a.adr || 'ohne Adresse')}</li>`).join('')}</ul><button type="button" class="ghost" data-neu="aendern">Auswahl ändern</button>` : '';
+}
+dNeu().addEventListener('click', e => {
+  const o = e.target.closest('[data-neu-open]'); if (o) { dNeu().close(); openE(o.dataset.neuOpen); go('dash'); return; }
+  const b = e.target.closest('[data-neu]'); if (!b) return; const k = b.dataset.neu;
+  if (k === 'nein') dNeu().close(); else if (k === 'ja') neuStep2(); else if (k === 'zurueck') { NEU.asked = false; dNeu().close(); askNeu(); }
+  else if (k === 'keine') neuStep3(true); else if (k === 'weiter') neuStep3(false);
+});
+dNeu().addEventListener('change', e => { const c = e.target.closest('[data-neu-pick]'); if (!c) return; c.checked ? NEU.pick.add(c.dataset.neuPick) : NEU.pick.delete(c.dataset.neuPick); renderNeu2(); });
+$('#startUeb').addEventListener('click', e => { if (e.target.closest('[data-neu="aendern"]')) neuStep2(); });
+$('#bNeuAlarme').addEventListener('click', () => { if (!may('eroeffnen')) return nope(); neuStep2(); });
+/* angehakte Alarme als Aufträge ins frisch eröffnete Ereignis */
+function uebernehmen(L) {
+  const ar = arten(), lc = s => String(s || '').toLowerCase();
+  [...L].sort((x, y) => x.t - y.t).forEach((x, i) => {
+    const art = ar.find(a => lc(a) === lc(x.stw)) || x.stw || 'Alarm';
+    const adresse = x.adr || (x.lat != null ? `Kartenpunkt ${(+x.lat).toFixed(5)}, ${(+x.lng).toFixed(5)}` : 'ohne Adresse');
+    const a = { id: uid(), nr: i + 1, tEin: x.t || Date.now(), quelle: 'Alarm', art, adresse, lat: x.lat, lng: x.lng, melder: '', tel: '', text: [x.bem, x.test ? 'Test-Alarm' : ''].filter(Boolean).join(' · '), anh: [],
+      prio: null, sosi: false, status: 'offen', sub: null, assigned: [], alarm: x.ids };
+    saveA(a); log(`Auftrag ${a.nr} übernommen aus Alarm ${hm(a.tEin)} (${[...new Set(x.srcs)].join(' + ')}): ${a.art} · ${a.adresse}`);
+  });
+}
 
 /* ---------- 1 Dashboard ---------- */
 function renderDash() {
@@ -1128,7 +1229,8 @@ $('#bCloseE').onclick = () => {
 };
 
 /* ---------- QR-Code für die Anmeldung ---------- */
-const ciUrl = () => new URL('checkin.html', location.href).href;
+/* QR-Code gehört genau zu diesem Ereignis (?e=Kennung); läuft das Ereignis nicht mehr, nimmt die Anmeldeseite ihn nicht an */
+const ciUrl = () => { const u = new URL('checkin.html', location.href); if (S.eid) u.searchParams.set('e', S.eid); return u.href; };
 function qrSvg(text, cell) { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag(cell || 8, 2); }
 document.addEventListener('click', e => { if (e.target.closest('#bQR')) openQR(); });
 function openQR() {
@@ -1141,8 +1243,8 @@ $('#bQrPrint').onclick = () => {
   const u = ciUrl(), w = window.open('', '_blank'); if (!w || !window.qrcode) return;
   w.document.write(`<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><title>Anmeldung im Depot</title><style>body{font-family:Helvetica,Arial,sans-serif;text-align:center;margin:40px}
     h1{font-size:34px;margin:10px 0}p{font-size:18px}svg{width:340px;height:340px}img{width:110px}</style></head><body>
-    <img src="${new URL('logo.png', location.href).href}" alt=""><h1>Anmeldung im Depot</h1><p>${esc(S.settings.org || '')}</p>${qrSvg(u, 10)}
-    <p><b>1.</b> QR-Code mit dem Handy scannen &nbsp; <b>2.</b> Angaben erfassen (nur beim ersten Mal) &nbsp; <b>3.</b> Code vom Bildschirm im KP eingeben</p><p style="font-size:13px;color:#555">${esc(u)}</p>
+    <img src="${new URL('logo.png', location.href).href}" alt=""><h1>Anmeldung im Depot</h1><p>${esc(S.settings.org || '')}<br><b>${esc(S.meta.name || '')}</b></p>${qrSvg(u, 10)}
+    <p><b>1.</b> QR-Code mit dem Handy scannen &nbsp; <b>2.</b> Angaben erfassen (nur beim ersten Mal) &nbsp; <b>3.</b> Code vom Bildschirm im KP eingeben</p><p style="font-size:15px">Gilt nur für dieses Ereignis.</p><p style="font-size:13px;color:#555">${esc(u)}</p>
     </body></html>`);
   w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 500);
 };
@@ -1239,7 +1341,7 @@ function start() {
   if (started) return; started = true;
   BE.watchSettings(s => { S.raw = s || {}; mergeSettings(); processCheckins(); render(); publish(); });
   BE.watchStamm(d => { S.stamm = d; mergeSettings(); processCheckins(); render(); publish(); });
-  BE.watchList(l => { S.list = l; if (S.view === 'start') renderStart(); });
+  BE.watchList(l => { S.list = l; if (S.view === 'start') renderStart(); if (!NEU.asked) setTimeout(askNeu, SY.mode === 'cloud' ? 1500 : 300); });
   const last = LP.get('eid');
   if (last && (!BE.has || BE.has(last))) { openE(last); go(LP.get('view') || 'dash'); } else go('start');
 }
