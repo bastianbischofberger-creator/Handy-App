@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.2.3';
+const VERSION = '1.4.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -63,6 +63,7 @@ $('#fLogin').addEventListener('submit', async e => {
 let started = false;
 function start() {
   if (started) return; started = true;
+  felderCloud();
   // Vorlagen der Kachel «Checkliste»
   F.onSnapshot(F.collection(fs, 'cl_vorlagen'), q => { const l = q.docs.map(d => ({ id: d.id, ...d.data() })); if (l.length || !q.metadata.fromCache) { S.cl = l.length ? l : FWCL.DEFAULTS; FWCL.writeCache(S.cl); } render(); }, e => { if (!S.cl.length) S.cl = FWCL.DEFAULTS; render(); fail(e); });
   // Einsatzpläne (Ort und Stichwort) – direkt aus der Datenbank, falls auf diesem Gerät noch kein Index liegt
@@ -278,7 +279,9 @@ let map = null, lay = null, mapReset = false, lkFit = false, lkInfo = null;
 function drawMap() {
   if (!S.E || !window.L) return;
   if (!map) { map = L.map('map', { zoomControl: true, attributionControl: false }).setView((window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]), window.FWPlattform ? FWPlattform.zoom(14) : 14);
-    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 20 }).addTo(map); // Luftbild (Bastian 2026-12-22) lay = L.layerGroup().addTo(map);
+    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 20 }).addTo(map); // Luftbild (Bastian 2026-12-22)
+    lay = L.layerGroup().addTo(map);
+    if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe($('#map'));   // Feld grösser / kleiner
     map.on('zoomend', () => { if (S.lk) drawMap(); });   // Symbole der Skizze wachsen mit dem Zoom
     const Info = L.Control.extend({ onAdd: () => { lkInfo = L.DomUtil.create('div', 'lkInfo'); return lkInfo; } });
     new Info({ position: 'bottomleft' }).addTo(map); }
@@ -335,6 +338,20 @@ $('#dRh').addEventListener('close', () => {
   if ($('#dRh').returnValue !== 'ok' || !S.E) return; const t = $('#dRh').querySelector('[name=txt]').value.trim();
   upd({ rh: { int: rhInt, last: Date.now() } }); jEntry('Lagebeurteilung' + (t ? ': ' + t : ' erfolgt') + (rhInt ? ` (nächste in ${rhInt} Min.)` : ''), 'text');
 });
+
+/* ---------- Felder anordnen (felder.js) ---------- */
+$('#bFeld').onclick = () => { if ($('#dEin').open) $('#dEin').close(); FWFelder.edit(true); };
+// Höhe des roten Kopfs: Leiste «Felder anordnen» klebt direkt darunter
+if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--el-top', ($('.top').offsetHeight + 8) + 'px')).observe($('.top'));
+// Anordnung pro Konto: config/el_felder_<E-Mail> (kommt so auf ein anderes iPad mit); ohne Zugriff bleibt sie auf dem Gerät
+let felderSub = false;
+function felderCloud() {
+  if (felderSub || !S.user || !S.user.email || !window.FWFelder) return; felderSub = true;
+  const ref = F.doc(fs, 'config', 'el_felder_' + S.user.email.toLowerCase());
+  F.onSnapshot(ref, d => { if (d.exists()) { try { FWFelder.remote(JSON.parse(d.data().d)); } catch (e) {} } }, soft);
+  let t = null;
+  FWFelder.cloud({ save: L => { clearTimeout(t); t = setTimeout(() => F.setDoc(ref, { d: JSON.stringify(L), t: L.t }).catch(soft), 800); } });
+}
 
 /* ---------- Übergabe / Ende ---------- */
 $('#bEin').onclick = () => $('#dEin').showModal();
