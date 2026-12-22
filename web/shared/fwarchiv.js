@@ -185,6 +185,10 @@ function fileList(D, E) {
   D.journale.forEach((j, i) => L.push({ path: `Journale/Journal_${pad(i + 1)}_${slug(j.title)}.pdf`, grp: 'Journale', label: `Journal «${j.title || 'ohne Titel'}» (${(j.eintraege || []).length} Einträge)`, make: async () => {
     const P = pdfDoc('Einsatzjournal - ' + (j.title || ''), [j.ort || '', `Einsatzleiter: ${j.el || '-'}  -  Journalführung: ${j.fu || '-'}  -  ${dt(j.start)} bis ${j.closed ? dt(j.end) : 'laufend'}`]);
     P.rows(j.eintraege.map(e => ({ t: e.t, text: e.text, by: e.who, prio: !!e.prio }))); return P.done(foot); } }));
+  // Mittelübersicht: was im Einsatz war (eigene Fahrzeuge, höchste AdF-Zahl, Partner & Externe) – ohne Uhrzeiten
+  if (window.FWMittel) D.journale.forEach((j, i) => { if (!j.mittel || FWMittel.bericht(j.mittel).leer) return;
+    L.push({ path: `Mittel/Mittel_${pad(i + 1)}_${slug(j.title)}.pdf`, grp: 'Übersicht', label: `Mittelübersicht «${j.title || 'ohne Titel'}» (was im Einsatz war)`,
+      make: async () => FWMittel.pdf(j.mittel, { title: j.title, ort: j.ort, el: j.el, start: j.start, org: window.FWPlattform ? FWPlattform.kurz() : '' }) }); });
   D.mf.forEach((e, i) => {
     L.push({ path: `Mehrfachereignisse/Ereignisrapport_${pad(i + 1)}_${slug(e.name)}.pdf`, grp: 'Mehrfachereignisse', label: `Ereignisrapport «${e.name || ''}» (${(e.auftraege || []).length} Aufträge)`, make: async () => mfPdf(e, foot) });
     L.push({ path: `Mehrfachereignisse/Journal_${pad(i + 1)}_${slug(e.name)}.pdf`, grp: 'Mehrfachereignisse', label: `Journal «${e.name || ''}» (${(e.log || []).length} Einträge)`, make: async () => mfJournalPdf(e, foot) });
