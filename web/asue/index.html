@@ -344,7 +344,7 @@ label select+input{margin-top:6px}
     <button id="bList">Dashboard</button>
     <button id="bView" title="Ansicht wechseln"></button><button id="bLog" aria-pressed="false" title="Journal ein- und ausblenden">Journal</button>
     <button id="bExp" class="icob" title="Lage per QR-Code teilen" aria-label="Lage teilen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
-    <button id="bSet" class="icob" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    <button id="bSet" class="icob" title="Optionen" aria-label="Optionen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   </div>
   <button type="button" class="sync" id="sync" title="Antippen: jetzt synchronisieren">Startet …</button>
 </div>
@@ -411,7 +411,7 @@ label select+input{margin-top:6px}
 </form></dialog>
 
 <dialog id="dS"><form method="dialog" id="fS">
-  <h3>Einstellungen</h3>
+  <h3>Optionen</h3>
   <label>Dieses Gerät wird benutzt von (erscheint im Journal)
     <select name="devSel"><option value="">– bitte wählen –</option><option>Atemschutzüberwacher</option><option>Atemschutzoffizier</option><option value="__other">Anderer Name …</option></select>
     <input name="dev" placeholder="z. B. iPad 1" hidden></label>
@@ -564,6 +564,6 @@ label select+input{margin-top:6px}
 <script src="../shared/fwform.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script src="app.js?v=3.12.2"></script>
+<script src="app.js?v=3.12.3"></script>
 </body>
 </html>
