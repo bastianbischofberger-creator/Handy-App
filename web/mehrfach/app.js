@@ -1378,8 +1378,12 @@ function mergeSettings() {
 }
 /* ================= Start ================= */
 let started = false;
+// Aus Einstellungen › Muster / Demo: ?muster=demo legt einmal ein Demo-Ereignis an
+const muDemo = new URLSearchParams(location.search).get('muster') === 'demo';
+if (muDemo) try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
 function start() {
   if (started) return; started = true;
+  if (muDemo) setTimeout(() => demo(), 1500);
   BE.watchSettings(s => { S.raw = s || {}; mergeSettings(); processCheckins(); render(); publish(); });
   BE.watchStamm(d => { S.stamm = d; mergeSettings(); processCheckins(); render(); publish(); });
   BE.watchList(l => { S.list = l; if (S.view === 'start') renderStart(); if (!NEU.asked) setTimeout(askNeu, SY.mode === 'cloud' ? 1500 : 300); });

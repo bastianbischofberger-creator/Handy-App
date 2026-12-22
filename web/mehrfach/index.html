@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=3"></script>
-<script src="../shared/fwzugriff.js?v=5" data-app="mehrfach"></script>
-<script src="../shared/fwplattform.js?v=1"></script>
+<script src="../shared/fwzugriff.js?v=6" data-app="mehrfach"></script>
+<script src="../shared/fwplattform.js?v=3"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Mehrfachereignisse</title>
@@ -312,7 +312,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
         <h3>Laufendes oder früheres Ereignis öffnen</h3>
         <ul class="elist" id="eList"></ul>
         <p class="hint" style="margin-top:12px">Ohne Synchronisation liegen die Daten nur auf diesem Gerät. Sichere sie ab und zu als Datei.</p>
-        <div class="row"><button id="bBackup">Daten sichern</button><label class="btn" id="lImport" style="margin:0">Daten laden<input type="file" id="fImport" accept=".json,application/json" hidden></label><button class="ghost" id="bDemo">Demo-Ereignis</button></div>
+        <div class="row"><button id="bBackup">Daten sichern</button><label class="btn" id="lImport" style="margin:0">Daten laden<input type="file" id="fImport" accept=".json,application/json" hidden></label><button class="ghost" id="bDemo" data-fw-muster>Demo-Ereignis</button></div>
         <p class="err" id="eMsg" style="color:var(--ok)"></p>
       </div>
     </div>

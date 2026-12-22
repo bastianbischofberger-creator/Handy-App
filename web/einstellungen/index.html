@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=3"></script>
-<script src="../shared/fwzugriff.js?v=5" data-app="einstellungen"></script>
-<script src="../shared/fwplattform.js?v=2"></script>
+<script src="../shared/fwzugriff.js?v=6" data-app="einstellungen"></script>
+<script src="../shared/fwplattform.js?v=3"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Einstellungen</title>
@@ -119,7 +119,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <body>
 <header class="top">
   <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" alt="FW RTL" data-fw-logo></a>
-  <h1>Einstellungen<small>Plattform · Grunddaten · Zugriffe</small></h1>
+  <h1>Einstellungen<small>Plattform · Grunddaten · Zugriffe · Muster</small></h1>
   <span class="sync" id="sync">Startet …</span>
   <div id="clock">--:--</div>
 </header>
@@ -137,9 +137,12 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <button type="button" data-t="rollen">Rollen <small id="cR"></small></button>
       <button type="button" data-t="benutzer">Benutzer <small id="cB"></small></button>
     </div></div>
+    <div class="grp"><span class="gl">4 · Muster / Demo</span><div class="gb">
+      <button type="button" data-t="muster">Muster / Demo <small id="cMu"></small></button>
+    </div></div>
   </nav>
   <section class="card" id="pList">
-    <div class="bar"><h2 id="lTitle" style="margin:0;flex:1 1 140px">Personen</h2><button type="button" id="bMusterTab">Muster einfügen</button><button type="button" class="pri" id="bAdd">+ Hinzufügen</button></div>
+    <div class="bar"><h2 id="lTitle" style="margin:0;flex:1 1 140px">Personen</h2><button type="button" class="pri" id="bAdd">+ Hinzufügen</button></div>
     <p class="info" id="lInfo"></p>
     <div class="bar" id="qBar"><input id="q" type="search" placeholder="Suchen …" autocomplete="off" style="margin:0"></div>
     <ul class="lst" id="list"></ul>
@@ -178,9 +181,30 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     </form>
     <p class="mute" id="meta" style="margin:16px 0 0;font-size:13px"></p>
   </section>
+  <section class="card" id="pMuster" hidden>
+    <h2>Muster / Demo</h2>
+    <p class="info">Alles Erfundene an einem Ort: Musterdaten einfügen und wieder löschen, das Demo starten und den Bildschirm nach dem Login ansehen. Muster sind mit «Muster» markiert. <b>Gelöscht werden nur Muster</b> – was du bearbeitet hast, gilt nicht mehr als Muster und bleibt.</p>
+    <div class="sec">KNÖPFE IN DEN APPS</div>
+    <label class="chk" style="min-height:52px"><input type="checkbox" id="swMuster"> Muster- und Demo-Knöpfe in den Apps anzeigen</label>
+    <p class="mute" id="swInfo" style="margin:2px 0 16px;font-size:14.5px">Gilt für alle Geräte: «Musterpläne» (Einsatzpläne), «Demo-Einsatz» (ASÜ), «Demo-Ereignis» (Mehrfachereignisse), «Demo» (Startseite). Ein laufendes Demo oder ein Rollen-Test lässt sich immer beenden.</p>
+    <div class="sec">MUSTERDATEN</div>
+    <ul class="lst" id="muList"></ul>
+    <div class="bar" style="margin-top:12px"><button type="button" class="danger" id="bMuAll">Alle Muster löschen</button></div>
+    <div class="sec" style="margin-top:18px">DEMO-EINSÄTZE IN DEN APPS</div>
+    <ul class="lst">
+      <li><span class="tx"><b>ASÜ: Demo-Einsatz</b><small>Ein Einsatz «Demo / Übung» mit 3 Trupps in der echten ASÜ. Danach in der ASÜ wie jeden Einsatz abschliessen (Einsätze werden nie gelöscht).</small></span><a class="btn" href="../asue/?muster=demo">Anlegen</a></li>
+      <li><span class="tx"><b>Mehrfachereignisse: Demo-Ereignis</b><small>Ein Ereignis «Demo Mehrfachereignis» mit Beispiel-Aufträgen. Danach dort abschliessen.</small></span><a class="btn" href="../mehrfach/?muster=demo">Anlegen</a></li>
+    </ul>
+    <div class="sec" style="margin-top:18px">DEMO-MODUS</div>
+    <p class="mute" style="margin:0 0 10px;font-size:14.5px">Alle Apps laufen mit erfundenen Fällen in Rheineck, Thal und Lutzenberg – nur auf diesem Gerät. Nichts geht an echte Handys, TVs oder in eure Daten.</p>
+    <div class="bar"><button type="button" id="bDemoStart">Demo starten</button></div>
+    <div class="sec" style="margin-top:18px">BILDSCHIRM NACH DEM LOGIN</div>
+    <p class="mute" style="margin:0 0 10px;font-size:14.5px">Zeigt, was ein Benutzer nach dem Anmelden sieht: zuerst «Als was arbeitest du?» (bei mehreren Rollen), dann «Wer bist du?». Mit allen deinen Rollen. Es wird nichts gespeichert, deine Wahl auf diesem Gerät bleibt.</p>
+    <div class="bar"><button type="button" id="bLoginPv">Vorschau zeigen</button></div>
+  </section>
   <section class="card" id="pStammMehr" hidden>
     <details>
-      <summary style="cursor:pointer;font-weight:600">Mehr zu den Grunddaten: wo sie genutzt werden, übernehmen, Musterdaten</summary>
+      <summary style="cursor:pointer;font-weight:600">Mehr zu den Grunddaten: wo sie genutzt werden, übernehmen</summary>
       <div class="sec" style="margin-top:14px">WO DIE GRUNDDATEN GENUTZT WERDEN</div>
       <ul class="uses">
         <li><b>Personen</b>: ASÜ (Namen beim Trupp erfassen, Atemschutz-Nr. im QR-Code), Mehrfachereignisse (Personal disponieren), Handy-Alarm (Handys anmelden, wer kommt), als Vorschläge beim Tippen: Startseite (Einsatzleiter), Einsatzjournal (Name, Einsatzleiter, Journalführer), Schichtplanung (Verantwortlich, Eintragen), Schadenmeldung (Gemeldet von)</li>
@@ -189,9 +213,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <div class="sec" style="margin-top:18px">AUS DEN APPS ÜBERNEHMEN</div>
       <p class="mute" style="margin:0 0 10px;font-size:14.5px">Holt Personen, Fahrzeuge und Geräte, die noch in der ASÜ oder bei den Mehrfachereignissen erfasst sind und hier fehlen. Musterdaten werden übersprungen.</p>
       <button type="button" id="bImp">Fehlende übernehmen</button>
-      <div class="sec" style="margin-top:18px">MUSTERDATEN ZUM AUSPROBIEREN</div>
-      <p class="mute" style="margin:0 0 10px;font-size:14.5px">60 erfundene AdF mit Grad, Funktion und Atemschutz-Nr., 10 Fahrzeuge und 7 Geräte (je mit dem Knopf «Muster-… einfügen» oben in der Liste). Sie sind mit «Muster» markiert und lassen sich jederzeit mit einem Tipp wieder entfernen. Eigene Einträge bleiben dabei erhalten.</p>
-      <div class="bar"><button type="button" id="bMuster">60 Muster-AdF einfügen</button><button type="button" class="danger" id="bMusterDel">Musterdaten löschen <span id="cM"></span></button></div>
+      <p class="mute" style="margin:14px 0 0;font-size:14.5px">Musterdaten zum Ausprobieren: unter «4 · Muster / Demo».</p>
     </details>
   </section>
 </main>
@@ -243,6 +265,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwsync.js?v=1"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=5"></script>
-<script type="module" src="app.js?v=1.5.0"></script>
+<script src="../shared/fwmusterplaene.js?v=2"></script>
+<script type="module" src="app.js?v=1.6.0"></script>
 </body>
 </html>

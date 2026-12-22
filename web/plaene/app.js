@@ -169,7 +169,7 @@ $('#bMuster').onclick = async () => {
   if (!S.user) return msg('Zuerst anmelden');
   if (!window.FWMuster) return msg('Musterpläne nicht geladen');
   const have = FWMuster.list.filter(o => S.list.some(x => x.id === o.id)).length;
-  if (!confirm(`${FWMuster.list.length} Musterpläne (frei erfunden, «MUSTER» im Namen) für Rheineck, Thal und Lutzenberg speichern?${have ? ' Bereits vorhandene Musterpläne werden ersetzt.' : ''} Sie lassen sich einzeln wieder löschen.`)) return;
+  if (!confirm(`${FWMuster.list.length} Musterpläne (frei erfunden, «MUSTER» im Namen) für Rheineck, Thal und Lutzenberg speichern?${have ? ' Bereits vorhandene Musterpläne werden ersetzt.' : ''} Löschen: einzeln oder in Einstellungen › Muster / Demo.`)) return;
   $('#bMuster').disabled = true;
   try { await FWMuster.saveAll((p, d) => F.setDoc(F.doc(fs, ...p.split('/')), d), S.user.email, (n, all) => msg(`Musterplan ${n} von ${all} wird gespeichert …`)); msg('Musterpläne gespeichert ✓'); }
   catch (e) { fail(e); }

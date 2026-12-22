@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
-   → 3 Zugriffe (Rollen, Benutzer) → Apps.
+   → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau, Schalter für die Muster-Knöpfe in den Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -76,6 +76,8 @@ function start() {
     ? 'Rollen und Benutzer brauchen die neuen Firebase-Regeln. Bitte zuerst die Regeln in der Firebase-Konsole veröffentlichen (Anleitung von Claude).'
     : 'Rollen/Benutzer: Sync-Fehler ' + (e && (e.code || e.message)); render(); };
   F.onSnapshot(F.collection(fs, 'rollen'), q => { S.rollen = q.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => cmp(a.name || '', b.name || '')); S.zErr = ''; render(); }, zFail);
+  // Musterpläne (App Einsatzpläne): nur Einträge mit muster == true
+  F.onSnapshot(F.query(F.collection(fs, 'pl_objekte'), F.where('muster', '==', true)), q => { S.plMuster = q.docs.map(x => x.id); render(); }, e => console.warn('pl_objekte', e));
   F.onSnapshot(F.collection(fs, 'benutzer'), q => { S.benutzer = q.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => cmp(a.name || a.id, b.name || b.id)); S.zErr = ''; render(); }, zFail);
 }
 
@@ -151,9 +153,10 @@ function render() {
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === S.tab);
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
-  $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab];
-  const nM = ['personen', 'fahrzeuge', 'geraete'].reduce((n, k) => n + d[k].filter(x => x.muster).length, 0);
-  $('#cM').textContent = nM ? `(${nM})` : ''; $('#bMusterDel').disabled = !nM;
+  $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster';
+  const nM = ['personen', 'fahrzeuge', 'geraete'].reduce((n, k) => n + d[k].filter(x => x.muster).length, 0) + (S.plMuster ? S.plMuster.length : 0);
+  $('#cMu').textContent = nM || '';
+  if (S.tab === 'muster') return renderMuster();
   if (S.tab === 'rollen') return renderRollen();
   if (S.tab === 'benutzer') return renderBenutzer();
   if (S.tab === 'allg') {
@@ -170,7 +173,7 @@ function render() {
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
-  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#bMusterTab').textContent = 'Muster einfügen'; $('#bMusterTab').title = 'Muster-' + T.t + ' einfügen'; $('#qBar').hidden = l.length < 8;
+  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#qBar').hidden = l.length < 8;
   const q = norm(S.q);
   const hit = x => !q || norm(Object.values(x).join(' ')).includes(q);
   const rows = l.filter(hit).map(x => S.tab === 'personen'
@@ -210,6 +213,7 @@ fOrg.addEventListener('submit', async e => {
   const v = { name, kurz: f.kurz.value.trim(), logo: logo || '', upd: Date.now(), by: S.user.email };
   if (lat != null) { v.lat = lat; v.lng = lng; v.ort = $('#qOrt').value.trim() || (S.pf && S.pf.ort) || ''; }
   if (zoom != null) v.zoom = Math.round(zoom);
+  if (S.pf && typeof S.pf.muster === 'boolean') v.muster = S.pf.muster; // Schalter «Muster-Knöpfe» (Muster / Demo) behalten
   if (JSON.stringify(v).length > 900000) { orgStatus('Nicht gespeichert: das Logo ist zu gross. Bitte ein kleineres Bild wählen.'); return; }
   orgStatus('Speichert …', true);
   try { await F.setDoc(DP, v); }
@@ -292,7 +296,7 @@ $('#fEd').addEventListener('submit', e => {
   save({ ...S.d, [E.tab]: l }, 'Gespeichert');
 });
 /* ---------- Musterdaten ---------- */
-function musterEinfuegen(tab) {
+function musterEinfuegen(tab, bleiben) {
   if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
   // Alte Muster ersetzen (bearbeitete sind keine Muster mehr und bleiben)
   const own = S.d[tab].filter(x => !x.muster), ids = new Set(own.map(x => x.id));
@@ -305,14 +309,77 @@ function musterEinfuegen(tab) {
     add = (tab === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : FWStamm.musterGeraete()).filter(m => !have.has(norm(m.name))).map(m => ({ ...m, id: ids.has(m.id) ? uid('m') : m.id }));
   }
   if (!add.length) return msg('Nichts einzufügen – alles schon da.');
-  save({ ...S.d, [tab]: [...own, ...add] }, `${add.length} Muster-${TAB[tab].t} eingefügt`); S.tab = tab; render();
+  save({ ...S.d, [tab]: [...own, ...add] }, `${add.length} Muster-${TAB[tab].t} eingefügt`); if (!bleiben) S.tab = tab; render();
 }
-$('#bMuster').onclick = () => musterEinfuegen('personen');
-$('#bMusterTab').onclick = () => { if (TAB[S.tab]) musterEinfuegen(S.tab); };
-$('#bMusterDel').onclick = () => confirmBox('Musterdaten löschen?', 'Alle mit «Muster» markierten Einträge werden in allen Apps entfernt. Eigene Einträge bleiben.', () => {
-  const k = l => l.filter(x => !x.muster);
-  save({ ...S.d, personen: k(S.d.personen), fahrzeuge: k(S.d.fahrzeuge), geraete: k(S.d.geraete) }, 'Musterdaten gelöscht');
+/* ---------- 4 · Muster / Demo ---------- */
+const MU = [
+  { k: 'personen', t: 'Personen', info: n => `${n} Muster-AdF mit Grad, Funktion und Atemschutz-Nr.` },
+  { k: 'fahrzeuge', t: 'Fahrzeuge', info: n => `${n} Muster-Fahrzeuge (TLF, HLF, ADL …)` },
+  { k: 'geraete', t: 'Geräte', info: n => `${n} Muster-Geräte (Wassersauger, Pumpen …)` },
+  { k: 'plaene', t: 'Einsatzpläne', info: n => `${n} erfundene Pläne mit PDF in Rheineck, Thal, Lutzenberg und auf der A1 St. Gallen – St. Margrethen` }
+];
+const muAnz = k => k === 'plaene' ? (S.plMuster || []).length : (S.d[k] || []).filter(x => x.muster).length;
+const muMax = k => k === 'plaene' ? (window.FWMuster ? FWMuster.list.length : 0) : k === 'personen' ? FWStamm.musterPersonen().length : (k === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : FWStamm.musterGeraete()).length;
+function renderMuster() {
+  const sw = $('#swMuster'); sw.checked = !!(S.pf && S.pf.muster === true); sw.disabled = !S.user || S.muBusy;
+  $('#muList').innerHTML = MU.map(m => { const n = muAnz(m.k);
+    return `<li><span class="tx"><b>${esc(m.t)}</b><small><b style="font-size:13.5px;color:${n ? 'var(--old)' : 'var(--mute)'}">${n ? 'Gespeichert: ' + n + ' Muster' : 'Keine Muster gespeichert'}</b> · ${esc(m.info(muMax(m.k)))}</small></span>`
+      + `<button type="button" data-mi="${m.k}"${S.muBusy ? ' disabled' : ''}>Einfügen</button><button type="button" class="danger" data-md="${m.k}"${n && !S.muBusy ? '' : ' disabled'}>Löschen</button></li>`; }).join('');
+  $('#bMuAll').disabled = S.muBusy || !MU.some(m => muAnz(m.k));
+  const on = !!(window.FWDemo && FWDemo.on); $('#bDemoStart').textContent = on ? 'Demo beenden' : 'Demo starten';
+}
+async function planeEinfuegen() {
+  if (!window.FWMuster) return msg('Musterpläne nicht geladen.');
+  S.muBusy = true; render();
+  try { await FWMuster.saveAll((p, d) => F.setDoc(F.doc(fs, ...p.split('/')), d), S.user.email, (n, all) => msg(`Musterplan ${n} von ${all} wird gespeichert …`)); msg(`${FWMuster.list.length} Musterpläne gespeichert`); }
+  catch (e) { fail(e); }
+  S.muBusy = false; render();
+}
+async function planeLoeschen(quiet) {
+  const ids = [...(S.plMuster || [])]; if (!ids.length) return;
+  S.muBusy = true; render(); let n = 0;
+  try {
+    for (const id of ids) {
+      const ref = F.doc(fs, 'pl_objekte', id), cur = await F.getDoc(ref);
+      if (!cur.exists() || cur.data().muster !== true) continue; // nur echte Muster (bearbeitete Pläne sind keine mehr)
+      const ch = await F.getDocs(F.collection(fs, 'pl_objekte', id, 'chunks'));
+      for (const c of ch.docs) await F.deleteDoc(c.ref);
+      await F.deleteDoc(ref); n++; msg(`Musterplan ${n} von ${ids.length} gelöscht …`);
+    }
+    if (!quiet) msg(`${n} Musterpläne gelöscht`);
+  } catch (e) { fail(e); }
+  S.muBusy = false; render();
+}
+function stammLoeschen(keys, ok) { const d = { ...S.d }; for (const k of keys) d[k] = (S.d[k] || []).filter(x => !x.muster); return save(d, ok); }
+$('#muList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
+  const k = b.dataset.mi || b.dataset.md, M = MU.find(m => m.k === k); if (!M) return;
+  if (b.dataset.mi) { if (k === 'plaene') { const n = muAnz(k); confirmBox(`${FWMuster.list.length} Musterpläne einfügen?`, `Frei erfundene Pläne mit «MUSTER» im Namen und im PDF. Sie stehen in der App Einsatzpläne zwischen euren echten Plänen.${n ? ' Vorhandene Musterpläne werden ersetzt.' : ''}`, planeEinfuegen, 'Einfügen'); } else musterEinfuegen(k, true); return; }
+  confirmBox(`Muster-${M.t} löschen?`, `${muAnz(k)} mit «Muster» markierte ${M.t} werden in allen Apps entfernt. Eigene und bearbeitete Einträge bleiben.`, () => k === 'plaene' ? planeLoeschen() : stammLoeschen([k], `Muster-${M.t} gelöscht`));
 });
+$('#bMuAll').onclick = () => {
+  if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
+  const t = MU.filter(m => muAnz(m.k)).map(m => `${muAnz(m.k)} ${m.t}`).join(', ');
+  confirmBox('Alle Muster löschen?', `Gelöscht werden nur Muster: ${t}. Eigene und bearbeitete Einträge, Einsätze und Journale bleiben.`, async () => {
+    if (MU.slice(0, 3).some(m => muAnz(m.k))) stammLoeschen(['personen', 'fahrzeuge', 'geraete']);
+    await planeLoeschen(true); msg('Alle Muster gelöscht');
+  }, 'Alle löschen');
+};
+$('#swMuster').addEventListener('change', async e => {
+  const on = e.target.checked;
+  if (!fs || !S.user) { e.target.checked = !on; return msg('Bitte zuerst anmelden.'); }
+  if (!S.pfSrv) { e.target.checked = !on; return msg('Bitte kurz warten, die Daten werden noch geladen …'); }
+  try { await F.setDoc(DP, { muster: on }, { merge: true }); if (window.FWPlattform) { FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), muster: on }); S.pf = FWPlattform.get(); }
+    msg(on ? 'Muster-Knöpfe werden in den Apps angezeigt' : 'Muster-Knöpfe in den Apps ausgeblendet'); }
+  catch (x) { e.target.checked = !on; msg(x && x.code === 'permission-denied' ? 'Kein Recht dazu (nur der Administrator).' : 'Nicht gespeichert: ' + (x && (x.code || x.message))); }
+  render();
+});
+$('#bDemoStart').onclick = () => { if (!window.FWDemo) return; FWDemo.on ? FWDemo.askStop() : FWDemo.askStart(); };
+$('#bLoginPv').onclick = () => {
+  if (!window.FWZugriff || !FWZugriff.vorschau) return;
+  FWZugriff.vorschau(S.rollen, n => msg(`Vorschau beendet – gewählt wäre «${n}». Nichts gespeichert.`));
+};
 /* ---------- Rollen & Benutzer (App-Zugriff, shared/fwzugriff.js) ---------- */
 const ZA = window.FWZugriff ? FWZugriff.APPS : [];
 const appName = id => (ZA.find(a => a.id === id) || { name: id }).name;
