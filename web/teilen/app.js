@@ -2,7 +2,7 @@
    Erstellt Freigaben (Firestore «sh_freigaben», ID = geheimer Schlüssel) mit ausgewählten Feldern.
    Live: Dieses Gerät liest laufend Einsatz (Startseite), Atemschutzüberwachung, Journal und Sperren und schreibt eine Kopie
    der gewählten Felder in die Freigabe. Momentaufnahme: einmalige Kopie. Empfänger: ansicht.html?k=… */
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CFG = window.SH_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -18,28 +18,31 @@ const SAFE_MAX = 24 * 3600000;
 // Geräte-Kennung: Live-Daten und «bis Einsatzende» verwaltet nur das Gerät, das die Freigabe erstellt hat
 const DEV = (() => { try { let d = localStorage.getItem('sh-dev'); if (!d) { d = Math.random().toString(36).slice(2, 12); localStorage.setItem('sh-dev', d); } return d; } catch (e) { return 'x'; } })(); // «bis Einsatzende» läuft spätestens nach 24 h ab
 
-const FIELDS = [
-  ['einsatz', 'Einsatz & Alarmzeit', true], ['adresse', 'Adresse', true], ['karte', 'Standort auf Karte', true], ['el', 'Einsatzleiter', true],
-  ['tel', 'Telefon EL / KP', false], ['lage', 'Lagemeldung', true], ['treff', 'Treffpunkt / Zufahrt', false], ['jprio', 'Journal: Prio-Meldungen', false],
-  ['jalle', 'Journal: alle Einträge', false], ['asue', 'Atemschutz: Übersicht', false], ['sperren', 'Aktive Strassensperren', false]
-];
+const FIELDS = FWTeilen.FIELDS; // Liste und Standard-Auswahl: shared/fwteilen.js, Standard änderbar in Einstellungen
 const EMP = ['Kantonspolizei', 'Rettungsdienst', 'Nachbarfeuerwehr', 'Gemeinde', 'Chemiewehr'];
 const BIS = [['ende', 'Einsatzende'], ['1', '1 Std.'], ['3', '3 Std.'], ['12', '12 Std.'], ['zeit', 'Uhrzeit …']];
-let mode = 'live', bisSel = 'ende', fsel = new Set(FIELDS.filter(f => f[2]).map(f => f[0]));
+let mode = 'live', bisSel = 'ende', fsel = new Set(FWTeilen.standard()), fselGeaendert = false;
+// Empfänger aus Einstellungen › Grunddaten › Partner & Externe (mit Mailadresse); ohne Grunddaten die festen Vorschläge
+const partner = () => { const d = window.FWStamm && FWStamm.read(); return FWStamm.active(d) ? FWStamm.partner(d).filter(x => x && x.name) : []; };
+const partnerMail = name => { const x = partner().find(p => p.name === name); return x && x.mail ? x.mail : ''; };
 
 /* ---------- Formular ---------- */
 function renderForm() {
-  $('#cEmp').innerHTML = EMP.map(e => `<button type="button" data-e="${esc(e)}" class="${$('#emp').value === e ? 'on' : ''}">${esc(e)}</button>`).join('');
+  const P = partner(), cur = $('#emp').value, chip = (n, m) => `<button type="button" data-e="${esc(n)}" class="${cur === n ? 'on' : ''}">${esc(n)}${m ? ' <small>✉</small>' : ''}</button>`;
+  if (P.length) {
+    const G = new Map(); for (const x of P) { const g = x.typ || 'Partner'; if (!G.has(g)) G.set(g, []); G.get(g).push(x); }
+    $('#cEmp').innerHTML = [...G].map(([g, l]) => `<div class="grp">${esc(FWStamm.gruppeLabel(g))}</div><div class="chips">${l.map(x => chip(x.name, x.mail)).join('')}</div>`).join('');
+  } else $('#cEmp').innerHTML = `<div class="chips">${EMP.map(e => chip(e)).join('')}</div>`;
   document.querySelectorAll('#cMode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
   $('#cF').innerHTML = FIELDS.map(([k, l]) => `<label><input type="checkbox" data-f="${k}"${fsel.has(k) ? ' checked' : ''}>${esc(l)}</label>`).join('');
   $('#cBis').innerHTML = BIS.map(([k, l]) => `<button type="button" data-b="${k}" class="${bisSel === k ? 'on' : ''}">${esc(l)}</button>`).join('');
   $('#bisZeit').hidden = bisSel !== 'zeit';
   $('#lLage').hidden = !fsel.has('lage'); $('#lTreff').hidden = !fsel.has('treff'); $('#lTel').hidden = !fsel.has('tel');
 }
-$('#cEmp').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (b) { $('#emp').value = b.dataset.e; renderForm(); } });
-$('#emp').addEventListener('input', renderForm);
+$('#cEmp').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (b) { $('#emp').value = b.dataset.e; $('#mail').value = partnerMail(b.dataset.e); renderForm(); } });
+$('#emp').addEventListener('input', () => { const m = partnerMail($('#emp').value.trim()); if (m) $('#mail').value = m; renderForm(); });
 $('#cMode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { mode = b.dataset.m; renderForm(); } });
-$('#cF').addEventListener('change', e => { const k = e.target.dataset.f; if (!k) return; e.target.checked ? fsel.add(k) : fsel.delete(k); if (k === 'jalle' && e.target.checked) fsel.delete('jprio'); if (k === 'jprio' && e.target.checked) fsel.delete('jalle'); renderForm(); });
+$('#cF').addEventListener('change', e => { const k = e.target.dataset.f; if (!k) return; fselGeaendert = true; e.target.checked ? fsel.add(k) : fsel.delete(k); if (k === 'jalle' && e.target.checked) fsel.delete('jprio'); if (k === 'jprio' && e.target.checked) fsel.delete('jalle'); renderForm(); });
 $('#cBis').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) { bisSel = b.dataset.b; renderForm(); } });
 
 /* ---------- Firebase ---------- */
@@ -139,6 +142,9 @@ let started = false;
 function start() {
   if (started) return; started = true;
   watchSources(); watchSperren();
+  // Standard-Auswahl (Einstellungen) und Partner-Liste live mitlesen; schon von Hand geänderte Häkchen bleiben
+  FWTeilen.watch(F, fs, felder => { if (!fselGeaendert) { fsel = new Set(felder); renderForm(); } });
+  if (window.FWStamm) FWStamm.watch(F, fs, () => renderForm());
   F.onSnapshot(F.query(SH, F.where('aktiv', '==', true)), q => {
     S.list = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.created - a.created); S.err = ''; sync(); renderList(); renderEin();
   }, fail);
@@ -187,9 +193,11 @@ $('#bNew').onclick = async () => {
   else bis = now + (+bisSel) * 3600000;
   const sh = { emp, mode, felder: [...fsel], bisArt: bisSel, bis, aktiv: true, created: now, upd: now, by: S.user.email, fw: FW ? 'fw-' + FW.t : null,
     lage: $('#lage').value.trim(), treff: $('#treff').value.trim(), tel: $('#tel').value.trim(), dev: DEV };
+  const mail = $('#mail').value.trim(); if (mail && !FWTeilen.mailOk(mail)) { $('#fErr').textContent = 'Die Mailadresse stimmt nicht (z. B. name@feuerwehr.ch).'; return; }
+  if (mail) sh.mail = mail;
   sh.data = build(sh);
   const id = key();
-  try { $('#bNew').disabled = true; await F.setDoc(F.doc(SH, id), sh); showQr({ id, ...sh }); $('#lage').value = ''; }
+  try { $('#bNew').disabled = true; await F.setDoc(F.doc(SH, id), sh); showQr({ id, ...sh }); $('#lage').value = ''; fselGeaendert = false; fsel = new Set(FWTeilen.standard()); renderForm(); }
   catch (e2) { fail(e2); $('#fErr').textContent = S.err; }
   $('#bNew').disabled = false;
 };
@@ -211,7 +219,8 @@ $('#qMail').onclick = () => {
   const body = [`Hallo ${sh.emp}`, '', `Hier sind unsere aktuellen Einsatzdaten${FW && FW.adr ? ' (' + FW.adr + ')' : ''}:`, url(sh.id), '',
     `Der Link gilt ${bis}.`, sh.mode === 'live' ? 'Die Daten werden laufend aktualisiert, die Seite einfach offen lassen oder neu laden.' : 'Es ist eine Momentaufnahme.', '',
     'Freundliche Grüsse', kurz].join('\n');
-  location.href = 'mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body);
+  const an = sh.mail || partnerMail(sh.emp);
+  location.href = 'mailto:' + (FWTeilen.mailOk(an) ? encodeURIComponent(an.trim()).replace(/%40/g, '@') : '') + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body);
 };
 $('#qShare').onclick = () => navigator.share({ title: 'Einsatzdaten ' + (window.FWPlattform ? FWPlattform.kurz() : 'FW RTL'), text: `Einsatzdaten für ${qrSh.emp}`, url: url(qrSh.id) }).catch(() => {});
 

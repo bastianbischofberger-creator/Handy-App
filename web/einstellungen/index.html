@@ -125,6 +125,10 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 .offstufen button small{font-weight:500;font-size:13px;color:var(--mute)}
 .offstufen button.on{background:var(--c);border-color:var(--c);color:#fff}.offstufen button.on small{color:#fff;opacity:.9}
 #offBody.off{opacity:.55}
+.tfields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+@media(max-width:480px){.tfields{grid-template-columns:1fr}}
+.tfields label{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:48px;font-weight:600;cursor:pointer;margin:0;color:var(--ink);font-size:15px}
+.tfields input{width:24px;height:24px;min-height:0;margin:0;flex:none;accent-color:var(--c)}
 </style>
 </head>
 <body>
@@ -200,6 +204,13 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <label>Distanz: <b id="planRV">50 m</b><input type="range" id="planR" min="20" max="500" step="10" value="50"></label>
       <p class="err" id="planRErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bPlanR">Distanz speichern</button></div>
+    </form>
+    <form id="fTeilen" autocomplete="off" style="margin-top:18px">
+      <div class="sec">EINSATZDATEN TEILEN: STANDARD-AUSWAHL</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">Diese Daten sind bei einer neuen Freigabe schon angehakt. Beim Teilen lässt sich die Auswahl jedes Mal anpassen. Empfänger können die Daten nur ansehen, nie ändern.</p>
+      <div class="tfields" id="tFelder"></div>
+      <p class="err" id="tErr"></p>
+      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bTeilen">Auswahl speichern</button><button type="button" id="bTeilenStd">Eingebaute Auswahl</button></div>
     </form>
     <p class="mute" id="meta" style="margin:16px 0 0;font-size:13px"></p>
   </section>
@@ -283,7 +294,8 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   <div id="edM">
     <label>Name<input name="mname" placeholder="z. B. TLF"></label>
     <div class="row"><label><span id="edTypL">Typ / Gattung</span><input name="typ" placeholder="z. B. Tanklöschfahrzeug"></label><label>Info (freiwillig)<input name="info" placeholder="z. B. Funk K 6"></label></div>
-    <p class="help">«Typ» fasst Gleiches zusammen, z. B. Wassersauger 1 und 2 → Wassersauger.</p>
+    <label id="edMailL">Mailadresse (freiwillig)<input name="mail" type="email" inputmode="email" placeholder="z. B. kommando@feuerwehr-xy.ch" autocomplete="off"></label>
+    <p class="help" id="edHelp">«Typ» fasst Gleiches zusammen, z. B. Wassersauger 1 und 2 → Wassersauger.</p>
   </div>
   <p class="err" id="edErr"></p>
   <div class="dbtn"><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok" id="edOk">Speichern</button></div>
@@ -323,6 +335,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwstamm.js?v=6"></script>
 <script src="../shared/fwmusterplaene.js?v=6"></script>
 <script src="../shared/fwoffline.js?v=2"></script>
-<script type="module" src="app.js?v=1.10.0"></script>
+<script src="../shared/fwteilen.js?v=1"></script>
+<script type="module" src="app.js?v=1.11.0"></script>
 </body>
 </html>

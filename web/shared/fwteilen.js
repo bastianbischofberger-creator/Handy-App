@@ -1,0 +1,30 @@
+/* Einsatzdaten teilen – gemeinsame Liste der teilbaren Felder und Standard-Auswahl.
+   Genutzt von der App «Einsatzdaten teilen» (web/teilen) und von Einstellungen (Standard-Auswahl beim Teilen).
+   Firestore config/teilen = { felder: ['einsatz', …], upd, by }. Fehlt das Dokument, gilt die eingebaute Auswahl (std: true).
+   Empfänger sehen eine Freigabe immer nur an (ansicht.html), sie können nie etwas ändern. */
+(function () {
+  const KEY = 'fw-teilen-std';
+  const FIELDS = [
+    ['einsatz', 'Einsatz & Alarmzeit', true], ['adresse', 'Adresse', true], ['karte', 'Standort auf Karte', true], ['el', 'Einsatzleiter', true],
+    ['tel', 'Telefon EL / KP', false], ['lage', 'Lagemeldung', true], ['treff', 'Treffpunkt / Zufahrt', false], ['jprio', 'Journal: Prio-Meldungen', false],
+    ['jalle', 'Journal: alle Einträge', false], ['asue', 'Atemschutz: Übersicht', false], ['sperren', 'Aktive Strassensperren', false]
+  ];
+  const keys = new Set(FIELDS.map(f => f[0]));
+  const eingebaut = () => FIELDS.filter(f => f[2]).map(f => f[0]);
+  const clean = l => { const s = new Set((Array.isArray(l) ? l : []).filter(k => keys.has(k))); if (s.has('jalle')) s.delete('jprio'); return FIELDS.map(f => f[0]).filter(k => s.has(k)); };
+  const T = {
+    FIELDS, eingebaut, clean,
+    /* Gespeicherte Standard-Auswahl (aus Einstellungen) oder die eingebaute */
+    standard() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && Array.isArray(v.felder)) return clean(v.felder); } catch (e) {} return eingebaut(); },
+    gespeichert() { try { return !!(JSON.parse(localStorage.getItem(KEY)) || {}).felder; } catch (e) { return false; } },
+    write(v) { try { if (v && Array.isArray(v.felder)) localStorage.setItem(KEY, JSON.stringify({ felder: clean(v.felder), upd: v.upd || 0 })); else localStorage.removeItem(KEY); } catch (e) {} },
+    /* Live mitlesen: cb(felder) */
+    watch(F, fs, cb) {
+      try { return F.onSnapshot(F.doc(fs, 'config', 'teilen'), d => { if (!d.exists() && d.metadata.fromCache) return; T.write(d.exists() ? d.data() : null); cb && cb(T.standard()); }, () => {}); }
+      catch (e) { return () => {}; }
+    },
+    /* Einfache Prüfung einer Mailadresse */
+    mailOk: m => /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[a-z]{2,}$/i.test(String(m || '').trim())
+  };
+  window.FWTeilen = T;
+})();

@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau, Schalter für die Muster-Knöpfe in den Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -78,6 +78,8 @@ function start() {
     if (window.FWPlattform) FWPlattform.setPlanDef(d.exists() ? d.data().radius : null);
     S.planDirty = false; renderPlanR();
   }, e => console.warn('config/plaene', e));
+  // Einsatzdaten teilen: Standard-Auswahl (config/teilen)
+  if (window.FWTeilen) FWTeilen.watch(F, fs, () => { S.tDirty = false; renderTeilen(); });
   // Rollen und Benutzer (App-Zugriff)
   const zFail = e => { S.zErr = e && e.code === 'permission-denied'
     ? 'Rollen und Benutzer brauchen die neuen Firebase-Regeln. Bitte zuerst die Regeln in der Firebase-Konsole veröffentlichen (Anleitung von Claude).'
@@ -184,7 +186,7 @@ function render() {
     const lg = S.logoNeu !== undefined ? S.logoNeu : S.logo; $('#logoPrev').src = lg || 'logo.png'; $('#bLogoDel').disabled = !lg;
     const upd = S.pfUpd || d.upd, by = S.pfUpd ? S.pfBy : d.by;
     $('#meta').textContent = `Version ${VERSION}` + (upd ? ` · zuletzt geändert ${dt(upd)}${by ? ' von ' + by : ''}` : '') + (S.user ? ` · angemeldet als ${S.user.email}` : '');
-    renderPlanR();
+    renderPlanR(); renderTeilen();
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
@@ -193,7 +195,7 @@ function render() {
   const hit = x => !q || norm(Object.values(x).join(' ')).includes(q);
   const rows = l.filter(hit).map(x => S.tab === 'personen'
     ? `<li><span class="gr">${esc(x.grad || '')}</span><span class="tx"><b>${esc(x.name)} ${esc(x.vorname)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.fkt || x.nr ? `<small>${esc([x.fkt, x.nr ? 'Atemschutz-Nr. ' + x.nr : ''].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`
-    : `<li><span class="tx"><b>${esc(x.name)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.typ || x.info ? `<small>${esc([x.typ, x.info].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`);
+    : `<li><span class="tx"><b>${esc(x.name)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.typ || x.info || x.mail ? `<small>${esc([x.typ, x.info, x.mail ? '✉ ' + x.mail : ''].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`);
   $('#list').innerHTML = rows.join('') || `<li class="empty" style="justify-content:center">${l.length ? 'Nichts gefunden.' : `Noch keine ${T.t}. Mit «+ Hinzufügen» erfassen.`}</li>`;
 }
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; S.tab = b.dataset.t; S.q = ''; $('#q').value = ''; try { localStorage.setItem('es-tab', S.tab); } catch (x) {} render(); });
@@ -274,6 +276,26 @@ $('#fPlanR').addEventListener('submit', async e => {
   el.textContent = `✓ Gespeichert: Pläne ohne eigenen Radius gelten bis ${r} m`; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 addEventListener('fw-zugriff', renderPlanR);
+/* Einsatzdaten teilen: Standard-Auswahl (Firestore config/teilen { felder }). Ohne Dokument gilt die eingebaute Auswahl. */
+function renderTeilen() {
+  const box = $('#tFelder'); if (!box || !window.FWTeilen) return;
+  if (!S.tDirty) S.tSel = new Set(FWTeilen.standard());
+  box.innerHTML = FWTeilen.FIELDS.map(([k, l]) => `<label><input type="checkbox" data-tf="${k}"${S.tSel.has(k) ? ' checked' : ''}${S.user ? '' : ' disabled'}>${esc(l)}</label>`).join('');
+  $('#bTeilen').disabled = $('#bTeilenStd').disabled = !S.user;
+}
+$('#tFelder').addEventListener('change', e => { const k = e.target.dataset.tf; if (!k) return; S.tDirty = true; $('#tErr').textContent = '';
+  if (e.target.checked) { S.tSel.add(k); if (k === 'jalle') S.tSel.delete('jprio'); if (k === 'jprio') S.tSel.delete('jalle'); } else S.tSel.delete(k); renderTeilen(); });
+$('#bTeilenStd').onclick = () => { S.tSel = new Set(FWTeilen.eingebaut()); S.tDirty = true; renderTeilen(); $('#tErr').style.color = ''; $('#tErr').textContent = 'Eingebaute Auswahl gesetzt – mit «Auswahl speichern» übernehmen.'; };
+$('#fTeilen').addEventListener('submit', async e => {
+  e.preventDefault(); const el = $('#tErr'); el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Bitte zuerst anmelden.'; return; }
+  const felder = FWTeilen.clean([...S.tSel]); if (!felder.length) { el.textContent = 'Mindestens ein Feld anhaken.'; return; }
+  el.textContent = 'Speichert …';
+  try { await F.setDoc(F.doc(fs, 'config', 'teilen'), { felder, upd: Date.now(), by: S.user.email }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  FWTeilen.write({ felder }); S.tDirty = false; renderTeilen();
+  el.textContent = '✓ Gespeichert: neue Freigaben starten mit dieser Auswahl'; el.style.color = 'var(--ok)'; msg('Gespeichert');
+});
 function setOrt(lat, lng, zoom) {
   const f = fOrg.elements; f.lat.value = lat.toFixed(5); f.lng.value = lng.toFixed(5); if (zoom && !f.zoom.value) f.zoom.value = zoom;
   S.orgDirty = true; $('#ortTreffer').hidden = true;
@@ -303,9 +325,10 @@ function openEd(id) {
   S.edit = { tab: S.tab, id: x ? x.id : null };
   $('#edTitle').textContent = (x ? '' : 'Neu: ') + TAB[S.tab].one; $('#edP').hidden = !P; $('#edM').hidden = P; $('#edErr').textContent = '';
   if (x && P) for (const k of ['vorname', 'name', 'grad', 'nr', 'fkt']) f.elements[k].value = x[k] || '';
-  if (x && !P) { f.elements.mname.value = x.name || ''; f.elements.typ.value = x.typ || ''; f.elements.info.value = x.info || ''; }
+  if (x && !P) { f.elements.mname.value = x.name || ''; f.elements.typ.value = x.typ || ''; f.elements.info.value = x.info || ''; f.elements.mail.value = x.mail || ''; }
   // Weitere Mittel: «Typ» = Gruppe (Vorschläge), Name z. B. «Feuerwehr Rorschach»
   const X = S.tab === 'partner'; $('#edTypL').textContent = X ? 'Gruppe' : 'Typ / Gattung';
+  $('#edMailL').hidden = !X; $('#edHelp').textContent = X ? 'Mit Mailadresse ist sie beim «Einsatzdaten teilen» › «Per Mail» schon eingesetzt.' : '«Typ» fasst Gleiches zusammen, z. B. Wassersauger 1 und 2 → Wassersauger.';
   f.elements.typ.placeholder = X ? 'z. B. Nachbarwehr' : 'z. B. Tanklöschfahrzeug'; f.elements.mname.placeholder = X ? 'z. B. Feuerwehr Rorschach' : 'z. B. TLF';
   if (X) { let dl = $('#dlGr'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'dlGr'; dl.innerHTML = FWStamm.GRUPPEN.map(g => `<option value="${esc(g)}">`).join(''); document.body.appendChild(dl); } f.elements.typ.setAttribute('list', 'dlGr'); if (!x) f.elements.typ.value = 'Nachbarwehr'; } else f.elements.typ.removeAttribute('list');
   $('#dEd').showModal(); setTimeout(() => (P ? f.elements.vorname : f.elements.mname).focus(), 50);
@@ -328,6 +351,7 @@ $('#fEd').addEventListener('submit', e => {
   } else {
     o = { name: f.mname.value.trim(), typ: f.typ.value.trim(), info: f.info.value.trim() };
     if (!o.name) { e.preventDefault(); $('#edErr').textContent = 'Bitte einen Namen eingeben.'; return; }
+    if (E.tab === 'partner') { o.mail = f.mail.value.trim(); if (o.mail && !(window.FWTeilen ? FWTeilen.mailOk(o.mail) : /@/.test(o.mail))) { e.preventDefault(); $('#edErr').textContent = 'Die Mailadresse stimmt nicht (z. B. name@feuerwehr.ch).'; return; } }
   }
   if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o, { muster: false }); else l.push({ id: uid(P ? 'p' : 'm'), ...o });
   if (!fs || !S.user) { e.preventDefault(); $('#edErr').textContent = 'Bitte zuerst anmelden.'; return; }
