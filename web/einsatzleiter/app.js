@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -550,13 +550,23 @@ biSwipe($('#bi')); biSwipe($('#biLbS'));
 if (window.ResizeObserver) { let t = null; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(renderBilder, 200); }).observe($('#bi')); }
 async function biLb() {
   const p = BIL.fotos[BIL.i]; if (!p) return $('#dBi').close();
-  $('#biLbT').textContent = p.name || 'Bild'; $('#biLbC').textContent = `${BIL.i + 1} / ${BIL.fotos.length} · ${hm(p.t)}${p.by ? ' · ' + p.by : ''}`;
-  $('#biLbP').disabled = BIL.i <= 0; $('#biLbN').disabled = BIL.i >= BIL.fotos.length - 1;
+  $('#biLbT').innerHTML = `${esc(p.name || 'Bild')}<small>${hm(p.t)}${p.by ? ' · ' + esc(p.by) : ''}</small>`; $('#biLbC').textContent = `Bild ${BIL.i + 1}/${BIL.fotos.length}`;
+  $('#biLbP').disabled = $('#biLbP2').disabled = BIL.i <= 0; $('#biLbN').disabled = $('#biLbN2').disabled = BIL.i >= BIL.fotos.length - 1;
+  biStrip();
   const im = $('#biLbI'); im.src = biImg(p.thumb); $('#biLbL').hidden = false;
   try { const u = await biFull(p); if (BIL.fotos[BIL.i] === p) { im.src = u; $('#biLbL').hidden = true; } } catch (e) { $('#biLbL').textContent = navigator.onLine ? 'Grosses Bild nicht verfügbar' : 'Offline – nur Vorschau'; }
   const nx = BIL.fotos[BIL.i + 1]; if (nx) biFull(nx).catch(() => {});   // nächstes schon holen
 }
-$('#biLbP').onclick = () => biGo(-1); $('#biLbN').onclick = () => biGo(1);
+$('#biLbP').onclick = $('#biLbP2').onclick = () => biGo(-1); $('#biLbN').onclick = $('#biLbN2').onclick = () => biGo(1);
+/* Zeile mit allen Vorschaubildern (wie bei den Plänen); aktuelles weiss umrandet, antippen = dieses Bild */
+function biStrip() {
+  const st = $('#biR'), sig = BIL.fotos.map(x => x.id).join(',');
+  if (st.dataset.s !== sig) { st.dataset.s = sig;
+    st.innerHTML = BIL.fotos.map((x, i) => `<button type="button" class="st" data-bi="${i}" title="${esc(x.name || 'Bild')}"><span class="thi"><img class="ph" alt="" src="${esc(biImg(x.thumb))}"></span><span>${i + 1} · ${hm(x.t)}</span></button>`).join(''); }
+  st.querySelectorAll('.st').forEach(b => b.classList.toggle('on', +b.dataset.bi === BIL.i));
+  const cur = st.querySelector('.st.on'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+$('#biR').addEventListener('click', e => { const b = e.target.closest('[data-bi]'); if (b) { BIL.i = +b.dataset.bi; renderBilder(); biLb(); } });
 $('#dBi').addEventListener('close', () => { BIL.lb = false; $('#biLbI').removeAttribute('src'); });
 addEventListener('keydown', e => { if (!BIL.lb) return; if (e.key === 'ArrowLeft') biGo(-1); if (e.key === 'ArrowRight') biGo(1); });
 
