@@ -593,7 +593,7 @@ $('#bMi').onclick = () => {
   const jid = S.jid;
   FWMittel.open({ mittel: () => (S.jid === jid && S.meta && S.meta.mittel) || {}, put: p => BE.putMittel(jid, p), who: () => myName() || 'unbekannt',
     mf: mfStand, mfHref: '../mehrfach/',
-    may: () => may('schreiben'), closed: () => !!(S.meta && S.meta.closed), msg });
+    may: () => FWMittel.darf(), closed: () => !!(S.meta && S.meta.closed), msg });
 };
 /* ---------- Pendenzen (shared/fwpend.js) – gleiche Liste wie im Einsatzleiter, nur mit Synchronisation ---------- */
 function pzStart() {

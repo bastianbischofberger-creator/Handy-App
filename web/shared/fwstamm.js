@@ -54,7 +54,7 @@ Oliver|Dörig|Wm|Gruppenführer|132;Karin|Signer|Sdt|Atemschutz|133;Luca|Nef|Sdt
       ['Zivilschutz', 'Partner'], ['Elektrizitätswerk', 'Partner'], ['Wasserversorgung', 'Partner'], ['Werkhof', 'Partner'], ['Abschleppdienst', 'Partner']]
       .map(([name, typ], i) => ({ id: 'mx' + i, name, typ, info: '', muster: true })),
     /* Komplettes Muster-Dokument (Demo-Modus) */
-    musterDoc: org => ({ init: true, org: org || 'Feuerwehr Rheineck-Thal-Lutzenberg', personen: musterPersonen(), fahrzeuge: musterMittel('f'), geraete: musterMittel('g'), muster: true }),
+    musterDoc: org => ({ init: true, org: org || 'Feuerwehr Rheineck-Thal-Lutzenberg', personen: musterPersonen(), fahrzeuge: musterMittel('f'), geraete: musterMittel('g'), partner: S.musterPartner(), muster: true }),
     fahrzeugNamen: d => arr(d && d.fahrzeuge).map(f => f.name).filter(Boolean),
     /* Anzeige einer Person: «Grad Name Vorname» */
     label: p => [p && p.grad, p && p.name, p && p.vorname].filter(Boolean).join(' '),

@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.20.2';
+const VERSION = '0.21.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -218,7 +218,7 @@ function openE(id) {
     document.body.classList.toggle('eclosed', !!S.meta.closed); applyRechte(); S.res = {}; (st.res || []).forEach(r => S.res[r.id] = r);
     S.ci = {}; (st.checkin || []).forEach(c => S.ci[c.id] = c); S.log = st.log || [];
     if (S.meta.created && !S.meta.closed && !S.meta.code) { S.meta.code = newCode(); saveMeta(); }
-    processCheckins(); render(); publish(); publishAD(); journalSync(); syncInbox(); });
+    processCheckins(); render(); publish(); publishAD(); journalSync(); syncInbox(); exWatch(); });
 }
 /* Tätigkeiten ins Einsatzjournal (App «Journal») übernehmen – auch nachträglich für ältere Einträge.
    Verknüpft mit der Startseite → Journal dieses Einsatzes, sonst eigenes Journal für das Ereignis. */
@@ -954,6 +954,22 @@ function renderMittel() {
     const inf = r.status === 'verfuegbar' && r.unterwegs ? `Rückfahrt von Auftrag ${r.unterwegs.nr} seit ${hm(r.unterwegs.t)}${r.unterwegs.fahrer ? ' · Fahrer ' + resName(r.unterwegs.fahrer) : ''} – disponierbar` : (r.status === 'einsatz' || r.status === 'belassen') && a ? `${r.status === 'belassen' ? 'Vor Ort belassen – ' : ''}Auftrag ${a.nr} · ${a.adresse}` : (m.info || m.gattung || '');
     return `<div class="mcard${r.status === 'verfuegbar' ? ' av' : ''}" data-m="${m.id}"><div class="h"><b>${esc(m.name)}</b>${r.status === 'verfuegbar' && r.unterwegs ? '<span class="tag s-rueck">Rückfahrt</span>' : `<span class="tag st-${r.status}">${PST[r.status]}</span>`}</div><span class="inf">${esc(inf)}</span><div class="acts">${b}</div></div>`;
   }).join('') || '<p class="empty">Noch keine Fahrzeuge erfasst.</p>';
+  renderEx();
+}
+/* Partner & Externe (Nachbarwehren, Rettung, Polizei …) aus der App «Mittel» bzw. der Mittelübersicht im Einsatzjournal
+   (journale/{Journal-ID}.mittel.ex). Hier nur Anzeige; die eigenen Fahrzeuge und AdF führt diese App selbst. */
+const EXW = { jid: '', un: null, m: null };
+function exWatch() {
+  const fb = BE && BE.fb; if (!fb || !S.eid || !S.meta.created) return;
+  const fw = S.meta.fw, t0 = fw ? +String(fw).replace('fw-', '') : 0, jid = fw && t0 ? 'fw' + t0 : 'mf' + S.eid;
+  if (EXW.jid === jid) return; if (EXW.un) EXW.un(); EXW.jid = jid; EXW.m = null;
+  EXW.un = fb.F.onSnapshot(fb.F.doc(fb.fs, 'journale', jid), d => { EXW.m = d.exists() ? (d.data().mittel || {}) : {}; renderEx(); }, () => {});
+}
+function renderEx() {
+  const box = $('#exBox'); if (!box || !window.FWMittel) return;
+  const s = FWMittel.sum(EXW.m || {}); box.hidden = !EXW.jid;
+  $('#exGrid').innerHTML = s.exN ? s.ex.map(x => `<div class="mcard"><div class="h"><b>${esc(x.name)}</b><span class="tag st-einsatz">im Einsatz</span></div><span class="inf">${esc([window.FWStamm ? FWStamm.gruppeLabel(x.gruppe) : x.gruppe, x.bem].filter(Boolean).join(' · '))}</span></div>`).join('')
+    : '<p class="empty">Keine Partner oder Externe eingetragen. Eintragen in der App «Mittel» (Startseite) oder im Einsatzjournal.</p>';
 }
 $('#pList').addEventListener('click', e => {
   const ab = e.target.closest('[data-a]'); if (ab) return openDetail(ab.dataset.a);
