@@ -250,27 +250,29 @@ async function restList(path, tok, mask) {
 }
 
 /* ---------- Einsatzpläne ---------- */
-const planKey = id => BASE + 'offline/plan/' + encodeURIComponent(id) + '.pdf';
-const planVer = o => String((o.pdf && o.pdf.v) || o.upd || 0);
-async function planPdf(o) {
+/* Ein Plan kann mehrere PDF haben (o.pdfs, Bastian 2026-12-22); alte Pläne nur o.pdf. Je PDF ein eigener Eintrag im Speicher. */
+const planDocs = o => (o && o.pdfs && o.pdfs.length) ? o.pdfs : (o && o.pdf ? [o.pdf] : []);
+const planKey = (id, d) => BASE + 'offline/plan/' + encodeURIComponent(id) + (d && d.v ? '/' + encodeURIComponent(d.v) : '') + '.pdf';
+const planVer = (o, d) => String((d && d.v) || o.upd || 0);
+async function planPdf(o, d) {
   try {
-    if (!o || !o.pdf) return null;
-    const r = await caches.match(planKey(o.id), { ignoreVary: true });
-    if (r && r.headers.get('X-FW-V') === planVer(o)) return await r.blob();
+    d = d || (o && o.pdf); if (!o || !d) return null;
+    const r = await caches.match(planKey(o.id, d), { ignoreVary: true });
+    if (r && r.headers.get('X-FW-V') === planVer(o, d)) return await r.blob();
   } catch (e) {}
   return null;
 }
 function b64blob(b64) { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return new Blob([u8], { type: 'application/pdf' }); }
 // center [lat,lng]: nächste zuerst; nurR: nur Pläne in diesem Umkreis (m)
 async function plaene(tok, L, center, nurR) {
-  const list = await restList('pl_objekte', tok, ['name', 'pdf', 'upd', 'lat', 'lng']);
-  let todo = list.filter(o => o.pdf);
+  const list = await restList('pl_objekte', tok, ['name', 'pdf', 'pdfs', 'upd', 'lat', 'lng']);
+  let todo = list.filter(o => planDocs(o).length);
   const d = o => (center && o.lat != null) ? Math.hypot((o.lng - center[1]) * 111320 * Math.cos(center[0] * Math.PI / 180), (o.lat - center[0]) * 111320) : 1e9;
   if (center) todo.sort((a, b) => d(a) - d(b));
   if (nurR) todo = todo.filter(o => d(o) <= nurR);
   const c = await caches.open(DATA);
   if (!nurR) { // gelöschte Pläne auch hier entfernen
-    const ids = new Set(list.map(o => planKey(o.id)));
+    const ids = new Set(list.flatMap(o => planDocs(o).map(d => planKey(o.id, d))));
     for (const k of await c.keys()) if (k.url.includes('/offline/plan/') && !ids.has(k.url)) await c.delete(k);
   }
   L.total += todo.length; emit();
@@ -279,18 +281,20 @@ async function plaene(tok, L, center, nurR) {
     if (L.stop) break;
     L.txt = 'Plan «' + (o.name || o.id) + '»';
     try {
-      const have = await c.match(planKey(o.id));
-      if (have && have.headers.get('X-FW-V') === planVer(o)) { bytes += +(have.headers.get('content-length') || 0); n++; }
-      else {
-        let ch = await restList('pl_objekte/' + encodeURIComponent(o.id) + '/chunks', tok);
-        if (o.pdf.v) ch = ch.filter(x => String(x.v) === String(o.pdf.v));
-        if (ch.length < (o.pdf.n || 1)) throw new Error('unvollständig');
-        const blob = b64blob(ch.sort((a, b) => a.id < b.id ? -1 : 1).map(x => x.d || '').join(''));
-        await c.put(planKey(o.id), new Response(blob, { headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(blob.size), 'X-FW-V': planVer(o) } }));
-        bytes += blob.size; n++;
-        // App Einsatzpläne: Liste zeigt «offline verfügbar»
-        const off = lsGet('pl-offline', {}); off[o.id] = o.upd; lsSet('pl-offline', off);
+      let ch = null, neu = false;
+      for (const dm of planDocs(o)) {
+        const have = await c.match(planKey(o.id, dm));
+        if (have && have.headers.get('X-FW-V') === planVer(o, dm)) { bytes += +(have.headers.get('content-length') || 0); continue; }
+        if (!ch) ch = await restList('pl_objekte/' + encodeURIComponent(o.id) + '/chunks', tok);
+        const mine = dm.v ? ch.filter(x => String(x.v) === String(dm.v)) : ch;
+        if (mine.length < (dm.n || 1)) throw new Error('unvollständig');
+        const blob = b64blob(mine.sort((a, b) => a.id < b.id ? -1 : 1).map(x => x.d || '').join(''));
+        await c.put(planKey(o.id, dm), new Response(blob, { headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(blob.size), 'X-FW-V': planVer(o, dm) } }));
+        bytes += blob.size; neu = true;
       }
+      n++;
+      // App Einsatzpläne: Liste zeigt «offline verfügbar»
+      if (neu) { const off = lsGet('pl-offline', {}); off[o.id] = o.upd; lsSet('pl-offline', off); }
     } catch (e) { L.fehl++; if (e && e.name === 'QuotaExceededError') { L.stop = true; L.voll = true; } }
     L.done++; emit();
   }
@@ -467,6 +471,6 @@ window.addEventListener('online', () => setTimeout(check, 2000));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (lauf) wakeOn(); setTimeout(check, 800); } });
 setTimeout(check, 1500);
 
-window.FWOffline = { TEILE, STUFEN, RADIEN, get, set, stand, ein, vorrat, einsatz, stop, loeschen, speicher, planPdf, kurz, check, auto,
+window.FWOffline = { TEILE, STUFEN, RADIEN, get, set, stand, ein, vorrat, einsatz, stop, loeschen, speicher, planPdf, planDocs, kurz, check, auto,
   suche, umriss, gebietRingsCached, schaetzung, lauf: () => lauf, aKey, gName };
 })();

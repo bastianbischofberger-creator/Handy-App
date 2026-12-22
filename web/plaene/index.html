@@ -86,6 +86,9 @@ dialog.pvd.one .pvnav.pg{display:none}
 .pdfic.no{color:var(--mute);font-size:10px;text-align:center;line-height:1.1}
 .li-t .nopdf{color:var(--red);font-weight:700}
 #tabs{display:none}
+.docs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}.docs button{min-height:40px;padding:4px 12px;font-size:15px}
+.pdfb{font:700 10px Barlow,sans-serif;background:rgba(255,255,255,.22);border-radius:4px;padding:1px 4px}
+.docrow{margin-bottom:8px;flex-wrap:wrap;gap:6px 8px;padding:10px}.drop.docrow .t{flex:1 1 100%}.docrow .pdfic{display:none}.docrow small{overflow-wrap:anywhere}.docrow input{margin:0 0 2px;min-height:38px;padding:6px 10px}.docrow .btn,.docrow button{min-height:38px;padding:4px 10px;font-size:14px}
 /* Formular */
 dialog{border:0;border-radius:14px;padding:0;width:min(1100px,96vw);max-height:94vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
@@ -136,7 +139,7 @@ section:has(#det:not([hidden])) #map{height:45dvh;min-height:240px}
 .det{flex-direction:column;gap:4px;align-items:stretch}
 .det .info{display:contents}
 .det .info>*{order:4}.det .info>span.mute{order:1}.det .info>b{order:2}
-.det .acts{order:3;margin:8px 0 6px}
+.det .docs{order:3}.det .acts{order:3;margin:6px 0 6px}
 main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 /* Plan-Kopf: Zeile 1 Name + Schliessen, Zeile 2 Blättern, Zoom, Teilen */
 .pvbar{gap:6px 6px}.pvbar>*{order:2}.pvbar>b{order:0;flex:1 1 0}.pvbar>[data-v=zu]{order:0}
@@ -199,7 +202,9 @@ input[type=range]:disabled{opacity:.45}
       </div>
       <div class="addr"><label>Adresse bzw. Bezeichnung<input name="adr" autocomplete="off" placeholder="Strasse Nr., Ort – oder z. B. A1 km 12–18, Ri St. Gallen"></label><div class="sug" id="sug" hidden></div></div>
       <div class="sec">2 · PLAN</div>
-      <div class="drop"><span class="pdfic">PDF</span><div class="t"><b id="pdfN">Noch kein PDF</b><small id="pdfI">max. 8 MB</small></div><label class="btn" style="margin:0">PDF wählen<input type="file" id="pdf" accept="application/pdf" hidden></label></div>
+      <div id="docsF"></div>
+      <label class="btn" style="margin:0 0 12px;display:inline-flex">+ PDF hinzufügen<input type="file" id="pdf" accept="application/pdf" multiple hidden></label>
+      <small class="mute" style="display:block;margin:-6px 0 12px">Mehrere PDF möglich (je max. 8 MB), z. B. Situationsplan, Erdgeschoss, BMA. Das erste wird zuerst angezeigt.</small>
       <div class="row">
         <label>Stand (Monat/Jahr)<input name="stand" placeholder="03.2026" autocomplete="off"></label>
         <label>Nächste Überprüfung<input name="pruef" placeholder="03.2028" autocomplete="off"></label>
@@ -213,7 +218,7 @@ input[type=range]:disabled{opacity:.45}
       <div class="sec">4 · STANDORT &amp; BEREICH</div>
       <div class="chips" id="cGeo" style="margin-bottom:10px"><button type="button" data-geo="punkt" class="on">Punkt</button><button type="button" data-geo="linie">Strecke (z. B. Autobahn)</button><button type="button" data-geo="flaeche">Fläche / Sektor</button></div>
       <div id="fMap"></div>
-      <div class="chips" id="geoTools" style="margin:8px 0 0" hidden><button type="button" id="gUndo">Letzten Punkt löschen</button><button type="button" id="gClear">Neu zeichnen</button></div>
+      <div class="chips" id="geoTools" style="margin:8px 0 0" hidden><button type="button" id="gParz" title="Grenze des Grundstücks (amtliche Vermessung) an der gewählten Adresse als Fläche übernehmen">Grundstück übernehmen</button><button type="button" id="gUndo">Letzten Punkt löschen</button><button type="button" id="gClear">Neu zeichnen</button></div>
       <p class="mute" style="font-size:14px;margin:6px 0 10px" id="geoHint">Adresse wählen oder Karte antippen, um den Punkt zu setzen.</p>
       <label class="chk" id="rStdL"><input type="checkbox" name="rStd" checked> <span id="rStdT">Standard-Distanz verwenden</span></label>
       <label><span id="rL">Radius für automatischen Hinweis</span>: <b id="rV">50 m</b><input type="range" name="radius" min="20" max="500" step="10" value="50"></label>
@@ -249,8 +254,8 @@ input[type=range]:disabled{opacity:.45}
 <script src="../shared/fwsync.js?v=3"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwpinch.js?v=1"></script>
-<script src="../shared/fwmusterplaene.js?v=4"></script>
+<script src="../shared/fwmusterplaene.js?v=5"></script>
 <script src="../shared/fwoffline.js?v=1"></script>
-<script type="module" src="app.js?v=1.7.3"></script>
+<script type="module" src="app.js?v=1.9.0"></script>
 </body>
 </html>
