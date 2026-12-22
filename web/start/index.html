@@ -38,6 +38,7 @@ main{max-width:1100px;margin:0 auto;padding:22px max(4vw,16px) calc(24px + env(s
 .grid{display:grid;grid-template-columns:1fr;gap:16px}
 @media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
 a.tile{display:flex;flex-direction:column;gap:12px;background:var(--card);color:inherit;text-decoration:none;border:1px solid var(--line);border-top:6px solid var(--c);border-radius:12px;padding:20px;min-height:200px;box-shadow:0 1px 3px rgba(0,0,0,.08);transition:transform .12s,box-shadow .12s}
+a.tile[hidden]{display:none}.zinfo{text-align:center;color:var(--mute);font-size:14px;margin:14px 0 0}
 a.tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.12)}
 a.tile:active{transform:scale(.98)}
 a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
@@ -292,7 +293,8 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
     damit sie auch offline laufen.
   </div>
 
-  <footer>Feuerwehr RTL · Startseite v1.23 · Testversionen</footer>
+  <p class="zinfo" id="zInfo" hidden></p>
+  <footer>Feuerwehr RTL · Startseite v1.24 · Testversionen</footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -300,6 +302,20 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwsync.js?v=2"></script>
 <script src="../shared/fwarchiv.js?v=2"></script>
+<script src="../shared/fwzugriff.js?v=1" data-app="start"></script>
+<script>
+// Rollen (Einstellungen › Rollen): Kacheln ausblenden, die die Rolle des angemeldeten Kontos nicht freigibt
+(function () {
+  if (!window.FWZugriff || (window.FWDemo && FWDemo.on)) return;
+  const z = FWZugriff.read(); if (!z) return;
+  const appOf = h => { const m = h.replace(/^\.\.\//, '').replace(/#.*$/, '').replace(/\/$/, ''); return m ? m.split('/')[0] : 'lagekarte'; };
+  let n = 0;
+  for (const a of document.querySelectorAll('a.tile')) { const ok = FWZugriff.allows(z, appOf(a.getAttribute('href'))); a.hidden = !ok; if (ok) n++; }
+  const el = document.getElementById('zInfo'); el.hidden = false;
+  el.textContent = z.admin ? `Angemeldet als ${z.email} · Administrator (alle Apps)`
+    : `Angemeldet als ${z.name || z.email} · Rolle «${z.rolle || '–'}» · ${n} App${n === 1 ? '' : 's'} freigegeben`;
+})();
+</script>
 <script>
 // Uhr
 const clock = document.getElementById('clock');
