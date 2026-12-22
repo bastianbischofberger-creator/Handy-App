@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.9.1';
+const VERSION = '1.10.0';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -131,16 +131,52 @@ function renderMap() {
 }
 function renderDet() {
   const o = S.list.find(x => x.id === S.sel), d = $('#det'), D = docsOf(o);
+  placeDet();
   if (!o) { d.hidden = true; return; }
   d.hidden = false;
-  d.innerHTML = `<div class="info"><span class="mute" style="font-size:13px;font-weight:700;letter-spacing:.06em">AUSGEWÄHLT</span><b>${esc(o.name)}</b>
+  d.innerHTML = `<button type="button" class="back" data-a="back">‹ Alle Einsatzpläne</button><div class="info"><span class="mute" style="font-size:13px;font-weight:700;letter-spacing:.06em">AUSGEWÄHLT</span><b>${esc(o.name)}</b>
     <div class="mute">${esc(o.adr || 'ohne Adresse')} · ${o.geo === 'linie' ? 'Strecke, Bereich ±' + RAD(o) + ' m' : o.geo === 'flaeche' ? 'Fläche + ' + RAD(o) + ' m Rand' : 'Radius ' + RAD(o) + ' m' + (eigen(o) ? ' (eigener Wert)' : ' (Standard)')}</div>
-    <div class="mute">${o.stand ? 'Stand ' + esc(o.stand) : 'ohne Stand'}${o.pruef ? ' · Überprüfung ' + esc(o.pruef) : ''}${D.length > 1 ? ' · ' + D.length + ' PDF' : D.length ? ' · ' + esc(D[0].name) + ' (' + Math.round((D[0].size || 0) / 1024) + ' KB)' : ''}</div>
+    <div class="mute">${o.stand ? 'Stand ' + esc(o.stand) : 'ohne Stand'}${o.pruef ? ' · Überprüfung ' + esc(o.pruef) : ''}</div>
     ${D.length ? '' : '<div style="color:var(--red);font-weight:700;margin-top:4px">Kein Plan (PDF) hinterlegt</div>'}
     ${o.tags && o.tags.length ? `<div class="tags">${o.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
     ${o.bem ? `<p style="margin:8px 0 0">${esc(o.bem)}</p>` : ''}</div>
-    ${D.length ? `<div class="docs">${D.length > 1 ? D.map((x, i) => `<button type="button" class="pri" data-a="open" data-d="${i}"><span class="pdfb">PDF</span>${esc(x.titel || x.name)}</button>`).join('') : '<button type="button" class="pri" data-a="open" data-d="0">Plan öffnen</button>'}</div>` : ''}
+    ${D.length ? `<div class="docs"><div class="dh"><b>${D.length > 1 ? D.length + ' Pläne' : 'Plan'}</b><button type="button" class="pri" data-a="open" data-d="0">${D.length > 1 ? 'Alle ansehen' : 'Plan öffnen'}</button></div>
+      <div class="ths">${D.map((x, i) => { const k = thKey(o, x), t = TH.get(k);
+        return `<button type="button" class="th" data-a="open" data-d="${i}" data-k="${esc(k)}"><span class="thi">${t && t.url ? `<img alt="" src="${t.url}">` : 'PDF'}</span><span class="tht"><b>${esc(x.titel || x.name || 'Plan')}</b><small>${t ? esc(t.info) : Math.round((x.size || 0) / 1024) + ' KB'}</small></span></button>`; }).join('')}</div></div>` : ''}
     <div class="acts">${may('bearbeiten') ? '<button type="button" data-a="edit">Bearbeiten</button>' : ''}${may('loeschen') ? '<button type="button" class="danger" data-a="del">Löschen</button>' : ''}</div>`;
+  if (D.length) thWatch(o);
+}
+/* PC/iPad: Objektseite links anstelle der Liste; Handy: unter der Karte */
+const PHONE = matchMedia('(max-width:600px)');
+function placeDet() { const d = $('#det'), host = PHONE.matches ? $('#map').parentNode : $('#lsec'); if (d.parentNode !== host) host.appendChild(d); }
+PHONE.addEventListener('change', () => { placeDet(); if (map) setTimeout(() => map.invalidateSize(), 30); });
+/* Vorschaubilder: 1. Seite jedes PDF, erst geladen, wenn sichtbar; gemerkt pro PDF-Stand */
+const TH = new Map(), BL = new Map(), thQ = []; let thRun = 0, thIO = null;
+const thKey = (o, x) => o.id + '|' + (x.v || x.id || 0) + '|' + (x.size || 0);
+const AFMT = [['A0', 841, 1189], ['A1', 594, 841], ['A2', 420, 594], ['A3', 297, 420], ['A4', 210, 297], ['A5', 148, 210]];
+function fmtOf(w, h) { const a = Math.min(w, h) * 25.4 / 72, b = Math.max(w, h) * 25.4 / 72, f = AFMT.find(([, x, y]) => Math.abs(a - x) < 6 && Math.abs(b - y) < 6);
+  return (f ? f[0] : Math.round(a) + '×' + Math.round(b) + ' mm') + (w > h ? ' quer' : ' hoch'); }
+async function blobOf(o, dm) { const k = thKey(o, dm); if (BL.has(k)) return BL.get(k);
+  const b = await pdfBlob(o, dm); BL.set(k, b); if (BL.size > 40) BL.delete(BL.keys().next().value); return b; }
+function thWatch(o) {
+  if (!thIO) thIO = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; thIO.unobserve(e.target); const k = e.target.dataset.k;
+    if (!TH.has(k) && !thQ.some(q => q.k === k)) { const oo = S.list.find(x => x.id === S.sel); const x = oo && docsOf(oo)[+e.target.dataset.d]; if (x) { thQ.push({ k, o: oo, x }); thNext(); } } }), { rootMargin: '120px' });
+  document.querySelectorAll('#det .th').forEach(b => { if (!TH.has(b.dataset.k)) thIO.observe(b); });
+}
+async function thNext() {
+  if (thRun >= 2 || !thQ.length) return; const j = thQ.shift(); thRun++;
+  try {
+    await pdfLib(); const blob = await blobOf(j.o, j.x);
+    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+    const pg = await doc.getPage(1), v = pg.getViewport({ scale: 1 }), sc = Math.min(240 / v.width, 220 / v.height), vp = pg.getViewport({ scale: sc });
+    const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    await pg.render({ canvasContext: g, viewport: vp }).promise;
+    const t = { url: cv.toDataURL('image/jpeg', .82), info: fmtOf(v.width, v.height) + (doc.numPages > 1 ? ' · ' + doc.numPages + ' S.' : '') };
+    cv.width = cv.height = 0; doc.destroy(); TH.set(j.k, t);
+    document.querySelectorAll('#det .th').forEach(b => { if (b.dataset.k === j.k) { b.querySelector('.thi').innerHTML = `<img alt="" src="${t.url}">`; b.querySelector('.tht small').textContent = t.info; } });
+  } catch (e) { TH.set(j.k, { url: '', info: navigator.onLine ? 'Vorschau fehlt' : 'offline nicht da' }); }
+  thRun--; thNext();
 }
 function renderAll() { renderChips(); renderList(); renderMap(); renderDet(); }
 function select(id, doCenter) { const center = doCenter;
@@ -164,6 +200,7 @@ $('#list').addEventListener('click', e => { const b = e.target.closest('[data-o]
   select(b.dataset.o, true); }); // Handy: zur Karte wechseln und Plan zeigen
 $('#det').addEventListener('click', async e => {
   const a = e.target.closest('[data-a]'); if (!a) return; const o = S.list.find(x => x.id === S.sel); if (!o) return;
+  if (a.dataset.a === 'back') { select(null); return; }
   if (a.dataset.a === 'open') openPdf(o, +(a.dataset.d || 0));
   if (a.dataset.a === 'edit' && may('bearbeiten')) openForm(o);
   if (a.dataset.a === 'del' && may('loeschen')) {
@@ -215,7 +252,7 @@ async function openPdf(o, di, last) {
   if (D.length > 1) { sel.innerHTML = D.map((x, i) => `<option value="${i}">${i + 1}/${D.length} · ${esc(x.titel || x.name)}</option>`).join(''); sel.value = String(di); }
   $('#pvB').innerHTML = '<p class="empty">Plan wird geladen …</p>'; if (!$('#dPv').open) $('#dPv').showModal();
   try {
-    await pdfLib(); const blob = await pdfBlob(o, dm); if (V.o !== o || V.dm !== dm) return;
+    await pdfLib(); const blob = await blobOf(o, dm); if (V.o !== o || V.dm !== dm) return;
     V.blob = blob; V.doc = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
     S.off[o.id] = o.upd; localStorage.setItem('pl-offline', JSON.stringify(S.off)); renderList();
   } catch (e) { if (V.o === o) $('#pvB').innerHTML = `<p class="empty">${!navigator.onLine ? 'Plan ist auf diesem Gerät noch nicht offline verfügbar.' : 'Plan konnte nicht geladen werden.'}</p>`; return; }
