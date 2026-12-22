@@ -45,7 +45,9 @@ rep('<script src="shared/lagetypen.js?v=1"></script>\n', '<script src="shared/la
 rep('<script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>', '<script src="' + v('privat/kartendrehung.js') + '"></script>')
 rep('// Karte drehen (Erweiterung leaflet-rotate)', '// Karte drehen (eigene Kartendrehung, privat/kartendrehung.js)')
 # Rollen/App-Zugriff der Feuerwehr (shared/fwzugriff.js) gilt nicht für die Polizei Lagekarte
-rep('<script src="shared/fwzugriff.js?v=2" data-app="lagekarte"></script>\n', '')
+# (Versionsnummer ?v=… egal, sonst bricht das Veröffentlichen bei jeder neuen fwzugriff-Version ab)
+_n = len(src); src = re.sub(r'<script src="shared/fwzugriff\.js(\?v=[^"]*)?" data-app="lagekarte"></script>\n', '', src)
+if len(src) == _n: raise SystemExit('build-privat: fwzugriff-Zeile nicht gefunden')
 # Plattform der Feuerwehr (Name, Logo, Startort aus den Einstellungen) gilt nicht für die Polizei Lagekarte
 rep('<script src="shared/fwplattform.js?v=1"></script>\n', '')
 if 'leaflet-rotate' in src:
