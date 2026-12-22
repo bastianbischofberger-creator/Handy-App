@@ -164,6 +164,10 @@ main{max-width:1600px}
 .wg #map{flex:1 1 auto;height:auto !important;min-height:0}
 .wg .qj{flex:none}
 .wg .pzbox{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.ntx{box-sizing:border-box;min-height:110px;resize:vertical;line-height:1.4;margin-top:0}
+.ntx:focus{outline:none;border-color:var(--c)}.ntx[readonly]{opacity:.7}
+.wg .ntx{flex:1 1 auto;min-height:0;resize:none}
+.ntS{flex:1;font-size:14px;font-weight:400;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wg #map{isolation:isolate}
 @media(max-width:1000px){.wg{grid-template-columns:repeat(2,minmax(0,1fr))}.wg>.card,.wg>.card[data-w="3"]{grid-column:span 1}.wg>.card[data-w="4"],.wg>.card[data-w="6"]{grid-column:span 2}}
 @media(max-width:600px){.wg{grid-template-columns:1fr}.wg>.card[data-w]{grid-column:span 1}}
@@ -278,6 +282,8 @@ dialog.bid[open]{display:flex}
         <section class="card" data-feld="docs"><h2>Einsatzdokumente <a class="btn" href="../plaene/">Alle Pläne</a></h2><div class="wgb" id="docs"></div></section>
         <section class="card" data-feld="mittel"><h2>Mittel <a class="btn" href="../mehrfach/" id="aMf">Mehrfachereignisse</a></h2><div class="wgb" id="mittel"></div></section>
         <section class="card" data-feld="pendenzen"><h2>Pendenzen <span id="pzN" hidden></span></h2><div id="pz" class="pzbox"></div></section>
+        <section class="card" data-feld="notizen"><h2>Notizen <span id="ntS" class="mute ntS"></span></h2>
+          <textarea id="ntTxt" class="ntx" maxlength="20000" placeholder="Eigene Notizen zum Einsatz – werden nicht ins Journal eingetragen …" aria-label="Notizen (nicht im Journal)"></textarea></section>
         <section class="card" data-feld="journal"><h2>Journal <a class="btn" href="../journal/#einsatz">Öffnen</a></h2>
           <div class="qj"><input id="qTxt" placeholder="Meldung eintragen …" autocomplete="off"><button type="button" id="qPrio" title="Prio-Meldung">!</button><button type="button" class="pri" id="qAdd">Eintragen</button></div><ul class="log wgb" id="jLog"></ul></section>
     </div>
@@ -334,7 +340,7 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwstamm.js?v=5"></script>
 <script src="../shared/fwoffline.js?v=1"></script>
 <script src="../shared/fwpend.js?v=2"></script>
-<script src="felder.js?v=3"></script>
-<script type="module" src="app.js?v=1.10.0"></script>
+<script src="felder.js?v=4"></script>
+<script type="module" src="app.js?v=1.11.0"></script>
 </body>
 </html>

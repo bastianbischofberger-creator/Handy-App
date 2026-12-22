@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -108,7 +108,8 @@ function openKey(key) {
   subs.E = F.onSnapshot(F.doc(fs, 'el_einsaetze', key), { includeMetadataChanges: true }, d => {
     if (!d.exists()) { if (!d.metadata.fromCache) { S.E = null; renderNone(); } return; }
     const first = !S.E || S.E._key !== key; S.E = { ...d.data(), _key: key }; S.err = ''; sync();
-    if (first) { $('#eStufe').value = S.E.stufe || ''; watchOthers(); mapReset = true; fwSetzen(); }
+    if (first) { $('#eStufe').value = S.E.stufe || ''; watchOthers(); mapReset = true; fwSetzen(); ntOpen(key); }
+    $('#ntTxt').readOnly = !!S.E.closed;
     render(); drawMap(); if (first) wetter();
     // Offlinemodus: Karte und Pläne rund um den Einsatzort auf dieses Gerät (nur einmal pro Einsatz)
     if (first && window.FWOffline && S.E.lat != null && !(window.FWDemo && FWDemo.on)) FWOffline.einsatz({ t: S.E.t, lat: S.E.lat, lng: S.E.lng, adr: S.E.adr, bez: S.E.bez });
@@ -154,7 +155,7 @@ function renderNone() {
   $('#noneList').innerHTML = open.length ? '<li class="sec">LAUFENDE EINSÄTZE</li>' + open.map(e => `<li><button type="button" data-k="${e.id}"><span><b>${esc(e.bez)}</b><small>${esc(e.adr || '')} · eröffnet ${dt(e.t)}</small></span></button></li>`).join('') : '';
 }
 $('#vNone').addEventListener('click', e => { if (e.target.id === 'bTake') return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
-$('#bSw').onclick = () => { ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.key = null; LP.set('cur', null); renderNone(); };
+$('#bSw').onclick = () => { ntOpen(null); ['E', 'jl', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.key = null; LP.set('cur', null); renderNone(); };
 
 /* ---------- Darstellung ---------- */
 function render() {
@@ -251,6 +252,38 @@ function pzStart() {
   if (S.E) PZ.open(S.key, { closed: !!S.E.closed });
 }
 const pzText = () => PZ ? PZ.text() : [];
+
+/* ---------- Notizen (nur für den Einsatzleiter, NICHT im Journal, nicht im Archiv-PDF) ----------
+   journale/{id}/notizen/el { txt, t, by } – gehört zum Einsatz, geht also bei «Übergabe EL» mit */
+const NT = { key: null, ref: null, sav: '', tm: null, sub: null };
+function ntStatus(d) {
+  const el = $('#ntS'); if (!el) return;
+  el.textContent = d && d.t ? `gespeichert ${hm(d.t)}${tagD(d.t) ? ' ' + tagD(d.t) : ''}${d.by ? ' · ' + d.by : ''}` : '';
+}
+function ntSave() {
+  clearTimeout(NT.tm); NT.tm = null; if (!NT.ref) return;
+  const txt = $('#ntTxt').value; if (txt === NT.sav) return;
+  NT.sav = txt; const d = { txt, t: Date.now(), by: who() };
+  F.setDoc(NT.ref, d).then(() => ntStatus(d)).catch(fail);
+}
+function ntOpen(key) {
+  if (!F || NT.key === key) return;
+  if (NT.tm) ntSave(); if (NT.sub) { NT.sub(); NT.sub = null; }
+  const ta = $('#ntTxt'); NT.key = key; NT.sav = ''; ta.value = ''; ntStatus(null);
+  if (!key) { NT.ref = null; return; }
+  NT.ref = F.doc(fs, 'journale', key, 'notizen', 'el');
+  NT.sub = F.onSnapshot(NT.ref, d => {
+    const v = d.exists() ? d.data() : null, txt = v && typeof v.txt === 'string' ? v.txt : '';
+    // Was gerade getippt (und noch nicht gespeichert) wird, nicht überschreiben
+    if (!(document.activeElement === ta && ta.value !== NT.sav)) { ta.value = txt; NT.sav = txt; }
+    ntStatus(v);
+    if (window.FWFelder) FWFelder.mark('notizen', v && v.txt ? v.t : '');
+  }, soft);
+}
+$('#ntTxt').addEventListener('input', () => { clearTimeout(NT.tm); NT.tm = setTimeout(ntSave, 1200); $('#ntS').textContent = 'wird gespeichert …'; });
+$('#ntTxt').addEventListener('blur', () => { if (NT.tm) ntSave(); });
+addEventListener('pagehide', () => { if (NT.tm) ntSave(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && NT.tm) ntSave(); });
 
 /* ---------- Gebäude (ASÜ) ---------- */
 const isEG = f => /^(eg|erdgeschoss|parterre)$/i.test(f.replace(/\s+/g, ''));
