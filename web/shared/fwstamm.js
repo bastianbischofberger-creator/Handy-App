@@ -37,7 +37,11 @@ Oliver|Dörig|Wm|Gruppenführer|132;Karin|Signer|Sdt|Atemschutz|133;Luca|Nef|Sdt
     mfPersonal: d => S.personen(d).map(p => ({ id: p.id, vorname: p.vorname || '', name: p.name || '', rang: p.grad || '', fkt: p.fkt || '' })),
     /* Mehrfachereignisse: Fahrzeuge + Geräte als «Mittel» { id, name, gattung, info } */
     mfMittel: d => [...arr(d && d.fahrzeuge), ...arr(d && d.geraete)].map(m => ({ id: m.id, name: m.name || '', gattung: m.typ || String(m.name || '').replace(/\s*\d+$/, ''), info: m.info || '' })),
-    musterPersonen, musterFahrzeuge: () => musterMittel('f'), musterGeraete: () => musterMittel('g'),
+    musterPersonen,
+    /* Muster-Fahrzeuge für Einstellungen › Fahrzeuge (Bastians Liste 2026-12-22). Der Demo-Modus nutzt weiter MM (musterDoc), weil das Demo-Szenario deren IDs kennt. */
+    musterFahrzeuge: () => [['TLF', 'Tanklöschfahrzeug'], ['HLF', 'Hilfeleistungslöschfahrzeug'], ['RW', 'Rüstwagen'], ['ADL', 'Autodrehleiter'], ['MT', ''], ['VD-Bus', ''], ['AS-Bus', ''], ['Unimog', ''], ['Dodge', ''], ['ELF', '']]
+      .map(([name, info], i) => ({ id: 'mf' + i, name, typ: name, info, muster: true })),
+    musterGeraete: () => musterMittel('g'),
     /* Komplettes Muster-Dokument (Demo-Modus) */
     musterDoc: org => ({ init: true, org: org || 'Feuerwehr Rheineck-Thal-Lutzenberg', personen: musterPersonen(), fahrzeuge: musterMittel('f'), geraete: musterMittel('g'), muster: true }),
     fahrzeugNamen: d => arr(d && d.fahrzeuge).map(f => f.name).filter(Boolean),
