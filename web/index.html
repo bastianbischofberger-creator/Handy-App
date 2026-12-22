@@ -6,6 +6,7 @@
 <script src="shared/fwzugriff.js?v=8" data-app="lagekarte"></script>
 <script src="shared/fwschnell.js?v=5" data-app="lagekarte" defer></script>
 <script src="shared/fwplattform.js?v=4"></script>
+<script src="shared/fwoffline.js?v=1" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Lagekarte</title>
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -644,6 +645,11 @@
       };
       document.head.appendChild(s);
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('privat/sw.js').catch(() => {});
+    }
+    // Feuerwehr: mit eingeschaltetem Offlinemodus (Einstellungen) startet die Lagekarte auch ohne Internet (sw.js)
+    if (!CFG.privat && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      let offOn = false; try { const o = JSON.parse(localStorage.getItem('fw-offline')); offOn = !!(o && o.on && (!o.teile || o.teile.apps !== false)); } catch (e) {}
+      if (offOn) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
     }
     // Kacheln mit CORS laden, damit sie ins geteilte Bild dürfen. Klappt das nicht, ohne CORS weiter.
     let useCors = true;
