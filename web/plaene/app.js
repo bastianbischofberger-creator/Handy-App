@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.7.0';
+const VERSION = '1.7.1';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -110,17 +110,18 @@ function renderMap() {
     L.tileLayer(TILE, { maxZoom: 19, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(map);
     pins = L.layerGroup().addTo(map);
     map.on('zoomend', renderMap);
+    map.on('click', () => { if (S.sel) select(null); });   // Tipp neben die Pläne: Auswahl weg, Karte wieder gross
   }
   pins.clearLayers();
   const l = filtered().filter(o => o.lat != null);
   for (const o of l) {
     const sel = o.id === S.sel;
     const g = o.geo || 'punkt', P = ptsOf(o);
-    if (g === 'linie' && P.length > 1) { L.polyline(P, { color: sel ? '#44546a' : '#c8102e', weight: sel ? 7 : 5, opacity: .85 }).bindTooltip(esc(o.name)).on('click', () => select(o.id, true)).addTo(pins);
-      if (sel) L.polyline(P, { color: '#44546a', weight: Math.max(8, 2 * RAD(o) / metersPerPx()), opacity: .15 }).addTo(pins); }
-    else if (g === 'flaeche' && P.length > 2) L.polygon(P, { color: sel ? '#44546a' : '#c8102e', weight: 3, fillOpacity: sel ? .25 : .12 }).bindTooltip(esc(o.name)).on('click', () => select(o.id, true)).addTo(pins);
-    else if (sel) L.circle([o.lat, o.lng], { radius: RAD(o), color: '#44546a', weight: 2, fillOpacity: .12 }).addTo(pins);
-    L.circleMarker([o.lat, o.lng], { radius: sel ? 11 : 8, color: '#fff', weight: 3, fillColor: sel ? '#44546a' : (isOld(o) ? '#8a5a00' : '#c8102e'), fillOpacity: 1 })
+    if (g === 'linie' && P.length > 1) { L.polyline(P, { color: sel ? '#44546a' : '#c8102e', weight: sel ? 7 : 5, opacity: .85, bubblingMouseEvents: false }).bindTooltip(esc(o.name)).on('click', () => select(o.id, true)).addTo(pins);
+      if (sel) L.polyline(P, { color: '#44546a', weight: Math.max(8, 2 * RAD(o) / metersPerPx()), opacity: .15, interactive: false }).addTo(pins); }
+    else if (g === 'flaeche' && P.length > 2) L.polygon(P, { color: sel ? '#44546a' : '#c8102e', weight: 3, fillOpacity: sel ? .25 : .12, bubblingMouseEvents: false }).bindTooltip(esc(o.name)).on('click', () => select(o.id, true)).addTo(pins);
+    else if (sel) L.circle([o.lat, o.lng], { radius: RAD(o), color: '#44546a', weight: 2, fillOpacity: .12, interactive: false }).addTo(pins);
+    L.circleMarker([o.lat, o.lng], { radius: sel ? 11 : 8, color: '#fff', weight: 3, fillColor: sel ? '#44546a' : (isOld(o) ? '#8a5a00' : '#c8102e'), fillOpacity: 1, bubblingMouseEvents: false })
       .bindTooltip(esc(o.name), { direction: 'top', offset: [0, -8] }).on('click', () => select(o.id, true)).addTo(pins);
   }
 }
