@@ -1,6 +1,6 @@
 /* Einsatzjournal – Feuerwehr RTL
    Offline-fähige Web-App. Mehrere Personen/Geräte arbeiten über Firebase am selben Journal
-   (gleiches Projekt und gleiche Konten wie ASÜ und Mehrfachereignisse). */
+   (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
 const VERSION = '1.7.5';
@@ -387,7 +387,7 @@ const DEF_WORDS = [
   'te el ef | t l f | tee el eff | tlf = TLF',
   'em te ef | m t f | mtf = MTF',
   'a de ef | a d f | adf | ah de ef = AdF',
-  'a s ü | asü | a es ü = ASÜ',
+  'a s ü | asü | a es ü = Atemschutzüberwachung',
   'ka po | kapo | kappo = KAPO',
   'reco | recco | rekko | rekko | reko = Reko',
   'ka pe | k p = KP',

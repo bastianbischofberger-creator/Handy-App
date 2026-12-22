@@ -1,5 +1,5 @@
 /* ===== Konfiguration Mehrfachereignisse =====
-   Synchronisation über Firebase – gleiches Projekt wie die ASÜ-App.
+   Synchronisation über Firebase – gleiches Projekt wie die Atemschutzüberwachung-App.
    Damit es funktioniert (Details in README.md, Abschnitt «Mehrfachereignisse»):
    1. Firestore-Regeln aus firebase/firestore.rules übernehmen (Firebase-Konsole > Firestore > Regeln).
    2. Erst DANACH: Authentication > Anmeldemethoden > «Anonym» aktivieren (für die Anmeldung im Depot per QR-Code).

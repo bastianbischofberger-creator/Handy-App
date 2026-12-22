@@ -1,5 +1,5 @@
 /* Einsatzleiter – Feuerwehr RTL. Übersicht für den Einsatzleiter, führt Daten aus den anderen Apps zusammen:
-   Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der ASÜ, Einsatzdokumente (Ort + Stichwort),
+   Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Kurzjournal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
 const VERSION = '1.2.1';
@@ -217,7 +217,7 @@ function tBadge(T) {
 }
 function renderBau() {
   const el = $('#bau'); if (!S.E) return;
-  if (!S.asue) { el.innerHTML = '<p class="empty">Keine Atemschutzüberwachung zu diesem Einsatz. In der ASÜ den Einsatz von der Startseite öffnen.</p>'; return; }
+  if (!S.asue) { el.innerHTML = '<p class="empty">Keine Atemschutzüberwachung zu diesem Einsatz. In der Atemschutzüberwachung den Einsatz von der Startseite öffnen.</p>'; return; }
   const fl = String(S.asue.floors || S.floorsDef || '').split(',').map(f => f.trim()).filter(Boolean);
   const vis = S.teams.filter(t => !t.hidden), inside = vis.filter(t => t.status === 'innen' || t.status === 'rueckzug'), nr = (a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true });
   const cnt = s => vis.filter(t => t.status === s).length, egI = fl.findIndex(isEG);

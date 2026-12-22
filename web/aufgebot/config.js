@@ -1,5 +1,5 @@
 /* ===== Konfiguration Handy-Alarm =====
-   Gleiches Firebase-Projekt wie ASÜ, Einstellungen und Alarmdisplay.
+   Gleiches Firebase-Projekt wie Atemschutzüberwachung, Einstellungen und Alarmdisplay.
    Firestore: al_einladungen, al_geraete, al_alarme (Regeln «Handy-Alarm» in firebase/firestore.rules).
    vapidKey: für Push bei geschlossener App. Firebase-Konsole › Projekteinstellungen › Cloud Messaging ›
    «Web-Push-Zertifikate» › Schlüsselpaar generieren › den langen Schlüssel hier einfügen.

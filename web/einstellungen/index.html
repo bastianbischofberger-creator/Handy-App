@@ -186,13 +186,13 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <p class="info">Alles Erfundene an einem Ort: Musterdaten einfügen und wieder löschen, das Demo starten und den Bildschirm nach dem Login ansehen. Muster sind mit «Muster» markiert. <b>Gelöscht werden nur Muster</b> – was du bearbeitet hast, gilt nicht mehr als Muster und bleibt.</p>
     <div class="sec">KNÖPFE IN DEN APPS</div>
     <label class="chk" style="min-height:52px"><input type="checkbox" id="swMuster"> Muster- und Demo-Knöpfe in den Apps anzeigen</label>
-    <p class="mute" id="swInfo" style="margin:2px 0 16px;font-size:14.5px">Gilt für alle Geräte: «Musterpläne» (Einsatzpläne), «Demo-Einsatz» (ASÜ), «Demo-Ereignis» (Mehrfachereignisse), «Demo» (Startseite). Ein laufendes Demo oder ein Rollen-Test lässt sich immer beenden.</p>
+    <p class="mute" id="swInfo" style="margin:2px 0 16px;font-size:14.5px">Gilt für alle Geräte: «Musterpläne» (Einsatzpläne), «Demo-Einsatz» (Atemschutzüberwachung), «Demo-Ereignis» (Mehrfachereignisse), «Demo» (Startseite). Ein laufendes Demo oder ein Rollen-Test lässt sich immer beenden.</p>
     <div class="sec">MUSTERDATEN</div>
     <ul class="lst" id="muList"></ul>
     <div class="bar" style="margin-top:12px"><button type="button" class="danger" id="bMuAll">Alle Muster löschen</button></div>
     <div class="sec" style="margin-top:18px">DEMO-EINSÄTZE IN DEN APPS</div>
     <ul class="lst">
-      <li><span class="tx"><b>ASÜ: Demo-Einsatz</b><small>Ein Einsatz «Demo / Übung» mit 3 Trupps in der echten ASÜ. Danach in der ASÜ wie jeden Einsatz abschliessen (Einsätze werden nie gelöscht).</small></span><a class="btn" href="../asue/?muster=demo">Anlegen</a></li>
+      <li><span class="tx"><b>Atemschutzüberwachung: Demo-Einsatz</b><small>Ein Einsatz «Demo / Übung» mit 3 Trupps in der echten Atemschutzüberwachung. Danach in der Atemschutzüberwachung wie jeden Einsatz abschliessen (Einsätze werden nie gelöscht).</small></span><a class="btn" href="../asue/?muster=demo">Anlegen</a></li>
       <li><span class="tx"><b>Mehrfachereignisse: Demo-Ereignis</b><small>Ein Ereignis «Demo Mehrfachereignis» mit Beispiel-Aufträgen. Danach dort abschliessen.</small></span><a class="btn" href="../mehrfach/?muster=demo">Anlegen</a></li>
     </ul>
     <div class="sec" style="margin-top:18px">DEMO-MODUS</div>
@@ -212,11 +212,11 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <summary style="cursor:pointer;font-weight:600">Mehr zu den Grunddaten: wo sie genutzt werden, übernehmen</summary>
       <div class="sec" style="margin-top:14px">WO DIE GRUNDDATEN GENUTZT WERDEN</div>
       <ul class="uses">
-        <li><b>Personen</b>: ASÜ (Namen beim Trupp erfassen, Atemschutz-Nr. im QR-Code), Mehrfachereignisse (Personal disponieren), Handy-Alarm (Handys anmelden, wer kommt), als Vorschläge beim Tippen: Startseite (Einsatzleiter), Einsatzjournal (Name, Einsatzleiter, Journalführer), Schichtplanung (Verantwortlich, Eintragen), Schadenmeldung (Gemeldet von)</li>
+        <li><b>Personen</b>: Atemschutzüberwachung (Namen beim Trupp erfassen, Atemschutz-Nr. im QR-Code), Mehrfachereignisse (Personal disponieren), Handy-Alarm (Handys anmelden, wer kommt), als Vorschläge beim Tippen: Startseite (Einsatzleiter), Einsatzjournal (Name, Einsatzleiter, Journalführer), Schichtplanung (Verantwortlich, Eintragen), Schadenmeldung (Gemeldet von)</li>
         <li><b>Fahrzeuge und Geräte</b>: Mehrfachereignisse (Mittel), Einsatzleiter (Mittel-Übersicht), Schadenmeldung (Vorschläge bei «Fahrzeug» und «Gegenstand / Gerät»)</li>
       </ul>
       <div class="sec" style="margin-top:18px">AUS DEN APPS ÜBERNEHMEN</div>
-      <p class="mute" style="margin:0 0 10px;font-size:14.5px">Holt Personen, Fahrzeuge und Geräte, die noch in der ASÜ oder bei den Mehrfachereignissen erfasst sind und hier fehlen. Musterdaten werden übersprungen.</p>
+      <p class="mute" style="margin:0 0 10px;font-size:14.5px">Holt Personen, Fahrzeuge und Geräte, die noch in der Atemschutzüberwachung oder bei den Mehrfachereignissen erfasst sind und hier fehlen. Musterdaten werden übersprungen.</p>
       <button type="button" id="bImp">Fehlende übernehmen</button>
       <p class="mute" style="margin:14px 0 0;font-size:14.5px">Musterdaten zum Ausprobieren: unter «4 · Muster / Demo».</p>
     </details>
@@ -259,7 +259,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <datalist id="grade"></datalist>
 <div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
   <img src="logo.png" data-fw-logo alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center">Anmelden</h2>
-  <p class="mute" style="margin:0 0 12px;font-size:14px">Gleiches Konto wie ASÜ und Mehrfachereignisse.</p>
+  <p class="mute" style="margin:0 0 12px;font-size:14px">Gleiches Konto wie Atemschutzüberwachung und Mehrfachereignisse.</p>
   <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
   <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
   <p class="err" id="lErr"></p>

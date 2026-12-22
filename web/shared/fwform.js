@@ -1,7 +1,7 @@
 /* Gemeinsames Fenster «Neuer Einsatz» für alle FW-RTL-Apps – gleich wie auf der Startseite:
    Einsatzbezeichnung, Adresse (amtliches Adressverzeichnis swisstopo, mit Koordinaten), Einsatzleiter, Kartenausschnitt.
    Läuft noch kein aktiver Einsatz, wird der neue Einsatz zum aktiven Einsatz für alle Apps (localStorage «fw-einsatz»).
-   Aufruf: const r = await FWForm.open({ app: 'ASÜ', ok: 'Einsatz eröffnen' });
+   Aufruf: const r = await FWForm.open({ app: 'Atemschutzüberwachung', ok: 'Einsatz eröffnen' });
    Ergebnis: null (abgebrochen) oder { bez, adr, el, lat, lng, fw ('fw-…' oder null), t } */
 (function () {
 'use strict';

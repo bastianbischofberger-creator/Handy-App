@@ -1,5 +1,5 @@
 /* ===== Konfiguration Einstellungen =====
-   Gleiches Firebase-Projekt und gleiches Konto wie ASÜ, Einsatzpläne und Wiki (nur Konten haben Zugriff).
+   Gleiches Firebase-Projekt und gleiches Konto wie Atemschutzüberwachung, Einsatzpläne und Wiki (nur Konten haben Zugriff).
    Speichert in config/stammdaten (bestehende Regel «config», keine Änderung nötig). */
 window.FW_CONFIG = {
   feuerwehr: 'Feuerwehr Rheineck-Thal-Lutzenberg',

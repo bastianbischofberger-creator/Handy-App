@@ -41,7 +41,7 @@ async function collect() {
   const seen = new Set(); // Notfall steht im ASÜ-Protokoll und im Journal: nur einmal zeigen
   rows = out.filter(r => r.t && r.text).filter(r => { const k = r.prio ? 'prio' + Math.round(r.t / 5000) + r.text : r.src + r.t + r.text; if (seen.has(k)) return false; seen.add(k); return true; });
 }
-const cloudMsg = e => e && e.message === 'login' ? 'Einträge von anderen Geräten fehlen: Dieses Gerät ist nicht angemeldet. Einmal in der ASÜ oder den Mehrfachereignissen anmelden, dann erscheinen sie hier.'
+const cloudMsg = e => e && e.message === 'login' ? 'Einträge von anderen Geräten fehlen: Dieses Gerät ist nicht angemeldet. Einmal in der Atemschutzüberwachung oder den Mehrfachereignissen anmelden, dann erscheinen sie hier.'
   : e && e.message === 'nofb' ? '' : !navigator.onLine ? 'Offline – es werden nur die Daten dieses Geräts angezeigt.' : 'Einträge von anderen Geräten konnten nicht geladen werden.';
 let FB = null;
 async function cloud(key) {

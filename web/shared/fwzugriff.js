@@ -63,7 +63,7 @@
     { id: 'plaene', name: 'Einsatzpläne', path: 'plaene' },
     { id: 'archiv', name: 'Einsatzarchiv', path: 'archiv', rechte: [
       { id: 'journal', name: 'Journale ansehen', standard: true },
-      { id: 'asue', name: 'Atemschutz (ASÜ) ansehen', standard: true },
+      { id: 'asue', name: 'Atemschutzüberwachung ansehen', standard: true },
       { id: 'mf', name: 'Mehrfachereignisse ansehen', standard: true },
       { id: 'bilder', name: 'Bilder ansehen', standard: true },
       { id: 'lage', name: 'Lageskizze ansehen', standard: true },

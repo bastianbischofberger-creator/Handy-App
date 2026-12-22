@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.15.0';
+const VERSION = '3.15.1';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -438,7 +438,7 @@ $('#bBackup').onclick = async () => {
 };
 $('#fImport').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file || !BE.importAll) return;
-  try { const o = JSON.parse(await file.text()); if (o.app !== 'asue') throw new Error('keine ASÜ-Datensicherung');
+  try { const o = JSON.parse(await file.text()); if (o.app !== 'asue') throw new Error('keine Datensicherung der Atemschutzüberwachung');
     const n = BE.importAll(o); $('#eMsg').textContent = n + ' Einsatz/Einsätze eingelesen bzw. ergänzt.'; }
   catch (err) { $('#eMsg').textContent = 'Einlesen fehlgeschlagen: ' + err.message; }
 });
@@ -766,8 +766,8 @@ function notfall(T) {
   const fw = S.meta.fw;
   if (fw && BE.putJournal) {
     const t0 = +fw.replace('fw-', '');
-    BE.putJournal('fw' + t0, { title: S.meta.ereignis || 'Einsatz', ort: S.meta.ort || '', el: S.meta.el || '', fu: '', start: t0 || now, end: null, closed: false, createdBy: 'ASÜ', fw },
-      { id: 'asue-not-' + uid(), t: now, text, src: 'asue', who: 'ASÜ' + (who() ? ' (' + who() + ')' : ''), prio: true, created: now });
+    BE.putJournal('fw' + t0, { title: S.meta.ereignis || 'Einsatz', ort: S.meta.ort || '', el: S.meta.el || '', fu: '', start: t0 || now, end: null, closed: false, createdBy: 'Atemschutzüberwachung', fw },
+      { id: 'asue-not-' + uid(), t: now, text, src: 'asue', who: 'Atemschutzüberwachung' + (who() ? ' (' + who() + ')' : ''), prio: true, created: now });
   }
 }
 let stCtx = null;
@@ -1174,7 +1174,7 @@ function dashClick(e) {
 /* Neuer Einsatz: gemeinsames Fenster wie auf der Startseite (Bezeichnung, Adresse, Einsatzleiter) */
 $('#dNew').onclick = async () => {
   if (!need('einsatz', 'Einsatz eröffnen und abschliessen')) return;
-  const r = await window.FWForm.open({ app: 'ASÜ' }); if (!r) return;
+  const r = await window.FWForm.open({ app: 'Atemschutzüberwachung' }); if (!r) return;
   const hit = r.fw && S.list.find(e => e.fw === r.fw && !e.closed);
   if (hit) { openE(hit.id); showBoard(); return; }
   const meta = { ...newMeta(), ereignis: r.bez, ort: r.adr, el: r.el, ...(r.fw ? { fw: r.fw } : {}) };
