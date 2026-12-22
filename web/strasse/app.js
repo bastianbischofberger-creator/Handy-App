@@ -3,7 +3,7 @@
    (Inhalte in vorgehen-daten.js, fest in der App → geht auch ohne Internet).
    Fahrzeug › Lage › Antrieb → Gefahren + Schritte zum Abhaken (mit Uhrzeit), Skizze bei Brand.
    Originalseiten des Hefts nur für angemeldete Konten (Firestore «sr_heft»), Euro Rescue als eingebettete Webseite. */
-const VERSION = '2.0.0';
+const VERSION = '2.0.1';
 const H = window.SR_HEFT;
 const CFG = window.SR_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -140,7 +140,7 @@ function ergebnis(w) {
     <div class="btns"><button type="button" data-zur="3">Antrieb ändern</button><button type="button" id="bHeft" data-s="${E.s.join(',')}">Originalseiten</button></div></div>`;
   if (w.a === 'unbekannt') h += `<div class="card" style="border:3px solid ${a.farbe}"><h3>Antrieb herausfinden</h3><p style="margin:0 0 10px">Die Schritte unten helfen, den Antrieb zu klären. Sobald er klar ist: <b>«Antrieb ändern»</b> antippen – Abgehaktes bleibt.</p><div class="btns"><button type="button" class="pri" id="bEuro2">Rettungsdatenblatt (Euro Rescue)</button><button type="button" data-zur="3">Antrieb ändern</button></div></div>`;
   h += `<div class="card gefahr"><h3><span aria-hidden="true">⚠</span> Gefahren</h3><ul>${E.gefahren.map(([t, d]) => `<li><span><b class="gt">${fmt(t)}</b>${d ? fmt(d) : ''}</span></li>`).join('')}</ul>${(E.notizen || []).map(n => `<div class="notiz">${fmt(n)}</div>`).join('')}</div>`;
-  if (w.l === 'brand') h += `<div class="card skizze"><h3>Skizze Brand</h3>${skizze()}<div class="auftrag">${H.skizze.auftrag.map(([t, d]) => `<div>${esc(t)}<br>${esc(d)}</div>`).join('')}</div><p class="small mute" style="margin:8px 0 0">Schema nach Heft Seite ${H.skizze.s[w.f]}.</p></div>`;
+  if (w.l === 'brand' && w.a !== 'konv') h += `<div class="card skizze"><h3>Skizze Brand</h3>${skizze()}<div class="auftrag">${H.skizze.auftrag.map(([t, d]) => `<div>${esc(t)}<br>${esc(d)}</div>`).join('')}</div><p class="small mute" style="margin:8px 0 0">Übersichtsskizze des Hefts (gleich auf den Seiten 4, 6, 18, 30, 32 und 44, jeweils vor der Auswahl). Nicht bei «Herkömmlich»: dort gibt es weder HV-Batterie noch Gastank zum Kühlen.</p></div>`;
   h += `<div class="card schritte"><h3>Schritte</h3><p class="small mute" style="margin:-4px 0 10px">Antippen = erledigt mit Uhrzeit. Nochmals antippen = zurücksetzen.</p><ul class="steps">${E.schritte.map(s => {
     if (typeof s === 'object') return `<li class="h">${esc(s.h)}</li>`;
     const k = key(s), d = st.haken[k];
