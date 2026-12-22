@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=4"></script>
 <script src="../shared/fwzugriff.js?v=8" data-app="einsatzleiter"></script>
-<script src="../shared/fwschnell.js?v=6" data-app="einsatzleiter" defer></script>
+<script src="../shared/fwschnell.js?v=7" data-app="einsatzleiter" defer></script>
 <script src="../shared/fwplattform.js?v=4"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -84,6 +84,18 @@ main{max-width:1600px}
 .top .hb{min-height:40px;padding:4px 12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:9px;font:600 15px Barlow,sans-serif;flex:none}
 .top .rh{min-height:40px !important;padding:4px 10px !important}.top .rh b{font-size:20px !important}
 @media(max-width:1000px){.top .wx small{display:none}.top .hst{width:96px}.top .rh span{display:none}}
+.btn .sm{display:none}
+/* Handy: Kopf in zwei Zeilen – oben Logo, Einsatz, Uhr, Status (nur Punkt); darunter Stichwort, Wind, Lage, Einsatz-Menü */
+@media(max-width:600px){
+.top.fwq-host{gap:6px 8px !important}
+.top h1{order:1;flex:1 1 calc(100% - 175px) !important}
+.top #clock{order:2;font-size:26px !important}
+.top .sync{order:3;margin-left:0;font-size:0;padding:6px;line-height:0}
+.top .sync::before{margin:0;width:11px;height:11px}
+.top .hst{order:4;flex:1 1 70px;width:auto}
+.top .wx{order:5}.top .rh{order:6}.top .hb{order:7}
+.btn .lg{display:none}.btn .sm{display:inline}
+}
 #dEin{width:fit-content}
 .ebt{display:flex;flex-direction:column;gap:8px}.ebt button{min-height:50px;justify-content:flex-start}
 .card h2{font-size:21px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;margin-bottom:8px}
@@ -278,7 +290,7 @@ dialog.bid[open]{display:flex}
     <div class="wg" id="wg">
         <section class="card" data-feld="checklisten"><h2>Checklisten <span class="addcl"><select id="selCl" aria-label="Checkliste hinzufügen"></select></span></h2><div class="wgb" id="cls"></div></section>
         <section class="card" data-feld="cllog"><h2>Journal Checklisten</h2><ul class="log wgb" id="clLog"></ul></section>
-        <section class="card" data-feld="bau"><h2>Gebäude · Atemschutz <a class="btn" href="../asue/">Atemschutzüberwachung öffnen</a></h2><div class="wgb" id="bau"></div></section>
+        <section class="card" data-feld="bau"><h2>Gebäude · Atemschutz <a class="btn" href="../asue/" title="Atemschutzüberwachung öffnen"><span class="lg">Atemschutzüberwachung öffnen</span><span class="sm">Öffnen</span></a></h2><div class="wgb" id="bau"></div></section>
         <section class="card" data-feld="lage"><h2>Lage <a class="btn" href="../#einsatz">Lagekarte öffnen</a></h2><div id="map"></div></section>
         <section class="card" data-feld="bilder"><h2>Bilder <span id="biN" class="mute" style="flex:1;font-size:16px"></span><a class="btn" href="../bilder/">Öffnen</a></h2><div class="bif" id="bi"></div></section>
         <section class="card" data-feld="docs"><h2>Einsatzdokumente <a class="btn" href="../plaene/">Alle Pläne</a></h2><div class="wgb" id="docs"></div></section>

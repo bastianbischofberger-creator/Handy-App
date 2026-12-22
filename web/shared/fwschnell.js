@@ -46,9 +46,10 @@
 .fwq-host #clock,.fwq-host .clk{font-size:30px !important}
 .fwq{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;flex:0 1 auto;min-width:0}
 .fwq::-webkit-scrollbar{display:none}
-.fwq a{flex:1 1 auto;min-width:48px;max-width:180px;height:44px;padding:3px 10px 2px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;text-decoration:none;
+.fwq a{flex:1 0 auto;min-width:48px;max-width:180px;height:44px;padding:3px 10px 2px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;text-decoration:none;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 11.5px/1 Barlow,system-ui,sans-serif;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .fwq a svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media(max-width:1000px){.fwq a{padding-left:6px;padding-right:6px}}
 .fwq a:active{background:rgba(255,255,255,.3)}
 .fwq a.cur{background:#fff;color:#c8102e;border-color:#fff}
 .fwq a:focus-visible{outline:3px solid #f2b705;outline-offset:1px}
