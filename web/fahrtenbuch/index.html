@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<script src="../shared/fwdemo.js?v=4"></script>
+<script src="../shared/fwzugriff.js?v=14" data-app="fahrtenbuch"></script>
+<script src="../shared/fwplattform.js?v=4"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="../shared/nozoom.js?v=1"></script>
+<title>Fahrtenbuch</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fahrtenbuch">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--field:light-dark(#f7f6f4,#24282c);--red:#c8102e;--warn:#f2b705;--ok:light-dark(#1d7a46,#45c47a);--c:#1557c0;--old:light-dark(#8a5a00,#f0b44c)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+.top{position:sticky;top:0;z-index:1000;background:var(--red);color:#fff;display:flex;align-items:center;gap:10px 16px;padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}
+.top a.logo{flex:none;width:52px;height:54px;display:grid;place-items:center}
+.top a.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+.top h1{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1}
+.top{flex-wrap:wrap}.top h1{flex:1 1 auto;min-width:min-content}.top .sync{order:9;margin-left:auto}
+.top h1 small{display:block;font:500 14px Barlow,sans-serif;opacity:.9;margin-top:2px}
+#clock{font:700 clamp(28px,5vw,42px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sync{font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap}
+.sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb;vertical-align:1px}
+.sync.ok::before{background:#5ee08f}.sync.warn::before{background:var(--warn)}.sync.err::before{background:#fff;outline:2px solid #000}
+button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button.pri{background:var(--c);border-color:var(--c);color:#fff}
+button.danger{color:var(--red)}
+button:disabled{opacity:.5}
+main{max-width:1280px;margin:0 auto;padding:14px max(2vw,12px) calc(30px + env(safe-area-inset-bottom))}
+.test{background:var(--warn);color:#1a1a1a;border-radius:10px;padding:10px 14px;font-weight:600;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.mute{color:var(--mute)}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.bar input{flex:1 1 260px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:12px}
+input,select,textarea{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px}
+textarea{min-height:70px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:40px;padding:4px 12px;border-radius:999px}
+.chips button.on{background:var(--c);border-color:var(--c);color:#fff}
+
+.empty{padding:20px;text-align:center;color:var(--mute)}
+#login{position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:16px}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:4000;max-width:90vw}
+#msg:empty{display:none}
+.err{color:var(--red);font-weight:600;margin:0}.err:empty{display:none}
+@media(max-width:520px){.top h1 small{display:none}}
+.top .sync{color:#fff}
+:root{--g:#2e6b3e}
+button.pri{background:var(--g);border-color:var(--g)}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.tabs{display:flex;gap:6px;flex:1 1 auto;flex-wrap:wrap}
+.tabs button.on{background:var(--g);border-color:var(--g);color:#fff}
+.tools select{width:auto;margin:0;min-height:44px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi div{background:var(--card);border:2px solid var(--g);border-radius:12px;padding:10px 14px}
+.kpi small{display:block;font-size:13px;font-weight:600;color:var(--mute)}
+.kpi b{display:block;font:700 30px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-bottom:16px}
+.fz{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;font:inherit;color:inherit;min-height:0}
+.fz:hover{border-color:var(--g)}
+.fz h3{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 2px}
+.fz .t{font-size:14px;color:var(--mute);margin-bottom:8px}
+.fz dl{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin:0}
+.fz dt{font-size:12.5px;color:var(--mute);font-weight:600}.fz dd{margin:0 0 4px;font-weight:700;font-variant-numeric:tabular-nums}
+.fz .warn{margin-top:8px;font-size:13.5px;font-weight:600;color:var(--old)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+@media(max-width:860px){.cols{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:700}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bars{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:150px;margin-top:6px}
+.bars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px;color:var(--mute)}
+.bars i{display:block;width:100%;background:var(--g);border-radius:4px 4px 0 0;min-height:2px}
+.bars em{font-style:normal;font-weight:700;color:var(--ink);font-size:11.5px}
+.back{margin-bottom:10px}
+.dh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.dh h2{margin:0;flex:1 1 auto;font-size:30px}
+.rem{background:light-dark(#fff8e1,#3a3218);border:1px solid var(--warn);border-radius:8px;padding:6px 10px;margin-top:4px;font-size:14.5px}
+.flag{color:var(--old);font-weight:700;font-size:13px}
+.ja{color:var(--ok);font-weight:700}
+.qr{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0}
+.qr > div{flex:1 1 220px}.qr b{font:700 22px/1.1 "Barlow Condensed",sans-serif;display:block}
+.qr .st{font-size:14px;color:var(--mute)}.qr .st.on{color:var(--ok);font-weight:600}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:16px;width:min(520px,94vw);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.yn{display:flex;gap:6px;margin-top:4px}.yn button{flex:1}.yn button.on{background:var(--g);border-color:var(--g);color:#fff}
+.qrbig{display:grid;place-items:center;background:#fff;border-radius:10px;padding:10px;margin:8px 0}
+.qrbig svg{width:min(300px,70vw);height:auto}
+.link{word-break:break-all;font-size:13px;color:var(--mute)}
+#print{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff}
+  body > *:not(#print){display:none !important}
+  #print{display:grid !important;grid-template-columns:1fr 1fr;gap:10mm;color:#000}
+  .lab{border:2px solid #000;border-radius:6mm;padding:7mm;text-align:center;break-inside:avoid;height:128mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+  .lab img{height:16mm}.lab h3{font:700 26pt/1 "Barlow Condensed",sans-serif;margin:2mm 0 0}.lab p{margin:0;font:12pt Barlow,sans-serif}
+  .lab svg{width:62mm;height:62mm}.lab .k{font:700 13pt Barlow,sans-serif}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
+  <h1>Fahrtenbuch<small id="sub">Fahrzeuge, Kilometer, Tanken</small></h1>
+  <div id="clock">--:--</div>
+  <span class="sync" id="sync">Startet …</span>
+</header>
+<main>
+  <div class="tools">
+    <div class="tabs" id="tabs">
+      <button type="button" data-v="alle" class="on">Alle Fahrzeuge</button>
+      <button type="button" data-v="qr" id="tQr">QR-Codes</button>
+    </div>
+    <select id="jahr" aria-label="Jahr"></select>
+    <button type="button" id="bCsv" title="Alle Fahrten des Jahres als Tabelle (Excel) herunterladen">Tabelle (CSV)</button>
+  </div>
+  <p class="mute" id="noStamm" hidden>Noch keine Fahrzeuge in den Grunddaten. Fahrzeuge erfasst man in <a href="../einstellungen/">Einstellungen</a> › Grunddaten › Fahrzeuge.</p>
+  <section id="vAlle"></section>
+  <section id="vFz" hidden></section>
+  <section id="vQr" class="card" hidden></section>
+</main>
+<dialog id="dlg"><div id="dlgIn"></div></dialog>
+<div id="print"></div>
+<div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
+  <img src="logo.png" data-fw-logo alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center">Anmelden</h2>
+  <p class="mute" style="margin:0 0 12px;font-size:14px">Gleiches Konto wie Einsatzjournal und Einsatzleiter.</p>
+  <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
+  <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
+  <p class="err" id="lErr"></p>
+  <button class="pri" style="width:100%">Anmelden</button>
+</form></div>
+<div id="msg"></div>
+<script src="config.js?v=1.0.0"></script>
+<script src="../shared/fwsync.js?v=3"></script>
+<script src="../shared/fwui.js?v=1"></script>
+<script src="../shared/fwstamm.js?v=6"></script>
+<script src="../vendor/qrcode-generator/qrcode.js"></script>
+<script type="module" src="app.js?v=1.0.0"></script>
+</body>
+</html>

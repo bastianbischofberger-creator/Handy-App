@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<script src="../shared/fwplattform.js?v=4"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="../shared/nozoom.js?v=1"></script>
+<title>Fahrtenbuch – Fahrt erfassen</title>
+<meta name="theme-color" content="#2e6b3e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--g:#2e6b3e;--red:#c8102e;--ink:#16181a;--mute:#5b6166;--line:#d8d4ce;--field:#f7f6f4;--ok:#1d7a46;--warn:#f2b705}
+*{box-sizing:border-box}[hidden]{display:none !important}
+body{margin:0;min-height:100vh;background:var(--g);color:var(--ink);font:17px/1.4 Barlow,system-ui,sans-serif;display:flex;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 12px 24px}
+.card{width:min(520px,100%);background:#fff;border-radius:18px;padding:18px 18px 22px;align-self:flex-start;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.hd{display:flex;align-items:center;gap:12px;margin-bottom:12px}.hd img{width:54px;height:56px;object-fit:contain}
+h1{font:600 23px/1.1 "Barlow Condensed",sans-serif;margin:0}h1 small{display:block;font:500 14px Barlow,sans-serif;color:var(--mute)}
+.fz{background:#e9f3ec;border:3px solid var(--g);border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.fz b{display:block;font:700 30px/1.05 "Barlow Condensed",sans-serif}.fz span{font-size:15px;color:var(--mute)}
+.q{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.q > b{display:block;font-size:18px;margin-bottom:8px}
+.mute{color:var(--mute);font-size:15px}
+input,textarea{display:block;width:100%;font:500 20px Barlow,sans-serif;min-height:54px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+textarea{min-height:90px;font-size:17px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button{font:600 18px Barlow,sans-serif;min-height:54px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation}
+button.pri{background:var(--g);border-color:var(--g);color:#fff;width:100%;font-size:20px;min-height:60px}
+button.link{background:none;border:0;color:var(--g);font-size:16px;min-height:40px;text-decoration:underline;padding:0 4px}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:8px}.yn button.on{background:var(--g);border-color:var(--g);color:#fff}
+.names{display:grid;gap:6px;margin-top:8px;max-height:46vh;overflow:auto}
+.names button{justify-content:flex-start;text-align:left;min-height:50px;font-weight:600}
+.me{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#e9f3ec;border-radius:10px;padding:8px 12px;font-weight:700;font-size:19px}
+.hint{font-size:15px;margin-top:6px;color:var(--mute)}.hint.w{color:#8a5a00;font-weight:600}
+.unit{display:flex;align-items:center;gap:8px}.unit span{font-weight:700;color:var(--mute)}
+#msg{font-weight:600;color:var(--red);margin:4px 0 0}#msg:empty{display:none}
+.done{text-align:center;padding:10px 0}.done .ok{font-size:64px;line-height:1;color:var(--ok)}.done h2{font:700 28px "Barlow Condensed",sans-serif;margin:6px 0}
+.sum{text-align:left;background:var(--field);border-radius:10px;padding:10px 14px;margin:12px 0;font-size:16px}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="hd"><img src="logo.png" data-fw-logo alt=""><h1>Fahrtenbuch<small id="org">Feuerwehr</small></h1></div>
+  <p id="msg">Lädt …</p>
+  <form id="fForm" hidden autocomplete="off">
+    <div class="fz"><b id="fzN">–</b><span id="fzT"></span></div>
+    <div class="q"><b>1 · Wer ist gefahren?</b>
+      <div id="meBox" hidden><div class="me"><span id="meN"></span><button type="button" class="link" id="bMe">ändern</button></div></div>
+      <div id="pickBox"><input id="such" type="search" placeholder="Namen eintippen …" aria-label="Namen suchen" enterkeyhint="search"><div class="names" id="names"></div>
+        <p class="hint">Nur Namen aus der Liste der Feuerwehr. Fehlt dein Name? Bitte beim Kommando melden.</p></div>
+    </div>
+    <div class="q"><b>2 · Kilometerstand am Ende der Fahrt</b>
+      <div class="unit"><input id="km" type="number" inputmode="numeric" min="0" max="2000000" step="1" placeholder="z. B. 45230"><span>km</span></div>
+      <p class="hint" id="kmH"></p></div>
+    <div class="q"><b>3 · Getankt?</b><div class="yn" data-yn="tank"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div>
+      <div id="literBox" hidden style="margin-top:10px"><span class="mute" id="literL">Wie viel Liter?</span><div class="unit"><input id="liter" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 48,5"><span>Liter</span></div></div></div>
+    <div class="q"><b>4 · Aussen gereinigt?</b><div class="yn" data-yn="aussen"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div></div>
+    <div class="q"><b>5 · Innen gereinigt?</b><div class="yn" data-yn="innen"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div></div>
+    <div class="q"><b>6 · Noch etwas zu melden? <span class="mute">(freiwillig)</span></b><textarea id="text" maxlength="500" placeholder="z. B. Schaden, Mangel, Material fehlt …"></textarea></div>
+    <p id="fErr" style="color:var(--red);font-weight:600;margin:0 0 10px" hidden></p>
+    <button class="pri" id="bSave">Fahrt speichern</button>
+  </form>
+  <div id="done" class="done" hidden><div class="ok">✓</div><h2>Danke, gespeichert!</h2><div class="sum" id="sum"></div><button type="button" id="bNochmal">Weitere Fahrt erfassen</button></div>
+</main>
+<script src="config.js?v=1.0.0"></script>
+<script type="module" src="fahrt.js?v=1.0.0"></script>
+</body>
+</html>

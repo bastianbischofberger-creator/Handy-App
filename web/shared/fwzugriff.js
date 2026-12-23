@@ -59,6 +59,11 @@
     ] },
     // Einsatzdisplay ELW: einstellen, was der Bildschirm (TV) im ELW zeigt. Der TV selbst braucht keine Anmeldung (fester Link).
     { id: 'elw', name: 'Einsatzdisplay ELW', path: 'elw' },
+    // Fahrtenbuch: Ansehen = App öffnen (Statistik). Lenker erfassen Fahrten per QR-Code ohne Login (fahrt.html, nicht gesperrt).
+    { id: 'fahrtenbuch', name: 'Fahrtenbuch', path: 'fahrtenbuch', rechte: [
+      { id: 'bearbeiten', name: 'Fahrten nachtragen, korrigieren und löschen', standard: true },
+      { id: 'qr', name: 'QR-Codes und Fahrzeug-Einstellungen verwalten (Kraftstoff, Anfangsstand)', standard: true }
+    ] },
     { id: 'schicht', name: 'Schichtplanung', path: 'schicht' },
     { id: 'schaden', name: 'Schadenmeldung', path: 'schaden' },
     { id: 'wasser', name: 'Wassertransport', path: 'wasser' },

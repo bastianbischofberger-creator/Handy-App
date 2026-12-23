@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Firestore-Regeln für ASÜ-App, Mehrfachereignisse, Einsatzjournal, Schichtplanung, Einsatzbilder, Einsatzpläne, Einsatzdaten teilen, RTLWiki, Alarmdisplay und Handy-Alarm (Projekt asue-e0f21)
+// Firestore-Regeln für ASÜ-App, Mehrfachereignisse, Einsatzjournal, Schichtplanung, Einsatzbilder, Einsatzpläne, Einsatzdaten teilen, RTLWiki, Alarmdisplay, Handy-Alarm und Fahrtenbuch (Projekt asue-e0f21)
 // In der Firebase-Konsole unter Firestore > Regeln einfügen und «Veröffentlichen».
 // WICHTIG: Zuerst diese Regeln veröffentlichen, erst danach die anonyme Anmeldung einschalten.
 // «staff» = angemeldet mit E-Mail/Passwort (Administrator oder in «Einstellungen › Benutzer» erfasst). Anonyme Anmeldung (QR-Code im Depot)
@@ -357,6 +357,40 @@ service cloud.firestore {
             && request.resource.data.d is string && request.resource.data.d.size() <= 700000);
         }
       }
+    }
+  
+
+    // ---------- Fahrtenbuch ----------
+    // QR-Code im Fahrzeug: Link mit Zufallsschlüssel = Dokument-ID. Handys ohne Login (anonym) dürfen genau diesen Code lesen
+    // (kein Auflisten), solange er aktiv ist, und nur den letzten Kilometerstand darin nachführen.
+    match /fb_codes/{c} {
+      allow get: if staff() || (request.auth != null && resource.data.aktiv == true);
+      allow list, create, delete: if staff();
+      allow update: if staff() || (request.auth != null && resource.data.aktiv == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['km', 'kmT'])
+        && request.resource.data.km is int && request.resource.data.km >= 0 && request.resource.data.km <= 2000000
+        && request.resource.data.kmT is int);
+    }
+    // Fahrten: Konten lesen und korrigieren. Handys (anonym) dürfen nur eine neue Fahrt mit gültigem Code anlegen,
+    // für genau dessen Fahrzeug und mit einem Namen aus der Namensliste des Codes (keine freien Namen).
+    match /fb_fahrten/{fid} {
+      allow read, update, delete: if staff();
+      allow create: if staff() || (request.auth != null
+        && request.resource.data.keys().hasOnly(['code', 'fz', 'name', 'fahrer', 'km', 'liter', 'aussen', 'innen', 'text', 't', 'uid', 'src'])
+        && request.resource.data.keys().hasAll(['code', 'fz', 'fahrer', 'km', 'liter', 'aussen', 'innen', 't', 'uid', 'src'])
+        && request.resource.data.code is string && request.resource.data.code.matches('[A-Za-z0-9_-]{16,40}')
+        && exists(/databases/$(database)/documents/fb_codes/$(request.resource.data.code))
+        && get(/databases/$(database)/documents/fb_codes/$(request.resource.data.code)).data.aktiv == true
+        && get(/databases/$(database)/documents/fb_codes/$(request.resource.data.code)).data.fz == request.resource.data.fz
+        && request.resource.data.fahrer in get(/databases/$(database)/documents/fb_codes/$(request.resource.data.code)).data.namen
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.src == 'qr'
+        && request.resource.data.km is int && request.resource.data.km >= 0 && request.resource.data.km <= 2000000
+        && request.resource.data.liter is number && request.resource.data.liter >= 0 && request.resource.data.liter <= 1000
+        && request.resource.data.aussen is bool && request.resource.data.innen is bool
+        && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 500
+        && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 60
+        && request.resource.data.t is int && request.resource.data.t > request.time.toMillis() - 86400000 && request.resource.data.t < request.time.toMillis() + 86400000);
     }
   }
 }

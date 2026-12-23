@@ -1,0 +1,382 @@
+/* Fahrtenbuch – Feuerwehr RTL (Bastian 2026-12-23: «Statistik über jedes Fahrzeug, gestützt auf die Grunddaten;
+   QR-Code im Fahrzeug, Lenker scannt mit dem privaten Handy ohne Login, wählt seinen Namen aus den Grunddaten»).
+   Daten (Firestore):
+   - fb_fahrten/{id}   eine Fahrt: { fz, name, code, fahrer, km (Stand am Ende), liter (0 = nicht getankt), aussen, innen, text, t, uid, src 'qr'|'app' }
+   - fb_codes/{code}   QR-Code eines Fahrzeugs (Zufallsschlüssel im Link): { fz, name, typ, kraftstoff, org, namen[], aktiv, km, kmT }
+                       Die Namensliste ist eine Kopie der Personen aus Einstellungen › Grunddaten (das Handy ohne Login darf
+                       die Grunddaten nicht lesen); die App hält sie automatisch aktuell.
+   - config/fahrtenbuch { fz: { [Fahrzeug-ID]: { kraftstoff, startKm } } }
+   Gefahrene Kilometer = Kilometerstand minus Stand der vorherigen Fahrt desselben Fahrzeugs (erste Fahrt: Anfangsstand).
+   Erfassen ohne Login: fahrt.html (fahrt.js). */
+const VERSION = '1.0.0';
+const CFG = window.FW_CONFIG || {};
+const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, '0');
+const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const dm = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.'; };
+const dmy = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (n, d = 0) => (Number(n) || 0).toLocaleString('de-CH', { minimumFractionDigits: d, maximumFractionDigits: d });
+const MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+const GROSS = 1500;   // mehr km seit der letzten Fahrt: als «bitte prüfen» markieren
+function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
+const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
+if (window.FWPlattform) $('#sub').textContent = FWPlattform.kurz() + ' · Fahrzeuge, Kilometer, Tanken';
+
+let F, fs, A, auth;
+const S = { user: null, err: '', stamm: null, set: { fz: {} }, codes: [], fahrten: [], jahr: new Date().getFullYear(), view: 'alle', fz: null, alleLenker: false };
+const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {} return z && (z.rolle || z.name) ? (z.rolle && z.name ? `${z.rolle} (${z.name})` : z.rolle || z.name) : (S.user && S.user.email) || 'unbekannt'; };
+const darf = r => { try { const z = window.FWZugriff && FWZugriff.read(); if (!z || z.admin) return true; return FWZugriff.darf('fahrtenbuch', r); } catch (e) { return true; } };
+
+function sync() {
+  const el = $('#sync'); let c = 'ok', t = 'Synchronisiert';
+  if (S.err) { c = 'err'; t = S.err; } else if (!navigator.onLine) { c = 'warn'; t = 'Offline'; } else if (!S.user) { c = 'warn'; t = 'Nicht angemeldet'; }
+  el.className = 'sync ' + c; el.textContent = t;
+}
+addEventListener('online', sync); addEventListener('offline', sync);
+$('#sync').addEventListener('click', () => { if (!F) return location.reload(); if (S.user && window.FWSync) FWSync.open({ F, fs, user: S.user.email, onDone: () => { S.err = ''; sync(); } }); });
+const fail = e => { S.err = e && e.code === 'permission-denied' ? 'Kein Zugriff – Firestore-Regeln prüfen' : 'Sync-Fehler: ' + (e && (e.code || e.message)); sync(); };
+
+async function boot() {
+  try {
+    const [appM, Au, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
+    F = Fm; A = Au;
+    const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
+    auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
+    try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
+  } catch (e) {
+    const el = $('#sync'); el.className = 'sync err'; el.textContent = 'Keine Verbindung – antippen';
+    msg(navigator.onLine ? 'Firebase lädt nicht. Antippen lädt neu.' : 'Kein Internet. Beim ersten Öffnen braucht es Internet.'); return;
+  }
+  A.onAuthStateChanged(auth, u => { S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync(); if (S.user) start(); });
+}
+$('#fLogin').addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target; $('#lErr').textContent = '';
+  try { await A.signInWithEmailAndPassword(auth, f.email.value.trim(), f.pw.value); f.pw.value = ''; }
+  catch (err) { $('#lErr').textContent = !navigator.onLine ? 'Keine Internetverbindung.' : 'E-Mail oder Passwort falsch.'; }
+});
+addEventListener('online', () => { if (!F) location.reload(); });
+
+let started = false;
+function start() {
+  if (started) return; started = true;
+  S.stamm = window.FWStamm ? FWStamm.read() : null;
+  if (window.FWStamm) FWStamm.watch(F, fs, d => { S.stamm = d; namenAbgleichen(); demoSeed(); render(); });
+  F.onSnapshot(F.doc(fs, 'config', 'fahrtenbuch'), d => { S.set = d.exists() ? d.data() : {}; if (!S.set.fz) S.set.fz = {}; render(); }, fail);
+  F.onSnapshot(F.collection(fs, 'fb_codes'), q => { S.codes = q.docs.map(d => ({ id: d.id, ...d.data() })); namenAbgleichen(); render(); }, fail);
+  F.onSnapshot(F.query(F.collection(fs, 'fb_fahrten'), F.orderBy('t', 'asc')), q => { S.fahrten = q.docs.map(d => ({ id: d.id, ...d.data() })); S.err = ''; sync(); demoSeed(); render(); }, fail);
+}
+
+/* ---------- Daten ---------- */
+const fahrzeuge = () => {
+  const l = Array.isArray(S.stamm && S.stamm.fahrzeuge) ? S.stamm.fahrzeuge : [];
+  const ids = new Set(l.map(f => f.id));
+  // Fahrzeuge mit Fahrten, die nicht mehr in den Grunddaten stehen, bleiben sichtbar (Statistik geht nicht verloren)
+  const alt = [];
+  for (const f of S.fahrten) if (f.fz && !ids.has(f.fz)) { ids.add(f.fz); alt.push({ id: f.fz, name: f.name || 'Fahrzeug', typ: '', alt: true }); }
+  return [...l.filter(f => f && f.id && f.name), ...alt];
+};
+const namen = () => {
+  const l = S.stamm && window.FWStamm ? FWStamm.personen(S.stamm).map(FWStamm.label).map(s => s.trim()).filter(Boolean) : [];
+  return [...new Set(l)].sort((a, b) => a.localeCompare(b, 'de'));
+};
+const setFz = id => (S.set.fz && S.set.fz[id]) || {};
+const kraftstoff = id => setFz(id).kraftstoff || 'Diesel';
+const codeVon = id => S.codes.find(c => c.fz === id && c.aktiv) || null;
+/* Alle Fahrten eines Fahrzeugs, älteste zuerst, mit gefahrenen km (diff) und Hinweis (flag) */
+function verlauf(id) {
+  const l = S.fahrten.filter(f => f.fz === id).sort((a, b) => a.t - b.t);
+  let prev = Number.isFinite(setFz(id).startKm) ? setFz(id).startKm : null;
+  return l.map(f => {
+    const km = Number(f.km), r = { ...f, diff: null, flag: '' };
+    if (prev != null && Number.isFinite(km)) {
+      const d = km - prev;
+      if (d < 0) { r.flag = 'Stand tiefer als bei der Fahrt davor'; r.diff = 0; }
+      else { r.diff = d; if (d > GROSS) r.flag = `Über ${nf(GROSS)} km seit der Fahrt davor – bitte prüfen`; }
+    }
+    if (Number.isFinite(km) && (prev == null || km >= prev)) prev = km;
+    return r;
+  });
+}
+const imJahr = (l, y) => l.filter(f => new Date(f.t).getFullYear() === y);
+function stat(l) {
+  const s = { n: l.length, km: 0, liter: 0, tank: 0, aussen: 0, innen: 0, flags: 0, lenker: {}, monat: Array(12).fill(0) };
+  for (const f of l) {
+    const d = f.diff || 0; s.km += d; s.monat[new Date(f.t).getMonth()] += d;
+    if (f.liter > 0) { s.liter += f.liter; s.tank++; }
+    if (f.aussen) s.aussen++; if (f.innen) s.innen++; if (f.flag) s.flags++;
+    const k = f.fahrer || 'unbekannt'; const L = s.lenker[k] || (s.lenker[k] = { n: 0, km: 0 }); L.n++; L.km += d;
+  }
+  s.verbrauch = s.km > 0 && s.liter > 0 ? s.liter / s.km * 100 : null;
+  return s;
+}
+const verbrauchTxt = s => s.verbrauch == null ? '–' : nf(s.verbrauch, 1) + ' l/100 km';
+
+/* ---------- Ansicht ---------- */
+function jahre() {
+  const ys = new Set([new Date().getFullYear(), S.jahr]); for (const f of S.fahrten) ys.add(new Date(f.t).getFullYear());
+  const sel = $('#jahr'), l = [...ys].sort((a, b) => b - a);
+  const html = l.map(y => `<option value="${y}"${y === S.jahr ? ' selected' : ''}>${y}</option>`).join('');
+  if (sel.innerHTML !== html) sel.innerHTML = html;
+}
+$('#jahr').addEventListener('change', e => { S.jahr = +e.target.value; render(); });
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S.view = b.dataset.v; S.fz = null; render(); scrollTo(0, 0); });
+
+function render() {
+  if (!S.user) return;
+  jahre();
+  $('#tQr').hidden = !darf('qr');
+  for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.v === S.view && !S.fz);
+  $('#noStamm').hidden = !!fahrzeuge().length;
+  $('#vAlle').hidden = !(S.view === 'alle' && !S.fz);
+  $('#vFz').hidden = !S.fz;
+  $('#vQr').hidden = !(S.view === 'qr' && !S.fz);
+  $('#bCsv').hidden = S.view === 'qr' && !S.fz;
+  if (S.fz) renderFz(); else if (S.view === 'qr') renderQr(); else renderAlle();
+}
+const kpis = s => `<div class="kpi">
+  <div><small>Fahrten</small><b>${nf(s.n)}</b></div>
+  <div><small>Gefahrene Kilometer</small><b>${nf(s.km)}</b><span>km</span></div>
+  <div><small>Getankt</small><b>${nf(s.liter, s.liter % 1 ? 1 : 0)}</b><span>Liter · ${nf(s.tank)}× getankt</span></div>
+  <div><small>Ø Verbrauch</small><b>${s.verbrauch == null ? '–' : nf(s.verbrauch, 1)}</b><span>Liter pro 100 km</span></div>
+</div>`;
+function lenkerTabelle(s, max) {
+  const l = Object.entries(s.lenker).sort((a, b) => b[1].n - a[1].n || b[1].km - a[1].km || a[0].localeCompare(b[0], 'de'));
+  if (!l.length) return '<p class="empty">Noch keine Fahrten in diesem Jahr.</p>';
+  const zeig = max && !S.alleLenker ? l.slice(0, max) : l;
+  return `<table><thead><tr><th>Lenker</th><th class="n">Fahrten</th><th class="n">km</th></tr></thead><tbody>${zeig.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="n">${nf(v.n)}</td><td class="n">${nf(v.km)}</td></tr>`).join('')}</tbody></table>`
+    + (max && l.length > max ? `<p style="margin:8px 0 0"><button type="button" data-a="lenkerAlle">${S.alleLenker ? 'Weniger zeigen' : `Alle ${l.length} Lenker zeigen`}</button></p>` : '');
+}
+function renderAlle() {
+  const fzs = fahrzeuge(), all = [];
+  const karten = fzs.map(f => {
+    const v = verlauf(f.id), j = imJahr(v, S.jahr), s = stat(j); all.push(...j);
+    const last = v[v.length - 1];
+    return `<button type="button" class="fz" data-fz="${esc(f.id)}">
+      <h3>${esc(f.name)}</h3><div class="t">${esc([f.info || f.typ, kraftstoff(f.id), f.alt ? 'nicht mehr in den Grunddaten' : ''].filter(Boolean).join(' · '))}</div>
+      <dl><dt>Fahrten ${S.jahr}</dt><dt>Kilometer</dt><dd>${nf(s.n)}</dd><dd>${nf(s.km)} km</dd>
+      <dt>Getankt</dt><dt>Ø Verbrauch</dt><dd>${nf(s.liter, s.liter % 1 ? 1 : 0)} l</dd><dd>${verbrauchTxt(s)}</dd>
+      <dt>Letzter Stand</dt><dt>Letzte Fahrt</dt><dd>${last && Number.isFinite(+last.km) ? nf(last.km) + ' km' : '–'}</dd><dd>${last ? dmy(last.t) : '–'}</dd></dl>
+      ${s.flags ? `<div class="warn">⚠ ${s.flags} Fahrt${s.flags === 1 ? '' : 'en'} bitte prüfen</div>` : ''}
+      ${!f.alt && !codeVon(f.id) && darf('qr') ? '<div class="warn" style="color:var(--mute)">Noch kein QR-Code</div>' : ''}
+    </button>`;
+  }).join('');
+  const s = stat(all);
+  const rem = all.filter(f => f.text).sort((a, b) => b.t - a.t).slice(0, 8);
+  $('#vAlle').innerHTML = `<h2>Alle Fahrzeuge · ${S.jahr}</h2>${kpis(s)}
+    <div class="grid">${karten || ''}</div>
+    <div class="cols">
+      <div class="card"><h2>Lenker – alle Fahrzeuge</h2>${lenkerTabelle(s, 10)}</div>
+      <div class="card"><h2>Bemerkungen der Lenker</h2>${rem.length ? rem.map(f => `<div style="margin-bottom:10px"><b>${dmy(f.t)} ${hm(f.t)} · ${esc(fzName(f.fz, f.name))}</b> <span class="mute">${esc(f.fahrer)}</span><div class="rem">${esc(f.text)}</div></div>`).join('') : '<p class="empty">Keine Bemerkungen in diesem Jahr.</p>'}</div>
+    </div>`;
+}
+const fzName = (id, alt) => { const f = fahrzeuge().find(x => x.id === id); return f ? f.name : alt || 'Fahrzeug'; };
+$('#vAlle').addEventListener('click', e => {
+  const b = e.target.closest('[data-fz]'); if (b) { S.fz = b.dataset.fz; render(); scrollTo(0, 0); return; }
+  if (e.target.closest('[data-a="lenkerAlle"]')) { S.alleLenker = !S.alleLenker; render(); }
+});
+
+function renderFz() {
+  const f = fahrzeuge().find(x => x.id === S.fz);
+  if (!f) { S.fz = null; return render(); }
+  const v = verlauf(f.id), j = imJahr(v, S.jahr), s = stat(j), max = Math.max(1, ...s.monat), set = setFz(f.id), code = codeVon(f.id);
+  const zeilen = [...j].reverse().map(r => `<tr>
+    <td>${dmy(r.t)}<br><small class="mute">${hm(r.t)}</small></td>
+    <td>${esc(r.fahrer)}${r.src === 'app' ? '<br><small class="mute">nachgetragen</small>' : ''}</td>
+    <td class="n">${Number.isFinite(+r.km) ? nf(r.km) : '–'}</td>
+    <td class="n">${r.diff == null ? '–' : nf(r.diff)}</td>
+    <td class="n">${r.liter > 0 ? nf(r.liter, r.liter % 1 ? 1 : 0) + ' l' : '–'}</td>
+    <td>${r.aussen ? '<span class="ja">aussen</span>' : ''}${r.aussen && r.innen ? ' + ' : ''}${r.innen ? '<span class="ja">innen</span>' : ''}${!r.aussen && !r.innen ? '–' : ''}</td>
+    <td>${r.text ? `<div class="rem">${esc(r.text)}</div>` : ''}${r.flag ? `<div class="flag">⚠ ${esc(r.flag)}</div>` : ''}</td>
+    <td>${darf('bearbeiten') ? `<button type="button" data-edit="${esc(r.id)}">Ändern</button>` : ''}</td></tr>`).join('');
+  $('#vFz').innerHTML = `<button type="button" class="back" data-a="zurueck">← Alle Fahrzeuge</button>
+    <div class="dh"><h2>${esc(f.name)} · ${S.jahr}</h2>
+      ${darf('bearbeiten') && !f.alt ? '<button type="button" data-a="neu">+ Fahrt nachtragen</button>' : ''}
+      ${darf('qr') && !f.alt ? `<button type="button" data-a="qr">${code ? 'QR-Code' : 'QR-Code erstellen'}</button><button type="button" data-a="einst" title="Kraftstoff und Anfangs-Kilometerstand">⚙ Fahrzeug</button>` : ''}</div>
+    <p class="mute" style="margin:-6px 0 12px">${esc([f.info || f.typ, kraftstoff(f.id), Number.isFinite(set.startKm) ? 'Anfangsstand ' + nf(set.startKm) + ' km' : ''].filter(Boolean).join(' · '))}</p>
+    ${kpis(s)}
+    <div class="cols">
+      <div class="card"><h2>Kilometer pro Monat</h2><div class="bars">${s.monat.map((k, i) => `<div><em>${k ? nf(k) : ''}</em><i style="height:${Math.round(k / max * 100)}%"></i>${MONATE[i]}</div>`).join('')}</div></div>
+      <div class="card"><h2>Lenker</h2>${lenkerTabelle(s)}</div>
+    </div>
+    <div class="kpi"><div><small>Aussen gereinigt</small><b>${nf(s.aussen)}×</b></div><div><small>Innen gereinigt</small><b>${nf(s.innen)}×</b></div>
+      <div><small>Ø km pro Fahrt</small><b>${s.n ? nf(s.km / s.n) : '–'}</b></div><div><small>Bemerkungen</small><b>${nf(j.filter(r => r.text).length)}</b></div></div>
+    <div class="card"><h2>Fahrten ${S.jahr}</h2>${zeilen ? `<div style="overflow-x:auto"><table><thead><tr><th>Datum</th><th>Lenker</th><th class="n">Km-Stand</th><th class="n">Gefahren</th><th class="n">Getankt</th><th>Gereinigt</th><th>Bemerkung</th><th></th></tr></thead><tbody>${zeilen}</tbody></table></div>` : '<p class="empty">Noch keine Fahrten in diesem Jahr.</p>'}</div>`;
+}
+$('#vFz').addEventListener('click', e => {
+  const a = e.target.closest('[data-a]'), ed = e.target.closest('[data-edit]');
+  if (ed) return editFahrt(S.fahrten.find(x => x.id === ed.dataset.edit));
+  if (!a) return;
+  if (a.dataset.a === 'zurueck') { S.fz = null; render(); }
+  else if (a.dataset.a === 'neu') editFahrt(null);
+  else if (a.dataset.a === 'qr') qrDialog(S.fz);
+  else if (a.dataset.a === 'einst') einstDialog(S.fz);
+  else if (a.dataset.a === 'lenkerAlle') { S.alleLenker = !S.alleLenker; render(); }
+});
+
+/* ---------- Dialoge ---------- */
+const dlg = $('#dlg');
+const zu = () => dlg.close();
+dlg.addEventListener('click', e => { if (e.target === dlg) zu(); });
+function open(html) { $('#dlgIn').innerHTML = html; if (!dlg.open) dlg.showModal(); }
+const ynHtml = (k, v) => `<div class="yn" data-yn="${k}"><button type="button" data-v="1" class="${v ? 'on' : ''}">Ja</button><button type="button" data-v="0" class="${v ? '' : 'on'}">Nein</button></div>`;
+const ynVal = k => !!$(`#dlgIn [data-yn="${k}"] .on[data-v="1"]`);
+$('#dlgIn').addEventListener('click', e => { const b = e.target.closest('[data-yn] button'); if (b) for (const x of b.parentNode.children) x.classList.toggle('on', x === b); });
+
+function editFahrt(r) {
+  if (!darf('bearbeiten')) return;
+  const fzId = r ? r.fz : S.fz, t = r ? r.t : Date.now(), d = new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const nl = namen(); if (r && r.fahrer && !nl.includes(r.fahrer)) nl.unshift(r.fahrer);
+  open(`<h2>${r ? 'Fahrt ändern' : 'Fahrt nachtragen'} · ${esc(fzName(fzId, r && r.name))}</h2>
+    <form id="fEd">
+      <label>Datum und Zeit<input name="t" type="datetime-local" value="${d}" required></label>
+      <label>Lenker<select name="fahrer" required><option value="">– wählen –</option>${nl.map(n => `<option${r && r.fahrer === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <div class="two"><label>Km-Stand am Ende<input name="km" type="number" inputmode="numeric" min="0" max="2000000" step="1" value="${r && Number.isFinite(+r.km) ? r.km : ''}" required></label>
+      <label>Getankt (Liter, 0 = nein)<input name="liter" type="number" inputmode="decimal" min="0" max="1000" step="0.01" value="${r ? r.liter || 0 : 0}"></label></div>
+      <div class="two"><label>Aussen gereinigt${ynHtml('aussen', r && r.aussen)}</label><label>Innen gereinigt${ynHtml('innen', r && r.innen)}</label></div>
+      <label>Bemerkung<textarea name="text" maxlength="500">${esc(r ? r.text : '')}</textarea></label>
+      <p class="err" id="edErr"></p>
+      <div class="row">${r ? '<button type="button" class="danger" data-a="del" style="margin-right:auto">Löschen</button>' : ''}<button type="button" data-a="ab">Abbrechen</button><button class="pri">Speichern</button></div>
+    </form>`);
+  const f = $('#fEd');
+  f.querySelector('[data-a="ab"]').onclick = zu;
+  const del = f.querySelector('[data-a="del"]');
+  if (del) del.onclick = async () => { if (!confirm('Diese Fahrt wirklich löschen?')) return; try { await F.deleteDoc(F.doc(fs, 'fb_fahrten', r.id)); zu(); msg('Fahrt gelöscht.'); } catch (e) { $('#edErr').textContent = 'Löschen fehlgeschlagen.'; } };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const km = Math.round(+f.km.value), liter = Math.round((+f.liter.value || 0) * 100) / 100, tt = new Date(f.t.value).getTime();
+    if (!f.fahrer.value || !Number.isFinite(km) || km < 0 || !Number.isFinite(tt)) return $('#edErr').textContent = 'Bitte Lenker, Datum und Km-Stand angeben.';
+    const data = { fz: fzId, name: fzName(fzId, r && r.name), fahrer: f.fahrer.value, km, liter: liter > 0 ? liter : 0, aussen: ynVal('aussen'), innen: ynVal('innen'), text: f.text.value.trim().slice(0, 500), t: tt };
+    try {
+      if (r) await F.setDoc(F.doc(fs, 'fb_fahrten', r.id), { ...data, geaendert: { t: Date.now(), by: who() } }, { merge: true });
+      else await F.setDoc(F.doc(F.collection(fs, 'fb_fahrten')), { ...data, code: '', uid: '', src: 'app', by: who() });
+      zu(); msg(r ? 'Fahrt geändert.' : 'Fahrt nachgetragen.');
+    } catch (err) { $('#edErr').textContent = err && err.code === 'permission-denied' ? 'Keine Berechtigung.' : 'Speichern fehlgeschlagen.'; }
+  };
+}
+
+function einstDialog(id) {
+  const s = setFz(id);
+  open(`<h2>${esc(fzName(id))} – Fahrzeug</h2><form id="fSet">
+    <label>Kraftstoff<select name="k">${['Diesel', 'Benzin'].map(k => `<option${kraftstoff(id) === k ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+    <label>Anfangs-Kilometerstand (wenn bekannt)<input name="km" type="number" inputmode="numeric" min="0" step="1" value="${Number.isFinite(s.startKm) ? s.startKm : ''}"></label>
+    <p class="mute" style="font-size:14px;margin-top:-6px">Damit zählen schon bei der ersten Fahrt die gefahrenen Kilometer. Leer lassen: gezählt wird ab der zweiten Fahrt.</p>
+    <p class="err" id="sErr"></p>
+    <div class="row"><button type="button" data-a="ab">Abbrechen</button><button class="pri">Speichern</button></div></form>`);
+  const f = $('#fSet'); f.querySelector('[data-a="ab"]').onclick = zu;
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const v = f.km.value.trim(), startKm = v === '' ? null : Math.round(+v);
+    if (startKm != null && (!Number.isFinite(startKm) || startKm < 0)) return $('#sErr').textContent = 'Kilometerstand prüfen.';
+    try {
+      await F.setDoc(F.doc(fs, 'config', 'fahrtenbuch'), { fz: { [id]: { kraftstoff: f.k.value, startKm: startKm == null ? F.deleteField() : startKm } }, upd: Date.now(), by: who() }, { merge: true });
+      const c = codeVon(id); if (c && c.kraftstoff !== f.k.value) await F.updateDoc(F.doc(fs, 'fb_codes', c.id), { kraftstoff: f.k.value });
+      zu(); msg('Gespeichert.');
+    } catch (err) { $('#sErr').textContent = 'Speichern fehlgeschlagen.'; }
+  };
+}
+
+/* ---------- QR-Codes ---------- */
+const token = () => { const b = crypto.getRandomValues(new Uint8Array(18)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const linkVon = c => new URL('fahrt.html?c=' + encodeURIComponent(c.id), location.href).href;
+const qrSvg = (txt, cell = 6) => { const q = qrcode(0, 'M'); q.addData(txt, 'Byte'); q.make(); return q.createSvgTag({ cellSize: cell, margin: 2, scalable: true }); };
+const org = () => (window.FWPlattform && FWPlattform.kurz()) || (S.stamm && S.stamm.org) || CFG.feuerwehr || 'Feuerwehr';
+async function codeErstellen(id) {
+  const f = fahrzeuge().find(x => x.id === id); if (!f) return null;
+  const alt = S.codes.filter(c => c.fz === id);
+  const c = { id: token(), fz: id, name: f.name, typ: f.info || f.typ || '', kraftstoff: kraftstoff(id), org: org(), namen: namen(), aktiv: true, t: Date.now(), by: who() };
+  const last = verlauf(id).pop(); if (last && Number.isFinite(+last.km)) { c.km = +last.km; c.kmT = last.t; }
+  const { id: cid, ...data } = c;
+  await F.setDoc(F.doc(fs, 'fb_codes', cid), data);
+  for (const o of alt) await F.deleteDoc(F.doc(fs, 'fb_codes', o.id)).catch(() => {});
+  S.codes = [...S.codes.filter(x => x.fz !== id), c];
+  return c;
+}
+/* Namensliste und Fahrzeugname in den QR-Codes aktuell halten (Handys ohne Login lesen nur diese Kopie) */
+let abgl = 0;
+function namenAbgleichen() {
+  if (!S.stamm || !S.codes.length || !darf('qr')) return;
+  clearTimeout(abgl); abgl = setTimeout(() => {
+    const nl = namen(), sig = JSON.stringify(nl);
+    for (const c of S.codes) {
+      const f = fahrzeuge().find(x => x.id === c.fz && !x.alt); const upd = {};
+      if (nl.length && JSON.stringify(c.namen || []) !== sig) upd.namen = nl;
+      if (f && f.name !== c.name) upd.name = f.name;
+      if (Object.keys(upd).length) F.updateDoc(F.doc(fs, 'fb_codes', c.id), upd).catch(e => console.warn(e));
+    }
+  }, 800);
+}
+async function qrDialog(id) {
+  let c = codeVon(id);
+  if (!c) { try { c = await codeErstellen(id); } catch (e) { return msg('QR-Code konnte nicht erstellt werden.'); } if (!c) return; }
+  const url = linkVon(c);
+  open(`<h2>QR-Code ${esc(c.name)}</h2>
+    <p class="mute" style="margin:0">Ausdrucken und ins Fahrzeug kleben. Der Lenker scannt ihn mit dem eigenen Handy – ohne Anmeldung – und wählt seinen Namen aus den Grunddaten.</p>
+    <div class="qrbig">${qrSvg(url)}</div>
+    <p class="link">${esc(url)}</p>
+    <div class="row" style="justify-content:flex-start"><button type="button" class="pri" data-a="druck">Drucken</button><button type="button" data-a="kopie">Link kopieren</button>${window.FWDemo && FWDemo.on ? '' : '<button type="button" data-a="test">Testen</button>'}</div>
+    <p class="mute" style="font-size:14px;margin:14px 0 4px">Code verloren oder missbraucht? Ein neuer Code macht den alten sofort ungültig (dann neu ausdrucken). Die Fahrten bleiben.</p>
+    <div class="row" style="justify-content:space-between"><button type="button" class="danger" data-a="neu">Neuen Code erstellen</button><button type="button" data-a="ab">Schliessen</button></div>`);
+  const q = s => $('#dlgIn [data-a="' + s + '"]');
+  q('ab').onclick = zu;
+  q('druck').onclick = () => drucken([c]);
+  if (q('test')) q('test').onclick = () => window.open(url, '_blank', 'noopener');
+  q('kopie').onclick = async () => { try { await navigator.clipboard.writeText(url); msg('Link kopiert.'); } catch (e) { msg('Kopieren nicht möglich.'); } };
+  q('neu').onclick = async () => { if (!confirm(`Neuen QR-Code für ${c.name} erstellen? Der alte Code im Fahrzeug funktioniert danach nicht mehr.`)) return; try { await codeErstellen(id); qrDialog(id); msg('Neuer Code erstellt – bitte neu ausdrucken.'); } catch (e) { msg('Fehlgeschlagen.'); } };
+}
+function drucken(list) {
+  const logo = (document.querySelector('.top img') || {}).src || 'logo.png';
+  $('#print').innerHTML = list.map(c => `<div class="lab"><img src="${esc(logo)}" alt=""><div><p class="k">FAHRTENBUCH</p><h3>${esc(c.name)}</h3></div>
+    ${qrSvg(linkVon(c), 4)}<div><p><b>Nach jeder Fahrt scannen</b></p><p>Handy-Kamera auf den Code halten · kein Login nötig</p><p style="margin-top:2mm">${esc(c.org || org())}</p></div></div>`).join('');
+  setTimeout(() => window.print(), 300);
+}
+function renderQr() {
+  if (!darf('qr')) { $('#vQr').innerHTML = '<p class="empty">Deine Rolle darf die QR-Codes nicht verwalten.</p>'; return; }
+  const fzs = fahrzeuge().filter(f => !f.alt);
+  $('#vQr').innerHTML = `<div class="dh"><h2 style="font-size:24px">QR-Codes für die Fahrzeuge</h2>${fzs.some(f => codeVon(f.id)) ? '<button type="button" data-a="alle">Alle drucken</button>' : ''}</div>
+    <p class="mute" style="margin:0 0 6px">Pro Fahrzeug ein eigener Code. Die Namen zum Antippen kommen aus Einstellungen › Grunddaten › Personen und werden automatisch nachgeführt.</p>
+    ${fzs.map(f => { const c = codeVon(f.id); return `<div class="qr"><div><b>${esc(f.name)}</b><span class="st${c ? ' on' : ''}">${c ? '✓ QR-Code aktiv · ' + esc(kraftstoff(f.id)) : 'Noch kein QR-Code'}</span></div>
+      <button type="button" data-qr="${esc(f.id)}"${c ? '' : ' class="pri"'}>${c ? 'Anzeigen / drucken' : 'QR-Code erstellen'}</button><button type="button" data-set="${esc(f.id)}">⚙ Fahrzeug</button></div>`; }).join('') || '<p class="empty">Keine Fahrzeuge in den Grunddaten.</p>'}
+    ${namen().length ? '' : '<p class="err" style="margin-top:10px">Noch keine Personen in den Grunddaten – ohne Namen kann niemand eine Fahrt erfassen.</p>'}`;
+}
+$('#vQr').addEventListener('click', e => {
+  const b = e.target.closest('[data-qr]'), st = e.target.closest('[data-set]'), a = e.target.closest('[data-a="alle"]');
+  if (b) qrDialog(b.dataset.qr); else if (st) einstDialog(st.dataset.set);
+  else if (a) drucken(fahrzeuge().map(f => codeVon(f.id)).filter(Boolean));
+});
+
+/* ---------- Tabelle (CSV, für Excel) ---------- */
+$('#bCsv').addEventListener('click', () => {
+  const fzs = S.fz ? fahrzeuge().filter(f => f.id === S.fz) : fahrzeuge();
+  const rows = [['Datum', 'Zeit', 'Fahrzeug', 'Lenker', 'Km-Stand', 'Gefahrene km', 'Getankt (Liter)', 'Kraftstoff', 'Aussen gereinigt', 'Innen gereinigt', 'Bemerkung', 'Hinweis', 'Erfasst']];
+  const all = []; for (const f of fzs) for (const r of imJahr(verlauf(f.id), S.jahr)) all.push([f, r]);
+  all.sort((a, b) => a[1].t - b[1].t);
+  for (const [f, r] of all) rows.push([dmy(r.t), hm(r.t), f.name, r.fahrer, r.km, r.diff ?? '', r.liter > 0 ? String(r.liter).replace('.', ',') : '', kraftstoff(f.id), r.aussen ? 'Ja' : 'Nein', r.innen ? 'Ja' : 'Nein', r.text || '', r.flag || '', r.src === 'app' ? 'nachgetragen' : 'QR-Code']);
+  const csv = '\ufeff' + rows.map(r => r.map(v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(';')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `Fahrtenbuch_${S.jahr}${S.fz ? '_' + fzName(S.fz).replace(/[^A-Za-z0-9äöüÄÖÜ-]+/g, '_') : ''}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+});
+
+/* ---------- Demo-Modus: Beispielfahrten, damit die Statistik etwas zeigt ---------- */
+let seeded = false;
+function demoSeed() {
+  if (seeded || !(window.FWDemo && FWDemo.on) || !S.stamm || S.fahrten.length) return;
+  const fzs = fahrzeuge().filter(f => !f.alt), nl = namen(); if (!fzs.length || !nl.length) return;
+  seeded = true;
+  let x = 7; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  const jetzt = Date.now(), y0 = new Date(new Date().getFullYear(), 0, 5).getTime();
+  fzs.forEach((f, i) => {
+    let km = 18000 + Math.round(rnd() * 40000), t = y0 + rnd() * 5 * 864e5;
+    const lenker = nl.filter((_, k) => (k + i) % 4 === 0).slice(0, 8);
+    while (t < jetzt) {
+      const d = 4 + Math.round(rnd() * 60); km += d;
+      const tank = rnd() < 0.18, ref = { fz: f.id, name: f.name, code: '', uid: '', src: 'qr', fahrer: lenker[Math.floor(rnd() * lenker.length)] || nl[0], km, liter: tank ? Math.round((20 + rnd() * 60) * 10) / 10 : 0, aussen: rnd() < 0.15, innen: rnd() < 0.1, text: rnd() < 0.06 ? ['Reifendruck vorne links tief', 'Blaulicht hinten flackert', 'Wischerblätter ersetzen', 'Kleiner Kratzer Tür rechts'][Math.floor(rnd() * 4)] : '', t: Math.round(t) };
+      F.setDoc(F.doc(F.collection(fs, 'fb_fahrten')), ref);
+      t += (2 + rnd() * 9) * 864e5;
+    }
+  });
+}
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+boot();
