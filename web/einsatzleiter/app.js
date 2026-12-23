@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.28.0';
+const VERSION = '1.29.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -167,7 +167,7 @@ function watchOthers() {
 
 /* ---------- Kein Einsatz ---------- */
 function renderNone() {
-  if (S.E) return; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#hT').textContent = NAME; $('#sub').textContent = SUB; ['#bEin', '#wx'].forEach(x => $(x).hidden = true);
+  if (S.E) return; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#bRp').hidden = true; $('#hT').textContent = NAME; $('#sub').textContent = SUB; ['#bEin', '#wx'].forEach(x => $(x).hidden = true);
   const FW = fwRead();
   $('#noneFw').innerHTML = FW ? `<button type="button" class="pri" id="bTake">Einsatz «${esc(FW.bez)}» von der Startseite übernehmen</button>` : '';
   const open = S.list.filter(e => !e.closed);
@@ -186,7 +186,7 @@ function render() {
   $('#sub').textContent = [E.adr || 'ohne Adresse', 'EL ' + (E.el || '–'), 'eröffnet ' + dt(E.t)].join(' · ');
   $('#bEin').hidden = false;
   $('#dEinT').textContent = E.bez; $('#dEinS').textContent = $('#sub').textContent;
-  renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderNach(); renderAp(); renderJ(); rhTick();
+  renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderNach(); renderAp(); renderJ(); rhTick(); renderRap();
   if (PZ) PZ.open(S.key, { closed: !!E.closed });
   if (VM) VM.open(S.key, { closed: !!E.closed });
 }
@@ -1003,6 +1003,99 @@ $('#dRh').addEventListener('close', () => {
   if ($('#dRh').returnValue !== 'ok' || !S.E) return; const t = $('#dRh').querySelector('[name=txt]').value.trim();
   upd({ rh: { int: rhInt, last: Date.now() } }); jEntry('Lagebeurteilung' + (t ? ': ' + t : ' erfolgt') + (rhInt ? ` (nächste in ${rhInt} Min.)` : ''), 'text');
 });
+
+/* ---------- Rapporte (Bastian 2026-12-23): Abspracherapport, 1. Lagerapport, 2. Lagerapport … mit Uhrzeit ----------
+   Gespeichert im Einsatz: el_einsaetze.rap = [{ id, art, t (Zeitpunkt in ms), ort, by, j (schon im Journal) }].
+   Kein Abhaken: Ist die Uhrzeit erreicht, kommt der Rapport von selbst ins Journal (feste ID «rap-<id>», also nur einmal,
+   auch bei mehreren offenen Geräten; war zur Uhrzeit kein Gerät offen, wird er beim nächsten Öffnen nachgetragen).
+   Findet er nicht statt: vorher löschen (kein Journaleintrag). Wird er erst nachher gelöscht, steht «hat nicht stattgefunden» im Journal.
+   Der nächste Rapport steht im roten Kopf (feste Uhrzeit, weisser Rahmen) und auf dem ELW-Bildschirm.
+   Getrennt vom Führungsrhythmus («Lage in» = Countdown bis zur nächsten Lagebeurteilung des Einsatzleiters). */
+const RP_BALD = 5 * 60000, RP_LAUF = 15 * 60000;
+const rapList = () => (S.E && Array.isArray(S.E.rap) ? S.E.rap : []).filter(r => r && r.id && r.t).slice().sort((a, b) => a.t - b.t);
+const rpNext = () => { const now = Date.now(); return rapList().find(r => r.t + RP_LAUF > now) || null; };
+const rpZu = r => { const now = Date.now(); return r.t <= now ? (r.t + RP_LAUF > now ? 'lauf' : 'vorbei') : r.t - now <= RP_BALD ? 'bald' : ''; };
+const rpWann = r => { const z = rpZu(r), m = Math.ceil((r.t - Date.now()) / 60000);
+  return z === 'lauf' ? 'läuft' : z === 'vorbei' ? '✓ im Journal' : m < 60 ? 'in ' + m + ' Min.' : 'in ' + Math.floor(m / 60) + ' h ' + pad(m % 60); };
+const rpJText = r => `${r.art} ${hm(r.t)}${r.ort ? ' · ' + r.ort : ''}`;
+function renderRap() {
+  if (!S.E) return; const L = rapList();
+  const rows = L.length ? `<div class="rpl">${L.map(r => { const z = rpZu(r);
+    return `<button type="button" class="rpr ${z}" data-rp="${esc(r.id)}"><time>${hm(r.t)}${tagD(r.t) ? `<small>${tagD(r.t)}</small>` : ''}</time><span class="tx">${esc(r.art)}${r.ort ? `<small>${esc(r.ort)}</small>` : ''}</span><span class="st">${rpWann(r)}</span></button>`; }).join('')}</div>`
+    : '<p class="empty">Noch kein Rapport geplant.</p>';
+  $('#rp').innerHTML = rows; $('#rpL').innerHTML = rows;
+  const ro = !!S.E.closed; $('#rpAdd').hidden = ro; $('#rpAdd2').hidden = ro;
+  const n = rpNext(), b = $('#bRp');
+  // ohne geplanten Rapport bleibt der Knopf als «Rapport +» (so kann auch der Einsatzleiter ohne Feld einen planen)
+  b.hidden = !n && ro; b.className = 'rp' + (n ? ' ' + rpZu(n) : ' leer');
+  if (n) { $('#rpHL').textContent = n.art; $('#rpHT').textContent = rpZu(n) === 'lauf' ? 'jetzt' : hm(n.t); b.title = 'Nächster Rapport: ' + rpJText(n) + ' (' + rpWann(n) + ')'; }
+  else { $('#rpHL').textContent = 'Rapport'; $('#rpHT').textContent = '+'; b.title = 'Rapport planen'; }
+  if (window.FWFelder && FWFelder.kurz) FWFelder.kurz('rapporte', n ? kz(rpZu(n) === 'lauf' ? 'jetzt' : hm(n.t), n.art + ' · ' + rpWann(n), rpZu(n) === 'lauf') : '');
+  rpJournal();
+}
+// Erreichte Rapporte ins Journal (Zeit = geplante Uhrzeit). Nur einmal: feste ID + Merker j im Einsatz.
+function rpJournal() {
+  if (!S.E || S.E.closed || !S.key) return;
+  const now = Date.now(), faellig = rapList().filter(r => r.t <= now && !r.j); if (!faellig.length) return;
+  jEnsure();
+  faellig.forEach(r => F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', 'rap-' + r.id), { id: 'rap-' + r.id, t: r.t, text: 'Rapport: ' + rpJText(r), src: 'rapport', who: r.by || who(), dev: NAME, created: r.t }).catch(soft));
+  const ids = new Set(faellig.map(r => r.id));
+  upd({ rap: (S.E.rap || []).map(r => r && ids.has(r.id) ? { ...r, j: true } : r) });
+}
+setInterval(() => { if (S.E) renderRap(); }, 15000);
+
+const RP = { id: null, art: '' };
+function rpArtChips() {
+  const nr = rapList().filter(r => /lagerapport/i.test(r.art)).length + 1, cur = $('#dRp [name=art]').value;
+  const arts = ['Abspracherapport', nr + '. Lagerapport', 'Schlussrapport'];
+  $('#rpArt').innerHTML = arts.map(a => `<button type="button" data-a="${esc(a)}" class="${cur === a ? 'on' : ''}">${esc(a)}</button>`).join('');
+}
+function rpOpen(id) {
+  if (!S.E) return; const r = id ? rapList().find(x => x.id === id) : null, f = $('#dRp').querySelector('form');
+  if (!r && S.E.closed) return;
+  f.reset(); RP.id = r ? r.id : null;
+  const vorbei = !!r && r.t <= Date.now(), ro = !!S.E.closed;
+  $('#rpDT').textContent = r ? (vorbei ? 'Rapport ' + hm(r.t) : 'Rapport ändern') : 'Rapport planen';
+  if (r) { f.art.value = r.art; f.zeit.value = hm(r.t); f.ort.value = r.ort || ''; }
+  else { const nr = rapList().filter(x => /lagerapport/i.test(x.art)).length; f.art.value = nr || rapList().some(x => /absprache/i.test(x.art)) ? (nr + 1) + '. Lagerapport' : 'Abspracherapport';
+    const d = new Date(Date.now() + 30 * 60000); d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0); f.zeit.value = hm(d); }
+  [f.art, f.zeit, f.ort].forEach(i => { i.disabled = vorbei || ro; });
+  $('#rpArt').hidden = vorbei || ro; rpArtChips();
+  $('#rpOk').hidden = vorbei || ro; $('#rpDel').hidden = !r || ro;
+  $('#rpDH').textContent = ro ? 'Einsatz beendet – nur ansehen.' : vorbei ? 'Dieser Rapport steht schon im Journal. Hat er nicht stattgefunden: «Löschen» – das wird im Journal vermerkt.' : 'Zur Uhrzeit kommt der Rapport automatisch ins Journal. Findet er nicht statt: vorher löschen.';
+  if ($('#dRpL').open) $('#dRpL').close();
+  $('#dRp').showModal();
+}
+// Uhrzeit → Zeitpunkt: heute, oder morgen, wenn die Zeit mehr als eine Stunde zurückliegt (Rapport nach Mitternacht)
+function rpZeit(v) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(v || ''); if (!m) return null;
+  const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); let t = d.getTime();
+  if (t < Date.now() - 3600000) { d.setDate(d.getDate() + 1); t = d.getTime(); }
+  return t;
+}
+$('#rpArt').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; $('#dRp [name=art]').value = b.dataset.a; rpArtChips(); });
+$('#dRp [name=art]').addEventListener('input', rpArtChips);
+['#rp', '#rpL'].forEach(s => $(s).addEventListener('click', e => { const b = e.target.closest('[data-rp]'); if (b) rpOpen(b.dataset.rp); }));
+$('#rpAdd').onclick = () => rpOpen(null); $('#rpAdd2').onclick = () => rpOpen(null);
+$('#bRp').onclick = () => { if (!S.E) return; if (!rapList().length) return rpOpen(null); renderRap(); $('#dRpL').showModal(); };
+$('#dRp').querySelector('form').addEventListener('submit', e => {
+  if (e.submitter && e.submitter.value !== 'ok') return;
+  const f = e.target, art = f.art.value.trim().slice(0, 60), t = rpZeit(f.zeit.value), ort = f.ort.value.trim().slice(0, 60);
+  if (!S.E || !art || !t) { e.preventDefault(); return; }
+  if (t <= Date.now() && !confirm(`${hm(t)} ist schon vorbei. Den Rapport trotzdem eintragen? Er kommt dann sofort ins Journal.`)) { e.preventDefault(); return; }
+  const L = (S.E.rap || []).filter(r => r && r.id), alt = RP.id && L.find(r => r.id === RP.id);
+  if (alt && alt.t <= Date.now()) { e.preventDefault(); return; }   // schon vorbei: nicht mehr verschieben
+  const neu = { id: alt ? alt.id : uid(), art, t, ort, by: who() };
+  upd({ rap: alt ? L.map(r => r.id === alt.id ? neu : r) : [...L, neu] });
+  msg(alt ? 'Rapport geändert ✓' : 'Rapport geplant ✓');
+});
+$('#rpDel').onclick = () => {
+  const L = (S.E && S.E.rap || []).filter(r => r && r.id), r = L.find(x => x.id === RP.id); if (!r) return;
+  const vorbei = r.t <= Date.now();
+  if (!confirm(vorbei ? `«${r.art} ${hm(r.t)}» löschen? Im Journal wird vermerkt, dass er nicht stattgefunden hat.` : `«${r.art} ${hm(r.t)}» löschen? Er kommt dann nicht ins Journal.`)) return;
+  if (vorbei) { jEnsure(); F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', 'rapx-' + r.id), { id: 'rapx-' + r.id, t: Date.now(), text: `${r.art} ${hm(r.t)} hat nicht stattgefunden`, src: 'rapport', who: who(), dev: NAME, created: Date.now() }).catch(fail); }
+  upd({ rap: L.filter(x => x.id !== r.id) }); $('#dRp').close(); msg('Rapport gelöscht');
+};
 
 /* ---------- Kleine Felder: nur das Wichtigste (Bastian 2026-12-23 «je kleiner das Widget, um so wichtiger») ----------
    Kurzfassung aus dem, was das Feld schon anzeigt; felder.js zeigt sie, wenn das Feld die Höhe 1 hat. Alarme stehen immer zuoberst. */

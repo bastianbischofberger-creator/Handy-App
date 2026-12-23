@@ -74,7 +74,9 @@ dialog form{padding:18px}
 @media(max-width:480px){#clock{display:none}.top h1{font-size:20px}}
 .tabs button.on{background:var(--c);border-color:var(--c);color:#fff}
 .apph{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
-.apph img{width:44px;height:44px;border-radius:10px}
+.apph .appico{width:44px;height:44px;border-radius:10px;flex:none}
+/* App-Symbol wie Startseite (tools/app-symbole.js) */
+.appico{position:relative;display:block;overflow:hidden;background:var(--c)}.appico .wm{position:absolute;left:50%;top:-6%;height:118%;width:auto;max-width:none;transform:translateX(-50%);filter:grayscale(1);opacity:.28}.appico .sym{position:absolute;left:17%;top:17%;width:66%;height:66%}
 .apph h2{margin:0;flex:1 1 140px}
 .tabs button small{font-weight:500;opacity:.8;margin-left:2px}
 .lst{list-style:none;margin:0;padding:0}
@@ -184,14 +186,14 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <p class="info" id="lInfo"></p>
     <div class="bar" id="qBar"><input id="q" type="search" placeholder="Suchen …" autocomplete="off" style="margin:0"></div>
     <div id="geLink" hidden style="border:2px solid #b3541e;border-radius:12px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-      <img src="../material/icon-192.png" alt="" style="width:46px;height:46px;border-radius:10px">
+      <span class="appico" style="--c:#b3541e;width:46px;height:46px;border-radius:10px;flex:none" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/material.svg" alt=""></span>
       <div style="flex:1 1 220px"><b>Die Geräte führt die Materialverwaltung.</b><br><span class="mute" id="geN"></span></div>
       <a class="btn" href="../material/#geraete" id="aGe" style="background:#b3541e;border-color:#b3541e;color:#fff">Zur Materialverwaltung ›</a>
     </div>
     <ul class="lst" id="list"></ul>
   </section>
   <section class="card" id="pAlarm" hidden>
-    <div class="apph"><img src="../alarmstufe/icon-192.png" alt=""><h2>Alarmstufe</h2><a class="btn" href="../alarmstufe/">Zur App ›</a></div>
+    <div class="apph"><span class="appico" style="--c:#d35400" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/alarmstufe.svg" alt=""></span><h2>Alarmstufe</h2><a class="btn" href="../alarmstufe/">Zur App ›</a></div>
     <div class="bar"><h2 style="margin:0;flex:1 1 140px;font-size:18px">Alarmstufen</h2><button type="button" class="pri" id="bAAdd">+ Neue Stufe</button></div>
     <p class="info">Für «Alarmstufe / Nachaufgebot» im Einsatzleiter, im Einsatzjournal und in der App «Alarmstufe». Pro Stufe festlegen, wer aufgeboten wird (aus Partner &amp; Externe). <b>Die App alarmiert nicht selbst</b>, das Aufgebot macht die Notrufzentrale.</p>
     <form id="fNz" autocomplete="off">
@@ -254,7 +256,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <p class="mute" id="meta" style="margin:16px 0 0;font-size:13px"></p>
   </section>
   <section class="card" id="pEL" hidden>
-    <div class="apph"><img src="../einsatzleiter/icon-192.png" alt=""><h2>Einsatzleiter</h2><a class="btn" href="../einsatzleiter/">Zur App ›</a></div>
+    <div class="apph"><span class="appico" style="--c:#16181a" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/einsatzleiter.svg" alt=""></span><h2>Einsatzleiter</h2><a class="btn" href="../einsatzleiter/">Zur App ›</a></div>
     <form id="fRh" autocomplete="off">
       <div class="sec">FÜHRUNGSRHYTHMUS: STANDARD-INTERVALL</div>
       <p class="mute" style="margin:0 0 8px;font-size:14.5px">So oft erinnert «Lage in» im Einsatzleiter und im FU-Dashboard an die nächste Lagebeurteilung. Gilt für neue Einsätze. Im Einsatz lässt sich das Intervall jederzeit ändern.</p>
@@ -264,7 +266,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     </form>
   </section>
   <section class="card" id="pWiki" hidden>
-    <div class="apph"><img src="../wiki/icon-192.png" alt=""><h2 data-fw-wiki>RTL Wiki</h2><a class="btn" href="../wiki/">Zur App ›</a></div>
+    <div class="apph"><span class="appico" style="--c:#0f6e5c" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/wiki.svg" alt=""></span><h2 data-fw-wiki>RTL Wiki</h2><a class="btn" href="../wiki/">Zur App ›</a></div>
     <form id="fWiki" autocomplete="off">
       <div class="sec">NAME DES WIKIS</div>
       <p class="mute" style="margin:0 0 8px;font-size:14.5px">So heisst das Wiki auf der Kachel, in der Schnellwahl, in der Kopfzeile und bei den Rollen. Höchstens 18 Zeichen.</p>
@@ -274,7 +276,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     </form>
   </section>
   <section class="card" id="pTeilen" hidden>
-    <div class="apph"><img src="../teilen/icon-192.png" alt=""><h2>Einsatzdaten teilen</h2><a class="btn" href="../teilen/">Zur App ›</a></div>
+    <div class="apph"><span class="appico" style="--c:#6a3fb5" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/teilen.svg" alt=""></span><h2>Einsatzdaten teilen</h2><a class="btn" href="../teilen/">Zur App ›</a></div>
     <form id="fTeilen" autocomplete="off">
       <div class="sec">STANDARD-AUSWAHL</div>
       <p class="mute" style="margin:0 0 8px;font-size:14.5px">Diese Daten sind bei einer neuen Freigabe schon angehakt. Beim Teilen lässt sich die Auswahl jedes Mal anpassen. Empfänger können die Daten nur ansehen, nie ändern.</p>
@@ -284,7 +286,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     </form>
   </section>
   <section class="card" id="pPlaene" hidden>
-    <div class="apph"><img src="../plaene/icon-192.png" alt=""><h2>Einsatzpläne</h2><a class="btn" href="../plaene/">Zur App ›</a></div>
+    <div class="apph"><span class="appico" style="--c:#44546a" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/plaene.svg" alt=""></span><h2>Einsatzpläne</h2><a class="btn" href="../plaene/">Zur App ›</a></div>
     <form id="fPlanR" autocomplete="off">
       <div class="sec">STANDARD-DISTANZ</div>
       <p class="mute" style="margin:0 0 8px;font-size:14.5px">Bei einem Einsatz erscheint ein Plan auf einem Punkt, wenn der Einsatzort höchstens so weit entfernt ist. Gilt für alle Pläne ohne eigenen Radius. Derselbe Wert wie in der App Einsatzpläne unter ⚙ Einstellungen.</p>

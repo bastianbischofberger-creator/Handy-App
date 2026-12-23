@@ -77,7 +77,9 @@ a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .einsatz [hidden]{display:none !important}
 .einsatz .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--red);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
 .tile .head{display:flex;align-items:center;gap:14px}
-.tile .head img{width:60px;height:60px;border-radius:14px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.tile .head .appico{width:60px;height:60px;border-radius:14px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+/* App-Symbol (Variante D): Kachelfarbe, Logo aus Einstellungen › Plattform als Wasserzeichen, Symbol aus shared/symbole. Masse wie tools/app-symbole.js */
+.appico{position:relative;display:block;overflow:hidden;background:var(--c)}.appico .wm{position:absolute;left:50%;top:-6%;height:118%;width:auto;max-width:none;transform:translateX(-50%);filter:grayscale(1);opacity:.28}.appico .sym{position:absolute;left:17%;top:17%;width:66%;height:66%}
 .tile h2{font:700 26px/1.05 "Barlow Condensed",sans-serif;margin:0}
 .tile h2 small{display:block;font:500 14px Barlow,sans-serif;color:var(--mute);margin-top:3px}
 .tile p{margin:0;color:var(--mute);flex:1}
@@ -143,7 +145,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </section>
     <a class="tile" href="../einsatzleiter/" style="--c:#16181a">
       <div class="head">
-        <img src="../einsatzleiter/icon-192.png?v=2" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/einsatzleiter.svg" alt=""></span>
         <h2>Einsatzleiter<span class="tag">Test</span><small>Übersicht für den Einsatzleiter</small></h2>
       </div>
       <p>Checklisten nach Stichwort, Gebäude aus der Atemschutzüberwachung, Einsatzdokumente, Mittel, Journal, Führungsrhythmus und Wind.</p>
@@ -152,7 +154,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
 
     <a class="tile" href="../fu/" style="--c:#0f5e6e">
       <div class="head">
-        <img src="../fu/icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/fu.svg" alt=""></span>
         <h2>Führungs&shy;unterstützung<span class="tag">Test</span><small>Dashboard für Führungsunterstützer</small></h2>
       </div>
       <p>Journal, Lage, Pendenzen, Mittel und Alarmstufe des laufenden Einsatzes auf einen Blick, mit Schnellwahl oben. Felder frei anordnen.</p>
@@ -161,7 +163,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
 
     <a class="tile" href="../checkliste/" style="--c:#2e7d32">
       <div class="head">
-        <img src="../checkliste/icon-192.png?v=2" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/checkliste.svg" alt=""></span>
         <h2>Checkliste<span class="tag">Test</span><small>Vorlagen Brand, BMA, Strassenrettung</small></h2>
       </div>
       <p>Checklisten erstellen und Stichworten oder Alarmstufen zuordnen – sie erscheinen automatisch beim Einsatzleiter.</p>
@@ -170,7 +172,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
 
     <a class="tile" href="../asue/" style="--c:#c8102e">
       <div class="head">
-        <img src="../asue/icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/asue.svg" alt=""></span>
         <h2>Atemschutz&shy;überwachung<span class="tag">Test</span><small>Trupps überwachen &amp; protokollieren</small></h2>
       </div>
       <p>Atemschutztrupps registrieren, Einsatzzeiten und Druck überwachen, Journal als PDF.</p>
@@ -179,7 +181,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
 
     <a class="tile" href="../mehrfach/" style="--c:#1557c0">
       <div class="head">
-        <img src="../mehrfach/icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/mehrfach.svg" alt=""></span>
         <h2>Mehrfach&shy;ereignisse<span class="tag">Test</span><small>Aufträge &amp; Ereignisbewältigung</small></h2>
       </div>
       <p>Ereignis eröffnen, Aufträge erfassen, Status verfolgen, Personal und Mittel disponieren.</p>
@@ -188,7 +190,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
 
     <a class="tile" href="../" style="--c:#1d7a46">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/lagekarte.svg" alt=""></span>
         <h2>Lagekarte<span class="tag">Test</span><small>Lageskizzen auf der Landeskarte</small></h2>
       </div>
       <p>Symbole setzen, Rettungsachse, Sperrzone und Umleitung einzeichnen, swisstopo-Karte und Luftbild.</p>
@@ -196,7 +198,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../#druck" style="--c:#37474f">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/kartendruck.svg" alt=""></span>
         <h2>Kartendruck<span class="tag">Test</span><small>A1, Einsatzort in der Mitte</small></h2>
       </div>
       <p>Luftbild mit dem Einsatzort in der Mitte als PDF im Format A1. Massstab und Quer-/Hochformat wählbar, für Plotter oder Copy-Shop.</p>
@@ -204,7 +206,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../journal/" style="--c:#7a3db8">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/journal.svg" alt=""></span>
         <h2>Einsatz&shy;journal<span class="tag">Test</span><small>Schreiben oder diktieren</small></h2>
       </div>
       <p>Einträge schreiben oder sprechen, Text wird automatisch erkannt, Uhrzeit wird sofort festgehalten. Export als PDF.</p>
@@ -212,7 +214,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../fuehrung/" style="--c:#23407a">
       <div class="head">
-        <img src="../fuehrung/icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/fuehrung.svg" alt=""></span>
         <h2>Führungs&shy;organisation<span class="tag">Test</span><small>Führungswechsel im Einsatz</small></h2>
       </div>
       <p>Gesamteinsatzleiter, Bereichsleiter Feuerwehr und die Abschnitte mit Abschnittsoffizieren und Stellvertretungen. Als Organigramm und PDF.</p>
@@ -220,7 +222,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../mittel/" style="--c:#1557c0">
       <div class="head">
-        <img src="../mittel/icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/mittel.svg" alt=""></span>
         <h2>Mittel<span class="tag">Test</span><small>Fahrzeuge, AdF, Partner &amp; Externe</small></h2>
       </div>
       <p>Welche Fahrzeuge im Einsatz sind, wie viele AdF eingerückt sind, Nachbarwehren, Rettung, Polizei und weitere Partner. Gleiche Daten wie im Einsatzjournal und Einsatzleiter.</p>
@@ -228,7 +230,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../alarmstufe/" style="--c:#d35400">
       <div class="head">
-        <img src="../alarmstufe/icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/alarmstufe.svg" alt=""></span>
         <h2>Alarmstufe<span class="tag">Test</span><small>Alarmstufenerhöhung, Nachaufgebot</small></h2>
       </div>
       <p>Alarmstufe erhöhen oder eine Nachbarwehr nachalarmieren: Text und Anruf für die Notrufzentrale, Eintrag im Journal, danach Einsatzdaten teilen. Die App alarmiert nicht selbst.</p>
@@ -236,7 +238,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../schicht/" style="--c:#d96c00">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/schicht.svg" alt=""></span>
         <h2>Schicht&shy;planung<span class="tag">Test</span><small>Brandwache planen</small></h2>
       </div>
       <p>Startzeit, Schichtlänge, Anzahl AdF und Endzeit festlegen. AdF eintragen oder per QR-Code selbst eintragen lassen.</p>
@@ -244,7 +246,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../schaden/" style="--c:#0f7b8a">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/schaden.svg" alt=""></span>
         <h2>Schaden&shy;meldung<span class="tag">Test</span><small>Schäden &amp; Mängel melden</small></h2>
       </div>
       <p>Schäden und Mängel an Fahrzeugen, Material oder persönlicher Ausrüstung melden – mit Fotos, per Mail.</p>
@@ -252,7 +254,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../wasser/" style="--c:#1565c0">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/wasser.svg" alt=""></span>
         <h2>Wasser&shy;transport<span class="tag">Test</span><small>Relaisleitung &amp; Pendelverkehr</small></h2>
       </div>
       <p>Strecke auf der Karte einzeichnen, Höhenprofil von swisstopo, Pumpenstandorte, Schläuche und Pendelverkehr berechnen.</p>
@@ -260,7 +262,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../bilder/" style="--c:#b8860b">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/bilder.svg" alt=""></span>
         <h2>Einsatz&shy;bilder<span class="tag">Test</span><small>Fotos zum Einsatz</small></h2>
       </div>
       <p>Fotos pro Einsatz aufnehmen und ordnen – AdF laden per QR-Code direkt vom Handy hoch.</p>
@@ -268,7 +270,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../strasse/" style="--c:#5b3a29">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/strasse.svg" alt=""></span>
         <h2>Strassen&shy;rettung<span class="tag">Test</span><small>Vorgehen Fahrzeug: Unfall und Brand</small></h2>
       </div>
       <p>Ablauf-Checkliste mit Uhrzeiten, Kurzhinweise zu Elektro, Gas und Wasserstoff, Rettungsdatenblatt suchen.</p>
@@ -276,7 +278,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../gefahrgut/" style="--c:#f07d00">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/gefahrgut.svg" alt=""></span>
         <h2>Gefahr&shy;gut<span class="tag">Test</span><small>Orange Tafel &amp; Absperrung</small></h2>
       </div>
       <p>Gefahrnummer entschlüsseln, Absperr- und Gefahrenbereich mit Wind auf der Karte, Meldung an die Chemiewehr.</p>
@@ -284,7 +286,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../alarm/" style="--c:#b3261e">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/alarm.svg" alt=""></span>
         <h2>Alarmdisplay<span class="tag">Test</span><small>TV-Bildschirme im Depot</small></h2>
       </div>
       <p>Bildschirme koppeln und verwalten, Alarm mit Karte und Route ab Depot anzeigen, Ruheanzeige mit Terminen und Sperren.</p>
@@ -292,7 +294,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../elw/" style="--c:#2b4c7e">
       <div class="head">
-        <img src="../elw/icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/elw.svg" alt=""></span>
         <h2>Einsatzdisplay ELW<span class="tag">Test</span><small>Bildschirm im ELW</small></h2>
       </div>
       <p>Einstellen, was der TV im ELW zeigt: Lageskizze, Atemschutz, Absprachepunkte, Pendenzen, Mittel, Journal, Wind. Der TV öffnet einfach einen festen Link.</p>
@@ -300,7 +302,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../aufgebot/" style="--c:#d9480f">
       <div class="head">
-        <img src="../aufgebot/icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/aufgebot.svg" alt=""></span>
         <h2>Handy-Alarm<span class="tag">Test</span><small>Aufgebot aufs Handy</small></h2>
       </div>
       <p>Alarm auslösen, Meldung auf die Handys der AdF, Rückmeldung «komme / komme nicht» live sehen. Handys per Code anmelden.</p>
@@ -308,7 +310,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../wiki/" style="--c:#0f6e5c">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/wiki.svg" alt=""></span>
         <h2><span data-fw-wiki>RTL Wiki</span><span class="tag">Test</span><small>Wissensdatenbank</small></h2>
       </div>
       <p>Wissen der Feuerwehr RTL an einem Ort: Taktik, Geräte, Fahrzeuge, Ausbildung, Abläufe – mit Suche, Anhängen und Verlauf.</p>
@@ -316,7 +318,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../anleitungen/" style="--c:#1f5f8b">
       <div class="head">
-        <img src="../anleitungen/icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/anleitungen.svg" alt=""></span>
         <h2>Anleitungen<span class="tag">Test</span><small>Bedienung der Apps</small></h2>
       </div>
       <p>Schritt-für-Schritt-Anleitungen mit Bildern zu den Apps – zum Nachlesen oder als Präsentation im Vollbild. Eigene Anleitungen als PDF über das Wiki.</p>
@@ -324,7 +326,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../teilen/" style="--c:#6a3fb5">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/teilen.svg" alt=""></span>
         <h2>Einsatzdaten teilen<span class="tag">Test</span><small>Für Polizei, Rettungsdienst, Partner</small></h2>
       </div>
       <p>Ausgewählte Einsatzdaten live oder als Momentaufnahme per Link/QR teilen – gültig bis Einsatzende oder Uhrzeit.</p>
@@ -332,7 +334,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../route/" style="--c:#1565c0">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/route.svg" alt=""></span>
         <h2>Route &amp; Sperren<span class="tag">Test</span><small>Anfahrt ab Depot</small></h2>
       </div>
       <p>Strassensperren von/bis mit Umleitung, Bahnübergänge meiden, Route ab Depot zum Einsatzort mit Fahrzeit.</p>
@@ -340,7 +342,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../plaene/" style="--c:#44546a">
       <div class="head">
-        <img src="icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/plaene.svg" alt=""></span>
         <h2>Einsatz&shy;pläne<span class="tag">Test</span><small>Objektpläne mit Hinweis beim Einsatz</small></h2>
       </div>
       <p>Objektpläne als PDF mit Standort und Radius. Liegt der Einsatz im Radius, erscheint hier «Einsatzplan vorhanden».</p>
@@ -348,7 +350,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../fahrtenbuch/" style="--c:#2e6b3e">
       <div class="head">
-        <img src="../fahrtenbuch/icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/fahrtenbuch.svg" alt=""></span>
         <h2>Fahrtenbuch<span class="tag">Test</span><small>Fahrten, Kilometer, Tanken</small></h2>
       </div>
       <p>Statistik pro Fahrzeug und über alle Fahrzeuge: Lenker, gefahrene Kilometer, getankte Liter, Ø Verbrauch. Lenker erfassen jede Fahrt per QR-Code im Fahrzeug, ohne Login.</p>
@@ -356,7 +358,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../material/" style="--c:#b3541e">
       <div class="head">
-        <img src="../material/icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/material.svg" alt=""></span>
         <h2>Materialverwaltung<span class="tag">Test</span><small>Schäden, Verluste, QR-Codes</small></h2>
       </div>
       <p>Schaden- und Verlustmeldungen mit Status (offen, in Arbeit, erledigt). QR-Codes drucken: Atemschutz pro Person, Fahrzeuge (Fahrtenbuch und Meldung), Plakat fürs Büro des Materialwarts.</p>
@@ -364,7 +366,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../archiv/" style="--c:#4e5d6c">
       <div class="head">
-        <img src="../archiv/icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/archiv.svg" alt=""></span>
         <h2>Einsatzarchiv<span class="tag">Test</span><small>Alle Daten aus den Einsätzen</small></h2>
       </div>
       <p>Pro Einsatz alle Journale, Bilder, Lageskizze, Atemschutz und Aufträge auf einen Blick. Laufende und abgeschlossene Einsätze, Downloadcenter für ZIP oder einzelne Dateien.</p>
@@ -372,7 +374,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     </a>
     <a class="tile" href="../einstellungen/" style="--c:#5b6166">
       <div class="head">
-        <img src="../einstellungen/icon-192.png" alt="">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/einstellungen.svg" alt=""></span>
         <h2>Einstellungen<span class="tag">Test</span><small>Grunddaten für alle Apps</small></h2>
       </div>
       <p>Personen, Fahrzeuge und Geräte an einem Ort pflegen. Atemschutzüberwachung, Mehrfachereignisse, Einsatzleiter, Handy-Alarm und Schadenmeldung nutzen diese Listen.</p>
