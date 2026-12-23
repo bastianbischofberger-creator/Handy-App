@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.16.0';
+const VERSION = '1.17.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -94,6 +94,8 @@ function start() {
   F.onSnapshot(F.query(F.collection(fs, 'pl_objekte'), F.where('muster', '==', true)), q => { S.plMuster = q.docs.map(x => x.id); render(); }, e => console.warn('pl_objekte', e));
   // Checklisten (App Checklisten, cl_vorlagen): alle Vorlagen, Muster = muster == true
   F.onSnapshot(F.collection(fs, 'cl_vorlagen'), { includeMetadataChanges: true }, q => { S.cl = q.docs.map(x => ({ id: x.id, ...x.data() })); S.clSrv = S.clSrv || !q.metadata.fromCache; render(); }, e => console.warn('cl_vorlagen', e));
+  // Muster-Artikel im Wiki: nur Einträge mit muster == true (bearbeitete sind keine Muster mehr)
+  F.onSnapshot(F.query(F.collection(fs, 'wiki_artikel'), F.where('muster', '==', true)), q => { S.wiMuster = q.docs.map(x => x.id); render(); }, e => console.warn('wiki_artikel', e));
   if (window.FWOffline && !(window.FWDemo && FWDemo.on)) FWOffline.auto({ F, fs });   // Offlinemodus: Vorrat alle 12 Std. nachladen
   F.onSnapshot(F.collection(fs, 'benutzer'), q => { S.benutzer = q.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => cmp(a.name || a.id, b.name || b.id)); S.zErr = ''; render(); }, zFail);
 }
@@ -414,10 +416,11 @@ const MU = [
   { k: 'partner', t: 'Partner & Externe', info: n => `${n} Muster (Nachbarwehren, Rettung, Polizei, Spezialisten, Behörden, Partner)` },
   { k: 'alarmstufen', t: 'Alarmstufen', info: n => `${n} Muster-Stufen (Alst. 1–5, StrRe. 0.1 und 0.2) mit Muster-Partnern wie «Feuerwehr XY»` },
   { k: 'checklisten', t: 'Checklisten', info: n => `${n} Muster-Checklisten (Brand, BMA, Strassenrettung) mit Stichworten – erscheinen beim passenden Alarm im Einsatzleiter` },
-  { k: 'plaene', t: 'Einsatzpläne', info: n => `${n} erfundene Pläne mit PDF in Rheineck, Thal, Lutzenberg und auf der A1 St. Gallen – St. Margrethen` }
+  { k: 'plaene', t: 'Einsatzpläne', info: n => `${n} erfundene Pläne mit PDF in Rheineck, Thal, Lutzenberg und auf der A1 St. Gallen – St. Margrethen` },
+  { k: 'wiki', t: 'Wiki-Artikel', info: n => `${n} erfundene Artikel mit PDF, je einer pro Fachthema (Strassenrettung, Funk, Chemie …). Jedes PDF hat ein Testwort für die Suche, z. B. «${window.FWMusterWiki ? FWMusterWiki.testwoerter.slice(0, 2).join('», «') : 'Zitronenfalter'}»` }
 ];
-const muAnz = k => k === 'checklisten' ? (S.cl || []).filter(x => x.muster === true).length : k === 'alarmstufen' ? (window.FWNach ? FWNach.cfg().stufen.filter(x => x.muster).length : 0) : k === 'plaene' ? (S.plMuster || []).length : (S.d[k] || []).filter(x => x.muster).length;
-const muMax = k => k === 'checklisten' ? (window.FWCL ? FWCL.DEFAULTS.length : 0) : k === 'alarmstufen' ? (window.FWNach ? FWNach.musterStufen(() => '').length : 0) : k === 'plaene' ? (window.FWMuster ? FWMuster.list.length : 0) : k === 'personen' ? FWStamm.musterPersonen().length : (k === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : k === 'partner' ? FWStamm.musterPartner() : FWStamm.musterGeraete()).length;
+const muAnz = k => k === 'checklisten' ? (S.cl || []).filter(x => x.muster === true).length : k === 'alarmstufen' ? (window.FWNach ? FWNach.cfg().stufen.filter(x => x.muster).length : 0) : k === 'plaene' ? (S.plMuster || []).length : k === 'wiki' ? (S.wiMuster || []).length : (S.d[k] || []).filter(x => x.muster).length;
+const muMax = k => k === 'checklisten' ? (window.FWCL ? FWCL.DEFAULTS.length : 0) : k === 'alarmstufen' ? (window.FWNach ? FWNach.musterStufen(() => '').length : 0) : k === 'plaene' ? (window.FWMuster ? FWMuster.list.length : 0) : k === 'wiki' ? (window.FWMusterWiki ? FWMusterWiki.list.length : 0) : k === 'personen' ? FWStamm.musterPersonen().length : (k === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : k === 'partner' ? FWStamm.musterPartner() : FWStamm.musterGeraete()).length;
 function renderMuster() {
   $('#muList').innerHTML = MU.map(m => { const n = muAnz(m.k);
     return `<li><span class="tx"><b>${esc(m.t)}</b><small><b style="font-size:13.5px;color:${n ? 'var(--old)' : 'var(--mute)'}">${n ? 'Gespeichert: ' + n + ' Muster' : 'Keine Muster gespeichert'}</b> · ${esc(m.info(muMax(m.k)))}</small></span>`
@@ -471,6 +474,27 @@ async function clLoeschen(quiet) {
   catch (e) { fail(e); }
   S.muBusy = false; render();
 }
+async function wikiEinfuegen() {
+  if (!window.FWMusterWiki) return msg('Muster-Artikel nicht geladen.');
+  S.muBusy = true; render();
+  try { await FWMusterWiki.saveAll((p, d) => F.setDoc(F.doc(fs, ...p.split('/')), d), S.user.email, (n, all) => msg(`Wiki-Artikel ${n} von ${all} wird gespeichert …`)); msg(`${FWMusterWiki.list.length} Muster-Artikel im Wiki gespeichert`); }
+  catch (e) { fail(e); }
+  S.muBusy = false; render();
+}
+async function wikiLoeschen(quiet) {
+  const ids = [...(S.wiMuster || [])]; if (!ids.length) return;
+  S.muBusy = true; render(); let n = 0;
+  try {
+    for (const id of ids) {
+      const ref = F.doc(fs, 'wiki_artikel', id), cur = await F.getDoc(ref);
+      if (!cur.exists() || cur.data().muster !== true) continue;
+      for (const sub of ['dateien', 'texte', 'versionen']) { const q = await F.getDocs(F.collection(fs, 'wiki_artikel', id, sub)); for (const c of q.docs) await F.deleteDoc(c.ref); }
+      await F.deleteDoc(ref); n++; msg(`Wiki-Artikel ${n} von ${ids.length} gelöscht …`);
+    }
+    if (!quiet) msg(`${n} Muster-Artikel gelöscht`);
+  } catch (e) { fail(e); }
+  S.muBusy = false; render();
+}
 function stammLoeschen(keys, ok) { const d = { ...S.d }; for (const k of keys) d[k] = (S.d[k] || []).filter(x => !x.muster); return save(d, ok); }
 $('#muList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -480,8 +504,9 @@ $('#muList').addEventListener('click', e => {
   if (b.dataset.mi && k === 'checklisten') return clEinfuegen();
   if (b.dataset.md && k === 'checklisten') return confirmBox('Muster-Checklisten löschen?', `${muAnz(k)} mit «Muster» markierte Checklisten werden entfernt. Eigene und bearbeitete Checklisten bleiben.`, () => clLoeschen());
   if (b.dataset.md && k === 'alarmstufen') return confirmBox('Muster-Alarmstufen löschen?', `${muAnz(k)} mit «Muster» markierte Alarmstufen werden entfernt. Eigene und bearbeitete Stufen bleiben.`, () => alarmMusterWeg('Muster-Alarmstufen gelöscht'));
+  if (b.dataset.mi && k === 'wiki') return confirmBox(`${FWMusterWiki.list.length} Muster-Artikel ins Wiki einfügen?`, `Frei erfundene Artikel mit «MUSTER» im Titel und im PDF, verteilt auf die Kategorien. Testwörter für die Suche (stehen nur im PDF): ${FWMusterWiki.testwoerter.slice(0, 3).join(', ')}.${muAnz(k) ? ' Vorhandene Muster-Artikel werden ersetzt.' : ''}`, wikiEinfuegen, 'Einfügen');
   if (b.dataset.mi) { if (k === 'plaene') { const n = muAnz(k); confirmBox(`${FWMuster.list.length} Musterpläne einfügen?`, `Frei erfundene Pläne mit «MUSTER» im Namen und im PDF. Sie stehen in der App Einsatzpläne zwischen euren echten Plänen.${n ? ' Vorhandene Musterpläne werden ersetzt.' : ''}`, planeEinfuegen, 'Einfügen'); } else musterEinfuegen(k, true); return; }
-  confirmBox(`Muster-${M.t} löschen?`, `${muAnz(k)} mit «Muster» markierte ${M.t} werden in allen Apps entfernt. Eigene und bearbeitete Einträge bleiben.`, () => k === 'plaene' ? planeLoeschen() : stammLoeschen([k], `Muster-${M.t} gelöscht`));
+  confirmBox(`Muster-${M.t} löschen?`, `${muAnz(k)} mit «Muster» markierte ${M.t} werden in allen Apps entfernt. Eigene und bearbeitete Einträge bleiben.`, () => k === 'plaene' ? planeLoeschen() : k === 'wiki' ? wikiLoeschen() : stammLoeschen([k], `Muster-${M.t} gelöscht`));
 });
 $('#bMuAll').onclick = () => {
   if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
@@ -490,7 +515,7 @@ $('#bMuAll').onclick = () => {
     if (MU.slice(0, 4).some(m => muAnz(m.k))) stammLoeschen(['personen', 'fahrzeuge', 'geraete', 'partner']);
     if (muAnz('alarmstufen')) await alarmMusterWeg();
     if (muAnz('checklisten')) await clLoeschen(true);
-    await planeLoeschen(true); msg('Alle Muster gelöscht');
+    await planeLoeschen(true); await wikiLoeschen(true); msg('Alle Muster gelöscht');
   }, 'Alle löschen');
 };
 $('#bDemoStart').onclick = () => { if (!window.FWDemo) return; FWDemo.on ? FWDemo.askStop() : FWDemo.askStart(); };
