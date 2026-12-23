@@ -192,6 +192,12 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .list{max-height:none}
 }
 .top .icob{flex:none;width:38px;height:38px;min-height:0;padding:0;display:inline-grid;place-items:center;border-radius:8px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;cursor:pointer}.top .icob svg{width:20px;height:20px}
+#cK{align-items:center}#cK .kl{font:700 13px Barlow,sans-serif;letter-spacing:.06em;color:var(--mute);text-transform:uppercase;margin-right:2px}
+#cK button .n{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:rgba(127,127,127,.18);font-size:13px;margin-left:4px}
+#cK button.on .n{background:rgba(255,255,255,.25)}#cK button.add{border-style:dashed}
+.klist{list-style:none;margin:0 0 10px;padding:0;border:1px solid var(--line);border-radius:10px}
+.klist li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}.klist li:last-child{border-bottom:0}
+.klist .tx{flex:1;display:flex;flex-direction:column}.klist small{color:var(--mute);font-size:13px}
 #bMuster.nr{display:none !important}
 dialog.small{width:min(480px,94vw)}
 label.chk{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);min-height:44px;margin:0 0 6px;cursor:pointer}label.chk input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--c)}
@@ -211,6 +217,7 @@ input[type=range]:disabled{opacity:.45}
   <div class="bar">
     <input id="q" type="search" placeholder="Objekt, Adresse oder Strasse suchen" autocomplete="off" aria-label="Suchen">
     <div class="chips" id="cG"></div>
+    <div class="chips" id="cK"></div>
     <button type="button" id="bMuster" data-fw-muster title="26 frei erfundene Musterpläne für Rheineck, Thal, Lutzenberg und die A1 speichern">Musterpläne</button>
     <button type="button" id="bOff" title="Alle Pläne auf dieses Gerät laden">Offline laden</button>
     <button type="button" class="pri" id="bAdd">+ Plan hinzufügen</button>
@@ -254,6 +261,7 @@ input[type=range]:disabled{opacity:.45}
       <p class="mute" id="tmpInfo" style="font-size:14px;margin:-4px 0 12px" hidden>Danach erscheint der Plan bei keinem Einsatz mehr. Er bleibt gespeichert, bis ihn jemand löscht.</p>
       <div class="sec">3 · WICHTIGES AUF EINEN BLICK</div>
       <div class="chips" id="cT" style="margin-bottom:12px"></div>
+      <div id="katFL" hidden><div class="sec">KATEGORIEN</div><div class="chips" id="cKF" style="margin-bottom:12px"></div></div>
       <label>Auch zeigen bei Stichwort / Alarmstufe (optional, mit Komma trennen)<input name="trig" placeholder="z. B. Autobahn, A13, Tunnel, B2" autocomplete="off"></label>
       <label>Bemerkung<textarea name="bem" placeholder="z. B. Zufahrt über …, Schlüsseldepot beim Haupteingang"></textarea></label>
     </div>
@@ -279,8 +287,21 @@ input[type=range]:disabled{opacity:.45}
   <label>Distanz: <b id="sRV">50 m</b><input type="range" id="sR" min="20" max="500" step="10" value="50"></label>
   <p class="mute" style="font-size:14px;margin:0 0 6px">Einen anderen Wert für einen einzelnen Plan stellst du beim Plan unter «Bearbeiten» ein. Strecken und Flächen haben immer ihren eigenen Bereich.</p>
   <p class="mute" id="sMeta" style="font-size:13px;margin:0 0 6px"></p>
+  <div class="sec" style="margin-top:14px">KATEGORIEN</div>
+  <ul class="klist" id="sKat"></ul>
+  <button type="button" id="sKatAdd">+ Kategorie erstellen</button>
   <p class="err" id="sErr"></p>
   <div class="dbtn"><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok">Speichern</button></div>
+</form></dialog>
+
+<dialog id="dKat" class="small"><form method="dialog" id="fKat">
+  <h2 id="kT">Kategorie erstellen</h2>
+  <label>Name<input name="kname" maxlength="40" placeholder="z. B. Schulen, Baustellen" autocomplete="off"></label>
+  <label>Welche Pläne gehören dazu?<select name="kart"><option value="frei">Pläne selbst zuordnen</option><option value="merkmal">Alle Pläne mit einem Merkmal</option><option value="temp">Alle temporären Pläne</option></select></label>
+  <label id="kMerkL" hidden>Merkmal<select name="kmerk"></select></label>
+  <p class="mute" id="kInfo" style="font-size:14px;margin:0 0 6px"></p>
+  <p class="err" id="kErr"></p>
+  <div class="dbtn"><button type="button" class="danger" id="kDel" hidden style="margin-right:auto">Löschen</button><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok">Speichern</button></div>
 </form></dialog>
 
 <div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
@@ -299,6 +320,6 @@ input[type=range]:disabled{opacity:.45}
 <script src="../shared/fwpinch.js?v=1"></script>
 <script src="../shared/fwmusterplaene.js?v=6"></script>
 <script src="../shared/fwoffline.js?v=4"></script>
-<script type="module" src="app.js?v=1.12.0"></script>
+<script type="module" src="app.js?v=1.13.0"></script>
 </body>
 </html>
