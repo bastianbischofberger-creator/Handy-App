@@ -23,14 +23,21 @@
     { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 2 },
     { id: 'cllog', name: 'Journal Checklisten', app: 'checkliste', w: 2, h: 1 }
   ];
+  /* Dashboard «Führungsunterstützung» (web/fu, gleiches Programm): eigene Anordnung. Standard (Bastian 2026-12-23):
+     Journal, Lage, Pendenzen, Mittel, Alarmstufe sichtbar; die anderen Felder sind ausgeblendet und lassen sich unter «Felder anordnen» einblenden. */
+  const FU = document.documentElement.dataset.modus === 'fu';
+  const FU_STD = { journal: [3, 3], lage: [3, 3], pendenzen: [2, 2], mittel: [2, 2], alarm: [2, 2] };
+  if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
+  const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
+  const STD_HIDE = FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : [];
   const WS = [2, 3, 4, 6], WN = { 2: 'Schmal', 3: 'Halb', 4: 'Breit', 6: 'Ganz' }, HMAX = 4;
-  const KEY = 'el-felder';
+  const KEY = FU ? 'fu-felder' : 'el-felder';
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const std = () => ({ order: FELDER.map(f => f.id), w: {}, h: {}, hide: [], zu: [], t: 0 });
+  const std = () => ({ order: [...STD_ORDER], w: {}, h: {}, hide: [...STD_HIDE], zu: [], t: 0 });
   function clean(L) {
     const d = std(); if (!L || typeof L !== 'object') return d;
-    const ids = FELDER.map(f => f.id), order = (Array.isArray(L.order) ? L.order : []).filter(x => ids.includes(x));
+    const ids = STD_ORDER, order = (Array.isArray(L.order) ? L.order : []).filter(x => ids.includes(x));
     ids.forEach(x => { if (!order.includes(x)) order.splice(Math.min(ids.indexOf(x), order.length), 0, x); });   // neue Felder an ihrem Standardplatz
     const w = {}, h = {};
     for (const x of ids) { if (L.w && WS.includes(L.w[x])) w[x] = L.w[x]; if (L.h && L.h[x] >= 1 && L.h[x] <= HMAX) h[x] = Math.round(L.h[x]); }

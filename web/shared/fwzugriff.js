@@ -17,6 +17,8 @@
   // Jede App kann später eine Liste «rechte: [{ id, name }]» bekommen – dann erscheinen die Häkchen dafür in den Einstellungen › Rollen.
   const APPS = [
     { id: 'einsatzleiter', name: 'Einsatzleiter', path: 'einsatzleiter' },
+    // Dashboard Führungsunterstützung (web/fu): gleiche Felder wie der Einsatzleiter, eigene Anordnung, ohne Übergabe/Beenden
+    { id: 'fu', name: 'Führungsunterstützung (Dashboard)', path: 'fu' },
     { id: 'checkliste', name: 'Checkliste', path: 'checkliste' },
     { id: 'asue', name: 'Atemschutzüberwachung', path: 'asue', rechte: [
       { id: 'trupps', name: 'Trupps und Überwachung (Bearbeiten: inkl. Stockwerke im Gebäude und Atemschutznotfall; Ansehen: inkl. Journal als PDF)', stufen: true, standard: 'bearbeiten' },

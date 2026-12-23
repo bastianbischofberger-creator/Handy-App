@@ -3,7 +3,7 @@ name: Web-App veröffentlichen
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'tools/build-privat.sh', 'tools/csp.py', '.github/workflows/pages.yml']
+    paths: ['web/**', 'tools/build-fu.py', 'tools/build-privat.sh', 'tools/csp.py', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -21,6 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Dashboard Führungsunterstützung aus dem Einsatzleiter erzeugen
+        run: python3 tools/build-fu.py
       - name: Lagekarte Privat erzeugen
         run: sh tools/build-privat.sh
       # Sicherheitsregel (CSP) in alle Feuerwehr-Seiten. Notfalls ausschalten: diesen Schritt auskommentieren.
