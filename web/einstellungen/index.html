@@ -73,6 +73,9 @@ dialog form{padding:18px}
 .tabs button{border-radius:999px;min-height:42px;padding:6px 11px}
 @media(max-width:480px){#clock{display:none}.top h1{font-size:20px}}
 .tabs button.on{background:var(--c);border-color:var(--c);color:#fff}
+.apph{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.apph img{width:44px;height:44px;border-radius:10px}
+.apph h2{margin:0;flex:1 1 140px}
 .tabs button small{font-weight:500;opacity:.8;margin-left:2px}
 .lst{list-style:none;margin:0;padding:0}
 .lst li{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 2px;min-height:56px}
@@ -141,7 +144,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <body>
 <header class="top">
   <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" alt="FW RTL" data-fw-logo></a>
-  <h1>Einstellungen<small>Plattform · Grunddaten · Zugriffe · Muster</small></h1>
+  <h1>Einstellungen<small>Plattform · Grunddaten · Zugriffe · Apps</small></h1>
   <div id="clock">--:--</div>
   <span class="sync" id="sync">Startet …</span>
 </header>
@@ -155,17 +158,24 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <button type="button" data-t="fahrzeuge">Fahrzeuge <small id="cF"></small></button>
       <button type="button" data-t="geraete">Geräte <small id="cG"></small></button>
       <button type="button" data-t="partner">Partner &amp; Externe <small id="cX"></small></button>
-      <button type="button" data-t="alarmstufen">Alarmstufen <small id="cA"></small></button>
       <button type="button" data-t="worte">Wörter fürs Mikrofon <small id="cW"></small></button>
     </div></div>
     <div class="grp"><span class="gl">3 · Zugriffe</span><div class="gb">
       <button type="button" data-t="rollen">Rollen <small id="cR"></small></button>
       <button type="button" data-t="benutzer">Benutzer <small id="cB"></small></button>
     </div></div>
-    <div class="grp"><span class="gl">4 · Muster / Demo</span><div class="gb">
+    <div class="grp"><span class="gl">4 · Apps</span><div class="gb">
+      <!-- Gleiche Reihenfolge und gleiche Namen wie die Kacheln auf der Startseite -->
+      <button type="button" data-t="el">Einsatzleiter</button>
+      <button type="button" data-t="alarmstufen">Alarmstufe <small id="cA"></small></button>
+      <button type="button" data-t="wiki"><span data-fw-wiki>RTL Wiki</span></button>
+      <button type="button" data-t="teilen">Einsatzdaten teilen</button>
+      <button type="button" data-t="plaene">Einsatzpläne</button>
+    </div></div>
+    <div class="grp"><span class="gl">5 · Muster / Demo</span><div class="gb">
       <button type="button" data-t="muster">Muster / Demo <small id="cMu"></small></button>
     </div></div>
-    <div class="grp"><span class="gl">5 · Dieses Gerät</span><div class="gb">
+    <div class="grp"><span class="gl">6 · Dieses Gerät</span><div class="gb">
       <button type="button" data-t="offline">Offlinemodus <small id="cOff"></small></button>
     </div></div>
   </nav>
@@ -181,7 +191,8 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <ul class="lst" id="list"></ul>
   </section>
   <section class="card" id="pAlarm" hidden>
-    <div class="bar"><h2 style="margin:0;flex:1 1 140px">Alarmstufen</h2><button type="button" class="pri" id="bAAdd">+ Neue Stufe</button></div>
+    <div class="apph"><img src="../alarmstufe/icon-192.png" alt=""><h2>Alarmstufe</h2><a class="btn" href="../alarmstufe/">Zur App ›</a></div>
+    <div class="bar"><h2 style="margin:0;flex:1 1 140px;font-size:18px">Alarmstufen</h2><button type="button" class="pri" id="bAAdd">+ Neue Stufe</button></div>
     <p class="info">Für «Alarmstufe / Nachaufgebot» im Einsatzleiter, im Einsatzjournal und in der App «Alarmstufe». Pro Stufe festlegen, wer aufgeboten wird (aus Partner &amp; Externe). <b>Die App alarmiert nicht selbst</b>, das Aufgebot macht die Notrufzentrale.</p>
     <form id="fNz" autocomplete="off">
       <div class="sec">NOTRUFZENTRALE</div>
@@ -214,11 +225,10 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   </section>
   <section class="card" id="pAllg" hidden>
     <h2>Plattform: Feuerwehr</h2>
-    <p class="info">Die unterste Ebene. Alle Apps holen sich Name, Logo und Startort von hier. Darauf bauen die Grunddaten, die Zugriffe und am Schluss die Apps auf.</p>
+    <p class="info">Die unterste Ebene. Alle Apps holen sich Name, Logo und Startort von hier. Darauf bauen die Grunddaten, die Zugriffe und am Schluss die Apps auf. Was nur eine App betrifft, steht unter «4 · Apps».</p>
     <form id="fOrg" autocomplete="off">
       <label>Name der Feuerwehr (z. B. im Rapport, im PDF, in der Kopfzeile)<input name="org" required maxlength="120"></label>
       <label>Kurzname (kurze Anzeige, z. B. «FW RTL»)<input name="kurz" maxlength="40" placeholder="z. B. FW RTL"></label>
-      <label>Name des Wikis (Kachel, Schnellwahl, Kopfzeile, Rollen; höchstens 18 Zeichen)<input name="wiki" maxlength="18" placeholder="z. B. RTL Wiki"></label>
       <div class="sec" style="margin-top:14px">LOGO</div>
       <div class="bar" style="align-items:center"><img id="logoPrev" src="logo.png" alt="" style="width:72px;height:72px;object-fit:contain;border-radius:12px;background:#fff;border:1px solid var(--line,#ddd)">
         <button type="button" id="bLogo">Logo wählen …</button><button type="button" id="bLogoDel">Standard-Logo</button>
@@ -241,28 +251,47 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <p class="err" id="prioErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bPrio">Farbe speichern</button></div>
     </form>
-    <form id="fPlanR" autocomplete="off" style="margin-top:18px">
-      <div class="sec">EINSATZPLÄNE: STANDARD-DISTANZ</div>
-      <p class="mute" style="margin:0 0 8px;font-size:14.5px">Bei einem Einsatz erscheint ein Plan auf einem Punkt, wenn der Einsatzort höchstens so weit entfernt ist. Gilt für alle Pläne ohne eigenen Radius. Derselbe Wert wie in der App Einsatzpläne unter Einstellungen.</p>
-      <label>Distanz: <b id="planRV">50 m</b><input type="range" id="planR" min="20" max="500" step="10" value="50"></label>
-      <p class="err" id="planRErr"></p>
-      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bPlanR">Distanz speichern</button></div>
-    </form>
-    <form id="fRh" autocomplete="off" style="margin-top:18px">
+    <p class="mute" id="meta" style="margin:16px 0 0;font-size:13px"></p>
+  </section>
+  <section class="card" id="pEL" hidden>
+    <div class="apph"><img src="../einsatzleiter/icon-192.png" alt=""><h2>Einsatzleiter</h2><a class="btn" href="../einsatzleiter/">Zur App ›</a></div>
+    <form id="fRh" autocomplete="off">
       <div class="sec">FÜHRUNGSRHYTHMUS: STANDARD-INTERVALL</div>
       <p class="mute" style="margin:0 0 8px;font-size:14.5px">So oft erinnert «Lage in» im Einsatzleiter und im FU-Dashboard an die nächste Lagebeurteilung. Gilt für neue Einsätze. Im Einsatz lässt sich das Intervall jederzeit ändern.</p>
       <div class="chips" id="rhWahl" role="radiogroup" aria-label="Standard-Intervall Führungsrhythmus"></div>
       <p class="err" id="rhErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bRhStd">Intervall speichern</button></div>
     </form>
-    <form id="fTeilen" autocomplete="off" style="margin-top:18px">
-      <div class="sec">EINSATZDATEN TEILEN: STANDARD-AUSWAHL</div>
+  </section>
+  <section class="card" id="pWiki" hidden>
+    <div class="apph"><img src="../wiki/icon-192.png" alt=""><h2 data-fw-wiki>RTL Wiki</h2><a class="btn" href="../wiki/">Zur App ›</a></div>
+    <form id="fWiki" autocomplete="off">
+      <div class="sec">NAME DES WIKIS</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">So heisst das Wiki auf der Kachel, in der Schnellwahl, in der Kopfzeile und bei den Rollen. Höchstens 18 Zeichen.</p>
+      <label>Name<input name="wiki" maxlength="18" placeholder="z. B. RTL Wiki"></label>
+      <p class="err" id="wikiErr"></p>
+      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bWiki">Name speichern</button></div>
+    </form>
+  </section>
+  <section class="card" id="pTeilen" hidden>
+    <div class="apph"><img src="../teilen/icon-192.png" alt=""><h2>Einsatzdaten teilen</h2><a class="btn" href="../teilen/">Zur App ›</a></div>
+    <form id="fTeilen" autocomplete="off">
+      <div class="sec">STANDARD-AUSWAHL</div>
       <p class="mute" style="margin:0 0 8px;font-size:14.5px">Diese Daten sind bei einer neuen Freigabe schon angehakt. Beim Teilen lässt sich die Auswahl jedes Mal anpassen. Empfänger können die Daten nur ansehen, nie ändern.</p>
       <div class="tfields" id="tFelder"></div>
       <p class="err" id="tErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bTeilen">Auswahl speichern</button><button type="button" id="bTeilenStd">Eingebaute Auswahl</button></div>
     </form>
-    <p class="mute" id="meta" style="margin:16px 0 0;font-size:13px"></p>
+  </section>
+  <section class="card" id="pPlaene" hidden>
+    <div class="apph"><img src="../plaene/icon-192.png" alt=""><h2>Einsatzpläne</h2><a class="btn" href="../plaene/">Zur App ›</a></div>
+    <form id="fPlanR" autocomplete="off">
+      <div class="sec">STANDARD-DISTANZ</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">Bei einem Einsatz erscheint ein Plan auf einem Punkt, wenn der Einsatzort höchstens so weit entfernt ist. Gilt für alle Pläne ohne eigenen Radius. Derselbe Wert wie in der App Einsatzpläne unter ⚙ Einstellungen.</p>
+      <label>Distanz: <b id="planRV">50 m</b><input type="range" id="planR" min="20" max="500" step="10" value="50"></label>
+      <p class="err" id="planRErr"></p>
+      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bPlanR">Distanz speichern</button></div>
+    </form>
   </section>
   <section class="card" id="pMuster" hidden>
     <h2>Muster / Demo</h2>
@@ -327,7 +356,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <div class="sec" style="margin-top:18px">AUS DEN APPS ÜBERNEHMEN</div>
       <p class="mute" style="margin:0 0 10px;font-size:14.5px">Holt Personen, Fahrzeuge und Geräte, die noch in der Atemschutzüberwachung oder bei den Mehrfachereignissen erfasst sind und hier fehlen. Musterdaten werden übersprungen.</p>
       <button type="button" id="bImp">Fehlende übernehmen</button>
-      <p class="mute" style="margin:14px 0 0;font-size:14.5px">Musterdaten zum Ausprobieren: unter «4 · Muster / Demo».</p>
+      <p class="mute" style="margin:14px 0 0;font-size:14.5px">Musterdaten zum Ausprobieren: unter «5 · Muster / Demo».</p>
     </details>
   </section>
 </main>
@@ -404,6 +433,6 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwnach.js?v=3"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwcl.js?v=1"></script>
-<script type="module" src="app.js?v=1.20.0"></script>
+<script type="module" src="app.js?v=1.21.0"></script>
 </body>
 </html>

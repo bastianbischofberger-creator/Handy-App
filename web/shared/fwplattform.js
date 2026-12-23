@@ -1,6 +1,6 @@
 /* Plattform – unterste Ebene für alle Feuerwehr-Apps: Name der Feuerwehr, Kurzname, Logo, Startort der Karten.
    Ebenen: Plattform → Grunddaten (fwstamm.js) → Zugriffe (fwzugriff.js) → Apps.
-   Gepflegt in Einstellungen › Plattform. Firestore: config/plattform { name, kurz, wiki (Name des Wikis), logo (data:-URL), lat, lng, ort (Adresse), zoom, muster (Muster-Knöpfe zeigen), upd, by }.
+   Gepflegt in Einstellungen › Plattform (Wiki-Name unter Apps › Wiki). Firestore: config/plattform { name, kurz, wiki (Name des Wikis), logo (data:-URL), lat, lng, ort (Adresse), zoom, muster (Muster-Knöpfe zeigen), upd, by }.
    Einbinden im <head>, vor config.js der App:  <script src="../shared/fwplattform.js?v=1"></script>
    - setzt «feuerwehr» in der Konfiguration der App (FW_CONFIG, JR_CONFIG, …) auf den Namen aus den Einstellungen (alle bisherigen Stellen, die CFG.feuerwehr nutzen, stimmen damit)
    - ersetzt das Logo bei <img data-fw-logo>, den Namen bei [data-fw-name], den Kurznamen bei [data-fw-kurz], den Namen des Wikis bei [data-fw-wiki]
