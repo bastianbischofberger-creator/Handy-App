@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.30.0';
+const VERSION = '1.31.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -332,8 +332,12 @@ function renderBau() {
   const vis = S.teams.filter(t => !t.hidden), inside = vis.filter(t => t.status === 'innen' || t.status === 'rueckzug'), nr = (a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true });
   const cnt = s => vis.filter(t => t.status === s).length, egI = fl.findIndex(isEG);
   let h = `<div class="sums"><div><span>im Gebäude</span><b>${inside.length}</b></div><div><span>bereit</span><b>${cnt('bereit')}</b></div><div><span>draussen</span><b>${cnt('draussen')}</b></div></div><div class="bau">`;
+  // Haus wie in der Atemschutzüberwachung (Bastian 2026-12-23 «Dach als Dach»): oberstes Stockwerk «Dach» = Giebel mit den Trupps darin, sonst ein leeres Dach
+  const hasDach = /^dach/i.test(fl[fl.length - 1] || '');
+  if (!hasDach) h += '<div class="roof"></div>';
   for (let i = fl.length - 1; i >= 0; i--) {
     const ts = inside.filter(t => t.stock === fl[i]).sort(nr);
+    if (i === fl.length - 1 && hasDach) { h += `<div class="dach${ts.length ? ' on' : ''}"><div class="fn">${esc(fl[i])}</div><div class="tm">${ts.map(tBadge).join('')}</div></div>`; continue; }
     h += `<div class="fl${egI >= 0 && i < egI ? ' ug' : ''}"><div class="fn">${esc(fl[i])}</div><div class="tm">${ts.map(tBadge).join('')}</div></div>`;
     if (i === egI) h += '<div class="ground"></div>';
   }

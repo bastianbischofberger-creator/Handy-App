@@ -267,6 +267,16 @@
 .wg .fwvm{gap:6px}.wg .fwvm-s{padding:2px 10px;gap:8px;border-width:1px;border-radius:8px}.wg .fwvm-s b{font-size:28px}.wg .fwvm-s span{font-size:15px}.wg .fwvm-s small{font-size:12px}
 .wg .fwvm-r .pm button{min-height:38px}.wg .fwvm-r .o{min-height:38px}
 .wg>.card[data-feld="bau"]{container-type:inline-size}
+.wg .bau{gap:0}
+.wg .bau .fl{border:2px solid var(--mute);border-top-width:0;border-radius:0}
+.wg .bau .roof+.fl,.wg .bau .dach+.fl{border-top-width:2px}
+.wg .bau .ground{margin:0 -4px;height:5px;border-radius:2px}
+.wg .bau .roof{height:26px;margin:0 2px;background:var(--mute);opacity:.55;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.wg .bau .dach{position:relative;min-height:56px;margin:0 -6px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:24px 6% 5px;gap:2px}
+.wg .bau .dach::before{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--mute) 38%,var(--field));clip-path:polygon(50% 0,100% 100%,0 100%)}
+.wg .bau .dach>*{position:relative}.wg .bau .dach.on{padding-top:30px}
+.wg .bau .dach .fn{font:700 12px Barlow,sans-serif;color:var(--ink);opacity:.75}
+.wg .bau .dach .tm{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}
 .wg .fl{min-height:30px;grid-template-columns:56px minmax(0,1fr)}.wg .fl .fn{font-size:12.5px}.wg .fl .tm{padding:3px;gap:3px}
 .wg .tb{font-size:13.5px;padding:2px 7px;gap:5px}
 @container (max-width:300px){
