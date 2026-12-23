@@ -83,7 +83,7 @@ function build(T, opt) {
     const CL = (window.FWCL && FWCL.DEFAULTS) || [];
     CL.forEach(d => c.set(`cl_vorlagen/${d.id}`, { ...d, muster: true, upd: tA - 86400e3, by: 'Demo' }));
     EXTRA_CL.forEach(d => c.set(`cl_vorlagen/${d.id}`, { ...d, upd: tA - 86400e3, by: 'Demo' }));
-    c.set(`el_einsaetze/${JID}`, { bez: E.bez, adr: E.adr, el: E.el, lat: E.lat, lng: E.lng, t: tA, fw: FWK, stufe: STUFE, closed: false, ticks: {}, extra: ['cl-demo-as'], hidden: [], rh: { int: 10, last: T - 3 * M }, created: tA + M, by: 'demo@fw-rtl.demo' });
+    c.set(`el_einsaetze/${JID}`, { bez: E.bez, adr: E.adr, el: E.el, lat: E.lat, lng: E.lng, t: tA, fw: FWK, stufe: STUFE, closed: false, ticks: {}, extra: ['cl-demo-as'], hidden: [], rh: { int: 10, last: T - 3 * M }, rap: [{ id: 'demo-rap1', art: 'Abspracherapport', t: tA + 20 * M, ort: 'ELW', by: 'Demo' }, { id: 'demo-rap2', art: '1. Lagerapport', t: Math.ceil((T + 25 * M) / (5 * M)) * 5 * M, ort: 'ELW', by: 'Demo' }], created: tA + M, by: 'demo@fw-rtl.demo' });
     // Alarmdisplay: ein Demo-Bildschirm und der Alarm (bis 10 Min. nach Demo-Start, danach zeigt der TV das Mehrfachereignis)
     c.set('ad_screens/demo-tv', { code: 'DEMO01', t: T - 86400e3, seen: T + 365 * 86400e3, ua: 'Demo', paired: true, name: 'Demo-TV Depot Rheineck', layout: 'karte' });
     c.set('ad_state/current', { aktiv: true, test: false, t: tA, bis: T + 10 * M, stw: E.bez, stufe: STUFE, adr: E.adr, bem: BEM, lat: E.lat, lng: E.lng, plaene: window.FWMuster ? FWMuster.hits(PLAN) : [], route: ROUTE, by: 'demo@fw-rtl.demo' });

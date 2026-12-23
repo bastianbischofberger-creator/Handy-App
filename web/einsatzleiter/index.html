@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=5"></script>
-<script src="../shared/fwzugriff.js?v=23" data-app="einsatzleiter"></script>
-<script src="../shared/fwschnell.js?v=13" data-app="einsatzleiter" defer></script>
+<script src="../shared/fwzugriff.js?v=24" data-app="einsatzleiter"></script>
+<script src="../shared/fwschnell.js?v=14" data-app="einsatzleiter" defer></script>
 <script src="../shared/fwplattform.js?v=9"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -454,7 +454,7 @@ dialog.bid[open]{display:flex}
   <label>Bezeichnung<input name="art" required maxlength="60" autocomplete="off" placeholder="z. B. 1. Lagerapport"></label>
   <div class="row"><label>Uhrzeit<input name="zeit" type="time" required></label><label>Ort (optional)<input name="ort" maxlength="60" autocomplete="off" placeholder="z. B. ELW"></label></div>
   <p class="mute" id="rpDH" style="margin:0;font-size:14px">Zur Uhrzeit kommt der Rapport automatisch ins Journal. Findet er nicht statt: vorher löschen.</p>
-  <div class="dbtn"><button type="button" class="danger" id="rpDel" hidden>Löschen</button><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok" id="rpOk">Speichern</button></div>
+  <div class="dbtn"><a class="btn" id="rpFol" hidden href="../rapport/" title="Folien vorbereiten und den Rapport auf dem ELW-Bildschirm zeigen (App «Rapporte»)">Folien &amp; Präsentieren</a><button type="button" class="danger" id="rpDel" hidden>Löschen</button><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok" id="rpOk">Speichern</button></div>
 </form></dialog>
 
 <div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
@@ -481,8 +481,9 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwverm.js?v=1"></script>
 <script src="../shared/fwmittel.js?v=6"></script>
 <script src="../shared/fwnach.js?v=3"></script>
-<script src="../shared/fwelw.js?v=3"></script>
+<script src="../shared/fwrapport.js?v=1"></script>
+<script src="../shared/fwelw.js?v=4"></script>
 <script src="felder.js?v=18"></script>
-<script type="module" src="app.js?v=1.33.0"></script>
+<script type="module" src="app.js?v=1.34.0"></script>
 </body>
 </html>

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<script src="../shared/fwdemo.js?v=5"></script>
+<script src="../shared/fwzugriff.js?v=24" data-app="rapport"></script>
+<script src="../shared/fwschnell.js?v=14" data-app="rapport" defer></script>
+<script src="../shared/fwplattform.js?v=8"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="../shared/nozoom.js?v=1"></script>
+<title>Rapporte</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rapporte">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--field:light-dark(#f7f6f4,#24282c);--red:#c8102e;--warn:#f2b705;--ok:light-dark(#1d7a46,#45c47a);--c:#9c2a5b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Barlow,system-ui,sans-serif;overflow-x:clip}
+.top{position:sticky;top:0;z-index:1000;background:var(--red);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:calc(8px + env(safe-area-inset-top)) max(3vw,14px) 8px}
+.top a.logo{flex:none;width:46px;height:46px;display:grid;place-items:center}
+.top a.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+.top h1{font:600 21px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1 1 auto;min-width:min-content}
+.top h1 small{display:block;font:500 13px Barlow,sans-serif;opacity:.9;margin-top:2px}
+#clock{font:700 32px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sync{order:9;margin-left:auto;font-size:13px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap;color:#fff;cursor:pointer}
+.sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb;vertical-align:1px}
+.sync.ok::before{background:#5ee08f}.sync.warn::before{background:var(--warn)}.sync.err::before{background:#fff;outline:2px solid #000}
+button,.btn{font:600 15px Barlow,sans-serif;min-height:38px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button.pri{background:var(--c);border-color:var(--c);color:#fff}
+button.go{background:var(--ok);border-color:var(--ok);color:#fff}
+button.stop{background:var(--red);border-color:var(--red);color:#fff}
+button.danger{color:var(--red)}
+button:disabled{opacity:.45;cursor:default}
+button.sm{min-height:34px;padding:3px 10px;font-size:13px}
+main{max-width:1400px;margin:0 auto;padding:10px max(2vw,10px) calc(24px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+h2{font:700 18px/1.1 "Barlow Condensed",sans-serif;margin:0 0 6px;display:flex;align-items:center;gap:8px}
+h2 .r{margin-left:auto;display:flex;gap:6px}
+.mute{color:var(--mute)}
+label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:8px}
+input,textarea{display:block;width:100%;margin-top:3px;font:15px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:38px}
+textarea{min-height:96px;resize:vertical;line-height:1.4}
+.empty{padding:16px;text-align:center;color:var(--mute)}
+/* Einsatz */
+.ein{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:10px}
+.ein div{flex:1 1 220px}.ein small{display:block;font-size:12px;color:var(--mute);font-weight:600;letter-spacing:.04em}.ein b{display:block;font:700 20px/1.15 "Barlow Condensed",sans-serif}
+.elw{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.elw.live{background:var(--red);border-color:var(--red);color:#fff}.elw.warn{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 22%,transparent)}
+.jl{list-style:none;margin:0;padding:0}.jl li button{width:100%;justify-content:space-between;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:8px 6px;min-height:52px}
+.jl b{display:block;font-size:17px}.jl small{display:block;color:var(--mute);font-weight:500}
+/* Aufbau: Rapporte | Folien | Vorschau */
+.lay{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(0,1.05fr);gap:10px;align-items:start}
+.lay.pr{grid-template-columns:230px minmax(0,1fr)}
+@media(max-width:1100px){.lay{grid-template-columns:200px minmax(0,1fr) minmax(0,1fr)}.lay.pr{grid-template-columns:200px minmax(0,1fr)}}
+@media(max-width:900px){.lay,.lay.pr{grid-template-columns:1fr}}
+.rl{display:flex;flex-direction:column;gap:6px}
+.rl button{justify-content:flex-start;text-align:left;width:100%;min-height:52px;padding:6px 10px;border-width:2px;flex-direction:column;align-items:stretch;gap:1px}
+.rl button .z{display:flex;justify-content:space-between;gap:6px;font:700 17px/1.1 "Barlow Condensed",sans-serif}
+.rl button small{font-size:12.5px;color:var(--mute);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rl button.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--card))}
+.rl button.live{border-color:var(--red)}
+.rl button .st{font:600 12px Barlow,sans-serif;color:var(--mute)}.rl button.live .st{color:var(--red);font-weight:700}
+@media(max-width:900px){.rl{flex-direction:row;overflow-x:auto}.rl button{flex:0 0 190px}}
+.rk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.rk .t{flex:1 1 200px}.rk .t b{display:block;font:700 22px/1.1 "Barlow Condensed",sans-serif}.rk .t small{color:var(--mute);font-weight:600}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.tabs button{border:0;border-radius:0;min-height:36px}
+.tabs button.on{background:var(--c);color:#fff}
+.hint{border:2px solid var(--warn);background:color-mix(in srgb,var(--warn) 16%,var(--card));border-radius:9px;padding:6px 10px;font-weight:600;font-size:14px;margin-bottom:8px}
+/* Folienliste */
+.fl{list-style:none;margin:0;padding:0;counter-reset:f}
+.fl li{display:flex;align-items:center;gap:6px;padding:2px 4px;border-bottom:1px solid var(--line);border-radius:6px}
+.fl li.on{background:color-mix(in srgb,var(--c) 12%,transparent);outline:2px solid var(--c)}
+.fl li.aus .tx{opacity:.45;text-decoration:line-through}
+.fl .nr{flex:none;width:24px;text-align:right;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}
+.fl .tx{flex:1;min-width:0;cursor:pointer;padding:6px 2px;display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}.fl .tx b{font-size:15px;overflow:hidden;text-overflow:ellipsis}.fl .tx small{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.fl .bt{flex:none;display:flex;gap:3px}.fl .bt button{min-height:34px;min-width:34px;padding:0 6px;font-size:14px}
+.add{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.add button{min-height:34px;font-size:13px;padding:3px 10px;border-radius:999px}
+
+.ed{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.ed .row{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+/* Vorschau (gleich wie auf dem ELW-Bildschirm: rechte Spalte neben der Karte) */
+.pv{position:relative;width:100%;aspect-ratio:46/52;container-type:inline-size}
+.pv>.rpv{position:absolute;inset:0;font-size:3.1cqw}
+.pv.gross{aspect-ratio:16/10;max-height:calc(100dvh - 330px);margin:0 auto}
+.pv.gross>.rpv{font-size:2.3cqw}
+.nav{display:flex;align-items:stretch;gap:8px;margin-top:8px}
+.nav button{min-height:56px;font-size:18px;flex:1}
+.nav .mid{flex:2}
+.strip{display:flex;gap:5px;overflow-x:auto;margin-top:8px;padding-bottom:2px}
+.strip button{flex:none;min-height:34px;font-size:13px;padding:3px 10px;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.strip button.on{background:var(--c);border-color:var(--c);color:#fff}
+.strip button.aus{opacity:.4}
+.lbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.lbar .s{flex:1 1 220px;font-weight:600}
+.lbar .s.live{color:var(--red)}
+.lbar .s.live::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-right:6px;animation:pl 1.4s infinite}
+@keyframes pl{50%{opacity:.3}}
+/* Vollbild auf diesem Gerät */
+#voll{position:fixed;inset:0;z-index:3500;background:#0b0f14;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom))}
+#voll .pv{flex:1;aspect-ratio:auto;max-height:none}
+#voll .pv>.rpv{font-size:min(2.3cqw,3.6vh)}
+#voll .vb{display:flex;gap:8px;margin-top:8px}#voll .vb button{flex:1;min-height:48px;background:#1b222b;color:#fff;border-color:#30353a}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:14px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dbtn{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px}.chips button{min-height:34px;padding:3px 10px;border-radius:999px;font-size:13px}.chips button.on{background:var(--c);border-color:var(--c);color:#fff}
+#login{position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:16px}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:4000;max-width:90vw}
+#msg:empty{display:none}
+.err{color:var(--red);font-weight:600;margin:0}.err:empty{display:none}
+@media(max-width:520px){.top h1 small{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
+  <h1>Rapporte<small id="sub">Absprache- und Lagerapport</small></h1>
+  <div id="clock">--:--</div>
+  <span class="sync" id="sync">Startet …</span>
+</header>
+<main>
+  <section class="ein" id="eBar" hidden>
+    <div><small>EINSATZ</small><b id="eT">–</b></div>
+    <span class="elw" id="elw" title="Status des ELW-Bildschirms"></span>
+    <button type="button" id="bWahl">Einsatz wechseln</button>
+  </section>
+  <section class="card" id="vWahl" hidden>
+    <h2>Für welchen Einsatz?</h2>
+    <p class="mute" style="margin:0 0 6px">Die Rapporte gehören zum Einsatz (gleicher Einsatz wie Einsatzleiter und Einsatzjournal).</p>
+    <ul class="jl" id="jList"></ul>
+  </section>
+
+  <div class="lay" id="lay" hidden>
+    <section class="card">
+      <h2>Rapporte<span class="r"><button type="button" class="sm" id="rAdd">＋ Planen</button></span></h2>
+      <div class="rl" id="rList"></div>
+    </section>
+
+    <section class="card" id="rDet">
+      <div class="rk">
+        <div class="t"><b id="rT">–</b><small id="rS"></small></div>
+        <button type="button" class="sm" id="rEdit">Ändern</button>
+        <div class="tabs"><button type="button" id="tVor" class="on">Folien vorbereiten</button><button type="button" id="tPr">Präsentieren</button></div>
+      </div>
+      <div class="hint" id="rHint" hidden></div>
+
+      <!-- Vorbereiten -->
+      <div id="vVor">
+        <ol class="fl" id="fList"></ol>
+        <div class="add" id="fAdd"></div>
+        <div class="add" style="margin-top:12px"><button type="button" id="fVorl">Vorlage neu laden …</button></div>
+      </div>
+
+      <!-- Präsentieren -->
+      <div id="vPr" hidden>
+        <div class="lbar"><span class="s" id="lS"></span><button type="button" id="bVoll" class="sm" title="Folie auf diesem Gerät im Vollbild (z. B. für Beamer oder AirPlay)">Vollbild hier</button><button type="button" class="go" id="bLive">Auf ELW zeigen</button><button type="button" class="stop" id="bEnde" hidden>Beenden</button></div>
+        <div class="pv gross" id="pvG"></div>
+        <div class="nav"><button type="button" id="bZur">◀ Zurück</button><button type="button" class="mid pri" id="bWei">Weiter ▶</button></div>
+        <div class="strip" id="strip"></div>
+      </div>
+    </section>
+
+    <section class="card" id="pvCard">
+      <h2>Vorschau<span class="r mute" style="font:500 13px Barlow,sans-serif">so erscheint es rechts neben der Karte</span></h2>
+      <div class="pv" id="pv"></div>
+      <div class="ed" id="fEd" hidden>
+          <label><span id="edTL">Titel</span><input id="edT" maxlength="80" autocomplete="off"></label>
+          <label><span id="edXL">Stichworte</span> <span style="font-weight:500">(eine Zeile = ein Punkt, «Polizei: …» macht das Wort vor dem Doppelpunkt fett)</span><textarea id="edX" maxlength="1200"></textarea></label>
+          <div class="row"><span class="mute" id="edI" style="font-size:13px"></span><span><button type="button" class="sm" id="edAus">Ausblenden</button> <button type="button" class="sm danger" id="edDel">Folie löschen</button></span></div>
+        </div>
+    </section>
+  </div>
+  <section class="card empty" id="vLeer" hidden></section>
+</main>
+
+<div id="voll" hidden><div class="pv" id="pvV"></div><div class="vb"><button type="button" id="vZur">◀</button><button type="button" id="vZu">Schliessen</button><button type="button" id="vWei">▶</button></div></div>
+
+<dialog id="dRp"><form method="dialog" style="width:min(460px,90vw)">
+  <h2 id="dRpT">Rapport planen</h2>
+  <label>Art<input name="art" required maxlength="60" autocomplete="off"></label>
+  <div class="chips" id="dArt"></div>
+  <label>Uhrzeit<input name="zeit" type="time" required></label>
+  <label>Ort (freiwillig)<input name="ort" maxlength="60" autocomplete="off" placeholder="z. B. ELW, Kommandoposten"></label>
+  <p class="mute" id="dRpH" style="margin:0;font-size:13px">Zur Uhrzeit kommt der Rapport automatisch ins Journal (sobald Einsatzleiter oder FU offen ist). Auf den ELW-Bildschirm kommt er nur, wenn du «Auf ELW zeigen» tippst.</p>
+  <div class="dbtn"><button type="button" class="danger" id="dDel" hidden>Löschen</button><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok" id="dOk">Speichern</button></div>
+</form></dialog>
+
+<dialog id="dVorl"><form method="dialog" style="width:min(440px,90vw)">
+  <h2>Vorlage neu laden</h2>
+  <p style="margin:0 0 8px">Die Folien dieses Rapports werden durch die Vorlage ersetzt. Eigene Texte gehen dabei verloren.</p>
+  <div class="chips" id="vlList" style="flex-direction:column;align-items:stretch"></div>
+  <div class="dbtn"><button value="cancel">Abbrechen</button></div>
+</form></dialog>
+
+<div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
+  <img src="logo.png" data-fw-logo alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="justify-content:center">Anmelden</h2>
+  <p class="mute" style="margin:0 0 12px;font-size:14px">Gleiches Konto wie Einsatzjournal und Einsatzleiter.</p>
+  <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
+  <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
+  <p class="err" id="lErr"></p>
+  <button class="pri" style="width:100%">Anmelden</button>
+</form></div>
+<div id="msg"></div>
+<script src="config.js?v=1.0.0"></script>
+<script src="../shared/fwsync.js?v=4"></script>
+<script src="../shared/fwui.js?v=1"></script>
+<script src="../shared/lagetypen.js?v=3"></script>
+<script src="../shared/fwrapport.js?v=1"></script>
+<script src="../shared/fwelw.js?v=4"></script>
+<script type="module" src="app.js?v=1.0.0"></script>
+</body>
+</html>

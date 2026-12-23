@@ -40,7 +40,8 @@
     return e ? e.id : null;
   }
 
-  /* ---------- Sender: läuft im Einsatzleiter und in der Kachel «Einsatzdisplay ELW» ---------- */
+  /* ---------- Sender: läuft im Einsatzleiter, in der Kachel «Einsatzdisplay ELW» und in der App «Rapporte» ----------
+     o.einsatz = fester Einsatz statt der Wahl aus config/elw, o.nurLesen = schreibt nie (nur für die Vorschau) */
   function sender(o) {
     const F = o.F, fs = o.fs, soft = () => {};
     const S = { cfg: null, list: [], cur: null, E: null, src: {}, wx: null, last: '', lastT: 0, err: '' };
@@ -53,14 +54,17 @@
     subs.push(F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); pick(); later(); }, soft));
 
     function pick() {
-      const id = waehle(S.cfg, S.list);
+      const id = o.einsatz || waehle(S.cfg, S.list);   // o.einsatz: fester Einsatz (Vorschau der App «Rapporte», schreibt nie)
       if (id === S.cur) { emit(); return; }
       S.cur = id; S.E = null; S.src = {}; S.wx = null; stopSrc();
       if (id) watch(id);
       emit();
     }
     function watch(id) {
-      src.push(F.onSnapshot(F.doc(fs, 'el_einsaetze', id), d => { const neu = d.exists() ? d.data() : null; const ortNeu = !S.E || !neu || S.E.lat !== neu.lat || S.E.lng !== neu.lng; S.E = neu; if (S.E && !S.src.asueSub) asue(); if (ortNeu) wetter(); later(); }, soft));
+      src.push(F.onSnapshot(F.doc(fs, 'el_einsaetze', id), d => { const neu = d.exists() ? d.data() : null; const ortNeu = !S.E || !neu || S.E.lat !== neu.lat || S.E.lng !== neu.lng;
+        // Rapport auf dem Bildschirm (rplive): sofort senden, damit das Blättern ohne Verzögerung ankommt
+        const rpNeu = JSON.stringify(S.E && S.E.rplive || null) !== JSON.stringify(neu && neu.rplive || null);
+        S.E = neu; if (S.E && !S.src.asueSub) asue(); if (ortNeu) wetter(); later(rpNeu); }, soft));
       src.push(F.onSnapshot(F.doc(fs, 'lk_skizzen', id), d => { let dr = null; try { dr = d.exists() ? JSON.parse(d.data().d) : null; } catch (e) {} S.src.lk = dr ? { dr, apT: d.data().apT || {} } : null; later(); }, soft));
       src.push(F.onSnapshot(F.doc(fs, 'journale', id, 'lage', 'ap'), d => { S.src.ap = d.exists() ? (d.data().p || null) : null; later(); }, soft));
       src.push(F.onSnapshot(F.doc(fs, 'journale', id), d => { S.src.mittel = d.exists() ? (d.data().mittel || {}) : {}; later(); }, soft));
@@ -89,6 +93,62 @@
       } catch (e) {}
     }
 
+    /* Bausteine (für die Felder und für die Folien der Rapporte) */
+    function skizze() {
+      const LT = window.LAGE_TYPEN; if (!LT) return null;
+      const lk = S.src.lk, dr = JSON.parse(JSON.stringify(lk ? { symbols: lk.dr.symbols || [], lines: lk.dr.lines || [], pin: lk.dr.pin || null } : { symbols: [], lines: [] }));
+      const apT = Object.assign({}, lk && lk.apT); if (S.src.ap) LT.applyAP(dr, S.src.ap, apT);
+      return dr;
+    }
+    function teilAp(dr) {
+      const LT = window.LAGE_TYPEN; if (!LT || !dr) return null;
+      return LT.SYMBOL_TYPES.map(t => {
+        const e = S.src.ap && S.src.ap[t.id] && !S.src.ap[t.id].del ? S.src.ap[t.id] : null;
+        if (t.id === 'rettungsachse') { const l = dr.lines.find(x => x.typeId === 'rettungsachse'); return l && l.points.length > 1 ? { id: t.id, p0: [l.points[0].latitude, l.points[0].longitude], p1: [l.points[l.points.length - 1].latitude, l.points[l.points.length - 1].longitude], von: e && e.von || '', bis: e && e.bis || '' } : { id: t.id }; }
+        const y = dr.symbols.find(x => x.typeId === t.id); if (!y || !y.coordinate) return { id: t.id };
+        const ll = [y.coordinate.latitude, y.coordinate.longitude];
+        return { id: t.id, ll, adr: e && e.lat === ll[0] && e.lng === ll[1] ? e.adr || '' : '' };
+      });
+    }
+    function teilAsue() {
+      if (!S.src.teams) return null;
+      const T = S.src.teams, inn = T.filter(t => t.status === 'innen' || t.status === 'rueckzug');
+      return { innen: inn.length, total: T.length, notfall: inn.some(t => t.inNot), trupps: inn.map(t => ({ nr: t.nr || '', rz: t.status === 'rueckzug', auftrag: [t.auftrag, t.zusatz].filter(Boolean).join(' – '), tIn: t.tIn || null, not: !!t.inNot })) };
+    }
+    function teilPend() {
+      if (!S.src.pend) return null; const now = Date.now();
+      return S.src.pend.filter(p => !p.done).sort((a, b) => ((a.bis && a.bis < now) ? 0 : 1) - ((b.bis && b.bis < now) ? 0 : 1) || (a.bis || 9e15) - (b.bis || 9e15) || (a.t || 0) - (b.t || 0))
+        .slice(0, 20).map(p => ({ txt: String(p.txt).slice(0, 200), wer: String(p.wer || '').slice(0, 60), bis: p.bis || null }));
+    }
+    function teilMittel() {
+      if (!S.src.mittel) return null;
+      const m = S.src.mittel, ob = v => v && typeof v === 'object' ? v : {};
+      return { fz: Object.values(ob(m.fz)).filter(x => x && x.ein && x.name).map(x => x.name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true })),
+        adf: typeof m.adf === 'number' && m.adf >= 0 ? m.adf : null,
+        ex: Object.values(ob(m.ex)).filter(x => x && x.ein && !x.weg && x.name).map(x => ({ name: x.name, gruppe: x.gruppe || 'Partner' })) };
+    }
+    const rapListe = () => (S.E && Array.isArray(S.E.rap) ? S.E.rap : []).filter(x => x && x.id && x.t).slice().sort((a, b) => a.t - b.t);
+
+    /* Rapport als Folien (shared/fwrapport.js): Rapport R, seine Folien und die Einsatzdaten, die diese Folien brauchen.
+       Läuft auf dem Bildschirm nur, wenn ihn jemand in der App «Rapporte» von Hand startet (el_einsaetze.rplive). */
+    // eigene = Folien statt der gespeicherten (Vorschau in der App während dem Schreiben, auch ausgeblendete)
+    function rapport(id, idx, eigene) {
+      const E = S.E, RP = window.FWRapport; if (!E || !RP) return null;
+      const L = rapListe(), R = L.find(x => x.id === id); if (!R) return null;
+      const folien = (eigene ? RP.clean(eigene) : RP.sichtbar(E.rpf && E.rpf[id] && E.rpf[id].folien)).map(f => ({ typ: f.typ, titel: f.titel, text: f.text }));
+      const ty = new Set(folien.map(f => f.typ)), i = L.indexOf(R);
+      const rp = { id, art: String(R.art || 'Rapport').slice(0, 60), t: R.t, ort: String(R.ort || '').slice(0, 60), idx: Math.max(0, Math.min(folien.length - 1, +idx || 0)), folien,
+        e: { bez: E.bez || '', adr: E.adr || '', el: E.el || '', t: E.t || null, stufe: E.stufe || '' } };
+      if (ty.has('lage') && S.wx) rp.wx = S.wx;
+      if (ty.has('ap')) { const a = teilAp(skizze()); if (a) rp.ap = a; }
+      if (ty.has('asue')) { const a = teilAsue(); if (a) rp.asue = a; }
+      if (ty.has('mittel')) { const m = teilMittel(); if (m) rp.mittel = m; }
+      if (ty.has('pend')) rp.pend = teilPend() || [];
+      if (ty.has('prio')) { rp.prio = (S.src.jl || []).filter(e => e && e.prio && e.text).slice(0, 10).map(e => ({ t: e.t, text: String(e.text).slice(0, 300) })); }
+      if (ty.has('naechster')) { const n = L[i + 1]; rp.next = n ? { art: String(n.art || 'Rapport').slice(0, 60), t: n.t, ort: String(n.ort || '').slice(0, 60) } : null; }
+      return rp;
+    }
+
     /* Daten für den Bildschirm – nur gewählte Felder */
     function build() {
       const E = S.E, f = new Set(clean(S.cfg && S.cfg.felder)), d = {};
@@ -97,34 +157,16 @@
       if (E.lat != null) { d.e.lat = E.lat; d.e.lng = E.lng; }
       // Rapporte (Bastian 2026-12-23): immer im Kopf des Bildschirms, nur die kommenden (und der laufende, 15 Min.)
       if (Array.isArray(E.rap)) { const now = Date.now(); const r = E.rap.filter(x => x && x.t && x.t + 15 * 60000 > now).sort((a, b) => a.t - b.t).slice(0, 3).map(x => ({ art: String(x.art || 'Rapport').slice(0, 60), t: x.t, ort: String(x.ort || '').slice(0, 60) })); if (r.length) d.rap = r; }
-      const LT = window.LAGE_TYPEN;
-      if ((f.has('skizze') || f.has('ap')) && LT) {
-        const lk = S.src.lk, dr = JSON.parse(JSON.stringify(lk ? { symbols: lk.dr.symbols || [], lines: lk.dr.lines || [], pin: lk.dr.pin || null } : { symbols: [], lines: [] }));
-        const apT = Object.assign({}, lk && lk.apT); if (S.src.ap) LT.applyAP(dr, S.src.ap, apT);
-        if (f.has('skizze')) d.skizze = JSON.stringify(dr);
-        if (f.has('ap')) d.ap = LT.SYMBOL_TYPES.map(t => {
-          const e = S.src.ap && S.src.ap[t.id] && !S.src.ap[t.id].del ? S.src.ap[t.id] : null;
-          if (t.id === 'rettungsachse') { const l = dr.lines.find(x => x.typeId === 'rettungsachse'); return l && l.points.length > 1 ? { id: t.id, p0: [l.points[0].latitude, l.points[0].longitude], p1: [l.points[l.points.length - 1].latitude, l.points[l.points.length - 1].longitude], von: e && e.von || '', bis: e && e.bis || '' } : { id: t.id }; }
-          const y = dr.symbols.find(x => x.typeId === t.id); if (!y || !y.coordinate) return { id: t.id };
-          const ll = [y.coordinate.latitude, y.coordinate.longitude];
-          return { id: t.id, ll, adr: e && e.lat === ll[0] && e.lng === ll[1] ? e.adr || '' : '' };
-        });
+      // Laufender Rapport (von Hand gestartet): rechts neben der Karte statt der Felder
+      if (E.rplive && E.rplive.id && !E.closed) { const rp = rapport(E.rplive.id, E.rplive.idx); if (rp && rp.folien.length) d.rp = rp; }
+      if (f.has('skizze') || f.has('ap')) {
+        const dr = skizze();
+        if (dr && f.has('skizze')) d.skizze = JSON.stringify(dr);
+        if (dr && f.has('ap')) d.ap = teilAp(dr);
       }
-      if (f.has('asue') && S.src.teams) {
-        const T = S.src.teams, inn = T.filter(t => t.status === 'innen' || t.status === 'rueckzug');
-        d.asue = { innen: inn.length, total: T.length, notfall: inn.some(t => t.inNot), trupps: inn.map(t => ({ nr: t.nr || '', rz: t.status === 'rueckzug', auftrag: [t.auftrag, t.zusatz].filter(Boolean).join(' – '), tIn: t.tIn || null, not: !!t.inNot })) };
-      }
-      if (f.has('pend') && S.src.pend) {
-        const now = Date.now();
-        d.pend = S.src.pend.filter(p => !p.done).sort((a, b) => ((a.bis && a.bis < now) ? 0 : 1) - ((b.bis && b.bis < now) ? 0 : 1) || (a.bis || 9e15) - (b.bis || 9e15) || (a.t || 0) - (b.t || 0))
-          .slice(0, 20).map(p => ({ txt: String(p.txt).slice(0, 200), wer: String(p.wer || '').slice(0, 60), bis: p.bis || null }));
-      }
-      if (f.has('mittel') && S.src.mittel) {
-        const m = S.src.mittel, ob = v => v && typeof v === 'object' ? v : {};
-        d.mittel = { fz: Object.values(ob(m.fz)).filter(x => x && x.ein && x.name).map(x => x.name).sort((a, b) => a.localeCompare(b, 'de', { numeric: true })),
-          adf: typeof m.adf === 'number' && m.adf >= 0 ? m.adf : null,
-          ex: Object.values(ob(m.ex)).filter(x => x && x.ein && !x.weg && x.name).map(x => ({ name: x.name, gruppe: x.gruppe || 'Partner' })) };
-      }
+      if (f.has('asue')) { const a = teilAsue(); if (a) d.asue = a; }
+      if (f.has('pend')) { const p = teilPend(); if (p) d.pend = p; }
+      if (f.has('mittel')) { const m = teilMittel(); if (m) d.mittel = m; }
       if ((f.has('journal') || f.has('jprio')) && S.src.jl) d.journal = S.src.jl.filter(e => e && e.text && (f.has('journal') || e.prio)).slice(0, 25).map(e => ({ t: e.t, text: String(e.text).slice(0, 300), prio: !!e.prio }));
       if (f.has('wetter') && S.wx) d.wx = S.wx;
       return d;
@@ -143,7 +185,7 @@
     let t = null;
     function later(now) { clearTimeout(t); t = setTimeout(write, now ? 300 : 2000); emit(); }
     async function write() {
-      const k = S.cfg && S.cfg.key; if (!k) return;
+      const k = S.cfg && S.cfg.key; if (!k || o.nurLesen) return;
       if (!navigator.onLine) return;
       const data = sauber(build()) || {}, felder = clean(S.cfg.felder), j = JSON.stringify([data, felder]);
       if (j === S.last && Date.now() - S.lastT < 110000) return;
@@ -161,7 +203,7 @@
       emit();
     }
     const beat = setInterval(write, 60000);
-    return { state, write, stop() { clearInterval(beat); clearTimeout(t); clearTimeout(wxT); stopSrc(); subs.forEach(u => { try { u(); } catch (e) {} }); } };
+    return { state, write, rapport: (id, idx, eigene) => sauber(rapport(id, idx, eigene)), get einsatz() { return S.E; }, stop() { clearInterval(beat); clearTimeout(t); clearTimeout(wxT); stopSrc(); subs.forEach(u => { try { u(); } catch (e) {} }); } };
   }
 
   /* Neuen Link anlegen (oder erneuern): altes Dokument sperren, neues anlegen, config/elw setzen */

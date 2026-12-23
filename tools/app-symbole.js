@@ -32,6 +32,7 @@ const APPS = [
   { id: 'kartendruck', c: '#37474f', out: null },
   { id: 'journal', c: '#7a3db8', out: 'journal' },
   { id: 'fuehrung', c: '#23407a', out: 'fuehrung' },
+  { id: 'rapport', c: '#9c2a5b', out: 'rapport' },
   { id: 'mittel', c: '#1557c0', out: 'mittel' },
   { id: 'alarmstufe', c: '#d35400', out: 'alarmstufe' },
   { id: 'schicht', c: '#d96c00', out: 'schicht' },

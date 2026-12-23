@@ -60,6 +60,11 @@
     { id: 'fuehrung', name: 'Führungsorganisation', path: 'fuehrung', rechte: [
       { id: 'bearbeiten', name: 'Führungswechsel erfassen und Führungsorganisation ändern', standard: true }
     ] },
+    // Rapporte (Absprache- und Lagerapport): Folien vorbereiten und von Hand auf dem ELW-Bildschirm zeigen
+    { id: 'rapport', name: 'Rapporte (Absprache- und Lagerapport)', path: 'rapport', rechte: [
+      { id: 'vorbereiten', name: 'Rapporte planen und Folien vorbereiten', standard: true },
+      { id: 'zeigen', name: 'Rapport auf dem ELW-Bildschirm zeigen, blättern und beenden', standard: true }
+    ] },
     // Einsatzdisplay ELW: einstellen, was der Bildschirm (TV) im ELW zeigt. Der TV selbst braucht keine Anmeldung (fester Link).
     { id: 'elw', name: 'Einsatzdisplay ELW', path: 'elw' },
     // Fahrtenbuch: Ansehen = App öffnen (Statistik). Lenker erfassen Fahrten per QR-Code ohne Login (fahrt.html, nicht gesperrt).

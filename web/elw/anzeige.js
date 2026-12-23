@@ -171,6 +171,7 @@ function render() {
 
   const felder = (sh.felder || []).filter(f => f !== 'skizze'), mitKarte = (sh.felder || []).includes('skizze') && d.skizze != null;
   jMerken(d);
+  if (d.rp && window.FWRapport) return rapportZeigen(d, mitKarte);
   // Rechte Spalte (Bastian 2026-12-23): Pendenzen oben, Journal darunter. Die übrigen Felder in der gewählten Reihenfolge dazwischen.
   const mid = [], right = { pend: null, journal: null }; const seen = new Set();
   for (const f of felder) { const id = f === 'jprio' ? 'journal' : f; if (seen.has(id) || !TEILE[f]) continue; seen.add(id); const h = TEILE[f](d); if (!h) continue; if (id === 'wetter' && mitKarte) continue; if (id in right) right[id] = h; else mid.push(h); }
@@ -196,6 +197,28 @@ function render() {
   g.querySelectorAll('.box .bd').forEach(b => b.classList.toggle('nomask', b.scrollHeight <= b.clientHeight + 2));
   pendBlaettern();
 }
+
+/* Rapport (App «Rapporte», von Hand gestartet): Karte bleibt links, rechts die Folie statt der Felder; ohne Karte über die ganze Breite */
+let rpSig = '';
+function rapportZeigen(d, mitKarte) {
+  FWRapport.css(); clearInterval(pdT);
+  const g = $('#grid'); g.classList.remove('dicht');
+  const sig = d.rp.id + ':' + d.rp.idx, neu = sig !== rpSig; rpSig = sig;
+  const html = `<div class="col rpcol${mitKarte ? '' : ' voll'}${neu ? ' neu' : ''}">${FWRapport.folie(d.rp, d.rp.idx, { adr, live: true })}</div>`;
+  if (mitKarte) {
+    g.style.gridTemplateColumns = '54fr 46fr';
+    let mb = $('#mapBox');
+    if (!mb) { if (map) { map.remove(); map = null; } g.innerHTML = '<section class="box mapbox" id="mapBox"><h2>Lage</h2><div id="map"></div><div class="windp" id="windp" hidden></div></section>'; mb = $('#mapBox'); }
+    [...g.children].forEach(c => { if (c !== mb) c.remove(); });
+    mb.insertAdjacentHTML('afterend', html);
+    drawMap(d);
+  } else {
+    if (map) { map.remove(); map = null; mapSig = ''; }
+    g.style.gridTemplateColumns = '1fr'; g.innerHTML = html;
+  }
+}
+// Zeiten auf der Folie (seit … / in … Min.) alle 30 Sek. nachführen
+setInterval(() => { if (sh && sh.data && sh.data.rp) { rpSig = sh.data.rp.id + ':' + sh.data.rp.idx; render(); } }, 30000);
 
 function drawMap(d) {
   const LT = window.LAGE_TYPEN; if (!window.L) return;
@@ -251,6 +274,11 @@ function beispiel() {
   if (f.has('mittel')) d.mittel = { fz: ['ADL', 'HLF', 'MS', 'TLF'], adf: 24, ex: [{ name: 'Rettungsdienst Rheintal', gruppe: 'Rettung' }, { name: 'Kantonspolizei', gruppe: 'Polizei' }, { name: 'FW Thal', gruppe: 'Nachbarwehr' }] };
   if (f.has('journal') || f.has('jprio')) d.journal = [{ t: now - 2 * M, text: 'Person aus 2. OG gerettet, an Rettungsdienst übergeben', prio: true }, { t: now - 6 * M, text: 'ADL in Stellung, Wasserbezug ab Hydrant Hauptstrasse' }, { t: now - 12 * M, text: 'Alarmstufe 2 – FW Thal aufgeboten', prio: true }, { t: now - 18 * M, text: 'Trupp 1 geht vor zur Menschenrettung' }, { t: now - 30 * M, text: 'Eintreffen TLF, Rauch aus Fenster 2. OG' }].filter(e => f.has('journal') || e.prio);
   if (f.has('wetter')) d.wx = { temp: 4, wind: 14, boe: 27, dir: 225, regen: 0, t: now - 4 * M };
+  // ?rp=1&i=2: Beispiel eines laufenden Rapports (Vorschau in der App «Rapporte»)
+  if (Q.get('rp') === '1' && window.FWRapport) d.rp = { id: 'bsp', art: '1. Lagerapport', t: now - 2 * M, ort: 'ELW', idx: +Q.get('i') || 0, e: d.e, wx: d.wx || { temp: 4, wind: 14, boe: 27, dir: 225, t: now },
+    folien: FWRapport.neu('1. Lagerapport').map(x => ({ typ: x.typ, titel: x.titel, text: x.titel === 'Beurteilung' ? 'Brand in Wohnung 2. OG ist unter Kontrolle\nTreppenhaus verraucht, wird belüftet\nKeine weiteren Personen vermisst' : x.titel === 'Entschluss und Aufträge' ? 'Trupp 2: Nachlöscharbeiten\nHLF: Belüften Treppenhaus\nPolizei: Sperrung Hauptstrasse bleibt' : x.text })),
+    ap: d.ap, asue: d.asue || { innen: 2, total: 4, notfall: false, trupps: [{ nr: '1', auftrag: 'Menschenrettung 2. OG', tIn: now - 17 * M }, { nr: '2', auftrag: 'Brandbekämpfung', tIn: now - 11 * M }] }, mittel: d.mittel, pend: d.pend || [],
+    prio: (d.journal || []).filter(e => e.prio), next: { art: '2. Lagerapport', t: now + 43 * M, ort: 'ELW' } };
   return { aktiv: true, felder: [...f], upd: now, data: d };
 }
 
