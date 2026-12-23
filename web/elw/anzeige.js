@@ -177,9 +177,9 @@ function render() {
   jMerken(d);
   if (d.rp && window.FWRapport) return rapportZeigen(d, mitKarte);
   // Rechte Spalte (Bastian 2026-12-23): Pendenzen oben, Journal darunter. Die übrigen Felder in der gewählten Reihenfolge dazwischen.
-  const mid = [], right = { pend: null, journal: null }; const seen = new Set();
-  for (const f of felder) { const id = f === 'jprio' ? 'journal' : f; if (seen.has(id) || !TEILE[f]) continue; seen.add(id); const h = TEILE[f](d); if (!h) continue; if ((id === 'wetter' || id === 'qrbilder') && mitKarte) continue; if (id in right) right[id] = h; else mid.push(h); }
-  const rechts = [right.pend, right.journal].filter(Boolean);
+  const mid = [], right = { pend: null, journal: null, qrbilder: null }; const seen = new Set();
+  for (const f of felder) { const id = f === 'jprio' ? 'journal' : f; if (seen.has(id) || !TEILE[f]) continue; seen.add(id); const h = TEILE[f](d); if (!h) continue; if (id === 'wetter' && mitKarte) continue; if (id in right) right[id] = h; else mid.push(h); }
+  const rechts = [right.pend, right.journal, right.qrbilder].filter(Boolean);   // QR-Code Bilder unten rechts unter dem Journal (Bastian 2026-12-23)
   const nm = mid.length, nmc = nm ? (mitKarte ? 1 : (nm > 3 ? 2 : 1)) : 0, mcols = Array.from({ length: nmc }, () => []);
   mid.forEach((p, i) => mcols[Math.min(nmc - 1, Math.floor(i / Math.ceil(nm / nmc)))].push(p));
   const cols = mcols.concat(rechts.length ? [rechts] : []);
@@ -189,7 +189,7 @@ function render() {
   const colHtml = cols.map(c => `<div class="col">${c.join('')}</div>`).join('');
   if (mitKarte) {
     let mb = $('#mapBox');
-    if (!mb) { if (map) { map.remove(); map = null; } g.innerHTML = '<section class="box mapbox" id="mapBox"><h2>Lage</h2><div id="map"></div><div class="windp" id="windp" hidden></div><div class="qrp" id="qrp" hidden></div></section>'; mb = $('#mapBox'); }
+    if (!mb) { if (map) { map.remove(); map = null; } g.innerHTML = '<section class="box mapbox" id="mapBox"><h2>Lage</h2><div id="map"></div><div class="windp" id="windp" hidden></div></section>'; mb = $('#mapBox'); }
     [...g.children].forEach(c => { if (c !== mb) c.remove(); });
     mb.insertAdjacentHTML('afterend', colHtml);
     drawMap(d);
@@ -212,7 +212,7 @@ function rapportZeigen(d, mitKarte) {
   if (mitKarte) {
     g.style.gridTemplateColumns = '54fr 46fr';
     let mb = $('#mapBox');
-    if (!mb) { if (map) { map.remove(); map = null; } g.innerHTML = '<section class="box mapbox" id="mapBox"><h2>Lage</h2><div id="map"></div><div class="windp" id="windp" hidden></div><div class="qrp" id="qrp" hidden></div></section>'; mb = $('#mapBox'); }
+    if (!mb) { if (map) { map.remove(); map = null; } g.innerHTML = '<section class="box mapbox" id="mapBox"><h2>Lage</h2><div id="map"></div><div class="windp" id="windp" hidden></div></section>'; mb = $('#mapBox'); }
     [...g.children].forEach(c => { if (c !== mb) c.remove(); });
     mb.insertAdjacentHTML('afterend', html);
     drawMap(d);
@@ -255,9 +255,6 @@ function drawMap(d) {
   paint();
   // Wind oben rechts auf der Karte (wenn «Wind und Wetter» gewählt)
   const W = d.wx, wp = $('#windp');
-  // QR-Code Bilder: mit Lageskizze unten links auf der Karte (Platz in den Spalten bleibt für Atemschutz usw.)
-  const qp = $('#qrp'), qu = d.qrb && d.qrb.url && (sh.felder || []).includes('qrbilder') && window.qrcode ? d.qrb.url : '';
-  if (qp) { qp.hidden = !qu; if (qu && qp.dataset.u !== qu) { try { const q = qrcode(0, 'M'); q.addData(qu); q.make(); qp.innerHTML = `<div class="qrc">${q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div><div><b>Bilder hochladen</b><span>Mit der Handy-Kamera scannen, Name eingeben, fotografieren</span></div>`; qp.dataset.u = qu; } catch (e) { qp.hidden = true; } } }
   if (wp) { wp.hidden = !(W && W.dir != null); if (W && W.dir != null) wp.innerHTML = `${pfeil(W.dir)}<span>Wind ${Math.round(W.wind)} km/h aus ${richt(W.dir)}<small>${W.boe != null ? 'Böen ' + Math.round(W.boe) + ' km/h' : ''}${W.temp != null ? ' · ' + Math.round(W.temp) + ' °C' : ''}</small></span>`; }
 }
 function paint() { if (drawMap.paint) drawMap.paint(); }
