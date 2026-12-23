@@ -15,11 +15,15 @@
   const APP = (me && me.dataset.app) || '';
   const KEY = 'fw-el';
   const ss = { get() { try { return sessionStorage.getItem(KEY); } catch (e) { return null; } },
-    set(v) { try { if (v) sessionStorage.setItem(KEY, '1'); else sessionStorage.removeItem(KEY); } catch (e) {} } };
+    set(v) { try { if (v) sessionStorage.setItem(KEY, v === 'fu' ? 'fu' : '1'); else sessionStorage.removeItem(KEY); } catch (e) {} } };
   if (APP === 'start') { ss.set(false); return; }
   if (window.LAGE_CFG && window.LAGE_CFG.privat) return; // Polizei Lagekarte: gehört nicht zur Feuerwehr
-  if (APP === 'einsatzleiter' || APP === 'fu') ss.set(true);   // Dashboard Führungsunterstützung: Leiste wie im Einsatzleiter
+  if (APP === 'einsatzleiter') ss.set(true);
+  if (APP === 'fu') ss.set('fu');   // Dashboard Führungsunterstützung: Leiste wie im Einsatzleiter («fw-el» = 'fu')
   if (!ss.get()) return;
+  /* Vom FU-Dashboard aus (Bastian 2026-12-23): ohne Einsatzleiter und Atemschutz – dorthin hat ein FU keinen Zugriff.
+     Gilt auch in den Apps, die man von dort aus öffnet; vom Einsatzleiter aus bleibt die Leiste vollständig. */
+  const OHNE = ss.get() === 'fu' ? ['einsatzleiter', 'asue'] : [];
 
   const ROOT = new URL('../', me && me.src ? me.src : location.href).href; // Ordner web/
   const LISTE = [
@@ -73,7 +77,7 @@ body.fwq-karte #top{top:calc(var(--fwq-h,54px) + 8px)}`;
   }
   const aktiv = () => { try { const e = JSON.parse(localStorage.getItem('fw-einsatz') || 'null'); return !!(e && e.bez); } catch (x) { return false; } };
   function html() {
-    return LISTE.map(x => x.alt && !darf(x.id) && darf(x.alt.recht) ? { ...x, ...x.alt, viaAlt: true } : x).filter(x => darf(x.recht || x.id)).map(x => {
+    return LISTE.map(x => x.alt && !darf(x.id) && darf(x.alt.recht) ? { ...x, ...x.alt, viaAlt: true } : x).filter(x => !OHNE.includes(x.id) && darf(x.recht || x.id)).map(x => {
       const cur = x.id === APP;
       // Lagekarte und Journal: direkt den Einsatz öffnen (Skizze / Journal), statt der Übersicht
       const h = x.h || ((x.id === 'lagekarte' || x.id === 'journal') && aktiv() ? '#einsatz' : '');
