@@ -1,7 +1,7 @@
 /* Service Worker Handy-Alarm: offline verfügbar + Push-Meldungen (wenn eingerichtet).
    Nach jedem Update der App-Dateien hier die Versionsnummer erhöhen. */
 importScripts('../shared/fwoffline-sw.js'); // Offlinemodus: Kartenkacheln aus dem Gerät
-const CACHE = 'al-1.1.2';
+const CACHE = 'al-1.1.3';
 const SHELL = ['../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwmusterplaene.js', './', './index.html', './app.js', './handy.html', './handy.js', './logo.png', './manifest.webmanifest', './handy.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './config.js', '../shared/fwsync.js', '../shared/fwui.js', '../shared/fwstamm.js', '../shared/fwalarm.js', '../vendor/qrcode-generator/qrcode.js'];
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FBMODS = [FB + 'firebase-app.js', FB + 'firebase-auth.js', FB + 'firebase-firestore.js'];
