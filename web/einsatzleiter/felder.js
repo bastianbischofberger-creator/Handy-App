@@ -63,14 +63,17 @@
       s.classList.toggle('zu', zu);
       if (h2 && !h2.querySelector('.zuI')) { const i = document.createElement('span'); i.className = 'zuI'; i.setAttribute('aria-hidden', 'true'); h2.prepend(i); h2.classList.add('zuH'); h2.title = 'Antippen: Feld zu- oder aufklappen'; }
       if (h2) h2.setAttribute('aria-expanded', String(!zu));
-      // Direkt am Feld (Bastian 2026-12-23): Griff unten rechts = Höhe ziehen, Nadel im Titel = Feld fixieren
-      const pin = LAY.pin.includes(id); s.classList.toggle('pin', pin);
-      let pb = h2 && h2.querySelector(':scope > .pinB');
-      if (h2 && !pb) { pb = document.createElement('button'); pb.type = 'button'; pb.className = 'pinB'; pb.innerHTML = PIN_SVG; h2.appendChild(pb); }
-      if (pb) { pb.hidden = edit; pb.setAttribute('aria-pressed', String(pin)); pb.title = pin ? 'Fixiert – antippen zum Lösen' : 'Feld fixieren (Höhe sperren)'; pb.setAttribute('aria-label', pb.title); }
+      // Ein Knopf unten rechts (Bastian 2026-12-23: «ändern einschalten und ausschalten»): normal ist das Feld fest
+      // (nur auf-/zuklappen und bedienen). Antippen = Ändern ein: am Knopf ziehen = Höhe, am Titel ziehen = verschieben.
+      const an = AEND.has(id) && !zu && !edit; s.classList.toggle('aend', an);
+      const alt = h2 && h2.querySelector(':scope > .pinB'); if (alt) alt.remove();
       let gz = s.querySelector(':scope > .wgz');
-      if (!gz) { gz = document.createElement('div'); gz.className = 'wgz'; gz.title = 'Ziehen: Feld höher oder niedriger'; gz.setAttribute('aria-hidden', 'true'); gz.innerHTML = GRIP_SVG; s.appendChild(gz); }
-      gz.hidden = edit || zu || pin;
+      if (!gz) { gz = document.createElement('button'); gz.type = 'button'; gz.className = 'wgz'; s.appendChild(gz); }
+      if (gz.dataset.an !== String(an)) { gz.dataset.an = String(an); gz.innerHTML = an ? GRIP_SVG : EDIT_SVG; }
+      gz.title = an ? 'Ändern ist ein: hier ziehen = Höhe, Titel ziehen = verschieben. Antippen = fertig' : 'Antippen: Grösse und Platz ändern';
+      gz.setAttribute('aria-label', gz.title); gz.setAttribute('aria-pressed', String(an));
+      gz.hidden = edit || zu;
+      if (h2) h2.title = an ? 'Ziehen: Feld verschieben' : 'Antippen: Feld zu- oder aufklappen';
       paint(id);
       let o = s.querySelector(':scope > .wgo');
       if (edit && !o) { o = document.createElement('div'); o.className = 'wgo'; s.appendChild(o); }
@@ -117,25 +120,47 @@
     if (!d) { d = document.createElement('div'); d.className = 'wgk'; const h2 = s.querySelector(':scope > h2'); if (h2) h2.after(d); else s.prepend(d); }
     d.innerHTML = k; s.classList.toggle('hasK', !!k);
   }
-  function pinT(id) { LAY.pin = LAY.pin.includes(id) ? LAY.pin.filter(x => x !== id) : [...LAY.pin, id]; save(); apply(); }
-  function nudge(id) { const s = el(id); if (!s) return; s.classList.remove('nudge'); void s.offsetWidth; s.classList.add('nudge'); setTimeout(() => s.classList.remove('nudge'), 700); }
+  const AEND = new Set();   // Felder, bei denen «Ändern» gerade eingeschaltet ist (nur auf diesem Gerät, nicht gespeichert)
+  function aendT(id) { if (AEND.has(id)) AEND.delete(id); else AEND.add(id); apply(); }
   /* Höhe mit dem Griff: in den gleichen Stufen wie unter «Felder anordnen» (1–6), schnappt beim Ziehen ein */
   let rz = null;
   function stepPx(n) { const cs = getComputedStyle($('#wg')), r = parseFloat(cs.gridAutoRows) || 66, g = parseFloat(cs.rowGap) || 12; return 2 * n * r + (2 * n - 1) * g; }
+  const bzz = n => { if (navigator.vibrate) try { navigator.vibrate(n); } catch (x) {} };
+  let nachZug = false;   // nach dem Verschieben am Titel kein Zuklappen auslösen
   function rzDown(e) {
-    const gz = e.target.closest('.wgz'); if (!gz || edit || e.button > 0) return; const s = gz.parentElement, id = s.dataset.feld;
-    e.preventDefault(); rz = { id, y: e.clientY, h0: s.getBoundingClientRect().height, n: H(id), pid: e.pointerId }; s.classList.add('rz');
-    try { gz.setPointerCapture(e.pointerId); } catch (x) {}
+    if (edit || e.button > 0) return;
+    const gz = e.target.closest('#wg > .card > .wgz'), h2 = !gz && e.target.closest('#wg > .card.aend > h2');
+    if (!gz && !h2) return; if (h2 && e.target.closest('a,button,select,input,textarea,label')) return;
+    const s = (gz || h2).parentElement, id = s.dataset.feld;
+    e.preventDefault(); try { (gz || h2).setPointerCapture(e.pointerId); } catch (x) {}
+    rz = { id, x: e.clientX, y: e.clientY, h0: s.getBoundingClientRect().height, n: H(id), pid: e.pointerId, mode: null, knopf: !!gz, an: AEND.has(id) };
   }
   function rzMove(e) {
     if (!rz || e.pointerId !== rz.pid) return; e.preventDefault();
-    const want = rz.h0 + (e.clientY - rz.y); let n = 1, best = Infinity;
-    for (let k = 1; k <= HMAX; k++) { const d = Math.abs(stepPx(k) - want); if (d < best) { best = d; n = k; } }
-    if (n !== rz.n) { rz.n = n; el(rz.id).dataset.h = n; if (navigator.vibrate) try { navigator.vibrate(6); } catch (x) {} window.dispatchEvent(new Event('el-felder')); }
+    if (!rz.an) { if (Math.hypot(e.clientX - rz.x, e.clientY - rz.y) >= 8) rz.weg = true; return; }
+    if (!rz.mode) { if (Math.hypot(e.clientX - rz.x, e.clientY - rz.y) < 8) return; rz.mode = rz.knopf ? 'size' : 'move'; el(rz.id).classList.add(rz.knopf ? 'rz' : 'heb'); }
+    if (rz.mode === 'size') {
+      const want = rz.h0 + (e.clientY - rz.y); let n = 1, best = Infinity;
+      for (let k = 1; k <= HMAX; k++) { const d = Math.abs(stepPx(k) - want); if (d < best) { best = d; n = k; } }
+      if (n !== rz.n) { rz.n = n; el(rz.id).dataset.h = n; bzz(6); window.dispatchEvent(new Event('el-felder')); }
+      return;
+    }
+    // verschieben: an den Platz des Felds unter dem Finger
+    const s = el(rz.id); s.style.pointerEvents = 'none';
+    const t = document.elementFromPoint(e.clientX, e.clientY); s.style.pointerEvents = '';
+    const tg = t && t.closest('#wg [data-feld]'); if (!tg || tg.dataset.feld === rz.id) return;
+    const o = LAY.order, from = o.indexOf(rz.id), to = o.indexOf(tg.dataset.feld);
+    o.splice(from, 1); o.splice(to, 0, rz.id); rz.moved = true; apply(); bzz(8);
   }
   function rzUp(e) {
-    if (!rz || e.pointerId !== rz.pid) return; const s = el(rz.id); if (s) s.classList.remove('rz');
-    if (rz.n !== H(rz.id)) { LAY.h[rz.id] = rz.n; save(); apply(); } rz = null;
+    if (!rz || e.pointerId !== rz.pid) return;
+    const s = el(rz.id); if (s) s.classList.remove('rz', 'heb');
+    const r = rz; rz = null;
+    if (e.type === 'pointercancel') { apply(); return; }
+    if (!r.mode) { if (r.knopf && !r.weg) { aendT(r.id); bzz(10); } return; }   // Knopf antippen = Ändern ein/aus; Titel antippen = normales Zuklappen
+    nachZug = true; setTimeout(() => { nachZug = false; }, 0);
+    if (r.mode === 'size' && r.n !== H(r.id)) { LAY.h[r.id] = r.n; save(); apply(); }
+    else if (r.mode === 'move' && r.moved) save();
   }
   function save() {
     LAY.t = Date.now();
@@ -181,10 +206,10 @@
 
   function init() {
     const wg = $('#wg'); if (!wg) return;
-    wg.addEventListener('click', e => { const b = e.target.closest('.pinB'); if (b && !edit) { e.stopPropagation(); pinT(b.closest('[data-feld]').dataset.feld); } });
+    wg.addEventListener('contextmenu', e => { if (e.target.closest('.wgz')) e.preventDefault(); });
     wg.addEventListener('pointerdown', rzDown); addEventListener('pointermove', rzMove, { passive: false }); addEventListener('pointerup', rzUp); addEventListener('pointercancel', rzUp);
     wg.addEventListener('click', e => {
-      if (edit) return; const h = e.target.closest('#wg > .card > h2'); if (!h || e.target.closest('a,button,select,input,textarea,label')) return;
+      if (edit || nachZug) return; const h = e.target.closest('#wg > .card > h2'); if (!h || e.target.closest('a,button,select,input,textarea,label')) return;
       toggle(h.parentElement.dataset.feld); });
     wg.addEventListener('click', e => { const b = e.target.closest('.wgo button[data-a]'); if (b) set(b.closest('[data-feld]').dataset.feld, b.dataset.a); });
     wg.addEventListener('pointerdown', down); addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -200,26 +225,25 @@
     apply();
   }
 
-  const PIN_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6z"/><path d="M12 15v6"/></svg>';
-  const GRIP_SVG = '<svg viewBox="0 0 24 12" width="30" height="15" aria-hidden="true"><path d="M3 4h18M3 8h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  const EDIT_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg>';
+  const GRIP_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 9 9 20M20 15l-5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
   /* Aussehen von Griff und Nadel (hier statt in jeder index.html, gilt für Einsatzleiter und Führungsunterstützung) */
   const css = document.createElement('style');
   css.textContent = `.wg>.card[data-h="5"]{grid-row:span 10}.wg>.card[data-h="6"]{grid-row:span 12}
-.wg>.card:not(.zu):not(.pin):has(> .wgz:not([hidden])){padding-bottom:24px}
-.wgz{position:absolute;right:8px;bottom:0;width:64px;height:24px;display:grid;place-items:center;color:var(--mute);cursor:ns-resize;touch-action:none;z-index:6;border-radius:8px 8px 0 0;-webkit-tap-highlight-color:transparent}
-.wgz:hover,.wg>.card.rz .wgz{color:var(--ink);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.wg>.card:not(.zu):has(> .wgz:not([hidden])){padding-bottom:34px}
+.wgz{position:absolute;right:2px;bottom:2px;width:44px;height:34px;padding:0;margin:0;border:0;background:transparent;display:grid;place-items:end;padding:0 8px 6px 0;color:var(--mute);touch-action:none;z-index:6;border-radius:10px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.wgz{cursor:pointer;opacity:.6}.wgz:hover{opacity:1;color:var(--ink)}
+.wg>.card.aend .wgz{opacity:1;color:#fff;background:var(--c);cursor:ns-resize}
+.wg>.card.aend{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}
+.wg>.card.aend>h2{cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
+.wg>.card.aend>h2::after{content:"Titel ziehen = verschieben";font:600 11px/1 system-ui,sans-serif;color:var(--c);margin-left:6px;white-space:nowrap}
 .wg>.card.rz{border-color:var(--c);box-shadow:0 0 0 2px var(--c);user-select:none;-webkit-user-select:none}
-.pinB{flex:none;order:9;width:34px;min-width:34px;min-height:34px !important;padding:0 !important;border:0 !important;background:transparent !important;color:var(--mute) !important;border-radius:8px;opacity:.55}
-.pinB{margin-left:auto}.wg>.card>h2>:is(a,.addcl,.btn,select)~.pinB{margin-left:0}
-.pinB:hover{opacity:1}.pinB[aria-pressed="true"]{opacity:1;color:var(--c) !important;background:color-mix(in srgb,var(--c) 14%,transparent) !important}
-.pinB[aria-pressed="true"] svg{transform:rotate(30deg)}
-.wg>.card.pin{border-color:var(--c)}
-.wg>.card.zu.alarm .pinB{color:#fff !important}
+.wg>.card.heb{border-color:var(--c);box-shadow:0 12px 30px rgba(0,0,0,.28),0 0 0 2px var(--c);transform:scale(1.015);z-index:5;user-select:none;-webkit-user-select:none;transition:transform .15s}
 .wgk{display:none}
 .wg>.card[data-h="1"].hasK:not(.zu)>.wgk{display:flex;flex-direction:column;gap:5px;flex:1 1 auto;min-height:0;overflow:hidden}
 .wg>.card[data-h="1"].hasK:not(.zu)>:not(h2):not(.wgk):not(.wgo):not(.wgz){display:none !important}
 .wg>.card[data-h="1"].hasK:not(.zu)>h2{flex-wrap:nowrap;white-space:nowrap;min-width:0;margin-bottom:6px}
-.wg>.card[data-h="1"].hasK:not(.zu)>h2>.addcl,.wg>.card[data-h="1"].hasK:not(.zu)>h2>:is(a,.btn,button:not(.pinB))~:is(a,.btn,button:not(.pinB)){display:none !important}
+.wg>.card[data-h="1"].hasK:not(.zu)>h2>.addcl,.wg>.card[data-h="1"].hasK:not(.zu)>h2>:is(a,.btn,button)~:is(a,.btn,button){display:none !important}
 .wg>.card[data-h="1"].hasK:not(.zu)>h2 .lg{display:none}.wg>.card[data-h="1"].hasK:not(.zu)>h2 .sm{display:inline}
 .wg>.card[data-h="1"].hasK:not(.zu)>h2>#apN,.wg>.card[data-h="1"].hasK:not(.zu)>h2>#biN{display:none}
 .wgk .sums{margin:0;gap:6px}.wgk .sums div{padding:2px 8px}.wgk .sums b{font-size:20px}
@@ -244,7 +268,7 @@
     get editing() { return edit; },
     layout: () => LAY,
     // Anordnung aus Firestore (anderes Gerät): übernehmen, wenn neuer als die auf diesem Gerät
-    remote(L) { const c = clean(L); if (c.t > LAY.t && !drag) { LAY = c; try { localStorage.setItem(KEY, JSON.stringify(LAY)); } catch (e) {} apply(); } },
+    remote(L) { const c = clean(L); if (c.t > LAY.t && !drag && !rz) { LAY = c; try { localStorage.setItem(KEY, JSON.stringify(LAY)); } catch (e) {} apply(); } },
     cloud(c) { cloud = c; },
     mark, toggle, kurz,
     apply, init
