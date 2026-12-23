@@ -10,11 +10,11 @@
   'use strict';
   // w = Breite in Sechsteln der Seite (1 = sehr schmal, 2 = schmal, 3 = halb, 4 = breit, 6 = ganze Breite), h = Höhe in Zeilen (1–4)
   const FELDER = [
-    { id: 'checklisten', name: 'Checklisten', app: 'checkliste', w: 2, h: 3 },
-    { id: 'vermisst', name: 'Vermisste Personen', app: null, w: 3, h: 2 },
+    { id: 'checklisten', name: 'Checklisten', app: 'checkliste', w: 3, h: 3 },
+    { id: 'vermisst', name: 'Vermisste Personen', app: null, w: 2, h: 2 },
     { id: 'bau', name: 'Gebäude · Atemschutz', app: 'asue', w: 1, h: 5 },   // schmal und hoch wie ein Gebäudeschnitt (Bastian 2026-12-23)
-    { id: 'bilder', name: 'Bilder', app: 'bilder', w: 2, h: 2 },
-    { id: 'docs', name: 'Einsatzdokumente', app: 'plaene', w: 3, h: 2 },
+    { id: 'bilder', name: 'Bilder', app: 'bilder', w: 3, h: 2 },
+    { id: 'docs', name: 'Einsatzdokumente', app: 'plaene', w: 2, h: 2 },
     { id: 'mittel', name: 'Mittel', app: null, w: 2, h: 2 },
     { id: 'alarm', name: 'Alarmstufe', app: 'alarmstufe', w: 2, h: 1 },
     { id: 'lage', name: 'Lage', app: 'lagekarte', w: 2, h: 2 },
