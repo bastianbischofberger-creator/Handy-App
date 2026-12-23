@@ -23,13 +23,15 @@
   if (!ss.get()) return;
   /* Vom FU-Dashboard aus (Bastian 2026-12-23): ohne Einsatzleiter und Atemschutz – dorthin hat ein FU keinen Zugriff.
      Gilt auch in den Apps, die man von dort aus öffnet; vom Einsatzleiter aus bleibt die Leiste vollständig. */
-  const OHNE = ss.get() === 'fu' ? ['einsatzleiter', 'asue'] : [];
+  const FUM = ss.get() === 'fu', OHNE = FUM ? ['einsatzleiter', 'asue'] : [];
 
   const ROOT = new URL('../', me && me.src ? me.src : location.href).href; // Ordner web/
   const LISTE = [
     { id: 'einsatzleiter', p: 'einsatzleiter/', t: 'Einsatzleiter', i: '<path d="M12 3 4 7v5c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/>' },
     { id: 'fu', p: 'fu/', t: 'FU', i: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="4" rx="1.5"/><rect x="13" y="10" width="8" height="10" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/>' },
     { id: 'lagekarte', p: '', t: 'Lagekarte', i: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/>' },
+    // Kartendruck (A1-PDF, Kachel der Startseite): nur in der Leiste des FU-Dashboards (Bastian 2026-12-23), Recht wie Lagekarte
+    { id: 'druck', recht: 'lagekarte', nurFu: true, p: '', h: '#druck', t: 'Kartendruck', i: '<path d="M7 8V3h10v5"/><rect x="3" y="8" width="18" height="9" rx="2"/><path d="M7 14h10v7H7z"/>' },
     { id: 'asue', p: 'asue/', t: 'Atemschutz', i: '<circle cx="12" cy="13" r="7"/><path d="M12 13V9M10 2h4M12 2v4"/>' },
     // Mittelübersicht: öffnet die App «Mittel». Rolle ohne diese App, aber mit dem FU-Dashboard: das Fenster «Mittel»
     // (im Einsatzleiter/FU-Dashboard direkt, sonst das FU-Dashboard mit dem Feld Mittel). Das Einsatzjournal hat seit 2026-12-23 keine Mittel mehr.
@@ -77,11 +79,11 @@ body.fwq-karte #top{top:calc(var(--fwq-h,54px) + 8px)}`;
   }
   const aktiv = () => { try { const e = JSON.parse(localStorage.getItem('fw-einsatz') || 'null'); return !!(e && e.bez); } catch (x) { return false; } };
   function html() {
-    return LISTE.map(x => x.alt && !darf(x.id) && darf(x.alt.recht) ? { ...x, ...x.alt, viaAlt: true } : x).filter(x => !OHNE.includes(x.id) && darf(x.recht || x.id)).map(x => {
+    return LISTE.map(x => x.alt && !darf(x.id) && darf(x.alt.recht) ? { ...x, ...x.alt, viaAlt: true } : x).filter(x => !OHNE.includes(x.id) && (!x.nurFu || FUM) && darf(x.recht || x.id)).map(x => {
       const cur = x.id === APP;
       // Lagekarte und Journal: direkt den Einsatz öffnen (Skizze / Journal), statt der Übersicht
       const h = x.h || ((x.id === 'lagekarte' || x.id === 'journal') && aktiv() ? '#einsatz' : '');
-      return `<a href="${esc(ROOT + x.p + h)}"${cur ? ' class="cur" aria-current="page"' : ''}${x.viaAlt ? ' data-mittel="1"' : ''} title="${esc(x.t)}"><svg viewBox="0 0 24 24" aria-hidden="true">${x.i}</svg><span>${esc(x.t)}</span></a>`;
+      return `<a href="${esc(ROOT + x.p + h)}"${cur ? ' class="cur" aria-current="page"' : ''}${x.viaAlt ? ' data-mittel="1"' : ''}${x.id === 'druck' ? ' data-neu="1"' : ''} title="${esc(x.t)}"><svg viewBox="0 0 24 24" aria-hidden="true">${x.i}</svg><span>${esc(x.t)}</span></a>`;
     }).join('');
   }
   const navs = [];
@@ -89,6 +91,9 @@ body.fwq-karte #top{top:calc(var(--fwq-h,54px) + 8px)}`;
     const n = document.createElement('nav'); n.className = 'fwq'; n.setAttribute('aria-label', 'Schnellwahl Einsatz'); navs.push(n);
     // «Mittel»: kann die App das Fenster selbst öffnen (Einsatzleiter, Journal), bleibt man in der App
     n.addEventListener('click', e => { const a = e.target.closest('a[data-mittel]'); if (!a) return; const ev = new CustomEvent('fw-mittel', { cancelable: true }); if (!window.dispatchEvent(ev)) e.preventDefault(); });
+    // «Kartendruck» aus der Lagekarte selbst: nur der Teil nach # ändert sich, darum Seite neu laden (sonst startet der Druck nicht)
+    n.addEventListener('click', e => { const a = e.target.closest('a[data-neu]'); if (!a) return; const u = new URL(a.href);
+      if (u.pathname === location.pathname && u.search === location.search) { e.preventDefault(); location.hash = u.hash; location.reload(); } });
     return n;
   }
   function fill() { const h = html(); for (const n of navs) { n.innerHTML = h; n.hidden = !h; } fit(); }
