@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.24.0';
+const VERSION = '1.25.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -532,7 +532,15 @@ $('#dPv').addEventListener('close', () => {
 /* ---------- Bilder (App «Einsatzbilder») – Bastian 2026-12-22: Bilder im Einsatzleiter durchblättern ----------
    Ein Bild aufs Mal, ◀ ▶ oder wischen; antippen = Vollbild. Steht man auf dem neusten Bild, rückt es bei neuen Bildern mit.
    Im Feld zuerst das kleine Vorschaubild, das grosse Bild nur, wenn das Feld grösser ist oder im Vollbild. */
-const BIL = { eid: null, fotos: [], i: -1, full: new Map(), lb: false };
+const BIL = { eid: null, fotos: [], i: -1, full: new Map(), lb: false, v: (() => { try { return localStorage.getItem('el-bi-ansicht') === 'raster' ? 'raster' : 'gross'; } catch (e) { return 'gross'; } })() };
+/* Ansicht im Feld «Bilder» (Bastian 2026-12-23 «mehr Bilder anzeigen»): «Gross» = ein Bild, «Übersicht» = Kacheln, neustes zuerst */
+const BI_SVG = { raster: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
+  gross: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/></svg>' };
+function biVBtn() { const b = $('#biV'); if (!b) return; const z = BIL.v === 'raster' ? 'gross' : 'raster'; b.innerHTML = BI_SVG[z]; b.title = z === 'raster' ? 'Übersicht: mehrere Bilder' : 'Ein Bild gross'; b.setAttribute('aria-label', b.title); }
+{ const h = document.querySelector('[data-feld="bilder"] > h2'), a = h && h.querySelector('a.btn');
+  if (h && !$('#biV')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn biV'; b.id = 'biV'; h.insertBefore(b, a); }
+  biVBtn();
+  $('#biV').addEventListener('click', e => { e.stopPropagation(); BIL.v = BIL.v === 'raster' ? 'gross' : 'raster'; try { localStorage.setItem('el-bi-ansicht', BIL.v); } catch (x) {} biVBtn(); delete $('#bi').dataset.cur; renderBilder(); }); }
 const biImg = d => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(d || '')) ? String(d) : '';
 function biSet(list) {
   const last = BIL.i < 0 || BIL.i >= BIL.fotos.length - 1, cur = BIL.fotos[BIL.i] && BIL.fotos[BIL.i].id;
@@ -554,6 +562,13 @@ const biCap = p => `${BIL.i + 1} / ${BIL.fotos.length} · ${hm(p.t)}${p.by ? ' �
 function renderBilder() {
   const el = $('#bi'); if (!el) return; const n = BIL.fotos.length; $('#biN').textContent = n ? '(' + n + ')' : '';
   if (!n) { delete el.dataset.cur; el.innerHTML = `<p class="empty">Noch keine Bilder zu diesem Einsatz.<br><a class="btn" href="../bilder/" style="margin-top:8px">Bild hinzufügen</a></p>`; return; }
+  el.classList.toggle('raster', BIL.v === 'raster');
+  if (BIL.v === 'raster') {   // Kacheln: nur kleine Vorschaubilder, gross erst beim Antippen
+    const sig = 'R|' + BIL.fotos.map(x => x.id).join(',');
+    if (el.dataset.cur !== sig) { el.dataset.cur = sig;
+      el.innerHTML = `<div class="bigr">${BIL.fotos.map((x, i) => ({ x, i })).reverse().map(({ x, i }) => `<button type="button" class="bik" data-bk="${i}" title="${esc(x.name || 'Bild')}"><img alt="" src="${esc(biImg(x.thumb))}"><span>${hm(x.t)}</span></button>`).join('')}</div>`; }
+    return;
+  }
   const p = BIL.fotos[BIL.i];
   if (el.dataset.cur !== p.id + '|' + n) {
     el.dataset.cur = p.id + '|' + n;
@@ -565,12 +580,12 @@ function renderBilder() {
   if (box && (box.clientWidth > 340 || box.clientHeight > 340)) biFull(p).then(u => { const im = $('#biImg'); if (im && BIL.fotos[BIL.i] === p) im.src = u; }).catch(() => {});
 }
 function biGo(d) { const n = BIL.fotos.length; if (!n) return; const j = Math.min(n - 1, Math.max(0, BIL.i + d)); if (j === BIL.i) return; BIL.i = j; renderBilder(); if (BIL.lb) biLb(); }
-$('#bi').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b || b.disabled) return;
+$('#bi').addEventListener('click', e => { const k = e.target.closest('[data-bk]'); if (k) { BIL.i = +k.dataset.bk; BIL.lb = true; $('#dBi').showModal(); biLb(); return; } const b = e.target.closest('[data-b]'); if (!b || b.disabled) return;
   if (b.dataset.b === 'prev') biGo(-1); if (b.dataset.b === 'next') biGo(1); if (b.dataset.b === 'lb' && BIL.i >= 0) { BIL.lb = true; $('#dBi').showModal(); biLb(); } });
 // wischen (Finger): nach links = nächstes Bild
 function biSwipe(el) {
   let x0 = null, y0 = 0;
-  el.addEventListener('pointerdown', e => { el._sw = false; if (window.FWFelder && FWFelder.editing) return; x0 = e.clientX; y0 = e.clientY; });
+  el.addEventListener('pointerdown', e => { el._sw = false; if ((window.FWFelder && FWFelder.editing) || el.classList.contains('raster')) return; x0 = e.clientX; y0 = e.clientY; });
   el.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { biGo(dx < 0 ? 1 : -1); el._sw = true; } });
   el.addEventListener('click', e => { if (el._sw) { el._sw = false; e.stopPropagation(); e.preventDefault(); } }, true);   // Wischen ist kein Antippen
