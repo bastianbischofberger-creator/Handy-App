@@ -31,7 +31,7 @@
     { id: 'mehrfach', name: 'Mehrfachereignisse', path: 'mehrfach', rechte: [
       { id: 'erfassung', name: 'Auftragserfassung', stufen: true, standard: 'bearbeiten' },
       { id: 'bewaeltigung', name: 'Ereignisbewältigung', stufen: true, standard: 'bearbeiten' },
-      { id: 'personal', name: 'Personal & Fahrzeuge', stufen: true, standard: 'bearbeiten' },
+      { id: 'personal', name: 'Personal / Fahrzeuge / Dritte', stufen: true, standard: 'bearbeiten' },
       { id: 'journal', name: 'Journal & Infos für den Bildschirm', stufen: true, standard: 'bearbeiten' },
       { id: 'eroeffnen', name: 'Ereignis eröffnen und abschliessen', standard: true },
       { id: 'rapport', name: 'Rapport als PDF exportieren', standard: true },
