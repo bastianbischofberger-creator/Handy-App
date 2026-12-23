@@ -321,6 +321,7 @@ dialog.pvd.one .pvnav.pg{display:none}
 .doc .man{color:var(--red)}
 .docaus{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);font-weight:600;margin:2px 0 4px}.docaus button{min-height:34px;padding:2px 10px;font-size:13.5px}
 .plxw{border:2px solid #e0a800;border-radius:10px;padding:8px 10px;margin:-2px 0 4px}.plxw p{margin:0 0 6px;font-size:13.5px;color:var(--mute);font-weight:600}.plxw .docd{margin:0 0 8px}.plxw .docd button[aria-pressed="true"]{border-color:#e0a800;font-weight:700}.plxw>button{width:100%;min-height:44px}
+dialog#dPlx{width:min(560px,94vw)}dialog#dPlx form{width:auto !important}
 #plxQ{width:100%;font-size:16px;margin-bottom:8px}
 .plxl{max-height:min(55vh,480px);overflow:auto;display:flex;flex-direction:column;gap:6px}
 .plxl>button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;width:100%;min-height:52px;padding:8px 12px;border-radius:10px}
@@ -380,7 +381,7 @@ dialog.bid[open]{display:flex}
     <div class="wg" id="wg">
         <section class="card" data-feld="checklisten"><h2>Checklisten <span class="addcl"><select id="selCl" aria-label="Checkliste hinzufügen"></select></span></h2><div class="wgb" id="cls"></div></section>
         <section class="card" data-feld="cllog"><h2>Journal Checklisten</h2><ul class="log wgb" id="clLog"></ul></section>
-        <section class="card" data-feld="bau"><h2>Gebäude · Atemschutz <a class="btn" href="../asue/" title="Atemschutzüberwachung öffnen"><span class="lg">Atemschutzüberwachung öffnen</span><span class="sm">Öffnen</span></a></h2><div class="wgb" id="bau"></div></section>
+        <section class="card" data-feld="bau"><h2>Gebäude · Atemschutz <a class="btn" href="../asue/" title="Atemschutzüberwachung öffnen">Öffnen</a></h2><div class="wgb" id="bau"></div></section>
         <section class="card" data-feld="lage"><h2>Lage <a class="btn" href="../#einsatz">Lagekarte öffnen</a></h2><div id="map"></div></section>
         <section class="card" data-feld="ap"><h2>Absprachepunkte <span id="apN" class="mute apN"></span><button type="button" class="btn" id="apSet">Auf Karte setzen</button></h2><div class="wgb apL" id="ap"></div></section>
         <section class="card" data-feld="bilder"><h2>Bilder <span id="biN" class="mute" style="flex:1;font-size:16px"></span><a class="btn" href="../bilder/">Öffnen</a></h2><div class="bif" id="bi"></div></section>
@@ -477,12 +478,12 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwoffline.js?v=8"></script>
-<script src="../shared/fwpend.js?v=2"></script>
+<script src="../shared/fwpend.js?v=3"></script>
 <script src="../shared/fwverm.js?v=1"></script>
 <script src="../shared/fwmittel.js?v=6"></script>
 <script src="../shared/fwnach.js?v=3"></script>
 <script src="../shared/fwelw.js?v=2"></script>
-<script src="../einsatzleiter/felder.js?v=14"></script>
-<script type="module" src="../einsatzleiter/app.js?v=1.29.0"></script>
+<script src="../einsatzleiter/felder.js?v=15"></script>
+<script type="module" src="../einsatzleiter/app.js?v=1.30.0"></script>
 </body>
 </html>

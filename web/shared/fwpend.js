@@ -32,23 +32,24 @@
 
   const CSS = `
 .fwpz{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
-.fwpz-l{display:flex;flex-direction:column;gap:6px}
-.fwpz-l .fwpz-e{padding:10px;text-align:center;color:var(--mute,#5b6166);margin:0}
-.fwpz-r{display:flex;align-items:stretch;border:1px solid var(--line,#d8d4ce);border-radius:10px;background:var(--field,#f7f6f4)}
-.fwpz-r.rot{border:2px solid var(--red,#c8102e);background:color-mix(in srgb,var(--red,#c8102e) 10%,var(--field,#f7f6f4))}
-.fwpz-r .c{flex:none;width:52px;min-height:52px;padding:0;border:0;background:transparent;border-radius:10px 0 0 10px;display:grid;place-items:center}
-.fwpz-r .c i{width:28px;height:28px;border:2px solid var(--mute,#5b6166);border-radius:7px;display:grid;place-items:center;font-style:normal;font-size:18px;color:#fff}
+.fwpz-l{display:flex;flex-direction:column}
+.fwpz-l .fwpz-e{padding:8px;text-align:center;color:var(--mute,#5b6166);margin:0;font-size:14px}
+.fwpz-r{display:flex;align-items:stretch;border-bottom:1px solid var(--line,#d8d4ce)}
+.fwpz-r.rot{background:color-mix(in srgb,var(--red,#c8102e) 9%,transparent);box-shadow:inset 3px 0 0 var(--red,#c8102e),inset -3px 0 0 var(--red,#c8102e)}
+.fwpz-r .c{flex:none;width:40px;min-height:40px;padding:0;border:0;background:transparent;display:grid;place-items:center}
+.fwpz-r .c i{width:22px;height:22px;border:2px solid var(--mute,#5b6166);border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:14px;color:#fff}
 .fwpz-r.rot .c i{border-color:var(--red,#c8102e)}
 .fwpz-r.ok .c i{background:var(--ok,#1d7a46);border-color:var(--ok,#1d7a46)}
-.fwpz-r .x{flex:1;display:block;text-align:left;border:0;background:transparent;padding:7px 10px 7px 0;min-height:52px;font-weight:600;border-radius:0 10px 10px 0;color:inherit}
-.fwpz-r .x small{display:block;font-size:13px;font-weight:600;color:var(--mute,#5b6166);margin-top:1px}
+.fwpz-r .x{flex:1;display:flex;align-items:baseline;gap:8px;text-align:left;border:0;background:transparent;padding:6px 6px 6px 0;min-height:40px;font:600 15px/1.25 Barlow,sans-serif;color:inherit;min-width:0}
+.fwpz-r .x>span{flex:1;min-width:0}.fwpz-r .x em{font-style:normal;font-weight:500;font-size:13px;color:var(--mute,#5b6166)}
+.fwpz-r .x small{flex:none;font-size:12.5px;font-weight:600;color:var(--mute,#5b6166);white-space:nowrap}
 .fwpz-r.rot .x small b{color:var(--red,#c8102e)}
 .fwpz-r.ok .x{color:var(--mute,#5b6166);font-weight:500}.fwpz-r.ok .x>span{text-decoration:line-through}
 .fwpz-d>summary{cursor:pointer;color:var(--mute,#5b6166);font-weight:600;font-size:14px;padding:6px 2px;list-style:none}
 .fwpz-d>summary::-webkit-details-marker{display:none}.fwpz-d>summary::before{content:"▸ "}.fwpz-d[open]>summary::before{content:"▾ "}
-.fwpz-d .fwpz-r{margin-bottom:6px}
-.fwpz-in{flex:none;margin-top:8px}
-.fwpz-q{display:flex;gap:6px}.fwpz-q input{flex:1;margin:0}.fwpz-q button{flex:none}
+.fwpz-d>summary{font-size:13px;padding:4px 2px}
+.fwpz-in{flex:none;margin-top:6px}
+.fwpz-q{display:flex;gap:6px}.fwpz-q input{flex:1;margin:0;min-height:38px;padding:6px 10px}.fwpz-q button{flex:none}.fwpz-q .fwpz-a{width:44px;min-height:38px;padding:0;font-size:24px;line-height:1}
 .fwpz-o{display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap}
 .fwpz-o input{flex:1 1 130px;margin:0;min-height:40px;padding:6px 10px}
 .fwpz-ch{display:flex;flex-wrap:wrap;gap:6px}
@@ -78,7 +79,7 @@
     let jid = null, unsub = null, L = [], zu = false, bis = 0, bisAbs = null, openDone = false, cur = null, eBis, eAbs = null;
     root.classList.add('fwpz');
     root.innerHTML = `<div class="fwpz-l ${o.scrollCls || ''}"></div>
-      <div class="fwpz-in"><div class="fwpz-q"><input class="fwpz-t" placeholder="Pendenz eintragen …" autocomplete="off" enterkeyhint="done" maxlength="300" aria-label="Neue Pendenz"><button type="button" class="pri fwpz-a">Hinzufügen</button></div>
+      <div class="fwpz-in"><div class="fwpz-q"><input class="fwpz-t" placeholder="Pendenz eintragen …" autocomplete="off" enterkeyhint="done" maxlength="300" aria-label="Neue Pendenz"><button type="button" class="pri fwpz-a" title="Pendenz hinzufügen" aria-label="Pendenz hinzufügen">+</button></div>
         <div class="fwpz-o"><input class="fwpz-w" placeholder="Wer (optional)" autocomplete="off" maxlength="80" aria-label="Wer erledigt die Pendenz"><div class="fwpz-ch fwpz-b" aria-label="Bis wann"></div><label class="fwpz-u">oder Uhrzeit <input type="time" class="fwpz-ut" aria-label="Bis Uhrzeit"><em></em></label></div></div>`;
     const dlg = document.createElement('dialog'); dlg.className = 'fwpz-dlg';
     dlg.innerHTML = `<form method="dialog"><h3>Pendenz</h3>
@@ -99,7 +100,10 @@
     const wann = p => { if (!p.bis) return ''; const m = Math.round((p.bis - Date.now()) / 60000);
       return m < 0 ? `<b>überfällig seit ${m <= -60 ? Math.floor(-m / 60) + ' Std. ' + (-m % 60) : -m} Min.</b> (bis ${hmB(p.bis)})` : `bis ${hmB(p.bis)} · noch ${m >= 60 ? Math.floor(m / 60) + ' Std. ' + (m % 60) : m} Min.`; };
     const row = p => `<div class="fwpz-r${rot(p) ? ' rot' : ''}${p.done ? ' ok' : ''}" data-pz="${esc(p.id)}"><button type="button" class="c" data-a="tick" aria-label="${p.done ? 'wieder öffnen' : 'erledigt'}"><i>${p.done ? '✓' : ''}</i></button>
-      <button type="button" class="x" data-a="edit"><span>${esc(p.txt)}</span><small>${p.done ? `erledigt ${hm(p.done.t)}${p.done.by ? ' · ' + esc(p.done.by) : ''}` : [p.wer ? esc(p.wer) : '', wann(p), 'eingetragen ' + hm(p.t)].filter(Boolean).join(' · ')}</small></button></div>`;
+      <button type="button" class="x" data-a="edit" title="${esc(p.done ? `erledigt ${hm(p.done.t)}${p.done.by ? ' · ' + p.done.by : ''}` : [p.wer || '', wann(p).replace(/<[^>]+>/g, ''), 'eingetragen ' + hm(p.t)].filter(Boolean).join(' · '))}"><span>${esc(p.txt)}${p.wer ? ` <em>${esc(p.wer)}</em>` : ''}</span><small>${kz(p)}</small></button></div>`;
+    // kurz rechts (Bastian 2026-12-23 «schlanker»): überfällig rot «seit 6 Std.», mit Frist «bis 10:55», sonst Eintragezeit
+    function kz(p) { if (p.done) return '✓ ' + hm(p.done.t); if (!p.bis) return hm(p.t); const m = Math.round((p.bis - Date.now()) / 60000);
+      return m < 0 ? `<b>seit ${m <= -60 ? Math.floor(-m / 60) + ' Std.' : -m + ' Min.'}</b>` : 'bis ' + hmB(p.bis); }
     function render() {
       const of = offen(), r = of.filter(rot), done = L.filter(p => p.done).sort((a, b) => b.done.t - a.done.t);
       if (o.countEl) { o.countEl.textContent = of.length ? (r.length ? r.length + ' überfällig · ' : '') + of.length + ' offen' : ''; o.countEl.hidden = !of.length; o.countEl.classList.add('fwpz-n'); o.countEl.classList.toggle('rot', r.length > 0); }
