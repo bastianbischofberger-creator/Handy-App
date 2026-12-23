@@ -27,7 +27,7 @@
 
   const ROOT = new URL('../', me && me.src ? me.src : location.href).href; // Ordner web/
   const LISTE = [
-    { id: 'einsatzleiter', p: 'einsatzleiter/', t: 'Einsatzleiter', i: '<path d="M12 3 4 7v5c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/>' },
+    { id: 'einsatzleiter', p: 'einsatzleiter/', t: 'Einsatzleiter', i: '<path d="M3 13C3 8 5.8 5 9.5 5S16 8 16 13M1.8 13h15.4M5.5 13c0 2.8 1.8 4.5 4 4.5s4-1.7 4-4.5"/><rect x="18" y="10" width="4.5" height="11" rx="1"/><path d="M19 10V6"/>' },
     { id: 'fu', p: 'fu/', t: 'FU', i: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="4" rx="1.5"/><rect x="13" y="10" width="8" height="10" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/>' },
     // «ELW»: Steuerung des Bildschirms im ELW = Feld im FU-Dashboard (Bastian 2026-12-23), nur in der Leiste der FU
     { id: 'elwz', recht: 'elw', nurFu: true, p: 'fu/', h: '#elw', t: 'ELW', i: '<rect x="2" y="4" width="20" height="13" rx="1.5"/><path d="M8 21h8M12 17v4"/>' },
@@ -35,7 +35,7 @@
     { id: 'lagekarte', p: '', t: 'Lagekarte', i: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/>' },
     // Kartendruck (A1-PDF, Kachel der Startseite): nur in der Leiste des FU-Dashboards (Bastian 2026-12-23), Recht wie Lagekarte
     { id: 'druck', recht: 'lagekarte', nurFu: true, p: '', h: '#druck', t: 'Kartendruck', i: '<path d="M7 8V3h10v5"/><rect x="3" y="8" width="18" height="9" rx="2"/><path d="M7 14h10v7H7z"/>' },
-    { id: 'asue', p: 'asue/', t: 'Atemschutz', i: '<circle cx="12" cy="13" r="7"/><path d="M12 13V9M10 2h4M12 2v4"/>' },
+    { id: 'asue', p: 'asue/', t: 'Atemschutz', i: '<path d="M12 2.5c5 0 8.5 3.6 8.5 8.6 0 4.4-2.9 7.9-5.9 10.4H9.4c-3-2.5-5.9-6-5.9-10.4 0-5 3.5-8.6 8.5-8.6z"/><path d="M12 5.6c3.2 0 5 1.9 5 4.5 0 2.1-1.5 3.4-3.5 3.4h-3C8.5 13.5 7 12.2 7 10.1c0-2.6 1.8-4.5 5-4.5z"/><circle cx="12" cy="17.6" r="1.6"/><path d="M3.9 8.2 1.5 6.6M20.1 8.2l2.4-1.6"/>' },
     // Mittelübersicht: öffnet die App «Mittel». Rolle ohne diese App, aber mit dem FU-Dashboard: das Fenster «Mittel»
     // (im Einsatzleiter/FU-Dashboard direkt, sonst das FU-Dashboard mit dem Feld Mittel). Das Einsatzjournal hat seit 2026-12-23 keine Mittel mehr.
     { id: 'mittel', p: 'mittel/', alt: { recht: 'fu', p: 'fu/' }, t: 'Mittel', i: '<path d="M2 7h11v9H2zM13 10h4l3 3v3h-7"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/>' },

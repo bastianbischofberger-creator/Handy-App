@@ -88,6 +88,15 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 
 .ed{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 .sec2{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 4px}.add.bau{margin:0 0 10px}.add.bau button.on{background:var(--c);border-color:var(--c);color:#fff}
+.edimg{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;font-size:14px}.edimg span{flex:1;min-width:160px}
+.dbild{width:min(860px,94vw)}#dBiB{max-height:62vh;overflow:auto}
+.bigr{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.bigr button{position:relative;padding:0;border:3px solid transparent;border-radius:10px;overflow:hidden;background:#eee;aspect-ratio:4/3;min-height:0}
+.bigr button img{width:100%;height:100%;object-fit:cover;display:block}.bigr button span{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:1px 6px;border-radius:6px}
+.bigr button.on{border-color:var(--c)}.bigr button b{position:absolute;right:4px;top:4px;background:var(--c);color:#fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font-size:14px}
+.pll{display:flex;flex-direction:column;gap:4px}.pll button{justify-content:flex-start;text-align:left;min-height:40px;font-size:14px;display:flex;flex-direction:column;align-items:flex-start;padding:5px 10px}.pll button small{color:var(--mute);font-weight:500}.pll button.on{border-color:var(--c);box-shadow:0 0 0 2px var(--c) inset}
+.plv{display:flex;flex-direction:column;gap:8px}.plv .plnav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.plv canvas{display:block;max-width:100%;margin:0 auto;border:1px solid var(--line);background:#fff}
+#dBiB input[type=search]{width:100%;margin:0 0 8px}
 .ed .row{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 /* Vorschau (gleich wie auf dem ELW-Bildschirm: rechte Spalte neben der Karte) */
 .pv{position:relative;width:100%;aspect-ratio:46/52;container-type:inline-size}
@@ -179,6 +188,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
           <label><span id="edXL">Stichworte</span> <span style="font-weight:500">(eine Zeile = ein Punkt, «Polizei: …» macht das Wort vor dem Doppelpunkt fett)</span><textarea id="edX" maxlength="1200"></textarea></label>
           <div class="sec2">Dazu anzeigen <span style="font-weight:500">(aktueller Wert aus dem Einsatz, höchstens 3)</span></div>
           <div class="add bau" id="edBau"></div>
+          <div class="edimg" id="edImg" hidden><span id="edImgT"></span><button type="button" class="sm pri" id="edImgB">Auswählen …</button></div>
           <div class="row"><span class="mute" id="edI" style="font-size:13px"></span><span><button type="button" class="sm" id="edAus">Ausblenden</button> <button type="button" class="sm danger" id="edDel">Folie löschen</button></span></div>
         </div>
     </section>
@@ -196,6 +206,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <label>Ort (freiwillig)<input name="ort" maxlength="60" autocomplete="off" placeholder="z. B. ELW, Kommandoposten"></label>
   <p class="mute" id="dRpH" style="margin:0;font-size:13px">Zur Uhrzeit kommt der Rapport automatisch ins Journal (sobald Einsatzleiter oder FU offen ist). Auf den ELW-Bildschirm kommt er nur, wenn du «Auf ELW zeigen» tippst.</p>
   <div class="dbtn"><button type="button" class="danger" id="dDel" hidden>Löschen</button><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok" id="dOk">Speichern</button></div>
+</form></dialog>
+
+<dialog id="dBild"><form method="dialog" class="dbild">
+  <h2 id="dBiT">Bilder auswählen</h2>
+  <p class="mute" id="dBiH" style="margin:0 0 8px;font-size:13px"></p>
+  <div id="dBiB"></div>
+  <div class="dbtn"><span class="mute" id="dBiS" style="margin-right:auto;font-size:13px;align-self:center"></span><button value="cancel">Abbrechen</button><button type="button" class="pri" id="dBiOk" disabled>Übernehmen</button></div>
 </form></dialog>
 
 <dialog id="dVorl"><form method="dialog" style="width:min(440px,90vw)">
@@ -218,8 +235,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <script src="../shared/fwsync.js?v=4"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/lagetypen.js?v=3"></script>
-<script src="../shared/fwrapport.js?v=4"></script>
-<script src="../shared/fwelw.js?v=7"></script>
-<script type="module" src="app.js?v=1.2.1"></script>
+<script src="../shared/fwmatch.js?v=3"></script>
+<script src="../shared/fwrapport.js?v=5"></script>
+<script src="../shared/fwelw.js?v=8"></script>
+<script type="module" src="app.js?v=1.4.0"></script>
 </body>
 </html>
