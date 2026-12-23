@@ -434,27 +434,36 @@ function startRec() {
   micHint(navigator.onLine ? '' : 'Offline: Die Spracherkennung braucht je nach Gerät Internet. Sonst das Mikrofon der Tastatur benutzen.');
   if (!draftT) setDraftTime(Date.now());
   usedVoice = true; recOn = true; finalBase = $('#txt').value.trim();
-  DK.loadStrassen(); rec = new SR(); rec.lang = LP.get('lang') || DK.lang(); rec.continuous = true; rec.interimResults = true;
+  DK.loadStrassen(); const me = rec = new SR(); rec.lang = LP.get('lang') || DK.lang(); rec.continuous = true; rec.interimResults = true;
   rec.onresult = ev => {
+    if (rec !== me || !recOn) return;   // spätes Ergebnis nach Stopp/Eintragen verwerfen
     let fin = '', intr = '';
     for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) fin += r[0].transcript; else intr += r[0].transcript; }
     if (fin) { finalBase = tidy((finalBase + ' ' + applyDict(fin.trim())).trim()); $('#txt').value = cap(finalBase); dictated = $('#txt').value; }
     $('#interim').textContent = intr;
   };
   rec.onerror = ev => {
+    if (rec !== me) return;
     if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { micHint('Mikrofon nicht erlaubt. Bitte in den Einstellungen den Mikrofon-Zugriff für den Browser erlauben.'); recOn = false; }
     else if (ev.error === 'network') { micHint('Keine Verbindung zur Spracherkennung. Mikrofon der Tastatur benutzen.'); recOn = false; }
     else if (ev.error === 'language-not-supported') rec.lang = 'de-DE';
   };
   rec.onend = () => {
+    if (rec !== me) return;
     if ($('#interim').textContent) { finalBase = tidy((finalBase + ' ' + applyDict($('#interim').textContent.trim())).trim()); $('#txt').value = cap(finalBase); dictated = $('#txt').value; $('#interim').textContent = ''; }
-    if (recOn) { try { rec.start(); return; } catch (e) {} }
+    if (recOn) { try { me.start(); return; } catch (e) {} }
     recOn = false; micUi();
   };
   try { rec.start(); } catch (e) { recOn = false; }
   micUi();
 }
-function stopRec() { if (!recOn) return; recOn = false; try { rec.stop(); } catch (e) {} micUi(); }
+// Stopp: Zwischentext übernehmen, Erkennung abbrechen; späte Ergebnisse werden verworfen (sonst kommt der Text nach dem Eintragen zurück)
+function stopRec() {
+  if (!recOn) return; recOn = false; const r = rec; rec = null;
+  const it = $('#interim').textContent.trim();
+  if (it) { finalBase = tidy((finalBase + ' ' + applyDict(it)).trim()); $('#txt').value = cap(finalBase); dictated = $('#txt').value; $('#interim').textContent = ''; }
+  try { r.abort(); } catch (e) { try { r.stop(); } catch (x) {} } micUi();
+}
 $('#bMic').onclick = () => recOn ? stopRec() : startRec();
 
 /* ---------- PDF ---------- */
