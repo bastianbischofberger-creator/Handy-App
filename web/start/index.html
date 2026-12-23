@@ -204,7 +204,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
     <a class="tile" href="../#druck" style="--c:#37474f">
       <div class="head">
         <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/kartendruck.svg" alt=""></span>
-        <h2>Kartendruck<span class="tag">Test</span><small>A1, Einsatzort in der Mitte</small></h2>
+        <h2>Kartendruck<span class="tag">Test</span><small>A1, A3 oder A4, Einsatzort in der Mitte</small></h2>
       </div>
       <p>Luftbild mit dem Einsatzort in der Mitte als PDF im Format A1. Massstab und Quer-/Hochformat wählbar, für Plotter oder Copy-Shop.</p>
       <span class="go">Öffnen →</span>
@@ -589,7 +589,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   function show(edit) {
     const e = get();
     $('eForm').hidden = !!e && !edit; $('eAct').hidden = !e || edit; $('eCancel').hidden = !(e && edit);
-    if (e && !edit) $('eInfo').innerHTML = `<b>${esc(e.bez)}</b>${esc(e.adr)}<small>Einsatzleiter: ${esc(e.el)} · eröffnet ${when(e.t)}</small>` + '<a class="offst" id="eOff" href="../einstellungen/#offline"></a>' + planHint(e) + (e.lat != null ? '<a class="rtlink" href="../route/">Route ab Depot berechnen →</a><a class="rtlink" href="../#druck">🖨 Kartendruck A1 →</a>' : '');
+    if (e && !edit) $('eInfo').innerHTML = `<b>${esc(e.bez)}</b>${esc(e.adr)}<small>Einsatzleiter: ${esc(e.el)} · eröffnet ${when(e.t)}</small>` + '<a class="offst" id="eOff" href="../einstellungen/#offline"></a>' + planHint(e) + (e.lat != null ? '<a class="rtlink" href="../route/">Route ab Depot berechnen →</a><a class="rtlink" href="../#druck">🖨 Kartendruck →</a>' : '');
     if (edit && e) { $('eBez').value = e.bez; $('eAdr').value = e.adr; $('eEl').value = e.el; $('eAdrOk').textContent = e.lat != null ? '✓ Adresse gefunden' : ''; }
     if (e) pos = e.lat != null ? { lat: e.lat, lng: e.lng } : null;
     $('eForm').querySelector('button').textContent = e && edit ? 'Speichern' : 'Einsatz eröffnen';
