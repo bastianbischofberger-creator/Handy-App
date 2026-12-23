@@ -691,13 +691,53 @@ $('#dPv').addEventListener('close', () => {
 const BIL = { eid: null, fotos: [], i: -1, full: new Map(), lb: false, v: (() => { try { return localStorage.getItem('el-bi-ansicht') === 'raster' ? 'raster' : 'gross'; } catch (e) { return 'gross'; } })() };
 /* Ansicht im Feld «Bilder» (Bastian 2026-12-23 «mehr Bilder anzeigen»): «Gross» = ein Bild, «Übersicht» = Kacheln, neustes zuerst */
 const BI_SVG = { raster: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
-  gross: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/></svg>' };
+  gross: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6" fill="currentColor" stroke="none"/></svg>' };
+const QR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h2v2h-2v-2zm4 0h4v2h-4v-2zm-4 4h4v4h-4v-4zm6 0h2v4h-4v-2h2v-2z"/></svg>';
 function biVBtn() { const b = $('#biV'); if (!b) return; const z = BIL.v === 'raster' ? 'gross' : 'raster'; b.innerHTML = BI_SVG[z]; b.title = z === 'raster' ? 'Übersicht: mehrere Bilder' : 'Ein Bild gross'; b.setAttribute('aria-label', b.title); }
 { const h = document.querySelector('[data-feld="bilder"] > h2'), a = h && h.querySelector('a.btn');
   if (h && !$('#biV')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn biV'; b.id = 'biV'; h.insertBefore(b, a); }
+  if (h && !$('#biQ')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn biV'; b.id = 'biQ'; b.innerHTML = QR_SVG; b.title = 'QR-Code: AdF laden Fotos per Handy hoch'; b.setAttribute('aria-label', b.title); h.insertBefore(b, $('#biV')); }
   biVBtn();
   $('#biV').addEventListener('click', e => { e.stopPropagation(); BIL.v = BIL.v === 'raster' ? 'gross' : 'raster'; try { localStorage.setItem('el-bi-ansicht', BIL.v); } catch (x) {} biVBtn(); delete $('#bi').dataset.cur; renderBilder(); }); }
 const biImg = d => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(d || '')) ? String(d) : '';
+/* QR-Code zum Hochladen direkt im Feld «Bilder» (Bastian 2026-12-23): wie in der App «Einsatzbilder».
+   Antippen öffnet das Hochladen (offen:true + Namensliste aus den Grunddaten, nur Vorname Name) und zeigt den Code gross.
+   Gibt es zum Einsatz noch keine Einsatzbilder, wird der Bilder-Einsatz dabei angelegt (gleiche Felder wie in der App). */
+const biKey = () => Array.from(crypto.getRandomValues(new Uint8Array(15)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 24);
+async function biNamen() {
+  let d = null;
+  try { const x = await F.getDoc(F.doc(fs, 'config', 'stammdaten')); d = x.exists() ? x.data() : null; } catch (e) {}
+  if (!d || !d.init) { try { d = JSON.parse(localStorage.getItem('fw-stammdaten') || 'null'); } catch (e) {} }
+  const l = d && d.init && Array.isArray(d.personen) ? d.personen.map(p => [p.vorname, p.name].filter(Boolean).join(' ').trim().slice(0, 60)).filter(Boolean) : [];
+  return [...new Set(l)].slice(0, 500);
+}
+const biUp = id => new URL('../bilder/upload.html?e=' + encodeURIComponent(id), location.href).href;
+function biQrDlg() {
+  let d = $('#dBiQ'); if (d) return d;
+  d = document.createElement('dialog'); d.id = 'dBiQ'; d.className = 'biqd'; d.setAttribute('aria-label', 'QR-Code Bilder hochladen');
+  d.innerHTML = `<h3>Fotos hochladen per QR-Code</h3><div class="biqc" id="biQc"></div>
+    <p class="mute" id="biQt">AdF scannen den Code mit dem Handy, geben einmal ihren Namen ein und können dann fotografieren oder Bilder aus der Galerie hochladen. Alles landet bei diesem Einsatz.</p>
+    <div class="bt"><button type="button" data-q="stop">Hochladen beenden</button><button type="button" data-q="copy">Link kopieren</button><button type="button" class="pri" data-q="x">Schliessen</button></div>`;
+  document.body.appendChild(d);
+  d.addEventListener('click', async e => { const b = e.target.closest('[data-q]'); if (e.target === d) return d.close(); if (!b) return;
+    if (b.dataset.q === 'x') d.close();
+    if (b.dataset.q === 'copy') { try { await navigator.clipboard.writeText(biUp(d.dataset.e)); msg('Link kopiert'); } catch (x) { msg(biUp(d.dataset.e)); } }
+    if (b.dataset.q === 'stop') { F.updateDoc(F.doc(fs, 'bi_einsaetze', d.dataset.e), { offen: false, namen: [] }).then(() => msg('QR-Hochladen beendet')).catch(soft); d.close(); } });
+  return d;
+}
+async function biQr() {
+  if (!S.E) return; if (S.E.closed) return msg('Einsatz ist beendet – kein Hochladen mehr');
+  if (!window.qrcode) return msg('QR-Modul nicht geladen');
+  let id = BIL.eid;
+  try {
+    const namen = await biNamen();
+    if (!id) { id = biKey(); await F.setDoc(F.doc(fs, 'bi_einsaetze', id), { title: S.E.bez || 'Einsatz', ort: S.E.adr || '', el: S.E.el || '', fw: S.E.fw || 'fw-' + S.E.t, created: S.E.t || Date.now(), closed: false, offen: true, namen }); }
+    else await F.updateDoc(F.doc(fs, 'bi_einsaetze', id), { offen: true, namen });
+  } catch (e) { return msg('QR-Code konnte nicht geöffnet werden'); }
+  const d = biQrDlg(), q = qrcode(0, 'M'); q.addData(biUp(id)); q.make();
+  d.dataset.e = id; $('#biQc').innerHTML = q.createSvgTag(7, 2); d.showModal();
+}
+$('#biQ').addEventListener('click', e => { e.stopPropagation(); biQr(); });
 function biSet(list) {
   const last = BIL.i < 0 || BIL.i >= BIL.fotos.length - 1, cur = BIL.fotos[BIL.i] && BIL.fotos[BIL.i].id;
   BIL.fotos = list;
