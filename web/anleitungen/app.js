@@ -3,7 +3,7 @@
    Zwei Ansichten: Lesen (alle Schritte untereinander) und Präsentation (Vollbild, ein Schritt pro Seite, wischen oder Pfeiltasten).
    Eigene Anleitungen als PDF liegen im Wiki (Kategorie «Anleitungen», gleiche Daten und Regeln wie das Wiki) und werden hier
    nur gelesen. Ohne Anmeldung sind die eingebauten Anleitungen trotzdem da. Für alle Rollen offen (fwzugriff: frei). */
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const KAT = 'Anleitungen';
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);

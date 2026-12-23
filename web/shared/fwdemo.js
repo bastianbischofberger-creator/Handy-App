@@ -228,7 +228,7 @@ function boot() {
     if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=6');
     if (!window.FWMusterWiki) await loadScript(base + 'fwmusterwiki.js?v=1').catch(() => {});
     if (!window.FWStamm) await loadScript(base + 'fwstamm.js?v=3').catch(() => {});
-    await loadScript(base + 'fwdemo-szenario.js?v=8');
+    await loadScript(base + 'fwdemo-szenario.js?v=9');
     if (window.FWDemoSzenario) { steps = window.FWDemoSzenario.build(cfg.t0, { base, plan: cfg.plan || '' }).sort((a, b) => a.at - b.at); runDue(); setInterval(runDue, 5000); }
   })();
   return ready;
