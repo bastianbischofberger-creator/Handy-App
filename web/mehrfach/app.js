@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.27.0';
+const VERSION = '0.28.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -388,7 +388,7 @@ function syncInbox() {
       const leadP = personal().find(p => p.id === lead);
       doc = { aid: a.id, nr: a.nr, art: a.art, adresse: a.adresse, lat: a.lat ?? null, lng: a.lng ?? null, dringend: a.prio === 'D', sosi: a.prio === 'D' && !!a.sosi, text: a.text || '', melder: a.melder || '', tel: a.tel || '',
         rolle, fuehrung: lead === pid, fuehrungName: leadP ? pName(leadP) : '', team: [...ids].sort((x, y) => (y === lead) - (x === lead)).map(i => { const p = personal().find(x => x.id === i); return { v: p ? p.vorname : '?', n: p ? p.name : '', lead: i === lead }; }),
-        mittel: rolle === 'disp' ? (a.assigned || []).filter(i => mittelAlle().some(m => m.id === i)).map(resName).concat(a.extra ? [a.extra] : []) : [],
+        mittel: rolle === 'disp' ? (a.assigned || []).filter(i => mittelAlle().some(m => m.id === i) || isDr(i)).map(resName).concat(a.extra ? [a.extra] : []) : [],
         bedarf: a.bedarf ? bedarfText(a.bedarf) : '', lageReko: a.lageReko || '', vorOrt: rolle === 'reko' ? !!(a.reko && a.reko.vorOrt) : a.sub === 'vorort',
         lageT: rolle === 'reko' ? a.lageT || null : null, lage: rolle === 'reko' && a.lageT ? { text: a.lageReko || '', adf: (a.bedarf || {}).adf || 0, m: (a.bedarf || {}).m || {}, dauer: a.dauer || '' } : null,
         zwN: (a.zw || []).length, mittelList: (a.assigned || []).filter(i => mittelAlle().some(m => m.id === i)).map(i => ({ id: i, name: resName(i) })),
@@ -440,6 +440,13 @@ const mittel = () => Array.isArray(S.settings.mittel) ? S.settings.mittel : [];
 /* Fahrzeuge (mittel) und Geräte (geraete, aus den Grunddaten bzw. der Materialverwaltung) getrennt; mittelAlle = beide (Namen, Freigabe, Bedarf) */
 const geraete = () => Array.isArray(S.settings.geraete) ? S.settings.geraete : [];
 const mittelAlle = () => [...mittel(), ...geraete()];
+/* Dritte (Partner & Externe, z. B. Förster): Grunddaten «Partner & Externe» + Einträge aus der App «Mittel» + hier ergänzte (res mit dritte: true) */
+const dritte = () => { const L = [], ids = new Set(), add = (id, name, gruppe, info, eigen) => { if (!id || !name || ids.has(id)) return; ids.add(id); L.push({ id, name, gruppe: gruppe || '', info: info || '', eigen: !!eigen }); };
+  try { if (window.FWMittel && FWMittel.exListe) FWMittel.exListe(EXW.m || {}).forEach(x => add(x.id, x.name, x.gruppe, x.info || x.bem)); } catch (e) {}
+  if (S.stamm && window.FWStamm && FWStamm.partner) FWStamm.partner(S.stamm).forEach(x => x && add(x.id, x.name, x.typ || 'Partner', x.info));
+  Object.values(S.res).forEach(r => { if (r && r.dritte && !r.weg) add(r.id, r.name, r.gruppe, '', true); });
+  return L; };
+const isDr = id => dritte().some(d => d.id === id);
 const gattungenG = () => [...new Set(geraete().map(m => m.gattung || m.name))];
 const arten = () => String(S.settings.arten || '').split(/[,;]+/).map(s => s.trim()).filter(Boolean);
 const gattungen = () => [...new Set(mittel().map(m => m.gattung || m.name))];
@@ -454,10 +461,11 @@ const resOf = (id, kind) => S.res[id] || { id, kind, status: kind === 'p' ? 'abw
 function setRes(id, kind, patch) { const r = { ...resOf(id, kind), ...patch, kind, t: Date.now() }; if (patch.status && patch.status !== 'verfuegbar') r.unterwegs = null; S.res[id] = r; BE.put(S.eid, 'res', id, r); }
 const freeP = () => personal().filter(p => resOf(p.id, 'p').status === 'verfuegbar');
 const freeM = () => mittelAlle().filter(m => resOf(m.id, 'm').status === 'verfuegbar');
-const resName = id => { const p = personal().find(x => x.id === id); if (p) return pShort(p); const m = mittelAlle().find(x => x.id === id); return m ? m.name : '?'; };
+const resName = id => { const p = personal().find(x => x.id === id); if (p) return pShort(p); const m = mittelAlle().find(x => x.id === id) || dritte().find(x => x.id === id); return m ? m.name : '?'; };
 function assignedText(a) {
   const ids = a.assigned || [], ps = ids.filter(i => personal().some(p => p.id === i)), ms = ids.filter(i => mittelAlle().some(m => m.id === i));
-  return [...ms.map(resName), ps.length ? ps.length + ' AdF' : '', a.extra || ''].filter(Boolean).join(' · ');
+  const ds = ids.filter(i => !ms.includes(i) && !ps.includes(i) && isDr(i));
+  return [...ms.map(resName), ...ds.map(resName), ps.length ? ps.length + ' AdF' : '', a.extra || ''].filter(Boolean).join(' · ');
 }
 function bedarfText(b) { if (!b) return ''; const parts = []; if (b.adf) parts.push(b.adf + ' AdF'); Object.entries(b.m || {}).forEach(([g, n]) => n && parts.push((n > 1 ? n + '× ' : '') + g)); return parts.join(', '); }
 function isReady(a) {
@@ -496,7 +504,7 @@ function setPrio(a, p, von) {
 
 /* ---------- Navigation ---------- */
 const VIEWS = { start: 'vStart', dash: 'vDash', erfassen: 'vErf', lage: 'vLage', karte: 'vKarte', mittel: 'vMittel' };
-const TITLES = { dash: 'Mehrfachereignisse', erfassen: 'Auftragserfassung', lage: 'Ereignisbewältigung', karte: 'Ereignisbewältigung', mittel: 'Personal & Fahrzeuge' };
+const TITLES = { dash: 'Mehrfachereignisse', erfassen: 'Auftragserfassung', lage: 'Ereignisbewältigung', karte: 'Ereignisbewältigung', mittel: 'Personal / Fahrzeuge / Dritte' };
 function go(v, opt) {
   if (VIEW_RECHT[v] && !may(VIEW_RECHT[v])) { nope(); v = S.eid ? 'dash' : 'start'; }
   if (v !== 'start' && !S.eid) v = 'start';
@@ -951,6 +959,8 @@ $('#mlist').addEventListener('click', e => { const c = e.target.closest('[data-a
 const PST = { abwesend: 'Nicht eingerückt', verfuegbar: 'Verfügbar', einsatz: 'Im Einsatz', abgetreten: 'Abgetreten', ausser: 'Ausser Betrieb', belassen: 'Vor Ort belassen' };
 function renderMittel() {
   const ps = personal(), cnt = s => ps.filter(p => resOf(p.id, 'p').status === s).length;
+  set('pSum', `${cnt('verfuegbar') + cnt('einsatz')} eingerückt · ${cnt('verfuegbar')} verfügbar · ${cnt('einsatz')} im Einsatz`);
+  { const mm = mittel(), mc = k => mm.filter(m => resOf(m.id, 'm').status === k).length; set('mSum', `${mc('verfuegbar')} verfügbar · ${mc('einsatz') + mc('belassen')} im Einsatz${mc('ausser') ? ' · ' + mc('ausser') + ' ausser Betrieb' : ''}`); }
   $('#pSums').innerHTML = [['Eingerückt', cnt('verfuegbar') + cnt('einsatz'), ''], ['Verfügbar', cnt('verfuegbar'), 'var(--ok)'], ['Im Einsatz', cnt('einsatz'), 'var(--blue)'], ['Abgetreten', cnt('abgetreten'), 'var(--mute)']]
     .map(([l, v, c]) => `<div><span>${l}</span><b style="color:${c || 'inherit'}">${v}</b></div>`).join('');
   const ord = { einsatz: 0, verfuegbar: 1, abgetreten: 2, abwesend: 3 };
@@ -981,11 +991,26 @@ function exWatch() {
   EXW.un = fb.F.onSnapshot(fb.F.doc(fb.fs, 'journale', jid), d => { EXW.m = d.exists() ? (d.data().mittel || {}) : {}; renderEx(); }, () => {});
 }
 function renderEx() {
-  const box = $('#exBox'); if (!box || !window.FWMittel) return;
-  const s = FWMittel.sum(EXW.m || {}); box.hidden = !EXW.jid;
-  $('#exGrid').innerHTML = s.exN ? s.ex.map(x => `<div class="mcard"><div class="h"><b>${esc(x.name)}</b><span class="tag st-einsatz">im Einsatz</span></div><span class="inf">${esc([window.FWStamm ? FWStamm.gruppeLabel(x.gruppe) : x.gruppe, x.bem].filter(Boolean).join(' · '))}</span></div>`).join('')
-    : '<p class="empty">Keine Partner oder Externe eingetragen. Eintragen in der App «Mittel» (Startseite) oder im Einsatzjournal.</p>';
+  const L = dritte(), st = d => resOf(d.id, 'm'), ein = L.filter(d => st(d).status === 'einsatz').length;
+  set('dSum', L.length ? `${L.length} erfasst · ${ein} im Einsatz` : 'keine erfasst');
+  $('#exGrid').innerHTML = L.map(d => { const r = st(d), a = r.status === 'einsatz' && r.auftrag && A(r.auftrag);
+    const grp = window.FWStamm && FWStamm.gruppeLabel ? FWStamm.gruppeLabel(d.gruppe) : d.gruppe;
+    return `<div class="mcard${a ? '' : ' av'}" data-d="${esc(d.id)}"><div class="h"><b>${esc(d.name)}</b><span class="tag st-${a ? 'einsatz' : 'verfuegbar'}">${a ? 'Im Einsatz' : 'Frei'}</span></div><span class="inf">${esc([grp, d.info].filter(Boolean).join(' · '))}</span>
+      <div class="acts">${a ? `<button data-a="${a.id}" class="ghost">Auftrag ${a.nr}</button>` : ''}${d.eigen && !a ? '<button data-dx="weg" class="ghost">Entfernen</button>' : ''}</div></div>`; }).join('')
+    || '<p class="empty">Noch keine Dritten erfasst. Unten hinzufügen oder in Einstellungen › Partner &amp; Externe.</p>';
 }
+$('#exGrid').addEventListener('click', e => {
+  const ab = e.target.closest('[data-a]'); if (ab) return openDetail(ab.dataset.a);
+  const b = e.target.closest('[data-dx]'); if (!b) return; if (!may('personal:bearbeiten')) return nope();
+  setRes(b.closest('[data-d]').dataset.d, 'm', { weg: true }); render();   // Änderungen an Mitteln: nichts ins Journal (Bastian)
+});
+$('#fDritte').addEventListener('submit', e => {
+  e.preventDefault(); if (!may('personal:bearbeiten')) return nope(); const f = e.target, n = f.elements.name.value.trim(); if (!n || !S.eid) return;
+  setRes('dx' + uid(), 'm', { dritte: true, name: n.slice(0, 60), gruppe: f.elements.gruppe.value.trim().slice(0, 30), status: 'verfuegbar', auftrag: null });
+  f.reset(); render();
+});
+/* Auf-/Zuklappen der Bereiche merken (pro Gerät) */
+document.querySelectorAll('details.sec').forEach(d => { const k = 'sec_' + d.dataset.sec; if (LP.get(k) === false) d.open = false; d.addEventListener('toggle', () => LP.set(k, d.open)); });
 $('#pList').addEventListener('click', e => {
   const ab = e.target.closest('[data-a]'); if (ab) return openDetail(ab.dataset.a);
   if (e.target.closest('[data-pa]') && !may('personal:bearbeiten')) return nope();
@@ -1025,7 +1050,7 @@ function renderDetail() {
     reko: [...(!(a.reko && a.reko.vorOrt) ? [B('rekoVor', 'Vor Ort', 'blue')] : []), B('lage', a.lageT ? 'Lagebeurteilung ändern' : 'Lagebeurteilung', a.lageT ? '' : 'rekob'),
       ...(a.lageT ? [B('rekoEnd', 'Reko abgeschlossen', 'rekob')] : []), B('rekoCancel', 'Reko abbrechen', 'ghost')],
     pendent: [B('disp', 'Disponieren', isReady(a) ? 'okb' : 'blue'), B('bedarf', 'Bedarf ändern'), B('abg', 'Ohne Einsatz abschliessen', 'ghost')],
-    bew: [...(st === 'disp' ? [B('vorort', 'Vor Ort', 'blue')] : [B('zw', 'Zwischenmeldung', 'blue')]), B('disp', 'Personal & Fahrzeuge ändern'), B('abg', 'Auftrag erledigt', 'okb'), B('back', 'Zurück nach Pendent', 'ghost')],
+    bew: [...(st === 'disp' ? [B('vorort', 'Vor Ort', 'blue')] : [B('zw', 'Zwischenmeldung', 'blue')]), B('disp', 'Zuteilung ändern'), B('abg', 'Auftrag erledigt', 'okb'), B('back', 'Zurück nach Pendent', 'ghost')],
     nach: [B('disp', 'Disponieren', 'blue'), B('abg', 'Ohne Einsatz abschliessen', 'ghost')],
     abg: [B('reopen', 'Wieder öffnen')]
   }[a.status];
@@ -1109,11 +1134,11 @@ function openPick(a, mode) {
   const cur = new Set(mode === 'disp' ? (a.assigned || []) : []);
   const ordered = mode === 'disp' && a.lead && cur.has(a.lead) ? [a.lead, ...[...cur].filter(i => i !== a.lead)] : [...cur];
   PK = { id: a.id, mode, sel: new Set(ordered), tr: mode === 'disp' ? { ...(a.transp || {}) } : {} };
-  $('#pkTitle').textContent = `Auftrag ${a.nr}: ${mode === 'reko' ? 'Reko schicken' : a.status === 'bew' ? 'Personal & Fahrzeuge ändern' : 'Disponieren'}`;
+  $('#pkTitle').textContent = `Auftrag ${a.nr}: ${mode === 'reko' ? 'Reko schicken' : a.status === 'bew' ? 'Zuteilung ändern' : 'Disponieren'}`;
   $('#pkMW').hidden = mode === 'reko'; $('#pkExtraL').hidden = mode === 'reko'; $('#pkPL').textContent = mode === 'reko' ? 'Wer macht die Reko?' : 'Personal';
   $('#fPick').elements.extra.value = mode === 'disp' ? (a.extra || '') : '';
   const bd = $('#pkBedarf'); bd.hidden = !(mode === 'disp' && a.bedarf); if (!bd.hidden) bd.textContent = 'Benötigt: ' + (bedarfText(a.bedarf) || '–') + (a.dauer ? ' · ca. ' + a.dauer : '');
-  $('#pkErr').textContent = ''; $('#pkGW').open = false; renderPick(); $('#dPick').showModal();
+  $('#pkErr').textContent = ''; $('#pkGW').open = false; $('#pkDW').open = false; renderPick(); $('#dPick').showModal();
 }
 function renderPick() {
   const ru = (id, k) => { const r = resOf(id, k); return r.status === 'verfuegbar' && r.unterwegs ? ' <span class="x">↩ Rückfahrt</span>' : ''; };
@@ -1121,10 +1146,13 @@ function renderPick() {
   const ps = personal().filter(p => resOf(p.id, 'p').status === 'verfuegbar' || (PK.mode === 'disp' && mine(p.id)));
   const ms = mittel().filter(m => resOf(m.id, 'm').status === 'verfuegbar' || (PK.mode === 'disp' && mine(m.id)));
   const drv = Object.values(PK.tr || {}).filter(Boolean), lead = pickLead([...PK.sel].filter(i => !drv.includes(i))) || pickLead([...PK.sel]);
-  $('#pkP').innerHTML = ps.map(p => `<button type="button" data-id="${p.id}" class="${PK.sel.has(p.id) ? 'on' : ''}">${p.id === lead ? '★ ' : ''}${esc(pName(p))}${ciOf(p.id) && ciOf(p.id).status === 'an' ? ' <span class="x">📱</span>' : ''}${(p.fkt || (ciOf(p.id) || {}).masch) ? ` <span class="x">${esc(p.fkt || 'Maschinist')}</span>` : ''}${ru(p.id, 'p')}</button>`).join('') || '<span class="hint">Niemand verfügbar. Personal unter «Personal & Fahrzeuge» einrücken.</span>';
+  $('#pkP').innerHTML = ps.map(p => `<button type="button" data-id="${p.id}" class="${PK.sel.has(p.id) ? 'on' : ''}">${p.id === lead ? '★ ' : ''}${esc(pName(p))}${ciOf(p.id) && ciOf(p.id).status === 'an' ? ' <span class="x">📱</span>' : ''}${(p.fkt || (ciOf(p.id) || {}).masch) ? ` <span class="x">${esc(p.fkt || 'Maschinist')}</span>` : ''}${ru(p.id, 'p')}</button>`).join('') || '<span class="hint">Niemand verfügbar. Personal unter «Personal / Fahrzeuge / Dritte» einrücken.</span>';
   $('#pkM').innerHTML = ms.map(m => `<button type="button" data-id="${m.id}" class="${PK.sel.has(m.id) ? 'on' : ''}">${esc(m.name)}${ru(m.id, 'm')}</button>`).join('') || '<span class="hint">Keine Fahrzeuge verfügbar.</span>';
   const gs = geraete().filter(m => resOf(m.id, 'm').status === 'verfuegbar' || (PK.mode === 'disp' && mine(m.id))), ngs = gs.filter(m => PK.sel.has(m.id)).length;
     $('#pkG').innerHTML = gs.map(m => `<button type="button" data-id="${m.id}" class="${PK.sel.has(m.id) ? 'on' : ''}">${esc(m.name)}${ru(m.id, 'm')}</button>`).join('') || '<span class="hint">Keine Geräte verfügbar.</span>';
+  const ds = dritte().filter(d => resOf(d.id, 'm').status !== 'einsatz' || (PK.mode === 'disp' && mine(d.id))), nds = ds.filter(d => PK.sel.has(d.id)).length;
+  $('#pkD').innerHTML = ds.map(d => `<button type="button" data-id="${esc(d.id)}" class="${PK.sel.has(d.id) ? 'on' : ''}">${esc(d.name)}${d.gruppe ? ` <span class="x">${esc(window.FWStamm && FWStamm.gruppeLabel ? FWStamm.gruppeLabel(d.gruppe) : d.gruppe)}</span>` : ''}</button>`).join('') || '<span class="hint">Keine Dritten frei. Erfassen unter «Personal / Fahrzeuge / Dritte».</span>';
+  $('#pkDW').hidden = PK.mode === 'reko'; $('#pkDS').textContent = 'Dritte' + (nds ? ` (${nds} gewählt)` : '');
   $('#pkGW').hidden = PK.mode === 'reko' || !gs.length; $('#pkGS').textContent = 'Geräte' + (ngs ? ` (${ngs} gewählt)` : '');
   $('#pkLead').textContent = lead ? '★ Führung: ' + pName(personal().find(p => p.id === lead)) + ' – macht die Rückmeldungen auf dem Handy. Es führt der höchste Rang (Of vor Uof vor Soldat), bei gleichem Rang wer zuerst gewählt wurde.' : 'Es führt der höchste Rang (★).';
   const selM = ms.filter(m => PK.sel.has(m.id)), selP = ps.filter(p => PK.sel.has(p.id));
@@ -1140,7 +1168,7 @@ $('#pkTr').addEventListener('click', e => {
   if (t) { if (t.dataset.v === '1') { if (!(t.dataset.tr in PK.tr)) { const ms = [...PK.sel].filter(i => personal().some(p => p.id === i)); PK.tr[t.dataset.tr] = ms.find(i => (ciOf(i) || {}).masch && !Object.values(PK.tr).includes(i)) || ''; } } else delete PK.tr[t.dataset.tr]; renderPick(); }
   if (f) { PK.tr[f.dataset.trf] = PK.tr[f.dataset.trf] === f.dataset.p ? '' : f.dataset.p; renderPick(); }
 });
-for (const id of ['#pkP', '#pkM', '#pkG']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; const i = b.dataset.id; PK.sel.has(i) ? PK.sel.delete(i) : PK.sel.add(i); renderPick(); });
+for (const id of ['#pkP', '#pkM', '#pkG', '#pkD']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; const i = b.dataset.id; PK.sel.has(i) ? PK.sel.delete(i) : PK.sel.add(i); renderPick(); });
 $('#fPick').addEventListener('submit', e => {
   if (!may(PK.mode === 'reko' ? 'bewaeltigung:bearbeiten' : 'personal:bearbeiten')) { e.preventDefault(); return nope(); }
   if (!e.submitter || e.submitter.value !== 'ok') return;
@@ -1493,7 +1521,7 @@ function blattSeite(doc, a, karte, fotos, first) {
     if (a.prio === 'D') { doc.setFillColor(pc.bg); doc.rect(M, y, CW, 18, 'F'); t(M + 8, y + 4, 'DRINGLICHER EINSATZ' + (a.sosi ? ' - MIT SONDERSIGNAL' : ''), 11, 1, pc.ink); t(W - M - 8, y + 5, 'Stand: ' + st, 8.5, 1, pc.ink, { align: 'right' }); y += 24; }
     else { t(W - M, y, 'Stand: ' + st + ' - ' + dt(Date.now()), 8, 1, MUTE, { align: 'right' }); y += 12; } }
   const reko = a.reko, ids = (a.status === 'bew' || abg) ? (a.assigned || []) : [], tr = a.transp || {};
-  const pers = ids.filter(i => personal().some(p => p.id === i)), mitt = ids.filter(i => mittel().some(m => m.id === i) || (!geraete().some(g => g.id === i) && mittelAlle().some(m => m.id === i))), ger = ids.filter(i => geraete().some(m => m.id === i));
+  const pers = ids.filter(i => personal().some(p => p.id === i)), mitt = ids.filter(i => mittel().some(m => m.id === i) || (!geraete().some(g => g.id === i) && mittelAlle().some(m => m.id === i))), ger = ids.filter(i => geraete().some(m => m.id === i)), drt = ids.filter(i => !personal().some(p => p.id === i) && !mittelAlle().some(m => m.id === i) && isDr(i));
   const persTxt = pers.map(i => pName(personal().find(p => p.id === i)) + (i === a.lead ? ' (Führung)' : '') + (Object.values(tr).includes(i) ? ' (Fahrer)' : '')).join(', ');
   const mitTxt = mitt.map(i => resName(i) + (i in tr ? ' (nur Transport' + (tr[i] ? ', Fahrer ' + resName(tr[i]) : '') + ')' : '')).join(', ');
   const done = (cond, cur) => cond ? 'erledigt' : cur ? 'läuft' : '';
@@ -1534,6 +1562,7 @@ function blattSeite(doc, a, karte, fotos, first) {
     y += fld(xL, y, CW - 16, 'Personal', persTxt ? persTxt + (pers.length > 1 ? ` (${pers.length} AdF)` : '') : '', leer ? 2 : 1);
     y += fld(xL, y, CW - 16, 'Fahrzeuge', [mitTxt, ids.length ? a.extra : ''].filter(Boolean).join(' - '));
     if (ger.length || leer) y += fld(xL, y, CW - 16, 'Geräte', ger.map(resName).join(', '));
+    if (drt.length || leer) y += fld(xL, y, CW - 16, 'Dritte', drt.map(resName).join(', '));
   });
   // 4 Vor Ort / Zwischenmeldungen
   const zw = a.zw || [], rows = Math.max(abg ? zw.length : zw.length + 2, leer ? 3 : abg ? 0 : 2);
