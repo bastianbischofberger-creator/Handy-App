@@ -8,8 +8,10 @@
    - «Auf ELW zeigen» setzt el_einsaetze.rplive = { id, idx, start, by, upd }; Blättern ändert idx; «Beenden» löscht rplive.
      Der Bildschirm (elw/anzeige.html) zeigt dann rechts neben der Karte die Folie (shared/fwrapport.js), mit aktuellen Einsatzdaten.
      Die Daten schickt shared/fwelw.js – auch diese App schickt sie, solange sie offen ist (sofort beim Blättern).
-   Keine neue Firestore-Regel: alles im Einsatz-Dokument (el_einsaetze, staff). */
-const VERSION = '1.2.1';
+   - Bilder / Einsatzplan (Bastian 2026-12-23: «Bilder (Auswahl), Einsatzplan (Auswahl) … nur als Vorbereitungsoptionen für den FU»):
+     beim Vorbereiten ausgewählt, hier zu EINEM Bild (JPEG) gemacht und in journale/<Einsatz>/rpbild/<Folien-ID> abgelegt.
+   Keine neue Firestore-Regel: alles im Einsatz-Dokument (el_einsaetze, staff) bzw. unter journale/<Einsatz> (staff). */
+const VERSION = '1.4.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const RP = window.FWRapport, EL = window.FWElw;
@@ -25,7 +27,7 @@ if (window.FWPlattform) $('#sub').textContent = FWPlattform.kurz() + ' · Abspra
 RP.css();
 
 let F, fs, A, auth;
-const S = { user: null, err: '', eid: null, E: null, list: [], wahl: false, rid: null, tab: 'vor', sel: null, idx: 0, elw: null, folien: null };
+const S = { user: null, err: '', eid: null, E: null, list: [], wahl: false, rid: null, tab: 'vor', sel: null, idx: 0, elw: null, folien: null, bilder: {} };
 const subs = {}; const unsub = k => { if (subs[k]) { try { subs[k](); } catch (e) {} delete subs[k]; } };
 const KEY = 'rapport-cur', NAME = 'Rapporte';
 const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {} return z && (z.rolle || z.name) ? (z.rolle && z.name ? `${z.rolle} (${z.name})` : z.rolle || z.name) : (S.user && S.user.email) || 'unbekannt'; };
@@ -88,6 +90,9 @@ function openE(id) {
   S.eid = id; S.E = null; S.rid = null; S.sel = null; S.folien = null; try { localStorage.setItem(KEY, id); } catch (e) {}
   unsub('E');
   subs.E = F.onSnapshot(F.doc(fs, 'el_einsaetze', id), d => { S.E = d.exists() ? d.data() : null; S.err = ''; sync(); render(); }, fail);
+  // Vorbereitete Bilder der Folien (Bilder / Einsatzplan)
+  unsub('bild'); S.bilder = {};
+  subs.bild = F.onSnapshot(F.collection(fs, 'journale', id, 'rpbild'), q => { const B = {}; q.docs.forEach(d => { const x = d.data(); if (String(x.img || '').startsWith('data:image/jpeg')) B[d.id] = { img: x.img, upd: x.upd || 0 }; }); S.bilder = B; vorschauLater(); }, () => {});
   // Vorschau: liest denselben Einsatz wie die App (fest), schreibt nie
   if (vorschau) vorschau.stop();
   vorschau = EL ? EL.sender({ F, fs, einsatz: id, nurLesen: true, onState: () => vorschauLater() }) : null;
@@ -163,7 +168,7 @@ function renderVor() {
   if (!S.sel && L.length) S.sel = L[0].id;
   let n = 0;
   $('#fList').innerHTML = L.length ? L.map((f, i) => { const T = RP.TYP[f.typ]; if (!f.aus) n++;
-    return `<li data-f="${esc(f.id)}" class="${f.id === S.sel ? 'on' : ''}${f.aus ? ' aus' : ''}"><span class="nr">${f.aus ? '–' : n}</span><span class="tx" data-pick><b>${esc(RP.titel(f, cur()))}</b><small>${esc(T.id === 'text' ? 'eigene Folie' : 'automatisch')}${f.text && f.typ !== 'text' ? ' + Stichworte' : ''}${f.bau && f.bau.length ? ' + ' + f.bau.map(b => RP.TYP[b] ? RP.TYP[b].name : b).join(', ') : ''}${f.aus ? ' · ausgeblendet' : ''}</small></span>${may ? `<span class="bt"><button type="button" data-up ${i ? '' : 'disabled'} title="Nach oben">▲</button><button type="button" data-dn ${i < L.length - 1 ? '' : 'disabled'} title="Nach unten">▼</button></span>` : ''}</li>`; }).join('')
+    return `<li data-f="${esc(f.id)}" class="${f.id === S.sel ? 'on' : ''}${f.aus ? ' aus' : ''}"><span class="nr">${f.aus ? '–' : n}</span><span class="tx" data-pick><b>${esc(RP.titel(f, cur()))}</b><small>${esc(T.id === 'text' ? 'eigene Folie' : RP.BILD.includes(T.id) ? (f.img ? 'ausgewählt' : 'noch nichts ausgewählt') : 'automatisch')}${f.text && f.typ !== 'text' ? ' + Stichworte' : ''}${f.bau && f.bau.length ? ' + ' + f.bau.map(b => RP.TYP[b] ? RP.TYP[b].name : b).join(', ') : ''}${f.aus ? ' · ausgeblendet' : ''}</small></span>${may ? `<span class="bt"><button type="button" data-up ${i ? '' : 'disabled'} title="Nach oben">▲</button><button type="button" data-dn ${i < L.length - 1 ? '' : 'disabled'} title="Nach unten">▼</button></span>` : ''}</li>`; }).join('')
     : '<li class="empty">Noch keine Folien.</li>';
   $('#fAdd').hidden = !may; $('#fVorl').hidden = !may;
   $('#fAdd').innerHTML = '<span class="mute" style="font-size:13px;align-self:center;font-weight:600">＋ Folie:</span>' + RP.TYPEN.map(t => `<button type="button" data-add="${t.id}" title="${esc(t.info)}">${esc(t.name)}</button>`).join('');
@@ -181,7 +186,12 @@ function renderVor() {
   $('#edAus').hidden = $('#edDel').hidden = !may;
   $('#edAus').textContent = f.aus ? 'Wieder einblenden' : 'Ausblenden';
   const bau = f.bau || [];
-  $('#edBau').innerHTML = RP.BAU.filter(b => b !== f.typ).map(b => `<button type="button" data-bau="${b}" class="${bau.includes(b) ? 'on' : ''}" title="${esc(RP.TYP[b].info)}"${may && (bau.includes(b) || bau.length < RP.BAU_MAX) ? '' : ' disabled'}>${bau.includes(b) ? '✓ ' : ''}${esc(RP.TYP[b].name)}</button>`).join('');
+  // Bilder / Einsatzplan: was ausgewählt ist und Knopf zum Auswählen
+  const ba = RP.bildArt(f), m = f.img;
+  $('#edImg').hidden = !ba;
+  if (ba) { $('#edImgT').innerHTML = m ? (m.art === 'plan' ? `Plan: <b>${esc(m.name || 'Einsatzplan')}</b>${m.page > 1 ? ', Seite ' + m.page : ''}` : `<b>${m.ids.length}</b> ${m.ids.length === 1 ? 'Bild' : 'Bilder'} ausgewählt`) : `<b>${ba === 'plan' ? 'Noch kein Einsatzplan ausgewählt' : 'Noch keine Bilder ausgewählt'}</b>`;
+    $('#edImgB').textContent = ba === 'plan' ? (m ? 'Anderen Plan …' : 'Plan auswählen …') : (m ? 'Andere Bilder …' : 'Bilder auswählen …'); $('#edImgB').hidden = !may; }
+  $('#edBau').innerHTML = RP.BAU.filter(b => b !== f.typ && !(RP.BILD.includes(f.typ) && RP.BILD.includes(b))).map(b => `<button type="button" data-bau="${b}" class="${bau.includes(b) ? 'on' : ''}" title="${esc(RP.TYP[b].info)}"${may && (bau.includes(b) || bau.length < RP.BAU_MAX) ? '' : ' disabled'}>${bau.includes(b) ? '✓ ' : ''}${esc(RP.TYP[b].name)}</button>`).join('');
 }
 function aendern(fn) { const L = folien().map(f => ({ ...f })); fn(L); S.folien = L; speichern(); renderVor(); vorschauLater(); }
 $('#fList').addEventListener('click', e => {
@@ -198,11 +208,21 @@ $('#fAdd').addEventListener('click', e => {
   aendern(L => { const i = L.findIndex(x => x.id === S.sel); L.splice(i < 0 ? L.length : i + 1, 0, f); });
   S.sel = f.id; renderVor(); vorschauLater();
   if (f.typ === 'text') setTimeout(() => $('#edT').focus(), 50);
+  if (RP.BILD.includes(f.typ)) bildWahl(f.typ);
 });
 $('#edT').addEventListener('input', () => aendern(L => { const f = L.find(x => x.id === S.sel); if (f) f.titel = $('#edT').value.slice(0, 80); }));
 $('#edX').addEventListener('input', () => aendern(L => { const f = L.find(x => x.id === S.sel); if (f) f.text = $('#edX').value.slice(0, 1200); }));
 $('#edBau').addEventListener('click', e => { const b = e.target.closest('[data-bau]'); if (!b) return;
-  aendern(L => { const f = L.find(x => x.id === S.sel); if (!f) return; const s = new Set(f.bau || []); if (s.has(b.dataset.bau)) s.delete(b.dataset.bau); else if (s.size < RP.BAU_MAX) s.add(b.dataset.bau); f.bau = [...s]; if (!f.bau.length) delete f.bau; }); });
+  let wahl = null;
+  aendern(L => { const f = L.find(x => x.id === S.sel); if (!f) return; const s = new Set(f.bau || []), id = b.dataset.bau;
+    if (s.has(id)) s.delete(id);
+    else if (s.size < RP.BAU_MAX || (RP.BILD.includes(id) && [...s].some(x => RP.BILD.includes(x)))) {
+      // Bilder oder Einsatzplan: pro Folie nur eines davon (das andere fällt weg, ebenso die alte Auswahl)
+      if (RP.BILD.includes(id)) { RP.BILD.forEach(x => s.delete(x)); if (f.img && f.img.art !== (id === 'plan' ? 'plan' : 'foto')) delete f.img; if (!f.img) wahl = id; }
+      s.add(id); }
+    f.bau = [...s]; if (!f.bau.length) delete f.bau; if (!RP.bildArt(f)) delete f.img; });
+  if (wahl) bildWahl(wahl); });
+$('#edImgB').onclick = () => { const f = folien().find(x => x.id === S.sel), a = f && RP.bildArt(f); if (a) bildWahl(a); };
 $('#edAus').onclick = () => aendern(L => { const f = L.find(x => x.id === S.sel); if (f) { if (f.aus) delete f.aus; else f.aus = true; } });
 $('#edDel').onclick = () => {
   const L = folien(), i = L.findIndex(x => x.id === S.sel); if (i < 0) return;
@@ -251,16 +271,182 @@ function vorschauMalen() {
   if (S.tab === 'vor') {
     const rp = rpObj(true); if (!rp) { $('#pv').innerHTML = ''; return; }
     const i = Math.max(0, folien().findIndex(f => f.id === S.sel));
-    $('#pv').innerHTML = RP.folie(rp, i, { adr });
+    $('#pv').innerHTML = RP.folie(rp, i, { adr, ...bildOpt(folien()[i]) });
   } else {
     const rp = rpObj(false), lv = live(), l = !!(lv && lv.id === S.rid);
     if (!rp) return;
     const n = rp.folien.length; S.idx = Math.max(0, Math.min(n - 1, S.idx));
-    const html = RP.folie(rp, S.idx, { adr, live: l });
+    const html = RP.folie(rp, S.idx, { adr, live: l, ...bildOpt(sichtbar()[S.idx]) });
     $('#pvG').innerHTML = html; if (!$('#voll').hidden) $('#pvV').innerHTML = html;
   }
 }
 setInterval(() => { if (S.rid && document.visibilityState === 'visible') vorschauMalen(); }, 30000);
+// Bild der Folie für die Vorschau (nur wenn es zur aktuellen Auswahl passt)
+function bildOpt(f) {
+  if (!f || !f.img || !RP.bildArt(f)) return {};
+  const b = S.bilder[f.id]; if (b && b.upd === (f.img.upd || 0)) return { bild: b.img };
+  return S.bildArbeit && S.bildArbeit === f.id ? { bildFehlt: 'Bild wird vorbereitet …' } : {};
+}
+
+/* ---------- Bilder / Einsatzplan auswählen (nur beim Vorbereiten) ---------- */
+const B = { art: null, fid: null, fotos: null, biId: null, wahl: [], plans: null, plan: null, d: 0, page: 1, doc: null, n: 0, q: '' };
+const imgOk = d => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(d || '')) ? String(d) : '';
+function bildWahl(art) {
+  const f = folien().find(x => x.id === S.sel); if (!f || !mayVor() || !S.E) return;
+  Object.assign(B, { art, fid: f.id, wahl: f.img && f.img.art === 'foto' ? f.img.ids.slice() : [], plan: f.img && f.img.art === 'plan' ? f.img.id : null, d: f.img && f.img.art === 'plan' ? f.img.d : 0, page: f.img && f.img.art === 'plan' ? f.img.page : 1, doc: null, n: 0, q: '' });
+  $('#dBiT').textContent = art === 'plan' ? 'Einsatzplan auswählen' : 'Bilder auswählen';
+  $('#dBiH').textContent = art === 'plan' ? 'Plan und Seite wählen. Diese Seite erscheint auf der Folie.' : 'Bis zu 4 Bilder antippen (Reihenfolge = Reihenfolge auf der Folie). Bilder kommen aus der App «Einsatzbilder» zu diesem Einsatz.';
+  $('#dBiB').innerHTML = '<p class="mute">Wird geladen …</p>'; $('#dBiS').textContent = ''; $('#dBiOk').disabled = true;
+  $('#dBild').showModal();
+  if (art === 'plan') planListe(); else fotoListe();
+}
+async function fotoListe() {
+  const E = S.E, fwk = E.fw || 'fw-' + E.t;
+  try {
+    const q = await F.getDocs(F.query(F.collection(fs, 'bi_einsaetze'), F.where('fw', '==', fwk), F.limit(1)));
+    const d = q.docs[0]; B.biId = d ? d.id : null;
+    if (!d) { B.fotos = []; } else {
+      const qq = await F.getDocs(F.query(F.collection(fs, 'bi_einsaetze', d.id, 'fotos'), F.orderBy('t', 'desc'), F.limit(100)));
+      B.fotos = qq.docs.map(x => ({ id: x.id, t: x.data().t || 0, by: x.data().by || '', thumb: imgOk(x.data().thumb) }));
+    }
+  } catch (e) { B.fotos = []; $('#dBiB').innerHTML = '<p class="err">Bilder konnten nicht geladen werden.</p>'; return; }
+  fotoMalen();
+}
+function fotoMalen() {
+  if (B.art !== 'bilder' || !$('#dBild').open) return;
+  const L = B.fotos || [];
+  $('#dBiB').innerHTML = L.length ? `<div class="bigr">${L.map(p => { const k = B.wahl.indexOf(p.id);
+    return `<button type="button" data-p="${esc(p.id)}" class="${k >= 0 ? 'on' : ''}">${p.thumb ? `<img alt="" src="${esc(p.thumb)}">` : ''}<span>${hm(p.t)}${p.by ? ' · ' + esc(p.by) : ''}</span>${k >= 0 ? `<b>${k + 1}</b>` : ''}</button>`; }).join('')}</div>`
+    : '<p class="mute">Zu diesem Einsatz gibt es noch keine Bilder. Bilder kommen über die App «Einsatzbilder» (oder den QR-Code auf dem ELW-Bildschirm).</p>';
+  $('#dBiS').textContent = B.wahl.length ? B.wahl.length + ' von 4 ausgewählt' : '';
+  $('#dBiOk').disabled = !B.wahl.length;
+}
+$('#dBiB').addEventListener('click', e => {
+  const p = e.target.closest('[data-p]');
+  if (p) { const id = p.dataset.p, k = B.wahl.indexOf(id); if (k >= 0) B.wahl.splice(k, 1); else if (B.wahl.length < 4) B.wahl.push(id); else msg('Höchstens 4 Bilder pro Folie'); return fotoMalen(); }
+  const pl = e.target.closest('[data-pl]'); if (pl) { B.plan = pl.dataset.pl; B.d = 0; B.page = 1; return planMalen(); }
+  const dd = e.target.closest('[data-d]'); if (dd) { B.d = +dd.dataset.d; B.page = 1; return planMalen(); }
+  const pg = e.target.closest('[data-pg]'); if (pg) { B.page = Math.max(1, Math.min(B.n || 1, B.page + +pg.dataset.pg)); return planSeite(); }
+  if (e.target.closest('[data-zur]')) { B.plan = null; return planMalen(); }
+});
+$('#dBiB').addEventListener('input', e => { if (e.target.id === 'plQ') { B.q = e.target.value; planMalen(true); } });
+
+// Einsatzpläne: zuerst die zum Einsatz passenden (wie im Einsatzleiter), dann alle übrigen nach Distanz; Suche
+const decL = a => (a || []).map(p => Array.isArray(p) ? p : [p.la, p.lo]);
+const docsOf = o => (o.docs && o.docs.length) ? o.docs : (o.pdfm ? [o.pdfm] : []);
+async function planListe() {
+  if (!B.plans) try {
+    const q = await F.getDocs(F.collection(fs, 'pl_objekte'));
+    B.plans = q.docs.map(d => { const o = d.data(); return { id: d.id, name: o.name || 'Plan', adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, bis: o.bis || null, tags: o.tags || [], geo: o.geo || 'punkt', pts: decL(o.line), trig: o.trig || '', pdfm: o.pdf || null, docs: (o.pdfs && o.pdfs.length) ? o.pdfs : (o.pdf ? [o.pdf] : []), upd: o.upd || 0 }; }).filter(o => docsOf(o).length);
+  } catch (e) { $('#dBiB').innerHTML = '<p class="err">Einsatzpläne konnten nicht geladen werden.</p>'; return; }
+  planMalen();
+}
+function planMalen(nurListe) {
+  if (B.art !== 'plan' || !$('#dBild').open) return;
+  const E = S.E, all = B.plans || [];
+  if (!B.plan) {
+    const et = { bez: E.bez, stufe: E.stufe, lat: E.lat, lng: E.lng }, plx = E.plx || {};
+    const auto = window.FWMatch ? FWMatch.plans(et, all) : [], man = all.filter(o => plx[o.id] && !auto.some(a => a.id === o.id));
+    const pass = man.map(o => ({ ...o, why: 'von Hand hinzugefügt' })).concat(auto), ids = new Set(pass.map(o => o.id));
+    const km = o => E.lat == null || o.lat == null ? Infinity : Math.hypot((o.lat - E.lat) * 111.32, (o.lng - E.lng) * 111.32 * Math.cos(E.lat * Math.PI / 180));
+    const qn = B.q.trim().toLowerCase(), rest = all.filter(o => !ids.has(o.id) && (!qn || (o.name + ' ' + o.adr + ' ' + (o.tags || []).join(' ')).toLowerCase().includes(qn))).sort((a, b) => km(a) - km(b)).slice(0, 40);
+    const row = (o, why) => `<button type="button" data-pl="${esc(o.id)}">${esc(o.name)}<small>${esc([o.adr, why].filter(Boolean).join(' · '))}</small></button>`;
+    const liste = `${pass.length ? `<div class="sec2">Zu diesem Einsatz</div><div class="pll">${pass.map(o => row(o, o.why)).join('')}</div>` : ''}
+      <div class="sec2" style="margin-top:10px">${pass.length ? 'Weitere Pläne' : 'Alle Pläne'} (nächste zuerst)</div><div class="pll">${rest.map(o => { const d = km(o); return row(o, isFinite(d) ? (d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(1) + ' km') : ''); }).join('') || '<p class="mute">Kein Plan gefunden.</p>'}</div>`;
+    if (nurListe && $('#plL')) { $('#plL').innerHTML = liste; return; }
+    $('#dBiB').innerHTML = all.length ? `<input type="search" id="plQ" placeholder="Plan suchen (Name, Adresse)" value="${esc(B.q)}" autocomplete="off"><div id="plL">${liste}</div>` : '<p class="mute">Es sind noch keine Einsatzpläne erfasst (App «Einsatzpläne»).</p>';
+    $('#dBiS').textContent = ''; $('#dBiOk').disabled = true; return;
+  }
+  const o = all.find(x => x.id === B.plan); if (!o) { B.plan = null; return planMalen(); }
+  const D = docsOf(o);
+  $('#dBiB').innerHTML = `<div class="plv"><div class="plnav"><button type="button" class="sm" data-zur>◀ Alle Pläne</button><b>${esc(o.name)}</b></div>
+    ${D.length > 1 ? `<div class="add">${D.map((d, i) => `<button type="button" data-d="${i}" class="${i === B.d ? 'on' : ''}" style="${i === B.d ? 'background:var(--c);color:#fff;border-color:var(--c)' : ''}">${esc(d.titel || 'PDF ' + (i + 1))}</button>`).join('')}</div>` : ''}
+    <div class="plnav"><button type="button" class="sm" data-pg="-1">◀ Seite</button><span id="plPg">Seite …</span><button type="button" class="sm" data-pg="1">Seite ▶</button></div>
+    <canvas id="plC"></canvas></div>`;
+  planSeite();
+}
+const PJ = '../vendor/pdfjs/';
+const pdfLib = () => window.pdfjsLib ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = PJ + 'pdf.min.js'; sc.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = PJ + 'pdf.worker.min.js'; res(); }; sc.onerror = () => rej(new Error('PDF-Leser konnte nicht geladen werden')); document.head.appendChild(sc); });
+async function planBytes(o, dm, fromCache) {
+  const C = F.collection(fs, 'pl_objekte', o.id, 'chunks'), get = fromCache ? F.getDocsFromCache : F.getDocs;
+  const q = await get(dm.v ? F.query(C, F.where('v', '==', dm.v)) : F.query(C, F.orderBy(F.documentId())));
+  if (q.size < (dm.n || 1)) throw new Error('unvollständig');
+  const bin = atob([...q.docs].sort((a, b) => a.id < b.id ? -1 : 1).map(d => d.data().d).join('')), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8;
+}
+const pdfCache = {};
+function pdfDoc(o, di) {
+  const dm = docsOf(o)[di || 0], k = o.id + '|' + (di || 0) + '|' + ((dm && dm.v) || o.upd);
+  if (!pdfCache[k]) pdfCache[k] = (async () => {
+    await pdfLib(); let data = null;
+    if (F.getDocsFromCache) try { data = await planBytes(o, dm, true); } catch (e) {}
+    if (!data) data = await planBytes(o, dm, false);
+    return pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
+  })().catch(e => { delete pdfCache[k]; throw e; });
+  return pdfCache[k];
+}
+// Seite als Leinwand: längste Seite max. px Pixel
+async function seiteBild(doc, n, px) {
+  const pg = await doc.getPage(n), v1 = pg.getViewport({ scale: 1 }), sc = px / Math.max(v1.width, v1.height), vp = pg.getViewport({ scale: sc });
+  const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  await pg.render({ canvasContext: g, viewport: vp }).promise; return c;
+}
+async function planSeite() {
+  const o = (B.plans || []).find(x => x.id === B.plan); if (!o) return;
+  const want = B.plan + '|' + B.d + '|' + B.page; $('#dBiOk').disabled = true; $('#dBiS').textContent = 'Seite wird geladen …';
+  try {
+    const doc = await pdfDoc(o, B.d); B.n = doc.numPages; B.page = Math.max(1, Math.min(B.n, B.page));
+    const c = await seiteBild(doc, B.page, 900), cv = $('#plC');
+    if (!cv || want !== B.plan + '|' + B.d + '|' + B.page) return;
+    cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); cv.style.maxHeight = '46vh';
+    $('#plPg').textContent = `Seite ${B.page} von ${B.n}`; $('#dBiS').textContent = ''; $('#dBiOk').disabled = false;
+  } catch (e) { $('#dBiS').textContent = navigator.onLine ? 'Plan konnte nicht geladen werden.' : 'Plan ist offline nicht verfügbar.'; }
+}
+
+// Übernehmen: Bild bauen (Collage oder Planseite), ablegen, Folie merken
+const ladeBild = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+async function fotoVoll(id) {
+  const q = await F.getDocs(F.collection(fs, 'bi_einsaetze', B.biId, 'fotos', id, 'chunks'));
+  const b64 = [...q.docs].sort((a, b) => a.id.localeCompare(b.id)).map(x => x.data().d).join('');
+  if (b64 && /^[A-Za-z0-9+/=]+$/.test(b64)) return ladeBild('data:image/jpeg;base64,' + b64);
+  const p = (B.fotos || []).find(x => x.id === id); if (p && p.thumb) return ladeBild(p.thumb);
+  throw new Error('Bild fehlt');
+}
+function collage(ims) {
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  if (ims.length === 1) { const im = ims[0], sc = Math.min(1, 1920 / Math.max(im.naturalWidth, im.naturalHeight)); c.width = Math.round(im.naturalWidth * sc); c.height = Math.round(im.naturalHeight * sc); g.drawImage(im, 0, 0, c.width, c.height); return c; }
+  c.width = 1920; c.height = 1080; g.fillStyle = '#0b0f14'; g.fillRect(0, 0, c.width, c.height);
+  const cols = 2, rows = ims.length === 2 ? 1 : 2, gap = 8, cw = (c.width - gap) / cols, ch = (c.height - gap * (rows - 1)) / rows;
+  ims.forEach((im, i) => { const r = Math.floor(i / cols), k = i % cols, x0 = k * (cw + gap), y0 = r * (ch + gap);
+    const w0 = ims.length === 3 && i === 2 ? c.width : cw, xs = ims.length === 3 && i === 2 ? 0 : x0;
+    const sc = Math.min(w0 / im.naturalWidth, ch / im.naturalHeight), w = im.naturalWidth * sc, h = im.naturalHeight * sc;
+    g.drawImage(im, xs + (w0 - w) / 2, y0 + (ch - h) / 2, w, h); });
+  return c;
+}
+const jpeg = c => { let qu = .82, url = c.toDataURL('image/jpeg', qu); while (url.length > 850000 && qu > .35) { qu -= .1; url = c.toDataURL('image/jpeg', qu); } return url; };
+$('#dBiOk').onclick = async () => {
+  const fid = B.fid, eid = S.eid, art = B.art; if (!fid || !eid) return;
+  const btn = $('#dBiOk'); btn.disabled = true; $('#dBiS').textContent = 'Bild wird vorbereitet …';
+  try {
+    let url, meta; const upd = Date.now();
+    if (art === 'plan') {
+      const o = (B.plans || []).find(x => x.id === B.plan); if (!o) throw new Error('kein Plan');
+      const doc = await pdfDoc(o, B.d), D = docsOf(o)[B.d] || {};
+      url = jpeg(await seiteBild(doc, B.page, 1920));
+      meta = { art: 'plan', id: o.id, d: B.d, page: B.page, name: (o.name + (docsOf(o).length > 1 && D.titel ? ' – ' + D.titel : '')).slice(0, 120), upd };
+    } else {
+      const ims = []; for (const id of B.wahl) ims.push(await fotoVoll(id));
+      url = jpeg(collage(ims)); meta = { art: 'foto', ids: B.wahl.slice(), upd };
+    }
+    S.bildArbeit = fid;
+    await F.setDoc(F.doc(fs, 'journale', eid, 'rpbild', fid), { img: url, art: meta.art, upd, by: who() });
+    S.bilder[fid] = { img: url, upd };
+    if (S.eid === eid) aendern(L => { const f = L.find(x => x.id === fid); if (f) f.img = meta; });
+    $('#dBild').close(); msg(art === 'plan' ? 'Plan übernommen ✓' : 'Bilder übernommen ✓');
+  } catch (e) { $('#dBiS').textContent = 'Bild konnte nicht vorbereitet werden' + (e && e.code ? ' (' + e.code + ')' : '') + '.'; btn.disabled = false; }
+  finally { S.bildArbeit = null; }
+};
 
 /* ---------- Präsentieren ---------- */
 function renderPr() {
