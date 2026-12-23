@@ -1,7 +1,7 @@
 /* Alarmstufe – Feuerwehr RTL (Bastian 2026-12-22): Alarmstufenerhöhung und Nachaufgebot als eigene App.
    Kein eigener Datenbestand: steht im Einsatzjournal (journale/{Journal-ID}.nach, Einträge in …/eintraege) und ist dasselbe
    wie im Feld «Alarmstufe» des Einsatzleiters und im Fenster im Einsatzjournal (shared/fwnach.js).
-   Die App alarmiert nicht selbst: das Aufgebot macht die Notrufzentrale. Stufen und Telefonnummer: Einstellungen › Alarmstufen.
+   Die App alarmiert nicht selbst: das Aufgebot macht die Notrufzentrale. Stufen und Telefonnummer: Einstellungen › Apps › Alarmstufe.
    Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), sonst Auswahl der offenen Journale. */
 const VERSION = '1.0.1';
 const CFG = window.FW_CONFIG || {};

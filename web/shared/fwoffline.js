@@ -1,4 +1,4 @@
-/* Offlinemodus der Feuerwehr-Apps (Einstellungen › 5 · Dieses Gerät › Offlinemodus).
+/* Offlinemodus der Feuerwehr-Apps (Einstellungen › 6 · Dieses Gerät › Offlinemodus).
    Gilt nur für das Gerät, auf dem er eingeschaltet ist (localStorage «fw-offline»).
 
    Stufe 1 «Vorrat» (Knopf «Jetzt laden», danach von selbst alle 12 Std., wenn eine App mit Konto offen ist):

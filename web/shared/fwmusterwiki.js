@@ -1,5 +1,5 @@
 /* Muster-Artikel fürs RTLWiki (frei erfunden, klar als MUSTER beschriftet), je mit PDF-Anhang.
-   - Einstellungen › 4 · Muster / Demo: «Wiki-Artikel» einfügen / löschen (nur Einträge mit muster == true).
+   - Einstellungen › 5 · Muster / Demo: «Wiki-Artikel» einfügen / löschen (nur Einträge mit muster == true).
    - Demo-Modus: werden automatisch in die Demo-Daten geschrieben.
    Die PDF werden hier mit jsPDF erzeugt. Jedes PDF enthält ein Testwort, das NUR im PDF steht (nicht im Artikeltext),
    damit man die Volltextsuche in den Anhängen prüfen kann. Ein PDF ist absichtlich nur ein Bild (wie gescannt) → «nicht durchsuchbar».

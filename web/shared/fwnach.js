@@ -3,7 +3,7 @@
    WICHTIG: Die App alarmiert NICHT selbst. Das Aufgebot macht die Notrufzentrale. Die App zeigt, wer kommen soll,
    einen fertigen Text zum Vorlesen und einen Anruf-Knopf, und hält das Aufgebot fest.
 
-   Einstellungen (Firestore config/alarmstufen, bearbeitet in Einstellungen › Alarmstufen):
+   Einstellungen (Firestore config/alarmstufen, bearbeitet in Einstellungen › Apps › Alarmstufe):
      { nz: { name: 'Notrufzentrale', tel: '' }, stufen: [{ id, name, bedarf, partner: [Partner-IDs] }], upd, by }
    Die Feuerwehren und weiteren Partner kommen aus Einstellungen › Grunddaten › Partner & Externe (FWStamm.partner).
 
@@ -170,7 +170,7 @@
       const names = x.partner.map(id => (partner().find(p => p.id === id) || {}).name).filter(Boolean);
       const ci = curId[reihe(x)] ? idx(curId[reihe(x)]) : -1, done = ci >= 0 && i <= ci;
       return `<button type="button" class="fwna-sb" data-stufe="${esc(x.id)}"${R || done ? ' disabled' : ''}><span>${esc(x.name)}<small>${esc([names.join(', '), x.bedarf].filter(Boolean).join(' · ') || 'Noch niemand zugeordnet')}</small></span><i>${i === ci ? 'aktuell' : done ? 'erreicht' : 'Erhöhen →'}</i></button>`; }).join('')}</div>`
-      : `<p class="fwna-e">Noch keine Alarmstufen erfasst. In <a href="../einstellungen/#alarmstufen">Einstellungen › Alarmstufen</a> erfassen (Name, wer aufgeboten wird).</p>`;
+      : `<p class="fwna-e">Noch keine Alarmstufen erfasst. In <a href="../einstellungen/#alarmstufen">Einstellungen › Apps › Alarmstufe</a> erfassen (Name, wer aufgeboten wird).</p>`;
     const P = partner(), grs = [...GR(), ...new Set(P.map(x => x.typ).filter(g => g && !GR().includes(g)))];
     const einzeln = P.length ? grs.map(g => { const l = P.filter(x => (x.typ || 'Partner') === g); if (!l.length) return '';
       return `<details class="fwna-g" data-g="${esc(g)}"${opened.has(g) || (isWehr(g) && !opened.size) ? ' open' : ''}><summary>${esc(grLab(g))}</summary><div class="fwna-pl">${l.map(x => { const ak = aktiv(n, x.id);

@@ -984,7 +984,7 @@ setInterval(wetter, 10 * 60000);
 
 /* ---------- Führungsrhythmus ---------- */
 const RH = [5, 10, 15, 20, 30];
-/* Standard-Intervall für neue Einsätze: Einstellungen › Feuerwehr › Führungsrhythmus (config/einsatzleiter { rh }), ohne Eintrag 10 Min.
+/* Standard-Intervall für neue Einsätze: Einstellungen › Apps › Einsatzleiter › Führungsrhythmus (config/einsatzleiter { rh }), ohne Eintrag 10 Min.
    Auf dem Gerät gemerkt (el-rhdef), damit es auch offline beim Eröffnen stimmt. Laufende Einsätze behalten ihr Intervall. */
 function rhDef() { const v = LP.get('rhdef'); return v !== null && [...RH, 0].includes(+v) ? +v : 10; }
 function rhTick() {
