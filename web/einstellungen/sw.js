@@ -1,7 +1,7 @@
 /* Service Worker: macht die App offline verfügbar.
    Nach jedem Update der App-Dateien hier die Versionsnummer erhöhen. */
 importScripts('../shared/fwoffline-sw.js'); // Offlinemodus: Kartenkacheln aus dem Gerät
-const CACHE = 'es-1.20.0';
+const CACHE = 'es-1.21.0';
 const SHELL = ['../shared/fwdiktat.js', '../shared/fwoffline.js', '../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwmusterplaene.js', '../shared/fwmusterwiki.js', '../shared/fwcl.js', './', './index.html', './app.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './config.js', '../shared/fwsync.js', '../shared/fwui.js', '../shared/fwstamm.js', '../shared/fwzugriff.js', '../shared/fwplattform.js', '../shared/fwteilen.js', '../shared/fwnach.js'];
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const EXTRA = [];

@@ -1,7 +1,8 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
-   → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps).
+   → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
+   → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.20.0';
+const VERSION = '1.21.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -19,9 +20,9 @@ let F, fs, A, AM, auth, D, DP;
 const EMPTY = () => ({ init: true, org: CFG.feuerwehr || '', personen: [], fahrzeuge: [], geraete: [], partner: [] });
 const S = { pf: window.FWPlattform ? FWPlattform.get() : {}, logo: window.FWPlattform ? FWPlattform.logo() : '', d: FWStamm.read() || EMPTY(), user: null, err: '', tab: 'personen', q: '', edit: null, rollen: [], benutzer: [], zErr: '' };
 try { S.tab = localStorage.getItem('es-tab') || 'personen'; } catch (e) {}
-if (location.hash === '#offline') S.tab = 'offline';   // Link von der Startseite
-if (location.hash === '#alarmstufen') S.tab = 'alarmstufen';
-if (location.hash === '#worte') S.tab = 'worte';   // Link aus dem Einsatzjournal   // Link aus der App «Alarmstufe»
+// Direkt-Links: #offline (Startseite), #alarmstufen (App «Alarmstufe»), #worte (Einsatzjournal), #el, #plaene, #teilen, #wiki …
+{ const h = location.hash.slice(1); if (/^[a-z]+$/.test(h) && document.querySelector(`#tabs [data-t="${h}"]`)) S.tab = h; }
+if (!document.querySelector(`#tabs [data-t="${S.tab}"]`)) S.tab = 'personen';
 
 function sync() {
   const el = $('#sync'); let c = 'ok', t = 'Synchronisiert';
@@ -182,6 +183,7 @@ function render() {
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
   $('#pWorte').hidden = S.tab !== 'worte'; if (window.FWDiktat) $('#cW').textContent = FWDiktat.parseList(FWDiktat.words()).length || '';
+  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pEL').hidden = S.tab !== 'el';
   $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
   $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
   if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
@@ -193,10 +195,14 @@ function render() {
   if (S.tab === 'alarmstufen') return renderAlarm();
   if (S.tab === 'worte') return renderWorte();
   if (S.tab === 'benutzer') return renderBenutzer();
+  if (S.tab === 'plaene') return renderPlanR();
+  if (S.tab === 'teilen') return renderTeilen();
+  if (S.tab === 'wiki') return renderWiki();
+  if (S.tab === 'el') return renderRh();
   if (S.tab === 'allg') {
     const f = $('#fOrg'), P = S.pf || {};
     if (!S.orgDirty) {
-      f.elements.org.value = P.name || d.org || ''; f.elements.kurz.value = P.kurz || ''; f.elements.wiki.value = P.wiki || ''; f.elements.wiki.placeholder = 'Ohne Eintrag: ' + (window.FWPlattform ? FWPlattform.wiki() : 'RTL Wiki');
+      f.elements.org.value = P.name || d.org || ''; f.elements.kurz.value = P.kurz || '';
       $('#qOrt').value = P.ort || ''; S.ortGewaehlt = P.ort || '';
       f.elements.lat.value = P.lat != null ? P.lat : ''; f.elements.lng.value = P.lng != null ? P.lng : ''; f.elements.zoom.value = P.zoom || '';
       S.logoNeu = undefined;
@@ -204,7 +210,7 @@ function render() {
     const lg = S.logoNeu !== undefined ? S.logoNeu : S.logo; $('#logoPrev').src = lg || 'logo.png'; $('#bLogoDel').disabled = !lg;
     const upd = S.pfUpd || d.upd, by = S.pfUpd ? S.pfBy : d.by;
     $('#meta').textContent = `Version ${VERSION}` + (upd ? ` · zuletzt geändert ${dt(upd)}${by ? ' von ' + by : ''}` : '') + (S.user ? ` · angemeldet als ${S.user.email}` : '');
-    renderPlanR(); renderPrio(); renderTeilen(); renderRh();
+    renderPrio();
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
@@ -249,7 +255,7 @@ fOrg.addEventListener('submit', async e => {
   if (zoom != null && (zoom < 5 || zoom > 19)) { orgStatus('Nicht gespeichert: Zoomstufe zwischen 5 und 19.'); return; }
   const logo = S.logoNeu !== undefined ? S.logoNeu : S.logo;
   const v = { name, kurz: f.kurz.value.trim(), logo: logo || '', upd: Date.now(), by: S.user.email };
-  if (f.wiki.value.trim()) v.wiki = f.wiki.value.trim().slice(0, 18);   // Name des Wikis (sonst Standard «RTL Wiki» bzw. «Wiki»)
+  if (S.pf && S.pf.wiki) v.wiki = S.pf.wiki;   // Name des Wikis behalten (wird unter Apps › Wiki geändert)
   if (lat != null) { v.lat = lat; v.lng = lng; v.ort = $('#qOrt').value.trim() || (S.pf && S.pf.ort) || ''; }
   if (zoom != null) v.zoom = Math.round(zoom);
   if (S.pf && typeof S.pf.muster === 'boolean') v.muster = S.pf.muster; // Schalter «Muster-Knöpfe» (Muster / Demo) behalten
@@ -298,6 +304,25 @@ $('#fPrio').addEventListener('submit', async e => {
   catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
   FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), prio: k }); S.pf = FWPlattform.get(); S.prioNeu = null; renderPrio();
   el.textContent = `✓ Gespeichert: Prio-Meldungen sind jetzt ${f ? f.l : k} hinterlegt (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)`; el.style.color = 'var(--ok)'; msg('Gespeichert');
+});
+/* Wiki: eigener Name (Firestore config/plattform.wiki; leer = Standard «RTL Wiki» bzw. «Wiki») */
+function renderWiki() {
+  const f = $('#fWiki').elements;
+  if (!S.wikiDirty) f.wiki.value = (S.pf && S.pf.wiki) || '';
+  f.wiki.placeholder = 'Ohne Eintrag: ' + (window.FWPlattform ? FWPlattform.wiki() : 'RTL Wiki');
+  $('#bWiki').disabled = !S.user;
+}
+$('#fWiki').addEventListener('input', () => { S.wikiDirty = true; $('#wikiErr').textContent = ''; });
+$('#fWiki').addEventListener('submit', async e => {
+  e.preventDefault(); const el = $('#wikiErr'); el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Nicht gespeichert: bitte zuerst anmelden.'; return; }
+  if (!S.pfSrv) { el.textContent = 'Bitte kurz warten, die Daten werden noch geladen …'; return; }
+  const wiki = e.target.elements.wiki.value.trim().slice(0, 18); el.textContent = 'Speichert …';
+  try { await F.setDoc(DP, { wiki, upd: Date.now(), by: S.user.email }, { merge: true }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf das ändern).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  const neu = { ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), wiki }; if (!wiki) delete neu.wiki;
+  FWPlattform.write(neu); S.pf = FWPlattform.get(); S.wikiDirty = false; renderWiki();
+  el.textContent = '✓ Gespeichert: das Wiki heisst jetzt «' + FWPlattform.wiki() + '» (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)'; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 /* Einsatzpläne: Standard-Distanz (Firestore config/plaene, Recht «Einsatzpläne › Pläne hinzufügen und bearbeiten») */
 const planMay = () => !window.FWZugriff || FWZugriff.darf('plaene', 'bearbeiten');

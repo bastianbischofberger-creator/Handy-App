@@ -89,7 +89,7 @@
     ] },
     // Anleitungen: für alle Rollen offen (frei), damit jede und jeder die Bedienung nachlesen kann (Bastian 2026-12-23)
     { id: 'anleitungen', name: 'Anleitungen', path: 'anleitungen', frei: true },
-    { id: 'wiki', get name() { return window.FWPlattform ? FWPlattform.wiki() : 'RTL Wiki'; }, path: 'wiki' },   // Name aus Einstellungen › Plattform
+    { id: 'wiki', get name() { return window.FWPlattform ? FWPlattform.wiki() : 'RTL Wiki'; }, path: 'wiki' },   // Name aus Einstellungen › Apps › Wiki
     { id: 'teilen', name: 'Einsatzdaten teilen', path: 'teilen' },
     { id: 'route', name: 'Route & Sperren', path: 'route' },
     // Ansehen und Öffnen der Pläne = Zugriff auf die App. Alle Rechte stehen auf «standard: true», damit niemand etwas verliert,
