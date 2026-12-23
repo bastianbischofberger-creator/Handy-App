@@ -189,6 +189,15 @@ function fileList(D, E) {
   if (window.FWMittel) D.journale.forEach((j, i) => { if (!j.mittel || FWMittel.bericht(j.mittel).leer) return;
     L.push({ path: `Mittel/Mittel_${pad(i + 1)}_${slug(j.title)}.pdf`, grp: 'Übersicht', label: `Mittelübersicht «${j.title || 'ohne Titel'}» (was im Einsatz war)`,
       make: async () => FWMittel.pdf(j.mittel, { title: j.title, ort: j.ort, el: j.el, start: j.start, org: window.FWPlattform ? FWPlattform.kurz() : '' }) }); });
+  // Führungsorganisation (Organigramm A4 quer) – nur wenn beim Einsatz erfasst
+  if (window.FWFuehrung) D.journale.forEach((j, i) => { if (!j.fuehrung || FWFuehrung.leer(j.fuehrung)) return;
+    // jede Fassung (gilt ab …) als eigenes PDF; «zurück zur einfachen Führung» hat kein Organigramm
+    const meta = { title: j.title, ort: j.ort, org: window.FWPlattform ? FWPlattform.kurz() : '' }, FL = FWFuehrung.fassungen(j.fuehrung).filter(x => x.aktiv);
+    if (!FL.length) return L.push({ path: `Fuehrung/Fuehrungsorganisation_${pad(i + 1)}_${slug(j.title)}.pdf`, grp: 'Übersicht', label: `Führungsorganisation «${j.title || 'ohne Titel'}» (Organigramm)`,
+      make: async () => FWFuehrung.pdf(j.fuehrung, meta) });
+    FL.forEach(x => { const t = new Date(x.gilt || x.seit || x.upd || Date.now());
+      L.push({ path: `Fuehrung/Fuehrungsorganisation_${pad(i + 1)}_Fassung${pad(x.nr)}_ab_${pad(t.getHours())}${pad(t.getMinutes())}_${slug(j.title)}.pdf`, grp: 'Übersicht',
+        label: `Führungsorganisation «${j.title || 'ohne Titel'}» Fassung ${x.nr}, gilt ab ${pad(t.getHours())}:${pad(t.getMinutes())} (Organigramm)`, make: async () => FWFuehrung.pdf(x, meta) }); }); });
   D.mf.forEach((e, i) => {
     L.push({ path: `Mehrfachereignisse/Ereignisrapport_${pad(i + 1)}_${slug(e.name)}.pdf`, grp: 'Mehrfachereignisse', label: `Ereignisrapport «${e.name || ''}» (${(e.auftraege || []).length} Aufträge)`, make: async () => mfPdf(e, foot) });
     L.push({ path: `Mehrfachereignisse/Journal_${pad(i + 1)}_${slug(e.name)}.pdf`, grp: 'Mehrfachereignisse', label: `Journal «${e.name || ''}» (${(e.log || []).length} Einträge)`, make: async () => mfJournalPdf(e, foot) });
