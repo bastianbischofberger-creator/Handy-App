@@ -1356,8 +1356,8 @@
       if (mode.kind === 'messen') return mode.points.length < 2
         ? 'Tippe Punkt für Punkt auf die Karte. Die Distanz steht unten.'
         : 'Weiter tippen für eine weitere Strecke. Wird nicht gespeichert.';
-      if (mode.kind === 'druck') return mode.onOrt ? 'Der rote Rahmen zeigt, was aufs A1-Blatt kommt. Einsatzort ist in der Mitte.'
-        : 'Der rote Rahmen zeigt, was aufs A1-Blatt kommt. Karte verschieben und nochmals «Mitte: Kartenmitte» tippen.';
+      if (mode.kind === 'druck') return mode.onOrt ? 'Der rote Rahmen zeigt, was aufs ' + printOpts.paper + '-Blatt kommt. Einsatzort ist in der Mitte.'
+        : 'Der rote Rahmen zeigt, was aufs ' + printOpts.paper + '-Blatt kommt. Karte verschieben und nochmals «Mitte: Kartenmitte» tippen.';
       if (mode.kind === 'werkzeug') return 'Wähle unten ein Werkzeug aus.';
       if (mode.kind === 'stift') return 'Mit dem Finger zeichnen. Die Karte ist fest; zum Verschieben «Fertig» tippen.';
       if (mode.kind === 'symbol') {
@@ -1833,7 +1833,7 @@
     if (window.ResizeObserver) new ResizeObserver(() => finishPanel(document.getElementById('panel'))).observe(document.getElementById('panel'), { box: 'border-box' });
     window.addEventListener('resize', () => finishPanel(document.getElementById('panel')));
 
-    // Alle Einträge auf ein Bild zeichnen (geteiltes Bild und A1-Druck).
+    // Alle Einträge auf ein Bild zeichnen (geteiltes Bild und Kartendruck).
     // pt: Bildpunkt zu lat/lng · zoom: Zoomstufe für die Symbolgrösse · bearing: Drehung der Karte in Grad
     function drawOverlays(ctx, pt, zoom, bearing) {
       // Zonen (gleiche Reihenfolge und Aussparungen wie auf der Karte)
@@ -2261,7 +2261,7 @@
         { label: '📤  Teilen', primary: true, onClick: viewOnly ? shareSnapshot : shareMenu },
         { label: '🔍  Adresse suchen', primary: true, onClick: searchAddress },
         ...(LIVE && LIVE.on() ? [{ label: LIVE.label(), primary: true, onClick: () => setTimeout(LIVE.menu) }] : []),
-        ...(viewOnly || CFG.privat ? [] : [{ label: '🖨  Drucken (A1)', primary: true, onClick: startPrint }]),
+        ...(viewOnly || CFG.privat ? [] : [{ label: '🖨  Drucken (A1, A3, A4)', primary: true, onClick: startPrint }]),
         ...(viewOnly || CFG.privat ? [] : [{ label: '🏠  Dashboard (Skizzen)', primary: true, onClick: showDash }]),
         { label: '⚙️  Einstellungen', primary: true, onClick: () => setTimeout(settingsMenu) },
         { label: 'ℹ️  Infos / Anleitung', primary: true, onClick: () => setTimeout(infoMenu) },
@@ -3205,22 +3205,30 @@
       document.getElementById('shareView').classList.add('open');
     }
 
-    // ---------- Drucken A1 ----------
-    // Kartenausschnitt als PDF im Format A1 (59,4 × 84,1 cm), Einsatzort in der Mitte, immer genordet.
+    // ---------- Kartendruck (A1, A3, A4) ----------
+    // Kartenausschnitt als PDF im Format A1, A3 oder A4, Einsatzort in der Mitte, immer genordet.
+    // Der Massstab stimmt auf jedem Format, wenn mit «Tatsächliche Grösse / 100 %» gedruckt wird.
     // Die Seite wird in Streifen gezeichnet (iPhone erlaubt nur ~16 Mio. Bildpunkte pro Bild)
-    // und als JPEG-Bilder in ein selbst geschriebenes PDF gelegt. Karte: immer Luftbild (SWISSIMAGE).
+    // und als JPEG-Bilder in ein selbst geschriebenes PDF gelegt.
+    // Karte: Vektor (Standard, Bastian 2026-12-23) oder Luftbild (SWISSIMAGE).
     const PRINT_DPI = 150;
     const PX_MM = PRINT_DPI / 25.4;            // Druck-Bildpunkte pro Millimeter
     const PRINT_SCALES = [500, 1000, 2000, 5000];
     const PRINT_KEY = PFX + 'druck';
     const PRINT_U = 0.5 * PX_MM;               // ein «Bildschirmpunkt» der Symbole = 0,5 mm auf dem Papier
     let printFrame = null;
+    // Papierformate in mm (lange, kurze Seite); k: Grösse von Schrift, Kopf- und Fusszeile im Verhältnis zu A1
+    const PRINT_PAPER = { A1: { L: 841, S: 594, k: 1 }, A3: { L: 420, S: 297, k: 0.55 }, A4: { L: 297, S: 210, k: 0.42 } };
+    const PRINT_ART = { vektor: 'Vektor', luftbild: 'Luftbild' };
     let printOpts = Object.assign({ quer: true, scale: 1000 }, lsGet(PRINT_KEY, {}));
+    if (!PRINT_PAPER[printOpts.paper]) printOpts.paper = 'A1';
+    if (!PRINT_ART[printOpts.art]) printOpts.art = 'vektor';
 
     // Seitenaufbau in Millimetern: Rand, Kopfzeile, Karte, Fusszeile
-    function printLayout(quer) {
-      const W = quer ? 841 : 594, H = quer ? 594 : 841, m = 10, head = 30, foot = 16;
-      return { W, H, m, head, foot, map: { x: m, y: m + head + 3, w: W - 2 * m, h: H - 2 * m - head - foot - 6 } };
+    function printLayout(o) {
+      const P = PRINT_PAPER[o.paper] || PRINT_PAPER.A1, k = P.k;
+      const W = o.quer ? P.L : P.S, H = o.quer ? P.S : P.L, m = Math.max(7, 10 * k), head = 30 * k, foot = 16 * k;
+      return { W, H, m, k, head, foot, map: { x: m, y: m + head + 3 * k, w: W - 2 * m, h: H - 2 * m - head - foot - 6 * k } };
     }
     // Einsatzort: Adress-Nadel, sonst Adresse des aktiven Einsatzes, sonst nichts
     function printEinsatzort() {
@@ -3237,7 +3245,7 @@
     }
     // Ecken des Kartenbereichs auf dem Blatt (für den roten Rahmen auf der Karte)
     function printBounds(c, o) {
-      const lay = printLayout(o.quer), zp = printZoom(c.lat, o.scale), crs = L.CRS.EPSG3857;
+      const lay = printLayout(o), zp = printZoom(c.lat, o.scale), crs = L.CRS.EPSG3857;
       const mid = crs.latLngToPoint(L.latLng(c.lat, c.lng), zp);
       const hw = (lay.map.w * PX_MM) / 2, hh = (lay.map.h * PX_MM) / 2;
       return L.latLngBounds(crs.pointToLatLng(L.point(mid.x - hw, mid.y + hh), zp), crs.pointToLatLng(L.point(mid.x + hw, mid.y - hh), zp));
@@ -3312,9 +3320,19 @@
       const pick = (o) => { Object.assign(printOpts, o); lsSet(PRINT_KEY, printOpts); updatePrintFrame(); fitPrintFrame(); renderUI(); };
       const title = document.createElement('div');
       title.className = 'editTitle';
-      title.textContent = printOnly ? '🖨 Kartendruck A1' : '🖨 Drucken A1';
+      title.textContent = printOnly ? '🖨 Kartendruck' : '🖨 Drucken';
       panel.appendChild(title);
-      panel.appendChild(seg([['Querformat', true], ['Hochformat', false]], (v) => printOpts.quer === v, (v) => pick({ quer: v })));
+      // Papier und Ausrichtung in einer Zeile, damit die Leiste nicht zu viel Karte verdeckt
+      const top = document.createElement('div');
+      top.style.cssText = 'display:flex;gap:6px';
+      const paper = seg(Object.keys(PRINT_PAPER).map((p) => [p, p]), (v) => printOpts.paper === v, (v) => pick({ paper: v }));
+      const fmt = seg([['Quer', true], ['Hoch', false]], (v) => printOpts.quer === v, (v) => pick({ quer: v }));
+      paper.style.flex = '3'; fmt.style.flex = '2';
+      top.append(paper, fmt);
+      panel.appendChild(top);
+      const art = seg(Object.keys(PRINT_ART).map((a) => [PRINT_ART[a], a]), (v) => printOpts.art === v, (v) => pick({ art: v }));
+      art.style.marginTop = '6px';
+      panel.appendChild(art);
       const sc = seg(PRINT_SCALES.map((s) => ['1:' + s, s]), (v) => printOpts.scale === v, (v) => pick({ scale: v }));
       sc.style.marginTop = '6px';
       panel.appendChild(sc);
@@ -3358,73 +3376,76 @@
     // Kopf- und Fusszeile, Rahmen, Nordpfeil, Massstabsbalken (alles in Druck-Bildpunkten)
     function drawPrintFrame(ctx, lay, info) {
       const mm = (v) => v * PX_MM;
+      const k = lay.k, sz = (v) => mm(v * k); // Grössen wachsen mit dem Papier
+      const font = (w, v) => (w ? w + ' ' : '') + Math.round(sz(v)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
       const mp = lay.map;
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, mm(lay.W), mm(mp.y));
       ctx.fillRect(0, mm(mp.y + mp.h), mm(lay.W), mm(lay.H - mp.y - mp.h));
       ctx.fillRect(0, 0, mm(mp.x), mm(lay.H));
       ctx.fillRect(mm(mp.x + mp.w), 0, mm(lay.W - mp.x - mp.w), mm(lay.H));
-      ctx.lineWidth = mm(0.6);
+      ctx.lineWidth = Math.max(1, sz(0.6));
       ctx.strokeStyle = '#000';
       ctx.strokeRect(mm(mp.x), mm(mp.y), mm(mp.w), mm(mp.h));
       // Kopfzeile: Logo, Titel, Adresse links; Massstab und Nordpfeil rechts
       const top = lay.m;
       const logo = document.getElementById('logo');
       let tx = lay.m;
-      if (logo.complete && logo.naturalWidth) { ctx.drawImage(logo, mm(lay.m), mm(top), mm(lay.head), mm(lay.head)); tx += lay.head + 6; }
+      if (logo.complete && logo.naturalWidth) { ctx.drawImage(logo, mm(lay.m), mm(top), mm(lay.head), mm(lay.head)); tx += lay.head + 6 * k; }
       ctx.fillStyle = '#D32F2F';
-      ctx.fillRect(mm(tx - 3), mm(top + 1), mm(1.6), mm(lay.head - 2));
+      ctx.fillRect(mm(tx - 3 * k), sz(1) + mm(top), Math.max(1, sz(1.6)), mm(lay.head) - sz(2));
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = '#111';
-      ctx.font = '800 ' + Math.round(mm(11)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
-      ctx.fillText(info.title, mm(tx), mm(top + 11), mm(lay.W * 0.55));
-      ctx.font = '600 ' + Math.round(mm(6)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.font = font(800, 11);
+      ctx.fillText(info.title, mm(tx), mm(top) + sz(11), mm(lay.W * 0.55));
+      ctx.font = font(600, 6);
       ctx.fillStyle = '#333';
-      if (info.address) ctx.fillText(info.address, mm(tx), mm(top + 20), mm(lay.W * 0.55));
-      ctx.font = Math.round(mm(4.5)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      if (info.address) ctx.fillText(info.address, mm(tx), mm(top) + sz(20), mm(lay.W * 0.55));
+      ctx.font = font('', 4.5);
       ctx.fillStyle = '#555';
-      ctx.fillText(info.sub, mm(tx), mm(top + 28), mm(lay.W * 0.55));
+      ctx.fillText(info.sub, mm(tx), mm(top) + sz(28), mm(lay.W * 0.55));
       // Nordpfeil
-      const nx = lay.W - lay.m - 12, ny = top + 15;
+      const nx = mm(lay.W - lay.m) - sz(12), ny = mm(top) + sz(15);
       ctx.save();
-      ctx.translate(mm(nx), mm(ny));
+      ctx.translate(nx, ny);
       ctx.fillStyle = '#111';
-      ctx.beginPath(); ctx.moveTo(0, mm(-13)); ctx.lineTo(mm(6), mm(7)); ctx.lineTo(0, mm(3)); ctx.closePath(); ctx.fill();
-      ctx.lineWidth = mm(0.6);
-      ctx.beginPath(); ctx.moveTo(0, mm(-13)); ctx.lineTo(mm(-6), mm(7)); ctx.lineTo(0, mm(3)); ctx.closePath(); ctx.stroke();
-      ctx.font = '800 ' + Math.round(mm(7)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.beginPath(); ctx.moveTo(0, sz(-13)); ctx.lineTo(sz(6), sz(7)); ctx.lineTo(0, sz(3)); ctx.closePath(); ctx.fill();
+      ctx.lineWidth = Math.max(1, sz(0.6));
+      ctx.beginPath(); ctx.moveTo(0, sz(-13)); ctx.lineTo(sz(-6), sz(7)); ctx.lineTo(0, sz(3)); ctx.closePath(); ctx.stroke();
+      ctx.font = font(800, 7);
       ctx.textAlign = 'center';
-      ctx.fillText('N', 0, mm(15));
+      ctx.fillText('N', 0, sz(15));
       ctx.restore();
       ctx.textAlign = 'right';
       ctx.fillStyle = '#111';
-      ctx.font = '800 ' + Math.round(mm(9)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
-      ctx.fillText('Massstab 1:' + info.scale.toLocaleString('de-CH'), mm(nx - 16), mm(top + 12));
-      ctx.font = '600 ' + Math.round(mm(5)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.font = font(800, 9);
+      ctx.fillText('Massstab 1:' + info.scale.toLocaleString('de-CH'), nx - sz(16), mm(top) + sz(12));
+      ctx.font = font(600, 5);
       ctx.fillStyle = '#333';
-      ctx.fillText('A1 · Stand ' + info.stamp, mm(nx - 16), mm(top + 21));
-      // Fusszeile: Massstabsbalken links, Quelle rechts
-      const fy = mp.y + mp.h + 5;
-      const barM = { 500: 50, 1000: 100, 2000: 200, 5000: 500 }[info.scale] || info.scale / 10; // Meter, = 100 mm
-      const barMm = (barM * 1000) / info.scale;
-      ctx.lineWidth = mm(0.4);
+      ctx.fillText(info.paper + ' · Stand ' + info.stamp, nx - sz(16), mm(top) + sz(21));
+      // Fusszeile: Massstabsbalken links (runde Meterzahl, etwa 10 cm auf A1), Quelle rechts
+      const fy = mm(mp.y + mp.h) + sz(5);
+      const want = (info.scale * 100 * k) / 1000; // Meter für die gewünschte Balkenlänge
+      const barM = [10, 20, 25, 50, 100, 200, 250, 500, 1000].filter((v) => v <= want).pop() || 10;
+      const barPx = mm((barM * 1000) / info.scale);
+      ctx.lineWidth = Math.max(1, sz(0.4));
       ctx.strokeStyle = '#000';
       for (let i = 0; i < 4; i++) {
         ctx.fillStyle = i % 2 ? '#fff' : '#000';
-        ctx.fillRect(mm(lay.m + (i * barMm) / 4), mm(fy), mm(barMm / 4), mm(3));
+        ctx.fillRect(mm(lay.m) + (i * barPx) / 4, fy, barPx / 4, sz(3));
       }
-      ctx.strokeRect(mm(lay.m), mm(fy), mm(barMm), mm(3));
+      ctx.strokeRect(mm(lay.m), fy, barPx, sz(3));
       ctx.fillStyle = '#111';
-      ctx.font = '600 ' + Math.round(mm(4)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.font = font(600, 4);
       ctx.textBaseline = 'top';
       ctx.textAlign = 'center';
-      [0, barM / 2, barM].forEach((v, i) => ctx.fillText(v + (i === 2 ? ' m' : ''), mm(lay.m + (i * barMm) / 2), mm(fy + 4.5)));
+      [0, barM / 2, barM].forEach((v, i) => ctx.fillText(v + (i === 2 ? ' m' : ''), mm(lay.m) + (i * barPx) / 2, fy + sz(4.5)));
       ctx.textAlign = 'right';
-      ctx.font = Math.round(mm(4)) + 'px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+      ctx.font = font('', 4);
       ctx.fillStyle = '#444';
-      ctx.fillText('Kartenmitte ' + info.center.lat.toFixed(5) + ', ' + info.center.lng.toFixed(5) + ' (WGS84) · Karte genordet', mm(lay.W - lay.m), mm(fy));
-      ctx.fillText('Luftbild © swisstopo (SWISSIMAGE) · ' + APP_NAME + (COPYRIGHT ? ' ' + COPYRIGHT : ''), mm(lay.W - lay.m), mm(fy + 6));
+      ctx.fillText('Kartenmitte ' + info.center.lat.toFixed(5) + ', ' + info.center.lng.toFixed(5) + ' (WGS84) · Karte genordet', mm(lay.W - lay.m), fy);
+      ctx.fillText((info.art === 'vektor' ? 'Karte © swisstopo (Basiskarte)' : 'Luftbild © swisstopo (SWISSIMAGE)') + ' · ' + APP_NAME + (COPYRIGHT ? ' ' + COPYRIGHT : ''), mm(lay.W - lay.m), fy + sz(6));
     }
 
     // Minimales PDF: eine Seite, darauf die JPEG-Streifen untereinander
@@ -3457,9 +3478,69 @@
     function printProgress(text) {
       document.getElementById('dialogText').textContent = text;
     }
+    // Vektorkarte fürs Papier: eine unsichtbare MapLibre-Karte zeichnet den Kartenbereich in Stücken
+    // (je etwa 2000 Druck-Bildpunkte, so gross darf ein WebGL-Bild auch auf dem iPhone sein).
+    // Ein Bildschirmpunkt der Karte = PRINT_U Druck-Bildpunkte, wie bei den Symbolen: Schrift und Strassen
+    // sehen auf dem Papier gleich aus wie auf dem Bildschirm. Jedes Stück wird als JPEG zwischengespeichert.
+    async function renderVectorPieces(o, onProgress) {
+      await loadMapLibre();
+      const css = Math.round(2048 / PRINT_U), step = css * PRINT_U; // Grösse eines Stücks in Bildschirm- bzw. Druck-Bildpunkten
+      const div = document.createElement('div');
+      div.style.cssText = 'position:fixed;left:-20000px;top:0;width:' + css + 'px;height:' + css + 'px;pointer-events:none';
+      document.body.appendChild(div);
+      const crs = L.CRS.EPSG3857;
+      const wait = (ev, ms) => new Promise((res, rej) => {
+        const t = setTimeout(() => rej(new Error('vektor')), ms);
+        m.once(ev, () => { clearTimeout(t); res(); });
+      });
+      const ll0 = crs.pointToLatLng(L.point(o.ox + step / 2, o.oy + step / 2), o.zp);
+      const m = new maplibregl.Map({ container: div, style: BASE_MAPS.vektor.style, interactive: false, attributionControl: false,
+        preserveDrawingBuffer: true, fadeDuration: 0, pixelRatio: PRINT_U,
+        center: [ll0.lng, ll0.lat], zoom: o.zp - Math.log2(PRINT_U) - 1 });
+      const pieces = [];
+      try {
+        await wait('load', 30000);
+        const nx = Math.ceil(o.mapW / step), ny = Math.ceil(o.mapH / step);
+        for (let j = 0; j < ny; j++) {
+          for (let i = 0; i < nx; i++) {
+            onProgress(pieces.length, nx * ny);
+            const ll = crs.pointToLatLng(L.point(o.ox + (i + 0.5) * step, o.oy + (j + 0.5) * step), o.zp);
+            m.jumpTo({ center: [ll.lng, ll.lat] });
+            // warten, bis alle Kartenteile, Schriften und Zeichen geladen und gezeichnet sind
+            for (let tries = 0; tries < 20; tries++) {
+              const idle = wait('idle', 30000);
+              m.triggerRepaint();
+              await idle;
+              await new Promise((r) => setTimeout(r, 250));
+              if (m.loaded() && m.areTilesLoaded()) break;
+            }
+            const done = wait('render', 5000);
+            m.triggerRepaint();
+            await done;
+            const blob = await new Promise((res) => m.getCanvas().toBlob(res, 'image/jpeg', 0.92));
+            if (!blob) throw new Error('vektor');
+            pieces.push({ x: o.mapX + i * step, y: o.mapY + j * step, w: step, h: step, blob });
+          }
+        }
+      } finally {
+        m.remove();
+        div.remove();
+      }
+      return pieces;
+    }
+    // zwischengespeichertes Kartenstück fürs Zeichnen auspacken
+    async function pieceImage(blob) {
+      if (window.createImageBitmap) return createImageBitmap(blob);
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+      URL.revokeObjectURL(url);
+      return img;
+    }
     async function makePrintPdf() {
       const o = Object.assign({}, printOpts), c = mode.center;
-      const lay = printLayout(o.quer), mp = lay.map;
+      const vek = o.art === 'vektor', artName = vek ? 'Karte' : 'Luftbild';
+      const lay = printLayout(o), mp = lay.map;
       const zp = printZoom(c.lat, o.scale);
       const zt = Math.max(0, Math.min(BASE_MAPS.luftbild.nativeMax, Math.ceil(zp - 0.35)));
       const crs = L.CRS.EPSG3857;
@@ -3469,20 +3550,22 @@
       const ox = mid.x - mapW / 2, oy = mid.y - mapH / 2; // Welt-Bildpunkt (bei zp) der oberen linken Kartenecke
       // benötigte Kacheln
       const f = Math.pow(2, zp - zt), ts = 256 * f;
-      const tiles = [];
+      let tiles = [];
       const n = Math.pow(2, zt);
-      for (let ty = Math.floor(oy / ts); ty * ts < oy + mapH; ty++) {
+      for (let ty = Math.floor(oy / ts); !vek && ty * ts < oy + mapH; ty++) {
         for (let tx = Math.floor(ox / ts); tx * ts < ox + mapW; tx++) {
           if (ty < 0 || ty >= n) continue;
           const x = ((tx % n) + n) % n;
-          tiles.push({ x: mapX + tx * ts - ox, y: mapY + ty * ts - oy, url: BASE_MAPS.luftbild.url.replace('{z}', zt).replace('{x}', x).replace('{y}', ty) });
+          tiles.push({ x: mapX + tx * ts - ox, y: mapY + ty * ts - oy, w: ts + 0.6, h: ts + 0.6, url: BASE_MAPS.luftbild.url.replace('{z}', zt).replace('{x}', x).replace('{y}', ty) });
         }
       }
-      dialog('PDF wird erstellt …', 'Luftbild wird geladen …', [], false);
+      dialog('PDF wird erstellt …', artName + ' wird geladen …', [], false);
       document.getElementById('dialog').onclick = null;
       try {
-        await loadTiles(tiles, (d, all) => printProgress('Luftbild wird geladen: ' + Math.round((d / all) * 100) + ' %'));
-        const missing = tiles.filter((t) => !t.img).length;
+        const prog = (d, all) => printProgress(artName + ' wird geladen: ' + Math.round((d / all) * 100) + ' %');
+        if (vek) tiles = await renderVectorPieces({ ox, oy, zp, mapX, mapY, mapW, mapH }, prog);
+        else await loadTiles(tiles, prog);
+        const missing = vek ? 0 : tiles.filter((t) => !t.img).length;
         if (missing > tiles.length * 0.5) throw new Error('tiles');
         const sk = !viewOnly && activeId && findSketch(activeId);
         const e = printEinsatzort();
@@ -3490,8 +3573,8 @@
         const info = {
           title: printOnly ? printTitle() : viewOnly ? 'Geteilte Lage' : sk ? sk.name : APP_NAME,
           address: (mode.onOrt && e && e.label) || (!printOnly && sk && sk.ort) || '',
-          sub: (printOnly ? 'Feuerwehr' : APP_NAME) + ' · Druck A1 ' + (o.quer ? 'quer' : 'hoch') + ' · ' + (mode.onOrt ? 'Einsatzort in der Mitte' : 'Kartenmitte gewählt'),
-          stamp, scale: o.scale, center: c,
+          sub: (printOnly ? 'Feuerwehr' : APP_NAME) + ' · Druck ' + o.paper + ' ' + (o.quer ? 'quer' : 'hoch') + ' · ' + PRINT_ART[o.art] + ' · ' + (mode.onOrt ? 'Einsatzort in der Mitte' : 'Kartenmitte gewählt'),
+          stamp, scale: o.scale, center: c, paper: o.paper, art: o.art,
         };
         // Einträge: wie auf dem Bildschirm bei Zoomstufe zv, jeder Punkt PRINT_U Druck-Bildpunkte gross
         const zv = zp - Math.log2(PRINT_U);
@@ -3514,7 +3597,11 @@
           ctx.imageSmoothingQuality = 'high';
           ctx.fillStyle = '#e8e8e8';
           ctx.fillRect(mapX, mapY, mapW, mapH);
-          tiles.forEach((t) => { if (t.img && t.y < y0 + h && t.y + ts > y0) ctx.drawImage(t.img, t.x, t.y, ts + 0.6, ts + 0.6); });
+          for (const t of tiles) {
+            if (!(t.y < y0 + h && t.y + t.h > y0)) continue;
+            if (t.img) ctx.drawImage(t.img, t.x, t.y, t.w, t.h);
+            else if (t.blob) { const b = await pieceImage(t.blob); ctx.drawImage(b, t.x, t.y, t.w, t.h); if (b.close) b.close(); }
+          }
           ctx.save();
           ctx.beginPath(); ctx.rect(mapX, mapY, mapW, mapH); ctx.clip();
           ctx.translate(mapX, mapY);
@@ -3527,15 +3614,16 @@
         }
         canvas.width = canvas.height = 1; // Speicher freigeben (iPhone)
         const pdf = buildPdf((lay.W * 72) / 25.4, (lay.H * 72) / 25.4, strips);
-        const name = APP_FILE + '-A1-' + stamp.replace(/[ .:]/g, '-') + '.pdf';
+        const name = APP_FILE + '-' + o.paper + '-' + stamp.replace(/[ .:]/g, '-') + '.pdf';
         const file = new File([pdf], name, { type: 'application/pdf' });
         document.getElementById('dialog').classList.remove('open');
         if (!printOnly) setMode({ kind: 'ansehen' });
         showPrintResult(file, preview.toDataURL('image/jpeg', 0.85), missing);
       } catch (err) {
         document.getElementById('dialog').classList.remove('open');
-        dialog('PDF geht gerade nicht', err && err.message === 'tiles'
-          ? 'Das Luftbild konnte nicht geladen werden. Prüfe die Internetverbindung und versuche es nochmals.'
+        dialog('PDF geht gerade nicht', err && (err.message === 'tiles' || err.message === 'vektor' || err.message === 'script')
+          ? (vek ? 'Die Vektorkarte' : 'Das Luftbild') + ' konnte nicht geladen werden. Prüfe die Internetverbindung und versuche es nochmals'
+            + (vek ? ' oder wähle «Luftbild».' : '.')
           : 'Das PDF konnte auf diesem Gerät nicht erstellt werden. Versuche einen kleineren Massstab (z. B. 1:2000) oder nimm den PC.', [{ label: 'OK', primary: true }]);
       }
     }
@@ -3543,8 +3631,10 @@
       const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
       const mb = (file.size / 1e6).toFixed(1).replace('.', ',');
       document.getElementById('shareImg').src = previewUrl;
-      document.getElementById('shareNote').textContent = (printAuto ? 'Automatisch vorbereitet für den Einsatz (' + (printOpts.quer ? 'quer' : 'hoch') + ', 1:' + printOpts.scale + '). Ändern: «Schliessen». ' : '')
-        + 'A1-PDF (' + mb + ' MB). Zum Drucken an einen Plotter oder Copy-Shop schicken und «Tatsächliche Grösse / 100 %» wählen.'
+      const p = printOpts.paper;
+      document.getElementById('shareNote').textContent = (printAuto ? 'Automatisch vorbereitet für den Einsatz (' + p + ' ' + (printOpts.quer ? 'quer' : 'hoch') + ', 1:' + printOpts.scale + ', ' + PRINT_ART[printOpts.art] + '). Ändern: «Schliessen». ' : '')
+        + p + '-PDF (' + mb + ' MB). '
+        + (p === 'A1' ? 'Zum Drucken an einen Plotter oder Copy-Shop schicken' : 'Auf ' + p + '-Papier drucken') + ' und «Tatsächliche Grösse / 100 %» wählen, damit der Massstab stimmt.'
         + (missing ? ' Achtung: ' + missing + ' Kartenstücke fehlen (grau).' : '');
       printAuto = false;
       const btns = document.getElementById('shareButtons');
