@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.12.0';
+const VERSION = '1.13.0';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -84,6 +84,7 @@ function start() {
   F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => {
     if (!d.exists() && d.metadata.fromCache) return; // noch nichts vom Server: gemerkten Wert behalten
     const v = d.exists() ? d.data() : {}; S.pdUpd = v.upd || 0; S.pdBy = v.by || '';
+    S.kat = Array.isArray(v.kat) ? v.kat.filter(k => k && k.id && k.name) : null;
     if (window.FWPlattform) FWPlattform.setPlanDef(v.radius); renderAll(); renderSet();
   }, e => console.warn('config/plaene', e));
   if (window.FWOffline && !(window.FWDemo && FWDemo.on)) FWOffline.auto({ F, fs });   // Offlinemodus: Vorrat alle 12 Std. nachladen
@@ -97,13 +98,21 @@ function writeIndex() {
 /* ---------- Übersicht ---------- */
 const gemeinde = o => o.gemeinde || (String(o.adr || '').match(/\d{4}\s+([^,]+)$/) || [])[1] || '';
 const isOld = o => { const m = String(o.pruef || '').match(/(\d{1,2})\.(\d{4})/); if (!m) return false; return new Date(+m[2], +m[1] - 1, 1) < new Date(); };
+/* Kategorien (config/plaene.kat): «merkmal» = alle Pläne mit diesem Merkmal, «temp» = alle temporären, «frei» = Pläne selbst zuordnen (Feld kat am Plan).
+   Ein Plan kann in mehreren Kategorien sein. Anlegen, umbenennen, löschen: wer Pläne bearbeiten darf. */
+const DEFKAT = [{ id: 'bma', name: 'BMA', art: 'merkmal', merkmal: 'BMA' }, { id: 'temp', name: 'Temporäre Einsatzpläne', art: 'temp' }];
+const kats = () => Array.isArray(S.kat) ? S.kat : DEFKAT;
+const inKat = (o, k) => k.art === 'merkmal' ? (o.tags || []).includes(k.merkmal) : k.art === 'temp' ? !!o.bis : (o.kat || []).includes(k.id);
 function filtered() {
-  const q = nrm(S.q).trim();
-  return S.list.filter(o => (!S.gem || gemeinde(o) === S.gem) && (!q || nrm(o.name + ' ' + o.adr + ' ' + o.typ + ' ' + (o.tags || []).join(' ')).includes(q)));
+  const q = nrm(S.q).trim(), K = S.k && kats().find(k => k.id === S.k);
+  return S.list.filter(o => (!S.gem || gemeinde(o) === S.gem) && (!K || inKat(o, K)) && (!q || nrm(o.name + ' ' + o.adr + ' ' + o.typ + ' ' + (o.tags || []).join(' ')).includes(q)));
 }
 function renderChips() {
   const g = [...new Set(S.list.map(gemeinde).filter(Boolean))].sort();
   $('#cG').innerHTML = ['', ...g].map(x => `<button type="button" data-g="${esc(x)}" class="${S.gem === x ? 'on' : ''}">${esc(x || 'Alle')}</button>`).join('');
+  if (S.k && !kats().some(k => k.id === S.k)) S.k = '';
+  $('#cK').innerHTML = '<span class="kl">Kategorien</span>' + kats().map(k => `<button type="button" data-k="${esc(k.id)}" class="${S.k === k.id ? 'on' : ''}">${esc(k.name)} <span class="n">${S.list.filter(o => inKat(o, k)).length}</span></button>`).join('')
+    + (may('bearbeiten') ? '<button type="button" class="add" data-k="+">+ Kategorie erstellen</button>' : '');
 }
 function renderList() {
   const l = filtered();
@@ -206,6 +215,7 @@ tab(localStorage.getItem('pl-tab') || 'liste');
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { tab(b.dataset.t); scrollTo(0, 0); } });
 $('#q').addEventListener('input', e => { S.q = e.target.value; renderList(); renderMap(); });
 $('#cG').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; S.gem = b.dataset.g; renderAll(); });
+$('#cK').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; if (b.dataset.k === '+') return katForm(null); S.k = S.k === b.dataset.k ? '' : b.dataset.k; renderAll(); });
 $('#list').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return;
   if (matchMedia('(max-width:600px)').matches) { tab('karte'); scrollTo(0, 0); if (map) map.invalidateSize(); }   // Karte zuerst sichtbar, sonst passt der Ausschnitt nicht
   select(b.dataset.o, true); }); // Handy: zur Karte wechseln und Plan zeigen
@@ -404,7 +414,11 @@ $('#gParz').onclick = async () => {
 $('#gUndo').onclick = () => { fline.pop(); drawF(); };
 $('#gClear').onclick = () => { fline = []; drawF(); };
 const f = $('#fF');
-function renderTags() { $('#cT').innerHTML = TAGS.map(t => `<button type="button" data-t="${esc(t)}" class="${ftags.includes(t) ? 'on' : ''}">${esc(t)}</button>`).join(''); }
+function renderTags() { $('#cT').innerHTML = TAGS.map(t => `<button type="button" data-t="${esc(t)}" class="${ftags.includes(t) ? 'on' : ''}">${esc(t)}</button>`).join(''); renderKatF(); }
+let fkat = [];
+function renderKatF() { const F2 = kats().filter(k => k.art === 'frei'); $('#katFL').hidden = !F2.length;
+  $('#cKF').innerHTML = F2.map(k => `<button type="button" data-kf="${esc(k.id)}" class="${fkat.includes(k.id) ? 'on' : ''}">${esc(k.name)}</button>`).join(''); }
+$('#cKF').addEventListener('click', e => { const b = e.target.closest('[data-kf]'); if (!b) return; const k = b.dataset.kf; fkat = fkat.includes(k) ? fkat.filter(x => x !== k) : [...fkat, k]; renderKatF(); });
 $('#cT').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; const t = b.dataset.t; ftags = ftags.includes(t) ? ftags.filter(x => x !== t) : [...ftags, t]; renderTags(); });
 function drawF() {
   if (!fmap) return;
@@ -438,7 +452,7 @@ function openForm(o) {
   edit = o || null; f.reset(); $('#fErr').textContent = '';
   fdocs = docsOf(o).map(d => ({ titel: d.titel || d.name.replace(/\.pdf$/i, ''), meta: d, file: null })); renderDocsF();
   $('#fT').textContent = o ? 'Einsatzplan bearbeiten' : 'Neuer Einsatzplan';
-  ftags = o ? [...(o.tags || [])] : []; renderTags();
+  ftags = o ? [...(o.tags || [])] : []; fkat = o ? [...(o.kat || [])] : (S.k && (kats().find(k => k.id === S.k) || {}).art === 'frei' ? [S.k] : []); renderTags();
   fpos = o && o.lat != null ? { lat: o.lat, lng: o.lng } : null;
   fline = o ? ptsOf(o) : []; setGeo(o && o.geo ? o.geo : 'punkt', true);
   if (o) { for (const k of ['name', 'typ', 'adr', 'stand', 'pruef', 'bem', 'trig']) if (o[k] != null) f.elements[k].value = o[k]; f.elements.radius.value = RAD(o); f.elements.rStd.checked = !eigen(o); stdF(); }
@@ -510,7 +524,7 @@ f.addEventListener('submit', async e => {
   const id = edit ? edit.id : uid(), now = Date.now();
   const data = { name: v('name'), typ: v('typ'), adr: v('adr'), gemeinde: (v('adr').match(/\d{4}\s+([^,]+)$/) || [])[1] || '', lat: repr.lat, lng: repr.lng, radius: +f.elements.radius.value, geo: fgeo,
     ...(fgeo === 'punkt' ? { rEigen: !f.elements.rStd.checked } : {}), line: fgeo === 'punkt' ? [] : encL(fline),
-    stand: v('stand'), pruef: v('pruef'), tags: ftags, bem: v('bem'), trig: v('trig'), upd: now, by: S.user.email, test: true, created: edit ? (edit.created || now) : now,
+    stand: v('stand'), pruef: v('pruef'), tags: ftags, kat: fkat.filter(id => kats().some(k => k.id === id && k.art === 'frei')), bem: v('bem'), trig: v('trig'), upd: now, by: S.user.email, test: true, created: edit ? (edit.created || now) : now,
     bis, erst: edit ? (edit.erst || null) : String(S.user.email || '').toLowerCase() };
   $('#bSave').disabled = true;
   try {
@@ -537,6 +551,36 @@ f.addEventListener('submit', async e => {
   $('#bSave').disabled = false;
 });
 
+/* ---------- Kategorien erstellen / ändern / löschen ---------- */
+let kEdit = null;
+function katForm(k) {
+  if (!S.user) return msg('Zuerst anmelden'); if (!may('bearbeiten')) return msg('Nur wer Einsatzpläne bearbeiten darf, kann Kategorien anlegen');
+  kEdit = k; const fk = $('#fKat'); fk.reset(); $('#kErr').textContent = ''; $('#kT').textContent = k ? 'Kategorie ändern' : 'Kategorie erstellen';
+  fk.elements.kmerk.innerHTML = TAGS.map(t => `<option>${esc(t)}</option>`).join('');
+  if (k) { fk.elements.kname.value = k.name; fk.elements.kart.value = k.art; if (k.merkmal) fk.elements.kmerk.value = k.merkmal; }
+  fk.elements.kart.disabled = !!k; $('#kDel').hidden = !k; katArt(); $('#dKat').showModal();
+}
+function katArt() { const a = $('#fKat').elements.kart.value; $('#kMerkL').hidden = a !== 'merkmal'; $('#kInfo').textContent = a === 'frei' ? 'Beim Plan unter «Bearbeiten» die Kategorie antippen.' : a === 'temp' ? 'Alle Pläne mit «Temporärer Plan» erscheinen automatisch.' : 'Alle Pläne mit diesem Merkmal erscheinen automatisch.'; }
+$('#fKat').elements.kart.addEventListener('change', katArt);
+async function katSave(list, done) {
+  $('#kErr').textContent = 'Speichert …';
+  try { await F.setDoc(F.doc(fs, 'config', 'plaene'), { kat: list, radius: planDef(), upd: Date.now(), by: S.user.email }, { merge: true }); }
+  catch (x) { $('#kErr').textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  S.kat = list; $('#dKat').close(); renderAll(); renderSetKat(); msg(done);
+}
+$('#fKat').addEventListener('submit', e => {
+  if (!e.submitter || e.submitter.value !== 'ok') return; e.preventDefault();
+  const fk = $('#fKat').elements, name = fk.kname.value.trim().slice(0, 40), art = kEdit ? kEdit.art : fk.kart.value;
+  if (!name) { $('#kErr').textContent = 'Bitte einen Namen eingeben.'; return; }
+  if (kats().some(k => k !== kEdit && nrm(k.name) === nrm(name))) { $('#kErr').textContent = 'Diese Kategorie gibt es schon.'; return; }
+  const k = { id: kEdit ? kEdit.id : 'k' + uid(), name, art, ...(art === 'merkmal' ? { merkmal: fk.kmerk.value } : {}) };
+  katSave(kEdit ? kats().map(x => x.id === kEdit.id ? k : x) : [...kats(), k], kEdit ? 'Kategorie geändert' : `Kategorie «${name}» erstellt`);
+});
+$('#kDel').onclick = () => { if (!kEdit || !confirm(`Kategorie «${kEdit.name}» löschen? Die Pläne bleiben erhalten.`)) return; katSave(kats().filter(x => x.id !== kEdit.id), 'Kategorie gelöscht'); };
+function renderSetKat() { const u = $('#sKat'); if (!u) return; u.innerHTML = kats().map(k => `<li><span class="tx"><b>${esc(k.name)}</b><small>${k.art === 'merkmal' ? 'automatisch: Merkmal ' + esc(k.merkmal) : k.art === 'temp' ? 'automatisch: temporäre Pläne' : 'Pläne selbst zuordnen'}</small></span><button type="button" data-ke="${esc(k.id)}">Ändern</button></li>`).join(''); }
+$('#sKat').addEventListener('click', e => { const b = e.target.closest('[data-ke]'); if (b) katForm(kats().find(k => k.id === b.dataset.ke)); });
+$('#sKatAdd').onclick = () => katForm(null);
+
 /* ---------- ⚙ Einstellungen: Standard-Distanz ---------- */
 const dt = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + hm(t); };
 function renderSet() {
@@ -544,7 +588,7 @@ function renderSet() {
   n.value = planDef(); $('#sRV').textContent = planDef() + ' m';
   $('#sMeta').textContent = S.pdUpd ? `Zuletzt geändert ${dt(S.pdUpd)}${S.pdBy ? ' von ' + S.pdBy : ''}` : 'Noch nicht geändert (Voreinstellung 50 m).';
 }
-$('#bSet').onclick = () => { if (!may('bearbeiten')) return; S.setDirty = false; $('#sErr').textContent = ''; $('#dSet').showModal(); renderSet(); };
+$('#bSet').onclick = () => { if (!may('bearbeiten')) return; S.setDirty = false; $('#sErr').textContent = ''; $('#dSet').showModal(); renderSet(); renderSetKat(); };
 $('#sR').addEventListener('input', () => { S.setDirty = true; $('#sRV').textContent = $('#sR').value + ' m'; });
 $('#fSet').addEventListener('submit', async e => {
   if (!e.submitter || e.submitter.value !== 'ok') { S.setDirty = false; return; }
