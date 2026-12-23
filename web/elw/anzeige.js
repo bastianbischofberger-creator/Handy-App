@@ -17,7 +17,7 @@ const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'Augu
 const dauer = ms => { const m = Math.max(0, Math.floor(ms / 60000)); return m < 60 ? m + ' Min' : Math.floor(m / 60) + ' h ' + pad(m % 60); };
 const show = id => ['vRuhe', 'vEin', 'vEnde'].forEach(v => { $('#' + v).hidden = v !== id; });
 
-let sh = null, online = false, lastSnap = 0;
+let sh = null, online = false, lastSnap = 0, FB = null;
 function tick() {
   const n = new Date();
   $('#rClock').textContent = hm(n); $('#kClock').textContent = hm(n);
@@ -43,7 +43,7 @@ async function boot() {
     await Au.setPersistence(auth, Au.browserLocalPersistence).catch(() => {});
     await new Promise(r => { const u = Au.onAuthStateChanged(auth, () => { u(); r(); }); });
     if (!auth.currentUser) await Au.signInAnonymously(auth);
-    const fs = F.getFirestore(app);
+    const fs = F.getFirestore(app); FB = { F, fs };
     F.onSnapshot(F.doc(fs, 'sh_freigaben', k), { includeMetadataChanges: true }, d => {
       online = !d.metadata.fromCache; lastSnap = Date.now();
       if (!d.exists()) return ende('Link nicht gültig', 'Diesen Link gibt es nicht. Bitte den aktuellen Link aus der Kachel «Einsatzdisplay ELW» öffnen.');
@@ -176,6 +176,8 @@ function render() {
   const felder = (sh.felder || []).filter(f => f !== 'skizze'), mitKarte = (sh.felder || []).includes('skizze') && d.skizze != null;
   jMerken(d);
   if (d.rp && window.FWRapport) return rapportZeigen(d, mitKarte);
+  if (d.z && d.z.feld) return einzelZeigen(d);
+  einzelAus();
   // Rechte Spalte (Bastian 2026-12-23): Pendenzen oben, Journal darunter. Die übrigen Felder in der gewählten Reihenfolge dazwischen.
   const mid = [], right = { pend: null, journal: null, qrbilder: null }; const seen = new Set();
   for (const f of felder) { const id = f === 'jprio' ? 'journal' : f; if (seen.has(id) || !TEILE[f]) continue; seen.add(id); const h = TEILE[f](d); if (!h) continue; if (id === 'wetter' && mitKarte) continue; if (id in right) right[id] = h; else mid.push(h); }
@@ -202,10 +204,43 @@ function render() {
   pendBlaettern();
 }
 
+/* Zentrale Steuerung (Bastian 2026-12-23): die FU schickt EIN Feld gross auf den Bildschirm (Lageskizze, ein Bild, Journal …) */
+let bildSub = null, bild = null;
+function einzelAus() { $('#grid').classList.remove('einz'); if (bildSub) { bildSub(); bildSub = null; } }
+function bildHolen() {
+  if (bildSub || !FB) return;
+  bildSub = FB.F.onSnapshot(FB.F.doc(FB.fs, 'sh_freigaben', k + '-bild'), x => { bild = x.exists() ? x.data() : null; render(); }, () => { bild = null; });
+}
+function einzelZeigen(d) {
+  clearInterval(pdT); const g = $('#grid'), z = d.z; g.classList.remove('dicht'); g.classList.add('einz'); g.style.gridTemplateColumns = '1fr';
+  if (z.feld !== 'bilder' && bildSub) { bildSub(); bildSub = null; }
+  if (z.feld === 'skizze' && d.skizze != null) {
+    let mb = $('#mapBox');
+    if (!mb) { if (map) { map.remove(); map = null; } g.innerHTML = '<section class="box mapbox" id="mapBox"><h2>Lage</h2><div id="map"></div><div class="windp" id="windp" hidden></div></section>'; mb = $('#mapBox'); }
+    [...g.children].forEach(c => { if (c !== mb) c.remove(); });
+    return drawMap(d);
+  }
+  if (map) { map.remove(); map = null; mapSig = ''; }
+  let h;
+  if (z.feld === 'bilder') {
+    const p = z.foto; if (!BSP) bildHolen();
+    const src = BSP ? (p ? '../bilder/logo.png' : '') : (p && bild && bild.fid === p.id && String(bild.img || '').startsWith('data:image/jpeg') ? bild.img : '');
+    h = `<section class="box bildbox" data-id="bild"><h2>Bild${p ? `<span class="n">${p.nr} / ${p.n} · ${hm(p.t)}${p.by ? ' · ' + esc(p.by) : ''}</span>` : ''}</h2><div class="bd nomask">${
+      !p ? leer('Zu diesem Einsatz gibt es noch keine Bilder.') : src ? `<img alt="" src="${esc(src)}">` : leer('Bild wird geladen …')}</div></section>`;
+  } else {
+    const f = z.feld === 'journal' && !(d.journal) ? null : TEILE[z.feld];
+    h = f && f(d) || box('leer', (FWLIST[z.feld] || 'Feld'), leer(z.feld === 'qrbilder' ? 'Das Hochladen ist geschlossen.' : 'Dazu gibt es noch keine Daten.'));
+  }
+  g.innerHTML = `<div class="col">${h}</div>`;
+  g.querySelectorAll('.box .bd').forEach(b => b.classList.toggle('nomask', b.scrollHeight <= b.clientHeight + 2));
+  if (z.feld === 'pend') pendBlaettern();
+}
+const FWLIST = { skizze: 'Lage', asue: 'Atemschutz', ap: 'Absprachepunkte', pend: 'Pendenzen', journal: 'Journal', mittel: 'Mittel im Einsatz', wetter: 'Wind und Wetter', qrbilder: 'Bilder hochladen' };
+
 /* Rapport (App «Rapporte», von Hand gestartet): Karte bleibt links, rechts die Folie statt der Felder; ohne Karte über die ganze Breite */
 let rpSig = '';
 function rapportZeigen(d, mitKarte) {
-  FWRapport.css(); clearInterval(pdT);
+  FWRapport.css(); clearInterval(pdT); einzelAus();
   const g = $('#grid'); g.classList.remove('dicht');
   const sig = d.rp.id + ':' + d.rp.idx, neu = sig !== rpSig; rpSig = sig;
   const html = `<div class="col rpcol${mitKarte ? '' : ' voll'}${neu ? ' neu' : ''}">${FWRapport.folie(d.rp, d.rp.idx, { adr, live: true })}</div>`;
@@ -284,6 +319,8 @@ function beispiel() {
     folien: FWRapport.neu('1. Lagerapport').map(x => ({ typ: x.typ, titel: x.titel, text: x.titel === 'Beurteilung' ? 'Brand in Wohnung 2. OG ist unter Kontrolle\nTreppenhaus verraucht, wird belüftet\nKeine weiteren Personen vermisst' : x.titel === 'Entschluss und Aufträge' ? 'Trupp 2: Nachlöscharbeiten\nHLF: Belüften Treppenhaus\nPolizei: Sperrung Hauptstrasse bleibt' : x.text })),
     ap: d.ap, asue: d.asue || { innen: 2, total: 4, notfall: false, trupps: [{ nr: '1', auftrag: 'Menschenrettung 2. OG', tIn: now - 17 * M }, { nr: '2', auftrag: 'Brandbekämpfung', tIn: now - 11 * M }] }, mittel: d.mittel, pend: d.pend || [],
     prio: (d.journal || []).filter(e => e.prio), next: { art: '2. Lagerapport', t: now + 43 * M, ort: 'ELW' } };
+  // ?z=bilder|skizze|journal …: Beispiel der zentralen Steuerung (ein Feld gross)
+  if (Q.get('z')) { const zf = Q.get('z'); d.z = { feld: zf }; if (zf === 'bilder') d.z.foto = { id: 'b', t: now - 5 * M, by: 'Muster Anna', nr: 3, n: 7 }; }
   return { aktiv: true, felder: [...f], upd: now, data: d };
 }
 

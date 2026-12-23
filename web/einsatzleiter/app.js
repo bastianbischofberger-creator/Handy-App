@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.35.0';
+const VERSION = '1.36.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -87,7 +87,8 @@ function start() {
   if (window.FWNach) FWNach.watch(F, fs, () => renderNach());   // Alarmstufen + Notrufzentrale (Einstellungen)
   if (window.FWOffline && !(window.FWDemo && FWDemo.on)) FWOffline.auto({ F, fs });   // Offlinemodus: Vorrat alle 12 Std. nachladen
   // Einsatzdisplay ELW: solange der Einsatzleiter offen ist, bekommt der Bildschirm im ELW die angewählten Felder (shared/fwelw.js)
-  if (!FU && window.FWElw && !(window.FWDemo && FWDemo.on)) try { FWElw.sender({ F, fs }); } catch (e) {}
+  // Auch im FU-Dashboard (Bastian 2026-12-23: die FU steuert den Bildschirm über das Feld «ELW-Bildschirm»)
+  if (window.FWElw && !(window.FWDemo && FWDemo.on)) try { FWElw.sender({ F, fs, onState: st => { S.elwCfg = st.cfg; } }); } catch (e) {}
   // Führungsrhythmus: Standard-Intervall aus den Einstellungen
   F.onSnapshot(F.doc(fs, 'config', 'einsatzleiter'), d => { if (!d.exists() && d.metadata.fromCache) return; const v = d.exists() ? d.data().rh : null; LP.set('rhdef', [...RH, 0].includes(v) ? String(v) : null); }, soft);
   // ASÜ-Standard-Stockwerke
@@ -187,7 +188,7 @@ function render() {
   $('#sub').textContent = [E.adr || 'ohne Adresse', 'EL ' + (E.el || '–'), 'eröffnet ' + dt(E.t)].join(' · ');
   $('#bEin').hidden = false;
   $('#dEinT').textContent = E.bez; $('#dEinS').textContent = $('#sub').textContent;
-  renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderNach(); renderAp(); renderJ(); rhTick(); renderRap();
+  renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderNach(); renderAp(); renderJ(); rhTick(); renderRap(); renderElwz();
   if (PZ) PZ.open(S.key, { closed: !!E.closed });
   if (VM) VM.open(S.key, { closed: !!E.closed });
 }
@@ -744,6 +745,7 @@ function biSet(list) {
   const k = cur ? list.findIndex(x => x.id === cur) : -1;
   BIL.i = !list.length ? -1 : (last || k < 0) ? list.length - 1 : k;   // auf dem neusten: mitrücken
   renderBilder(); if (BIL.lb) biLb();
+  renderElwz();
   if (window.FWFelder) FWFelder.mark('bilder', list.length ? list[list.length - 1].id + '|' + list.length : '');
 }
 async function biFull(p) {
@@ -1239,6 +1241,68 @@ function rpJournal() {
   upd({ rap: (S.E.rap || []).map(r => r && ids.has(r.id) ? { ...r, j: true } : r) });
 }
 setInterval(() => { if (S.E) renderRap(); }, 15000);
+
+/* ---------- Feld «ELW-Bildschirm»: zentrale Steuerung (Bastian 2026-12-23) ----------
+   «Ich will als FU entweder den Rapport darauf starten, die Standardanzeige aufzeigen oder auch nur einzelne Felder wie Lageskizze, Bilder.»
+   Standard = kein elwz; ein Feld gross = el_einsaetze.elwz { art:'feld', feld, bild, upd, by }; Rapport = rplive (wie App «Rapporte», gleicher Zustand dort).
+   Welche Felder es gibt und wie der Bildschirm sie zeigt: shared/fwelw.js (ZFELDER) und elw/anzeige.js. */
+let ezSig = '';
+const ezDarf = () => { try { return !window.FWZugriff || FWZugriff.allows(FWZugriff.read(), 'elw'); } catch (e) { return true; } };
+const ezRp = () => { try { return !window.FWZugriff || FWZugriff.darf('rapport', 'zeigen'); } catch (e) { return true; } };
+const ezFolien = id => { const f = S.E && S.E.rpf && S.E.rpf[id] && S.E.rpf[id].folien; return window.FWRapport ? FWRapport.sichtbar(f || []) : []; };
+let ezWahl = '';
+function renderElwz() {
+  const el = $('#elwz'); if (!el || !S.E || !window.FWElw) return;
+  const E = S.E, ro = !!E.closed, lv = E.rplive && E.rplive.id ? E.rplive : null, z = !lv && FWElw.zeigt(E), L = rapList();
+  const rap = lv && L.find(r => r.id === lv.id), nF = lv ? ezFolien(lv.id).length : 0;
+  const fotos = BIL.fotos || [], bi = z && z.feld === 'bilder' ? (z.bild ? fotos.findIndex(x => x.id === z.bild) : -1) : -1, biI = bi >= 0 ? bi : fotos.length - 1;
+  const cfg = S.elwCfg, fest = cfg && cfg.einsatz && cfg.einsatz !== 'auto' && cfg.einsatz !== S.key, kein = cfg && !cfg.key;
+  if (!L.some(r => r.id === ezWahl)) ezWahl = (rpNext() || L[L.length - 1] || {}).id || '';
+  const sig = JSON.stringify([E.rplive, E.elwz, ro, L.map(r => [r.id, r.art, r.t]), nF, fotos.length, fotos[biI] && fotos[biI].id, fest, kein, ezWahl]);
+  if (sig === ezSig) return; ezSig = sig;
+  const zf = z && FWElw.ZFELDER.find(f => f.id === z.feld);
+  const jetzt = lv ? `Rapport «${esc(rap ? rap.art : 'Rapport')}» · Folie ${Math.min(nF, (lv.idx || 0) + 1)}/${nF}` : zf ? 'Nur ' + esc(zf.name) + (z.feld === 'bilder' && fotos.length ? ` · Bild ${biI + 1}/${fotos.length}${z.bild ? '' : ' (immer das neuste)'}` : '') : 'Standardanzeige';
+  const may = ezDarf() && !ro, mrp = may && ezRp();
+  const chip = (id, name, on) => `<button type="button" class="ezc${on ? ' on' : ''}" data-ez="${id}"${may ? '' : ' disabled'}>${esc(name)}</button>`;
+  el.innerHTML = `<div class="ezs${lv || zf ? ' an' : ''}"><span>Zeigt jetzt</span><b>${jetzt}</b></div>
+    ${kein ? '<p class="ezh">Für den Bildschirm ist noch kein Link erstellt (Kachel «Einsatzdisplay ELW»).</p>' : fest ? '<p class="ezh">Der Bildschirm ist in «Einsatzdisplay ELW» fest auf einen anderen Einsatz eingestellt.</p>' : ''}
+    <div class="ezl">${chip('std', 'Standard', !lv && !zf)}${FWElw.ZFELDER.map(f => chip(f.id, f.name, zf && zf.id === f.id)).join('')}</div>
+    ${z && z.feld === 'bilder' && fotos.length ? `<div class="ezr"><button type="button" class="btn" data-ezb="-1"${biI <= 0 ? ' disabled' : ''} aria-label="Bild zurück">‹</button><span>Bild ${biI + 1} / ${fotos.length}</span><button type="button" class="btn" data-ezb="1"${biI >= fotos.length - 1 ? ' disabled' : ''} aria-label="Bild weiter">›</button><button type="button" class="btn${z.bild ? '' : ' on'}" data-ezb="neu">Immer das neuste</button></div>` : ''}
+    <div class="ezr rp">${lv ? `<button type="button" class="btn" data-ezr="-1"${!mrp || (lv.idx || 0) <= 0 ? ' disabled' : ''}>◀</button><span>Folie ${Math.min(nF, (lv.idx || 0) + 1)} / ${nF}</span><button type="button" class="btn" data-ezr="1"${!mrp || (lv.idx || 0) >= nF - 1 ? ' disabled' : ''}>▶</button><button type="button" class="btn" data-ezr="ende"${mrp ? '' : ' disabled'}>Rapport beenden</button>`
+      : L.length ? `<select id="ezSel" aria-label="Rapport wählen"${mrp ? '' : ' disabled'}>${L.map(r => `<option value="${esc(r.id)}"${r.id === ezWahl ? ' selected' : ''}>${hm(r.t)} ${esc(r.art)}</option>`).join('')}</select><button type="button" class="btn" data-ezr="start"${mrp ? '' : ' disabled'}>Rapport zeigen</button>`
+      : '<span class="mute">Kein Rapport geplant.</span>'}<a class="btn" href="../rapport/${lv ? '#r=' + encodeURIComponent(lv.id) : ''}">Folien</a></div>`;
+  if (window.FWFelder && FWFelder.kurz) FWFelder.kurz('elwz', kz('ELW', jetzt.replace(/<[^>]+>/g, ''), !!(lv || zf)));
+}
+// Schnellwahl «ELW» (fu/#elw): Feld einblenden, aufklappen und hinscrollen
+function ezHash() { if (location.hash !== '#elw' || !window.FWFelder || !FWFelder.zeige) return; FWFelder.zeige('elwz'); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+addEventListener('hashchange', ezHash); setTimeout(ezHash, 800);
+function ezSet(args) { if (!S.key || !ezDarf()) return; F.updateDoc(F.doc(fs, 'el_einsaetze', S.key), ...args, 'upd', Date.now()).catch(fail); }
+$('#elwz') && $('#elwz').addEventListener('change', e => { if (e.target.id === 'ezSel') { ezWahl = e.target.value; } });
+$('#elwz') && $('#elwz').addEventListener('click', e => {
+  const c = e.target.closest('[data-ez],[data-ezb],[data-ezr]'); if (!c || c.disabled || !S.E || S.E.closed) return;
+  const now = Date.now(), z = FWElw.zeigt(S.E), lv = S.E.rplive && S.E.rplive.id ? S.E.rplive : null;
+  if (c.dataset.ez) {
+    if (c.dataset.ez === 'std') return ezSet(['elwz', F.deleteField(), 'rplive', F.deleteField()]);
+    return ezSet(['elwz', { art: 'feld', feld: c.dataset.ez, bild: null, upd: now, by: who() }, 'rplive', F.deleteField()]);
+  }
+  if (c.dataset.ezb && z) {
+    const L = BIL.fotos || []; if (c.dataset.ezb === 'neu') return ezSet(['elwz', { ...z, bild: null, upd: now }]);
+    const i = z.bild ? L.findIndex(x => x.id === z.bild) : L.length - 1, j = Math.max(0, Math.min(L.length - 1, (i < 0 ? L.length - 1 : i) + +c.dataset.ezb));
+    return L[j] && ezSet(['elwz', { ...z, bild: j === L.length - 1 && !z.bild ? null : L[j].id, upd: now }]);
+  }
+  const r = c.dataset.ezr; if (!r || !ezRp()) return;
+  if (r === 'start') {
+    const R = rapList().find(x => x.id === (ezWahl || ($('#ezSel') || {}).value)); if (!R) return;
+    const args = ['rplive', { id: R.id, idx: 0, start: now, by: who(), upd: now }, 'elwz', F.deleteField()];
+    // Noch keine Folien vorbereitet: Vorschlag aus der Vorlage (wie in der App «Rapporte»)
+    if (!ezFolien(R.id).length && window.FWRapport) args.push(new F.FieldPath('rpf', R.id), { folien: FWRapport.neu(R.art), upd: now, by: who() });
+    return ezSet(args);
+  }
+  if (!lv) return;
+  if (r === 'ende') return ezSet(['rplive', F.deleteField()]);
+  const n = ezFolien(lv.id).length, i = Math.max(0, Math.min(n - 1, (lv.idx || 0) + +r));
+  if (i !== (lv.idx || 0)) ezSet(['rplive', { ...lv, idx: i, upd: now }]);
+});
 
 const RP = { id: null, art: '' };
 function rpArtChips() {

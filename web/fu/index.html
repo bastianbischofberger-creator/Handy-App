@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=5"></script>
 <script src="../shared/fwzugriff.js?v=24" data-app="fu"></script>
-<script src="../shared/fwschnell.js?v=14" data-app="fu" defer></script>
+<script src="../shared/fwschnell.js?v=15" data-app="fu" defer></script>
 <script src="../shared/fwplattform.js?v=9"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -83,6 +83,15 @@ main{max-width:1600px}
 .top .rp.leer{border-style:dashed;border-color:rgba(255,255,255,.6)}
 @media(max-width:1000px){.top .rp{max-width:120px}}
 .rpl{display:flex;flex-direction:column;gap:6px}
+/* Feld «ELW-Bildschirm» (zentrale Steuerung) */
+.ezs{display:flex;align-items:baseline;gap:8px;padding:6px 10px;border:2px solid var(--line);border-radius:10px;margin-bottom:8px;font-size:15px}
+.ezs span{flex:none;font-size:12.5px;color:var(--mute);font-weight:600}.ezs b{min-width:0}.ezs.an{border-color:#0f5e6e;background:color-mix(in srgb,#0f5e6e 10%,transparent)}
+.ezh{margin:0 0 8px;font-size:13px;color:var(--red)}
+.ezl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ezc{min-height:36px;padding:4px 12px;border:2px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:600 14.5px Barlow,sans-serif;cursor:pointer}
+.ezc.on{background:#0f5e6e;border-color:#0f5e6e;color:#fff}.ezc:disabled{opacity:.5;cursor:default}
+.ezr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px;font-size:14.5px}.ezr .btn.on{background:#0f5e6e;color:#fff;border-color:#0f5e6e}
+.ezr select{min-height:38px;flex:1;min-width:140px;font:15px Barlow,sans-serif;padding:4px 8px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 .rpr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;justify-content:flex-start;min-height:48px;padding:6px 10px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:600 16px Barlow,sans-serif}
 .rpr time{font:700 22px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;min-width:54px}
 .rpr time small{display:block;font:600 11px Barlow,sans-serif;color:var(--mute)}
@@ -401,6 +410,7 @@ dialog.bid[open]{display:flex}
         <section class="card" data-feld="alarm"><h2>Alarmstufe <a class="btn" href="../alarmstufe/" title="App Alarmstufe öffnen">Öffnen</a></h2><div class="wgb" id="nach"></div></section>
         <section class="card" data-feld="vermisst"><h2>Vermisste Personen <span id="vmN" hidden></span></h2><div id="vm" class="pzbox"></div></section>
         <section class="card" data-feld="rapporte"><h2>Rapporte <button type="button" class="btn" id="rpAdd">+ Rapport</button></h2><div class="wgb" id="rp"></div></section>
+        <section class="card" data-feld="elwz"><h2>ELW-Bildschirm <a class="btn" href="../elw/" title="Link, Einsatz und Standardfelder (Kachel «Einsatzdisplay ELW»)">Einstellungen</a></h2><div class="wgb" id="elwz"></div></section>
         <section class="card" data-feld="pendenzen"><h2>Pendenzen <span id="pzN" hidden></span></h2><div id="pz" class="pzbox"></div></section>
         <section class="card" data-feld="notizen"><h2>Notizen <span id="ntS" class="mute ntS"></span></h2>
           <textarea id="ntTxt" class="ntx" maxlength="20000" placeholder="Eigene Notizen zum Einsatz – werden nicht ins Journal eingetragen …" aria-label="Notizen (nicht im Journal)"></textarea></section>
@@ -496,8 +506,8 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwmittel.js?v=6"></script>
 <script src="../shared/fwnach.js?v=3"></script>
 <script src="../shared/fwrapport.js?v=3"></script>
-<script src="../shared/fwelw.js?v=5"></script>
-<script src="../einsatzleiter/felder.js?v=19"></script>
-<script type="module" src="../einsatzleiter/app.js?v=1.35.0"></script>
+<script src="../shared/fwelw.js?v=6"></script>
+<script src="../einsatzleiter/felder.js?v=20"></script>
+<script type="module" src="../einsatzleiter/app.js?v=1.36.0"></script>
 </body>
 </html>

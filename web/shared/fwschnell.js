@@ -29,6 +29,8 @@
   const LISTE = [
     { id: 'einsatzleiter', p: 'einsatzleiter/', t: 'Einsatzleiter', i: '<path d="M12 3 4 7v5c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/>' },
     { id: 'fu', p: 'fu/', t: 'FU', i: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="4" rx="1.5"/><rect x="13" y="10" width="8" height="10" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/>' },
+    // «ELW»: Steuerung des Bildschirms im ELW = Feld im FU-Dashboard (Bastian 2026-12-23), nur in der Leiste der FU
+    { id: 'elwz', recht: 'elw', nurFu: true, p: 'fu/', h: '#elw', t: 'ELW', i: '<rect x="2" y="4" width="20" height="13" rx="1.5"/><path d="M8 21h8M12 17v4"/>' },
     { id: 'rapport', p: 'rapport/', t: 'Rapport', i: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M7 12l3-3 2 2 4-4"/>' },
     { id: 'lagekarte', p: '', t: 'Lagekarte', i: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/>' },
     // Kartendruck (A1-PDF, Kachel der Startseite): nur in der Leiste des FU-Dashboards (Bastian 2026-12-23), Recht wie Lagekarte
