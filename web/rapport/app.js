@@ -268,7 +268,12 @@ function renderPr() {
   else s = 'Nur hier auf dem Gerät. Der Bildschirm im ELW zeigt noch die normale Ansicht.';
   if (!l && st && !(window.FWDemo && FWDemo.on)) {
     if (!st.cfg || !st.cfg.key) s += ' Achtung: Es ist noch kein ELW-Bildschirm eingerichtet (Kachel «Einsatzdisplay ELW»).';
-    else if (st.cur && st.cur !== S.eid) s += ' Achtung: Der ELW-Bildschirm zeigt gerade einen anderen Einsatz.';
+    else if (st.cur && st.cur !== S.eid) {
+      const o = (st.list || []).find(x => x.id === st.cur), name = o ? `«${o.bez || 'Einsatz'}»` : 'einen anderen Einsatz';
+      s += (st.cfg.einsatz || 'auto') === 'auto'
+        ? ` Der Bildschirm zeigt gerade ${name} (neuster offener Einsatz). Mit «Auf ELW zeigen» wechselt er zu diesem Einsatz.`
+        : ` Achtung: In der Kachel «Einsatzdisplay ELW» ist fest ${name} eingestellt. Dort «Automatisch» wählen, sonst kommt der Rapport nicht auf den Bildschirm.`;
+    }
     else if (!st.cur) s += ' Achtung: Der ELW-Bildschirm zeigt gerade keinen Einsatz (Kachel «Einsatzdisplay ELW»).';
   }
   $('#lS').className = 's ' + cls; $('#lS').textContent = s;
@@ -323,7 +328,7 @@ function elwStatus() {
   el.hidden = false;
   if (!st) { el.className = 'elw'; el.textContent = 'ELW: …'; return; }
   if (!st.cfg || !st.cfg.key) { el.className = 'elw warn'; el.textContent = 'ELW-Bildschirm nicht eingerichtet'; return; }
-  if (st.cur && st.cur !== S.eid) { el.className = 'elw warn'; el.textContent = 'ELW zeigt anderen Einsatz'; return; }
+  if (st.cur && st.cur !== S.eid) { const fest = (st.cfg.einsatz || 'auto') !== 'auto'; el.className = 'elw' + (fest ? ' warn' : ''); el.textContent = fest ? 'ELW fest auf anderen Einsatz' : 'ELW: anderer Einsatz'; return; }
   el.className = 'elw'; el.textContent = 'ELW: normale Ansicht';
 }
 

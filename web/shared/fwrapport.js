@@ -47,6 +47,8 @@
   const RICHT = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
   const richt = d => RICHT[Math.round(((+d % 360) + 360) % 360 / 45) % 8];
   const leer = t => `<p class="rpm">${esc(t)}</p>`;
+  /* Feuerwehrlogo (Bastian 2026-12-23: «beim Rapport fehlt das Logo»): eigenes aus Einstellungen › Plattform, sonst logo.png der Seite */
+  const logo = o => { let l = o && o.logo; try { l = l || (window.FWPlattform && FWPlattform.logo()); } catch (e) {} return esc(l || 'logo.png'); };
 
   /* Stichworte: eine Zeile = ein Punkt. «Polizei: sperrt …» → Wort vor dem Doppelpunkt fett. Leere Zeilen = Abstand. */
   function punkte(text) {
@@ -63,7 +65,7 @@
     titel(f, rp, o) {
       const L = (rp.folien || []).map((x, i) => ({ x, i })).filter(z => z.x.typ !== 'titel');
       const E = rp.e || {};
-      return `<div class="rpt"><div class="rpt1">${esc(rp.art || 'Rapport')}</div><div class="rpt2">${rp.t ? hm(rp.t) : ''}${rp.ort ? ' · ' + esc(rp.ort) : ''}</div>
+      return `<div class="rpt"><img class="rplg" src="${logo(o)}" alt=""><div class="rpt1">${esc(rp.art || 'Rapport')}</div><div class="rpt2">${rp.t ? hm(rp.t) : ''}${rp.ort ? ' · ' + esc(rp.ort) : ''}</div>
         ${E.bez ? `<div class="rpt3">${esc(E.bez)}${E.adr ? `<small>${esc(E.adr)}</small>` : ''}</div>` : ''}</div>
         ${L.length ? `<div class="rps">Ablauf</div><ol class="rpo">${L.map(z => `<li class="${z.i === o.idx ? 'on' : ''}">${esc(titel(z.x, rp))}</li>`).join('')}</ol>` : ''}${punkte(f.text)}`;
     },
@@ -126,7 +128,7 @@
     const i = Math.max(0, Math.min(n - 1, +idx || 0)), f = L[i];
     let body = ''; try { body = (INHALT[f.typ] || INHALT.text)(f, rp, Object.assign({}, o, { idx: i })); } catch (e) { body = leer('Folie kann nicht angezeigt werden.'); }
     return `<div class="rpv${f.typ === 'titel' || f.typ === 'naechster' ? ' mitte' : ''}">
-      <div class="rpk"><span>${o.live ? '<i class="rpd"></i>' : ''}${esc(rp.art || 'Rapport')}${rp.t ? ' · ' + hm(rp.t) : ''}</span><span>${i + 1} / ${n}</span></div>
+      <div class="rpk"><span>${f.typ === 'titel' ? '' : `<img class="rplk" src="${logo(o)}" alt="">`}${o.live ? '<i class="rpd"></i>' : ''}${esc(rp.art || 'Rapport')}${rp.t ? ' · ' + hm(rp.t) : ''}</span><span>${i + 1} / ${n}</span></div>
       ${f.typ === 'titel' ? '' : `<h3>${esc(titel(f, rp))}</h3>`}
       <div class="rpb">${body}</div>
       <div class="rpp">${L.map((_, k) => `<i class="${k < i ? 'rpdone' : k === i ? 'rpcur' : ''}"></i>`).join('')}</div></div>`;
@@ -142,7 +144,8 @@
 .rpv .rpp{flex:none;display:flex;gap:.25em;margin-top:.5em}.rpv .rpp i{flex:1;height:.28em;border-radius:.2em;background:#26313d}.rpv .rpp i.rpdone{background:#6b7885}.rpv .rpp i.rpcur{background:#c8102e}
 .rpv .rpm{color:#8794a1;margin:.3em 0}
 .rpv .rpu{margin:.2em 0 0;padding:0 0 0 1.1em;font-size:1.15em}.rpv .rpu li{margin:.18em 0}.rpv .rpu li.sp{list-style:none;height:.4em}.rpv .rpu b{color:#fff}
-.rpv .rpt{text-align:center;margin-bottom:.6em}
+.rpv .rpt{text-align:center;margin-bottom:.6em}.rpv .rplg{display:block;height:5.2em;margin:0 auto .5em;filter:drop-shadow(0 .15em .4em rgba(0,0,0,.5))}
+.rpv .rpk span{display:inline-flex;align-items:center}.rpv .rplk{height:1.9em;margin-right:.5em;filter:drop-shadow(0 .1em .25em rgba(0,0,0,.5))}
 .rpv .rpt1{font:700 2.6em/1 "Barlow Condensed",sans-serif;color:#fff}
 .rpv .rpt2{font:700 1.7em/1.1 "Barlow Condensed",sans-serif;color:#f2b705;margin-top:.15em}.rpv .rpt2.gross{font-size:4.2em;color:#fff}
 .rpv .rpt3{font-size:1.15em;font-weight:600;margin-top:.4em}.rpv .rpt3 small{display:block;font-size:.85em;color:#9aa7b4;font-weight:500}
