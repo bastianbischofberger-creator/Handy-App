@@ -40,7 +40,7 @@
     { id: 'plaene', p: 'plaene/', t: 'Pläne', i: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>' },
     { id: 'strasse', p: 'strasse/', t: 'Strassenrettung', i: '<path d="M5 16V12l2-5h10l2 5v4"/><path d="M3 16h18v3H3zM5 12h14"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/>' },
     { id: 'gefahrgut', p: 'gefahrgut/', t: 'Gefahrgut', i: '<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4.5M12 17.5v.01"/>' },
-    { id: 'wiki', p: 'wiki/', t: 'RTL Wiki', i: '<path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1V5Z"/><path d="M12 6v14"/>' }
+    { id: 'wiki', p: 'wiki/', get t() { return window.FWPlattform ? FWPlattform.wiki() : 'RTL Wiki'; }, i: '<path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1V5Z"/><path d="M12 6v14"/>' }
   ];
 
   const CSS = `
