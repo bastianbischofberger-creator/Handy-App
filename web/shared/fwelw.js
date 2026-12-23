@@ -37,7 +37,11 @@
     const w = (cfg && cfg.einsatz) || 'auto';
     if (w === 'aus') return null;
     if (w !== 'auto') return w;
-    const e = (list || []).find(x => x && !x.closed && x.t && Date.now() - x.t < AKTIV_MAX);
+    const offen = (list || []).filter(x => x && !x.closed && x.t && Date.now() - x.t < AKTIV_MAX);
+    // Läuft in einem offenen Einsatz ein Rapport (App «Rapporte», «Auf ELW zeigen»), zeigt der Bildschirm diesen Einsatz
+    const rp = offen.filter(x => x.rplive && x.rplive.id).sort((a, b) => (b.rplive.upd || 0) - (a.rplive.upd || 0))[0];
+    if (rp) return rp.id;
+    const e = offen[0];
     return e ? e.id : null;
   }
 
