@@ -331,6 +331,9 @@ function mehrfach(T, step, k) {
   steps.push(['stamm', start - M, c => { if (window.FWStamm && !c.get('config/stammdaten')) c.set('config/stammdaten', FWStamm.musterDoc()); }]);
   // Muster-AdF auf die neuen Namen bringen (Demo von früher)
   steps.push(['stamm2', start - M, c => { const d = c.get('config/stammdaten'); if (window.FWStamm && d && d.personen) c.set('config/stammdaten', { ...d, personen: [...d.personen.filter(p => !p.muster), ...FWStamm.musterPersonen()] }); }]);
+  // Muster-Feuerwehren bekommen Muster-Mailadressen @example.com (Demo von früher)
+  steps.push(['stamm3', start - M, c => { const d = c.get('config/stammdaten'); if (!window.FWStamm || !d || !Array.isArray(d.partner)) return; const MP = FWStamm.musterPartner();
+    c.set('config/stammdaten', { ...d, partner: d.partner.map(x => { const m = x.muster && !x.mail && MP.find(y => y.name === x.name); return m && m.mail ? { ...x, mail: m.mail } : x; }) }); }]);
   emit(start, ['Ereignis eröffnet: ' + meta.name, 'KP im Depot Rheineck eingerichtet'], [], Object.keys(res), true);
   while (Q.length) {
     const ev = Q.shift(); const t = ev.t;
