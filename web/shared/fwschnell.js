@@ -35,7 +35,7 @@
     { id: 'lagekarte', p: '', t: 'Lagekarte', i: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/>' },
     // Kartendruck (A1-PDF, Kachel der Startseite): nur in der Leiste des FU-Dashboards (Bastian 2026-12-23), Recht wie Lagekarte
     { id: 'druck', recht: 'lagekarte', nurFu: true, p: '', h: '#druck', t: 'Kartendruck', i: '<path d="M7 8V3h10v5"/><rect x="3" y="8" width="18" height="9" rx="2"/><path d="M7 14h10v7H7z"/>' },
-    { id: 'asue', p: 'asue/', t: 'Atemschutz', i: '<circle cx="12" cy="13" r="7"/><path d="M12 13V9M10 2h4M12 2v4"/>' },
+    { id: 'asue', p: 'asue/', t: 'Atemschutz', i: '<path d="M12 2.5c5 0 8.5 3.6 8.5 8.6 0 4.4-2.9 7.9-5.9 10.4H9.4c-3-2.5-5.9-6-5.9-10.4 0-5 3.5-8.6 8.5-8.6z"/><path d="M12 5.6c3.2 0 5 1.9 5 4.5 0 2.1-1.5 3.4-3.5 3.4h-3C8.5 13.5 7 12.2 7 10.1c0-2.6 1.8-4.5 5-4.5z"/><circle cx="12" cy="17.6" r="1.6"/><path d="M3.9 8.2 1.5 6.6M20.1 8.2l2.4-1.6"/>' },
     // Mittelübersicht: öffnet die App «Mittel». Rolle ohne diese App, aber mit dem FU-Dashboard: das Fenster «Mittel»
     // (im Einsatzleiter/FU-Dashboard direkt, sonst das FU-Dashboard mit dem Feld Mittel). Das Einsatzjournal hat seit 2026-12-23 keine Mittel mehr.
     { id: 'mittel', p: 'mittel/', alt: { recht: 'fu', p: 'fu/' }, t: 'Mittel', i: '<path d="M2 7h11v9H2zM13 10h4l3 3v3h-7"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/>' },
