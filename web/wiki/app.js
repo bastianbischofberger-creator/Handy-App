@@ -4,7 +4,7 @@
    1.1.0: Volltextsuche in PDF-Anhängen (Text pro Seite unter «texte/{Datei}», beim Hochladen ausgelesen, alte PDF werden
    nachträglich erfasst; gescannte PDF ohne Text = «nicht durchsuchbar»), Kategorie pro Anhang, Kategorien-Liste in
    config/wiki (kat) mit «+ Kategorie erstellen», Muster-Artikel (shared/fwmusterwiki.js), Demo-Modus. */
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const CFG = window.WIKI_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXF = 8 * 1024 * 1024;
@@ -193,8 +193,8 @@ $('#fKat').addEventListener('submit', async e => {
 
 /* ---------- Artikel ---------- */
 function route() {
-  const h = location.hash, a = h.match(/a=([\w-]+)/), n = h.match(/neu=([^&]+)/);
-  if (n) { history.replaceState(null, '', location.pathname); show(null); openEdit(null, decodeURIComponent(n[1])); return; }
+  const h = location.hash, a = h.match(/a=([\w-]+)/), n = h.match(/neu=([^&]*)/), k = h.match(/kat=([^&]+)/);
+  if (n) { history.replaceState(null, '', location.pathname); show(null); openEdit(null, decodeURIComponent(n[1]), k ? decodeURIComponent(k[1]) : ''); return; }
   show(a ? a[1] : null);
 }
 addEventListener('hashchange', route);
@@ -269,12 +269,12 @@ $('#eAtt').addEventListener('click', e => { const a = e.target.closest('[data-ra
 $('#eAtt').addEventListener('change', e => { const s = e.target.closest('select'); if (!s) return; const o = s.dataset.ka !== undefined ? keepAnh[+s.dataset.ka] : newFiles[+s.dataset.kn]; if (!o) return;
   if (s.value === '+') { s.value = o.kat || ''; return katForm(name => { o.kat = name; renderAtt(); }); } o.kat = s.value; });
 $('#eFile').addEventListener('change', e => { for (const f of e.target.files) { if (f.size > MAXF) { msg(`${f.name} ist grösser als 8 MB`); continue; } newFiles.push({ file: f, kat: '' }); } e.target.value = ''; renderAtt(); });
-function openEdit(a, titel) {
+function openEdit(a, titel, kat) {
   if (!S.user) return msg('Zuerst anmelden');
   edit = a; newFiles = []; keepAnh = a ? (a.anh || []).map(f => ({ ...f })) : []; fE.reset(); $('#eErr').textContent = '';
   $('#eT').textContent = a ? 'Artikel bearbeiten' : 'Neuer Artikel';
   renderKatOpts();
-  fE.elements.titel.value = a ? a.titel : (titel || ''); fE.elements.kat.value = a ? a.kat || '' : (S.kat || ''); fE.elements.tags.value = a ? (a.tags || []).join(', ') : ''; fE.elements.text.value = a ? a.text || '' : '';
+  fE.elements.titel.value = a ? a.titel : (titel || ''); fE.elements.kat.value = a ? a.kat || '' : (kat || S.kat || ''); fE.elements.tags.value = a ? (a.tags || []).join(', ') : ''; fE.elements.text.value = a ? a.text || '' : '';
   $('#ePrev').hidden = true; $('#eText').hidden = false; $('#bPrev').textContent = 'Vorschau'; renderAtt(); $('#dE').showModal();
 }
 $('#bNew').onclick = () => openEdit(null);

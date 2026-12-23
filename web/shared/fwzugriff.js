@@ -87,6 +87,8 @@
       { id: 'beenden', name: 'Alarm beenden' },
       { id: 'handys', name: 'Handys anmelden und entfernen' }
     ] },
+    // Anleitungen: für alle Rollen offen (frei), damit jede und jeder die Bedienung nachlesen kann (Bastian 2026-12-23)
+    { id: 'anleitungen', name: 'Anleitungen', path: 'anleitungen', frei: true },
     { id: 'wiki', get name() { return window.FWPlattform ? FWPlattform.wiki() : 'RTL Wiki'; }, path: 'wiki' },   // Name aus Einstellungen › Plattform
     { id: 'teilen', name: 'Einsatzdaten teilen', path: 'teilen' },
     { id: 'route', name: 'Route & Sperren', path: 'route' },
@@ -145,7 +147,8 @@
   const read = () => demo() ? testRolle() : eff(raw());
   const write = v => { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch (e) {} try { window.dispatchEvent(new Event('fw-zugriff')); } catch (e) {} };
   // Administrator, der als Rolle arbeitet: «Einstellungen» bleibt immer offen (sonst käme er nicht mehr zurück)
-  const allows = (z, app) => !z || z.admin || (z.adminAls && app === 'einstellungen') || (z.aktiv !== false && Array.isArray(z.apps) && z.apps.includes(app));
+  const frei = app => APPS.some(a => a.id === app && a.frei);
+  const allows = (z, app) => !z || z.admin || frei(app) || (z.adminAls && app === 'einstellungen') || (z.aktiv !== false && Array.isArray(z.apps) && z.apps.includes(app));
   const me = document.currentScript;
   const APP = me && me.dataset ? me.dataset.app || '' : '';
 
