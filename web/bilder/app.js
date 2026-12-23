@@ -229,13 +229,13 @@ $('#bAll').onclick = async () => {
 
 /* ---------- QR-Code für AdF ---------- */
 const upUrl = () => new URL('upload.html?e=' + encodeURIComponent(S.eid), location.href).href;
-/* Namensvorschläge für die QR-Handys ohne Konto (Bastian 2026-12-23): nur «Grad Name Vorname» aus den Grunddaten,
+/* Namensvorschläge für die QR-Handys ohne Konto (Bastian 2026-12-23): nur «Vorname Name» aus den Grunddaten, ohne Grad (Bastian),
    liegt im Einsatz nur solange das Hochladen offen ist und wird beim Beenden/Abschliessen wieder geleert. */
 async function namenListe() {
   let d = null;
   try { const x = await F.getDoc(F.doc(fs, 'config', 'stammdaten')); d = x.exists() ? x.data() : null; } catch (e) {}
   if (!d || !d.init) { try { d = JSON.parse(localStorage.getItem('fw-stammdaten') || 'null'); } catch (e) {} }
-  const l = d && d.init && Array.isArray(d.personen) ? d.personen.map(p => [p.grad, p.name, p.vorname].filter(Boolean).join(' ').trim().slice(0, 60)).filter(Boolean) : [];
+  const l = d && d.init && Array.isArray(d.personen) ? d.personen.map(p => [p.vorname, p.name].filter(Boolean).join(' ').trim().slice(0, 60)).filter(Boolean) : [];
   return [...new Set(l)].slice(0, 500);
 }
 const namenSetzen = async eid => { try { const n = await namenListe(); await F.updateDoc(F.doc(E, eid), { offen: true, namen: n }); } catch (e) { fail(e); } };
