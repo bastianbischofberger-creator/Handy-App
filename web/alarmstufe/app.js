@@ -3,7 +3,7 @@
    wie im Feld «Alarmstufe» des Einsatzleiters und im Fenster im Einsatzjournal (shared/fwnach.js).
    Die App alarmiert nicht selbst: das Aufgebot macht die Notrufzentrale. Stufen und Telefonnummer: Einstellungen › Alarmstufen.
    Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), sonst Auswahl der offenen Journale. */
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -105,7 +105,7 @@ function render() {
   $('#eT').textContent = j ? (j.title || 'Einsatz') + (j.closed ? ' (abgeschlossen)' : '') : 'Wird geladen …';
   if (!j) return;
   const s = FWNach.sum(j.nach);
-  $('#eSum').textContent = (s.stufe ? 'Alarmstufe: ' + s.stufe : 'Keine Erhöhung') + (s.n ? ' · ' + s.n + ' nachalarmiert' : '');
+  $('#eSum').textContent = (s.alle ? 'Alarmstufe: ' + s.alle : 'Keine Erhöhung') + (s.n ? ' · ' + s.n + ' nachalarmiert' : '');
   const jid = S.jid;
   FWNach.mount($('#box'), {
     nach: () => (S.jid === jid && S.meta && S.meta.nach) || {},

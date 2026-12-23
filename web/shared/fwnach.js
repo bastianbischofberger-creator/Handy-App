@@ -29,16 +29,41 @@
   function clean(v) {
     v = obj(v); const nz = obj(v.nz);
     return { nz: { name: str(nz.name, 60) || 'Notrufzentrale', tel: str(nz.tel, 30) },
-      stufen: arr(v.stufen).filter(s => s && s.id && s.name).map(s => ({ id: str(s.id, 40), name: str(s.name, 60), bedarf: str(s.bedarf, 200), partner: arr(s.partner).map(x => str(x, 60)).filter(Boolean) })),
+      stufen: arr(v.stufen).filter(s => s && s.id && s.name).map(s => ({ id: str(s.id, 40), name: str(s.name, 60), bedarf: str(s.bedarf, 200), partner: arr(s.partner).map(x => str(x, 60)).filter(Boolean), ...(s.muster ? { muster: true } : {}) })),
       upd: +v.upd || 0, by: str(v.by, 120) };
   }
   const cfg = () => { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return clean(null); } };
   const write = v => { try { if (v) localStorage.setItem(KEY, JSON.stringify(clean(v))); else localStorage.removeItem(KEY); } catch (e) {} };
   function watch(F, fs, cb) {
-    try { return F.onSnapshot(F.doc(fs, 'config', 'alarmstufen'), d => { if (!d.exists() && d.metadata.fromCache) return; write(d.exists() ? d.data() : null); cb && cb(cfg()); render(); }, () => {}); }
+    try { return F.onSnapshot(F.doc(fs, 'config', 'alarmstufen'), d => {
+      if (!d.exists() && d.metadata.fromCache) return;
+      // Demo-Modus: Muster-Alarmstufen sind von Anfang an da (nur im Demo-Speicher)
+      if (!d.exists() && window.FWDemo && FWDemo.on && ST()) {
+        const P = ST().musterPartner(), idVon = n => (P.find(x => x.name === n) || {}).id || '';
+        F.setDoc(F.doc(fs, 'config', 'alarmstufen'), { nz: { name: 'Notrufzentrale (Demo)', tel: '' }, stufen: musterStufen(idVon), upd: Date.now(), by: 'Demo' }).catch(() => {});
+      }
+      write(d.exists() ? d.data() : null); cb && cb(cfg()); render(); }, () => {}); }
     catch (e) { return () => {}; }
   }
   const telHref = t => 'tel:' + String(t || '').replace(/[^0-9+]/g, '');
+  /* Reihe einer Stufe: Name ohne die Nummer am Schluss («Alst. 3» → «alst», «StrRe. 0.2» → «strre»).
+     Jede Reihe hat ihre eigene aktuelle Stufe (z. B. Brand und Strassenrettung unabhängig). */
+  const reihe = s => String(s && s.name || '').replace(/[\d.\s]+$/, '').trim().toLowerCase().replace(/[^a-z0-9äöü]+/g, '') || 'stufe';
+
+  /* Muster-Alarmstufen (Bastian 2026-12-23: «Alst. 1–5, StrRe. 0.1, 0.2»). Zugeordnet sind nur Muster-Partner
+     (Namen aus FWStamm.musterPartner, z. B. «Feuerwehr XY»), Bedarf frei erfunden. Mit «Muster» markiert. */
+  const MUSTER = [
+    ['Alst. 1', 'Eigene Feuerwehr (Grundalarm)', []],
+    ['Alst. 2', '1 TLF, 8 AdF', ['Feuerwehr XY']],
+    ['Alst. 3', '2 TLF, 16 AdF, Atemschutz', ['Feuerwehr XY', 'Feuerwehr Z', 'Rettungsdienst']],
+    ['Alst. 4', 'Grossbrand: 30 AdF, ADL', ['Feuerwehr XY', 'Feuerwehr Z', 'Rettungsdienst', 'Notarzt', 'Kantonspolizei']],
+    ['Alst. 5', 'Katastrophe: alle verfügbaren Mittel', ['Feuerwehr XY', 'Feuerwehr Z', 'Rettungsdienst', 'Notarzt', 'Kantonspolizei', 'Care Team', 'Zivilschutz']],
+    ['StrRe. 0.1', 'Strassenrettung klein: 1 HLF', ['Rettungsdienst', 'Kantonspolizei']],
+    ['StrRe. 0.2', 'Strassenrettung gross: 2 HLF, Rettungsgeräte', ['Feuerwehr XY', 'Rettungsdienst', 'Notarzt', 'Kantonspolizei', 'Abschleppdienst']]
+  ];
+  /* idVon(name) → Partner-ID (oder leer, wenn der Partner fehlt) */
+  const musterStufen = idVon => MUSTER.map(([name, bedarf, p], i) => ({ id: 'ms' + i, name, bedarf, partner: p.map(idVon).filter(Boolean), muster: true }));
+  const musterNamen = () => [...new Set(MUSTER.flatMap(m => m[2]))];
 
   /* ---------- Partner (Grunddaten) ---------- */
   const ST = () => window.FWStamm;
@@ -54,7 +79,8 @@
   }
   function sum(n) {
     const s = obj(obj(n).stufe), L = liste(n);
-    return { stufe: s.name || '', stufeT: s.t || 0, stufeBy: s.by || '', L, auf: L.filter(x => x.st === 'auf'), vor: L.filter(x => x.st === 'vor'), n: L.filter(x => x.st !== 'ab').length };
+    const andere = Object.values(obj(obj(n).reihen)).filter(x => x && x.name && x.id !== s.id).sort((a, b) => (b.t || 0) - (a.t || 0));
+    return { stufe: s.name || '', alle: [s.name, ...andere.map(x => x.name)].filter(Boolean).join(' · '), stufeT: s.t || 0, stufeBy: s.by || '', andere, L, auf: L.filter(x => x.st === 'auf'), vor: L.filter(x => x.st === 'vor'), n: L.filter(x => x.st !== 'ab').length };
   }
   const aktiv = (n, pid) => liste(n).find(x => (x.pid === pid || x.id === pid) && x.st !== 'ab') || null;
 
@@ -134,11 +160,15 @@
   }
   function renderMain() {
     const C = cfg(), n = N(), s = sum(n), R = ro();
-    const cur = C.stufen.findIndex(x => x.id === obj(n.stufe).id);
+    // pro Reihe (z. B. «Alst.» und «StrRe.») gilt die zuletzt erhöhte Stufe dieser Reihe
+    const rh = obj(n.reihen), last = obj(n.stufe), curId = {};
+    for (const [k, v] of Object.entries(rh)) if (v && v.id) curId[k] = v.id;
+    if (last.id) { const ls = C.stufen.find(x => x.id === last.id); if (ls && !curId[reihe(ls)]) curId[reihe(ls)] = last.id; }
+    const idx = id => C.stufen.findIndex(x => x.id === id);
     const stufen = C.stufen.length ? `<div class="fwna-st">${C.stufen.map((x, i) => {
       const names = x.partner.map(id => (partner().find(p => p.id === id) || {}).name).filter(Boolean);
-      const done = i <= cur;
-      return `<button type="button" class="fwna-sb" data-stufe="${esc(x.id)}"${R || done ? ' disabled' : ''}><span>${esc(x.name)}<small>${esc([names.join(', '), x.bedarf].filter(Boolean).join(' · ') || 'Noch niemand zugeordnet')}</small></span><i>${i === cur ? 'aktuell' : done ? 'erreicht' : 'Erhöhen →'}</i></button>`; }).join('')}</div>`
+      const ci = curId[reihe(x)] ? idx(curId[reihe(x)]) : -1, done = ci >= 0 && i <= ci;
+      return `<button type="button" class="fwna-sb" data-stufe="${esc(x.id)}"${R || done ? ' disabled' : ''}><span>${esc(x.name)}<small>${esc([names.join(', '), x.bedarf].filter(Boolean).join(' · ') || 'Noch niemand zugeordnet')}</small></span><i>${i === ci ? 'aktuell' : done ? 'erreicht' : 'Erhöhen →'}</i></button>`; }).join('')}</div>`
       : `<p class="fwna-e">Noch keine Alarmstufen erfasst. In <a href="../einstellungen/#alarmstufen">Einstellungen › Alarmstufen</a> erfassen (Name, wer aufgeboten wird).</p>`;
     const P = partner(), grs = [...GR(), ...new Set(P.map(x => x.typ).filter(g => g && !GR().includes(g)))];
     const einzeln = P.length ? grs.map(g => { const l = P.filter(x => (x.typ || 'Partner') === g); if (!l.length) return '';
@@ -151,7 +181,7 @@
       : '<p class="fwna-e">Noch niemand nachalarmiert.</p>';
     return `${nzBox()}<div class="fwna-main"><div class="fwna-c">
       <div class="fwna-sec">AKTUELLE ALARMSTUFE</div>
-      <div class="fwna-cur"><div>${s.stufe ? `<b>${esc(s.stufe)}</b><em>erhöht ${hm(s.stufeT)}${s.stufeBy ? ' · ' + esc(s.stufeBy) : ''}</em>` : '<b class="no">Keine Erhöhung</b><em>Grundalarm</em>'}</div></div>
+      <div class="fwna-cur"><div>${s.stufe ? `<b>${esc(s.stufe)}</b><em>erhöht ${hm(s.stufeT)}${s.stufeBy ? ' · ' + esc(s.stufeBy) : ''}</em>${s.andere.map(x => `<em>Auch: <b style="display:inline;font-size:15px">${esc(x.name)}</b> seit ${hm(x.t)}</em>`).join('')}` : '<b class="no">Keine Erhöhung</b><em>Grundalarm</em>'}</div></div>
       <div class="fwna-sec">ALARMSTUFE ERHÖHEN</div>${stufen}
       <div class="fwna-sec">AUFGEBOTEN · ${s.auf.length} UNTERWEGS · ${s.vor.length} VOR ORT</div>${auf}
     </div><div class="fwna-c">
@@ -204,7 +234,7 @@
       nach.auf[id] = { name: x.name, gruppe: x.gruppe, pid: x.pid || '', stufe: st.kind === 'stufe' ? st.name : '', bem: st.kind === 'einzeln' ? bem : '', st: 'auf', t: now, by, ...(x.frei ? { frei: true } : {}) };
       ex[id] = { ein: true, war: true, auf: true, name: x.name, gruppe: x.gruppe, bem: st.kind === 'einzeln' ? bem.slice(0, 80) : '', t: now, by, ...(x.frei ? { frei: true } : {}) };
     }
-    if (st.kind === 'stufe') nach.stufe = { id: st.id, name: st.name, t: now, by };
+    if (st.kind === 'stufe') { nach.stufe = { id: st.id, name: st.name, t: now, by }; const x = cfg().stufen.find(y => y.id === st.id); nach.reihen = { [reihe(x || st)]: { id: st.id, name: st.name, t: now, by } }; }
     O.put({ nach, ...(sel.length ? { mittel: { ex } } : {}) });
     const names = sel.map(x => x.name).join(', ');
     if (st.kind === 'stufe') O.entry(`Alarmstufenerhöhung auf «${st.name}»${names ? '. Aufgeboten über ' + nzName() + ': ' + names : ''}${bem ? '. Bedarf: ' + bem : ''}`, true);
@@ -267,5 +297,5 @@
   }
   /* Einsatzdaten teilen mit vorgewähltem Empfänger (Mailadresse aus Partner & Externe, Standard-Auswahl aus den Einstellungen) */
   const teilenHref = name => '../teilen/?emp=' + encodeURIComponent(name) + '&von=alarmstufe';
-  window.FWNach = { cfg, clean, write, watch, liste, sum, open, mount, darf, teilenHref, telHref, render: () => render() };
+  window.FWNach = { cfg, clean, write, watch, reihe, musterStufen, musterNamen, liste, sum, open, mount, darf, teilenHref, telHref, render: () => render() };
 })();
