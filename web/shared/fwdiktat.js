@@ -319,28 +319,33 @@
     const ui = () => { b.classList.toggle('rec', on); b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Diktat stoppen' : 'Sprechen (Diktat)'; };
     const show = () => { input.value = (base + (interim ? ' ' + interim : '')).trim(); };
     const addFinal = t => { base = tidy((base + ' ' + correct(t.trim())).trim()); base = base.charAt(0).toUpperCase() + base.slice(1); dictated = base; };
-    function stop() { if (!on) return; on = false; try { rec.stop(); } catch (e) {} if (interim) { addFinal(interim); interim = ''; show(); } ui(); cur = null; }
+    // Stopp: Zwischentext übernehmen und die Erkennung ABBRECHEN (abort). Späte Ergebnisse dieser Erkennung werden verworfen,
+    // sonst schreibt Chrome/Edge den Text nach dem Eintragen wieder ins (schon geleerte) Feld (Bastian 2026-12-23).
+    function stop() { if (!on) return; on = false; const r = rec; rec = null; if (interim) { addFinal(interim); interim = ''; show(); } try { r.abort(); } catch (e) { try { r.stop(); } catch (x) {} } ui(); cur = null; }
     function start() {
       if (!SR) { toast('Die Spracherkennung geht in diesem Browser nicht.<br>Tipp ins Feld und benutze das <b>Mikrofon auf der Tastatur</b>.', [['OK', null, true]]); input.focus(); return; }
       if (cur) cur.stop();
       if (!navigator.onLine) toast('Offline: Die Spracherkennung braucht je nach Gerät Internet. Sonst das Mikrofon der Tastatur benutzen.', [['OK', null, true]]);
       loadStrassen();
       on = true; base = input.value.trim(); interim = ''; cur = { stop }; ui();
-      rec = new SR(); rec.lang = lang(); rec.continuous = true; rec.interimResults = true;
+      const me = rec = new SR(); rec.lang = lang(); rec.continuous = true; rec.interimResults = true;
       rec.onresult = ev => {
+        if (rec !== me || !on) return;   // Ergebnis einer schon gestoppten Erkennung
         let intr = '';
         for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) addFinal(r[0].transcript); else intr += r[0].transcript; }
         interim = intr.trim(); show();
       };
       rec.onerror = ev => {
+        if (rec !== me) return;
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { on = false; toast('Mikrofon nicht erlaubt. Bitte in den Einstellungen des Geräts den Mikrofon-Zugriff für den Browser erlauben.', [['OK', null, true]]); }
         else if (ev.error === 'network') { on = false; toast('Keine Verbindung zur Spracherkennung. Mikrofon der Tastatur benutzen.', [['OK', null, true]]); }
         else if (ev.error === 'language-not-supported') rec.lang = 'de-DE';
       };
       rec.onend = () => {
+        if (rec !== me) return;
         if (interim) { addFinal(interim); interim = ''; show(); }
-        if (on) { try { rec.start(); return; } catch (e) {} }
-        on = false; ui(); if (cur && cur.stop === stop) cur = null;
+        if (on) { try { me.start(); return; } catch (e) {} }
+        on = false; rec = null; ui(); if (cur && cur.stop === stop) cur = null;
       };
       try { rec.start(); } catch (e) { on = false; ui(); }
     }
