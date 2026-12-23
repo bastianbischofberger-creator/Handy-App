@@ -40,8 +40,13 @@ async function boot() {
   $('#literL').textContent = `Wie viel Liter ${C.kraftstoff || 'Kraftstoff'}?`;
   if (wer && !(C.namen || []).includes(wer)) wer = '';
   $('#kmH').textContent = Number.isFinite(C.km) ? `Letzter erfasster Stand: ${nf(C.km)} km${C.kmT ? ' (' + dmy(C.kmT) + ')' : ''}` : '';
-  zeigWer(); $('#fForm').hidden = false;
+  zeigWer();
+  /* Ein Code pro Fahrzeug (Bastian 2026-12-23): zuerst die Auswahl Fahrtenbuch oder Schaden-/Verlustmeldung */
+  $('#wFzN').textContent = C.name; $('#aMeld').href = '../material/melden.html?c=' + encodeURIComponent(code);
+  $('#wahl').hidden = false;
 }
+$('#bFahrt').addEventListener('click', () => { $('#wahl').hidden = true; $('#fForm').hidden = false; scrollTo(0, 0); });
+$('#bWahl').addEventListener('click', () => { $('#fForm').hidden = true; $('#done').hidden = true; $('#wahl').hidden = false; scrollTo(0, 0); });
 
 /* ---------- 1 · Name ---------- */
 function zeigWer() {

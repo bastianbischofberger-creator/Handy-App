@@ -8,7 +8,7 @@
    - config/fahrtenbuch { fz: { [Fahrzeug-ID]: { kraftstoff, startKm } } }
    Gefahrene Kilometer = Kilometerstand minus Stand der vorherigen Fahrt desselben Fahrzeugs (erste Fahrt: Anfangsstand).
    Erfassen ohne Login: fahrt.html (fahrt.js). */
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -312,7 +312,7 @@ async function qrDialog(id) {
   if (!c) { try { c = await codeErstellen(id); } catch (e) { return msg('QR-Code konnte nicht erstellt werden.'); } if (!c) return; }
   const url = linkVon(c);
   open(`<h2>QR-Code ${esc(c.name)}</h2>
-    <p class="mute" style="margin:0">Ausdrucken und ins Fahrzeug kleben. Der Lenker scannt ihn mit dem eigenen Handy – ohne Anmeldung – und wählt seinen Namen aus den Grunddaten.</p>
+    <p class="mute" style="margin:0">Ausdrucken und ins Fahrzeug kleben. Der Lenker scannt ihn mit dem eigenen Handy – ohne Anmeldung – und wählt zuerst «Fahrt erfassen» oder «Schaden- oder Verlustmeldung». Derselbe Code erscheint auch in der Materialverwaltung.</p>
     <div class="qrbig">${qrSvg(url)}</div>
     <p class="link">${esc(url)}</p>
     <div class="row" style="justify-content:flex-start"><button type="button" class="pri" data-a="druck">Drucken</button><button type="button" data-a="kopie">Link kopieren</button>${window.FWDemo && FWDemo.on ? '' : '<button type="button" data-a="test">Testen</button>'}</div>
@@ -327,8 +327,8 @@ async function qrDialog(id) {
 }
 function drucken(list) {
   const logo = (document.querySelector('.top img') || {}).src || 'logo.png';
-  $('#print').innerHTML = list.map(c => `<div class="lab"><img src="${esc(logo)}" alt=""><div><p class="k">FAHRTENBUCH</p><h3>${esc(c.name)}</h3></div>
-    ${qrSvg(linkVon(c), 4)}<div><p><b>Nach jeder Fahrt scannen</b></p><p>Handy-Kamera auf den Code halten · kein Login nötig</p><p style="margin-top:2mm">${esc(c.org || org())}</p></div></div>`).join('');
+  $('#print').innerHTML = list.map(c => `<div class="lab"><img src="${esc(logo)}" alt=""><div><p class="k">FAHRTENBUCH · SCHADEN / VERLUST</p><h3>${esc(c.name)}</h3></div>
+    ${qrSvg(linkVon(c), 4)}<div><p><b>Nach jeder Fahrt scannen</b> · auch für Schaden- oder Verlustmeldungen</p><p>Handy-Kamera auf den Code halten · kein Login nötig</p><p style="margin-top:2mm">${esc(c.org || org())}</p></div></div>`).join('');
   setTimeout(() => window.print(), 300);
 }
 function renderQr() {
