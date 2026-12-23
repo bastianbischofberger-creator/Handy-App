@@ -52,7 +52,8 @@ Oliver|Dörig|Wm|Gruppenführer|132;Karin|Signer|Sdt|Atemschutz|133;Luca|Nef|Sdt
       ['Chemiewehr', 'Spezialisten'], ['Ölwehr', 'Spezialisten'], ['Care Team', 'Spezialisten'],
       ['Gemeinde', 'Behörden'], ['Amt für Umwelt', 'Behörden'], ['Feuerwehrinspektorat', 'Behörden'],
       ['Zivilschutz', 'Partner'], ['Elektrizitätswerk', 'Partner'], ['Wasserversorgung', 'Partner'], ['Werkhof', 'Partner'], ['Abschleppdienst', 'Partner']]
-      .map(([name, typ], i) => ({ id: 'mx' + i, name, typ, info: '', muster: true })),
+      // Muster-Feuerwehren mit Muster-Mailadresse (Bastian 2026-12-23). Endung example.com ist reserviert und gehört niemandem: so gehen nie Einsatzdaten an Fremde.
+      .map(([name, typ], i) => ({ id: 'mx' + i, name, typ, info: '', ...(typ === 'Nachbarwehr' ? { mail: name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '@example.com' } : {}), muster: true })),
     /* Komplettes Muster-Dokument (Demo-Modus) */
     musterDoc: org => ({ init: true, org: org || 'Feuerwehr Rheineck-Thal-Lutzenberg', personen: musterPersonen(), fahrzeuge: musterMittel('f'), geraete: musterMittel('g'), partner: S.musterPartner(), muster: true }),
     fahrzeugNamen: d => arr(d && d.fahrzeuge).map(f => f.name).filter(Boolean),
