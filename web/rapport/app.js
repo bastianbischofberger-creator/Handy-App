@@ -9,7 +9,7 @@
      Der Bildschirm (elw/anzeige.html) zeigt dann rechts neben der Karte die Folie (shared/fwrapport.js), mit aktuellen Einsatzdaten.
      Die Daten schickt shared/fwelw.js – auch diese App schickt sie, solange sie offen ist (sofort beim Blättern).
    Keine neue Firestore-Regel: alles im Einsatz-Dokument (el_einsaetze, staff). */
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const RP = window.FWRapport, EL = window.FWElw;
@@ -75,12 +75,9 @@ function start() {
 }
 const hashQ = () => new URLSearchParams(location.hash.slice(1));
 function waehle() {
+  // Der Einsatzleiter gibt den Einsatz vor (Bastian 2026-12-23): nur der aktive Einsatz dieses Geräts, keine eigene Auswahl
   const FW = fwRead();
   if (FW && FW.t) return openE('fw' + FW.t);
-  let cur = null; try { cur = localStorage.getItem(KEY); } catch (e) {}
-  if (cur && S.list.some(j => j.id === cur && !j.closed)) return openE(cur);
-  const offen = S.list.filter(j => !j.closed);
-  if (offen.length === 1) return openE(offen[0].id);
   S.wahl = true; renderWahl();
 }
 function openE(id) {
@@ -95,13 +92,9 @@ function openE(id) {
   render();
 }
 function renderWahl() {
-  $('#vWahl').hidden = false; $('#lay').hidden = true; $('#vLeer').hidden = true; $('#eBar').hidden = !S.eid;
-  const l = S.list.filter(j => !j.closed);
-  $('#jList').innerHTML = l.length ? l.map(j => `<li><button type="button" data-j="${esc(j.id)}"><span><b>${esc(j.bez || 'Ohne Bezeichnung')}</b><small>${j.t ? dmy(j.t) + ' ' + hm(j.t) : ''}${j.adr ? ' · ' + esc(j.adr) : ''}</small></span><span>Öffnen →</span></button></li>`).join('')
-    : '<li class="empty">Kein offener Einsatz. Einen Einsatz auf der Startseite eröffnen.</li>';
+  $('#vWahl').hidden = false; $('#lay').hidden = true; $('#vLeer').hidden = true; $('#eBar').hidden = true;
 }
-$('#jList').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b) openE(b.dataset.j); });
-$('#bWahl').onclick = () => { S.wahl = true; renderWahl(); };
+$('#bZumEl').onclick = () => { location.href = '../einsatzleiter/'; };
 
 /* ---------- Rapporte ---------- */
 const rapList = () => (S.E && Array.isArray(S.E.rap) ? S.E.rap : []).filter(r => r && r.id && r.t).slice().sort((a, b) => a.t - b.t);
