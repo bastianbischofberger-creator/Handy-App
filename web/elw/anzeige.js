@@ -134,6 +134,10 @@ const TEILE = {
     return box('wetter', 'Wind und Wetter', `<div class="wx">${W.dir != null ? pfeil(W.dir) : ''}<div><div class="big">${W.wind != null ? Math.round(W.wind) + ' km/h' : '–'}${W.dir != null ? ' aus ' + richt(W.dir) : ''}</div>
       <div class="d">${W.boe != null ? 'Böen ' + Math.round(W.boe) + ' km/h · ' : ''}${W.temp != null ? Math.round(W.temp) + ' °C' : ''}${W.regen ? ' · Niederschlag ' + W.regen + ' mm' : ''}</div><div class="d mute">Stand ${hm(W.t)}</div></div></div>`, null); }
 };
+/* QR-Code für die Einsatzbilder (Bastian 2026-12-23): nur solange das Hochladen offen ist */
+TEILE.qrbilder = d => { const Q = d.qrb; if (!Q || !Q.url || !window.qrcode) return null;
+  let svg = ''; try { const q = qrcode(0, 'M'); q.addData(Q.url); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return null; }
+  return box('qrbilder', 'Bilder hochladen', `<div class="qrb"><div class="qrc">${svg}</div><ol><li>Mit der Handy-Kamera scannen</li><li>Name eingeben</li><li>Fotografieren oder Bilder wählen</li></ol></div>`); };
 TEILE.jprio = TEILE.journal;
 /* Journal: was seit dem letzten Bild neu ist, gleitet oben hinein und leuchtet kurz */
 let jTop = null; const jNeu = new Map();
@@ -174,7 +178,7 @@ function render() {
   if (d.rp && window.FWRapport) return rapportZeigen(d, mitKarte);
   // Rechte Spalte (Bastian 2026-12-23): Pendenzen oben, Journal darunter. Die übrigen Felder in der gewählten Reihenfolge dazwischen.
   const mid = [], right = { pend: null, journal: null }; const seen = new Set();
-  for (const f of felder) { const id = f === 'jprio' ? 'journal' : f; if (seen.has(id) || !TEILE[f]) continue; seen.add(id); const h = TEILE[f](d); if (!h) continue; if (id === 'wetter' && mitKarte) continue; if (id in right) right[id] = h; else mid.push(h); }
+  for (const f of felder) { const id = f === 'jprio' ? 'journal' : f; if (seen.has(id) || !TEILE[f]) continue; seen.add(id); const h = TEILE[f](d); if (!h) continue; if ((id === 'wetter' || id === 'qrbilder') && mitKarte) continue; if (id in right) right[id] = h; else mid.push(h); }
   const rechts = [right.pend, right.journal].filter(Boolean);
   const nm = mid.length, nmc = nm ? (mitKarte ? 1 : (nm > 3 ? 2 : 1)) : 0, mcols = Array.from({ length: nmc }, () => []);
   mid.forEach((p, i) => mcols[Math.min(nmc - 1, Math.floor(i / Math.ceil(nm / nmc)))].push(p));
@@ -185,7 +189,7 @@ function render() {
   const colHtml = cols.map(c => `<div class="col">${c.join('')}</div>`).join('');
   if (mitKarte) {
     let mb = $('#mapBox');
-    if (!mb) { if (map) { map.remove(); map = null; } g.innerHTML = '<section class="box mapbox" id="mapBox"><h2>Lage</h2><div id="map"></div><div class="windp" id="windp" hidden></div></section>'; mb = $('#mapBox'); }
+    if (!mb) { if (map) { map.remove(); map = null; } g.innerHTML = '<section class="box mapbox" id="mapBox"><h2>Lage</h2><div id="map"></div><div class="windp" id="windp" hidden></div><div class="qrp" id="qrp" hidden></div></section>'; mb = $('#mapBox'); }
     [...g.children].forEach(c => { if (c !== mb) c.remove(); });
     mb.insertAdjacentHTML('afterend', colHtml);
     drawMap(d);
@@ -208,7 +212,7 @@ function rapportZeigen(d, mitKarte) {
   if (mitKarte) {
     g.style.gridTemplateColumns = '54fr 46fr';
     let mb = $('#mapBox');
-    if (!mb) { if (map) { map.remove(); map = null; } g.innerHTML = '<section class="box mapbox" id="mapBox"><h2>Lage</h2><div id="map"></div><div class="windp" id="windp" hidden></div></section>'; mb = $('#mapBox'); }
+    if (!mb) { if (map) { map.remove(); map = null; } g.innerHTML = '<section class="box mapbox" id="mapBox"><h2>Lage</h2><div id="map"></div><div class="windp" id="windp" hidden></div><div class="qrp" id="qrp" hidden></div></section>'; mb = $('#mapBox'); }
     [...g.children].forEach(c => { if (c !== mb) c.remove(); });
     mb.insertAdjacentHTML('afterend', html);
     drawMap(d);
@@ -251,6 +255,9 @@ function drawMap(d) {
   paint();
   // Wind oben rechts auf der Karte (wenn «Wind und Wetter» gewählt)
   const W = d.wx, wp = $('#windp');
+  // QR-Code Bilder: mit Lageskizze unten links auf der Karte (Platz in den Spalten bleibt für Atemschutz usw.)
+  const qp = $('#qrp'), qu = d.qrb && d.qrb.url && (sh.felder || []).includes('qrbilder') && window.qrcode ? d.qrb.url : '';
+  if (qp) { qp.hidden = !qu; if (qu && qp.dataset.u !== qu) { try { const q = qrcode(0, 'M'); q.addData(qu); q.make(); qp.innerHTML = `<div class="qrc">${q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div><div><b>Bilder hochladen</b><span>Mit der Handy-Kamera scannen, Name eingeben, fotografieren</span></div>`; qp.dataset.u = qu; } catch (e) { qp.hidden = true; } } }
   if (wp) { wp.hidden = !(W && W.dir != null); if (W && W.dir != null) wp.innerHTML = `${pfeil(W.dir)}<span>Wind ${Math.round(W.wind)} km/h aus ${richt(W.dir)}<small>${W.boe != null ? 'Böen ' + Math.round(W.boe) + ' km/h' : ''}${W.temp != null ? ' · ' + Math.round(W.temp) + ' °C' : ''}</small></span>`; }
 }
 function paint() { if (drawMap.paint) drawMap.paint(); }
@@ -265,7 +272,7 @@ function beispiel() {
     lines: [poly('z', 'gefahrenzone', [[-14, -10], [14, -10], [14, 14], [-14, 14]]), poly('s', 'sperrzone', [[-60, -45], [60, -45], [60, 50], [-60, 50]]), poly('r', 'rettungsachse', [[-160, -30], [-80, -28], [0, -26], [90, -24]])] };
   const ll = s => [s.coordinate.latitude, s.coordinate.longitude];
   const all = (Q.get('f') || '').split(',').filter(Boolean);
-  const f = new Set(all.length ? all : ['skizze', 'asue', 'ap', 'pend', 'mittel', 'journal', 'wetter']);
+  const f = new Set(all.length ? all : ['skizze', 'asue', 'ap', 'pend', 'mittel', 'journal', 'qrbilder', 'wetter']);
   const d = { e: { bez: 'BEISPIEL Brand Mehrfamilienhaus', adr: 'Hauptstrasse 12, 9424 Rheineck', el: 'Muster Hans', t: now - 38 * M, stufe: 'Stufe 2', lat: la, lng: lo }, rap: [{ art: '1. Lagerapport', t: Math.ceil((now + 22 * M) / (5 * M)) * 5 * M, ort: 'ELW' }] };
   if (f.has('skizze')) d.skizze = JSON.stringify(dr);
   if (f.has('ap')) d.ap = [{ id: 'patientensammelstelle', ll: ll(dr.symbols[5]), adr: 'Hauptstrasse 5, 9424 Rheineck' }, { id: 'sanhist' }, { id: 'rettungsachse', p0: [P(-160, -30).latitude, P(-160, -30).longitude], p1: [P(90, -24).latitude, P(90, -24).longitude], von: 'Bahnhofstrasse 2', bis: 'Hauptstrasse 20' }, { id: 'einsatzleitung', ll: ll(dr.symbols[0]), adr: 'Hauptstrasse 7, 9424 Rheineck' }, { id: 'sammelstelle' }, { id: 'warteraum', ll: ll(dr.symbols[7]), adr: 'Parkplatz Gemeindehaus' }];
@@ -274,6 +281,7 @@ function beispiel() {
   if (f.has('mittel')) d.mittel = { fz: ['ADL', 'HLF', 'MS', 'TLF'], adf: 24, ex: [{ name: 'Rettungsdienst Rheintal', gruppe: 'Rettung' }, { name: 'Kantonspolizei', gruppe: 'Polizei' }, { name: 'FW Thal', gruppe: 'Nachbarwehr' }] };
   if (f.has('journal') || f.has('jprio')) d.journal = [{ t: now - 2 * M, text: 'Person aus 2. OG gerettet, an Rettungsdienst übergeben', prio: true }, { t: now - 6 * M, text: 'ADL in Stellung, Wasserbezug ab Hydrant Hauptstrasse' }, { t: now - 12 * M, text: 'Alarmstufe 2 – FW Thal aufgeboten', prio: true }, { t: now - 18 * M, text: 'Trupp 1 geht vor zur Menschenrettung' }, { t: now - 30 * M, text: 'Eintreffen TLF, Rauch aus Fenster 2. OG' }].filter(e => f.has('journal') || e.prio);
   if (f.has('wetter')) d.wx = { temp: 4, wind: 14, boe: 27, dir: 225, regen: 0, t: now - 4 * M };
+  if (f.has('qrbilder')) d.qrb = { url: new URL('../bilder/upload.html?e=beispiel', location.href).href };
   // ?rp=1&i=2: Beispiel eines laufenden Rapports (Vorschau in der App «Rapporte»)
   if (Q.get('rp') === '1' && window.FWRapport) d.rp = { id: 'bsp', art: '1. Lagerapport', t: now - 2 * M, ort: 'ELW', idx: +Q.get('i') || 0, e: d.e, wx: d.wx || { temp: 4, wind: 14, boe: 27, dir: 225, t: now },
     folien: FWRapport.neu('1. Lagerapport').map(x => ({ typ: x.typ, titel: x.titel, text: x.titel === 'Beurteilung' ? 'Brand in Wohnung 2. OG ist unter Kontrolle\nTreppenhaus verraucht, wird belüftet\nKeine weiteren Personen vermisst' : x.titel === 'Entschluss und Aufträge' ? 'Trupp 2: Nachlöscharbeiten\nHLF: Belüften Treppenhaus\nPolizei: Sperrung Hauptstrasse bleibt' : x.text })),

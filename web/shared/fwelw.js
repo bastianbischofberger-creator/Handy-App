@@ -21,6 +21,7 @@
     { id: 'mittel', name: 'Mittel im Einsatz', info: 'Fahrzeuge, Anzahl AdF, Partner & Externe (ohne Namen).', std: true },
     { id: 'journal', name: 'Journal', info: 'Die neusten Einträge, Prio-Meldungen gelb.', std: true },
     { id: 'jprio', name: 'Journal: nur Prio-Meldungen', info: 'Statt dem ganzen Journal nur die Prio-Meldungen («!»).', std: false },
+    { id: 'qrbilder', name: 'QR-Code: Bilder hochladen', info: 'AdF scannen den Code mit dem Handy und laden Fotos in diesen Einsatz (App «Einsatzbilder»). Nur sichtbar, solange das Hochladen offen ist.', std: true },
     { id: 'wetter', name: 'Wind und Wetter', info: 'Wind (Richtung, Stärke, Böen), Temperatur, Niederschlag am Einsatzort.', std: true }
   ];
   const IDS = new Set(FELDER.map(f => f.id));
@@ -48,7 +49,7 @@
     const subs = [], src = [];
     const stopSrc = () => { while (src.length) try { src.pop()(); } catch (e) {} };
     const emit = () => { try { o.onState && o.onState(state()); } catch (e) {} };
-    const state = () => ({ cfg: S.cfg, list: S.list, cur: S.cur, E: S.E, lastT: S.lastT, err: S.err, data: build() });
+    const state = () => ({ cfg: S.cfg, list: S.list, cur: S.cur, E: S.E, bi: S.src.bi || null, lastT: S.lastT, err: S.err, data: build() });
 
     subs.push(F.onSnapshot(F.doc(fs, 'config', 'elw'), d => { S.cfg = d.exists() ? d.data() : null; pick(); later(true); }, e => { S.err = e && e.code || 'Fehler'; emit(); }));
     subs.push(F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); pick(); later(); }, soft));
@@ -80,6 +81,9 @@
         if (d) { teams = F.onSnapshot(F.collection(fs, 'einsaetze', d.id, 'teams'), qq => { S.src.teams = qq.docs.map(x => x.data()).filter(t => !t.hidden); later(); }, soft); }
       }, soft));
       src.push(() => teams && teams());
+      // Einsatzbilder zum gleichen Einsatz: QR-Code zum Hochladen (nur solange in «Einsatzbilder» offen)
+      src.push(F.onSnapshot(F.query(F.collection(fs, 'bi_einsaetze'), F.where('fw', '==', fwk), F.limit(1)), q => {
+        const d = q.docs[0]; S.src.bi = d ? { id: d.id, offen: !!d.data().offen, closed: !!d.data().closed } : null; later(); }, soft));
     }
     let wxT = null;
     async function wetter() {
@@ -149,9 +153,11 @@
       return rp;
     }
 
+    /* Gewählte Felder; «QR-Code Bilder» (neu 2026-12-23) ist bei bisherigen Einstellungen an, bis jemand die Felder ändert (cfg.qrb) */
+    function felderEff() { const l = clean(S.cfg && S.cfg.felder); if (S.cfg && Array.isArray(S.cfg.felder) && !S.cfg.qrb && !l.includes('qrbilder')) l.push('qrbilder'); return l; }
     /* Daten für den Bildschirm – nur gewählte Felder */
     function build() {
-      const E = S.E, f = new Set(clean(S.cfg && S.cfg.felder)), d = {};
+      const E = S.E, f = new Set(felderEff()), d = {};
       if (!E || !S.cur) return d;
       d.e = { bez: E.bez || '', adr: E.adr || '', el: E.el || '', t: E.t || null, stufe: E.stufe || '', closed: !!E.closed };
       if (E.lat != null) { d.e.lat = E.lat; d.e.lng = E.lng; }
@@ -169,6 +175,8 @@
       if (f.has('mittel')) { const m = teilMittel(); if (m) d.mittel = m; }
       if ((f.has('journal') || f.has('jprio')) && S.src.jl) d.journal = S.src.jl.filter(e => e && e.text && (f.has('journal') || e.prio)).slice(0, 25).map(e => ({ t: e.t, text: String(e.text).slice(0, 300), prio: !!e.prio }));
       if (f.has('wetter') && S.wx) d.wx = S.wx;
+      // QR-Code Bilder (Bastian 2026-12-23): für bisherige Einstellungen ohne dieses Feld automatisch an (cfg.qrb = schon entschieden)
+      if (f.has('qrbilder')) { const b = S.src.bi; d.qrb = b && b.offen && !b.closed ? { url: new URL('../bilder/upload.html?e=' + encodeURIComponent(b.id), location.href).href } : { zu: true }; }
       return d;
     }
 
@@ -187,7 +195,7 @@
     async function write() {
       const k = S.cfg && S.cfg.key; if (!k || o.nurLesen) return;
       if (!navigator.onLine) return;
-      const data = sauber(build()) || {}, felder = clean(S.cfg.felder), j = JSON.stringify([data, felder]);
+      const data = sauber(build()) || {}, felder = felderEff(), j = JSON.stringify([data, felder]);
       if (j === S.last && Date.now() - S.lastT < 110000) return;
       const ref = F.doc(fs, 'sh_freigaben', k), go = d => F.updateDoc(ref, { data: d, felder, upd: Date.now() });
       try { await go(data); S.last = j; S.lastT = Date.now(); S.err = ''; }
