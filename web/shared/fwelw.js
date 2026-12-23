@@ -92,7 +92,7 @@
       let teams = null;
       src.push(F.onSnapshot(F.query(F.collection(fs, 'einsaetze'), F.where('fw', '==', fwk), F.limit(1)), q => {
         if (teams) { teams(); teams = null; }
-        const d = q.docs[0]; S.src.teams = d ? [] : null; later();
+        const d = q.docs[0]; S.src.teams = d ? [] : null; S.src.may = d && window.FWMayday ? FWMayday.aktiv(d.data()) : null; later();
         if (d) { teams = F.onSnapshot(F.collection(fs, 'einsaetze', d.id, 'teams'), qq => { S.src.teams = qq.docs.map(x => x.data()).filter(t => !t.hidden); later(); }, soft); }
       }, soft));
       src.push(() => teams && teams());
@@ -138,7 +138,10 @@
     function teilAsue() {
       if (!S.src.teams) return null;
       const T = S.src.teams, inn = T.filter(t => t.status === 'innen' || t.status === 'rueckzug');
-      return { innen: inn.length, total: T.length, notfall: inn.some(t => t.inNot), trupps: inn.map(t => ({ nr: t.nr || '', rz: t.status === 'rueckzug', auftrag: [t.auftrag, t.zusatz].filter(Boolean).join(' – '), tIn: t.tIn || null, not: !!t.inNot })) };
+      // Mayday (shared/fwmayday.js): Trupp-Nummer, Stockwerk, ausgelöst um – ohne Namen
+      const M = S.src.may, MT = M && M.tid ? T.find(t => t.id === M.tid) : null;
+      const may = M ? { t: M.t, nr: MT ? MT.nr || '' : M.nr || '', stock: MT ? MT.stock || '' : M.stock || '' } : null;
+      return { innen: inn.length, total: T.length, notfall: inn.some(t => t.inNot), ...(may ? { may } : {}), trupps: inn.map(t => ({ nr: t.nr || '', rz: t.status === 'rueckzug', auftrag: [t.auftrag, t.zusatz].filter(Boolean).join(' – '), tIn: t.tIn || null, not: !!t.inNot, ...(may && may.nr && String(may.nr) === String(t.nr) ? { may: true } : {}) })) };
     }
     function teilPend() {
       if (!S.src.pend) return null; const now = Date.now();
