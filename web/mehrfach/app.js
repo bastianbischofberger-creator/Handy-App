@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.26.0';
+const VERSION = '0.27.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -46,7 +46,8 @@ const DEF = {
   org: CFG.feuerwehr || 'Feuerwehr Rheineck-Thal-Lutzenberg',
   arten: 'Baum / Äste, Wasser im Gebäude, Dach / Fassade, Strasse blockiert, Ölspur, Technische Hilfe',
   personal: MUSTER_P.map(([v, n, r, f], i) => ({ id: 'mp' + i, vorname: v, name: n, rang: r, fkt: f, muster: true })),
-  mittel: MUSTER_M.map(([n, g, info], i) => ({ id: 'mm' + i, name: n, gattung: g, info, muster: true }))
+  mittel: MUSTER_M.slice(0, 5).map(([n, g, info], i) => ({ id: 'mm' + i, name: n, gattung: g, info, muster: true })),
+  geraete: MUSTER_M.slice(5).map(([n, g, info], i) => ({ id: 'mm' + (i + 5), name: n, gattung: g, info, muster: true }))
 };
 const QUELLEN = ['Anruf', 'E-Mail', 'Alarm', 'Andere'];
 const PRIOS = [['D', 'Dringlicher Einsatz'], ['P1', 'Prio 1'], ['P2', 'Prio 2'], ['P3', 'Prio 3']];
@@ -391,7 +392,7 @@ function syncInbox() {
         bedarf: a.bedarf ? bedarfText(a.bedarf) : '', lageReko: a.lageReko || '', vorOrt: rolle === 'reko' ? !!(a.reko && a.reko.vorOrt) : a.sub === 'vorort',
         lageT: rolle === 'reko' ? a.lageT || null : null, lage: rolle === 'reko' && a.lageT ? { text: a.lageReko || '', adf: (a.bedarf || {}).adf || 0, m: (a.bedarf || {}).m || {}, dauer: a.dauer || '' } : null,
         zwN: (a.zw || []).length, mittelList: (a.assigned || []).filter(i => mittelAlle().some(m => m.id === i)).map(i => ({ id: i, name: resName(i) })),
-        gattungen: gattungen(), anh: (a.anh || []).filter(f => f.cloud).map(f => ({ id: f.id, name: f.name, type: f.type || '', size: f.size || 0 })),
+        gattungen: [...gattungen(), ...gattungenG()], anh: (a.anh || []).filter(f => f.cloud).map(f => ({ id: f.id, name: f.name, type: f.type || '', size: f.size || 0 })),
         anhLokal: (a.anh || []).filter(f => !f.cloud).length, abholung: !!a.abholung, fzVorOrt: (a.assigned || []).some(i => mittelAlle().some(m => m.id === i)) };
     }
     const k = JSON.stringify(doc); if (inboxSent[c.id] === k) continue; inboxSent[c.id] = k;
@@ -436,8 +437,10 @@ const personal = () => {
   return g.length ? [...l, ...g] : l;
 };
 const mittel = () => Array.isArray(S.settings.mittel) ? S.settings.mittel : [];
-/* Geräte verwaltet Bastian woanders: zur Auswahl nur Fahrzeuge (mittel), für Namen bereits zugeteilter alter Geräte alle (mittelAlle) */
-const mittelAlle = () => Array.isArray(S.settings.mittelAlle) ? S.settings.mittelAlle : mittel();
+/* Fahrzeuge (mittel) und Geräte (geraete, aus den Grunddaten bzw. der Materialverwaltung) getrennt; mittelAlle = beide (Namen, Freigabe, Bedarf) */
+const geraete = () => Array.isArray(S.settings.geraete) ? S.settings.geraete : [];
+const mittelAlle = () => [...mittel(), ...geraete()];
+const gattungenG = () => [...new Set(geraete().map(m => m.gattung || m.name))];
 const arten = () => String(S.settings.arten || '').split(/[,;]+/).map(s => s.trim()).filter(Boolean);
 const gattungen = () => [...new Set(mittel().map(m => m.gattung || m.name))];
 const pName = p => `${p.rang ? p.rang + ' ' : ''}${p.name} ${p.vorname}`;
@@ -450,7 +453,7 @@ const pShort = p => `${p.name}${p.vorname ? ' ' + p.vorname[0] + '.' : ''}`;
 const resOf = (id, kind) => S.res[id] || { id, kind, status: kind === 'p' ? 'abwesend' : 'verfuegbar', auftrag: null };
 function setRes(id, kind, patch) { const r = { ...resOf(id, kind), ...patch, kind, t: Date.now() }; if (patch.status && patch.status !== 'verfuegbar') r.unterwegs = null; S.res[id] = r; BE.put(S.eid, 'res', id, r); }
 const freeP = () => personal().filter(p => resOf(p.id, 'p').status === 'verfuegbar');
-const freeM = () => mittel().filter(m => resOf(m.id, 'm').status === 'verfuegbar');
+const freeM = () => mittelAlle().filter(m => resOf(m.id, 'm').status === 'verfuegbar');
 const resName = id => { const p = personal().find(x => x.id === id); if (p) return pShort(p); const m = mittelAlle().find(x => x.id === id); return m ? m.name : '?'; };
 function assignedText(a) {
   const ids = a.assigned || [], ps = ids.filter(i => personal().some(p => p.id === i)), ms = ids.filter(i => mittelAlle().some(m => m.id === i));
@@ -1110,7 +1113,7 @@ function openPick(a, mode) {
   $('#pkMW').hidden = mode === 'reko'; $('#pkExtraL').hidden = mode === 'reko'; $('#pkPL').textContent = mode === 'reko' ? 'Wer macht die Reko?' : 'Personal';
   $('#fPick').elements.extra.value = mode === 'disp' ? (a.extra || '') : '';
   const bd = $('#pkBedarf'); bd.hidden = !(mode === 'disp' && a.bedarf); if (!bd.hidden) bd.textContent = 'Benötigt: ' + (bedarfText(a.bedarf) || '–') + (a.dauer ? ' · ca. ' + a.dauer : '');
-  $('#pkErr').textContent = ''; renderPick(); $('#dPick').showModal();
+  $('#pkErr').textContent = ''; $('#pkGW').open = false; renderPick(); $('#dPick').showModal();
 }
 function renderPick() {
   const ru = (id, k) => { const r = resOf(id, k); return r.status === 'verfuegbar' && r.unterwegs ? ' <span class="x">↩ Rückfahrt</span>' : ''; };
@@ -1120,6 +1123,9 @@ function renderPick() {
   const drv = Object.values(PK.tr || {}).filter(Boolean), lead = pickLead([...PK.sel].filter(i => !drv.includes(i))) || pickLead([...PK.sel]);
   $('#pkP').innerHTML = ps.map(p => `<button type="button" data-id="${p.id}" class="${PK.sel.has(p.id) ? 'on' : ''}">${p.id === lead ? '★ ' : ''}${esc(pName(p))}${ciOf(p.id) && ciOf(p.id).status === 'an' ? ' <span class="x">📱</span>' : ''}${(p.fkt || (ciOf(p.id) || {}).masch) ? ` <span class="x">${esc(p.fkt || 'Maschinist')}</span>` : ''}${ru(p.id, 'p')}</button>`).join('') || '<span class="hint">Niemand verfügbar. Personal unter «Personal & Fahrzeuge» einrücken.</span>';
   $('#pkM').innerHTML = ms.map(m => `<button type="button" data-id="${m.id}" class="${PK.sel.has(m.id) ? 'on' : ''}">${esc(m.name)}${ru(m.id, 'm')}</button>`).join('') || '<span class="hint">Keine Fahrzeuge verfügbar.</span>';
+  const gs = geraete().filter(m => resOf(m.id, 'm').status === 'verfuegbar' || (PK.mode === 'disp' && mine(m.id))), ngs = gs.filter(m => PK.sel.has(m.id)).length;
+    $('#pkG').innerHTML = gs.map(m => `<button type="button" data-id="${m.id}" class="${PK.sel.has(m.id) ? 'on' : ''}">${esc(m.name)}${ru(m.id, 'm')}</button>`).join('') || '<span class="hint">Keine Geräte verfügbar.</span>';
+  $('#pkGW').hidden = PK.mode === 'reko' || !gs.length; $('#pkGS').textContent = 'Geräte' + (ngs ? ` (${ngs} gewählt)` : '');
   $('#pkLead').textContent = lead ? '★ Führung: ' + pName(personal().find(p => p.id === lead)) + ' – macht die Rückmeldungen auf dem Handy. Es führt der höchste Rang (Of vor Uof vor Soldat), bei gleichem Rang wer zuerst gewählt wurde.' : 'Es führt der höchste Rang (★).';
   const selM = ms.filter(m => PK.sel.has(m.id)), selP = ps.filter(p => PK.sel.has(p.id));
   Object.keys(PK.tr).forEach(m => { if (!PK.sel.has(m)) delete PK.tr[m]; else if (PK.tr[m] && !PK.sel.has(PK.tr[m])) PK.tr[m] = ''; });
@@ -1134,7 +1140,7 @@ $('#pkTr').addEventListener('click', e => {
   if (t) { if (t.dataset.v === '1') { if (!(t.dataset.tr in PK.tr)) { const ms = [...PK.sel].filter(i => personal().some(p => p.id === i)); PK.tr[t.dataset.tr] = ms.find(i => (ciOf(i) || {}).masch && !Object.values(PK.tr).includes(i)) || ''; } } else delete PK.tr[t.dataset.tr]; renderPick(); }
   if (f) { PK.tr[f.dataset.trf] = PK.tr[f.dataset.trf] === f.dataset.p ? '' : f.dataset.p; renderPick(); }
 });
-for (const id of ['#pkP', '#pkM']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; const i = b.dataset.id; PK.sel.has(i) ? PK.sel.delete(i) : PK.sel.add(i); renderPick(); });
+for (const id of ['#pkP', '#pkM', '#pkG']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; const i = b.dataset.id; PK.sel.has(i) ? PK.sel.delete(i) : PK.sel.add(i); renderPick(); });
 $('#fPick').addEventListener('submit', e => {
   if (!may(PK.mode === 'reko' ? 'bewaeltigung:bearbeiten' : 'personal:bearbeiten')) { e.preventDefault(); return nope(); }
   if (!e.submitter || e.submitter.value !== 'ok') return;
@@ -1166,12 +1172,14 @@ function openBed(a, mode) {
   $('#fBed').elements.lage.value = a.lageReko || '';
   $('#bdNone').hidden = mode !== 'reko'; $('#bdDisp').hidden = mode === 'edit' || mode === 'lage';
   $('#bdPend').textContent = mode === 'edit' || mode === 'lage' ? 'Speichern' : 'In «Pendent» setzen';
-  renderBed(); $('#dBed').showModal();
+  $('#bdGW').open = false; renderBed(); $('#dBed').showModal();
 }
 function renderBed() {
   $('#adfN').textContent = BD.adf; $('#bdPH').innerHTML = prioHint(BD.prio);
-  $('#bdM').innerHTML = gattungen().map(g => { const n = BD.m[g] || 0, tot = mittel().filter(m => (m.gattung || m.name) === g).length;
-    return `<button type="button" data-g="${esc(g)}" class="${n ? 'on' : ''}">${n > 1 ? n + '× ' : ''}${esc(g)}</button>`; }).join('');
+  const gb = g => { const n = BD.m[g] || 0; return `<button type="button" data-g="${esc(g)}" class="${n ? 'on' : ''}">${n > 1 ? n + '× ' : ''}${esc(g)}</button>`; };
+  $('#bdM').innerHTML = gattungen().map(gb).join('') || '<span class="hint">Keine Fahrzeuge erfasst.</span>';
+  const gg = gattungenG(), ng = gg.reduce((s, g) => s + (BD.m[g] || 0), 0);
+  $('#bdGW').hidden = !gg.length; $('#bdGS').textContent = 'Geräte' + (ng ? ` (${ng} gewählt)` : ''); $('#bdG').innerHTML = gg.map(gb).join('');
   chipRow('#bdD', DAUER.map(d => [d, d]), BD.dauer); chipRow('#bdP', PRIOS.map(([p]) => [p, PRIO_L[p]]), BD.prio);
   const fake = { status: 'pendent', bedarf: { adf: BD.adf, m: BD.m } }, note = $('#bdNote');
   const hasNeed = BD.adf || Object.values(BD.m).some(Boolean);
@@ -1181,7 +1189,7 @@ function renderBed() {
 }
 $('#adfMinus').onclick = () => { BD.adf = Math.max(0, BD.adf - 1); renderBed(); };
 $('#adfPlus').onclick = () => { BD.adf++; renderBed(); };
-$('#bdM').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g, tot = mittel().filter(m => (m.gattung || m.name) === g).length;
+for (const id of ['#bdM', '#bdG']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g, tot = mittelAlle().filter(m => (m.gattung || m.name) === g).length;
   const n = BD.m[g] || 0; BD.m[g] = n >= Math.max(1, tot) ? 0 : n + 1; renderBed(); });
 $('#bdD').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { BD.dauer = BD.dauer === b.dataset.v ? '' : b.dataset.v; renderBed(); } });
 $('#bdP').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { BD.prio = BD.prio === b.dataset.v ? null : b.dataset.v; renderBed(); } });
@@ -1291,7 +1299,7 @@ $('#bCloseE').onclick = () => closeE();
 function closeE() {
   if (!may('eroeffnen')) return nope();
   const open = S.A.filter(a => a.status !== 'abg').length; $('#dS').close();
-  const bel = mittel().filter(m => resOf(m.id, 'm').status === 'belassen').map(m => m.name);
+  const bel = mittelAlle().filter(m => resOf(m.id, 'm').status === 'belassen').map(m => m.name);
   confirmBox('Ereignis abschliessen?', (open ? `Achtung: ${open} Aufträge sind noch nicht abgeschlossen. ` : '') + (bel.length ? `Noch vor Ort belassen: ${bel.join(', ')}. ` : '') + 'Das Ereignis bleibt gespeichert und kann wieder geöffnet werden.', () => {
     log('Ereignis abgeschlossen'); S.meta.closed = true; S.meta.end = Date.now(); saveMeta(); document.body.classList.add('eclosed'); applyRechte(); publish(); publishAD(); render(); });
 }
@@ -1337,7 +1345,7 @@ function demo() {
   const now = Date.now(), m = 60000;
   const id = BE.create({ created: now, start: now - 95 * m, end: null, closed: false, code: newCode(), name: 'Demo Mehrfachereignis', el: 'Hptm Muster', fu: 'Oblt Beispiel', kp: 'Depot Rheineck', lage: 'Übung / Demo' });
   openE(id);
-  const P = personal(), M = mittel(), pid = i => P[i] && P[i].id, mid = n => (M.find(x => x.name === n) || {}).id;
+  const P = personal(), M = mittelAlle(), pid = i => P[i] && P[i].id, mid = n => (M.find(x => x.name === n) || {}).id;
   P.slice(0, 10).forEach(p => setRes(p.id, 'p', { status: 'verfuegbar', auftrag: null }));
   const mk = (nr, ago, art, adresse, lat, lng, prio, status, x) => ({ id: uid(), nr, tEin: now - ago * m, quelle: ['Anruf', 'E-Mail', 'Alarm'][nr % 3], art, adresse, lat, lng, prio, melder: '', tel: '', text: '', anh: [], status, sub: null, assigned: [], ...(x || {}) });
   const list = [
@@ -1485,7 +1493,7 @@ function blattSeite(doc, a, karte, fotos, first) {
     if (a.prio === 'D') { doc.setFillColor(pc.bg); doc.rect(M, y, CW, 18, 'F'); t(M + 8, y + 4, 'DRINGLICHER EINSATZ' + (a.sosi ? ' - MIT SONDERSIGNAL' : ''), 11, 1, pc.ink); t(W - M - 8, y + 5, 'Stand: ' + st, 8.5, 1, pc.ink, { align: 'right' }); y += 24; }
     else { t(W - M, y, 'Stand: ' + st + ' - ' + dt(Date.now()), 8, 1, MUTE, { align: 'right' }); y += 12; } }
   const reko = a.reko, ids = (a.status === 'bew' || abg) ? (a.assigned || []) : [], tr = a.transp || {};
-  const pers = ids.filter(i => personal().some(p => p.id === i)), mitt = ids.filter(i => mittelAlle().some(m => m.id === i));
+  const pers = ids.filter(i => personal().some(p => p.id === i)), mitt = ids.filter(i => mittel().some(m => m.id === i) || (!geraete().some(g => g.id === i) && mittelAlle().some(m => m.id === i))), ger = ids.filter(i => geraete().some(m => m.id === i));
   const persTxt = pers.map(i => pName(personal().find(p => p.id === i)) + (i === a.lead ? ' (Führung)' : '') + (Object.values(tr).includes(i) ? ' (Fahrer)' : '')).join(', ');
   const mitTxt = mitt.map(i => resName(i) + (i in tr ? ' (nur Transport' + (tr[i] ? ', Fahrer ' + resName(tr[i]) : '') + ')' : '')).join(', ');
   const done = (cond, cur) => cond ? 'erledigt' : cur ? 'läuft' : '';
@@ -1525,6 +1533,7 @@ function blattSeite(doc, a, karte, fotos, first) {
     tim(xL, y, 'Disponiert', ids.length ? a.tDisp : null, 52); y += 17;
     y += fld(xL, y, CW - 16, 'Personal', persTxt ? persTxt + (pers.length > 1 ? ` (${pers.length} AdF)` : '') : '', leer ? 2 : 1);
     y += fld(xL, y, CW - 16, 'Fahrzeuge', [mitTxt, ids.length ? a.extra : ''].filter(Boolean).join(' - '));
+    if (ger.length || leer) y += fld(xL, y, CW - 16, 'Geräte', ger.map(resName).join(', '));
   });
   // 4 Vor Ort / Zwischenmeldungen
   const zw = a.zw || [], rows = Math.max(abg ? zw.length : zw.length + 2, leer ? 3 : abg ? 0 : 2);
@@ -1603,7 +1612,7 @@ $('#mdLeer').onclick = () => { $('#dMulti').close(); druckBlatt([{ leer: true, n
 /* Eigene Einstellungen (mf_settings) + zentrale Grunddaten (Kachel «Einstellungen»), falls vorhanden */
 function mergeSettings() {
   const r = S.raw || {}, st = S.stamm;
-  S.settings = { ...DEF, ...r, ...(st ? { org: st.org || r.org || DEF.org, personal: FWStamm.mfPersonal(st), mittel: FWStamm.mfMittel({ fahrzeuge: st.fahrzeuge }), mittelAlle: FWStamm.mfMittel(st) } : {}) };
+  S.settings = { ...DEF, ...r, ...(st ? { org: st.org || r.org || DEF.org, personal: FWStamm.mfPersonal(st), mittel: FWStamm.mfMittel({ fahrzeuge: st.fahrzeuge }), geraete: FWStamm.mfMittel({ fahrzeuge: st.geraete }) } : {}) };
 }
 /* ================= Start ================= */
 let started = false;
