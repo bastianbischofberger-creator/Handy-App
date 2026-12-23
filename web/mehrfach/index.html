@@ -398,7 +398,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
   <section class="view" id="vMittel">
     <div class="pmgrid">
       <div class="box"><div class="boxh"><h2>Personal</h2><button id="bAllIn" class="ghost">Alle einrücken</button></div><div class="sums" id="pSums"></div><ul class="plist" id="pList"></ul></div>
-      <div class="box"><div class="boxh"><h2>Fahrzeuge &amp; Geräte</h2></div><div class="mgrid" id="mGrid"></div></div>
+      <div class="box"><div class="boxh"><h2>Fahrzeuge</h2></div><div class="mgrid" id="mGrid"></div></div>
     </div>
     <div class="box" id="exBox" style="margin-top:16px" hidden><div class="boxh"><h2>Partner &amp; Externe</h2><a class="ghost" href="../mittel/" style="font-weight:600">In der App «Mittel» ändern</a></div><div class="mgrid" id="exGrid"></div></div>
     <p class="hint" style="margin-top:12px">Personal und Fahrzeuge erfassen bzw. ändern: Einstellungen (Zahnrad) → Stammdaten.</p>
@@ -414,7 +414,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
   <div class="note" id="pkBedarf" hidden></div>
   <span class="flab" id="pkPL">Personal</span><div class="pick" id="pkP"></div>
   <p class="hint" id="pkLead"></p>
-  <div id="pkMW"><span class="flab">Fahrzeuge &amp; Geräte</span><div class="pick" id="pkM"></div></div>
+  <div id="pkMW"><span class="flab">Fahrzeuge</span><div class="pick" id="pkM"></div></div>
   <div id="pkTrW" hidden><span class="flab">Fahrzeuge nach der Ankunft</span><div id="pkTr" class="trl"></div>
     <p class="hint" style="margin:4px 0 0">«Nur Transport»: Sobald der Trupp «Vor Ort» meldet, sind Fahrzeug und Fahrer wieder disponierbar (Rückfahrt) – auch direkt für einen Folgeauftrag.</p></div>
   <label id="pkExtraL">Weitere / externe Mittel (optional)<input name="extra" placeholder="z. B. Nachbarfeuerwehr, Firma …"></label>
@@ -426,7 +426,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <dialog id="dBed"><form class="dp" id="fBed" method="dialog">
   <h3 id="bdTitle"></h3>
   <label id="bdLageL">Lagebeurteilung<textarea name="lage"></textarea></label>
-  <span class="flab">Benötigte Mittel</span>
+  <span class="flab">Benötigt (AdF und Fahrzeuge)</span>
   <div class="row" style="margin:5px 0 8px"><span class="step"><button type="button" id="adfMinus" aria-label="weniger">−</button><b id="adfN">0</b> AdF<button type="button" id="adfPlus" aria-label="mehr">+</button></span></div>
   <div class="chips dk" id="bdM"></div>
   <div class="g2">
@@ -500,7 +500,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
     <div class="sform"><input id="spV" placeholder="Vorname"><input id="spN" placeholder="Name"><select id="spR" style="margin:0"><option>Soldat</option><option>Uof</option><option>Of</option></select><input id="spF" placeholder="Funktion"><button type="button" class="pri" id="spAdd">+</button></div>
     <ul class="slist" id="spList"></ul>
     <h4>Fahrzeuge &amp; Geräte</h4>
-    <p class="hint">«Gattung» fasst gleiche Mittel zusammen, z. B. Wassersauger 1 und 2 → Wassersauger. Sie erscheint bei «Benötigte Mittel».</p>
+    <p class="hint">«Gattung» fasst gleiche Fahrzeuge zusammen, z. B. TLF 1 und 2 → TLF. Sie erscheint bei «Benötigt».</p>
     <div class="sform" style="grid-template-columns:repeat(3,minmax(0,1fr)) auto"><input id="smN" placeholder="Name, z. B. TLF"><input id="smG" placeholder="Gattung"><input id="smI" placeholder="Info, z. B. Funk K 6"><button type="button" class="pri" id="smAdd">+</button></div>
     <ul class="slist" id="smList"></ul>
     </div>
@@ -553,6 +553,6 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwmittel.js?v=6"></script>
-<script src="app.js?v=0.24.3"></script>
+<script src="app.js?v=0.25.0"></script>
 </body>
 </html>

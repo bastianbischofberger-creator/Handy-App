@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.24.3';
+const VERSION = '0.25.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -335,7 +335,7 @@ function zwischen(a, z) {
 }
 /* Auftrag abschliessen – optional Material vor Ort belassen und/oder Nacharbeiten → Folgeauftrag */
 function finishA(a, o) {
-  const bel = (o.belassen || []).filter(id => mittel().some(m => m.id === id));
+  const bel = (o.belassen || []).filter(id => mittelAlle().some(m => m.id === id));
   release(a, (a.assigned || []).filter(id => !bel.includes(id)));
   /* Material, das bei einem Folgeauftrag draussen war, ist jetzt zurück */
   (a.belassen || []).forEach(id => { const r = resOf(id, 'm'); if (r.status === 'belassen' && r.auftrag === a.id) setRes(id, 'm', { status: 'verfuegbar', auftrag: null }); });
@@ -383,12 +383,12 @@ function syncInbox() {
       const leadP = personal().find(p => p.id === lead);
       doc = { aid: a.id, nr: a.nr, art: a.art, adresse: a.adresse, lat: a.lat ?? null, lng: a.lng ?? null, dringend: a.prio === 'D', sosi: a.prio === 'D' && !!a.sosi, text: a.text || '', melder: a.melder || '', tel: a.tel || '',
         rolle, fuehrung: lead === pid, fuehrungName: leadP ? pName(leadP) : '', team: [...ids].sort((x, y) => (y === lead) - (x === lead)).map(i => { const p = personal().find(x => x.id === i); return { v: p ? p.vorname : '?', n: p ? p.name : '', lead: i === lead }; }),
-        mittel: rolle === 'disp' ? (a.assigned || []).filter(i => mittel().some(m => m.id === i)).map(resName).concat(a.extra ? [a.extra] : []) : [],
+        mittel: rolle === 'disp' ? (a.assigned || []).filter(i => mittelAlle().some(m => m.id === i)).map(resName).concat(a.extra ? [a.extra] : []) : [],
         bedarf: a.bedarf ? bedarfText(a.bedarf) : '', lageReko: a.lageReko || '', vorOrt: rolle === 'reko' ? !!(a.reko && a.reko.vorOrt) : a.sub === 'vorort',
         lageT: rolle === 'reko' ? a.lageT || null : null, lage: rolle === 'reko' && a.lageT ? { text: a.lageReko || '', adf: (a.bedarf || {}).adf || 0, m: (a.bedarf || {}).m || {}, dauer: a.dauer || '' } : null,
-        zwN: (a.zw || []).length, mittelList: (a.assigned || []).filter(i => mittel().some(m => m.id === i)).map(i => ({ id: i, name: resName(i) })),
+        zwN: (a.zw || []).length, mittelList: (a.assigned || []).filter(i => mittelAlle().some(m => m.id === i)).map(i => ({ id: i, name: resName(i) })),
         gattungen: gattungen(), anh: (a.anh || []).filter(f => f.cloud).map(f => ({ id: f.id, name: f.name, type: f.type || '', size: f.size || 0 })),
-        anhLokal: (a.anh || []).filter(f => !f.cloud).length, abholung: !!a.abholung, fzVorOrt: (a.assigned || []).some(i => mittel().some(m => m.id === i)) };
+        anhLokal: (a.anh || []).filter(f => !f.cloud).length, abholung: !!a.abholung, fzVorOrt: (a.assigned || []).some(i => mittelAlle().some(m => m.id === i)) };
     }
     const k = JSON.stringify(doc); if (inboxSent[c.id] === k) continue; inboxSent[c.id] = k;
     BE.put(S.eid, 'inbox', c.id, { ...doc, t: Date.now() });
@@ -432,6 +432,8 @@ const personal = () => {
   return g.length ? [...l, ...g] : l;
 };
 const mittel = () => Array.isArray(S.settings.mittel) ? S.settings.mittel : [];
+/* Geräte verwaltet Bastian woanders: zur Auswahl nur Fahrzeuge (mittel), für Namen bereits zugeteilter alter Geräte alle (mittelAlle) */
+const mittelAlle = () => Array.isArray(S.settings.mittelAlle) ? S.settings.mittelAlle : mittel();
 const arten = () => String(S.settings.arten || '').split(/[,;]+/).map(s => s.trim()).filter(Boolean);
 const gattungen = () => [...new Set(mittel().map(m => m.gattung || m.name))];
 const pName = p => `${p.rang ? p.rang + ' ' : ''}${p.name} ${p.vorname}`;
@@ -445,9 +447,9 @@ const resOf = (id, kind) => S.res[id] || { id, kind, status: kind === 'p' ? 'abw
 function setRes(id, kind, patch) { const r = { ...resOf(id, kind), ...patch, kind, t: Date.now() }; if (patch.status && patch.status !== 'verfuegbar') r.unterwegs = null; S.res[id] = r; BE.put(S.eid, 'res', id, r); }
 const freeP = () => personal().filter(p => resOf(p.id, 'p').status === 'verfuegbar');
 const freeM = () => mittel().filter(m => resOf(m.id, 'm').status === 'verfuegbar');
-const resName = id => { const p = personal().find(x => x.id === id); if (p) return pShort(p); const m = mittel().find(x => x.id === id); return m ? m.name : '?'; };
+const resName = id => { const p = personal().find(x => x.id === id); if (p) return pShort(p); const m = mittelAlle().find(x => x.id === id); return m ? m.name : '?'; };
 function assignedText(a) {
-  const ids = a.assigned || [], ps = ids.filter(i => personal().some(p => p.id === i)), ms = ids.filter(i => mittel().some(m => m.id === i));
+  const ids = a.assigned || [], ps = ids.filter(i => personal().some(p => p.id === i)), ms = ids.filter(i => mittelAlle().some(m => m.id === i));
   return [...ms.map(resName), ps.length ? ps.length + ' AdF' : '', a.extra || ''].filter(Boolean).join(' · ');
 }
 function bedarfText(b) { if (!b) return ''; const parts = []; if (b.adf) parts.push(b.adf + ' AdF'); Object.entries(b.m || {}).forEach(([g, n]) => n && parts.push((n > 1 ? n + '× ' : '') + g)); return parts.join(', '); }
@@ -1015,8 +1017,8 @@ function renderDetail() {
     offen: [B('reko', 'Reko schicken', 'rekob'), B('ohne', 'Ohne Reko → Pendent', 'warnb'), B('disp', 'Direkt disponieren', 'blue')],
     reko: [...(!(a.reko && a.reko.vorOrt) ? [B('rekoVor', 'Vor Ort', 'blue')] : []), B('lage', a.lageT ? 'Lagebeurteilung ändern' : 'Lagebeurteilung', a.lageT ? '' : 'rekob'),
       ...(a.lageT ? [B('rekoEnd', 'Reko abgeschlossen', 'rekob')] : []), B('rekoCancel', 'Reko abbrechen', 'ghost')],
-    pendent: [B('disp', 'Disponieren', isReady(a) ? 'okb' : 'blue'), B('bedarf', 'Benötigte Mittel ändern'), B('abg', 'Ohne Einsatz abschliessen', 'ghost')],
-    bew: [...(st === 'disp' ? [B('vorort', 'Vor Ort', 'blue')] : [B('zw', 'Zwischenmeldung', 'blue')]), B('disp', 'Mittel ändern'), B('abg', 'Auftrag erledigt', 'okb'), B('back', 'Zurück nach Pendent', 'ghost')],
+    pendent: [B('disp', 'Disponieren', isReady(a) ? 'okb' : 'blue'), B('bedarf', 'Bedarf ändern'), B('abg', 'Ohne Einsatz abschliessen', 'ghost')],
+    bew: [...(st === 'disp' ? [B('vorort', 'Vor Ort', 'blue')] : [B('zw', 'Zwischenmeldung', 'blue')]), B('disp', 'Personal & Fahrzeuge ändern'), B('abg', 'Auftrag erledigt', 'okb'), B('back', 'Zurück nach Pendent', 'ghost')],
     nach: [B('disp', 'Disponieren', 'blue'), B('abg', 'Ohne Einsatz abschliessen', 'ghost')],
     abg: [B('reopen', 'Wieder öffnen')]
   }[a.status];
@@ -1100,7 +1102,7 @@ function openPick(a, mode) {
   const cur = new Set(mode === 'disp' ? (a.assigned || []) : []);
   const ordered = mode === 'disp' && a.lead && cur.has(a.lead) ? [a.lead, ...[...cur].filter(i => i !== a.lead)] : [...cur];
   PK = { id: a.id, mode, sel: new Set(ordered), tr: mode === 'disp' ? { ...(a.transp || {}) } : {} };
-  $('#pkTitle').textContent = `Auftrag ${a.nr}: ${mode === 'reko' ? 'Reko schicken' : a.status === 'bew' ? 'Mittel ändern' : 'Disponieren'}`;
+  $('#pkTitle').textContent = `Auftrag ${a.nr}: ${mode === 'reko' ? 'Reko schicken' : a.status === 'bew' ? 'Personal & Fahrzeuge ändern' : 'Disponieren'}`;
   $('#pkMW').hidden = mode === 'reko'; $('#pkExtraL').hidden = mode === 'reko'; $('#pkPL').textContent = mode === 'reko' ? 'Wer macht die Reko?' : 'Personal';
   $('#fPick').elements.extra.value = mode === 'disp' ? (a.extra || '') : '';
   const bd = $('#pkBedarf'); bd.hidden = !(mode === 'disp' && a.bedarf); if (!bd.hidden) bd.textContent = 'Benötigt: ' + (bedarfText(a.bedarf) || '–') + (a.dauer ? ' · ca. ' + a.dauer : '');
@@ -1113,7 +1115,7 @@ function renderPick() {
   const ms = mittel().filter(m => resOf(m.id, 'm').status === 'verfuegbar' || (PK.mode === 'disp' && mine(m.id)));
   const drv = Object.values(PK.tr || {}).filter(Boolean), lead = pickLead([...PK.sel].filter(i => !drv.includes(i))) || pickLead([...PK.sel]);
   $('#pkP').innerHTML = ps.map(p => `<button type="button" data-id="${p.id}" class="${PK.sel.has(p.id) ? 'on' : ''}">${p.id === lead ? '★ ' : ''}${esc(pName(p))}${ciOf(p.id) && ciOf(p.id).status === 'an' ? ' <span class="x">📱</span>' : ''}${(p.fkt || (ciOf(p.id) || {}).masch) ? ` <span class="x">${esc(p.fkt || 'Maschinist')}</span>` : ''}${ru(p.id, 'p')}</button>`).join('') || '<span class="hint">Niemand verfügbar. Personal unter «Personal & Fahrzeuge» einrücken.</span>';
-  $('#pkM').innerHTML = ms.map(m => `<button type="button" data-id="${m.id}" class="${PK.sel.has(m.id) ? 'on' : ''}">${esc(m.name)}${ru(m.id, 'm')}</button>`).join('') || '<span class="hint">Keine Mittel verfügbar.</span>';
+  $('#pkM').innerHTML = ms.map(m => `<button type="button" data-id="${m.id}" class="${PK.sel.has(m.id) ? 'on' : ''}">${esc(m.name)}${ru(m.id, 'm')}</button>`).join('') || '<span class="hint">Keine Fahrzeuge verfügbar.</span>';
   $('#pkLead').textContent = lead ? '★ Führung: ' + pName(personal().find(p => p.id === lead)) + ' – macht die Rückmeldungen auf dem Handy. Es führt der höchste Rang (Of vor Uof vor Soldat), bei gleichem Rang wer zuerst gewählt wurde.' : 'Es führt der höchste Rang (★).';
   const selM = ms.filter(m => PK.sel.has(m.id)), selP = ps.filter(p => PK.sel.has(p.id));
   Object.keys(PK.tr).forEach(m => { if (!PK.sel.has(m)) delete PK.tr[m]; else if (PK.tr[m] && !PK.sel.has(PK.tr[m])) PK.tr[m] = ''; });
@@ -1197,11 +1199,11 @@ $('#fBed').addEventListener('submit', e => {
 let ABG = null;
 let ABEL = new Set(), ANACH = false;
 function openAbg(a) {
-  ABG = a.id; ABEL = new Set(); ANACH = false; AABH = !(a.assigned || []).some(i => mittel().some(m => m.id === i)) && !a.abholung; $('#abgTitle').textContent = `Auftrag ${a.nr}: ${a.status === 'bew' ? 'Auftrag erledigt' : 'abschliessen'}`; $('#fAbg').reset();
+  ABG = a.id; ABEL = new Set(); ANACH = false; AABH = !(a.assigned || []).some(i => mittelAlle().some(m => m.id === i)) && !a.abholung; $('#abgTitle').textContent = `Auftrag ${a.nr}: ${a.status === 'bew' ? 'Auftrag erledigt' : 'abschliessen'}`; $('#fAbg').reset();
   $('#abgExtra').hidden = a.status !== 'bew'; renderAbg(); $('#dAbg').showModal();
 }
 function renderAbg() {
-  const a = A(ABG), ml = (a.assigned || []).filter(i => mittel().some(m => m.id === i));
+  const a = A(ABG), ml = (a.assigned || []).filter(i => mittelAlle().some(m => m.id === i));
   $('#abgBel').innerHTML = ml.length ? ml.map(i => `<button type="button" data-b="${i}" class="${ABEL.has(i) ? 'on' : ''}">${esc(resName(i))}</button>`).join('') : '<span class="hint">Keine Mittel zugewiesen.</span>';
   $$('#abgNach button').forEach(b => b.classList.toggle('on', (b.dataset.n === '1') === ANACH)); $('#abgNachL').hidden = !ANACH;
   $('#abgHint').hidden = !(ANACH || ABEL.size || $('#fAbg').elements.belFrei.value.trim());
@@ -1373,7 +1375,7 @@ function makePdf(kind) {
   }
   meta.forEach((m, i) => { const x = M + (i % 4) * CW / 4, yy = y + Math.floor(i / 4) * 28; t(x, yy, m[0], 7.5, 0, MUTE); t(x, yy + 9, wrap(m[1] || '-', CW / 4 - 10, 9.5, 1)[0], 9.5, 1); });
   y += 64; t(M, y, 'Aufträge', 13, 1, RED); y += 18;
-  const cols = [['Nr', 24], ['Eingang', 48], ['Art / Adresse', 160], ['Prio', 52], ['Status', 70], ['Reko / Lage', 150], ['Mittel', 150], ['Abschluss', 128]];
+  const cols = [['Nr', 24], ['Eingang', 48], ['Art / Adresse', 160], ['Prio', 52], ['Status', 70], ['Reko / Lage', 150], ['Fahrzeuge', 150], ['Abschluss', 128]];
   const sc = CW / cols.reduce((s, x) => s + x[1], 0); cols.forEach(x => x[1] *= sc);
   const head = () => { doc.setFillColor('#f1efec'); doc.rect(M, y, CW, 15, 'F'); let x = M; cols.forEach(cl => { t(x + 3, y + 4, cl[0], 7.5, 1, MUTE); x += cl[1]; }); y += 17; };
   head();
@@ -1478,7 +1480,7 @@ function blattSeite(doc, a, karte, fotos, first) {
     if (a.prio === 'D') { doc.setFillColor(pc.bg); doc.rect(M, y, CW, 18, 'F'); t(M + 8, y + 4, 'DRINGLICHER EINSATZ' + (a.sosi ? ' - MIT SONDERSIGNAL' : ''), 11, 1, pc.ink); t(W - M - 8, y + 5, 'Stand: ' + st, 8.5, 1, pc.ink, { align: 'right' }); y += 24; }
     else { t(W - M, y, 'Stand: ' + st + ' - ' + dt(Date.now()), 8, 1, MUTE, { align: 'right' }); y += 12; } }
   const reko = a.reko, ids = (a.status === 'bew' || abg) ? (a.assigned || []) : [], tr = a.transp || {};
-  const pers = ids.filter(i => personal().some(p => p.id === i)), mitt = ids.filter(i => mittel().some(m => m.id === i));
+  const pers = ids.filter(i => personal().some(p => p.id === i)), mitt = ids.filter(i => mittelAlle().some(m => m.id === i));
   const persTxt = pers.map(i => pName(personal().find(p => p.id === i)) + (i === a.lead ? ' (Führung)' : '') + (Object.values(tr).includes(i) ? ' (Fahrer)' : '')).join(', ');
   const mitTxt = mitt.map(i => resName(i) + (i in tr ? ' (nur Transport' + (tr[i] ? ', Fahrer ' + resName(tr[i]) : '') + ')' : '')).join(', ');
   const done = (cond, cur) => cond ? 'erledigt' : cur ? 'läuft' : '';
@@ -1517,7 +1519,7 @@ function blattSeite(doc, a, karte, fotos, first) {
   block(3, 'Disposition', leer ? '' : done(a.tDisp && (a.status === 'bew' || abg), a.status === 'pendent' || a.status === 'nach'), 84, () => {
     tim(xL, y, 'Disponiert', ids.length ? a.tDisp : null, 52); y += 17;
     y += fld(xL, y, CW - 16, 'Personal', persTxt ? persTxt + (pers.length > 1 ? ` (${pers.length} AdF)` : '') : '', leer ? 2 : 1);
-    y += fld(xL, y, CW - 16, 'Mittel', [mitTxt, ids.length ? a.extra : ''].filter(Boolean).join(' - '));
+    y += fld(xL, y, CW - 16, 'Fahrzeuge', [mitTxt, ids.length ? a.extra : ''].filter(Boolean).join(' - '));
   });
   // 4 Vor Ort / Zwischenmeldungen
   const zw = a.zw || [], rows = Math.max(abg ? zw.length : zw.length + 2, leer ? 3 : abg ? 0 : 2);
@@ -1596,7 +1598,7 @@ $('#mdLeer').onclick = () => { $('#dMulti').close(); druckBlatt([{ leer: true, n
 /* Eigene Einstellungen (mf_settings) + zentrale Grunddaten (Kachel «Einstellungen»), falls vorhanden */
 function mergeSettings() {
   const r = S.raw || {}, st = S.stamm;
-  S.settings = { ...DEF, ...r, ...(st ? { org: st.org || r.org || DEF.org, personal: FWStamm.mfPersonal(st), mittel: FWStamm.mfMittel(st) } : {}) };
+  S.settings = { ...DEF, ...r, ...(st ? { org: st.org || r.org || DEF.org, personal: FWStamm.mfPersonal(st), mittel: FWStamm.mfMittel({ fahrzeuge: st.fahrzeuge }), mittelAlle: FWStamm.mfMittel(st) } : {}) };
 }
 /* ================= Start ================= */
 let started = false;
