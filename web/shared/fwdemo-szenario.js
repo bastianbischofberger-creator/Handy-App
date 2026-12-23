@@ -74,6 +74,8 @@ function build(T, opt) {
     // Muster-Einsatzpläne (inkl. PDF) + Index für «Einsatzplan vorhanden»
     if (window.FWMuster) { try { localStorage.setItem('fw-plaene', JSON.stringify({ t: T, list: FWMuster.index() })); } catch (e) {}
       FWMuster.saveAll((p, d) => Promise.resolve(c.set(p, d)), 'Demo').catch(() => {}); }
+    // Muster-Artikel fürs Wiki (mit PDF und Suchtext)
+    if (window.FWMusterWiki) FWMusterWiki.saveAll((p, d) => Promise.resolve(c.set(p, d)), 'Demo').catch(() => {});
     c.set(`journale/${JID}`, { title: E.bez, ort: E.adr, el: E.el, fu: 'Demo-Journalführer', start: tA, end: null, closed: false, createdBy: 'Demo', fw: FWK });
     c.set(`bi_einsaetze/${JID}`, { title: E.bez, ort: E.adr, el: E.el, fw: FWK, created: tA, closed: false, offen: true });
     c.set(`einsaetze/${ASUE}`, { created: tA + 4 * M, start: tA + 8 * M, end: null, closed: false, ereignis: E.bez, ort: E.adr, asue: 'Gfr Sandra Huber', aso: 'Lt Nadine Frei', el: E.el, fw: FWK, floors: 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach' });
