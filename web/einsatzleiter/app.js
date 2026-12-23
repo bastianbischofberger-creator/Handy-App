@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.17.0';
+const VERSION = '1.17.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -840,6 +840,7 @@ function apDraw() {
     if (r.pts) {
       L.polyline(r.pts, { interactive: false, color: '#fff', weight: 11, lineCap: 'round', lineJoin: 'round' }).addTo(AE.lay);
       L.polyline(r.pts, { interactive: false, color: LT.RA_GREEN, weight: 6, dashArray: '14 10', lineCap: 'round', lineJoin: 'round' }).addTo(AE.lay);
+      LT.axisDecor(L, AE.map, AE.lay, r.pts, LT.RA_GREEN);   // R und Pfeile: Richtung zum letzten Punkt
       if (on) r.pts.forEach((q, i) => L.circleMarker(q, { interactive: false, radius: 7, color: '#fff', weight: 2, fillColor: i === r.pts.length - 1 ? '#f2b705' : LT.RA_GREEN, fillOpacity: 1 }).addTo(AE.lay));
       const m = r.pts[Math.floor((r.pts.length - 1) / 2)];
       L.marker(m, { interactive: !on, icon: L.divIcon({ className: '', html: `<div class="apMk${on ? ' on' : ''}">${LT.svgDoc(r.t, 30)}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] }) })
@@ -864,7 +865,7 @@ function apUi() {
   if (AE.view) hint = S.E && S.E.closed ? 'Einsatz beendet – nur ansehen.' : 'Nur ansehen. Zum Setzen oder Verschieben «Ändern» antippen.';
   $('#apHint').textContent = hint;
   $('#apTitle').textContent = AE.view ? 'Absprachepunkte' : 'Absprachepunkte setzen';
-  $('#apEdit').hidden = !AE.view || !!(S.E && S.E.closed); $('#apSave').hidden = AE.view; $('#apCancel').textContent = AE.view ? 'Schliessen' : 'Abbrechen';
+  $('#apEdit').hidden = !AE.view || !!(S.E && S.E.closed); $('#apSave').hidden = AE.view; $('#apCancel').textContent = 'Zurück zum Einsatzleiter';
   const re = () => { clearTimeout(apUi.t); apUi.t = setTimeout(() => { if ($('#dAp').open) apUiAdr(); }, 30); };
   apUi.re = re; apUiAdr();
   $('#apUndo').hidden = AE.view || !(ax && AE.axNew && nP > 0);
@@ -888,6 +889,7 @@ $('#dAp').addEventListener('close', () => { AE.pend = {}; });
 $('#apSave').onclick = async () => {
   const key = AE.key, pend = AE.pend; if (!key || key !== S.key || !Object.keys(pend).length) return $('#dAp').close();
   const LT = LAGE_TYPEN, btn = $('#apSave'); btn.disabled = true; btn.textContent = 'Speichert …';
+  try {
   const out = {}, log = [];
   for (const id of Object.keys(pend)) {
     const e = { ...pend[id] }, t = LT.SYMBOL_TYPES.find(x => x.id === id);
@@ -896,13 +898,13 @@ $('#apSave').onclick = async () => {
       const [a, b] = await Promise.all([LT.addressAt(e.pts[0][0], e.pts[0][1]), LT.addressAt(e.pts[e.pts.length - 1][0], e.pts[e.pts.length - 1][1])]);
       e.von = a || ''; e.bis = b || '';
       log.push(`${t.name}: von ${a || coordTxt(e.pts[0])} bis ${b || coordTxt(e.pts[e.pts.length - 1])}`);
+      e.pts = e.pts.map(q => ({ la: q[0], lo: q[1] }));   // Firestore: keine Listen in Listen (sonst bricht das Speichern ab)
     } else if (!e.del) {
       e.adr = (await LT.addressAt(e.lat, e.lng)) || '';
       log.push(`${t.name}: ${e.adr || coordTxt([e.lat, e.lng])}`);
     } else log.push(`${t.name} entfernt`);
     out[id] = e;
   }
-  btn.textContent = 'Speichern';
   const ids = Object.keys(out);
   if (ids.length) {
     // mergeFields: jeder Punkt wird als Ganzes ersetzt, die anderen bleiben unberührt (zwei Geräte gleichzeitig)
@@ -911,6 +913,12 @@ $('#apSave').onclick = async () => {
     log.forEach(x => jEntry('Absprachepunkt ' + x));
     msg(ids.length === 1 ? 'Absprachepunkt gespeichert' : ids.length + ' Absprachepunkte gespeichert');
   }
+  } catch (err) {
+    console.error('Absprachepunkte speichern', err);
+    btn.textContent = 'Speichern'; btn.disabled = false;
+    $('#apHint').textContent = 'Speichern hat nicht geklappt – bitte nochmals «Speichern» antippen.'; return;
+  }
+  btn.textContent = 'Speichern';
   $('#dAp').close(); renderAp(); drawMap();
 };
 
