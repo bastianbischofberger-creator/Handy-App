@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.21.0';
+const VERSION = '1.22.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -210,7 +210,7 @@ function render() {
     const lg = S.logoNeu !== undefined ? S.logoNeu : S.logo; $('#logoPrev').src = lg || 'logo.png'; $('#bLogoDel').disabled = !lg;
     const upd = S.pfUpd || d.upd, by = S.pfUpd ? S.pfBy : d.by;
     $('#meta').textContent = `Version ${VERSION}` + (upd ? ` · zuletzt geändert ${dt(upd)}${by ? ' von ' + by : ''}` : '') + (S.user ? ` · angemeldet als ${S.user.email}` : '');
-    renderPrio();
+    renderPrio(); renderKarte();
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
@@ -260,6 +260,7 @@ fOrg.addEventListener('submit', async e => {
   if (zoom != null) v.zoom = Math.round(zoom);
   if (S.pf && typeof S.pf.muster === 'boolean') v.muster = S.pf.muster; // Schalter «Muster-Knöpfe» (Muster / Demo) behalten
   if (S.pf && S.pf.prio) v.prio = S.pf.prio; // Farbe der Prio-Meldungen behalten
+  if (S.pf && S.pf.startkarte && S.pf.startkarte !== 'karte') v.startkarte = S.pf.startkarte; // Kartenart der Startseite behalten
   if (JSON.stringify(v).length > 900000) { orgStatus('Nicht gespeichert: das Logo ist zu gross. Bitte ein kleineres Bild wählen.'); return; }
   orgStatus('Speichert …', true);
   try { await F.setDoc(DP, v); }
@@ -304,6 +305,25 @@ $('#fPrio').addEventListener('submit', async e => {
   catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
   FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), prio: k }); S.pf = FWPlattform.get(); S.prioNeu = null; renderPrio();
   el.textContent = `✓ Gespeichert: Prio-Meldungen sind jetzt ${f ? f.l : k} hinterlegt (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)`; el.style.color = 'var(--ok)'; msg('Gespeichert');
+});
+/* Kartenart der Karte im Einsatz-Kasten der Startseite (config/plattform { startkarte: 'karte' | 'luftbild' }). Nur der Administrator. */
+const KARTEN_ART = [{ k: 'karte', l: 'Karte (Landeskarte)' }, { k: 'luftbild', l: 'Luftbild' }];
+function karteSel() { return S.karteNeu || (S.pf && S.pf.startkarte) || 'karte'; }
+function renderKarte() {
+  const box = $('#karteWahl'); if (!box) return; const sel = karteSel();
+  box.innerHTML = KARTEN_ART.map(x => `<button type="button" role="radio" aria-checked="${x.k === sel}" data-kk="${x.k}" class="${x.k === sel ? 'on' : ''}"${S.user ? '' : ' disabled'}>${esc(x.l)}${x.k === 'karte' ? ' <small>(Standard)</small>' : ''}</button>`).join('');
+  $('#bKarte').disabled = !S.user;
+}
+$('#karteWahl').addEventListener('click', e => { const b = e.target.closest('[data-kk]'); if (!b) return; S.karteNeu = b.dataset.kk; $('#karteErr').textContent = ''; renderKarte(); });
+$('#fKarte').addEventListener('submit', async e => {
+  e.preventDefault(); const el = $('#karteErr'); el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Nicht gespeichert: bitte zuerst anmelden.'; return; }
+  if (!S.pfSrv) { el.textContent = 'Bitte kurz warten, die Daten werden noch geladen …'; return; }
+  const k = karteSel(), x = KARTEN_ART.find(a => a.k === k); el.textContent = 'Speichert …';
+  try { await F.setDoc(DP, { startkarte: k, upd: Date.now(), by: S.user.email }, { merge: true }); }
+  catch (y) { el.textContent = 'Nicht gespeichert: ' + (y && y.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (y && (y.code || y.message)) + '. Bitte Internet prüfen.'); return; }
+  FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), startkarte: k }); S.pf = FWPlattform.get(); S.karteNeu = null; renderKarte();
+  el.textContent = `✓ Gespeichert: die Startseite zeigt zuerst «${x ? x.l : k}» (Geräte, auf denen schon von Hand umgeschaltet wurde, behalten ihre Wahl)`; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 /* Wiki: eigener Name (Firestore config/plattform.wiki; leer = Standard «RTL Wiki» bzw. «Wiki») */
 function renderWiki() {
