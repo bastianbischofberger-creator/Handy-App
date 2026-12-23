@@ -75,7 +75,7 @@ body:not(.dashmode) #dash{display:none}
 .dcard h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
 .dcard .elist{max-height:none}
 #shQR svg{width:min(280px,70vw);height:auto;background:#fff;padding:6px;border-radius:8px}
-#log li.prio{font-weight:700}#log li.prio span{background:linear-gradient(180deg,transparent 8%,#ffe600 8%,#ffe600 92%,transparent 92%);color:#16181a;-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 3px;border-radius:2px}
+#log li.prio{font-weight:700}#log li.prio span{background:linear-gradient(180deg,transparent 8%,var(--fw-prio,#ffe600) 8%,var(--fw-prio,#ffe600) 92%,transparent 92%);color:var(--fw-prio-ink,#16181a);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 3px;border-radius:2px}
 .notpick{display:grid;gap:8px}.notpick button{min-height:54px;justify-content:flex-start;font-size:18px;gap:8px}.notpick button.unk{border-style:dashed}.notpick .ai{width:20px;height:20px}
 .notf{background:#ffe600;color:#16181a;font-weight:800;border-radius:4px;padding:0 5px;font-size:.9em}
 .card.innot{outline:5px solid #ffe600;outline-offset:-1px;animation:notpulse 1.2s ease-in-out infinite}
@@ -120,7 +120,7 @@ body:not(.logshow) .logp{display:none}
 .top button[aria-pressed="true"]{background:#fff;color:var(--red);border-color:#fff}
 .sfoot{margin:18px 0 4px;font-size:12.5px}
 .logp{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:12px}
-.lognew{display:flex;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}.lognew[hidden]{display:none}.lognew input{flex:1;min-width:0;font-size:16px}.lognew .lprio{width:46px;flex:none;font-weight:700}.lognew .lprio.on{background:#ffe600;border-color:#e0c800;color:#16181a}
+.lognew{display:flex;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}.lognew[hidden]{display:none}.lognew input{flex:1;min-width:0;font-size:16px}.lognew .lprio{width:46px;flex:none;font-weight:700}.lognew .lprio.on{background:var(--fw-prio,#ffe600);border-color:var(--fw-prio,#ffe600);color:var(--fw-prio-ink,#16181a)}
 #log time small.d{display:block;font-family:Barlow,sans-serif;font-weight:400;font-size:11.5px;color:var(--mute)}#log li small{display:block;color:var(--mute);font-size:12.5px;font-weight:400;margin-top:1px}#log li.prio small{background:none}
 .logp>.row{padding:10px 14px;border-bottom:1px solid var(--line)}
 .logp h2{font:600 22px "Barlow Condensed",sans-serif;margin:0;flex:1}
@@ -568,6 +568,6 @@ label select+input{margin-top:6px}
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwdiktat.js?v=2"></script>
-<script src="app.js?v=3.17.0"></script>
+<script src="app.js?v=3.17.1"></script>
 </body>
 </html>

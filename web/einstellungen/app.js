@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.15.0';
+const VERSION = '1.16.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -197,7 +197,7 @@ function render() {
     const lg = S.logoNeu !== undefined ? S.logoNeu : S.logo; $('#logoPrev').src = lg || 'logo.png'; $('#bLogoDel').disabled = !lg;
     const upd = S.pfUpd || d.upd, by = S.pfUpd ? S.pfBy : d.by;
     $('#meta').textContent = `Version ${VERSION}` + (upd ? ` · zuletzt geändert ${dt(upd)}${by ? ' von ' + by : ''}` : '') + (S.user ? ` · angemeldet als ${S.user.email}` : '');
-    renderPlanR(); renderTeilen();
+    renderPlanR(); renderPrio(); renderTeilen();
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
@@ -242,6 +242,7 @@ fOrg.addEventListener('submit', async e => {
   if (lat != null) { v.lat = lat; v.lng = lng; v.ort = $('#qOrt').value.trim() || (S.pf && S.pf.ort) || ''; }
   if (zoom != null) v.zoom = Math.round(zoom);
   if (S.pf && typeof S.pf.muster === 'boolean') v.muster = S.pf.muster; // Schalter «Muster-Knöpfe» (Muster / Demo) behalten
+  if (S.pf && S.pf.prio) v.prio = S.pf.prio; // Farbe der Prio-Meldungen behalten
   if (JSON.stringify(v).length > 900000) { orgStatus('Nicht gespeichert: das Logo ist zu gross. Bitte ein kleineres Bild wählen.'); return; }
   orgStatus('Speichert …', true);
   try { await F.setDoc(DP, v); }
@@ -266,6 +267,26 @@ $('#iLogo').addEventListener('change', async e => {
     if (!/^data:image\/(png|webp)/.test(d)) d = c.toDataURL('image/jpeg', .9);
     S.logoNeu = d; S.orgDirty = true; render(); msg('Logo geladen – mit «Speichern» übernehmen.');
   } catch (x) { msg('Dieses Bild lässt sich nicht öffnen.'); }
+});
+/* Prio-Meldungen: Farbe (config/plattform { prio }), gilt für alle Apps, das Einsatzdisplay und alle PDFs. Nur der Administrator. */
+function prioSel() { return S.prioNeu || (S.pf && S.pf.prio) || 'gelb'; }
+function renderPrio() {
+  const box = $('#prioWahl'); if (!box || !window.FWPlattform) return;
+  const sel = prioSel(), F0 = FWPlattform.PRIO_FARBEN, f = F0.find(x => x.k === sel) || F0[0];
+  box.innerHTML = F0.map(x => `<button type="button" role="radio" aria-checked="${x.k === sel}" data-pk="${x.k}" class="${x.k === sel ? 'on' : ''}"${S.user ? '' : ' disabled'}><i style="background:${x.bg};color:${x.ink}">!</i>${esc(x.l)}${x.k === 'gelb' ? ' <small class="mute">(Standard)</small>' : ''}</button>`).join('');
+  const hl = $('#prioVTx'); hl.style.background = f.bg; hl.style.color = f.ink;
+  $('#bPrio').disabled = !S.user;
+}
+$('#prioWahl').addEventListener('click', e => { const b = e.target.closest('[data-pk]'); if (!b) return; S.prioNeu = b.dataset.pk; $('#prioErr').textContent = ''; renderPrio(); });
+$('#fPrio').addEventListener('submit', async e => {
+  e.preventDefault(); const el = $('#prioErr'); el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Nicht gespeichert: bitte zuerst anmelden.'; return; }
+  if (!S.pfSrv) { el.textContent = 'Bitte kurz warten, die Daten werden noch geladen …'; return; }
+  const k = prioSel(), f = FWPlattform.PRIO_FARBEN.find(x => x.k === k); el.textContent = 'Speichert …';
+  try { await F.setDoc(DP, { prio: k, upd: Date.now(), by: S.user.email }, { merge: true }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), prio: k }); S.pf = FWPlattform.get(); S.prioNeu = null; renderPrio();
+  el.textContent = `✓ Gespeichert: Prio-Meldungen sind jetzt ${f ? f.l : k} hinterlegt (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)`; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 /* Einsatzpläne: Standard-Distanz (Firestore config/plaene, Recht «Einsatzpläne › Pläne hinzufügen und bearbeiten») */
 const planMay = () => !window.FWZugriff || FWZugriff.darf('plaene', 'bearbeiten');

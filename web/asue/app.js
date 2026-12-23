@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.17.0';
+const VERSION = '3.17.1';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -1066,8 +1066,9 @@ function layout(R, W, pageH) {
   if (!ev.length) { R.t(M, y, 'Keine Einträge.', 9.5, 0, MUTE); y += 16; }
   for (const l of ev) {
     const lines = wrap(R, l.text + (l.dev ? ' (' + l.dev + ')' : ''), CW - 62, 9.5, 0); need(lines.length * 13 + 4);
-    if (l.prio) R.rect(M + 59, y - 1, CW - 59, lines.length * 13 + 2, '#ffe600');   // Prio-Meldung: gelb hinterlegt, fett
-    R.t(M, y, hms(l.t), 9.5, 1, MUTE); lines.forEach((ln, i) => R.t(M + 62, y + i * 13, ln, 9.5, !!l.prio, INK)); y += lines.length * 13 + 4;
+    const pc = (window.FWPlattform ? FWPlattform.prio() : { bg: '#ffe600', ink: '#16181a' });   // Prio-Meldung: in der Prio-Farbe hinterlegt, fett
+    if (l.prio) R.rect(M + 59, y - 1, CW - 59, lines.length * 13 + 2, pc.bg);
+    R.t(M, y, hms(l.t), 9.5, 1, MUTE); lines.forEach((ln, i) => R.t(M + 62, y + i * 13, ln, 9.5, !!l.prio, l.prio ? pc.ink : INK)); y += lines.length * 13 + 4;
   }
   return y + 10 + M;
 }

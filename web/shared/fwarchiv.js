@@ -93,8 +93,9 @@ function pdfDoc(title, sub, landscape) {
       const L = P.wrap(r.text, wX - 6, 9, !!r.prio), h = L.length * 11.5 + 5; P.need(h);
       P.t(M, P.y, hm(r.t) + ':' + pad(new Date(r.t).getSeconds()), 9, 1, MUTE);
       if (withSrc) P.t(M + wT, P.y, r.srcL || '', 8, 1, r.srcC || MUTE);
-      if (r.prio) { doc.setFillColor('#ffe600'); doc.rect(M + wT + wS - 3, P.y - 2, wX, L.length * 11.5 + 3, 'F'); }   // Prio-Meldung: gelb hinterlegt, fett (wie Journal-App)
-      L.forEach((ln, i) => P.t(M + wT + wS, P.y + i * 11.5, ln, 9, !!r.prio, INK));
+      const pc = (window.FWPlattform ? FWPlattform.prio() : { bg: '#ffe600', ink: '#16181a' });   // Prio-Meldung: in der Prio-Farbe (Einstellungen › Plattform) hinterlegt, fett (wie Journal-App)
+      if (r.prio) { doc.setFillColor(pc.bg); doc.rect(M + wT + wS - 3, P.y - 2, wX, L.length * 11.5 + 3, 'F'); }
+      L.forEach((ln, i) => P.t(M + wT + wS, P.y + i * 11.5, ln, 9, !!r.prio, r.prio ? pc.ink : INK));
       P.wrap(r.by || '', wB - 4, 8)[0] && P.t(M + wT + wS + wX, P.y, P.wrap(r.by || '', wB - 4, 8)[0], 8, 0, MUTE);
       P.y += h; doc.setFillColor(LINE); doc.rect(M, P.y - 2, CW, .5, 'F'); P.y += 2;
     }
