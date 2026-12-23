@@ -522,8 +522,8 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
   <div class="dbtn"><button value="cancel">Schliessen</button><button type="button" class="pri" id="blGo" hidden>PDF öffnen / drucken</button></div>
 </form></dialog>
 <dialog id="dMulti" style="width:min(640px,96vw)"><form class="dp" method="dialog">
-  <h3>Auftragsblätter drucken</h3><p class="hint">Jeder Auftrag kommt auf eine eigene A4-Seite. Laufende Aufträge mit Feldern zum Ausfüllen, abgeschlossene als Rapport mit allen Details und Fotos.</p>
-  <div class="row" style="margin-bottom:8px"><button type="button" id="mdOpen">Alle offenen</button><button type="button" id="mdAll">Alle</button><button type="button" id="mdNone" class="ghost">Keine</button></div>
+  <h3>Auftragsblätter drucken</h3><p class="hint">Jeder Auftrag kommt auf eine eigene A4-Seite, aufgebaut in 5 Bausteinen (Erfassung, Reko, Disposition, Vor Ort, Abschluss). Was erfasst ist, steht drin, der Rest kann von Hand weitergeführt werden. Abgeschlossene Aufträge als Rapport mit Fotos.</p>
+  <div class="row" style="margin-bottom:8px"><button type="button" id="mdOpen">Alle offenen</button><button type="button" id="mdAll">Alle</button><button type="button" id="mdNone" class="ghost">Keine</button><button type="button" id="mdLeer" style="margin-left:auto">Leeres Blatt (Vorrat für Ausfall)</button></div>
   <div id="mdList" class="mdlist"></div>
   <div class="dbtn"><button value="cancel">Abbrechen</button><button type="button" class="pri" id="mdGo">Drucken</button></div>
 </form></dialog>
@@ -553,6 +553,6 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwmittel.js?v=6"></script>
-<script src="app.js?v=0.23.0"></script>
+<script src="app.js?v=0.24.0"></script>
 </body>
 </html>
