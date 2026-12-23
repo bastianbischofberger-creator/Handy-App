@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.21.1';
+const VERSION = '0.22.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -109,6 +109,7 @@ async function CloudBackend(fbConfig) {
   if (window.FWZugriff && FWZugriff.verbinden && !(window.FWDemo && FWDemo.on)) await FWZugriff.verbinden(appM, Au).catch(() => {});
   let fs;
   try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
+  if (window.FWDiktat) FWDiktat.connect(F, fs);
   const E = F.collection(fs, 'mf_ereignisse');
   const fb = { F, fs };
   const fail = e => { SY.error = (e && e.code === 'permission-denied') ? 'Kein Zugriff (Firestore-Regeln prüfen)' : 'Sync-Fehler: ' + (e && (e.code || e.message)); renderSync(); };
@@ -699,6 +700,8 @@ $('#fTvInfo').addEventListener('submit', e => { e.preventDefault(); if (!may('jo
   S.meta.infos = [...(S.meta.infos || []), { id: uid(), t: Date.now(), text: v.slice(0, 200) }]; saveMeta(); log('Info auf Bildschirm: ' + v); i.value = ''; });
 $('#tvInfos').addEventListener('click', e => { if (e.target.closest('[data-tvdel]') && !may('journal:bearbeiten')) return nope(); const b = e.target.closest('[data-tvdel]'); if (!b) return; const x = (S.meta.infos || []).find(i => i.id === b.dataset.tvdel); if (!x) return;
   S.meta.infos = S.meta.infos.filter(i => i.id !== x.id); saveMeta(); log('Info vom Bildschirm entfernt: ' + x.text); });
+// Mikrofon (Diktat) in beiden Journal-Feldern – wie überall
+if (window.FWDiktat) { FWDiktat.attach($('#fJournal').elements.t, { before: $('#jPrio'), submit: $('#fJournal') }); FWDiktat.attach($('#fJournal2').elements.t, { before: $('#fJournal2').querySelector('button'), submit: $('#fJournal2') }); }
 $('#fJournal').addEventListener('submit', e => { e.preventDefault(); if (!may('journal:bearbeiten')) return nope(); const i = e.target.elements.t, v = i.value.trim(); if (!v) return;
   const pb = $('#jPrio'), pr = pb.classList.contains('on'); log(v, null, pr); i.value = ''; pb.classList.remove('on'); pb.setAttribute('aria-pressed', 'false'); });
 $('#jPrio').addEventListener('click', e => { const b = e.currentTarget, on = !b.classList.contains('on'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); $('#fJournal').elements.t.focus(); });
