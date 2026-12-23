@@ -563,7 +563,7 @@ const need = () => { if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return
 const GRUPPEN = [
   ['Im Einsatz', ['einsatzleiter', 'fu', 'fuehrung', 'lagekarte', 'journal', 'mittel', 'asue', 'mehrfach', 'checkliste', 'bilder', 'wasser', 'strasse', 'gefahrgut', 'route']],
   ['Alarm', ['aufgebot', 'alarmstufe', 'alarm', 'elw']],
-  ['Planung & Wissen', ['plaene', 'schicht', 'wiki', 'teilen', 'schaden']],
+  ['Planung & Wissen', ['plaene', 'schicht', 'wiki', 'anleitungen', 'teilen', 'schaden']],
   ['Verwaltung', ['fahrtenbuch', 'material', 'archiv', 'einstellungen']]
 ];
 function gruppiert() {
@@ -583,6 +583,7 @@ const stufeAus = (x, list) => list ? (list.includes(x.id + ':bearbeiten') ? 'bea
 function zus(row) {
   const app = row.querySelector('input.app'), A2 = ZA.find(z => z.id === app.value), el = row.querySelector('.sum');
   row.classList.toggle('on', app.checked);
+  if (A2 && A2.frei) { el.textContent = 'für alle offen'; return; }
   if (!app.checked) { el.textContent = 'kein Zugriff'; return; }
   if (!hasR(A2)) { el.textContent = 'voller Zugriff'; return; }
   const n = row.querySelectorAll('input[data-r]:checked').length + row.querySelectorAll('input[data-rs]:checked[value=bearbeiten]').length, t = A2.rechte.length;
@@ -595,7 +596,7 @@ function openRolle(id) {
   f.elements.rname.value = r ? r.name || '' : '';
   const on = new Set(r && Array.isArray(r.apps) ? r.apps : []), rr = r && r.rechte ? r.rechte : {};
   const row = a => `<div class="arow" data-app="${esc(a.id)}">
-      <div class="ahead"><label><input type="checkbox" class="app" value="${esc(a.id)}"${on.has(a.id) ? ' checked' : ''}><span class="nm">${esc(a.name)}<small class="sum"></small></span></label>${hasR(a) ? `<button type="button" class="tog" aria-expanded="false" aria-label="Rechte für ${esc(a.name)} zeigen">Rechte ▾</button>` : ''}</div>
+      <div class="ahead"><label><input type="checkbox" class="app" value="${esc(a.id)}"${on.has(a.id) || a.frei ? ' checked' : ''}${a.frei ? ' disabled' : ''}><span class="nm">${esc(a.name)}<small class="sum"></small></span></label>${hasR(a) ? `<button type="button" class="tog" aria-expanded="false" aria-label="Rechte für ${esc(a.name)} zeigen">Rechte ▾</button>` : ''}</div>
       ${hasR(a) ? `<div class="rechte" hidden>${a.rechte.map(x => { const list = r && Array.isArray(rr[a.id]) ? rr[a.id] : null;
         if (x.stufen) { const v = stufeAus(x, list), nm = `rs-${a.id}-${x.id}`;
           return `<div class="stufe"><span>${esc(x.name)}</span><div class="seg3">${[['', 'Kein'], ['sehen', 'Ansehen'], ['bearbeiten', 'Bearbeiten']].map(([k, l]) => `<label><input type="radio" name="${nm}" data-rs="${esc(a.id)}" data-id="${esc(x.id)}" value="${k}"${v === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></div>`; }
@@ -617,7 +618,7 @@ $('#rApps').addEventListener('change', e => {
   else if ((c.dataset.r || c.dataset.rs) && (c.checked && (c.dataset.r || c.value))) row.querySelector('input.app').checked = true;
   zus(row);
 });
-const alle = v => { for (const c of $('#rApps').querySelectorAll('input')) c.checked = v; for (const x of $('#rApps').querySelectorAll('.arow')) { aufzu(x, false); zus(x); } };
+const alle = v => { for (const c of $('#rApps').querySelectorAll('input:not(:disabled)')) c.checked = v; for (const x of $('#rApps').querySelectorAll('.arow')) { aufzu(x, false); zus(x); } };
 $('#rAll').onclick = () => alle(true);
 $('#rNone').onclick = () => alle(false);
 $('#fR').addEventListener('submit', e => {
@@ -625,7 +626,7 @@ $('#fR').addEventListener('submit', e => {
   const name = e.target.elements.rname.value.trim();
   if (!name) { e.preventDefault(); $('#rErr').textContent = 'Bitte einen Namen eingeben.'; return; }
   if (S.rollen.some(r => norm(r.name) === norm(name) && r.id !== S.redit)) { e.preventDefault(); $('#rErr').textContent = 'Diese Rolle gibt es schon.'; return; }
-  const apps = [...$('#rApps').querySelectorAll('input.app:checked')].map(c => c.value);
+  const apps = [...$('#rApps').querySelectorAll('input.app:checked:not(:disabled)')].map(c => c.value);
   const id = S.redit || uid('r');
   // rechte: pro App die angehakten Einzelrechte (nur für Apps, die eine Rechte-Liste haben)
   const rechte = {};

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<script src="../shared/fwdemo.js?v=5"></script>
+<script src="../shared/fwzugriff.js?v=23" data-app="anleitungen"></script>
+<script src="../shared/fwschnell.js?v=13" data-app="anleitungen" defer></script>
+<script src="../shared/fwplattform.js?v=8"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="../shared/nozoom.js?v=1"></script>
+<title>Anleitungen</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Anleitungen">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--field:light-dark(#f7f6f4,#24282c);--red:#c8102e;--warn:#f2b705;--c:#1f5f8b;--link:light-dark(#0b5ea8,#7cb8f2)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.top{position:sticky;top:0;z-index:1000;background:var(--red);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}
+.top a.logo{flex:none;width:52px;height:54px;display:grid;place-items:center}
+.top a.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+.top h1{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1 1 auto;min-width:min-content}
+.top h1 small{display:block;font:500 14px Barlow,sans-serif;opacity:.9;margin-top:2px}
+.top .sync{order:9;margin-left:auto;color:#fff}
+.sync{font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap}
+.sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb;vertical-align:1px}
+.sync.ok::before{background:#5ee08f}.sync.warn::before{background:var(--warn)}
+button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.pri{background:var(--c);border-color:var(--c);color:#fff}
+main{max-width:1200px;margin:0 auto;padding:14px max(3vw,12px) calc(30px + env(safe-area-inset-bottom))}
+input{display:block;width:100%;font:16px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px}
+h2.sec{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:22px 0 10px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.bar input{flex:1 1 280px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.an{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:12px;background:var(--card);border:3px solid var(--ac,var(--c))}
+.an .hd{display:flex;gap:12px;align-items:center;cursor:pointer}
+.ico{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;background:var(--ac,var(--c));color:#fff}.ico svg{width:60%;height:60%}
+.vhead .ico{width:64px;height:64px;border-radius:14px}
+#pr .tit .ico{width:120px;height:120px;border-radius:26px;margin:0 auto 16px}
+.an b{font:700 23px/1.1 "Barlow Condensed",sans-serif;display:block}
+.an small{color:var(--mute);font-size:14px;font-weight:600}
+.an p{margin:0;color:var(--mute);font-size:15.5px;line-height:1.4}
+.an .bt{display:flex;gap:8px;margin-top:auto;padding-top:4px}
+.an .bt button{flex:1}
+.an .pri{background:var(--ac,var(--c));border-color:var(--ac,var(--c))}
+.hit{font-size:14px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+mark{background:color-mix(in srgb,var(--warn) 55%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.empty{padding:22px;text-align:center;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.own{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:8px}
+.own a{display:flex;align-items:center;gap:12px;border:2px solid var(--c);border-radius:10px;padding:10px 12px;color:var(--ink);text-decoration:none;background:var(--card)}
+.own a .pdf{flex:none;width:40px;height:46px;border-radius:6px;display:grid;place-items:center;background:var(--red);color:#fff;font:700 13px Barlow,sans-serif}
+.own a span{flex:1}.own a small{display:block;color:var(--mute);font-size:14px}
+.hint{font-size:14px;color:var(--mute);margin:6px 0 0}
+/* Anleitung lesen */
+.view{max-width:880px;margin:0 auto}
+.vhead{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:4px 0 6px}
+.vhead h2{font:700 36px/1.05 "Barlow Condensed",sans-serif;margin:0;flex:1 1 260px}
+.vhead h2 small{display:block;font:500 16px Barlow,sans-serif;color:var(--mute);margin-top:4px}
+.vbt{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 18px}
+.view .pri{background:var(--ac,var(--c));border-color:var(--ac,var(--c))}
+.step{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.step h3{display:flex;gap:12px;align-items:center;font:700 25px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.nr{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--ac,var(--c));color:#fff;font:700 21px "Barlow Condensed",sans-serif}
+.step .shot{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--field);min-height:0;margin:0 0 12px;cursor:zoom-in}
+.step .shot img{display:block;width:100%;height:auto}
+.tx p{margin:0 0 10px}.tx ul{margin:0 0 10px;padding-left:24px}.tx li{margin-bottom:4px}
+.tipp{margin:4px 0 0;padding:9px 13px;border:2px solid var(--warn);background:color-mix(in srgb,var(--warn) 14%,var(--card));border-radius:8px;font-size:16px}
+.tipp::before{content:"Tipp: ";font-weight:700}
+/* Präsentation */
+#pr{position:fixed;inset:0;z-index:5000;background:#0f1113;color:#eef0f2;display:grid;grid-template-rows:auto 1fr auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#pr .pt{display:flex;align-items:center;gap:12px;padding:10px 16px}
+#pr .pt b{font:600 20px "Barlow Condensed",sans-serif;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pr .pt span{font-weight:700;opacity:.75;font-variant-numeric:tabular-nums}
+#pr button{background:#24282c;border-color:#3a4046;color:#fff}
+#pr .pb{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,34%);gap:20px;padding:0 20px;min-height:0;align-items:center}
+#pr .pimg{min-height:0;height:100%;display:grid;place-items:center}
+#pr .pimg img{-webkit-user-drag:none;max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#pr .ptx{overflow:auto;max-height:100%;padding:6px 2px}
+#pr .ptx h3{font:700 clamp(28px,3.4vw,44px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 14px;display:flex;gap:12px;align-items:center}
+#pr .ptx .nr{width:44px;height:44px;font-size:24px}
+#pr .ptx .tx{font-size:clamp(18px,1.7vw,22px);line-height:1.45}
+#pr .tipp{background:rgba(242,183,5,.14);color:#fff}
+#pr.ohne .pb{grid-template-columns:minmax(0,760px);justify-content:center}
+#pr.ohne .pimg{display:none}
+#pr .tit{text-align:center;justify-self:center;grid-column:1/-1}
+#pr .tit h3{font:700 clamp(40px,6vw,72px)/1 "Barlow Condensed",sans-serif;margin:0 0 12px;display:block}
+#pr .tit p{font-size:clamp(19px,2vw,24px);opacity:.85;margin:0 0 8px}
+#pr .pf{display:flex;align-items:center;gap:12px;padding:10px 16px}
+#pr .pf button{min-width:120px;min-height:52px;font-size:18px}
+#pr .pf .pri{background:var(--ac,var(--c));border-color:var(--ac,var(--c))}
+#pr .dots{flex:1;display:flex;justify-content:center;gap:7px;flex-wrap:wrap}
+#pr .dots i{width:10px;height:10px;border-radius:50%;background:#4a5056}
+#pr .dots i.on{background:#fff}
+@media (orientation:portrait),(max-width:760px){
+  #pr .pb{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;align-items:stretch;gap:12px;padding:0 12px}
+  #pr .ptx{max-height:42vh}
+  #pr .pf button{min-width:0;flex:none;padding:8px 16px}
+}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:6000;max-width:90vw}
+#msg:empty{display:none}
+@media(max-width:520px){.top h1 small{display:none}.vhead h2{font-size:30px}}
+footer{color:var(--mute);font-size:13px;text-align:center;margin-top:26px}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
+  <h1>Anleitungen<small>Bedienung der Apps Schritt für Schritt</small></h1>
+  <span class="sync" id="sync">Startet …</span>
+</header>
+<main>
+  <section id="vList">
+    <div class="bar"><input id="q" type="search" placeholder="Anleitungen durchsuchen, z. B. «Druck» oder «Prio» …" autocomplete="off" aria-label="Suchen"></div>
+    <div class="grid" id="list"></div>
+    <h2 class="sec">Eigene Anleitungen (PDF)</h2>
+    <div class="card">
+      <ul class="own" id="own"></ul>
+      <p class="hint" id="ownInfo"></p>
+      <div class="bar" style="margin:10px 0 0"><a class="btn" id="ownAdd" href="../wiki/#neu=&amp;kat=Anleitungen">+ Eigene Anleitung hinzufügen</a></div>
+    </div>
+    <footer>Anleitungen <span id="ver"></span> · Bilder aus dem Demo-Modus (Beispieldaten)</footer>
+  </section>
+  <section id="vArt" class="view" hidden></section>
+</main>
+<div id="pr" hidden role="dialog" aria-modal="true" aria-label="Präsentation"></div>
+<div id="msg"></div>
+<script src="inhalt.js?v=1.0.0"></script>
+<script src="../wiki/config.js?v=1.1.0"></script>
+<script type="module" src="app.js?v=1.0.0"></script>
+</body>
+</html>
