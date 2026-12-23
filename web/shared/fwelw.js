@@ -160,10 +160,11 @@
     function rapport(id, idx, eigene) {
       const E = S.E, RP = window.FWRapport; if (!E || !RP) return null;
       const L = rapListe(), R = L.find(x => x.id === id); if (!R) return null;
-      const folien = (eigene ? RP.clean(eigene) : RP.sichtbar(E.rpf && E.rpf[id] && E.rpf[id].folien)).map(f => ({ typ: f.typ, titel: f.titel, text: f.text }));
-      const ty = new Set(folien.map(f => f.typ)), i = L.indexOf(R);
+      const folien = (eigene ? RP.clean(eigene) : RP.sichtbar(E.rpf && E.rpf[id] && E.rpf[id].folien)).map(f => ({ typ: f.typ, titel: f.titel, text: f.text, ...(f.bau && f.bau.length ? { bau: f.bau } : {}) }));
+      // Typ der Folie und angewählte Bausteine (Bastian 2026-12-23: «Punkte wie Mittel anwählen») bestimmen, welche Daten mitkommen
+      const ty = new Set(folien.flatMap(f => [f.typ].concat(f.bau || []))), i = L.indexOf(R);
       const rp = { id, art: String(R.art || 'Rapport').slice(0, 60), t: R.t, ort: String(R.ort || '').slice(0, 60), idx: Math.max(0, Math.min(folien.length - 1, +idx || 0)), folien,
-        e: { bez: E.bez || '', adr: E.adr || '', el: E.el || '', t: E.t || null, stufe: E.stufe || '' } };
+        e: { bez: E.bez || '', adr: E.adr || '', el: E.el || '', t: E.t || null, stufe: E.stufe || '', ...(E.lat != null && (ty.has('karte') || ty.has('luftbild')) ? { lat: E.lat, lng: E.lng } : {}) } };
       if (ty.has('lage') && S.wx) rp.wx = S.wx;
       if (ty.has('ap')) { const a = teilAp(skizze()); if (a) rp.ap = a; }
       if (ty.has('asue')) { const a = teilAsue(); if (a) rp.asue = a; }
