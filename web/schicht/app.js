@@ -275,6 +275,8 @@ function initCloud() {
     const [appM, Au, F] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')]);
     const app = appM.initializeApp(CFG.firebase, 'schicht');
     const auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
+    // Eine Anmeldung für alle Apps (shared/fwzugriff.js)
+    if (window.FWZugriff && FWZugriff.verbinden) await FWZugriff.verbinden(appM, Au).catch(() => {});
     let fs; try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
     Object.assign(cloud, { F, fs, Au, auth });
     await new Promise(res => { let first = true; Au.onAuthStateChanged(auth, u => { cloud.user = u && !u.isAnonymous ? u : null; renderSync(); if (cloud.user && window.FWStamm && !cloud.stamm) cloud.stamm = FWStamm.watch(F, fs, () => {}); if (first) { first = false; res(); } }); });

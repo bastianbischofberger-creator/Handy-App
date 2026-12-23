@@ -4,7 +4,8 @@
    Mehrere Rollen pro Person: nach dem Login wählt man auf dem Gerät, als welche Rolle man arbeitet («fw-rolle-wahl»).
    Für Journale usw.: FWZugriff.read() liefert { name: Name der Person, rolle: gewählte Rolle, email, admin }.
    Dieses Skript wird in jede App eingebunden: <script src="../shared/fwzugriff.js?v=5" data-app="asue"></script>
-   Es meldet sich NICHT selbst an. Ist in der App ein Konto angemeldet, prüft es dessen Rolle (Firestore REST)
+   Eine Anmeldung gilt für alle Apps (verbinden). Auf der Startseite kann man sich anmelden (startKonto/anmelden).
+   In den Apps meldet es sich NICHT selbst an. Ist in der App ein Konto angemeldet, prüft es dessen Rolle (Firestore REST)
    und sperrt die App mit einem Hinweis, wenn die Rolle sie nicht freigibt. Ohne Anmeldung bleibt alles wie bisher.
    Der Administrator (OWNER) hat immer alle Apps – er kann sich nicht aussperren. */
 (function () {
@@ -231,10 +232,58 @@
       b.onclick = () => waehlen(true); d.querySelector('.bt').prepend(b); }
   }
   function unblock() { const d = document.getElementById('fwzBlock'); if (d) d.remove(); }
+  // Abmelden gilt überall: alle Firebase-Anmeldungen dieses Geräts (auch die der anderen Apps) abmelden
   async function logout() {
     write(null); wahlSet(null);
-    try { const A = await import(FBV + 'firebase-auth.js'); await Promise.all(authsRef.map(a => A.signOut(a).catch(() => {}))); } catch (e) {}
+    try { const [appM, A] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js')]);
+      let all = authsRef; try { all = [...new Set(authsRef.concat(familie(appM, A)))]; } catch (e) {}
+      await Promise.all(all.map(a => A.signOut(a).catch(() => {}))); } catch (e) {}
     location.reload();
+  }
+
+  /* ---------- Eine Anmeldung für alle Apps ----------
+     Firebase merkt sich das Konto pro «App-Name». Die meisten Apps nutzen [DEFAULT]; Journal, Mehrfachereignisse und
+     Schichtplanung haben eigene Namen (eigener Offline-Speicher) und hätten sonst eine eigene Anmeldung gebraucht.
+     verbinden() übernimmt das angemeldete Konto in alle Namen – und meldet man sich irgendwo an, gilt es überall. */
+  const FAMILIE = ['[DEFAULT]', 'journal', 'mehrfach', 'schicht'];
+  const echt = u => !!(u && !u.isAnonymous && u.email);
+  function familie(appM, A, opts) {
+    if (!opts) { const a = appM.getApps().find(x => FAMILIE.includes(x.name)); if (!a) return []; opts = a.options; }
+    return FAMILIE.map(n => A.getAuth(appM.getApps().find(x => x.name === n) || (n === '[DEFAULT]' ? appM.initializeApp(opts) : appM.initializeApp(opts, n))));
+  }
+  let verbP = null;
+  function verbinden(appM, A, opts) {
+    if (demo()) return Promise.resolve([]);
+    if (verbP) return verbP;
+    verbP = (async () => {
+      const auths = familie(appM, A, opts); if (!auths.length) { verbP = null; return []; }
+      await Promise.all(auths.map(a => (a.authStateReady ? a.authStateReady() : Promise.resolve()).catch(() => {})));
+      // Konto der Hauptanmeldung gilt; sonst das erste angemeldete aus einer anderen App
+      const src = echt(auths[0].currentUser) ? auths[0].currentUser : (auths.map(a => a.currentUser).find(echt) || null);
+      const copy = (u, from) => Promise.all(auths.filter(b => b !== from && (!b.currentUser || (!b.currentUser.isAnonymous && b.currentUser.uid !== u.uid))).map(b => A.updateCurrentUser(b, u).catch(() => {})));
+      if (src) await copy(src, null);
+      // (ein anonymes Konto, z. B. Handy-Alarm, wird nie automatisch ersetzt)
+      // spätere Anmeldung in irgendeiner App: in alle übernehmen
+      auths.forEach(a => A.onAuthStateChanged(a, u => { if (echt(u)) copy(u, a); }));
+      return auths;
+    })();
+    return verbP;
+  }
+  // Startseite: Konto anzeigen, anmelden, Rolle holen (die Startseite nutzt keine eigene Datenbank)
+  let mainAuth = null;
+  async function startKonto(cfg) {
+    let appM, A; try { [appM, A] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js')]); } catch (e) { return; }
+    const auths = await verbinden(appM, A, cfg); if (!auths.length) return;
+    mainAuth = auths[0]; authsRef = auths.slice(); startKonto.A = A;
+    A.onAuthStateChanged(mainAuth, async u => {
+      if (echt(u)) { const z = await lookup(u); apply(z); window.dispatchEvent(new CustomEvent('fw-konto', { detail: { email: u.email } })); }
+      else { if (raw()) write(null); window.dispatchEvent(new CustomEvent('fw-konto', { detail: { email: null } })); }
+    });
+    return true;
+  }
+  async function anmelden(email, pw) {
+    if (!mainAuth || !startKonto.A) throw new Error('nofb');
+    await startKonto.A.signInWithEmailAndPassword(mainAuth, email, pw);
   }
   function apply(z) {
     if (braucht(raw()) && !demo()) waehlen(false);
@@ -305,14 +354,15 @@
     let appM, A;
     try { [appM, A] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js')]); } catch (e) { return; }
     const seen = new Set();
-    const users = new Map();
+    const users = new Map(), lk = {};   // lk: Rolle nur einmal pro Konto holen (alle Apps der Seite haben dasselbe Konto)
     const check = () => {
       for (const app of appM.getApps()) {
         if (seen.has(app.name)) continue; seen.add(app.name);
         let auth; try { auth = A.getAuth(app); } catch (e) { continue; }
         authsRef.push(auth);
+        if (FAMILIE.includes(app.name)) verbinden(appM, A).then(l => l.forEach(x => { if (!authsRef.includes(x)) authsRef.push(x); })).catch(() => {});
         A.onAuthStateChanged(auth, async u => {
-          if (u && !u.isAnonymous && u.email) { users.set(app.name, u); apply(await lookup(u)); }
+          if (u && !u.isAnonymous && u.email) { users.set(app.name, u); apply(await (lk[u.uid] || (lk[u.uid] = lookup(u)))); }
           else users.delete(app.name);
         });
       }
@@ -356,7 +406,7 @@
     if (x.stufen) return x.standard === 'bearbeiten' || (stufe === 'sehen' && x.standard === 'sehen');
     return x.standard === true;
   };
-  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, rollen, waehle, waehlen, vorschau, app: APP };
+  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, rollen, waehle, waehlen, vorschau, app: APP, verbinden, startKonto, anmelden };
   if (demo()) { const z = testRolle(); if (z) { banner(z); apply(z); } return; }
   { const z = testOhneDemo(); if (z && APP && APP !== 'start') { banner(z); block({ ...z, ohneDemo: true }); return; } }
   apply(read());

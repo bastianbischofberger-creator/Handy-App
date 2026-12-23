@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.21.0';
+const VERSION = '0.21.1';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -105,6 +105,8 @@ async function CloudBackend(fbConfig) {
   const app = appM.initializeApp(fbConfig, 'mehrfach');
   const auth = Au.getAuth(app);
   await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
+  // Eine Anmeldung für alle Apps: Konto der anderen Apps übernehmen, bevor die Anmeldemaske entscheidet (shared/fwzugriff.js)
+  if (window.FWZugriff && FWZugriff.verbinden && !(window.FWDemo && FWDemo.on)) await FWZugriff.verbinden(appM, Au).catch(() => {});
   let fs;
   try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
   const E = F.collection(fs, 'mf_ereignisse');
@@ -116,7 +118,7 @@ async function CloudBackend(fbConfig) {
     mode: 'cloud', fb,
     onUser: cb => Au.onAuthStateChanged(auth, cb),
     login: (e, p) => Au.signInWithEmailAndPassword(auth, e, p),
-    logout: () => Au.signOut(auth),
+    logout: () => window.FWZugriff && !(window.FWDemo && FWDemo.on) ? FWZugriff.logout() : Au.signOut(auth),   // Abmelden gilt in allen Apps
     watchSettings(cb) { F.onSnapshot(F.doc(fs, 'config', 'mf_settings'), d => cb(d.exists() ? d.data() : {}), fail); },
     /* Grunddaten aus der Kachel «Einstellungen» */
     watchStamm(cb) { window.FWStamm ? FWStamm.watch(F, fs, cb) : cb(null); },
