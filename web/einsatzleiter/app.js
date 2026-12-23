@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.20.2';
+const VERSION = '1.21.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -72,7 +72,7 @@ $('#fLogin').addEventListener('submit', async e => {
 let started = false;
 function start() {
   if (started) return; started = true;
-  pzStart();
+  pzStart(); vmStart();
   felderCloud();
   // Vorlagen der Kachel «Checkliste»
   F.onSnapshot(F.collection(fs, 'cl_vorlagen'), q => { const l = q.docs.map(d => ({ id: d.id, ...d.data() })); if (l.length || !q.metadata.fromCache) { S.cl = l; FWCL.writeCache(S.cl); } render(); }, e => { render(); fail(e); }); // keine eingebauten Listen mehr: Muster nur über Einstellungen › Muster / Demo
@@ -187,6 +187,7 @@ function render() {
   if (document.activeElement !== $('#eStufe')) $('#eStufe').value = E.stufe || '';
   renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderNach(); renderAp(); renderJ(); rhTick();
   if (PZ) PZ.open(S.key, { closed: !!E.closed });
+  if (VM) VM.open(S.key, { closed: !!E.closed });
 }
 const eText = () => S.E ? { bez: S.E.bez, stufe: S.E.stufe, lat: S.E.lat, lng: S.E.lng } : null;
 
@@ -271,6 +272,15 @@ function pzStart() {
   if (S.E) PZ.open(S.key, { closed: !!S.E.closed });
 }
 const pzText = () => PZ ? PZ.text() : [];
+
+/* ---------- Vermisste Personen (shared/fwverm.js, Bastian 2026-12-23): Anzahl + vermuteter Ort, jede Änderung ins Journal ---------- */
+let VM = null;
+function vmStart() {
+  if (VM || !window.FWVerm) return;
+  VM = FWVerm.mount($('#vm'), { F, fs, who, log: (t, prio) => jEntry(t, 'vermisst', prio), msg, fail, countEl: $('#vmN'), scrollCls: 'wgb',
+    onChange: v => { if (window.FWFelder) FWFelder.mark('vermisst', v.erfasst() ? v.offen() + '|' + v.gefunden() : ''); } });
+  if (S.E) VM.open(S.key, { closed: !!S.E.closed });
+}
 
 /* ---------- Notizen (nur für den Einsatzleiter, NICHT im Journal, nicht im Archiv-PDF) ----------
    journale/{id}/notizen/el { txt, t, by } – gehört zum Einsatz, geht also bei «Übergabe EL» mit */
@@ -1003,9 +1013,9 @@ if (!FU) $('#bUeb').onclick = () => {
 if (!FU) $('#bEnd').onclick = () => {
   if (!S.E) return;
   const pf = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => i.pflicht && !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => c.name + ': ' + i.text));
-  const pz = pzText();
-  if (!confirm((pf.length ? `Noch offene Pflichtpunkte:\n- ${pf.join('\n- ')}\n\n` : '') + (pz.length ? `Noch offene Pendenzen:\n- ${pz.join('\n- ')}\n\n` : '') + 'Einsatz in der Kachel «Einsatzleiter» beenden?')) return;
-  upd({ closed: true, end: Date.now() }); jEntry('Einsatzleiter-Übersicht beendet' + (pf.length ? ` (offen: ${pf.join('; ')})` : '') + (pz.length ? ` (offene Pendenzen: ${pz.join('; ')})` : ''), 'auto');
+  const pz = pzText(), vm = VM ? VM.text() : [];
+  if (!confirm((vm.length ? `Noch vermisst:\n- ${vm.join('\n- ')}\n\n` : '') + (pf.length ? `Noch offene Pflichtpunkte:\n- ${pf.join('\n- ')}\n\n` : '') + (pz.length ? `Noch offene Pendenzen:\n- ${pz.join('\n- ')}\n\n` : '') + 'Einsatz in der Kachel «Einsatzleiter» beenden?')) return;
+  upd({ closed: true, end: Date.now() }); jEntry('Einsatzleiter-Übersicht beendet' + (pf.length ? ` (offen: ${pf.join('; ')})` : '') + (pz.length ? ` (offene Pendenzen: ${pz.join('; ')})` : '') + (vm.length ? ` (noch vermisst: ${vm.join('; ')})` : ''), 'auto');
   $('#bSw').click();
 };
 

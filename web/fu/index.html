@@ -339,6 +339,7 @@ dialog.bid[open]{display:flex}
         <section class="card" data-feld="docs"><h2>Einsatzdokumente <a class="btn" href="../plaene/">Alle Pläne</a></h2><div class="wgb" id="docs"></div></section>
         <section class="card" data-feld="mittel"><h2>Mittel <button type="button" class="btn" id="bMi" style="margin-left:auto">Bearbeiten</button><a class="btn" href="../mehrfach/" id="aMf" hidden>Mehrfachereignisse</a></h2><div class="wgb" id="mittel"></div></section>
         <section class="card" data-feld="alarm"><h2>Alarmstufe <a class="btn" href="../alarmstufe/" title="App Alarmstufe öffnen">Öffnen</a></h2><div class="wgb" id="nach"></div></section>
+        <section class="card" data-feld="vermisst"><h2>Vermisste Personen <span id="vmN" hidden></span></h2><div id="vm" class="pzbox"></div></section>
         <section class="card" data-feld="pendenzen"><h2>Pendenzen <span id="pzN" hidden></span></h2><div id="pz" class="pzbox"></div></section>
         <section class="card" data-feld="notizen"><h2>Notizen <span id="ntS" class="mute ntS"></span></h2>
           <textarea id="ntTxt" class="ntx" maxlength="20000" placeholder="Eigene Notizen zum Einsatz – werden nicht ins Journal eingetragen …" aria-label="Notizen (nicht im Journal)"></textarea></section>
@@ -405,10 +406,11 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwoffline.js?v=6"></script>
 <script src="../shared/fwpend.js?v=2"></script>
+<script src="../shared/fwverm.js?v=1"></script>
 <script src="../shared/fwmittel.js?v=6"></script>
 <script src="../shared/fwnach.js?v=3"></script>
 <script src="../shared/fwelw.js?v=1"></script>
-<script src="../einsatzleiter/felder.js?v=8"></script>
-<script type="module" src="../einsatzleiter/app.js?v=1.20.2"></script>
+<script src="../einsatzleiter/felder.js?v=9"></script>
+<script type="module" src="../einsatzleiter/app.js?v=1.21.0"></script>
 </body>
 </html>
