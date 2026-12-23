@@ -70,6 +70,30 @@ function svgDoc(t, size, height) {
   return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 40 40" fill="none" stroke="' + (t.stroke || FKS_BLUE) + '" stroke-width="4">' + t.svg + '</svg>';
 }
 
+/* Rettungsachse: «R» mit kleinem Richtungspfeil alle 90 Bildschirmpunkte und ein Pfeil am Ende (wie in der Lagekarte, PR #32).
+   latlngs = [[lat,lng], …]. Positionen in Bildschirmpunkten berechnet, darum nach dem Zoomen neu zeichnen. */
+function axisDecor(L, map, layer, latlngs, color, k) {
+  if (!latlngs || latlngs.length < 2) return;
+  k = k || 1; color = color || RA_GREEN;
+  const pts = latlngs.map(ll => map.latLngToContainerPoint(ll)), step = 90 * k, at = p => map.containerPointToLatLng([p.x, p.y]);
+  const arrow = (sz, ang) => `<div style="transform:rotate(${ang}rad);width:${sz}px;height:${sz}px"><svg width="${sz}" height="${sz}" viewBox="0 0 22 22"><path d="M3 4L19 11L3 18Z" fill="${color}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div>`;
+  const add = (p, html, w, h) => L.marker(at(p), { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html, iconSize: [w, h], iconAnchor: [w / 2, h / 2] }) }).addTo(layer);
+  const rw = Math.round(18 * k), rh = Math.round(20 * k), ss = Math.round(20 * k), as = Math.round(24 * k);
+  let next = 45 * k, walked = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], len = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
+    while (len && next <= walked + len - 30 * k) {
+      const f = (next - walked) / len, g = f + (22 * k) / len;
+      add({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }, `<div style="width:${rw}px;height:${rh}px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:4px;font:800 ${Math.round(15 * k)}px Arial,Helvetica,sans-serif;color:${color};box-shadow:0 0 0 1.5px ${color}">R</div>`, rw, rh);
+      add({ x: a.x + (b.x - a.x) * g, y: a.y + (b.y - a.y) * g }, arrow(ss, ang), ss, ss);
+      next += step;
+    }
+    walked += len;
+  }
+  const a = pts[pts.length - 2], b = pts[pts.length - 1];
+  add(b, arrow(as, Math.atan2(b.y - a.y, b.x - a.x)), as, as);
+}
+
 /* Nur-Ansicht einer Lageskizze auf einer Leaflet-Karte (Einsatzleiter). d = Zeichnung aus der Lagekarte
    {symbols, lines, pin}. Symbole wachsen mit dem Zoom wie in der Lagekarte (16–240 Punkte). */
 const REF_ZOOM = 17;
@@ -97,6 +121,7 @@ function drawReadOnly(L, map, layer, d, opt) {
       if (t.casing) L.polyline(pts, { ...base, color: '#fff', weight: t.width * k + 5 }).addTo(layer);
       const dash = t.dashed ? (t.axis ? [14, 10] : [12, 8]).map(x => x * k).join(' ') : null;
       poly({ ...base, color: t.color, weight: t.width * k, dashArray: dash, lineCap: t.barrier ? 'butt' : 'round', fill: !!t.fill, fillColor: t.fill || t.color, fillOpacity: t.fill ? t.fillOpacity : 0 });
+      if (t.axis) axisDecor(L, map, layer, pts, t.color, k);   // Richtung der Rettungsachse
     }
   });
   (d.symbols || []).forEach(s => {
@@ -132,7 +157,7 @@ function bounds(d) {
 
 /* Absprachepunkte aus dem Einsatzleiter (Bastian 2026-12-22): Der Einsatzleiter setzt, verschiebt oder entfernt die 6 FKS-Punkte
    direkt. Er schreibt sie nach Firestore «journale/{fw<Zeit>}/lage/ap» als { p: { typeId: { lat, lng, adr, t, by } | { del: true, t },
-   rettungsachse: { pts: [[lat,lng], …], von, bis, t } } }. Die Lagekarte übernimmt jeden Eintrag, der neuer ist als ihr Stand
+   rettungsachse: { pts: [{ la, lo }, …], von, bis, t } } }. Die Lagekarte übernimmt jeden Eintrag, der neuer ist als ihr Stand
    (apT[typeId] = Zeit des zuletzt übernommenen Eintrags), in ihre Skizze und sendet sie wieder an den Einsatzleiter.
    Pro Art gilt immer das erste Symbol der Skizze (bzw. die erste Rettungsachse). applyAP ändert d direkt und gibt true zurück,
    wenn sich etwas geändert hat; apT wird nachgeführt. Gleiche Funktion in Lagekarte und Einsatzleiter = gleiche Anzeige. */
@@ -146,7 +171,8 @@ function applyAP(d, p, apT) {
     apT[id] = e.t; ch = true;
     if (id === 'rettungsachse') {
       const i = d.lines.findIndex(l => l.typeId === 'rettungsachse');
-      const pts = Array.isArray(e.pts) ? e.pts.filter(q => Array.isArray(q) && q.length === 2).map(q => ({ latitude: +q[0], longitude: +q[1] })) : [];
+      // Punkte als { la, lo } (Firestore kann keine Listen in Listen speichern); alte Form [lat, lng] geht auch
+      const pts = Array.isArray(e.pts) ? e.pts.map(q => Array.isArray(q) ? (q.length === 2 ? { latitude: +q[0], longitude: +q[1] } : null) : (q && typeof q.la === 'number' ? { latitude: q.la, longitude: q.lo } : null)).filter(Boolean) : [];
       if (e.del || pts.length < 2) { if (i >= 0) d.lines.splice(i, 1); return; }
       if (i >= 0) d.lines[i].points = pts; else d.lines.push({ id: apNew(), typeId: 'rettungsachse', points: pts });
       return;
@@ -183,5 +209,5 @@ function addressAt(lat, lng) {
   adrCache[k] = p; p.then(v => { if (v == null) delete adrCache[k]; });   // nichts gefunden / kein Netz: später nochmals fragen
   return p;
 }
-window.LAGE_TYPEN = { drawReadOnly, bounds, applyAP, addressAt, AP_IDS,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
+window.LAGE_TYPEN = { drawReadOnly, axisDecor, bounds, applyAP, addressAt, AP_IDS,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
 })();
