@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.28.0';
+const VERSION = '1.29.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -126,6 +126,7 @@ function openKey(key) {
     if (first) { watchOthers(); mapReset = true; fwSetzen(); ntOpen(key); }
     $('#ntTxt').readOnly = !!S.E.closed;
     render(); drawMap(); if (first) wetter();
+    { const fj = JSON.stringify(S.E.fav || {}); if (fj !== S.favJ) { S.favJ = fj; if (V.o) { delete $('#pvR').dataset.o; pvStrip(V.o); pvFavBtn(); } } }
     // Offlinemodus: Karte und Pläne rund um den Einsatzort auf dieses Gerät (nur einmal pro Einsatz)
     if (first && window.FWOffline && S.E.lat != null && !(window.FWDemo && FWDemo.on)) FWOffline.einsatz({ t: S.E.t, lat: S.E.lat, lng: S.E.lng, adr: S.E.adr, bez: S.E.bez });
   }, fail);
@@ -345,7 +346,79 @@ function renderBau() {
 setInterval(() => { if (S.E && S.teams.length) renderBau(); }, 30000);
 
 /* ---------- Einsatzdokumente ---------- */
-function curPlans() { return FWMatch.plans(eText(), S.plans || FWMatch.readPlans()); }
+/* Favoriten (Bastian 2026-12-23): Stern pro PDF, gilt nur für diesen Einsatz (Feld «fav» im Einsatz, alle Geräte, auch FU).
+   Favoriten stehen zuerst; «Nur Favoriten» blendet die übrigen PDF in der Vorschauleiste aus (Wahl pro Gerät). */
+const favK = (o, k) => o.id + '~' + ((o.docs && o.docs[k] && o.docs[k].id) || k);
+const isFav = (o, k) => !!(S.E && S.E.fav && S.E.fav[favK(o, k)]);
+const favN = o => (o.docs && o.docs.length ? o.docs : [0]).filter((_, k) => isFav(o, k)).length;
+const favNur = () => LP.get('favnur') === '1';
+// Reihenfolge der PDF eines Objekts: Favoriten zuerst; bei «Nur Favoriten» nur diese (gibt es keine, alle)
+function favOrder(o, alle) {
+  const ix = Array.from({ length: Math.max(1, (o.docs || []).length) }, (_, k) => k), f = ix.filter(k => isFav(o, k));
+  if (!alle && favNur() && f.length) return f;
+  return f.concat(ix.filter(k => !isFav(o, k)));
+}
+const STAR = on => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill="${on ? '#ffd23f' : 'none'}" stroke="${on ? '#ffd23f' : 'currentColor'}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+function favSet(o, k) {
+  if (!S.E || !S.key || !F) return; if (S.E.closed) return msg('Einsatz ist abgeschlossen');
+  const fk = favK(o, k), on = !isFav(o, k);
+  S.E.fav = { ...(S.E.fav || {}) }; if (on) S.E.fav[fk] = Date.now(); else delete S.E.fav[fk];   // sofort zeigen, Datenbank folgt
+  F.updateDoc(F.doc(fs, 'el_einsaetze', S.key), new F.FieldPath('fav', fk), on ? Date.now() : F.deleteField(), 'upd', Date.now()).catch(fail);
+  favShow();
+}
+// Nach Änderung (auch von einem anderen Gerät): Stern im Kopf, Vorschauleiste und Feld neu
+function favShow() {
+  if (V.o) { delete $('#pvR').dataset.o; pvStrip(V.o); pvFavBtn(); if (V.doc) pvLabel(); }
+  delete $('#docs').dataset.pv; renderDocs();
+}
+function pvFavBtn() {
+  const b = $('#pvF'); if (!b || !V.o) return; const on = isFav(V.o, V.di);
+  b.innerHTML = STAR(on); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  b.title = on ? 'Favorit für diesen Einsatz – antippen entfernt den Stern' : 'Als Favorit markieren (nur für diesen Einsatz)'; b.setAttribute('aria-label', b.title);
+}
+/* Pläne des Einsatzes = automatisch (Ort, Stichwort) ohne ausgeblendete + von Hand hinzugefügte (Bastian 2026-12-23,
+   z. B. Alarm am falschen Ort). Steht im Einsatz: plx {planId: Zeit} und plaus {planId: Zeit}; am Plan ändert sich nichts. */
+function curPlans() {
+  const all = S.plans || FWMatch.readPlans(), E = S.E || {}, aus = E.plaus || {}, plx = E.plx || {};
+  const auto = FWMatch.plans(eText(), all).filter(o => !aus[o.id]);
+  const man = Object.keys(plx).sort((a, b) => plx[a] - plx[b]).filter(id => !auto.some(o => o.id === id))
+    .map(id => all.find(o => o.id === id)).filter(Boolean).map(o => ({ ...o, man: true, why: 'von Hand hinzugefügt' }));
+  return man.concat(auto);
+}
+function plSet(feld, id, on) {
+  if (!S.E || !S.key || !F) return; if (S.E.closed) return msg('Einsatz ist abgeschlossen');
+  S.E[feld] = { ...(S.E[feld] || {}) }; if (on) S.E[feld][id] = Date.now(); else delete S.E[feld][id];
+  F.updateDoc(F.doc(fs, 'el_einsaetze', S.key), new F.FieldPath(feld, id), on ? Date.now() : F.deleteField(), 'upd', Date.now()).catch(fail);
+  renderDocs();
+}
+// «＋»: alle Pläne, nächstgelegene zuerst; Suche nach Name, Adresse, Stichwort
+function plxList() {
+  const q = FWMatch.norm($('#plxQ').value).trim(), E = S.E || {}, drin = new Set(curPlans().map(o => o.id));
+  const kx = 111320 * Math.cos((E.lat || 47) * Math.PI / 180), dist = o => E.lat == null || o.lat == null ? Infinity : Math.hypot((o.lng - E.lng) * kx, (o.lat - E.lat) * 111320);
+  const L = (S.plans || FWMatch.readPlans()).filter(o => !window.FWPlattform || !FWPlattform.planAktiv || FWPlattform.planAktiv(o))
+    .filter(o => !q || q.split(/\s+/).every(w => FWMatch.norm([o.name, o.adr, (o.tags || []).join(' '), o.trig].join(' ')).includes(w)))
+    .map(o => ({ o, d: dist(o) })).sort((a, b) => a.d - b.d || String(a.o.name).localeCompare(b.o.name, 'de')).slice(0, 60);
+  const km = d => !isFinite(d) ? '' : d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(d < 10000 ? 1 : 0) + ' km';
+  $('#plxL').innerHTML = L.map(({ o, d }) => `<button type="button" data-plx="${esc(o.id)}"${drin.has(o.id) ? ' class="drin"' : ''}><b>${drin.has(o.id) ? '✓ ' : ''}${esc(o.name)}</b><small>${[o.adr, km(d), drin.has(o.id) ? 'schon im Einsatz' : '', o.pdf ? ((o.docs || []).length > 1 ? o.docs.length + ' PDF' : '') : 'ohne PDF'].filter(Boolean).map(esc).join(' · ')}</small></button>`
+    + (PLX.id === o.id ? `<div class="plxw"><p>Welche PDF sind wichtig? Sie bekommen einen Stern und stehen zuerst. Keine gewählt = alle gleich.</p><div class="docd">${o.docs.map((x, k) => `<button type="button" data-plxd="${k}" aria-pressed="${PLX.sel.has(k)}"${PLX.sel.has(k) ? ' class="fav"' : ''}>${PLX.sel.has(k) ? '★ ' : ''}${esc(x.titel || x.name || 'Plan')}</button>`).join('')}</div><button type="button" class="pri" data-plxok>${drin.has(o.id) ? 'Sterne setzen' : 'In den Einsatz holen'}${PLX.sel.size ? ` (${PLX.sel.size} mit Stern)` : ''}</button></div>` : '')).join('')
+    || `<p class="empty">${(S.plans || []).length ? 'Kein Plan gefunden.' : 'Pläne werden geladen …'}</p>`;
+}
+const PLX = { id: null, sel: new Set() };
+$('#docAdd').addEventListener('click', e => { PLX.id = null; e.stopPropagation(); e.preventDefault(); if (!S.E) return; if (S.E.closed) return msg('Einsatz ist abgeschlossen');
+  $('#plxQ').value = ''; plxList(); $('#dPlx').showModal(); setTimeout(() => $('#plxQ').focus(), 50); });
+$('#plxQ').addEventListener('input', plxList);
+// Objekt mit mehreren PDF (z. B. grosses Firmenareal): zuerst die wichtigen PDF wählen, sie bekommen einen Stern
+$('#plxL').addEventListener('click', e => {
+  const dd = e.target.closest('[data-plxd]'); if (dd) { const k = +dd.dataset.plxd; PLX.sel.has(k) ? PLX.sel.delete(k) : PLX.sel.add(k); return plxList(); }
+  const b = e.target.closest('[data-plx]'), ok = e.target.closest('[data-plxok]'); if (!b && !ok) return;
+  const id = ok ? PLX.id : b.dataset.plx, o = (S.plans || []).find(x => x.id === id); if (!o) return;
+  if (b && (o.docs || []).length > 1 && PLX.id !== id) { PLX.id = id; PLX.sel = new Set((o.docs || []).map((_, k) => k).filter(k => isFav(o, k))); plxList();
+    const w = $('#plxL .plxw'); if (w) w.scrollIntoView({ block: 'nearest' }); return; }
+  if (b && PLX.id === id) { PLX.id = null; return plxList(); }   // zuklappen
+  const drin = new Set(curPlans().map(x => x.id));
+  if (!drin.has(id)) { if ((S.E.plaus || {})[id]) plSet('plaus', id, false); else plSet('plx', id, true); }
+  if (ok) (o.docs || []).forEach((_, k) => { if (PLX.sel.has(k) !== isFav(o, k)) favSet(o, k); });
+  msg(drin.has(id) ? 'Sterne gesetzt' : 'Plan in den Einsatz geholt'); PLX.id = null; $('#dPlx').close(); });
 function renderDocs() {
   if (!S.E) return; const hits = curPlans(), el = $('#docs');
   // Zuletzt angeschauter Plan dieses Einsatzes: Seite verkleinert im Feld (Bastian 2026-12-22)
@@ -360,13 +433,18 @@ function renderDocs() {
     return;
   }
   delete el.dataset.pv; el.classList.remove('haspv');
-  el.innerHTML = hits.map(o => `<a class="doc" href="../plaene/#o=${encodeURIComponent(o.id)}"${o.pdfm ? ` data-plan="${esc(o.id)}"` : ''}><span class="pdf">${o.pdf === false ? '–' : 'PDF'}</span><span><b>${esc(o.name)}</b><small>${esc(o.why)}${o.tags && o.tags.length ? ' · ' + esc(o.tags.slice(0, 3).join(' · ')) : ''}</small></span></a>${(o.docs || []).length > 1 ? `<div class="docd">${o.docs.map((d, k) => `<button type="button" data-plan="${esc(o.id)}" data-d="${k}">${esc(d.titel || d.name)}</button>`).join('')}</div>` : ''}`).join('')
-    || '<p class="empty">Keine Einsatzpläne für diesen Ort oder dieses Stichwort.</p>';
+  const fz = o => favN(o) ? 0 : 1, ord = hits.map((o, i) => [o, i]).sort((a, b) => fz(a[0]) - fz(b[0]) || a[1] - b[1]).map(x => x[0]);
+  const nAus = Object.keys((S.E && S.E.plaus) || {}).length, zu = !(S.E && S.E.closed);
+  el.innerHTML = ord.map(o => `<div class="docr"><a class="doc" href="../plaene/#o=${encodeURIComponent(o.id)}"${o.pdfm ? ` data-plan="${esc(o.id)}"` : ''}><span class="pdf">${o.pdf === false ? '–' : 'PDF'}</span><span><b>${favN(o) ? '<i class="favm" title="Favorit in diesem Einsatz">★</i> ' : ''}${esc(o.name)}</b><small>${o.man ? `<span class="man">${esc(o.why)}</span>` : esc(o.why)}${o.tags && o.tags.length ? ' · ' + esc(o.tags.slice(0, 3).join(' · ')) : ''}</small></span></a>${zu ? `<button type="button" class="docx" data-weg="${esc(o.id)}" data-man="${o.man ? 1 : ''}" title="${o.man ? 'Aus diesem Einsatz entfernen' : 'Für diesen Einsatz ausblenden'}" aria-label="${o.man ? 'Aus diesem Einsatz entfernen' : 'Für diesen Einsatz ausblenden'}">✕</button>` : ''}</div>${(o.docs || []).length > 1 ? `<div class="docd">${favOrder(o, true).map(k => { const d = o.docs[k]; return `<button type="button" data-plan="${esc(o.id)}" data-d="${k}"${isFav(o, k) ? ' class="fav"' : ''}>${isFav(o, k) ? '★ ' : ''}${esc(d.titel || d.name)}</button>`; }).join('')}</div>` : ''}`).join('')
+    || '<p class="empty">Keine Einsatzpläne für diesen Ort oder dieses Stichwort. Mit «＋» einen Plan von Hand holen.</p>';
+  if (nAus) el.insertAdjacentHTML('beforeend', `<div class="docaus">${nAus === 1 ? '1 Plan' : nAus + ' Pläne'} für diesen Einsatz ausgeblendet${zu ? ' <button type="button" data-zeig>Wieder zeigen</button>' : ''}</div>`);
 }
 const pvKey = () => 'doc-' + S.key;
 function docPrev() { try { const v = JSON.parse(LP.get(pvKey())); return v && v.id ? v : null; } catch (e) { return null; } }
 $('#docs').addEventListener('click', e => {
   const a = e.target.closest('[data-plan]'); if (a && S.plans) { e.preventDefault(); return pvOpen(a.dataset.plan, 1, +(a.dataset.d || 0)); }
+  const w = e.target.closest('[data-weg]'); if (w) { e.preventDefault(); return w.dataset.man ? plSet('plx', w.dataset.weg, false) : plSet('plaus', w.dataset.weg, true); }
+  if (e.target.closest('[data-zeig]') && S.E && S.key) { S.E.plaus = {}; F.updateDoc(F.doc(fs, 'el_einsaetze', S.key), 'plaus', F.deleteField(), 'upd', Date.now()).catch(fail); return renderDocs(); }
   const b = e.target.closest('[data-pv]'); if (!b) return; const pv = docPrev();
   if (b.dataset.pv === 'x') { LP.set(pvKey(), null); renderDocs(); }
   if (b.dataset.pv === 'open' && pv) pvOpen(pv.id, pv.page, pv.d || 0);
@@ -375,11 +453,11 @@ $('#docs').addEventListener('click', e => {
 /* Im Feld blättern (Bastian 2026-12-22): Seite für Seite, am Ende weiter zum nächsten PDF des Objekts; ‹ › oder wischen */
 async function fieldGo(dir) {
   const pv = docPrev(), o = pv && (S.plans || []).find(x => x.id === pv.id); if (!o) return;
-  const nd = Math.max(1, (o.docs || []).length); let d = pv.d || 0, page = pv.page || 1;
+  const ord = favOrder(o); let d = pv.d || 0, page = pv.page || 1; const j = ord.indexOf(d), nx = ord[j + 1], pr = j > 0 ? ord[j - 1] : undefined;
   try { const doc = await pdfDoc(o, d); page += dir;
-    if (page > doc.numPages) { if (d >= nd - 1) return; d++; page = 1; }
-    else if (page < 1) { if (d <= 0) return; d--; page = (await pdfDoc(o, d)).numPages; }
-  } catch (e) { if (dir > 0 && d < nd - 1) { d++; page = 1; } else if (dir < 0 && d > 0) { d--; page = 1; } else return; }
+    if (page > doc.numPages) { if (nx == null) return; d = nx; page = 1; }
+    else if (page < 1) { if (pr == null) return; d = pr; page = (await pdfDoc(o, d)).numPages; }
+  } catch (e) { if (dir > 0 && nx != null) { d = nx; page = 1; } else if (dir < 0 && pr != null) { d = pr; page = 1; } else return; }
   LP.set(pvKey(), JSON.stringify({ id: o.id, d, page, t: Date.now() })); renderDocs();
 }
 { let sx = 0, sy = 0, on = false;
@@ -430,7 +508,7 @@ async function pvDraw() {
   const box = cv.parentElement, w = box.clientWidth - 4, h = box.clientHeight - 4; if (w < 20 || h < 20) return;
   try { const doc = await pdfDoc(o, pv.d || 0), n = Math.min(Math.max(1, pv.page), doc.numPages);
     await pageTo(doc, n, cv, w, h); const l = $('#pvL'); if (l) l.remove();
-    const st = $('#pvS'), nd = (o.docs || []).length; if (st) st.textContent = (nd > 1 ? `PDF ${(pv.d || 0) + 1}/${nd}` : '') + (nd > 1 && doc.numPages > 1 ? ' · ' : '') + (doc.numPages > 1 || nd < 2 ? `Seite ${n} von ${doc.numPages}` : '');
+    const st = $('#pvS'), nd = (o.docs || []).length; if (st) st.textContent = (nd > 1 ? (() => { const ord = favOrder(o), j = ord.indexOf(pv.d || 0); return ord.length < nd ? `★ ${j + 1}/${ord.length}` : `PDF ${j + 1}/${nd}`; })() : '') + (nd > 1 && doc.numPages > 1 ? ' · ' : '') + (doc.numPages > 1 || nd < 2 ? `Seite ${n} von ${doc.numPages}` : '');
   } catch (e) { const l = $('#pvL'); if (l) l.textContent = navigator.onLine ? 'Plan konnte nicht geladen werden – antippen' : 'Plan ist offline nicht auf diesem Gerät'; }
 }
 // Feld grösser / kleiner oder iPad gedreht: Seite neu einpassen
@@ -442,7 +520,7 @@ const V = { o: null, doc: null, zoom: 1, page: 1, io: null };
 async function pvOpen(id, page, di) {
   const o = (S.plans || []).find(x => x.id === id); if (!o || !o.pdfm) return;
   V.o = o; V.di = di || 0; V.nd = Math.max(1, (o.docs || []).length); V.doc = null; V.page = page || 1; V.zoom = 1;
-  pvStrip(o);
+  pvStrip(o); pvFavBtn();
   $('#pvT').textContent = o.name + ((o.docs || []).length > 1 && o.docs[V.di] ? ' · ' + (o.docs[V.di].titel || o.docs[V.di].name) : ''); $('#pvA').href = '../plaene/#o=' + encodeURIComponent(o.id); $('#pvP').textContent = 'wird geladen …';
   $('#pvB').innerHTML = '<p class="empty">Plan wird geladen …</p>'; if (!$('#dPv').open) $('#dPv').showModal();
   try { V.doc = await pdfDoc(o, V.di); } catch (e) { $('#pvB').innerHTML = `<p class="empty">${navigator.onLine ? 'Plan konnte nicht geladen werden.' : 'Plan ist auf diesem Gerät noch nicht offline verfügbar.'}</p>`; return; }
@@ -453,7 +531,9 @@ const TH = new Map(); let thIO = null, thRun = 0; const thQ = [];
 function pvStrip(o) {
   const st = $('#pvR'), D = o.docs || []; st.hidden = D.length < 2; if (D.length < 2) return;
   if (st.dataset.o !== o.id + '|' + o.upd) { st.dataset.o = o.id + '|' + o.upd;
-    st.innerHTML = D.map((x, i) => { const k = o.id + '|' + i + '|' + (x.v || o.upd), u = TH.get(k); return `<button type="button" class="st" data-st="${i}" data-k="${esc(k)}" title="${esc(x.titel || x.name)}"><span class="thi">${u ? `<img alt="" src="${u}">` : 'PDF'}</span><span>${esc(x.titel || x.name || 'Plan')}</span></button>`; }).join('');
+    const nf = favN(o), nur = nf && favNur();
+    st.innerHTML = (nf ? `<button type="button" class="stfil${nur ? ' on' : ''}" data-fil aria-pressed="${!!nur}" title="${nur ? 'Alle PDF zeigen' : 'Nur die Favoriten zeigen'}">${STAR(true)}<span>${nur ? `Alle zeigen (${D.length})` : `Nur Favoriten (${nf})`}</span></button>` : '')
+      + favOrder(o).map(i => { const x = D[i], k = o.id + '|' + i + '|' + (x.v || o.upd), u = TH.get(k), f = isFav(o, i); return `<button type="button" class="st${f ? ' fav' : ''}" data-st="${i}" data-k="${esc(k)}" title="${esc(x.titel || x.name)}"><span class="thi">${u ? `<img alt="" src="${u}">` : 'PDF'}</span><span class="stf" data-fav="${i}" role="button" aria-label="${f ? 'Stern entfernen' : 'Als Favorit markieren'}">${STAR(f)}</span><span class="stn">${esc(x.titel || x.name || 'Plan')}</span></button>`; }).join('');
     if (!thIO) thIO = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; thIO.unobserve(e.target); thQ.push({ o: V.o, i: +e.target.dataset.st, k: e.target.dataset.k }); thNext(); }), { rootMargin: '100px' });
     setTimeout(() => st.querySelectorAll('.st').forEach(b => { if (!TH.has(b.dataset.k)) thIO.observe(b); }), 50); }
   st.querySelectorAll('.st').forEach(b => b.classList.toggle('on', +b.dataset.st === V.di));
@@ -468,7 +548,11 @@ async function thNext() {
   } catch (e) {}
   thRun--; thNext();
 }
-$('#pvR').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b && V.o) pvOpen(V.o.id, 1, +b.dataset.st); });
+$('#pvR').addEventListener('click', e => { if (!V.o) return;
+  const f = e.target.closest('[data-fav]'); if (f) { e.stopPropagation(); return favSet(V.o, +f.dataset.fav); }
+  if (e.target.closest('[data-fil]')) { LP.set('favnur', favNur() ? null : '1'); delete $('#pvR').dataset.o; pvStrip(V.o); if (V.doc) pvLabel();
+    if (!favOrder(V.o).includes(V.di)) pvOpen(V.o.id, 1, favOrder(V.o)[0]); return; }   // aktuelles PDF ausgeblendet: erster Favorit
+  const b = e.target.closest('[data-st]'); if (b) pvOpen(V.o.id, 1, +b.dataset.st); });
 { let sx = 0, sy = 0, one = false;
   $('#pvB').addEventListener('touchstart', e => { one = e.touches.length === 1; if (one) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
   $('#pvB').addEventListener('touchend', e => { if (!one || e.touches.length || V.zoom > 1 || !V.doc) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
@@ -503,14 +587,16 @@ const pvZoomBtn = f => { const B = $('#pvB'), mx = B.clientWidth / 2, my = B.cli
 if (window.FWPinch) FWPinch.attach($('#pvB'), { zoom: () => V.zoom, min: 1, max: 5, done: pvZoom });
 function pvGo(n, smooth) {
   if (!V.doc) return;
-  if (n > V.doc.numPages && V.di < V.nd - 1) return pvOpen(V.o.id, 1, V.di + 1);     // nächstes PDF
-  if (n < 1 && V.di > 0) return pvOpen(V.o.id, -1, V.di - 1);                        // voriges PDF, letzte Seite
+  const ord = favOrder(V.o), j = ord.indexOf(V.di);                                  // Reihenfolge wie die Vorschauleiste (Favoriten zuerst)
+  if (n > V.doc.numPages && j >= 0 && j < ord.length - 1) return pvOpen(V.o.id, 1, ord[j + 1]);   // nächstes PDF
+  if (n < 1 && j > 0) return pvOpen(V.o.id, -1, ord[j - 1]);                                       // voriges PDF, letzte Seite
   n = Math.min(Math.max(1, n), V.doc.numPages); const d = $(`#pvB .pvpg[data-n="${n}"]`);
   if (d) d.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' }); V.page = n; pvLabel();
 }
 const pvSave = () => { if (V.o && V.doc && S.key) LP.set(pvKey(), JSON.stringify({ id: V.o.id, d: V.di || 0, page: V.page, t: Date.now() })); };
 // Seite gleich merken (auch wenn man über «In Einsatzpläne» weggeht)
-const pvLabel = () => { $('#pvP').textContent = !V.doc ? '' : (V.nd > 1 ? `PDF ${V.di + 1}/${V.nd}` : '') + (V.nd > 1 && V.doc.numPages > 1 ? ' · ' : '') + (V.doc.numPages > 1 ? `Seite ${V.page}/${V.doc.numPages}` : ''); pvSave(); };
+const pvNr = () => { const ord = favOrder(V.o), j = ord.indexOf(V.di); return ord.length < V.nd ? `★ ${j + 1}/${ord.length}` : `PDF ${j + 1}/${V.nd}`; };   // bei «Nur Favoriten»: Stelle unter den Favoriten
+const pvLabel = () => { $('#pvP').textContent = !V.doc ? '' : (V.nd > 1 ? pvNr() : '') + (V.nd > 1 && V.doc.numPages > 1 ? ' · ' : '') + (V.doc.numPages > 1 ? `Seite ${V.page}/${V.doc.numPages}` : ''); pvSave(); };
 // Aktuelle Seite = die Seite, die die Mitte des Fensters füllt
 $('#pvB').addEventListener('scroll', () => {
   const B = $('#pvB'), r = B.getBoundingClientRect(), y = r.top + r.height / 3; let n = V.page;
@@ -522,6 +608,7 @@ $('#dPv').addEventListener('click', e => {
   if (a === 'prev') pvGo(V.page - 1, true); if (a === 'next') pvGo(V.page + 1, true);
   if (a === 'zin' || a === 'zout') pvZoomBtn(a === 'zin' ? 1.5 : 1 / 1.5);
   if (a === 'klein') $('#dPv').close();
+  if (a === 'fav' && V.o) favSet(V.o, V.di);
 });
 $('#dPv').addEventListener('close', () => {
   if (V.io) V.io.disconnect(); $('#pvB').innerHTML = '';
