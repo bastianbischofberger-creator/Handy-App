@@ -335,7 +335,7 @@ async function wissen(F, fs, L) {
   await coll(['sr_heft'], 'Strassenrettung'); L.done++; emit();
   const art = await coll(['wiki_artikel'], 'RTL Wiki'); L.done++; emit();
   L.total += art.length; emit();
-  for (const a of art) { if (L.stop) break; if ((a.data().anh || []).length) await coll(['wiki_artikel', a.id, 'dateien'], 'Wiki-Anhänge'); L.done++; emit(); }
+  for (const a of art) { if (L.stop) break; if ((a.data().anh || []).length) { await coll(['wiki_artikel', a.id, 'dateien'], 'Wiki-Anhänge'); await coll(['wiki_artikel', a.id, 'texte'], 'Wiki-Suchtext'); } L.done++; emit(); }
   await coll(['pl_objekte'], 'Liste der Einsatzpläne'); L.done++; emit();
 }
 
