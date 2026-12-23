@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.22.2';
+const VERSION = '0.23.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -775,13 +775,14 @@ $('#fErf').addEventListener('submit', e => {
   const anh = ERF.anh.map(({ neu, ...x }) => x), upl = ERF.anh.filter(x => x.neu && x.cloud);
   const fields = { quelle: ERF.quelle, art, adresse, lat: ERF.lat, lng: ERF.lng, melder: f.elements.melder.value.trim(), tel: f.elements.tel.value.trim(), text: f.elements.text.value.trim(), anh };
   if (ERF.edit) { const a = A(ERF.edit); Object.assign(a, fields, { tEin: parseTime(f.elements.tEin.value, a.tEin) });
-    if (ERF.dringend && a.prio !== 'D') setPrio(a, 'D', 'Erfassung'); if (!ERF.dringend && a.prio === 'D') setPrio(a, null, 'Erfassung'); saveA(a); upl.forEach(x => uploadFile(x, a.id)); log(`Auftrag ${a.nr} geändert`); ERF.anh.forEach(x => x.neu = false); go('lage'); return; }
+    if (ERF.dringend && a.prio !== 'D') setPrio(a, 'D', 'Erfassung'); if (!ERF.dringend && a.prio === 'D') setPrio(a, null, 'Erfassung'); saveA(a); upl.forEach(x => uploadFile(x, a.id)); log(`Auftrag ${a.nr} geändert`); ERF.anh.forEach(x => x.neu = false); go('lage'); if (mode === 'print') druckBlatt([a]); return; }
   const a = { id: uid(), nr: nextNr(), tEin: parseTime(f.elements.tEin.value, Date.now()), ...fields, prio: ERF.dringend ? 'D' : null, sosi: false, status: 'offen', sub: null, assigned: [] };
   saveA(a); upl.forEach(x => uploadFile(x, a.id));
   log(`Auftrag ${a.nr} erfasst (${a.quelle}${a.prio === 'D' ? ', DRINGLICHER EINSATZ' : ''}): ${a.art} · ${a.adresse}${anh.length ? ` · ${anh.length} Anhang` + (anh.length > 1 ? 'e' : '') : ''}`);
   ERF.anh = [];
   if (mode === 'next') { erfReset(); f.elements.adresse.focus(); $('#erfErr').style.color = 'var(--ok)'; $('#erfErr').textContent = `Auftrag ${a.nr} gespeichert.`; setTimeout(() => { $('#erfErr').textContent = ''; $('#erfErr').style.color = ''; }, 3000); }
   else go('dash');
+  if (mode === 'print') druckBlatt([a]);
 });
 
 /* Adresssuche (geo.admin.ch) */
@@ -997,7 +998,7 @@ $('#bAllIn').onclick = () => { if (!may('personal:bearbeiten')) return nope(); c
   confirmBox('Alle einrücken?', `${l.length} Personen werden als eingerückt und verfügbar gemeldet.`, () => { l.forEach(p => setRes(p.id, 'p', { status: 'verfuegbar', auftrag: null })); log(`${l.length} AdF eingerückt`); render(); }); };
 
 /* ---------- Auftrag: Detail & Aktionen ---------- */
-function openDetail(id) { S.sel = id; renderDetail(); if (!$('#dA').open) $('#dA').showModal(); if (S.view === 'karte') drawPins(); }
+function openDetail(id) { if (S.sel !== id) S.justDisp = null; S.sel = id; renderDetail(); if (!$('#dA').open) $('#dA').showModal(); if (S.view === 'karte') drawPins(); }
 $('#dA').addEventListener('close', () => { if (S.view === 'karte') drawPins(); });
 function renderDetail() {
   const a = A(S.sel); if (!a) { $('#dA').close(); return; }
@@ -1028,7 +1029,8 @@ function renderDetail() {
     ${(a.fotos || []).length ? `<span class="flab">Fotos vom Handy</span><div class="anh">${a.fotos.map((f, i) => `<button class="file" data-foto="${i}" style="padding:4px"><img src="${esc(imgSrc(f.data))}" alt="Foto ${i + 1}" style="height:70px;border-radius:6px"> <small>${hm(f.t)} ${esc(f.von || '')}</small></button>`).join('')}</div>` : ''}
     ${isReady(a) ? '<div class="note ok"><b>Die benötigten Mittel sind verfügbar.</b></div>' : ''}
     <div class="acts2">${acts.join('')}</div>
-    <div class="dbtn"><button data-act="edit" class="ghost">Bearbeiten</button>${a.lat != null ? '<button data-act="map" class="ghost">Auf Karte zeigen</button>' : ''}<button data-act="close" class="dark">Schliessen</button></div>`;
+    ${S.justDisp === a.id && a.status === 'bew' ? `<div class="note ok"><b>Auftrag disponiert.</b> Auftragsblatt für die AdF ausdrucken? <button data-act="print" class="okb" style="margin-left:6px">Auftragsblatt drucken</button></div>` : ''}
+    <div class="dbtn"><button data-act="print" class="ghost">${a.status === 'abg' ? 'Auftragsrapport (PDF)' : 'Auftragsblatt (PDF)'}</button><button data-act="edit" class="ghost">Bearbeiten</button>${a.lat != null ? '<button data-act="map" class="ghost">Auf Karte zeigen</button>' : ''}<button data-act="close" class="dark">Schliessen</button></div>`;
 }
 $('#dABody').addEventListener('click', e => {
   const fb = e.target.closest('[data-file]'); if (fb) return openFile(A(S.sel).anh[+fb.dataset.file]);
@@ -1039,6 +1041,7 @@ $('#dABody').addEventListener('click', e => {
   const sb = e.target.closest('[data-sosi]'); if (sb) { const a = A(S.sel), v = sb.dataset.sosi === '1'; if (!!a.sosi !== v) { a.sosi = v; log(`Auftrag ${a.nr}: ${v ? 'mit' : 'ohne'} Sondersignal`); saveA(a); } return; }
   const b = e.target.closest('[data-act]'); if (!b) return; const a = A(S.sel), act = b.dataset.act, now = Date.now();
   if (act === 'close') return $('#dA').close();
+  if (act === 'print') { S.justDisp = null; renderDetail(); return druckBlatt([a]); }
   if (act === 'edit') { $('#dA').close(); return go('erfassen', { edit: a.id }); }
   if (act === 'map') { $('#dA').close(); go('karte'); setTimeout(() => lageMap && lageMap.setView([a.lat, a.lng], 17), 80); return; }
   if (act === 'reko') return openPick(a, 'reko');
@@ -1144,7 +1147,7 @@ $('#fPick').addEventListener('submit', e => {
   if (!wasBew) { a.status = 'bew'; a.sub = 'disp'; a.tDisp = now; }
   const trTxt = Object.keys(a.transp).length ? ' · nur Transport: ' + Object.entries(a.transp).map(([m, f]) => resName(m) + (f ? ' (Fahrer ' + resName(f) + ')' : '')).join(', ') : '';
   if (wasBew && a.sub === 'vorort') transportFrei(a, now);
-  saveA(a); log(`Auftrag ${a.nr} ${wasBew ? 'Mittel geändert' : 'disponiert'}: ${assignedText(a) || '–'}${trTxt}`);
+  S.justDisp = a.id; saveA(a); log(`Auftrag ${a.nr} ${wasBew ? 'Mittel geändert' : 'disponiert'}: ${assignedText(a) || '–'}${trTxt}`);
 });
 
 /* Reko-Ergebnis / Benötigte Mittel */
@@ -1404,6 +1407,164 @@ async function exportPdf(kind) {
 }
 $('#bExp').onclick = () => { if (!may('rapport')) return nope(); $('#dS').close(); exportPdf('rapport'); };
 $('#bExpJ').onclick = () => { if (!may('journal:sehen')) return nope(); $('#dS').close(); exportPdf('journal'); };
+
+/* ================= Auftragsblatt / Auftragsrapport (PDF, A4 hoch, eine Seite pro Auftrag) =================
+   Stufengerecht: offen/pendent → Auftragsblatt mit Feldern zum Ausfüllen (für die AdF bei der Auftragserteilung),
+   Reko → Reko-Auftrag, disponiert → mit zugeteilten Leuten und Mitteln, abgeschlossen → Auftragsrapport mit allen Details,
+   Verlauf und kleinen Fotos (keine Videos). */
+const TILE_K = (z, x, y) => `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/${z}/${x}/${y}.jpeg`;
+const loadImg = (src, ms) => new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; const to = setTimeout(() => res(null), ms || 5000);
+  im.onload = () => { clearTimeout(to); res(im); }; im.onerror = () => { clearTimeout(to); res(null); }; im.src = src; });
+/* Kartenausschnitt (swisstopo Landeskarte, Zoom 17) mit rotem Punkt + Nummer; ohne Internet → null */
+async function blattKarte(a) {
+  if (a.lat == null || a.lng == null || !navigator.onLine) return null;
+  const z = 17, W = 720, H = 480, n = 256 * 2 ** z, px = (a.lng + 180) / 360 * n, s = Math.sin(a.lat * Math.PI / 180), py = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+  const x0 = px - W / 2, y0 = py - H / 2, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#eee'; g.fillRect(0, 0, W, H);
+  const jobs = []; let ok = 0;
+  for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + W) / 256); tx++) for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + H) / 256); ty++)
+    jobs.push(loadImg(TILE_K(z, tx, ty)).then(im => { if (im) { g.drawImage(im, tx * 256 - x0, ty * 256 - y0); ok++; } }));
+  await Promise.all(jobs); if (!ok) return null;
+  g.beginPath(); g.arc(W / 2, H / 2, 22, 0, 7); g.fillStyle = RED; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke();
+  g.fillStyle = '#fff'; g.font = 'bold 22px Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(a.nr), W / 2, H / 2 + 1);
+  try { return c.toDataURL('image/jpeg', .85); } catch (e) { return null; }
+}
+/* Bilder klein machen (Fotos vom Handy + Bild-Anhänge), max. 8 pro Auftrag, Videos nie */
+const shrink = (src, max) => loadImg(src, 6000).then(im => { if (!im) return null; const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+  c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  try { return { d: c.toDataURL('image/jpeg', .8), w: c.width, h: c.height }; } catch (e) { return null; } });
+async function blattFotos(a) {
+  const out = [];
+  for (const f of (a.fotos || [])) { if (out.length >= 8) break; const src = imgSrc(f.data); if (!src) continue; const r = await shrink(src, 600); if (r) out.push({ ...r, cap: hm(f.t) + (f.von ? ' ' + f.von : '') }); }
+  for (const f of (a.anh || [])) {
+    if (out.length >= 8) break; if (!/^image\//.test(f.type || '') && !/\.(jpe?g|png|webp|gif|heic)$/i.test(f.name || '')) continue;
+    try { let b = await FILES.get(f.id).catch(() => null); if (!b && f.cloud && BE.getFile) b = await BE.getFile(S.eid, f.id).catch(() => null);
+      if (!b || !/^image\//.test(b.type || 'image/')) continue; const u = URL.createObjectURL(b), r = await shrink(u, 600); URL.revokeObjectURL(u); if (r) out.push({ ...r, cap: f.name || 'Anhang' }); } catch (e) {}
+  }
+  return out;
+}
+const navUrl = a => a.lat != null && a.lng != null ? `https://www.google.com/maps/dir/?api=1&destination=${(+a.lat).toFixed(6)},${(+a.lng).toFixed(6)}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.adresse || '')}`;
+function blattSeite(doc, a, karte, fotos, first) {
+  if (!first) doc.addPage('a4', 'portrait');
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 34, CW = W - 2 * M; let y = M;
+  const font = (s, b, c) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(s); doc.setTextColor(c || INK); };
+  const t = (x, yy, s, size, b, c, o) => { font(size, b, c); doc.text(clean(s), x, yy, { baseline: 'top', ...(o || {}) }); };
+  const wrap = (s, w, size, b) => { font(size, b); return doc.splitTextToSize(clean(s || '-'), w); };
+  const bottom = H - M - 18, need = h => { if (y + h > bottom) { doc.addPage('a4', 'portrait'); y = M; } };
+  const abg = a.status === 'abg', reko = a.status === 'reko', pc = window.FWPlattform ? FWPlattform.prio() : { bg: '#ffe600', ink: '#16181a' };
+  const titel = abg ? 'Auftragsrapport' : reko ? 'Reko-Auftrag' : 'Auftragsblatt';
+  // Kopf
+  try { const img = $('#logo'), c = document.createElement('canvas'); c.width = img.naturalWidth || 220; c.height = img.naturalHeight || 229; c.getContext('2d').drawImage(img, 0, 0); doc.addImage(c.toDataURL('image/png'), 'PNG', M, y, 40, 42); } catch (e) {}
+  t(M + 52, y + 1, titel, 18, 1); t(M + 52, y + 23, [S.settings.org, S.meta.name].filter(Boolean).join(' - '), 9, 0, MUTE);
+  doc.setFillColor(RED); doc.roundedRect(W - M - 62, y, 62, 42, 5, 5, 'F'); t(W - M - 31, y + 3, 'Auftrag', 7.5, 1, '#ffffff', { align: 'center' }); t(W - M - 31, y + 12, String(a.nr), 24, 1, '#ffffff', { align: 'center' });
+  y += 50; doc.setFillColor(RED); doc.rect(M, y, CW, 2, 'F'); y += 8;
+  // Priorität / Status
+  const st = a.status === 'bew' ? (a.sub === 'vorort' ? 'Vor Ort tätig' : 'Disponiert') : STL[a.status];
+  if (a.prio === 'D') { doc.setFillColor(pc.bg); doc.rect(M, y, CW, 22, 'F'); t(M + 8, y + 5, 'DRINGLICHER EINSATZ' + (a.sosi ? ' - MIT SONDERSIGNAL' : ''), 12, 1, pc.ink); t(W - M - 8, y + 7, 'Status: ' + st, 9, 1, pc.ink, { align: 'right' }); y += 28; }
+  else { t(M, y + 2, 'Priorität: ' + (PRIO_L[a.prio] || 'ohne Prio'), 10, 1); t(W - M, y + 2, 'Status: ' + st, 10, 1, MUTE, { align: 'right' }); y += 18; }
+  // Art + Adresse
+  wrap(a.art, CW, 17, 1).forEach(l => { t(M, y, l, 17, 1); y += 20; });
+  wrap(a.adresse, CW, 13, 0).forEach(l => { t(M, y, l, 13, 0); y += 16; });
+  if (a.lat != null) { t(M, y, `Koordinaten ${(+a.lat).toFixed(5)}, ${(+a.lng).toFixed(5)}`, 8, 0, MUTE); y += 11; }
+  y += 6;
+  // Angaben (zweispaltig: Bezeichnung | Inhalt)
+  const ids = reko ? (a.reko && a.reko.ids || []) : a.status === 'bew' || abg ? (a.assigned || []) : [];
+  const pers = ids.filter(i => personal().some(p => p.id === i)), mitt = ids.filter(i => mittel().some(m => m.id === i));
+  const lead = reko ? a.reko && a.reko.lead : a.lead, tr = a.transp || {};
+  const persTxt = pers.map(i => pName(personal().find(p => p.id === i)) + (i === lead ? ' (Führung)' : '') + (Object.values(tr).includes(i) ? ' (Fahrer)' : '')).join(', ');
+  const mitTxt = mitt.map(i => resName(i) + (i in tr ? ' (nur Transport' + (tr[i] ? ', Fahrer ' + resName(tr[i]) : '') + ')' : '')).join(', ');
+  const rows = [['Eingang', `${dt(a.tEin)} - ${a.quelle || ''}`], ['Meldende Person', [a.melder, a.tel].filter(Boolean).join(' - ')], ['Beschreibung', a.text],
+    ['Reko', a.reko ? `${a.reko.wer.join(', ')} - ${hm(a.reko.t)}${a.reko.vorOrt ? ' - vor Ort ' + hm(a.reko.vorOrt) : ''}${a.reko.tEnd ? ' - fertig ' + hm(a.reko.tEnd) : ''}` : (a.ohneReko ? 'ohne Reko' : '')],
+    ['Lagebeurteilung', a.lageReko], ['Benötigt', a.bedarf ? bedarfText(a.bedarf) + (a.dauer ? ' - ca. ' + a.dauer : '') : ''],
+    [reko ? 'Reko durch' : 'Personal', persTxt + (pers.length > 1 ? ` (${pers.length} AdF)` : '')], ['Mittel', mitTxt], ['Weiteres', ids.length ? a.extra : ''],
+    ['Material vor Ort', (a.belassen || []).length || a.belassenFrei ? [...(a.belassen || []).map(resName), a.belassenFrei].filter(Boolean).join(', ') : ''],
+    ['Folgeauftrag', a.parent ? 'von Auftrag ' + a.parentNr : a.folge ? 'Auftrag ' + a.folgeNr : '']].filter(r => r[1]);
+  if (abg || a.status === 'bew') rows.push(['Zeiten', [a.tDisp ? 'Disponiert ' + hm(a.tDisp) : '', a.tVorOrt ? 'Vor Ort ' + hm(a.tVorOrt) : '', a.tAbg && abg ? 'Abgeschlossen ' + hm(a.tAbg) : ''].filter(Boolean).join(' - ')]);
+  if (abg && a.abschluss) rows.push(['Abschluss', a.abschluss]);
+  const LW = 96;
+  for (const [k, v] of rows.filter(r => r[1])) { const ls = wrap(v, CW - LW, 10, 0); need(ls.length * 12.5 + 4); t(M, y, k, 8.5, 1, MUTE); ls.forEach((l, i) => t(M + LW, y + i * 12.5 - 1, l, 10, 0)); y += ls.length * 12.5 + 4; doc.setFillColor(LINE); doc.rect(M, y - 1.5, CW, .5, 'F'); y += 2; }
+  // Zwischenmeldungen
+  if ((a.zw || []).length) { need(30); y += 4; t(M, y, 'Zwischenmeldungen', 11, 1, RED); y += 15;
+    for (const z of a.zw) { const nf = bedarfText({ adf: z.adf, m: z.m }); const ls = wrap([z.text, nf ? 'Nachforderung ' + nf : '', z.rest ? 'Restdauer ' + z.rest : ''].filter(Boolean).join(' - '), CW - LW, 9.5);
+      need(ls.length * 12 + 3); t(M, y, hm(z.t) + ' ' + (z.von || ''), 8.5, 1, MUTE); ls.forEach((l, i) => t(M + LW, y + i * 12 - 1, l, 9.5)); y += ls.length * 12 + 3; } }
+  // Karte + QR-Code Navigation
+  y += 6; const kh = 168, kw = kh * 1.5;
+  need(kh + 14);
+  if (karte) { doc.addImage(karte, 'JPEG', M, y, kw, kh); doc.setDrawColor(LINE); doc.setLineWidth(.8); doc.rect(M, y, kw, kh); font(6, 0, MUTE); doc.text('Karte (c) swisstopo', M + kw - 3, y + kh - 3, { align: 'right' }); }
+  else { doc.setDrawColor(LINE); doc.setLineWidth(.8); doc.rect(M, y, kw, kh); t(M + kw / 2, y + kh / 2 - 5, a.lat == null ? 'Keine Koordinaten erfasst' : 'Karte nicht verfügbar (ohne Internet)', 9, 0, MUTE, { align: 'center' }); }
+  // QR-Codes rechts neben der Karte: Navigation + Anmeldung Depot (gleicher Code wie im Depot, nur solange das Ereignis läuft)
+  const qrs = [['Navigation', 'Zur Adresse (Google Maps)', navUrl(a)]];
+  if (!S.meta.closed && !abg && S.eid) qrs.push(['Handy Depot-Anmeldung', 'Handy geschlossen? Neu scannen, dann ist der Auftrag wieder da', ciUrl()]);
+  if (window.qrcode) { const x0 = M + kw + 12, aw = W - M - x0, gw = aw / qrs.length, qs = Math.min(108, gw - 14);
+    qrs.forEach(([tt, sub, url], k) => { const q = window.qrcode(0, 'M'); q.addData(url); q.make(); const n = q.getModuleCount(), cell = qs / n, gx = x0 + k * gw, qx = gx + (gw - qs) / 2, qy = y + 16;
+      if (k) { doc.setFillColor(LINE); doc.rect(gx - 1, y, .8, kh, 'F'); }
+      t(gx + gw / 2, y, tt, 9, 1, k ? RED : INK, { align: 'center' });
+      doc.setFillColor('#000000'); for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) doc.rect(qx + c * cell, qy + r * cell, cell + .05, cell + .05, 'F');
+      wrap(sub, gw - 12, 7.5, 0).forEach((l, i) => t(gx + gw / 2, qy + qs + 6 + i * 9.5, l, 7.5, 0, MUTE, { align: 'center' })); }); }
+  y += kh + 12;
+  // Fotos (klein)
+  if (fotos.length) { need(100); t(M, y, 'Fotos', 11, 1, RED); y += 15; const fh = 82; let x = M;
+    for (const f of fotos) { const fw = Math.min(140, fh * f.w / f.h); if (x + fw > W - M) { x = M; y += fh + 16; } need(fh + 14); doc.addImage(f.d, 'JPEG', x, y, fw, fh); t(x, y + fh + 2, f.cap, 7, 0, MUTE); x += fw + 8; }
+    y += fh + 18; }
+  // Verlauf (nur im Rapport am Schluss)
+  if (abg) { const re = new RegExp('^Auftrag ' + a.nr + '\\b'), ls0 = S.log.filter(l => re.test(l.text)).sort((p, q) => p.t - q.t);
+    if (ls0.length) { need(30); t(M, y, 'Verlauf (Journal)', 11, 1, RED); y += 15;
+      for (const l of ls0) { const ls = wrap(l.text.replace(re, '').replace(/^[:\s]+/, '') + (l.dev ? ' (' + l.dev + ')' : ''), CW - 60, 8.5); need(ls.length * 10.5 + 3);
+        t(M, y, dmy(l.t).slice(0, 6) + ' ' + hm(l.t), 8, 1, MUTE); if (l.prio) { doc.setFillColor(pc.bg); doc.rect(M + 57, y - 1.5, CW - 57, ls.length * 10.5 + 2, 'F'); }
+        ls.forEach((ln, i) => t(M + 60, y + i * 10.5, ln, 8.5, !!l.prio, l.prio ? pc.ink : INK)); y += ls.length * 10.5 + 3; } } }
+  // Felder zum Ausfüllen (solange der Auftrag läuft)
+  if (!abg) {
+    need(190); y += 2; t(M, y, 'Rückmeldung (von Hand ausfüllen)', 11, 1, RED); y += 17;
+    const tf = ['Ausgerückt', 'Vor Ort', 'Erledigt'], bw = CW / 3; doc.setDrawColor('#9a958f'); doc.setLineWidth(.7);
+    tf.forEach((k, i) => { const x = M + i * bw; t(x, y, k, 8.5, 1, MUTE); t(x + 58, y - 3, '____ : ____  Uhr', 11, 0, '#9a958f'); }); y += 22;
+    const box = (x, lab) => { doc.rect(x, y - 1, 10, 10); t(x + 15, y, lab, 9.5); };
+    box(M, 'Erledigt'); box(M + 110, 'Nicht erledigt'); box(M + 235, 'Material vor Ort belassen'); box(M + 400, 'Folgeauftrag nötig'); y += 20;
+    t(M, y, 'Notizen / Material / Beobachtungen', 8.5, 1, MUTE); y += 14;
+    for (let i = 0; i < 5; i++) { y += 17; doc.line(M, y, W - M, y); }
+    y += 26; doc.line(M, y, M + CW / 2 - 14, y); doc.line(M + CW / 2 + 14, y, W - M, y); y += 3;
+    t(M, y, 'Name Führung (Grad, Name)', 7.5, 0, MUTE); t(M + CW / 2 + 14, y, 'Unterschrift', 7.5, 0, MUTE);
+  }
+}
+async function makeBlatt(list) {
+  const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' }); let first = true;
+  for (const a of list) { const [k, f] = await Promise.all([blattKarte(a), a.status === 'abg' || (a.fotos || []).length || (a.anh || []).length ? blattFotos(a) : []]); blattSeite(doc, a, k, f, first); first = false; }
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(MUTE);
+    doc.text(clean(`${S.meta.name || ''} - gedruckt ${dt(Date.now())}`), 34, H - 22); doc.text(`Seite ${i} / ${n}`, W - 34, H - 22, { align: 'right' }); }
+  return new Blob([doc.output('arraybuffer')], { type: 'application/pdf' });
+}
+let BL = null;
+/* Druck: PDF bauen; auf dem iPad das Teilen-Fenster (Drucken / AirPrint), am PC Download. Nach dem Laden der Karte braucht iOS einen neuen Tipp → Knopf «PDF öffnen». */
+async function druckBlatt(list) {
+  if (!S.eid) return alert('Zuerst ein Ereignis öffnen.');
+  if (!window.jspdf) return alert('PDF-Modul nicht geladen. App einmal mit Internet öffnen.');
+  list = list.filter(Boolean); if (!list.length) return;
+  const d = $('#dBl'); $('#blMsg').textContent = list.length > 1 ? `${list.length} Auftragsblätter werden erstellt …` : 'Auftragsblatt wird erstellt …'; $('#blGo').hidden = true; if (!d.open) d.showModal();
+  try {
+    const blob = await makeBlatt(list), one = list.length === 1 ? list[0] : null;
+    const name = one ? `${one.status === 'abg' ? 'Auftragsrapport' : 'Auftragsblatt'}_${one.nr}_${clean(one.art).replace(/[^A-Za-z0-9]+/g, '-').slice(0, 30)}_${stamp()}.pdf` : `Auftragsblaetter_${list.map(a => a.nr).join('-').slice(0, 40)}_${stamp()}.pdf`;
+    BL = { blob, name, nrs: list.map(a => a.nr), rap: !!one && one.status === 'abg' };
+    $('#blMsg').textContent = (one ? `Auftrag ${one.nr} ist bereit.` : `${list.length} Aufträge sind bereit (je eine Seite).`) + ' Zum Drucken öffnen und dort «Drucken» wählen.'; $('#blGo').hidden = false;
+  } catch (e) { $('#blMsg').textContent = 'PDF fehlgeschlagen: ' + (e && e.message || e); }
+}
+$('#blGo').onclick = async () => { if (!BL) return; const r = await deliver(BL.blob, BL.name); if (r !== 'abgebrochen') { $('#dBl').close();
+  if (!S.meta.closed) log(BL.nrs.length > 1 ? `Auftragsblätter ${BL.nrs.join(', ')} gedruckt` : `Auftrag ${BL.nrs[0]}: ${BL.rap ? 'Auftragsrapport' : 'Auftragsblatt'} gedruckt`); } };
+/* Mehrere Aufträge auswählen und zusammen drucken (☰ Einstellungen › Ausdrucken) */
+const MD = { sel: new Set() };
+function openMulti() {
+  const ORD = ['offen', 'reko', 'pendent', 'bew', 'nach', 'abg'], l = [...S.A].sort((x, y) => ORD.indexOf(x.status) - ORD.indexOf(y.status) || x.nr - y.nr);
+  MD.sel = new Set(l.filter(a => a.status !== 'abg').map(a => a.id)); MD.l = l; renderMulti(); $('#dMulti').showModal();
+}
+function renderMulti() {
+  $('#mdList').innerHTML = MD.l.map(a => { const st = a.status === 'bew' ? (a.sub === 'vorort' ? 'Vor Ort tätig' : 'Disponiert') : STL[a.status];
+    return `<label class="mdrow"><input type="checkbox" data-md="${a.id}" ${MD.sel.has(a.id) ? 'checked' : ''}><span class="nr">${a.nr}</span><span><b>${esc(a.art)}</b> · ${esc(a.adresse)}</span>${prioTag(a, true)}<span class="tag s-${subOf(a)}">${st}</span></label>`; }).join('') || '<p class="hint">Noch keine Aufträge.</p>';
+  $('#mdGo').textContent = `Drucken (${MD.sel.size})`; $('#mdGo').disabled = !MD.sel.size;
+}
+$('#mdList').addEventListener('change', e => { const c = e.target.closest('[data-md]'); if (!c) return; c.checked ? MD.sel.add(c.dataset.md) : MD.sel.delete(c.dataset.md); renderMulti(); });
+$('#mdAll').onclick = () => { MD.sel = new Set(MD.l.map(a => a.id)); renderMulti(); };
+$('#mdOpen').onclick = () => { MD.sel = new Set(MD.l.filter(a => a.status !== 'abg').map(a => a.id)); renderMulti(); };
+$('#mdNone').onclick = () => { MD.sel.clear(); renderMulti(); };
+$('#mdGo').onclick = () => { const l = MD.l.filter(a => MD.sel.has(a.id)).sort((x, y) => x.nr - y.nr); $('#dMulti').close(); druckBlatt(l); };
+$('#bExpA').onclick = () => { $('#dS').close(); openMulti(); };
 
 /* Eigene Einstellungen (mf_settings) + zentrale Grunddaten (Kachel «Einstellungen»), falls vorhanden */
 function mergeSettings() {
