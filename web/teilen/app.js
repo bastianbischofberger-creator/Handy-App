@@ -2,7 +2,7 @@
    Erstellt Freigaben (Firestore «sh_freigaben», ID = geheimer Schlüssel) mit ausgewählten Feldern.
    Live: Dieses Gerät liest laufend Einsatz (Startseite), Atemschutzüberwachung, Journal und Sperren und schreibt eine Kopie
    der gewählten Felder in die Freigabe. Momentaufnahme: einmalige Kopie. Empfänger: ansicht.html?k=… */
-const VERSION = '1.4.1';
+const VERSION = '1.4.2';
 const CFG = window.SH_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -92,6 +92,7 @@ async function watchSources() {
   try {
     const japp = appM.getApps().find(x => x.name === 'journal') || appM.initializeApp(CFG.firebase, 'journal');
     const jauth = Au.getAuth(japp); await Au.setPersistence(jauth, Au.indexedDBLocalPersistence).catch(() => {});
+    if (window.FWZugriff && FWZugriff.verbinden) await FWZugriff.verbinden(appM, Au).catch(() => {});
     const ju = await new Promise(r => { const u = Au.onAuthStateChanged(jauth, x => { u(); r(x); }); });
     if (ju && !ju.isAnonymous) {
       let jfs; try { jfs = F.initializeFirestore(japp, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { jfs = F.getFirestore(japp); }

@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.11.0';
+const VERSION = '1.11.1';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -74,6 +74,8 @@ async function CloudBackend(fbConfig) {
   const app = appM.initializeApp(fbConfig, 'journal');
   const auth = Au.getAuth(app);
   await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
+  // Eine Anmeldung für alle Apps: Konto der anderen Apps übernehmen, bevor die Anmeldemaske entscheidet (shared/fwzugriff.js)
+  if (window.FWZugriff && FWZugriff.verbinden && !(window.FWDemo && FWDemo.on)) await FWZugriff.verbinden(appM, Au).catch(() => {});
   let fs;
   try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
   const J = F.collection(fs, 'journale');
@@ -85,7 +87,7 @@ async function CloudBackend(fbConfig) {
     mode: 'cloud', fb,
     onUser: cb => Au.onAuthStateChanged(auth, cb),
     login: (e, p) => Au.signInWithEmailAndPassword(auth, e, p),
-    logout: () => Au.signOut(auth),
+    logout: () => window.FWZugriff && !(window.FWDemo && FWDemo.on) ? FWZugriff.logout() : Au.signOut(auth),   // Abmelden gilt in allen Apps
     watchSettings(cb) { F.onSnapshot(F.doc(fs, 'config', 'journal'), d => cb(d.exists() ? d.data() : {}), fail); },
     putSettings(o) { w(F.setDoc(F.doc(fs, 'config', 'journal'), clone(o))); },
     watchList(cb) { F.onSnapshot(F.query(J, F.orderBy('start', 'desc'), F.limit(60)), q => cb(q.docs.map(d => ({ id: d.id, ...d.data() }))), fail); },
@@ -167,7 +169,9 @@ function resetDraft() {
 /* ---------- Ansichten ---------- */
 const VIEWS = ['vName', 'vNew', 'vList', 'vJ', 'vEdit', 'vSet', 'vAll'];
 function show(v) { S.view = v; VIEWS.forEach(id => $('#' + id).hidden = id !== v); document.body.classList.toggle('mitpz', v === 'vJ' && !!PZ); scrollTo(0, 0); }
-const myName = () => LP.get('name') || '';
+// Name: wer sich auf der Startseite angemeldet und den Namen gewählt hat, gilt als «Rolle (Name)» – sonst der Name, der hier eingetragen wurde
+const zName = () => { let z = null; try { z = window.FWZugriff && !(window.FWDemo && FWDemo.on) && FWZugriff.read(); } catch (e) {} if (!z || z.test || (z.admin && z.konto === undefined) || !z.name) return ''; return z.rolle && z.rolle !== z.name ? `${z.rolle} (${z.name})` : z.name; };
+const myName = () => zName() || LP.get('name') || '';
 
 function openJ(id) {
   if (S.jid !== id) resetDraft();
@@ -270,7 +274,8 @@ $('#bName').onclick = () => {
   if (f) f(); else goHome();
 };
 $('#myName').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bName').click(); });
-const askName = back => { afterName = back; $('#myName').value = myName(); show('vName'); $('#myName').focus(); };
+const askName = back => { if (zName() && FWZugriff.waehlen) return FWZugriff.waehlen(true);   // Name gilt für alle Apps: auf dem gemeinsamen Bildschirm wechseln
+  afterName = back; $('#myName').value = myName(); show('vName'); $('#myName').focus(); };
 $('#bChName').onclick = () => askName(() => { renderList(); show('vList'); });
 $('#aChName').onclick = e => { e.preventDefault(); askName(() => renderJ()); };
 

@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.16.1';
+const VERSION = '3.16.2';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -114,7 +114,7 @@ async function CloudBackend(fbConfig) {
     mode: 'cloud',
     onUser: cb => A.onAuthStateChanged(auth, cb),
     login: (e, p) => A.signInWithEmailAndPassword(auth, e, p),
-    logout: () => A.signOut(auth),
+    logout: () => window.FWZugriff && !(window.FWDemo && FWDemo.on) ? FWZugriff.logout() : A.signOut(auth),   // Abmelden gilt in allen Apps
     watchSettings(cb) { F.onSnapshot(F.doc(fs, 'config', 'settings'), d => cb(d.exists() ? d.data() : {}), fail); },
     /* Grunddaten aus der Kachel «Einstellungen» */
     watchStamm(cb) { window.FWStamm ? FWStamm.watch(F, fs, cb) : cb(null); },
