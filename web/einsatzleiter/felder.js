@@ -20,6 +20,7 @@
     { id: 'lage', name: 'Lage', app: 'lagekarte', w: 2, h: 2 },
     { id: 'ap', name: 'Absprachepunkte', app: 'lagekarte', w: 2, h: 3 },
     { id: 'rapporte', name: 'Rapporte', app: null, w: 2, h: 2 },
+    { id: 'elwz', name: 'ELW-Bildschirm', app: 'elw', w: 2, h: 3 },   // zentrale Steuerung des Bildschirms im ELW (Bastian 2026-12-23)
     { id: 'pendenzen', name: 'Pendenzen', app: null, w: 2, h: 2 },
     { id: 'notizen', name: 'Notizen', app: null, w: 2, h: 2 },
     { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 2 },
@@ -28,11 +29,11 @@
   /* Dashboard «Führungsunterstützung» (web/fu, gleiches Programm): eigene Anordnung. Standard (Bastian 2026-12-23):
      Journal, Lage, Pendenzen, Mittel, Alarmstufe sichtbar; die anderen Felder sind ausgeblendet und lassen sich unter «Felder anordnen» einblenden. */
   const FU = document.documentElement.dataset.modus === 'fu';
-  const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], vermisst: [2, 2], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
+  const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 2], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
   // Rapporte (Bastian 2026-12-23): Feld für die Führungsunterstützung; im Einsatzleiter steht der nächste Rapport im Kopf, das Feld ist dort ausgeblendet (einblendbar)
-  const STD_HIDE = FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte'];
+  const STD_HIDE = FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte', 'elwz'];
   const WS = [1, 2, 3, 4, 6], WN = { 1: 'Sehr schmal', 2: 'Schmal', 3: 'Halb', 4: 'Breit', 6: 'Ganz' }, HMAX = 6;
   const KEY = FU ? 'fu-felder' : 'el-felder';
   const $ = s => document.querySelector(s);
@@ -323,6 +324,10 @@
     remote(L) { const c = clean(L); if (c.t > LAY.t && !drag && !rz) { LAY = c; try { localStorage.setItem(KEY, JSON.stringify(LAY)); } catch (e) {} apply(); } },
     cloud(c) { cloud = c; },
     mark, toggle, kurz,
+    // Feld sichtbar machen, aufklappen und hinscrollen (z. B. Schnellwahl «ELW» → fu/#elw)
+    zeige(id) { if (!fd(id)) return; let ch = false; if (LAY.hide.includes(id)) { LAY.hide = LAY.hide.filter(x => x !== id); ch = true; } if (LAY.zu.includes(id)) { LAY.zu = LAY.zu.filter(x => x !== id); ch = true; }
+      if (ch) { save(); apply(); } const s = document.querySelector(`[data-feld="${id}"]`); if (!s || s.hidden) return;
+      setTimeout(() => { s.scrollIntoView({ block: 'center', behavior: 'smooth' }); s.classList.remove('nudge'); void s.offsetWidth; s.classList.add('nudge'); }, 300); },
     apply, init
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

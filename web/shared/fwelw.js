@@ -24,6 +24,15 @@
     { id: 'qrbilder', name: 'QR-Code: Bilder hochladen', info: 'AdF scannen den Code mit dem Handy und laden Fotos in diesen Einsatz (App «Einsatzbilder»). Nur sichtbar, solange das Hochladen offen ist.', std: true },
     { id: 'wetter', name: 'Wind und Wetter', info: 'Wind (Richtung, Stärke, Böen), Temperatur, Niederschlag am Einsatzort.', std: true }
   ];
+  /* Zentrale Steuerung (Bastian 2026-12-23): die FU zeigt Standardanzeige, einen Rapport oder EIN Feld gross.
+     el_einsaetze.elwz = { art: 'feld', feld: '<id>', bild: '<Foto-ID>' | null (null = immer das neuste Bild), upd, by }; ohne elwz = Standardanzeige.
+     Ein Rapport (rplive) geht vor. Ein einzelnes Bild liegt als eigenes Dokument sh_freigaben/<key>-bild (zu gross für das Hauptdokument). */
+  const ZFELDER = [
+    { id: 'skizze', name: 'Lageskizze' }, { id: 'bilder', name: 'Bilder' }, { id: 'asue', name: 'Atemschutz' }, { id: 'ap', name: 'Absprachepunkte' },
+    { id: 'pend', name: 'Pendenzen' }, { id: 'journal', name: 'Journal' }, { id: 'mittel', name: 'Mittel' }, { id: 'wetter', name: 'Wetter' }, { id: 'qrbilder', name: 'QR-Code Bilder' }
+  ];
+  const ZIDS = new Set(ZFELDER.map(f => f.id));
+  const zeigt = E => E && !E.closed && E.elwz && E.elwz.art === 'feld' && ZIDS.has(E.elwz.feld) ? E.elwz : null;
   const IDS = new Set(FELDER.map(f => f.id));
   const clean = l => { const out = []; for (const k of Array.isArray(l) ? l : []) if (IDS.has(k) && !out.includes(k)) out.push(k); if (out.includes('journal') && out.includes('jprio')) out.splice(out.indexOf('jprio'), 1); return out; };
   const standard = () => FELDER.filter(f => f.std).map(f => f.id);
@@ -39,7 +48,9 @@
     if (w !== 'auto') return w;
     const offen = (list || []).filter(x => x && !x.closed && x.t && Date.now() - x.t < AKTIV_MAX);
     // Läuft in einem offenen Einsatz ein Rapport (App «Rapporte», «Auf ELW zeigen»), zeigt der Bildschirm diesen Einsatz
-    const rp = offen.filter(x => x.rplive && x.rplive.id).sort((a, b) => (b.rplive.upd || 0) - (a.rplive.upd || 0))[0];
+    // Gleich, wenn die FU dort ein einzelnes Feld auf den Bildschirm geschickt hat (zentrale Steuerung)
+    const su = x => Math.max(x.rplive && x.rplive.id ? x.rplive.upd || 1 : 0, zeigt(x) ? x.elwz.upd || 1 : 0);
+    const rp = offen.filter(x => su(x) > 0).sort((a, b) => su(b) - su(a))[0];
     if (rp) return rp.id;
     const e = offen[0];
     return e ? e.id : null;
@@ -53,7 +64,7 @@
     const subs = [], src = [];
     const stopSrc = () => { while (src.length) try { src.pop()(); } catch (e) {} };
     const emit = () => { try { o.onState && o.onState(state()); } catch (e) {} };
-    const state = () => ({ cfg: S.cfg, list: S.list, cur: S.cur, E: S.E, bi: S.src.bi || null, lastT: S.lastT, err: S.err, data: build() });
+    const state = () => ({ cfg: S.cfg, list: S.list, cur: S.cur, E: S.E, bi: S.src.bi || null, fotos: S.src.fotos || [], lastT: S.lastT, err: S.err, data: build() });
 
     subs.push(F.onSnapshot(F.doc(fs, 'config', 'elw'), d => { S.cfg = d.exists() ? d.data() : null; pick(); later(true); }, e => { S.err = e && e.code || 'Fehler'; emit(); }));
     subs.push(F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); pick(); later(); }, soft));
@@ -68,7 +79,7 @@
     function watch(id) {
       src.push(F.onSnapshot(F.doc(fs, 'el_einsaetze', id), d => { const neu = d.exists() ? d.data() : null; const ortNeu = !S.E || !neu || S.E.lat !== neu.lat || S.E.lng !== neu.lng;
         // Rapport auf dem Bildschirm (rplive): sofort senden, damit das Blättern ohne Verzögerung ankommt
-        const rpNeu = JSON.stringify(S.E && S.E.rplive || null) !== JSON.stringify(neu && neu.rplive || null);
+        const rpNeu = JSON.stringify([S.E && S.E.rplive || null, S.E && S.E.elwz || null]) !== JSON.stringify([neu && neu.rplive || null, neu && neu.elwz || null]);
         S.E = neu; if (S.E && !S.src.asueSub) asue(); if (ortNeu) wetter(); later(rpNeu); }, soft));
       src.push(F.onSnapshot(F.doc(fs, 'lk_skizzen', id), d => { let dr = null; try { dr = d.exists() ? JSON.parse(d.data().d) : null; } catch (e) {} S.src.lk = dr ? { dr, apT: d.data().apT || {} } : null; later(); }, soft));
       src.push(F.onSnapshot(F.doc(fs, 'journale', id, 'lage', 'ap'), d => { S.src.ap = d.exists() ? (d.data().p || null) : null; later(); }, soft));
@@ -87,7 +98,13 @@
       src.push(() => teams && teams());
       // Einsatzbilder zum gleichen Einsatz: QR-Code zum Hochladen (nur solange in «Einsatzbilder» offen)
       src.push(F.onSnapshot(F.query(F.collection(fs, 'bi_einsaetze'), F.where('fw', '==', fwk), F.limit(1)), q => {
-        const d = q.docs[0]; S.src.bi = d ? { id: d.id, offen: !!d.data().offen, closed: !!d.data().closed } : null; later(); }, soft));
+        const d = q.docs[0]; S.src.bi = d ? { id: d.id, offen: !!d.data().offen, closed: !!d.data().closed } : null; later();
+        // Fotos (nur Angaben, das Bild selbst erst wenn es auf den Bildschirm soll)
+        if (fot && fotId !== (d && d.id)) { fot(); fot = null; }
+        if (d && !fot) { fotId = d.id; fot = F.onSnapshot(F.query(F.collection(fs, 'bi_einsaetze', d.id, 'fotos'), F.orderBy('t', 'desc'), F.limit(100)), qq => {
+          S.src.fotos = qq.docs.map(x => ({ id: x.id, t: x.data().t || 0, by: x.data().by || '', name: x.data().name || '', n: x.data().n || 1 })); later(); }, soft); }
+      }, soft));
+      let fot = null, fotId = null; src.push(() => fot && fot());
     }
     let wxT = null;
     async function wetter() {
@@ -169,6 +186,11 @@
       if (Array.isArray(E.rap)) { const now = Date.now(); const r = E.rap.filter(x => x && x.t && x.t + 15 * 60000 > now).sort((a, b) => a.t - b.t).slice(0, 3).map(x => ({ art: String(x.art || 'Rapport').slice(0, 60), t: x.t, ort: String(x.ort || '').slice(0, 60) })); if (r.length) d.rap = r; }
       // Laufender Rapport (von Hand gestartet): rechts neben der Karte statt der Felder
       if (E.rplive && E.rplive.id && !E.closed) { const rp = rapport(E.rplive.id, E.rplive.idx); if (rp && rp.folien.length) d.rp = rp; }
+      // Zentrale Steuerung: ein Feld gross – dieses Feld immer mitsenden, auch wenn es sonst nicht angewählt ist
+      const Z = !d.rp && zeigt(E);
+      if (Z) { d.z = { feld: Z.feld }; if (Z.feld === 'journal') f.add('journal'); else if (Z.feld !== 'bilder') f.add(Z.feld);
+        if (Z.feld === 'bilder') { const L = (S.src.fotos || []).slice().reverse(), i = Z.bild ? L.findIndex(x => x.id === Z.bild) : -1, k = i >= 0 ? i : L.length - 1, p = L[k];
+          if (p) { d.z.foto = { id: p.id, t: p.t, by: String(p.by).slice(0, 80), nr: k + 1, n: L.length }; bildSenden(p); } else d.z.foto = null; } }
       if (f.has('skizze') || f.has('ap')) {
         const dr = skizze();
         if (dr && f.has('skizze')) d.skizze = JSON.stringify(dr);
@@ -182,6 +204,24 @@
       // QR-Code Bilder (Bastian 2026-12-23): für bisherige Einstellungen ohne dieses Feld automatisch an (cfg.qrb = schon entschieden)
       if (f.has('qrbilder')) { const b = S.src.bi; d.qrb = b && b.offen && !b.closed ? { url: new URL('../bilder/upload.html?e=' + encodeURIComponent(b.id), location.href).href } : { zu: true }; }
       return d;
+    }
+
+    /* Ein Bild für den Bildschirm: aus den Teilen (chunks) laden, auf max. 1920 px verkleinern, als eigenes Dokument ablegen */
+    let bildId = null;
+    async function bildSenden(p) {
+      const k = S.cfg && S.cfg.key, bi = S.src.bi; if (!k || o.nurLesen || !bi || bildId === p.id) return;
+      bildId = p.id;
+      try {
+        const q = await F.getDocs(F.collection(fs, 'bi_einsaetze', bi.id, 'fotos', p.id, 'chunks'));
+        const b64 = [...q.docs].sort((a, b) => a.id.localeCompare(b.id)).map(x => x.data().d).join('');
+        if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new Error('leer');
+        const im = new Image(); im.src = 'data:image/jpeg;base64,' + b64; await im.decode();
+        const sc = Math.min(1, 1920 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth * sc); c.height = Math.round(im.naturalHeight * sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        let qu = .8, url = c.toDataURL('image/jpeg', qu); while (url.length > 850000 && qu > .35) { qu -= .1; url = c.toDataURL('image/jpeg', qu); }
+        if (bildId !== p.id) return;
+        await F.setDoc(F.doc(fs, 'sh_freigaben', k + '-bild'), { art: 'elw', emp: 'Einsatzdisplay ELW (Bild)', aktiv: true, bis: Date.now() + ZEHN_JAHRE, fid: p.id, img: url, upd: Date.now() });
+      } catch (e) { if (bildId === p.id) bildId = null; S.err = 'Bild konnte nicht auf den Bildschirm geschickt werden'; emit(); }
     }
 
     /* Firestore nimmt kein undefined, kein NaN und keine Liste direkt in einer Liste: vorher bereinigen */
@@ -223,9 +263,10 @@
     const k = key(), now = Date.now(), felder = clean(cfg && cfg.felder || standard());
     await F.setDoc(F.doc(fs, 'sh_freigaben', k), { art: 'elw', emp: 'Einsatzdisplay ELW', mode: 'live', felder, bisArt: 'elw', bis: now + ZEHN_JAHRE, aktiv: true, created: now, upd: now, by, fw: null, dev: 'elw', rechte: {}, data: {} });
     await F.setDoc(F.doc(fs, 'config', 'elw'), { key: k, felder, einsatz: (cfg && cfg.einsatz) || 'auto', upd: now, by }, { merge: true });
-    if (cfg && cfg.key && cfg.key !== k) await F.updateDoc(F.doc(fs, 'sh_freigaben', cfg.key), { aktiv: false, endGrund: 'Neuer Link für das Einsatzdisplay erstellt', upd: now }).catch(() => {});
+    if (cfg && cfg.key && cfg.key !== k) { await F.updateDoc(F.doc(fs, 'sh_freigaben', cfg.key), { aktiv: false, endGrund: 'Neuer Link für das Einsatzdisplay erstellt', upd: now }).catch(() => {});
+      await F.updateDoc(F.doc(fs, 'sh_freigaben', cfg.key + '-bild'), { aktiv: false, img: '', upd: now }).catch(() => {}); }
     return k;
   }
 
-  window.FWElw = { FELDER, clean, standard, waehle, sender, neuerLink, url };
+  window.FWElw = { FELDER, ZFELDER, zeigt, clean, standard, waehle, sender, neuerLink, url };
 })();

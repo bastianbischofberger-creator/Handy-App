@@ -9,7 +9,7 @@
      Der Bildschirm (elw/anzeige.html) zeigt dann rechts neben der Karte die Folie (shared/fwrapport.js), mit aktuellen Einsatzdaten.
      Die Daten schickt shared/fwelw.js – auch diese App schickt sie, solange sie offen ist (sofort beim Blättern).
    Keine neue Firestore-Regel: alles im Einsatz-Dokument (el_einsaetze, staff). */
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const RP = window.FWRapport, EL = window.FWElw;
@@ -302,7 +302,7 @@ $('#bLive').onclick = () => {
   const lv = live();
   if (lv && lv.id !== S.rid) { const o = rapList().find(x => x.id === lv.id); if (!confirm(`Auf dem Bildschirm läuft «${o ? o.art : 'ein anderer Rapport'}». Stattdessen diesen Rapport zeigen?`)) return; }
   const now = Date.now();
-  F.updateDoc(F.doc(fs, 'el_einsaetze', S.eid), 'rplive', { id: S.rid, idx: S.idx, start: now, by: who(), upd: now }, 'upd', now).then(() => msg('Läuft auf dem ELW-Bildschirm')).catch(fail);
+  F.updateDoc(F.doc(fs, 'el_einsaetze', S.eid), 'rplive', { id: S.rid, idx: S.idx, start: now, by: who(), upd: now }, 'elwz', F.deleteField(), 'upd', now).then(() => msg('Läuft auf dem ELW-Bildschirm')).catch(fail);
 };
 $('#bEnde').onclick = () => {
   if (!mayZeig()) return;
