@@ -157,6 +157,7 @@ body.startmode .top{display:none}
 .anh .file small{color:var(--mute)}.anh .file button{min-height:36px;padding:0 10px;border:0;background:transparent}
 .anh .add{border-style:dashed;background:#fff}
 .mdlist{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:10px}.mdrow{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);margin:0;font-weight:400}.mdrow:last-child{border-bottom:0}.mdrow input{width:22px;height:22px;margin:0;flex:none}.mdrow>span:nth-child(3){flex:1;min-width:0}
+.prioh{margin:8px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:15px;line-height:1.35}
 .dbtn{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
 
 /* Spalten */
@@ -361,7 +362,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
         </div>
         <span class="flab">Art des Auftrags</span><div class="chips" id="cArt"></div>
         <input name="artFrei" placeholder="Art eingeben" hidden style="margin:-6px 0 12px">
-        <span class="flab">Art des Einsatzes</span><div class="chips big2" id="cPrio"></div>
+        <span class="flab">Art des Einsatzes</span><div class="chips big2" id="cPrio"></div><div id="cPrioH"></div>
         <label class="adr">Adresse / Ort <span class="req">*</span><input name="adresse" placeholder="Strasse Nr., Ort"><div class="sugg" id="sugg" hidden></div></label>
         <div class="g2"><label>Meldende Person<input name="melder"></label><label>Telefon für Rückfragen<input name="tel" type="tel" inputmode="tel"></label></div>
         <label>Beschreibung<textarea name="text" placeholder="Was ist passiert? Gefahren, Zufahrt, Besonderes …"></textarea></label>
@@ -431,7 +432,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
   <div class="chips dk" id="bdM"></div>
   <div class="g2">
     <div><span class="flab">Geschätzte Dauer</span><div class="chips dk" id="bdD"></div></div>
-    <div><span class="flab">Priorität</span><div class="chips" id="bdP"></div></div>
+    <div><span class="flab">Priorität</span><div class="chips" id="bdP"></div><div id="bdPH"></div></div>
   </div>
   <div class="note" id="bdNote" hidden></div>
   <div class="dbtn">
@@ -495,11 +496,13 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
     <p class="hint" id="sStamm" hidden>Feuerwehr-Name, Personal, Fahrzeuge und Geräte werden zentral in der Kachel <b>«Einstellungen»</b> gepflegt und gelten für alle Apps. <a href="../einstellungen/">Einstellungen öffnen →</a></p>
     <label id="sOrg">Feuerwehr (erscheint im Rapport)<input name="org"></label>
     <label>Auftragsarten (mit Komma getrennt)<input name="arten"></label>
+    <h4>Bedeutung der Prioritäten <small class="hint">(erscheint beim Anwählen unter den Knöpfen)</small></h4>
+    <label>Dringlicher Einsatz<input name="ptD"></label><label>Prio 1<input name="ptP1"></label><label>Prio 2<input name="ptP2"></label><label>Prio 3<input name="ptP3"></label>
     <div id="sLists">
     <h4>Personal <small class="hint" id="spCount"></small></h4>
     <div class="sform"><input id="spV" placeholder="Vorname"><input id="spN" placeholder="Name"><select id="spR" style="margin:0"><option>Soldat</option><option>Uof</option><option>Of</option></select><input id="spF" placeholder="Funktion"><button type="button" class="pri" id="spAdd">+</button></div>
     <ul class="slist" id="spList"></ul>
-    <h4>Fahrzeuge &amp; Geräte</h4>
+    <h4>Fahrzeuge</h4>
     <p class="hint">«Gattung» fasst gleiche Fahrzeuge zusammen, z. B. TLF 1 und 2 → TLF. Sie erscheint bei «Benötigt».</p>
     <div class="sform" style="grid-template-columns:repeat(3,minmax(0,1fr)) auto"><input id="smN" placeholder="Name, z. B. TLF"><input id="smG" placeholder="Gattung"><input id="smI" placeholder="Info, z. B. Funk K 6"><button type="button" class="pri" id="smAdd">+</button></div>
     <ul class="slist" id="smList"></ul>
@@ -553,6 +556,6 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwmittel.js?v=6"></script>
-<script src="app.js?v=0.25.0"></script>
+<script src="app.js?v=0.26.0"></script>
 </body>
 </html>
