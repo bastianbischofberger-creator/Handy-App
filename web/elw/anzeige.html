@@ -58,7 +58,7 @@ body.vs{cursor:default}
 .leaflet-control-attribution{font-size:1.3vh !important;background:rgba(0,0,0,.45) !important;color:#ccc !important}
 .leaflet-control-attribution a{color:#ccc !important}
 .windp{position:absolute;z-index:500;right:1vw;top:1vh;background:rgba(11,15,20,.78);border-radius:1vh;padding:.8vh 1vw;display:flex;align-items:center;gap:.8vw;font-weight:700;font-size:2.6vh}
-.windp svg{width:5vh;height:5vh}
+.windp svg{width:5vh;height:5vh}.windp small{display:block;font-size:2vh;font-weight:600;color:#c5ced8}
 .sums{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8vw;margin-bottom:1vh}
 .sums div{background:#0b0f14;border-radius:1vh;padding:.6vh .8vw}
 .sums span{display:block;font-size:1.9vh;color:#9aa7b4;font-weight:600}
@@ -93,6 +93,12 @@ body.vs{cursor:default}
 .dicht .box{padding:1vh 1vw}.dicht .box h2{font-size:2.5vh;margin-bottom:.7vh}.dicht .row{font-size:2.15vh;padding:.45vh 0}
 .dicht .sums b{font-size:3.4vh}.dicht .sums span{font-size:1.7vh}.dicht .chips span{font-size:2.1vh}.dicht .sec{font-size:1.7vh;margin:.5vh 0 .3vh}
 .dicht .wx .big{font-size:3.8vh}.dicht .wx .d{font-size:2vh}.dicht .wx svg{width:6vh;height:6vh}.dicht .ap .ic{width:3.6vh;height:3.6vh}.dicht .ap .ic svg{width:3.1vh;height:3.1vh}.dicht .ap .tx small{font-size:1.85vh}
+.mz{display:flex;gap:1.6vw;flex-wrap:wrap;font-size:2.3vh;color:#c5ced8;margin-bottom:.6vh}.mz b{font:700 3.6vh/1 "Barlow Condensed",sans-serif;color:#e8edf2;margin-right:.3vw}
+.chips.sm span{font-size:2vh;padding:.25vh .6vw}.chips.sm span.ex{background:#1d2a38;color:#c5ced8}
+.box[data-id=mittel]{flex:none}.box[data-id=mittel] .bd{-webkit-mask-image:none;mask-image:none}
+.log .row.neu{animation:jIn 1.2s ease-out}
+@keyframes jIn{0%{transform:translateY(-100%);opacity:0;background:rgba(242,183,5,.55)}40%{transform:none;opacity:1}100%{}}
+.pd.ein{animation:pdIn .6s ease-out}@keyframes pdIn{from{opacity:0}to{opacity:1}}
 #vEnde{align-items:center;justify-content:center;text-align:center;gap:2vh;padding:4vw}
 #vEnde img{height:14vh}
 #vEnde b{font:700 5vh/1.1 "Barlow Condensed",sans-serif}
@@ -129,6 +135,6 @@ body.vs{cursor:default}
 <script src="config.js?v=1.0.0"></script>
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="../shared/lagetypen.js?v=2"></script>
-<script type="module" src="anzeige.js?v=1.0.0"></script>
+<script type="module" src="anzeige.js?v=1.1.0"></script>
 </body>
 </html>
