@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.22.1';
+const VERSION = '1.23.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -985,6 +985,37 @@ $('#dRh').addEventListener('close', () => {
   if ($('#dRh').returnValue !== 'ok' || !S.E) return; const t = $('#dRh').querySelector('[name=txt]').value.trim();
   upd({ rh: { int: rhInt, last: Date.now() } }); jEntry('Lagebeurteilung' + (t ? ': ' + t : ' erfolgt') + (rhInt ? ` (nächste in ${rhInt} Min.)` : ''), 'text');
 });
+
+/* ---------- Kleine Felder: nur das Wichtigste (Bastian 2026-12-23 «je kleiner das Widget, um so wichtiger») ----------
+   Kurzfassung aus dem, was das Feld schon anzeigt; felder.js zeigt sie, wenn das Feld die Höhe 1 hat. Alarme stehen immer zuoberst. */
+const tx = el => (el ? el.textContent : '').replace(/\s+/g, ' ').trim();
+const kz = (n, t, rot) => `<div class="kz${rot ? ' r' : ''}"><b>${esc(n)}</b><span>${esc(t)}</span></div>`;
+const kLi = li => { if (!li || li.classList.contains('empty')) return ''; const sp = li.querySelector('span'), wh = sp && sp.querySelector('small'), t = sp ? [...sp.childNodes].filter(n => n !== wh).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim() : '';
+  return `<div class="kt${li.classList.contains('prio') ? ' prio' : ''}"><time>${esc(tx(li.querySelector('time')).slice(0, 5))}</time>${esc(t)}${wh ? ` <small>· ${esc(tx(wh).replace(/^·\s*/, ''))}</small>` : ''}</div>`; };
+const sumsOf = sel => { const x = $(sel + ' .sums'); return x ? `<div class="sums" style="grid-template-columns:${x.style.gridTemplateColumns || 'repeat(3,1fr)'}">${x.innerHTML}</div>` : ''; };
+function kurzAll() {
+  const K = window.FWFelder && FWFelder.kurz; if (!K || !S.E) return;
+  // Checklisten: Liste, erledigt/gesamt; offene Pflichtpunkte rot
+  const cks = [...document.querySelectorAll('#cls details.ck')];
+  K('checklisten', cks.length ? `<div class="kc">${cks.slice(0, 4).map(d => `<span class="${d.classList.contains('pfo') ? 'r' : ''}">${esc(tx(d.querySelector('summary b')))} ${esc(tx(d.querySelector('summary small')))}</span>`).join('')}</div>${cks.some(d => d.classList.contains('pfo')) ? kz('!', 'Pflichtpunkte offen', true) : ''}` : '');
+  K('cllog', kLi($('#clLog li')));
+  // Atemschutz: Zahlen + tiefster Druck
+  { const v = S.teams.filter(t => !t.hidden && (t.status === 'innen' || t.status === 'rueckzug')); let lo = null;
+    v.forEach(T => (T.members || []).forEach(m => { const r = m.readings && m.readings[m.readings.length - 1]; if (r && r.p != null && (!lo || r.p < lo.p)) lo = { p: r.p, nr: T.nr }; }));
+    K('bau', S.asue ? sumsOf('#bau') + (lo ? kz(lo.p + ' bar', 'tiefster Druck · Trupp ' + lo.nr, lo.p < 100) : '') : ''); }
+  // Absprachepunkte: wie viele gesetzt, was fehlt
+  { const leer = [...document.querySelectorAll('#ap .apR.leer .apT b')].map(tx); K('ap', $('#apN') && $('#apN').textContent ? kz($('#apN').textContent, leer.length ? 'fehlt: ' + leer.map(x => x.replace(/^\d+\s*/, '')).join(', ') : 'alle gesetzt', false) : ''); }
+  // Bilder: neustes Bild klein
+  { const p = BIL.fotos[BIL.fotos.length - 1]; K('bilder', p ? `<div class="ki"><img alt="" src="${esc(biImg(p.thumb))}"><div>${kz(BIL.fotos.length, BIL.fotos.length === 1 ? 'Bild' : 'Bilder')}<div class="kt"><small>neustes ${hm(p.t)}${p.by ? ' · ' + esc(p.by) : ''}</small></div></div></div>` : ''); }
+  { const d = [...document.querySelectorAll('#docs .doc b')].map(tx); K('docs', d.length ? kz(d.length, d.length === 1 ? 'Plan · ' + d[0] : 'Pläne · ' + d[0] + ' …') : ''); }
+  K('mittel', sumsOf('#mittel'));
+  K('alarm', sumsOf('#nach'));
+  { const n = $('#vmN'), r = document.querySelector('#vm .fwvm-r:not(.gef)'); K('vermisst', n && !n.hidden ? kz(tx(n).replace(/\D.*$/, '') || '0', 'vermisst' + (r ? ' · ' + tx(r.querySelector('.o span')) : ''), !n.classList.contains('ok')) : $('#vm') ? kz('?', 'Noch nicht erfasst') : ''); }
+  { const n = $('#pzN'), r = document.querySelector('#pz .fwpz-r:not(.ok)'); K('pendenzen', n && !n.hidden ? kz(tx(n).replace(/\D.*$/, '') || '0', tx(n).replace(/^\d+\s*/, '') + (r ? ' · ' + tx(r.querySelector('.x span')) : ''), n.classList.contains('rot')) : $('#pz') ? kz('0', 'offen · keine Pendenzen') : ''); }
+  { const t = $('.ntx') ? $('.ntx').value.trim() : ''; K('notizen', t ? `<div class="kt">${esc(t.split('\n').filter(Boolean).slice(0, 2).join(' · '))}</div>` : ''); }
+  K('journal', kLi($('#jLog li')));
+}
+setInterval(kurzAll, 1500); addEventListener('el-felder', () => setTimeout(kurzAll, 50));
 
 /* ---------- Felder anordnen (felder.js) ---------- */
 $('#bFeld').onclick = () => { if ($('#dEin').open) $('#dEin').close(); FWFelder.edit(true); };
