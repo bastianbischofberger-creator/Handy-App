@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.24.1';
+const VERSION = '0.24.2';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -487,7 +487,7 @@ function setPrio(a, p, von) {
 
 /* ---------- Navigation ---------- */
 const VIEWS = { start: 'vStart', dash: 'vDash', erfassen: 'vErf', lage: 'vLage', karte: 'vKarte', mittel: 'vMittel' };
-const TITLES = { dash: 'Mehrfachereignisse', erfassen: 'Auftragserfassung', lage: 'Ereignisbewältigung', karte: 'Ereignisbewältigung', mittel: 'Personal & Mittel' };
+const TITLES = { dash: 'Mehrfachereignisse', erfassen: 'Auftragserfassung', lage: 'Ereignisbewältigung', karte: 'Ereignisbewältigung', mittel: 'Personal & Fahrzeuge' };
 function go(v, opt) {
   if (VIEW_RECHT[v] && !may(VIEW_RECHT[v])) { nope(); v = S.eid ? 'dash' : 'start'; }
   if (v !== 'start' && !S.eid) v = 'start';
@@ -938,7 +938,7 @@ $('#filt').addEventListener('click', e => { const b = e.target.closest('[data-f]
 $('#mlist').addEventListener('click', e => { const c = e.target.closest('[data-a]'); if (!c) return; const a = A(c.dataset.a); S.sel = a.id;
   if (a.lat != null && lageMap) lageMap.setView([a.lat, a.lng], Math.max(lageMap.getZoom(), 16)); openDetail(a.id); });
 
-/* ---------- 4 Personal & Mittel ---------- */
+/* ---------- 4 Personal & Fahrzeuge ---------- */
 const PST = { abwesend: 'Nicht eingerückt', verfuegbar: 'Verfügbar', einsatz: 'Im Einsatz', abgetreten: 'Abgetreten', ausser: 'Ausser Betrieb', belassen: 'Vor Ort belassen' };
 function renderMittel() {
   const ps = personal(), cnt = s => ps.filter(p => resOf(p.id, 'p').status === s).length;
@@ -1112,7 +1112,7 @@ function renderPick() {
   const ps = personal().filter(p => resOf(p.id, 'p').status === 'verfuegbar' || (PK.mode === 'disp' && mine(p.id)));
   const ms = mittel().filter(m => resOf(m.id, 'm').status === 'verfuegbar' || (PK.mode === 'disp' && mine(m.id)));
   const drv = Object.values(PK.tr || {}).filter(Boolean), lead = pickLead([...PK.sel].filter(i => !drv.includes(i))) || pickLead([...PK.sel]);
-  $('#pkP').innerHTML = ps.map(p => `<button type="button" data-id="${p.id}" class="${PK.sel.has(p.id) ? 'on' : ''}">${p.id === lead ? '★ ' : ''}${esc(pName(p))}${ciOf(p.id) && ciOf(p.id).status === 'an' ? ' <span class="x">📱</span>' : ''}${(p.fkt || (ciOf(p.id) || {}).masch) ? ` <span class="x">${esc(p.fkt || 'Maschinist')}</span>` : ''}${ru(p.id, 'p')}</button>`).join('') || '<span class="hint">Niemand verfügbar. Personal unter «Personal & Mittel» einrücken.</span>';
+  $('#pkP').innerHTML = ps.map(p => `<button type="button" data-id="${p.id}" class="${PK.sel.has(p.id) ? 'on' : ''}">${p.id === lead ? '★ ' : ''}${esc(pName(p))}${ciOf(p.id) && ciOf(p.id).status === 'an' ? ' <span class="x">📱</span>' : ''}${(p.fkt || (ciOf(p.id) || {}).masch) ? ` <span class="x">${esc(p.fkt || 'Maschinist')}</span>` : ''}${ru(p.id, 'p')}</button>`).join('') || '<span class="hint">Niemand verfügbar. Personal unter «Personal & Fahrzeuge» einrücken.</span>';
   $('#pkM').innerHTML = ms.map(m => `<button type="button" data-id="${m.id}" class="${PK.sel.has(m.id) ? 'on' : ''}">${esc(m.name)}${ru(m.id, 'm')}</button>`).join('') || '<span class="hint">Keine Mittel verfügbar.</span>';
   $('#pkLead').textContent = lead ? '★ Führung: ' + pName(personal().find(p => p.id === lead)) + ' – macht die Rückmeldungen auf dem Handy. Es führt der höchste Rang (Of vor Uof vor Soldat), bei gleichem Rang wer zuerst gewählt wurde.' : 'Es führt der höchste Rang (★).';
   const selM = ms.filter(m => PK.sel.has(m.id)), selP = ps.filter(p => PK.sel.has(p.id));
@@ -1393,7 +1393,7 @@ function pdfFoot(doc, W, H, M, font) {
   const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); font(7.5, 0, MUTE); doc.text(clean(`${S.meta.name || ''} - ${S.settings.org || ''}`), M, H - 22); doc.text(`Seite ${i} / ${n}`, W - M, H - 22, { align: 'right' }); }
   return new Blob([doc.output('arraybuffer')], { type: 'application/pdf' });
 }
-/* AdF-Stand aus Personal & Mittel: eingerückt = verfügbar + im Einsatz; abgetreten = war da, ist gegangen */
+/* AdF-Stand aus Personal & Fahrzeuge: eingerückt = verfügbar + im Einsatz; abgetreten = war da, ist gegangen */
 function adfText(res) {
   const n = st => res.filter(r => r && r.kind === 'p' && r.status === st).length, v = n('verfuegbar'), e = n('einsatz'), a = n('abgetreten');
   return `${v + e} eingerückt (${e} im Einsatz, ${v} verfügbar)${a ? `, ${a} abgetreten` : ''}`;
