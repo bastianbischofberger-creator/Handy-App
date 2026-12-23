@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<script src="../shared/fwplattform.js?v=8"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="../shared/nozoom.js?v=1"></script>
+<title>Schaden- oder Verlustmeldung</title>
+<meta name="theme-color" content="#b3541e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--m:#b3541e;--red:#c8102e;--ink:#16181a;--mute:#5b6166;--line:#d8d4ce;--field:#f7f6f4;--ok:#1d7a46;--warn:#f2b705}
+*{box-sizing:border-box}[hidden]{display:none !important}
+body{margin:0;min-height:100vh;background:var(--m);color:var(--ink);font:17px/1.4 Barlow,system-ui,sans-serif;display:flex;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 12px 24px}
+.card{width:min(520px,100%);background:#fff;border-radius:18px;padding:18px 18px 22px;align-self:flex-start;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.hd{display:flex;align-items:center;gap:12px;margin-bottom:12px}.hd img{width:54px;height:56px;object-fit:contain}
+h1{font:600 23px/1.1 "Barlow Condensed",sans-serif;margin:0}h1 small{display:block;font:500 14px Barlow,sans-serif;color:var(--mute)}
+.obj{background:#fbefe7;border:3px solid var(--m);border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.obj b{display:block;font:700 30px/1.05 "Barlow Condensed",sans-serif}.obj span{font-size:15px;color:var(--mute)}
+.q{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.q > b{display:block;font-size:18px;margin-bottom:8px}
+.mute{color:var(--mute);font-size:15px}
+input,textarea{display:block;width:100%;font:500 18px Barlow,sans-serif;min-height:52px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+textarea{min-height:100px;font-size:17px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button{font:600 17px Barlow,sans-serif;min-height:52px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation}
+button.pri{background:var(--m);border-color:var(--m);color:#fff;width:100%;font-size:20px;min-height:60px}
+button.link{background:none;border:0;color:var(--m);font-size:16px;min-height:40px;text-decoration:underline;padding:0 4px}
+.ch{display:flex;flex-wrap:wrap;gap:8px}.ch button{flex:1 1 auto}
+.ch button.on{background:var(--m);border-color:var(--m);color:#fff}
+.ch.urg button.on[data-v="1"]{background:#d96c00;border-color:#d96c00}
+.ch.urg button.on[data-v="2"]{background:var(--red);border-color:var(--red)}
+.names{display:grid;gap:6px;margin-top:8px;max-height:46vh;overflow:auto}
+.names button{justify-content:flex-start;text-align:left;min-height:50px;font-weight:600}
+.me{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fbefe7;border-radius:10px;padding:8px 12px;font-weight:700;font-size:19px}
+.hint{font-size:15px;margin-top:6px;color:var(--mute)}
+.sub{margin-top:10px}
+.photos{display:flex;flex-wrap:wrap;gap:10px}
+.ph{position:relative;width:96px;height:96px}
+.ph img{width:100%;height:100%;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.ph button{position:absolute;top:-8px;right:-8px;width:32px;min-height:32px;padding:0;border-radius:50%;background:#16181a;color:#fff;border:2px solid #fff;font-size:18px}
+.addph{width:96px;height:96px;border:2px dashed var(--line);flex-direction:column;gap:2px;color:var(--mute);font-size:14px;background:none}
+.addph svg{width:26px;height:26px}
+#msg{font-weight:600;color:var(--red);margin:4px 0 0}#msg:empty{display:none}
+.done{text-align:center;padding:10px 0}.done .ok{font-size:64px;line-height:1;color:var(--ok)}.done h2{font:700 28px "Barlow Condensed",sans-serif;margin:6px 0}
+.sum{text-align:left;background:var(--field);border-radius:10px;padding:10px 14px;margin:12px 0;font-size:16px}
+.back{margin:-4px 0 10px}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="hd"><img src="logo.png" data-fw-logo alt=""><h1>Schaden- oder Verlustmeldung<small id="org">Feuerwehr</small></h1></div>
+  <p id="msg">Lädt …</p>
+  <form id="fForm" hidden autocomplete="off">
+    <a class="link back" id="aBack" hidden href="#">← Zurück zur Auswahl</a>
+    <div class="obj"><b id="objN">–</b><span id="objT"></span></div>
+    <div class="q"><b>1 · Was möchtest du melden?</b>
+      <div class="ch" data-ch="art"><button type="button" data-v="schaden">Schaden / Mangel</button><button type="button" data-v="verlust">Verlust</button></div></div>
+    <div class="q" id="qKat"><b>2 · Was ist betroffen?</b>
+      <div class="ch" data-ch="kat"><button type="button" data-v="material">Feuerwehrmaterial</button><button type="button" data-v="pers">Persönliche Ausrüstung</button></div>
+      <div id="gMat" class="sub" hidden>
+        <input id="was" maxlength="80" placeholder="Gegenstand, z. B. Tragkraftspritze, Leiter, Lampe">
+        <input id="wo" maxlength="80" placeholder="Standort (freiwillig), z. B. Depot, TLF Geräteraum 2" style="margin-top:8px">
+      </div>
+      <div id="gPers" class="sub" hidden>
+        <div class="ch" data-ch="teil" id="teile"></div>
+        <input id="teilAnder" maxlength="80" placeholder="Welches Teil?" hidden style="margin-top:8px">
+        <input id="gr" maxlength="20" placeholder="Grösse (freiwillig)" style="margin-top:8px">
+      </div>
+    </div>
+    <div class="q" id="qFz"><b>2 · Was ist betroffen?</b>
+      <input id="fzWas" maxlength="80" placeholder="Leer = das Fahrzeug selbst. Sonst z. B. Schlauch, Lampe, Funkgerät">
+      <div id="gBereit" class="sub"><span class="mute">Fahrzeug einsatzbereit?</span>
+        <div class="ch" data-ch="bereit" style="margin-top:4px"><button type="button" data-v="Ja">Ja</button><button type="button" data-v="Eingeschränkt">Eingeschränkt</button><button type="button" data-v="Nein">Nein</button></div></div>
+    </div>
+    <div class="q"><b>3 · Was ist passiert?</b><textarea id="besch" maxlength="1000" placeholder="Möglichst genau beschreiben"></textarea></div>
+    <div class="q"><b>4 · Wie dringend?</b>
+      <div class="ch urg" data-ch="urg"><button type="button" data-v="0">Normal</button><button type="button" data-v="1">Dringend</button><button type="button" data-v="2">Sofort</button></div>
+      <p class="hint">«Sofort» heisst: nicht mehr einsatzbereit.</p></div>
+    <div class="q"><b>5 · Fotos <span class="mute">(freiwillig, bis 3)</span></b><div class="photos" id="photos"></div></div>
+    <input id="file" type="file" accept="image/*" multiple hidden>
+    <div class="q"><b>6 · Wer meldet?</b>
+      <div id="meBox" hidden><div class="me"><span id="meN"></span><button type="button" class="link" id="bMe">ändern</button></div></div>
+      <div id="pickBox"><input id="such" type="search" placeholder="Namen eintippen …" aria-label="Namen suchen" enterkeyhint="search"><div class="names" id="names"></div>
+        <p class="hint">Nur Namen aus der Liste der Feuerwehr. Fehlt dein Name? Bitte beim Kommando melden.</p></div>
+    </div>
+    <p id="fErr" style="color:var(--red);font-weight:600;margin:0 0 10px" hidden></p>
+    <button class="pri" id="bSave">Meldung senden</button>
+  </form>
+  <div id="done" class="done" hidden><div class="ok">✓</div><h2>Danke, gemeldet!</h2><p class="mute" style="margin:0">Die Meldung ist beim Materialwart.</p><div class="sum" id="sum"></div><button type="button" id="bNochmal">Weitere Meldung</button></div>
+</main>
+<script src="config.js?v=1.0.0"></script>
+<script type="module" src="melden.js?v=1.0.0"></script>
+</body>
+</html>

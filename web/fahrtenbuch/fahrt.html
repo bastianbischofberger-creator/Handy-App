@@ -36,6 +36,10 @@ button.link{background:none;border:0;color:var(--g);font-size:16px;min-height:40
 .unit{display:flex;align-items:center;gap:8px}.unit span{font-weight:700;color:var(--mute)}
 #msg{font-weight:600;color:var(--red);margin:4px 0 0}#msg:empty{display:none}
 .done{text-align:center;padding:10px 0}.done .ok{font-size:64px;line-height:1;color:var(--ok)}.done h2{font:700 28px "Barlow Condensed",sans-serif;margin:6px 0}
+.wahl{display:grid;gap:10px}
+.wahl button,.wahl a{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:84px;padding:12px 16px;border-radius:12px;border:3px solid var(--g);background:#fff;color:var(--ink);text-decoration:none;font:inherit;cursor:pointer;width:100%}
+.wahl a{border-color:#b3541e}
+.wahl b{font:700 24px/1.1 "Barlow Condensed",sans-serif}.wahl span{font-size:15px;color:var(--mute)}
 .sum{text-align:left;background:var(--field);border-radius:10px;padding:10px 14px;margin:12px 0;font-size:16px}
 </style>
 </head>
@@ -43,7 +47,15 @@ button.link{background:none;border:0;color:var(--g);font-size:16px;min-height:40
 <main class="card">
   <div class="hd"><img src="logo.png" data-fw-logo alt=""><h1>Fahrtenbuch<small id="org">Feuerwehr</small></h1></div>
   <p id="msg">Lädt …</p>
+  <div id="wahl" hidden>
+    <div class="fz"><b id="wFzN">–</b><span>Was möchtest du tun?</span></div>
+    <div class="wahl">
+      <button type="button" id="bFahrt"><b>🚒 Fahrt erfassen</b><span>Fahrtenbuch: Kilometer, Tanken, Reinigung</span></button>
+      <a id="aMeld" href="#"><b>⚠️ Schaden- oder Verlustmeldung</b><span>Etwas ist kaputt oder fehlt – am Fahrzeug oder am Material</span></a>
+    </div>
+  </div>
   <form id="fForm" hidden autocomplete="off">
+    <button type="button" class="link" id="bWahl" style="margin:-4px 0 8px">← Zurück zur Auswahl</button>
     <div class="fz"><b id="fzN">–</b><span id="fzT"></span></div>
     <div class="q"><b>1 · Wer ist gefahren?</b>
       <div id="meBox" hidden><div class="me"><span id="meN"></span><button type="button" class="link" id="bMe">ändern</button></div></div>
@@ -64,6 +76,6 @@ button.link{background:none;border:0;color:var(--g);font-size:16px;min-height:40
   <div id="done" class="done" hidden><div class="ok">✓</div><h2>Danke, gespeichert!</h2><div class="sum" id="sum"></div><button type="button" id="bNochmal">Weitere Fahrt erfassen</button></div>
 </main>
 <script src="config.js?v=1.0.0"></script>
-<script type="module" src="fahrt.js?v=1.0.0"></script>
+<script type="module" src="fahrt.js?v=1.1.0"></script>
 </body>
 </html>

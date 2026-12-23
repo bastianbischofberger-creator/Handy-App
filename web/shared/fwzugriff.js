@@ -67,6 +67,12 @@
       { id: 'bearbeiten', name: 'Fahrten nachtragen, korrigieren und löschen', standard: true },
       { id: 'qr', name: 'QR-Codes und Fahrzeug-Einstellungen verwalten (Kraftstoff, Anfangsstand)', standard: true }
     ] },
+    // Materialverwaltung: Meldungen (Schaden/Verlust) und QR-Codes drucken (Atemschutz pro Person, Fahrzeuge, Büro Materialwart).
+    // Melden geht per QR-Code ohne Login (melden.html, nicht gesperrt). Fahrzeug-Codes = dieselben wie im Fahrtenbuch.
+    { id: 'material', name: 'Materialverwaltung', path: 'material', rechte: [
+      { id: 'meldungen', name: 'Meldungen bearbeiten (Status, Notiz, löschen)', standard: true },
+      { id: 'qr', name: 'QR-Codes erstellen und drucken', standard: true }
+    ] },
     { id: 'schicht', name: 'Schichtplanung', path: 'schicht' },
     { id: 'schaden', name: 'Schadenmeldung', path: 'schaden' },
     { id: 'wasser', name: 'Wassertransport', path: 'wasser' },

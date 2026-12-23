@@ -406,5 +406,59 @@ service cloud.firestore {
         && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 60
         && request.resource.data.t is int && request.resource.data.t > request.time.toMillis() - 86400000 && request.resource.data.t < request.time.toMillis() + 86400000);
     }
+
+    // ===== Materialverwaltung (web/material) =====
+    // Codes für Orte (z. B. Büro Materialwart): Handys ohne Login lesen nur einen aktiven Code (Name, Namensliste).
+    match /sm_codes/{c} {
+      allow get: if staff() || (request.auth != null && resource.data.aktiv == true);
+      allow list, create, update, delete: if staff();
+    }
+    // Schaden- und Verlustmeldungen. Konten lesen und bearbeiten (Status, Notiz). Handys (anonym) dürfen nur eine neue Meldung
+    // mit gültigem Code anlegen: Fahrzeug-Code (fb_codes, gleicher Code wie Fahrtenbuch) oder Orts-Code (sm_codes),
+    // Name aus der Namensliste des Codes (keine freien Namen), Status «offen».
+    function smStr(d, k, n) { return d.get(k, '') is string && d.get(k, '').size() <= n; }
+    function smCode(d) {
+      return d.quelle == 'fz'
+        ? (exists(/databases/$(database)/documents/fb_codes/$(d.code))
+          && get(/databases/$(database)/documents/fb_codes/$(d.code)).data.aktiv == true
+          && get(/databases/$(database)/documents/fb_codes/$(d.code)).data.fz == d.fz
+          && d.melder in get(/databases/$(database)/documents/fb_codes/$(d.code)).data.namen
+          && d.kat == 'fz')
+        : (d.quelle == 'buero'
+          && exists(/databases/$(database)/documents/sm_codes/$(d.code))
+          && get(/databases/$(database)/documents/sm_codes/$(d.code)).data.aktiv == true
+          && d.melder in get(/databases/$(database)/documents/sm_codes/$(d.code)).data.namen
+          && d.kat in ['material', 'pers']
+          && !('fz' in d) && !('bereit' in d));
+    }
+    function smNeu(d) {
+      return d.keys().hasOnly(['code', 'quelle', 'kat', 'art', 'was', 'wo', 'gr', 'besch', 'urg', 'melder', 't', 'uid', 'status', 'nf', 'fz', 'fzName', 'bereit'])
+        && d.keys().hasAll(['code', 'quelle', 'kat', 'art', 'besch', 'urg', 'melder', 't', 'uid', 'status', 'nf'])
+        && d.code is string && d.code.matches('[A-Za-z0-9_-]{16,40}')
+        && d.melder is string
+        && d.art in ['schaden', 'verlust'] && d.status == 'offen'
+        && d.urg is int && d.urg >= 0 && d.urg <= 2
+        && d.nf is int && d.nf >= 0 && d.nf <= 3
+        && d.besch is string && d.besch.size() > 0 && d.besch.size() <= 1000
+        && smStr(d, 'was', 80) && smStr(d, 'wo', 80) && smStr(d, 'gr', 20) && smStr(d, 'fzName', 60) && smStr(d, 'fz', 60)
+        && (!('bereit' in d) || d.bereit in ['Ja', 'Eingeschränkt', 'Nein'])
+        && d.uid == request.auth.uid
+        && d.t is int && d.t > request.time.toMillis() - 86400000 && d.t < request.time.toMillis() + 86400000
+        && smCode(d);
+    }
+    match /sm_meldungen/{mid} {
+      allow read, update, delete: if staff();
+      allow create: if staff() || (request.auth != null && smNeu(request.resource.data));
+      // Fotos: eigene Dokumente 0–2, nur vom selben Handy kurz nach der Meldung, nur JPEG, kein Ändern
+      match /fotos/{n} {
+        allow read, delete: if staff();
+        allow create: if staff() || (request.auth != null && n in ['0', '1', '2']
+          && get(/databases/$(database)/documents/sm_meldungen/$(mid)).data.uid == request.auth.uid
+          && get(/databases/$(database)/documents/sm_meldungen/$(mid)).data.t > request.time.toMillis() - 3600000
+          && request.resource.data.keys().hasOnly(['d'])
+          && request.resource.data.d is string && request.resource.data.d.size() < 200000
+          && request.resource.data.d.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'));
+      }
+    }
   }
 }
