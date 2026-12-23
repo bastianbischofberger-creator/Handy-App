@@ -1,6 +1,6 @@
 /* Plattform – unterste Ebene für alle Feuerwehr-Apps: Name der Feuerwehr, Kurzname, Logo, Startort der Karten.
    Ebenen: Plattform → Grunddaten (fwstamm.js) → Zugriffe (fwzugriff.js) → Apps.
-   Gepflegt in Einstellungen › Plattform (Wiki-Name unter Apps › Wiki). Firestore: config/plattform { name, kurz, wiki (Name des Wikis), logo (data:-URL), lat, lng, ort (Adresse), zoom, muster (Muster-Knöpfe zeigen), upd, by }.
+   Gepflegt in Einstellungen › Plattform (Wiki-Name unter Apps › Wiki). Firestore: config/plattform { name, kurz, wiki (Name des Wikis), logo (data:-URL), lat, lng, ort (Adresse), zoom, startkarte ('karte'|'luftbild'), muster (Muster-Knöpfe zeigen), upd, by }.
    Einbinden im <head>, vor config.js der App:  <script src="../shared/fwplattform.js?v=1"></script>
    - setzt «feuerwehr» in der Konfiguration der App (FW_CONFIG, JR_CONFIG, …) auf den Namen aus den Einstellungen (alle bisherigen Stellen, die CFG.feuerwehr nutzen, stimmen damit)
    - ersetzt das Logo bei <img data-fw-logo>, den Namen bei [data-fw-name], den Kurznamen bei [data-fw-kurz], den Namen des Wikis bei [data-fw-wiki]
@@ -40,6 +40,7 @@
     if (num(v.zoom) && v.zoom >= 5 && v.zoom <= 19) o.zoom = Math.round(v.zoom);
     if (typeof v.muster === 'boolean') o.muster = v.muster;
     if (typeof v.prio === 'string' && PRIO_FARBEN.some(f => f.k === v.prio)) o.prio = v.prio;
+    if (v.startkarte === 'karte' || v.startkarte === 'luftbild') o.startkarte = v.startkarte;
     if (num(v.upd)) o.upd = v.upd;
     return o;
   };
@@ -157,6 +158,9 @@
     muster: () => own.muster === true,
     /* Prio-Meldungen: { k, l, bg, ink, soft } der gewählten Farbe (für PDFs: doc.setFillColor(FWPlattform.prio().bg)) */
     prio: () => prioOf(own.prio), PRIO_FARBEN,
+    /* Kartenart der Karte im Einsatz-Kasten der Startseite: 'karte' (Landeskarte, Standard) oder 'luftbild' (SWISSIMAGE).
+       Standard der Feuerwehr aus Einstellungen › Plattform; jedes Gerät kann direkt auf der Karte umschalten (fw-start-karte). */
+    startkarte: () => own.startkarte || 'karte',
     planDef, setPlanDef, planR, planEigen, planAktiv,
     write, apply, refresh, clean
   };

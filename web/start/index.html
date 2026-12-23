@@ -75,6 +75,10 @@ a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .einsatz #eMap{position:absolute;inset:0}
 .einsatz .mapempty{pointer-events:none;position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:#5b6166;font-weight:600;z-index:500;pointer-events:none;background:rgba(255,255,255,.55)}
 .einsatz [hidden]{display:none !important}
+.einsatz .kartenart{display:flex;border-radius:8px;overflow:hidden;border:2px solid rgba(0,0,0,.25);box-shadow:0 1px 4px rgba(0,0,0,.25);background:#fff}
+.einsatz .kartenart button{min-height:36px;padding:4px 12px;border:0;border-radius:0;background:#fff;color:#16181a;font:600 14px/1 Barlow,system-ui,sans-serif;cursor:pointer}
+.einsatz .kartenart button+button{border-left:1px solid #ccc}
+.einsatz .kartenart button.on{background:#16181a;color:#fff}
 .einsatz .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--red);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
 .tile .head{display:flex;align-items:center;gap:14px}
 .tile .head .appico{width:60px;height:60px;border-radius:14px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.2)}
@@ -401,7 +405,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
 <script src="../shared/fwfuehrung.js?v=3"></script>
 <script src="../shared/fwzugriff.js?v=23" data-app="start"></script>
 <script src="../shared/fwschnell.js?v=13" data-app="start" defer></script>
-<script src="../shared/fwplattform.js?v=8"></script>
+<script src="../shared/fwplattform.js?v=9"></script>
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwoffline.js?v=8"></script>
 <script>
@@ -488,7 +492,33 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     map = L.map('eMap', { zoomControl: true, attributionControl: true }).setView((window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]), window.FWPlattform ? FWPlattform.zoom(14) : 14);
     // Standort auch direkt auf der Karte setzen (z. B. Autobahn ohne Adresse)
     map.on('click', ev => { if ($('eForm').hidden) return; pos = { lat: ev.latlng.lat, lng: ev.latlng.lng }; $('eAdrOk').textContent = '✓ Standort auf Karte gesetzt'; res = []; sug(); showPos(); });
-    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 19, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(map);
+    // Kartenart: Landeskarte oder Luftbild. Umschalter oben rechts auf der Karte; das Gerät merkt sich die Wahl,
+    // sonst gilt der Standard der Feuerwehr (Einstellungen › Plattform › Kartenart Startseite).
+    const kl = L.control({ position: 'topright' });
+    kl.onAdd = () => {
+      const d = L.DomUtil.create('div', 'kartenart'); d.setAttribute('role', 'radiogroup'); d.setAttribute('aria-label', 'Kartenart');
+      d.innerHTML = '<button type="button" role="radio" data-k="karte">Karte</button><button type="button" role="radio" data-k="luftbild">Luftbild</button>';
+      L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+      d.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; try { localStorage.setItem(KKEY, b.dataset.k); } catch (x) {} setKarte(); });
+      return d;
+    };
+    kl.addTo(map);
+    setKarte();
+    addEventListener('fwplattform', setKarte); // Standard der Feuerwehr wurde nachgeladen
+  }
+  const KKEY = 'fw-start-karte';
+  const KARTEN = {
+    karte: ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', 18],
+    luftbild: ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', 19]
+  };
+  let kLayer = null, kArt = '';
+  function karteArt() { let k = ''; try { k = localStorage.getItem(KKEY) || ''; } catch (e) {} return KARTEN[k] ? k : (window.FWPlattform ? FWPlattform.startkarte() : 'karte'); }
+  function setKarte() {
+    if (!map) return; const k = karteArt();
+    for (const b of document.querySelectorAll('.kartenart [data-k]')) { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
+    if (k === kArt) return; kArt = k;
+    if (kLayer) map.removeLayer(kLayer);
+    kLayer = L.tileLayer(KARTEN[k][0], { maxZoom: 19, maxNativeZoom: KARTEN[k][1], attribution: '© swisstopo' }).addTo(map);
   }
   function showPos() {
     initMap(); $('eMapEmpty').hidden = !!pos; if (!map) return;
