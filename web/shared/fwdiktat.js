@@ -83,7 +83,27 @@
   }
   buildDict(WORDS);
   const PUNCT_RE = PUNCT.map(([a, to]) => [wordRe(a.split('|').map(x => x.split(' ').map(reEsc).join('\\s+')).join('|')), to]);
-  function setWords(w) { WORDS = String(w || ''); ls.set(KW, WORDS); buildDict(WORDS); }
+  function setWords(w) { WORDS = String(w || ''); ls.set(KW, WORDS); buildDict(WORDS); try { dispatchEvent(new CustomEvent('fwdiktat')); } catch (e) {} }
+  /* Wortliste als Liste für Einstellungen: [{ richtig, oft: [...] }] – gleiche «richtig» zusammengefasst */
+  function parseList(txt) {
+    const out = [], by = new Map();
+    for (const line of String(txt || '').split('\n')) {
+      const i = line.lastIndexOf('='); if (i < 1) continue;
+      const richtig = line.slice(i + 1).trim(); if (!richtig) continue;
+      const oft = line.slice(0, i).split('|').map(a => a.trim()).filter(Boolean); if (!oft.length) continue;
+      let e = by.get(richtig); if (!e) { e = { richtig, oft: [] }; by.set(richtig, e); out.push(e); }
+      for (const o of oft) if (!e.oft.some(x => x.toLowerCase() === o.toLowerCase())) e.oft.push(o);
+    }
+    return out;
+  }
+  const clean1 = s => String(s || '').replace(/[|=\n\r]/g, ' ').replace(/\s+/g, ' ').trim();
+  const toText = list => list.map(e => ({ r: clean1(e.richtig), o: (e.oft || []).map(clean1).filter(Boolean) })).filter(e => e.r && e.o.length).map(e => e.o.join(' | ') + ' = ' + e.r).join('\n');
+  /* Wortliste speichern (Einstellungen): lokal + config/journal */
+  function saveWords(w) {
+    setWords(w);
+    if (!store) return Promise.reject(new Error('nicht verbunden'));
+    return store.F.setDoc(store.F.doc(store.fs, 'config', 'journal'), { words: WORDS, t: Date.now(), by: 'Einstellungen' }, { merge: true });
+  }
 
   /* ---------- Kölner Phonetik (deutsche Aussprache) ---------- */
   function koeln(w) {
@@ -343,6 +363,6 @@
     return { stop, button: b };
   }
 
-  window.FWDiktat = { DEF_WORDS, attach, connect, correct, tidy, applyDict, setWords, words: () => WORDS, learn, loadStrassen, koeln, _fuzzy: fuzzy, _changes: changes,
+  window.FWDiktat = { DEF_WORDS, attach, connect, correct, tidy, applyDict, setWords, words: () => WORDS, learn, loadStrassen, koeln, parseList, toText, saveWords, _fuzzy: fuzzy, _changes: changes,
     setLang: l => ls.set(KL, l), lang, stopAll: () => cur && cur.stop() };
 })();

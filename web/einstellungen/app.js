@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau, Schalter für die Muster-Knöpfe in den Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.13.1';
+const VERSION = '1.14.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -20,7 +20,8 @@ const EMPTY = () => ({ init: true, org: CFG.feuerwehr || '', personen: [], fahrz
 const S = { pf: window.FWPlattform ? FWPlattform.get() : {}, logo: window.FWPlattform ? FWPlattform.logo() : '', d: FWStamm.read() || EMPTY(), user: null, err: '', tab: 'personen', q: '', edit: null, rollen: [], benutzer: [], zErr: '' };
 try { S.tab = localStorage.getItem('es-tab') || 'personen'; } catch (e) {}
 if (location.hash === '#offline') S.tab = 'offline';   // Link von der Startseite
-if (location.hash === '#alarmstufen') S.tab = 'alarmstufen';   // Link aus der App «Alarmstufe»
+if (location.hash === '#alarmstufen') S.tab = 'alarmstufen';
+if (location.hash === '#worte') S.tab = 'worte';   // Link aus dem Einsatzjournal   // Link aus der App «Alarmstufe»
 
 function sync() {
   const el = $('#sync'); let c = 'ok', t = 'Synchronisiert';
@@ -45,6 +46,7 @@ async function boot() {
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
     try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
+    if (window.FWDiktat) { FWDiktat.connect(F, fs); addEventListener('fwdiktat', () => render()); }
     D = F.doc(fs, 'config', 'stammdaten'); DP = F.doc(fs, 'config', 'plattform');
   } catch (e) { bootFail(e); return; }
   A.onAuthStateChanged(auth, u => { S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync(); if (S.user) start(); });
@@ -170,6 +172,7 @@ function render() {
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === S.tab);
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
+  $('#pWorte').hidden = S.tab !== 'worte'; if (window.FWDiktat) $('#cW').textContent = FWDiktat.parseList(FWDiktat.words()).length || '';
   $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
   $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
   if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
@@ -179,6 +182,7 @@ function render() {
   if (S.tab === 'offline') return renderOffline();
   if (S.tab === 'rollen') return renderRollen();
   if (S.tab === 'alarmstufen') return renderAlarm();
+  if (S.tab === 'worte') return renderWorte();
   if (S.tab === 'benutzer') return renderBenutzer();
   if (S.tab === 'allg') {
     const f = $('#fOrg'), P = S.pf || {};
@@ -686,6 +690,54 @@ $('#aList').addEventListener('click', e => {
   if (ed) return aOpen(ed.dataset.ae);
   if (x) { const s = L.find(y => y.id === x.dataset.ax); if (s) confirmBox('Alarmstufe löschen?', `«${s.name}» wird entfernt. Laufende Einsätze behalten ihre Einträge im Journal.`, () => saveAlarm({ stufen: L.filter(y => y.id !== s.id) }, 'Gelöscht')); }
 });
+/* ---------- Wörter fürs Mikrofon (config/journal.words, shared/fwdiktat.js) ---------- */
+const WL = () => FWDiktat.parseList(FWDiktat.words());
+function renderWorte() {
+  const l = WL(), q = norm(S.wq || ''); $('#wqBar').hidden = l.length < 8;
+  const rows = l.map((x, i) => ({ x, i })).filter(({ x }) => !q || norm(x.richtig + ' ' + x.oft.join(' ')).includes(q))
+    .sort((a, b) => a.x.richtig.localeCompare(b.x.richtig, 'de'))
+    .map(({ x, i }) => `<li><span class="tx"><b>${esc(x.richtig)}</b><small>wird oft so verstanden: ${esc(x.oft.join(' · '))}</small></span><button type="button" data-we="${i}">Bearbeiten</button><button type="button" class="danger" data-wx="${i}" aria-label="Löschen">✕</button></li>`);
+  $('#wList').innerHTML = rows.join('') || `<li class="empty" style="justify-content:center">${l.length ? 'Nichts gefunden.' : 'Noch keine Wörter. Mit «+ Neues Wort» erfassen.'}</li>`;
+}
+async function saveWorte(list, ok) {
+  if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return false; }
+  try { await FWDiktat.saveWords(FWDiktat.toText(list)); render(); if (ok) msg(ok); return true; } catch (x) { fail(x); return false; }
+}
+let wEdit = -1;
+function wOpen(i) {
+  const l = WL(), x = l[i] || null, f = $('#fW'); wEdit = x ? i : -1; f.reset(); $('#wErr').textContent = '';
+  $('#wTitle').textContent = x ? 'Wort bearbeiten' : 'Neues Wort';
+  f.elements.richtig.value = x ? x.richtig : ''; f.elements.oft.value = x ? x.oft.join('\n') : '';
+  $('#dW').showModal(); setTimeout(() => f.elements[x ? 'oft' : 'richtig'].focus(), 50);
+}
+$('#bWAdd').onclick = () => { if (need()) wOpen(-1); };
+$('#wq').addEventListener('input', e => { S.wq = e.target.value; renderWorte(); });
+$('#fW').addEventListener('submit', e => {
+  if (e.submitter && e.submitter.value === 'cancel') return;
+  const f = e.target.elements, richtig = f.richtig.value.replace(/[|=]/g, ' ').trim();
+  const oft = f.oft.value.split(/[\n,]/).map(s => s.replace(/[|=]/g, ' ').trim()).filter(Boolean);
+  const err = t => { e.preventDefault(); $('#wErr').textContent = t; };
+  if (!richtig) return err('Bitte das richtige Wort eingeben.');
+  if (!oft.length) return err('Bitte mindestens eine Schreibweise eingeben, wie es oft verstanden wird.');
+  if (oft.some(o => /\d/.test(o))) return err('Bitte keine Zahlen: die ändert das Mikrofon nie.');
+  const l = WL(), other = l.findIndex((y, j) => j !== wEdit && y.richtig.toLowerCase() === richtig.toLowerCase());
+  const neu = { richtig, oft: [...new Set(oft)] };
+  if (other >= 0) { l[other] = { richtig, oft: [...new Set([...l[other].oft, ...oft])] }; if (wEdit >= 0) l.splice(wEdit, 1); }
+  else if (wEdit >= 0) l[wEdit] = neu; else l.push(neu);
+  saveWorte(l, 'Gespeichert');
+});
+$('#wList').addEventListener('click', e => {
+  const ed = e.target.closest('[data-we]'), x = e.target.closest('[data-wx]');
+  if (ed) return need() && wOpen(+ed.dataset.we);
+  if (x && need()) { const l = WL(), w = l[+x.dataset.wx]; if (w) confirmBox('Wort löschen?', `«${w.richtig}» wird beim Diktieren nicht mehr so korrigiert.`, () => saveWorte(l.filter(y => y !== w), 'Gelöscht')); }
+});
+$('#bWDef').onclick = () => {
+  if (!need()) return;
+  const l = WL(), have = new Set(l.map(x => x.richtig.toLowerCase()));
+  const add = FWDiktat.parseList(FWDiktat.DEF_WORDS).filter(x => !have.has(x.richtig.toLowerCase()));
+  if (!add.length) return msg('Alle Standardwörter sind schon da.');
+  saveWorte([...l, ...add], `${add.length} Standardwörter eingefügt`);
+};
 /* Muster-Alarmstufen einfügen: fehlende Muster-Partner zuerst in die Grunddaten, dann die Stufen (alte Muster-Stufen ersetzt) */
 async function alarmMuster() {
   if (!window.FWNach) return;
