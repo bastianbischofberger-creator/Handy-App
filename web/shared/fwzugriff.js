@@ -84,8 +84,9 @@
     // Ansehen und Öffnen der Pläne = Zugriff auf die App. Alle Rechte stehen auf «standard: true», damit niemand etwas verliert,
     // solange für die Rolle noch keine Häkchen gespeichert sind. Platz für «Einsatzplan erstellen» (kommt später).
     { id: 'plaene', name: 'Einsatzpläne', path: 'plaene', rechte: [
-      { id: 'bearbeiten', name: 'Pläne hinzufügen und bearbeiten (inkl. PDF, Musterpläne, Standard-Distanz)', standard: true },
-      { id: 'loeschen', name: 'Pläne löschen', standard: true }
+      { id: 'erstellen', name: 'Neue Pläne erstellen (auch temporäre); eigene temporäre Pläne ändern und löschen', standard: true },
+      { id: 'bearbeiten', name: 'Alle Pläne bearbeiten (inkl. neue erstellen, Musterpläne, Standard-Distanz)', standard: true },
+      { id: 'loeschen', name: 'Alle Pläne löschen', standard: true }
     ] },
     { id: 'archiv', name: 'Einsatzarchiv', path: 'archiv', rechte: [
       { id: 'journal', name: 'Journale ansehen', standard: true },

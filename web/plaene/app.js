@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.11.2';
+const VERSION = '1.12.0';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -28,11 +28,19 @@ const TILE = 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/defa
 const P_DEF = 50;
 const planDef = () => window.FWPlattform ? FWPlattform.planDef() : P_DEF;
 const eigen = o => window.FWPlattform ? FWPlattform.planEigen(o) : !!(o && o.rEigen);
-const RAD = o => window.FWPlattform ? FWPlattform.planR(o) : (o.geo === 'flaeche' ? (o.radius || 0) : o.geo === 'linie' ? (o.radius || 100) : (eigen(o) ? o.radius : P_DEF));
-/* Rechte der Rolle (Einstellungen › Rollen › Einsatzpläne); ohne Rolle / Administrator: alles */
+const RAD = o => { o = Object.assign({}, o, { bis: null }); return window.FWPlattform ? FWPlattform.planR(o) : (o.geo === 'flaeche' ? (o.radius || 0) : o.geo === 'linie' ? (o.radius || 100) : (eigen(o) ? o.radius : P_DEF)); };
+/* Temporäre Pläne: bis = Ende des gewählten Tages (ms); erst = Konto, das den Plan erstellt hat */
+const abgelaufen = o => !!(o && o.bis && o.bis < Date.now());
+const dTag = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(); };
+const meinTemp = o => !!(o && o.bis && S.user && String(o.erst || '').toLowerCase() === String(S.user.email || '').toLowerCase());
+/* Rechte der Rolle (Einstellungen › Rollen › Einsatzpläne); ohne Rolle / Administrator: alles.
+   erstellen = neue (auch temporäre) Pläne anlegen, eigene temporäre ändern und löschen; bearbeiten = alle Pläne ändern, Musterpläne, Standard-Distanz; loeschen = alle Pläne löschen */
 const may = r => !window.FWZugriff || FWZugriff.darf('plaene', r);
+const canNew = () => may('erstellen') || may('bearbeiten');
+const canEdit = o => may('bearbeiten') || (may('erstellen') && meinTemp(o));
+const canDel = o => may('loeschen') || (may('erstellen') && meinTemp(o));
 function rechte() {
-  $('#bAdd').hidden = !may('bearbeiten'); $('#bMuster').classList.toggle('nr', !may('bearbeiten')); $('#bSet').hidden = !may('bearbeiten'); // Standard-Distanz: wer Pläne bearbeiten darf (Bastian 23.12.)
+  $('#bAdd').hidden = !canNew(); $('#bMuster').classList.toggle('nr', !may('bearbeiten')); $('#bSet').hidden = !may('bearbeiten'); // Standard-Distanz: wer Pläne bearbeiten darf (Bastian 23.12.)
 }
 addEventListener('fw-zugriff', () => { rechte(); renderDet(); });
 const HOME = (window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]); // Startort aus Einstellungen › Plattform
@@ -82,7 +90,7 @@ function start() {
 }
 // kleiner Index für den Hinweis auf der Startseite (gleiche Herkunft → gleicher Speicher)
 function writeIndex() {
-  const idx = S.list.filter(o => o.lat != null || o.trig).map(o => ({ id: o.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: ptsOf(o), trig: o.trig || '', pdf: docsOf(o).length > 0 }));
+  const idx = S.list.filter(o => o.lat != null || o.trig).map(o => ({ id: o.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, bis: o.bis || null, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: ptsOf(o), trig: o.trig || '', pdf: docsOf(o).length > 0 }));
   try { localStorage.setItem('fw-plaene', JSON.stringify({ t: Date.now(), list: idx })); } catch (e) {}
 }
 
@@ -99,7 +107,7 @@ function renderChips() {
 }
 function renderList() {
   const l = filtered();
-  $('#list').innerHTML = l.length ? l.map(o => `<li><button type="button" data-o="${o.id}" class="${S.sel === o.id ? 'sel' : ''}">${(n => n > 1 ? `<span class="pdfic">${n}<br>PDF</span>` : n ? '<span class="pdfic">PDF</span>' : '<span class="pdfic no">kein<br>PDF</span>')(docsOf(o).length)}<span class="li-t"><b>${esc(o.name)}</b><small>${esc(o.adr || 'ohne Adresse')}</small><small class="${isOld(o) ? 'old' : ''}">${o.stand ? 'Stand ' + esc(o.stand) : 'ohne Stand'}${isOld(o) ? ' – überprüfen' : ''}${S.off[o.id] === o.upd ? ' · offline ✓' : ''}</small>${docsOf(o).length ? '' : '<small class="nopdf">Kein Plan hinterlegt</small>'}</span><span class="typ">${esc(o.typ || '')}</span></button></li>`).join('')
+  $('#list').innerHTML = l.length ? l.map(o => `<li><button type="button" data-o="${o.id}" class="${S.sel === o.id ? 'sel' : ''}">${(n => n > 1 ? `<span class="pdfic">${n}<br>PDF</span>` : n ? '<span class="pdfic">PDF</span>' : '<span class="pdfic no">kein<br>PDF</span>')(docsOf(o).length)}<span class="li-t"><b>${esc(o.name)}</b><small>${esc(o.adr || 'ohne Adresse')}</small><small class="${isOld(o) ? 'old' : ''}">${o.stand ? 'Stand ' + esc(o.stand) : 'ohne Stand'}${isOld(o) ? ' – überprüfen' : ''}${S.off[o.id] === o.upd ? ' · offline ✓' : ''}</small>${o.bis ? `<small class="tmp${abgelaufen(o) ? ' ab' : ''}">${abgelaufen(o) ? 'Temporär, abgelaufen am ' : 'Temporär bis '}${dTag(o.bis)}</small>` : ''}${docsOf(o).length ? '' : '<small class="nopdf">Kein Plan hinterlegt</small>'}</span><span class="typ">${esc(o.typ || '')}</span></button></li>`).join('')
     : `<li class="empty">${S.list.length ? 'Keine Treffer.' : (S.user ? 'Noch keine Einsatzpläne. Mit «+ Plan hinzufügen» den ersten Testplan erfassen.' : 'Anmelden, um die Einsatzpläne zu sehen.')}</li>`;
 }
 let map = null, pins = null;
@@ -137,13 +145,14 @@ function renderDet() {
   d.innerHTML = `<button type="button" class="back" data-a="back">‹ Alle Einsatzpläne</button><div class="info"><span class="mute" style="font-size:13px;font-weight:700;letter-spacing:.06em">AUSGEWÄHLT</span><b>${esc(o.name)}</b>
     <div class="mute">${esc(o.adr || 'ohne Adresse')} · ${o.geo === 'linie' ? 'Strecke, Bereich ±' + RAD(o) + ' m' : o.geo === 'flaeche' ? 'Fläche + ' + RAD(o) + ' m Rand' : 'Radius ' + RAD(o) + ' m' + (eigen(o) ? ' (eigener Wert)' : ' (Standard)')}</div>
     <div class="mute">${o.stand ? 'Stand ' + esc(o.stand) : 'ohne Stand'}${o.pruef ? ' · Überprüfung ' + esc(o.pruef) : ''}</div>
+    ${o.bis ? `<div style="font-weight:700;margin-top:4px;color:${abgelaufen(o) ? 'var(--old)' : 'var(--c)'}">${abgelaufen(o) ? 'Temporärer Plan, abgelaufen am ' + dTag(o.bis) + ': erscheint bei keinem Einsatz mehr' : 'Temporärer Plan, gültig bis ' + dTag(o.bis)}</div>` : ''}
     ${D.length ? '' : '<div style="color:var(--red);font-weight:700;margin-top:4px">Kein Plan (PDF) hinterlegt</div>'}
     ${o.tags && o.tags.length ? `<div class="tags">${o.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
     ${o.bem ? `<p style="margin:8px 0 0">${esc(o.bem)}</p>` : ''}</div>
     ${D.length ? `<div class="docs"><div class="dh"><b>${D.length > 1 ? D.length + ' Pläne' : 'Plan'}</b><button type="button" class="pri" data-a="open" data-d="0">${D.length > 1 ? 'Alle ansehen' : 'Plan öffnen'}</button></div>
       <div class="ths">${D.map((x, i) => { const k = thKey(o, x), t = TH.get(k);
         return `<button type="button" class="th" data-a="open" data-d="${i}" data-k="${esc(k)}"><span class="thi">${t && t.url ? `<img alt="" src="${t.url}">` : 'PDF'}</span><span class="tht"><b>${esc(x.titel || x.name || 'Plan')}</b><small>${t ? esc(t.info) : Math.round((x.size || 0) / 1024) + ' KB'}</small></span></button>`; }).join('')}</div></div>` : ''}
-    <div class="acts">${may('bearbeiten') ? '<button type="button" data-a="edit">Bearbeiten</button>' : ''}${may('loeschen') ? '<button type="button" class="danger" data-a="del">Löschen</button>' : ''}</div>`;
+    <div class="acts">${canEdit(o) ? '<button type="button" data-a="edit">Bearbeiten</button>' : ''}${canDel(o) ? '<button type="button" class="danger" data-a="del">Löschen</button>' : ''}</div>`;
   if (D.length) thWatch(o);
 }
 /* PC/iPad: Objektseite links anstelle der Liste; Handy: unter der Karte */
@@ -204,8 +213,8 @@ $('#det').addEventListener('click', async e => {
   const a = e.target.closest('[data-a]'); if (!a) return; const o = S.list.find(x => x.id === S.sel); if (!o) return;
   if (a.dataset.a === 'back') { select(null); return; }
   if (a.dataset.a === 'open') openPdf(o, +(a.dataset.d || 0));
-  if (a.dataset.a === 'edit' && may('bearbeiten')) openForm(o);
-  if (a.dataset.a === 'del' && may('loeschen')) {
+  if (a.dataset.a === 'edit' && canEdit(o)) openForm(o);
+  if (a.dataset.a === 'del' && canDel(o)) {
     if (!confirm(`«${o.name}» mit dem Plan endgültig löschen – auf allen Geräten?`)) return;
     try { const q = await F.getDocs(F.collection(O, o.id, 'chunks')); await Promise.all(q.docs.map(d => F.deleteDoc(d.ref))); await F.deleteDoc(F.doc(O, o.id)); select(null); msg('Gelöscht'); }
     catch (err) { fail(err); }
@@ -433,6 +442,8 @@ function openForm(o) {
   fpos = o && o.lat != null ? { lat: o.lat, lng: o.lng } : null;
   fline = o ? ptsOf(o) : []; setGeo(o && o.geo ? o.geo : 'punkt', true);
   if (o) { for (const k of ['name', 'typ', 'adr', 'stand', 'pruef', 'bem', 'trig']) if (o[k] != null) f.elements[k].value = o[k]; f.elements.radius.value = RAD(o); f.elements.rStd.checked = !eigen(o); stdF(); }
+  f.elements.tmp.checked = !!(o && o.bis); f.elements.bis.value = o && o.bis ? isoTag(o.bis) : '';
+  f.elements.tmp.disabled = !!(o && o.bis && !may('bearbeiten')); tmpF(); // nur mit «bearbeiten» wird aus einem temporären ein fester Plan
   $('#dF').showModal();
   if (!fmap) {
     fmap = L.map('fMap').setView(HOME, 14);
@@ -442,7 +453,11 @@ function openForm(o) {
   }
   setTimeout(() => { fmap.invalidateSize(); if (fgeo !== 'punkt' && fline.length > 1) fmap.fitBounds(L.latLngBounds(fline).pad(.2)); else fmap.setView(fpos ? [fpos.lat, fpos.lng] : HOME, fpos ? 17 : 14); drawF(); }, 60);
 }
-$('#bAdd').onclick = () => { if (!S.user) return msg('Zuerst anmelden'); if (!may('bearbeiten')) return msg('Deine Rolle darf keine Pläne hinzufügen'); openForm(null); };
+$('#bAdd').onclick = () => { if (!S.user) return msg('Zuerst anmelden'); if (!canNew()) return msg('Deine Rolle darf keine Pläne erstellen'); openForm(null); };
+/* Temporär: Datum zeigen; wer nur erstellen darf, kann einen eigenen temporären Plan nicht zu einem festen machen */
+function tmpF() { const on = f.elements.tmp.checked; $('#bisL').hidden = !on; $('#tmpInfo').hidden = !on; f.elements.bis.required = on; }
+f.elements.tmp.addEventListener('change', tmpF);
+const isoTag = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 /* PDF im Formular: mehrere, je mit Titel; einzeln ersetzen oder entfernen */
 const okPdf = file => { if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) { msg('Bitte nur PDF-Dateien wählen'); return false; } if (file.size > MAXPDF) { msg(`«${file.name}» ist grösser als 8 MB`); return false; } return true; };
 function renderDocsF() {
@@ -486,11 +501,17 @@ f.addEventListener('submit', async e => {
   if (fgeo === 'punkt' && !fpos) { $('#fErr').textContent = 'Standort fehlt: Adresse wählen oder Karte antippen.'; return; }
   if (fgeo === 'linie' && fline.length < 2) { $('#fErr').textContent = 'Strecke fehlt: mindestens 2 Punkte auf der Karte antippen.'; return; }
   if (fgeo === 'flaeche' && fline.length < 3) { $('#fErr').textContent = 'Fläche fehlt: mindestens 3 Ecken auf der Karte antippen.'; return; }
+  let bis = null;
+  if (f.elements.tmp.checked) {
+    const m = v('bis').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) { $('#fErr').textContent = 'Temporärer Plan: bitte «Gültig bis» wählen.'; return; }
+    bis = new Date(+m[1], +m[2] - 1, +m[3], 23, 59, 59, 999).getTime();
+  }
   const repr = fgeo === 'punkt' ? fpos : (c => ({ lat: c[0], lng: c[1] }))(fgeo === 'linie' ? fline[Math.floor(fline.length / 2)] : center(fline));
   const id = edit ? edit.id : uid(), now = Date.now();
   const data = { name: v('name'), typ: v('typ'), adr: v('adr'), gemeinde: (v('adr').match(/\d{4}\s+([^,]+)$/) || [])[1] || '', lat: repr.lat, lng: repr.lng, radius: +f.elements.radius.value, geo: fgeo,
     ...(fgeo === 'punkt' ? { rEigen: !f.elements.rStd.checked } : {}), line: fgeo === 'punkt' ? [] : encL(fline),
-    stand: v('stand'), pruef: v('pruef'), tags: ftags, bem: v('bem'), trig: v('trig'), upd: now, by: S.user.email, test: true, created: edit ? (edit.created || now) : now };
+    stand: v('stand'), pruef: v('pruef'), tags: ftags, bem: v('bem'), trig: v('trig'), upd: now, by: S.user.email, test: true, created: edit ? (edit.created || now) : now,
+    bis, erst: edit ? (edit.erst || null) : String(S.user.email || '').toLowerCase() };
   $('#bSave').disabled = true;
   try {
     // ältere Pläne: Stücke ohne Kennung v bekommen eine, damit weitere PDF dazukommen können

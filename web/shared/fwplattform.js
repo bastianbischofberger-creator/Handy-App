@@ -109,8 +109,11 @@
     return old !== planDef();
   }
   const planEigen = o => !!o && (o.rEigen === true || (o.rEigen !== false && typeof o.radius === 'number' && o.radius > 0 && o.radius !== 100));
+  /* Temporäre Pläne: «bis» = Zeitpunkt (ms, Ende des gewählten Tages). Danach erscheint der Plan bei keinem Einsatz mehr, bleibt aber gespeichert. */
+  const planAktiv = o => !o || !(typeof o.bis === 'number' && o.bis > 0 && o.bis < Date.now());
   function planR(o) {
     if (!o) return 0;
+    if (!planAktiv(o)) return -1; // abgelaufen: nie ein Treffer
     if (o.geo === 'flaeche') return o.radius || 0;
     if (o.geo === 'linie') return o.radius || 100;
     return planEigen(o) && o.radius > 0 ? o.radius : planDef();
@@ -126,7 +129,7 @@
     home: def => own.lat != null ? [own.lat, own.lng] : (Array.isArray(def) ? def : [DEF.lat, DEF.lng]),
     zoom: z => own.zoom != null ? own.zoom : (z != null ? z : DEF.zoom),
     muster: () => own.muster === true,
-    planDef, setPlanDef, planR, planEigen,
+    planDef, setPlanDef, planR, planEigen, planAktiv,
     write, apply, refresh, clean
   };
 })();

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=4"></script>
-<script src="../shared/fwzugriff.js?v=16" data-app="plaene"></script>
+<script src="../shared/fwzugriff.js?v=17" data-app="plaene"></script>
 <script src="../shared/fwschnell.js?v=8" data-app="plaene" defer></script>
-<script src="../shared/fwplattform.js?v=4"></script>
+<script src="../shared/fwplattform.js?v=5"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Einsatzpläne</title>
@@ -85,6 +85,7 @@ dialog.pvd.one .pvnav.pg{display:none}
 #pvD{width:auto;max-width:46vw;min-height:38px;margin:0;padding:4px 8px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 14px Barlow,sans-serif}#pvD option{color:#16181a}
 .pvbody:focus{outline:none}
 .pdfic.no{color:var(--mute);font-size:10px;text-align:center;line-height:1.1}
+.li-t .tmp{color:var(--c);font-weight:700}.li-t .tmp.ab{color:var(--old)}
 .li-t .nopdf{color:var(--red);font-weight:700}
 #tabs{display:none}
 .docs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}.docs button{min-height:40px;padding:4px 12px;font-size:15px}
@@ -248,6 +249,9 @@ input[type=range]:disabled{opacity:.45}
         <label>Stand (Monat/Jahr)<input name="stand" placeholder="03.2026" autocomplete="off"></label>
         <label>Nächste Überprüfung<input name="pruef" placeholder="03.2028" autocomplete="off"></label>
       </div>
+      <label class="chk" id="tmpL"><input type="checkbox" name="tmp"> Temporärer Plan (z. B. Baustelle, Anlass)</label>
+      <label id="bisL" hidden>Gültig bis und mit<input type="date" name="bis"></label>
+      <p class="mute" id="tmpInfo" style="font-size:14px;margin:-4px 0 12px" hidden>Danach erscheint der Plan bei keinem Einsatz mehr. Er bleibt gespeichert, bis ihn jemand löscht.</p>
       <div class="sec">3 · WICHTIGES AUF EINEN BLICK</div>
       <div class="chips" id="cT" style="margin-bottom:12px"></div>
       <label>Auch zeigen bei Stichwort / Alarmstufe (optional, mit Komma trennen)<input name="trig" placeholder="z. B. Autobahn, A13, Tunnel, B2" autocomplete="off"></label>
@@ -290,11 +294,11 @@ input[type=range]:disabled{opacity:.45}
 <div id="msg"></div>
 <script src="config.js?v=1.0.0"></script>
 <script src="../vendor/leaflet/leaflet.js"></script>
-<script src="../shared/fwsync.js?v=3"></script>
+<script src="../shared/fwsync.js?v=4"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwpinch.js?v=1"></script>
 <script src="../shared/fwmusterplaene.js?v=6"></script>
 <script src="../shared/fwoffline.js?v=4"></script>
-<script type="module" src="app.js?v=1.11.2"></script>
+<script type="module" src="app.js?v=1.12.0"></script>
 </body>
 </html>
