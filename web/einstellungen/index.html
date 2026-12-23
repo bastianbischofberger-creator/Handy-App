@@ -73,6 +73,11 @@ dialog form{padding:18px}
 .tabs button{border-radius:999px;min-height:42px;padding:6px 11px}
 @media(max-width:480px){#clock{display:none}.top h1{font-size:20px}}
 .tabs button.on{background:var(--c);border-color:var(--c);color:#fff}
+.rpE{list-style:none;margin:0 0 8px;padding:0}.rpE li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.rpE .nr{font-weight:700;color:var(--mute);text-align:right}.rpE .ty{font-size:12px;color:var(--mute);font-weight:600}
+.rpE input,.rpE textarea{margin:0;min-height:38px;padding:6px 10px;font-size:15px}.rpE textarea{grid-column:2/4;min-height:38px;height:auto;resize:vertical}
+.rpE .bt{display:flex;gap:4px}.rpE .bt button{min-height:36px;min-width:36px;padding:0 8px}
+.rpAdd{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 10px}.rpAdd button{min-height:34px;font-size:13px;padding:3px 10px;border-radius:999px}
 .apph{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
 .apph .appico{width:44px;height:44px;border-radius:10px;flex:none}
 /* App-Symbol wie Startseite (tools/app-symbole.js) */
@@ -169,6 +174,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <div class="grp"><span class="gl">4 · Apps</span><div class="gb">
       <!-- Gleiche Reihenfolge und gleiche Namen wie die Kacheln auf der Startseite -->
       <button type="button" data-t="el">Einsatzleiter</button>
+      <button type="button" data-t="rapport">Rapporte</button>
       <button type="button" data-t="alarmstufen">Alarmstufe <small id="cA"></small></button>
       <button type="button" data-t="wiki"><span data-fw-wiki>RTL Wiki</span></button>
       <button type="button" data-t="teilen">Einsatzdaten teilen</button>
@@ -271,6 +277,16 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <p class="err" id="rhErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bRhStd">Intervall speichern</button></div>
     </form>
+  </section>
+  <section class="card" id="pRap" hidden>
+    <div class="apph"><span class="appico" style="--c:#9c2a5b" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/rapport.svg" alt=""></span><h2>Rapporte</h2><a class="btn" href="../rapport/">Zur App ›</a></div>
+    <div class="sec">STANDARD-FOLIEN PRO RAPPORTART</div>
+    <p class="mute" style="margin:0 0 8px;font-size:14.5px">Diese Folien bekommt ein neuer Rapport in der App «Rapporte» als Vorschlag: Reihenfolge, Titel und vorgegebene Stichworte. Im Einsatz lässt sich alles noch ändern. Schon vorbereitete Rapporte bleiben, wie sie sind. Welche Vorlage gilt, richtet sich nach dem Namen des Rapports («Absprache…», «Schluss…», sonst Lagerapport).</p>
+    <div class="chips" id="rpArtW" role="radiogroup" aria-label="Rapportart" style="margin-bottom:10px"></div>
+    <ol class="rpE" id="rpEList"></ol>
+    <div class="rpAdd" id="rpEAdd"></div>
+    <p class="err" id="rpErr"></p>
+    <div class="dbtn" style="justify-content:flex-start"><button type="button" class="pri" id="bRpSave">Standard speichern</button><button type="button" id="bRpStd">Eingebaute Vorlage laden</button></div>
   </section>
   <section class="card" id="pWiki" hidden>
     <div class="apph"><span class="appico" style="--c:#0f6e5c" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/wiki.svg" alt=""></span><h2 data-fw-wiki>RTL Wiki</h2><a class="btn" href="../wiki/">Zur App ›</a></div>
@@ -442,6 +458,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwnach.js?v=3"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwcl.js?v=1"></script>
-<script type="module" src="app.js?v=1.21.0"></script>
+<script src="../shared/fwrapport.js?v=3"></script>
+<script type="module" src="app.js?v=1.23.0"></script>
 </body>
 </html>

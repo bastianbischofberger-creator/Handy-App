@@ -9,7 +9,7 @@
      Der Bildschirm (elw/anzeige.html) zeigt dann rechts neben der Karte die Folie (shared/fwrapport.js), mit aktuellen Einsatzdaten.
      Die Daten schickt shared/fwelw.js – auch diese App schickt sie, solange sie offen ist (sofort beim Blättern).
    Keine neue Firestore-Regel: alles im Einsatz-Dokument (el_einsaetze, staff). */
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const RP = window.FWRapport, EL = window.FWElw;
@@ -70,6 +70,8 @@ function start() {
   if (started) return; started = true;
   // Sender wie im Einsatzleiter: schickt dem ELW-Bildschirm die Daten (sofort beim Blättern). Im Demo nicht.
   if (EL && !(window.FWDemo && FWDemo.on)) try { elwSender = EL.sender({ F, fs, onState: st => { S.elw = st; elwStatus(); } }); } catch (e) {}
+  // Standard-Folien aus Einstellungen › Apps › Rapporte
+  RP.watch(F, fs, () => render());
   subs.list = F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.eid) waehle(); else if (S.wahl) renderWahl(); }, fail);
   addEventListener('fw-einsatz', () => { S.eid = null; waehle(); });
 }
@@ -204,7 +206,7 @@ $('#edDel').onclick = () => {
   aendern(L2 => { L2.splice(i, 1); }); const N = folien(); S.sel = N[Math.min(i, N.length - 1)] ? N[Math.min(i, N.length - 1)].id : null; renderVor(); vorschauLater();
 };
 $('#fVorl').onclick = () => {
-  $('#vlList').innerHTML = Object.entries(RP.VORLAGEN).map(([k, v]) => `<button type="button" data-v="${k}" style="justify-content:flex-start;min-height:44px;font-size:15px">${esc(v.name)}<small class="mute" style="font-weight:500">&nbsp;· ${v.folien().length} Folien</small></button>`).join('');
+  $('#vlList').innerHTML = Object.entries(RP.VORLAGEN).map(([k, v]) => `<button type="button" data-v="${k}" style="justify-content:flex-start;min-height:44px;font-size:15px">${esc(v.name)}<small class="mute" style="font-weight:500">&nbsp;· ${v.folien().length} Folien${v.eigen ? ' (eigener Standard)' : ''}</small></button>`).join('');
   $('#dVorl').showModal();
 };
 $('#vlList').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S.folien = RP.VORLAGEN[b.dataset.v].folien().map(f => ({ id: RP.uid(), ...f })); S.sel = null; speichern(true); $('#dVorl').close(); render(); msg('Vorlage geladen ✓'); });
