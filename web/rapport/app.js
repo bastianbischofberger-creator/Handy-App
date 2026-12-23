@@ -163,7 +163,7 @@ function renderVor() {
   if (!S.sel && L.length) S.sel = L[0].id;
   let n = 0;
   $('#fList').innerHTML = L.length ? L.map((f, i) => { const T = RP.TYP[f.typ]; if (!f.aus) n++;
-    return `<li data-f="${esc(f.id)}" class="${f.id === S.sel ? 'on' : ''}${f.aus ? ' aus' : ''}"><span class="nr">${f.aus ? '–' : n}</span><span class="tx" data-pick><b>${esc(RP.titel(f, cur()))}</b><small>${esc(T.id === 'text' ? 'eigene Folie' : 'automatisch')}${f.text && f.typ !== 'text' ? ' + Stichworte' : ''}${f.aus ? ' · ausgeblendet' : ''}</small></span>${may ? `<span class="bt"><button type="button" data-up ${i ? '' : 'disabled'} title="Nach oben">▲</button><button type="button" data-dn ${i < L.length - 1 ? '' : 'disabled'} title="Nach unten">▼</button></span>` : ''}</li>`; }).join('')
+    return `<li data-f="${esc(f.id)}" class="${f.id === S.sel ? 'on' : ''}${f.aus ? ' aus' : ''}"><span class="nr">${f.aus ? '–' : n}</span><span class="tx" data-pick><b>${esc(RP.titel(f, cur()))}</b><small>${esc(T.id === 'text' ? 'eigene Folie' : 'automatisch')}${f.text && f.typ !== 'text' ? ' + Stichworte' : ''}${f.bau && f.bau.length ? ' + ' + f.bau.map(b => RP.TYP[b] ? RP.TYP[b].name : b).join(', ') : ''}${f.aus ? ' · ausgeblendet' : ''}</small></span>${may ? `<span class="bt"><button type="button" data-up ${i ? '' : 'disabled'} title="Nach oben">▲</button><button type="button" data-dn ${i < L.length - 1 ? '' : 'disabled'} title="Nach unten">▼</button></span>` : ''}</li>`; }).join('')
     : '<li class="empty">Noch keine Folien.</li>';
   $('#fAdd').hidden = !may; $('#fVorl').hidden = !may;
   $('#fAdd').innerHTML = '<span class="mute" style="font-size:13px;align-self:center;font-weight:600">＋ Folie:</span>' + RP.TYPEN.map(t => `<button type="button" data-add="${t.id}" title="${esc(t.info)}">${esc(t.name)}</button>`).join('');
@@ -180,6 +180,8 @@ function renderVor() {
   [$('#edT'), $('#edX')].forEach(i => { i.disabled = !may; });
   $('#edAus').hidden = $('#edDel').hidden = !may;
   $('#edAus').textContent = f.aus ? 'Wieder einblenden' : 'Ausblenden';
+  const bau = f.bau || [];
+  $('#edBau').innerHTML = RP.BAU.filter(b => b !== f.typ).map(b => `<button type="button" data-bau="${b}" class="${bau.includes(b) ? 'on' : ''}" title="${esc(RP.TYP[b].info)}"${may && (bau.includes(b) || bau.length < RP.BAU_MAX) ? '' : ' disabled'}>${bau.includes(b) ? '✓ ' : ''}${esc(RP.TYP[b].name)}</button>`).join('');
 }
 function aendern(fn) { const L = folien().map(f => ({ ...f })); fn(L); S.folien = L; speichern(); renderVor(); vorschauLater(); }
 $('#fList').addEventListener('click', e => {
@@ -199,6 +201,8 @@ $('#fAdd').addEventListener('click', e => {
 });
 $('#edT').addEventListener('input', () => aendern(L => { const f = L.find(x => x.id === S.sel); if (f) f.titel = $('#edT').value.slice(0, 80); }));
 $('#edX').addEventListener('input', () => aendern(L => { const f = L.find(x => x.id === S.sel); if (f) f.text = $('#edX').value.slice(0, 1200); }));
+$('#edBau').addEventListener('click', e => { const b = e.target.closest('[data-bau]'); if (!b) return;
+  aendern(L => { const f = L.find(x => x.id === S.sel); if (!f) return; const s = new Set(f.bau || []); if (s.has(b.dataset.bau)) s.delete(b.dataset.bau); else if (s.size < RP.BAU_MAX) s.add(b.dataset.bau); f.bau = [...s]; if (!f.bau.length) delete f.bau; }); });
 $('#edAus').onclick = () => aendern(L => { const f = L.find(x => x.id === S.sel); if (f) { if (f.aus) delete f.aus; else f.aus = true; } });
 $('#edDel').onclick = () => {
   const L = folien(), i = L.findIndex(x => x.id === S.sel); if (i < 0) return;

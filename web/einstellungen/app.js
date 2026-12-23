@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.23.0';
+const VERSION = '1.24.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -388,7 +388,7 @@ $('#fRh').addEventListener('submit', async e => {
 /* Rapporte: Standard-Folien pro Rapportart (Firestore config/rapport { vorlagen: { absprache|lage|schluss: { folien: [{ typ, titel, text }] } } }).
    Bastian 2026-12-23: «Wo kann ich die Standardpositionen und deren Titel als Grundeinstellung tätigen?» Gelesen von der App «Rapporte». */
 S.rpArt = 'absprache';
-const rpLoad = () => { const R = window.FWRapport; const o = {}; for (const k of Object.keys(R.VORLAGEN)) o[k] = R.VORLAGEN[k].folien().map(f => ({ typ: f.typ, titel: f.titel || '', text: f.text || '' })); return o; };
+const rpLoad = () => { const R = window.FWRapport; const o = {}; for (const k of Object.keys(R.VORLAGEN)) o[k] = R.VORLAGEN[k].folien().map(f => ({ typ: f.typ, titel: f.titel || '', text: f.text || '', bau: (f.bau || []).slice() })); return o; };
 function renderRap() {
   const R = window.FWRapport, box = $('#rpEList'); if (!R || !box) return;
   if (!S.rpE) { S.rpE = rpLoad(); S.rpDirty = false; }
@@ -397,25 +397,29 @@ function renderRap() {
   box.innerHTML = L.length ? L.map((f, i) => { const T = R.TYP[f.typ], auto = f.typ !== 'text';
     return `<li data-i="${i}"><span class="nr">${i + 1}</span><span><span class="ty">${esc(auto ? 'Automatisch: ' + T.name : 'Eigene Folie')}</span><input data-k="titel" maxlength="80" value="${esc(f.titel)}" placeholder="${esc(auto ? (f.typ === 'titel' ? 'Name des Rapports' : T.name) : 'Titel')}"${dis}></span>
       <span class="bt"><button type="button" data-m="-1" title="Nach oben"${i && S.user ? '' : ' disabled'}>▲</button><button type="button" data-m="1" title="Nach unten"${i < L.length - 1 && S.user ? '' : ' disabled'}>▼</button><button type="button" data-x class="danger" title="Folie entfernen"${dis}>✕</button></span>
-      <textarea data-k="text" rows="${Math.min(5, Math.max(1, (f.text || '').split('\n').length))}" maxlength="1200" placeholder="${auto ? 'Stichworte unter den Daten (freiwillig)' : 'Stichworte, eine Zeile = ein Punkt, z. B. «Polizei:»'}"${dis}>${esc(f.text)}</textarea></li>`; }).join('')
+      <textarea data-k="text" rows="${Math.min(5, Math.max(1, (f.text || '').split('\n').length))}" maxlength="1200" placeholder="${auto ? 'Stichworte unter den Daten (freiwillig)' : 'Stichworte, eine Zeile = ein Punkt, z. B. «Polizei:»'}"${dis}>${esc(f.text)}</textarea>
+      <span class="bau"><span class="ty">Dazu anzeigen:</span>${R.BAU.filter(b => b !== f.typ).map(b => { const on = (f.bau || []).includes(b); return `<button type="button" data-bau="${b}" class="${on ? 'on' : ''}" title="${esc(R.TYP[b].info)}"${S.user && (on || (f.bau || []).length < R.BAU_MAX) ? '' : ' disabled'}>${on ? '✓ ' : ''}${esc(R.TYP[b].name)}</button>`; }).join('')}</span></li>`; }).join('')
     : '<li class="mute" style="display:block">Keine Folien. Unten eine Folie hinzufügen.</li>';
   $('#rpEAdd').innerHTML = '<span class="mute" style="font-size:13px;align-self:center;font-weight:600">＋ Folie:</span>' + R.TYPEN.map(t => `<button type="button" data-add="${t.id}" title="${esc(t.info)}"${dis}>${esc(t.name)}</button>`).join('');
   $('#bRpSave').disabled = $('#bRpStd').disabled = !S.user;
 }
+const R0 = () => window.FWRapport;
 const rpSet = fn => { fn(S.rpE[S.rpArt]); S.rpDirty = true; $('#rpErr').textContent = ''; renderRap(); };
 $('#rpArtW').addEventListener('click', e => { const b = e.target.closest('[data-ra]'); if (!b) return; S.rpArt = b.dataset.ra; renderRap(); });
 $('#rpEList').addEventListener('input', e => { const i = e.target.closest('[data-k]'), li = e.target.closest('[data-i]'); if (!i || !li) return; S.rpE[S.rpArt][+li.dataset.i][i.dataset.k] = i.value; S.rpDirty = true; $('#rpErr').textContent = ''; });
 $('#rpEList').addEventListener('click', e => {
   const li = e.target.closest('[data-i]'); if (!li) return; const i = +li.dataset.i, m = e.target.closest('[data-m]');
   if (m) return rpSet(L => { const j = i + +m.dataset.m; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; });
-  if (e.target.closest('[data-x]')) rpSet(L => { L.splice(i, 1); });
+  if (e.target.closest('[data-x]')) return rpSet(L => { L.splice(i, 1); });
+  const bb = e.target.closest('[data-bau]');
+  if (bb) rpSet(L => { const f = L[i], s = new Set(f.bau || []); if (s.has(bb.dataset.bau)) s.delete(bb.dataset.bau); else if (s.size < R0().BAU_MAX) s.add(bb.dataset.bau); f.bau = [...s]; });
 });
 $('#rpEAdd').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) rpSet(L => { L.push({ typ: b.dataset.add, titel: '', text: '' }); }); });
-$('#bRpStd').onclick = () => { const R = window.FWRapport; rpSet(() => {}); S.rpE[S.rpArt] = R.STD[S.rpArt]().map(f => ({ typ: f.typ, titel: f.titel || '', text: f.text || '' })); renderRap(); $('#rpErr').style.color = ''; $('#rpErr').textContent = 'Eingebaute Vorlage geladen – mit «Standard speichern» übernehmen.'; };
+$('#bRpStd').onclick = () => { const R = window.FWRapport; rpSet(() => {}); S.rpE[S.rpArt] = R.STD[S.rpArt]().map(f => ({ typ: f.typ, titel: f.titel || '', text: f.text || '', bau: [] })); renderRap(); $('#rpErr').style.color = ''; $('#rpErr').textContent = 'Eingebaute Vorlage geladen – mit «Standard speichern» übernehmen.'; };
 $('#bRpSave').onclick = async () => {
   const R = window.FWRapport, el = $('#rpErr'); el.style.color = '';
   if (!fs || !S.user) { el.textContent = 'Bitte zuerst anmelden.'; return; }
-  const v = {}; for (const k of Object.keys(R.VORLAGEN)) v[k] = { folien: R.clean(S.rpE[k] || []).map(f => ({ typ: f.typ, titel: f.titel, text: f.text })) };
+  const v = {}; for (const k of Object.keys(R.VORLAGEN)) v[k] = { folien: R.clean(S.rpE[k] || []).map(f => ({ typ: f.typ, titel: f.titel, text: f.text, ...(f.bau ? { bau: f.bau } : {}) })) };
   el.textContent = 'Speichert …';
   try { await F.setDoc(F.doc(fs, 'config', 'rapport'), { vorlagen: v, upd: Date.now(), by: S.user.email }); }
   catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }

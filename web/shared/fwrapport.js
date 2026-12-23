@@ -19,15 +19,20 @@
     { id: 'pend', name: 'Pendenzen', info: 'Offene Aufgaben, überfällige rot' },
     { id: 'prio', name: 'Prio-Meldungen', info: 'Prio-Meldungen («!») aus dem Journal' },
     { id: 'naechster', name: 'Nächster Rapport', info: 'Art, Uhrzeit und Ort des folgenden Rapports' },
+    { id: 'karte', name: 'Karte Einsatzort', info: 'Landeskarte mit dem Einsatzort (Nadel), ohne Zeichnung der Lagekarte' },
+    { id: 'luftbild', name: 'Luftbild Einsatzort', info: 'Luftbild mit dem Einsatzort (Nadel), ohne Zeichnung der Lagekarte' },
     { id: 'text', name: 'Eigene Folie', info: 'Titel und Stichworte, frei geschrieben' }
   ];
   const TYP = Object.fromEntries(TYPEN.map(t => [t.id, t]));
+  /* Bausteine: auf jeder Folie zusätzlich anwählbar, zeigen den aktuellen Wert aus dem Einsatz (Bastian 2026-12-23) */
+  const BAU = ['lage', 'karte', 'luftbild', 'mittel', 'asue', 'ap', 'pend', 'prio', 'naechster'];
+  const BAU_MAX = 3;
 
   /* Vorschlag beim ersten Öffnen eines Rapports (danach frei änderbar) */
-  const T = (typ, titel, text) => ({ typ, titel: titel || '', text: text || '' });
+  const T = (typ, titel, text, bau) => ({ typ, titel: titel || '', text: text || '', ...(bau ? { bau } : {}) });
   const VORLAGEN = {
-    absprache: { name: 'Abspracherapport', folien: () => [T('titel'), T('lage'), T('text', 'Lage der Partner', 'Polizei:\nSanität:\nWeitere:'), T('ap'), T('text', 'Absichten und Aufträge', 'Feuerwehr:\nPolizei:\nSanität:'), T('mittel'), T('text', 'Verbindungen', 'Funkkanal:\nTelefon:'), T('naechster')] },
-    lage: { name: 'Lagerapport', folien: () => [T('titel'), T('lage'), T('text', 'Beurteilung', ''), T('asue'), T('mittel'), T('pend'), T('prio'), T('text', 'Entschluss und Aufträge', ''), T('naechster')] },
+    absprache: { name: 'Abspracherapport', folien: () => [T('titel'), T('lage', '', '', ['karte']), T('text', 'Lage der Partner', 'Polizei:\nSanität:\nWeitere:'), T('ap'), T('text', 'Absichten und Aufträge', 'Feuerwehr:\nPolizei:\nSanität:'), T('mittel'), T('text', 'Verbindungen', 'Funkkanal:\nTelefon:'), T('naechster')] },
+    lage: { name: 'Lagerapport', folien: () => [T('titel'), T('lage', '', '', ['karte']), T('text', 'Beurteilung', ''), T('asue'), T('mittel'), T('pend'), T('prio'), T('text', 'Entschluss und Aufträge', ''), T('naechster')] },
     schluss: { name: 'Schlussrapport', folien: () => [T('titel'), T('lage'), T('mittel'), T('text', 'Rückblick', 'Was lief gut:\nWas verbessern:'), T('text', 'Retablierung', ''), T('pend')] }
   };
   /* Eigene Standard-Folien aus Einstellungen › Apps › Rapporte (config/rapport { vorlagen: { absprache|lage|schluss: { folien } } }).
@@ -37,7 +42,7 @@
   function setVorlagen(cfg, merken) {
     const v = cfg && cfg.vorlagen && typeof cfg.vorlagen === 'object' ? cfg.vorlagen : {};
     for (const k of Object.keys(VORLAGEN)) {
-      const L = v[k] && Array.isArray(v[k].folien) ? clean(v[k].folien).map(f => ({ typ: f.typ, titel: f.titel, text: f.text })) : null;
+      const L = v[k] && Array.isArray(v[k].folien) ? clean(v[k].folien).map(f => ({ typ: f.typ, titel: f.titel, text: f.text, ...(f.bau ? { bau: f.bau } : {}) })) : null;
       VORLAGEN[k].folien = L && L.length ? () => L.map(f => ({ ...f })) : STD[k];
       VORLAGEN[k].eigen = !!(L && L.length);
     }
@@ -49,7 +54,8 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   /* Folien aufräumen: nur bekannte Typen, Texte begrenzt (gilt beim Speichern und beim Senden) */
   function clean(l) {
-    return (Array.isArray(l) ? l : []).filter(f => f && TYP[f.typ]).slice(0, 30).map(f => ({ id: String(f.id || uid()).slice(0, 20), typ: f.typ, titel: String(f.titel || '').slice(0, 80), text: String(f.text || '').slice(0, 1200), ...(f.aus ? { aus: true } : {}) }));
+    return (Array.isArray(l) ? l : []).filter(f => f && TYP[f.typ]).slice(0, 30).map(f => ({ id: String(f.id || uid()).slice(0, 20), typ: f.typ, titel: String(f.titel || '').slice(0, 80), text: String(f.text || '').slice(0, 1200), ...(f.aus ? { aus: true } : {}),
+      ...(Array.isArray(f.bau) && f.bau.some(b => BAU.includes(b) && b !== f.typ) ? { bau: [...new Set(f.bau)].filter(b => BAU.includes(b) && b !== f.typ).slice(0, BAU_MAX) } : {}) }));
   }
   const titel = (f, rp) => f.titel || (f.typ === 'titel' ? (rp && rp.art) || 'Rapport' : TYP[f.typ] ? TYP[f.typ].name : 'Folie');
   const sichtbar = l => clean(l).filter(f => !f.aus);
@@ -75,7 +81,22 @@
     }).join('') + '</ul>';
   }
 
+  /* Karte ohne Zeichnung: Kacheln von swisstopo um den Einsatzort, Nadel in der Mitte (reines HTML, kein Kartenprogramm nötig) */
+  const LAYER = { karte: 'ch.swisstopo.pixelkarte-farbe', luftbild: 'ch.swisstopo.swissimage' };
+  function kartenbild(rp, art, klein) {
+    const E = rp.e || {}; if (E.lat == null) return leer('Kein Einsatzort mit Koordinaten.');
+    const z = art === 'luftbild' ? 18 : 16, n = 2 ** z, la = E.lat * Math.PI / 180;
+    const x = (E.lng + 180) / 360 * n, y = (1 - Math.log(Math.tan(la) + 1 / Math.cos(la)) / Math.PI) / 2 * n;
+    const T = 9, x0 = Math.floor(x), y0 = Math.floor(y); let tiles = '';
+    for (let dx = -3; dx <= 3; dx++) for (let dy = -2; dy <= 2; dy++) {
+      const tx = x0 + dx, ty = y0 + dy;
+      tiles += `<img src="https://wmts.geo.admin.ch/1.0.0/${LAYER[art]}/default/current/3857/${z}/${tx}/${ty}.jpeg" alt="" style="left:calc(50% + ${((tx - x) * T).toFixed(3)}em);top:calc(50% + ${((ty - y) * T).toFixed(3)}em)">`;
+    }
+    return `<div class="rpmap${klein ? ' klein' : ''}">${tiles}<span class="rppin"></span><span class="rpatt">© swisstopo</span>${E.adr ? `<span class="rpadr">${esc(E.adr)}</span>` : ''}</div>`;
+  }
   const INHALT = {
+    karte(f, rp, o) { return kartenbild(rp, 'karte', o.klein) + punkte(f.text); },
+    luftbild(f, rp, o) { return kartenbild(rp, 'luftbild', o.klein) + punkte(f.text); },
     titel(f, rp, o) {
       const L = (rp.folien || []).map((x, i) => ({ x, i })).filter(z => z.x.typ !== 'titel');
       const E = rp.e || {};
@@ -141,6 +162,9 @@
     if (!n) return `<div class="rpv"><div class="rpk"><span>${esc(rp && rp.art || 'Rapport')}</span></div><div class="rpb">${leer('Keine Folien vorbereitet.')}</div></div>`;
     const i = Math.max(0, Math.min(n - 1, +idx || 0)), f = L[i];
     let body = ''; try { body = (INHALT[f.typ] || INHALT.text)(f, rp, Object.assign({}, o, { idx: i })); } catch (e) { body = leer('Folie kann nicht angezeigt werden.'); }
+    // Angewählte Bausteine unter dem Inhalt, je mit kleinem Titel
+    for (const b of f.bau || []) { if (!INHALT[b] || b === f.typ) continue; let h = ''; try { h = INHALT[b]({ text: '' }, rp, Object.assign({}, o, { idx: i, klein: true })); } catch (e) { h = ''; }
+      body += `<div class="rps">${esc(TYP[b].name)}</div>${h}`; }
     return `<div class="rpv${f.typ === 'titel' || f.typ === 'naechster' ? ' mitte' : ''}">
       <div class="rpk"><span>${f.typ === 'titel' ? '' : `<img class="rplk" src="${logo(o)}" alt="">`}${o.live ? '<i class="rpd"></i>' : ''}${esc(rp.art || 'Rapport')}${rp.t ? ' · ' + hm(rp.t) : ''}</span><span>${i + 1} / ${n}</span></div>
       ${f.typ === 'titel' ? '' : `<h3>${esc(titel(f, rp))}</h3>`}
@@ -174,10 +198,16 @@
 .rpv .rpr.rotl{border-left:.3em solid #ff3b3b;padding-left:.4em}.rpv .rpr.rotl .rpv2{color:#ff6b6b}
 .rpv .rpi{flex:none;width:1.9em;height:1.9em;background:#fff;border-radius:.25em;display:grid;place-items:center}.rpv .rpi svg{width:1.6em;height:1.6em;display:block}
 .rpv .rpz{display:flex;flex-wrap:wrap;gap:.3em 1.2em;font-size:1.1em;color:#c5ced8;margin-bottom:.3em}.rpv .rpz b{font:700 1.7em/1 "Barlow Condensed",sans-serif;color:#fff;margin-right:.2em}.rpv .rpz .rot b{color:#ff5a5a}
+.rpv .rpmap{position:relative;height:14em;border-radius:.4em;overflow:hidden;background:#1b222b;margin:.3em 0;border:.08em solid #26313d}.rpv .rpmap.klein{height:9em}
+.rpv .rpb>.rpmap:first-child:not(.klein){height:calc(100% - .6em);min-height:12em}
+.rpv .rpmap img{position:absolute;width:9em;height:9em;max-width:none}
+.rpv .rppin{position:absolute;left:50%;top:50%;width:1.5em;height:1.5em;margin:-1.5em 0 0 -.75em;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c8102e;border:.2em solid #fff;box-shadow:0 .1em .4em rgba(0,0,0,.6)}
+.rpv .rpatt{position:absolute;right:.3em;bottom:.2em;font-size:.55em;color:#fff;background:rgba(0,0,0,.45);padding:0 .3em;border-radius:.2em}
+.rpv .rpadr{position:absolute;left:.4em;top:.4em;font-size:.8em;font-weight:700;color:#fff;background:rgba(11,15,20,.78);padding:.15em .5em;border-radius:.3em}
 .rpv .rpc{display:flex;flex-wrap:wrap;gap:.3em}.rpv .rpc span{background:#26313d;border-radius:.35em;padding:.15em .5em;font-weight:700}.rpv .rpc.ex span{background:#1d2a38;color:#c5ced8}`;
   try { const c = JSON.parse(localStorage.getItem(VKEY) || 'null'); if (c) setVorlagen(c, false); } catch (e) {}
   function css() { if (document.getElementById('fwrp-css')) return; const s = document.createElement('style'); s.id = 'fwrp-css'; s.textContent = CSS; document.head.appendChild(s); }
 
-  window.FWRapport = { TYPEN, TYP, VORLAGEN, STD, setVorlagen, watch, vorlageFuer, clean, sichtbar, titel, folie, css, uid,
+  window.FWRapport = { TYPEN, TYP, BAU, BAU_MAX, VORLAGEN, STD, setVorlagen, watch, vorlageFuer, clean, sichtbar, titel, folie, css, uid,
     neu: (art) => VORLAGEN[vorlageFuer(art)].folien().map(f => ({ id: uid(), ...f })) };
 })();
