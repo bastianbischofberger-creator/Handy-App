@@ -102,7 +102,7 @@ function renderAuftrag() {
   const dup = v => team.filter(t => t.v === v).length > 1;
   const teamHtml = team.map(t => { const nm = esc(t.v + (dup(t.v) && t.n ? ' ' + t.n[0] + '.' : '')); return t.lead ? `<b>${nm}</b>` : nm; }).join(', ');
   const rows = [['Beschreibung', esc(a.text)], ['Meldung von', esc([a.melder, a.tel].filter(Boolean).join(' · '))], ['Team', teamHtml],
-    ['Mittel', esc((a.mittel || []).join(', '))], ['Lage (Reko)', !reko ? esc(a.lageReko) : '']].filter(r => r[1]);
+    ['Fahrzeuge', esc((a.mittel || []).join(', '))], ['Lage (Reko)', !reko ? esc(a.lageReko) : '']].filter(r => r[1]);
   const files = Array.isArray(a.anh) ? a.anh : [], unseen = files.filter(f => !seenSet(a.aid).has(f.id)).length;
   const vor = a.vorOrt || localVor[a.aid];
   let btns = '';
