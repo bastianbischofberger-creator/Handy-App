@@ -30,18 +30,18 @@
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
   const STD_HIDE = FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : [];
-  const WS = [2, 3, 4, 6], WN = { 2: 'Schmal', 3: 'Halb', 4: 'Breit', 6: 'Ganz' }, HMAX = 4;
+  const WS = [2, 3, 4, 6], WN = { 2: 'Schmal', 3: 'Halb', 4: 'Breit', 6: 'Ganz' }, HMAX = 6;
   const KEY = FU ? 'fu-felder' : 'el-felder';
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const std = () => ({ order: [...STD_ORDER], w: {}, h: {}, hide: [...STD_HIDE], zu: [], t: 0 });
+  const std = () => ({ order: [...STD_ORDER], w: {}, h: {}, hide: [...STD_HIDE], zu: [], pin: [], t: 0 });
   function clean(L) {
     const d = std(); if (!L || typeof L !== 'object') return d;
     const ids = STD_ORDER, order = (Array.isArray(L.order) ? L.order : []).filter(x => ids.includes(x));
     ids.forEach(x => { if (!order.includes(x)) order.splice(Math.min(ids.indexOf(x), order.length), 0, x); });   // neue Felder an ihrem Standardplatz
     const w = {}, h = {};
     for (const x of ids) { if (L.w && WS.includes(L.w[x])) w[x] = L.w[x]; if (L.h && L.h[x] >= 1 && L.h[x] <= HMAX) h[x] = Math.round(L.h[x]); }
-    return { order, w, h, hide: (Array.isArray(L.hide) ? L.hide : []).filter(x => ids.includes(x)), zu: (Array.isArray(L.zu) ? L.zu : []).filter(x => ids.includes(x)), t: +L.t || 0 };
+    return { order, w, h, hide: (Array.isArray(L.hide) ? L.hide : []).filter(x => ids.includes(x)), zu: (Array.isArray(L.zu) ? L.zu : []).filter(x => ids.includes(x)), pin: (Array.isArray(L.pin) ? L.pin : []).filter(x => ids.includes(x)), t: +L.t || 0 };
   }
   let LAY = (() => { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return std(); } })();
   let edit = false, cloud = null;   // cloud = { save(L) } vom app.js
@@ -62,6 +62,14 @@
       s.classList.toggle('zu', zu);
       if (h2 && !h2.querySelector('.zuI')) { const i = document.createElement('span'); i.className = 'zuI'; i.setAttribute('aria-hidden', 'true'); h2.prepend(i); h2.classList.add('zuH'); h2.title = 'Antippen: Feld zu- oder aufklappen'; }
       if (h2) h2.setAttribute('aria-expanded', String(!zu));
+      // Direkt am Feld (Bastian 2026-12-23): Griff unten rechts = Höhe ziehen, Nadel im Titel = Feld fixieren
+      const pin = LAY.pin.includes(id); s.classList.toggle('pin', pin);
+      let pb = h2 && h2.querySelector(':scope > .pinB');
+      if (h2 && !pb) { pb = document.createElement('button'); pb.type = 'button'; pb.className = 'pinB'; pb.innerHTML = PIN_SVG; h2.appendChild(pb); }
+      if (pb) { pb.hidden = edit; pb.setAttribute('aria-pressed', String(pin)); pb.title = pin ? 'Fixiert – antippen zum Lösen' : 'Feld fixieren (Grösse und Zuklappen sperren)'; pb.setAttribute('aria-label', pb.title); }
+      let gz = s.querySelector(':scope > .wgz');
+      if (!gz) { gz = document.createElement('div'); gz.className = 'wgz'; gz.title = 'Ziehen: Feld höher oder niedriger'; gz.setAttribute('aria-hidden', 'true'); gz.innerHTML = GRIP_SVG; s.appendChild(gz); }
+      gz.hidden = edit || zu || pin;
       paint(id);
       let o = s.querySelector(':scope > .wgo');
       if (edit && !o) { o = document.createElement('div'); o.className = 'wgo'; s.appendChild(o); }
@@ -94,8 +102,29 @@
     paint(id);
   }
   function toggle(id) {
+    if (LAY.pin.includes(id) && !LAY.zu.includes(id)) { nudge(id); return; }   // fixiertes Feld klappt nicht aus Versehen zu
     if (LAY.zu.includes(id)) LAY.zu = LAY.zu.filter(x => x !== id); else LAY.zu = [...LAY.zu, id];
     SEEN[id] = CUR[id]; save(); apply();
+  }
+  function pinT(id) { LAY.pin = LAY.pin.includes(id) ? LAY.pin.filter(x => x !== id) : [...LAY.pin, id]; save(); apply(); }
+  function nudge(id) { const s = el(id); if (!s) return; s.classList.remove('nudge'); void s.offsetWidth; s.classList.add('nudge'); setTimeout(() => s.classList.remove('nudge'), 700); }
+  /* Höhe mit dem Griff: in den gleichen Stufen wie unter «Felder anordnen» (1–6), schnappt beim Ziehen ein */
+  let rz = null;
+  function stepPx(n) { const cs = getComputedStyle($('#wg')), r = parseFloat(cs.gridAutoRows) || 66, g = parseFloat(cs.rowGap) || 12; return 2 * n * r + (2 * n - 1) * g; }
+  function rzDown(e) {
+    const gz = e.target.closest('.wgz'); if (!gz || edit || e.button > 0) return; const s = gz.parentElement, id = s.dataset.feld;
+    e.preventDefault(); rz = { id, y: e.clientY, h0: s.getBoundingClientRect().height, n: H(id), pid: e.pointerId }; s.classList.add('rz');
+    try { gz.setPointerCapture(e.pointerId); } catch (x) {}
+  }
+  function rzMove(e) {
+    if (!rz || e.pointerId !== rz.pid) return; e.preventDefault();
+    const want = rz.h0 + (e.clientY - rz.y); let n = 1, best = Infinity;
+    for (let k = 1; k <= HMAX; k++) { const d = Math.abs(stepPx(k) - want); if (d < best) { best = d; n = k; } }
+    if (n !== rz.n) { rz.n = n; el(rz.id).dataset.h = n; if (navigator.vibrate) try { navigator.vibrate(6); } catch (x) {} window.dispatchEvent(new Event('el-felder')); }
+  }
+  function rzUp(e) {
+    if (!rz || e.pointerId !== rz.pid) return; const s = el(rz.id); if (s) s.classList.remove('rz');
+    if (rz.n !== H(rz.id)) { LAY.h[rz.id] = rz.n; save(); apply(); } rz = null;
   }
   function save() {
     LAY.t = Date.now();
@@ -141,6 +170,8 @@
 
   function init() {
     const wg = $('#wg'); if (!wg) return;
+    wg.addEventListener('click', e => { const b = e.target.closest('.pinB'); if (b && !edit) { e.stopPropagation(); pinT(b.closest('[data-feld]').dataset.feld); } });
+    wg.addEventListener('pointerdown', rzDown); addEventListener('pointermove', rzMove, { passive: false }); addEventListener('pointerup', rzUp); addEventListener('pointercancel', rzUp);
     wg.addEventListener('click', e => {
       if (edit) return; const h = e.target.closest('#wg > .card > h2'); if (!h || e.target.closest('a,button,select,input,textarea,label')) return;
       toggle(h.parentElement.dataset.feld); });
@@ -157,6 +188,26 @@
     addEventListener('fw-zugriff', apply);
     apply();
   }
+
+  const PIN_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6z"/><path d="M12 15v6"/></svg>';
+  const GRIP_SVG = '<svg viewBox="0 0 24 12" width="30" height="15" aria-hidden="true"><path d="M3 4h18M3 8h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  /* Aussehen von Griff und Nadel (hier statt in jeder index.html, gilt für Einsatzleiter und Führungsunterstützung) */
+  const css = document.createElement('style');
+  css.textContent = `.wg>.card[data-h="5"]{grid-row:span 10}.wg>.card[data-h="6"]{grid-row:span 12}
+.wg>.card:not(.zu):not(.pin):has(> .wgz:not([hidden])){padding-bottom:24px}
+.wgz{position:absolute;right:8px;bottom:0;width:64px;height:24px;display:grid;place-items:center;color:var(--mute);cursor:ns-resize;touch-action:none;z-index:6;border-radius:8px 8px 0 0;-webkit-tap-highlight-color:transparent}
+.wgz:hover,.wg>.card.rz .wgz{color:var(--ink);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.wg>.card.rz{border-color:var(--c);box-shadow:0 0 0 2px var(--c);user-select:none;-webkit-user-select:none}
+.pinB{flex:none;order:9;width:34px;min-width:34px;min-height:34px !important;padding:0 !important;border:0 !important;background:transparent !important;color:var(--mute) !important;border-radius:8px;opacity:.55}
+.pinB{margin-left:auto}.wg>.card>h2>:is(a,.addcl,.btn,select)~.pinB{margin-left:0}
+.pinB:hover{opacity:1}.pinB[aria-pressed="true"]{opacity:1;color:var(--c) !important;background:color-mix(in srgb,var(--c) 14%,transparent) !important}
+.pinB[aria-pressed="true"] svg{transform:rotate(30deg)}
+.wg>.card.pin{border-color:var(--c)}
+.wg>.card.zu.alarm .pinB{color:#fff !important}
+.wg>.card.nudge{animation:fwNudge .5s}
+@keyframes fwNudge{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+@media(prefers-reduced-motion:reduce){.wg>.card.nudge{animation:none}}`;
+  document.head.appendChild(css);
 
   window.FWFelder = {
     FELDER,
