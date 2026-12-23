@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.23.0';
+const VERSION = '0.24.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -1443,111 +1443,137 @@ async function blattFotos(a) {
   return out;
 }
 const navUrl = a => a.lat != null && a.lng != null ? `https://www.google.com/maps/dir/?api=1&destination=${(+a.lat).toFixed(6)},${(+a.lng).toFixed(6)}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.adresse || '')}`;
+/* Bausteine: 1 Erfassung · 2 Reko · 3 Disposition · 4 Vor Ort / Zwischenmeldungen · 5 Abschluss.
+   Was erfasst ist, steht drin; was noch fehlt, hat leere Linien/Kästchen → bei einem Ausfall auf Papier weiterarbeiten.
+   a.leer = leeres Blatt zum Vorausdrucken. */
 function blattSeite(doc, a, karte, fotos, first) {
   if (!first) doc.addPage('a4', 'portrait');
-  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 34, CW = W - 2 * M; let y = M;
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 32, CW = W - 2 * M; let y = M;
+  const GREY = '#9a958f', SOFT = '#f1efec';
   const font = (s, b, c) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(s); doc.setTextColor(c || INK); };
   const t = (x, yy, s, size, b, c, o) => { font(size, b, c); doc.text(clean(s), x, yy, { baseline: 'top', ...(o || {}) }); };
-  const wrap = (s, w, size, b) => { font(size, b); return doc.splitTextToSize(clean(s || '-'), w); };
+  const wrap = (s, w, size, b) => { font(size, b); return doc.splitTextToSize(clean(s || ''), w); };
   const bottom = H - M - 18, need = h => { if (y + h > bottom) { doc.addPage('a4', 'portrait'); y = M; } };
-  const abg = a.status === 'abg', reko = a.status === 'reko', pc = window.FWPlattform ? FWPlattform.prio() : { bg: '#ffe600', ink: '#16181a' };
-  const titel = abg ? 'Auftragsrapport' : reko ? 'Reko-Auftrag' : 'Auftragsblatt';
+  const leer = !!a.leer, abg = a.status === 'abg', pc = window.FWPlattform ? FWPlattform.prio() : { bg: '#ffe600', ink: '#16181a' };
+  const ul = (x, yy, w) => { doc.setDrawColor(GREY); doc.setLineWidth(.6); doc.line(x, yy, x + w, yy); };
+  /* Feld: Bezeichnung links, Wert oder leere Linie(n) rechts; gibt die Höhe zurück */
+  const fld = (x, yy, w, lab, val, minL, lw) => { lw = lw ?? 78; if (abg && !val) { val = '-'; minL = 1; } t(x, yy + 2, lab, 7.5, 1, MUTE); const ls = val ? wrap(val, w - lw, 9.5) : [];
+    const n = Math.max(ls.length, minL || 1); for (let i = 0; i < n; i++) { if (ls[i]) t(x + lw, yy + i * 14, ls[i], 9.5); else ul(x + lw, yy + i * 14 + 11, w - lw); } return n * 14 + 2; };
+  const tim = (x, yy, lab, v, lw) => { lw = lw ?? 44; t(x, yy + 2, lab, 7.5, 1, MUTE); if (v) t(x + lw, yy, hm(v) + ' Uhr', 9.5, 1); else if (abg) t(x + lw, yy, '-', 9.5); else t(x + lw, yy - 1, '___ : ___ Uhr', 9.5, 0, GREY); };
+  const cb = (x, yy, lab, on) => { doc.setDrawColor(INK); doc.setLineWidth(.7); doc.rect(x, yy, 9, 9); if (on) { doc.setLineWidth(1.4); doc.line(x + 1.5, yy + 1.5, x + 7.5, yy + 7.5); doc.line(x + 7.5, yy + 1.5, x + 1.5, yy + 7.5); } t(x + 13, yy + .5, lab, 9); font(9); return 13 + doc.getTextWidth(clean(lab)) + 12; };
+  const cbs = (x, yy, list) => { let xx = x; list.forEach(([l, on]) => { xx += cb(xx, yy, l, on); }); };
+  /* Baustein mit Kopf (Nummer + Titel) und Rahmen rundherum */
+  const block = (nr, titel, status, h, draw) => { need(h); const y0 = y; doc.setFillColor(SOFT); doc.rect(M, y0, CW, 18, 'F');
+    doc.setFillColor(RED); doc.circle(M + 11, y0 + 9, 6.5, 'F'); t(M + 11, y0 + 4.5, String(nr), 8.5, 1, '#ffffff', { align: 'center' }); t(M + 23, y0 + 4, titel, 10.5, 1);
+    if (status) t(W - M - 6, y0 + 5, status, 8, 1, status === 'erledigt' ? '#1d7a3a' : MUTE, { align: 'right' });
+    y = y0 + 24; draw(); y += 4; doc.setDrawColor(LINE); doc.setLineWidth(.9); doc.rect(M, y0, CW, y - y0); y += 6; };
   // Kopf
-  try { const img = $('#logo'), c = document.createElement('canvas'); c.width = img.naturalWidth || 220; c.height = img.naturalHeight || 229; c.getContext('2d').drawImage(img, 0, 0); doc.addImage(c.toDataURL('image/png'), 'PNG', M, y, 40, 42); } catch (e) {}
-  t(M + 52, y + 1, titel, 18, 1); t(M + 52, y + 23, [S.settings.org, S.meta.name].filter(Boolean).join(' - '), 9, 0, MUTE);
-  doc.setFillColor(RED); doc.roundedRect(W - M - 62, y, 62, 42, 5, 5, 'F'); t(W - M - 31, y + 3, 'Auftrag', 7.5, 1, '#ffffff', { align: 'center' }); t(W - M - 31, y + 12, String(a.nr), 24, 1, '#ffffff', { align: 'center' });
-  y += 50; doc.setFillColor(RED); doc.rect(M, y, CW, 2, 'F'); y += 8;
-  // Priorität / Status
-  const st = a.status === 'bew' ? (a.sub === 'vorort' ? 'Vor Ort tätig' : 'Disponiert') : STL[a.status];
-  if (a.prio === 'D') { doc.setFillColor(pc.bg); doc.rect(M, y, CW, 22, 'F'); t(M + 8, y + 5, 'DRINGLICHER EINSATZ' + (a.sosi ? ' - MIT SONDERSIGNAL' : ''), 12, 1, pc.ink); t(W - M - 8, y + 7, 'Status: ' + st, 9, 1, pc.ink, { align: 'right' }); y += 28; }
-  else { t(M, y + 2, 'Priorität: ' + (PRIO_L[a.prio] || 'ohne Prio'), 10, 1); t(W - M, y + 2, 'Status: ' + st, 10, 1, MUTE, { align: 'right' }); y += 18; }
-  // Art + Adresse
-  wrap(a.art, CW, 17, 1).forEach(l => { t(M, y, l, 17, 1); y += 20; });
-  wrap(a.adresse, CW, 13, 0).forEach(l => { t(M, y, l, 13, 0); y += 16; });
-  if (a.lat != null) { t(M, y, `Koordinaten ${(+a.lat).toFixed(5)}, ${(+a.lng).toFixed(5)}`, 8, 0, MUTE); y += 11; }
-  y += 6;
-  // Angaben (zweispaltig: Bezeichnung | Inhalt)
-  const ids = reko ? (a.reko && a.reko.ids || []) : a.status === 'bew' || abg ? (a.assigned || []) : [];
+  const titel = leer ? 'Auftragsblatt' : abg ? 'Auftragsrapport' : 'Auftragsblatt';
+  try { const img = $('#logo'), c = document.createElement('canvas'); c.width = img.naturalWidth || 220; c.height = img.naturalHeight || 229; c.getContext('2d').drawImage(img, 0, 0); doc.addImage(c.toDataURL('image/png'), 'PNG', M, y, 36, 38); } catch (e) {}
+  t(M + 46, y + 1, titel, 17, 1); t(M + 46, y + 21, [S.settings.org, leer ? 'Ereignis: ______________________' : S.meta.name].filter(Boolean).join(' - '), 9, 0, MUTE);
+  doc.setFillColor(RED); doc.roundedRect(W - M - 62, y, 62, 38, 5, 5, 'F'); t(W - M - 31, y + 3, 'Auftrag', 7.5, 1, '#ffffff', { align: 'center' });
+  if (leer) { doc.setFillColor('#ffffff'); doc.rect(W - M - 52, y + 13, 42, 20, 'F'); } else t(W - M - 31, y + 11, String(a.nr), 22, 1, '#ffffff', { align: 'center' });
+  y += 44; doc.setFillColor(RED); doc.rect(M, y, CW, 2, 'F'); y += 6;
+  if (!leer) { const st = a.status === 'bew' ? (a.sub === 'vorort' ? 'Vor Ort tätig' : 'Disponiert') : STL[a.status];
+    if (a.prio === 'D') { doc.setFillColor(pc.bg); doc.rect(M, y, CW, 18, 'F'); t(M + 8, y + 4, 'DRINGLICHER EINSATZ' + (a.sosi ? ' - MIT SONDERSIGNAL' : ''), 11, 1, pc.ink); t(W - M - 8, y + 5, 'Stand: ' + st, 8.5, 1, pc.ink, { align: 'right' }); y += 24; }
+    else { t(W - M, y, 'Stand: ' + st + ' - ' + dt(Date.now()), 8, 1, MUTE, { align: 'right' }); y += 12; } }
+  const reko = a.reko, ids = (a.status === 'bew' || abg) ? (a.assigned || []) : [], tr = a.transp || {};
   const pers = ids.filter(i => personal().some(p => p.id === i)), mitt = ids.filter(i => mittel().some(m => m.id === i));
-  const lead = reko ? a.reko && a.reko.lead : a.lead, tr = a.transp || {};
-  const persTxt = pers.map(i => pName(personal().find(p => p.id === i)) + (i === lead ? ' (Führung)' : '') + (Object.values(tr).includes(i) ? ' (Fahrer)' : '')).join(', ');
+  const persTxt = pers.map(i => pName(personal().find(p => p.id === i)) + (i === a.lead ? ' (Führung)' : '') + (Object.values(tr).includes(i) ? ' (Fahrer)' : '')).join(', ');
   const mitTxt = mitt.map(i => resName(i) + (i in tr ? ' (nur Transport' + (tr[i] ? ', Fahrer ' + resName(tr[i]) : '') + ')' : '')).join(', ');
-  const rows = [['Eingang', `${dt(a.tEin)} - ${a.quelle || ''}`], ['Meldende Person', [a.melder, a.tel].filter(Boolean).join(' - ')], ['Beschreibung', a.text],
-    ['Reko', a.reko ? `${a.reko.wer.join(', ')} - ${hm(a.reko.t)}${a.reko.vorOrt ? ' - vor Ort ' + hm(a.reko.vorOrt) : ''}${a.reko.tEnd ? ' - fertig ' + hm(a.reko.tEnd) : ''}` : (a.ohneReko ? 'ohne Reko' : '')],
-    ['Lagebeurteilung', a.lageReko], ['Benötigt', a.bedarf ? bedarfText(a.bedarf) + (a.dauer ? ' - ca. ' + a.dauer : '') : ''],
-    [reko ? 'Reko durch' : 'Personal', persTxt + (pers.length > 1 ? ` (${pers.length} AdF)` : '')], ['Mittel', mitTxt], ['Weiteres', ids.length ? a.extra : ''],
-    ['Material vor Ort', (a.belassen || []).length || a.belassenFrei ? [...(a.belassen || []).map(resName), a.belassenFrei].filter(Boolean).join(', ') : ''],
-    ['Folgeauftrag', a.parent ? 'von Auftrag ' + a.parentNr : a.folge ? 'Auftrag ' + a.folgeNr : '']].filter(r => r[1]);
-  if (abg || a.status === 'bew') rows.push(['Zeiten', [a.tDisp ? 'Disponiert ' + hm(a.tDisp) : '', a.tVorOrt ? 'Vor Ort ' + hm(a.tVorOrt) : '', a.tAbg && abg ? 'Abgeschlossen ' + hm(a.tAbg) : ''].filter(Boolean).join(' - ')]);
-  if (abg && a.abschluss) rows.push(['Abschluss', a.abschluss]);
-  const LW = 96;
-  for (const [k, v] of rows.filter(r => r[1])) { const ls = wrap(v, CW - LW, 10, 0); need(ls.length * 12.5 + 4); t(M, y, k, 8.5, 1, MUTE); ls.forEach((l, i) => t(M + LW, y + i * 12.5 - 1, l, 10, 0)); y += ls.length * 12.5 + 4; doc.setFillColor(LINE); doc.rect(M, y - 1.5, CW, .5, 'F'); y += 2; }
-  // Zwischenmeldungen
-  if ((a.zw || []).length) { need(30); y += 4; t(M, y, 'Zwischenmeldungen', 11, 1, RED); y += 15;
-    for (const z of a.zw) { const nf = bedarfText({ adf: z.adf, m: z.m }); const ls = wrap([z.text, nf ? 'Nachforderung ' + nf : '', z.rest ? 'Restdauer ' + z.rest : ''].filter(Boolean).join(' - '), CW - LW, 9.5);
-      need(ls.length * 12 + 3); t(M, y, hm(z.t) + ' ' + (z.von || ''), 8.5, 1, MUTE); ls.forEach((l, i) => t(M + LW, y + i * 12 - 1, l, 9.5)); y += ls.length * 12 + 3; } }
-  // Karte + QR-Code Navigation
-  y += 6; const kh = 168, kw = kh * 1.5;
-  need(kh + 14);
-  if (karte) { doc.addImage(karte, 'JPEG', M, y, kw, kh); doc.setDrawColor(LINE); doc.setLineWidth(.8); doc.rect(M, y, kw, kh); font(6, 0, MUTE); doc.text('Karte (c) swisstopo', M + kw - 3, y + kh - 3, { align: 'right' }); }
-  else { doc.setDrawColor(LINE); doc.setLineWidth(.8); doc.rect(M, y, kw, kh); t(M + kw / 2, y + kh / 2 - 5, a.lat == null ? 'Keine Koordinaten erfasst' : 'Karte nicht verfügbar (ohne Internet)', 9, 0, MUTE, { align: 'center' }); }
-  // QR-Codes rechts neben der Karte: Navigation + Anmeldung Depot (gleicher Code wie im Depot, nur solange das Ereignis läuft)
-  const qrs = [['Navigation', 'Zur Adresse (Google Maps)', navUrl(a)]];
-  if (!S.meta.closed && !abg && S.eid) qrs.push(['Handy Depot-Anmeldung', 'Handy geschlossen? Neu scannen, dann ist der Auftrag wieder da', ciUrl()]);
-  if (window.qrcode) { const x0 = M + kw + 12, aw = W - M - x0, gw = aw / qrs.length, qs = Math.min(108, gw - 14);
-    qrs.forEach(([tt, sub, url], k) => { const q = window.qrcode(0, 'M'); q.addData(url); q.make(); const n = q.getModuleCount(), cell = qs / n, gx = x0 + k * gw, qx = gx + (gw - qs) / 2, qy = y + 16;
-      if (k) { doc.setFillColor(LINE); doc.rect(gx - 1, y, .8, kh, 'F'); }
-      t(gx + gw / 2, y, tt, 9, 1, k ? RED : INK, { align: 'center' });
-      doc.setFillColor('#000000'); for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) doc.rect(qx + c * cell, qy + r * cell, cell + .05, cell + .05, 'F');
-      wrap(sub, gw - 12, 7.5, 0).forEach((l, i) => t(gx + gw / 2, qy + qs + 6 + i * 9.5, l, 7.5, 0, MUTE, { align: 'center' })); }); }
-  y += kh + 12;
-  // Fotos (klein)
-  if (fotos.length) { need(100); t(M, y, 'Fotos', 11, 1, RED); y += 15; const fh = 82; let x = M;
+  const done = (cond, cur) => cond ? 'erledigt' : cur ? 'läuft' : '';
+  // 1 Erfassung (rechts Karte + QR-Codes)
+  const RW = 196, LW = CW - RW - 22, xL = M + 8, xR = M + CW - RW - 6;
+  block(1, 'Erfassung', leer ? '' : 'erledigt', 235, () => {
+    const y0 = y;
+    tim(xL, y, 'Eingang', a.tEin, 44); t(xL + 140, y + 2, 'über', 7.5, 1, MUTE); cbs(xL + 162, y, QUELLEN.slice(0, 3).map(q => [q, a.quelle === q])); y += 17;
+    y += fld(xL, y, LW, 'Art', a.art); y += fld(xL, y, LW, 'Adresse / Ort', a.adresse, a.adresse ? 1 : 2);
+    y += fld(xL, y, LW, 'Meldende Person', a.melder); y += fld(xL, y, LW, 'Telefon', a.tel); y += fld(xL, y, LW, 'Beschreibung', a.text, leer ? 3 : 2);
+    t(xL, y + 2, 'Priorität', 7.5, 1, MUTE); cbs(xL + 78, y + 1, [['Dringend', a.prio === 'D'], ['Prio 1', a.prio === 'P1'], ['Prio 2', a.prio === 'P2'], ['Prio 3', a.prio === 'P3']]); y += 15;
+    cbs(xL + 78, y + 1, [['mit Sondersignal', a.prio === 'D' && !!a.sosi]]); y += 15;
+    // rechte Spalte
+    let yr = y0; const kh = RW * .58;
+    if (karte) { doc.addImage(karte, 'JPEG', xR, yr, RW, kh); doc.setDrawColor(LINE); doc.setLineWidth(.8); doc.rect(xR, yr, RW, kh); font(5.5, 0, MUTE); doc.text('Karte (c) swisstopo', xR + RW - 2, yr + kh - 2, { align: 'right' }); }
+    else { doc.setDrawColor(LINE); doc.setLineWidth(.8); doc.rect(xR, yr, RW, kh); t(xR + 4, yr + 3, leer ? 'Skizze / Lageplan' : a.lat == null ? 'Keine Koordinaten erfasst' : 'Karte ohne Internet nicht verfügbar', 7.5, 0, MUTE); }
+    yr += kh + 6;
+    const qrs = leer ? [] : [['Navigation', 'zur Adresse', navUrl(a)]];
+    if (!leer && !S.meta.closed && !abg && S.eid) qrs.push(['Depot-Anmeldung', 'Handy zu? Neu scannen', ciUrl()]);
+    if (window.qrcode && qrs.length) { const gw = RW / 2, qs = 60;
+      qrs.forEach(([tt, sub, url], k) => { const q = window.qrcode(0, 'M'); q.addData(url); q.make(); const n = q.getModuleCount(), cell = qs / n, gx = xR + k * gw, qx = gx + (gw - qs) / 2;
+        t(gx + gw / 2, yr, tt, 7.5, 1, k ? RED : INK, { align: 'center' });
+        doc.setFillColor('#000000'); for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) doc.rect(qx + c * cell, yr + 10 + r * cell, cell + .05, cell + .05, 'F');
+        t(gx + gw / 2, yr + 10 + qs + 2, sub, 6.5, 0, MUTE, { align: 'center' }); }); yr += 10 + qs + 12; }
+    y = Math.max(y, yr);
+  });
+  // 2 Reko
+  block(2, 'Reko', leer ? '' : a.ohneReko ? 'ohne Reko' : done(reko && reko.tEnd || ['pendent', 'bew', 'nach', 'abg'].includes(a.status) && reko, a.status === 'reko'), 118, () => {
+    cbs(xL, y, [['Reko schicken', !!reko], ['ohne Reko', !!a.ohneReko]]); y += 15;
+    y += fld(xL, y, CW - 16, 'Reko durch', reko ? reko.wer.join(', ') : '');
+    tim(xL, y, 'Geschickt', reko && reko.t, 52); tim(xL + 170, y, 'Vor Ort', reko && reko.vorOrt, 40); tim(xL + 330, y, 'Fertig', reko && reko.tEnd, 34); y += 17;
+    y += fld(xL, y, CW - 16, 'Lagebeurteilung', a.lageReko, 2);
+    y += fld(xL, y, CW - 16, 'Benötigt', a.bedarf ? bedarfText(a.bedarf) + (a.dauer ? ' - Dauer ca. ' + a.dauer : '') : (leer || !abg ? '' : '-'), 1);
+  });
+  // 3 Disposition
+  block(3, 'Disposition', leer ? '' : done(a.tDisp && (a.status === 'bew' || abg), a.status === 'pendent' || a.status === 'nach'), 84, () => {
+    tim(xL, y, 'Disponiert', ids.length ? a.tDisp : null, 52); y += 17;
+    y += fld(xL, y, CW - 16, 'Personal', persTxt ? persTxt + (pers.length > 1 ? ` (${pers.length} AdF)` : '') : '', leer ? 2 : 1);
+    y += fld(xL, y, CW - 16, 'Mittel', [mitTxt, ids.length ? a.extra : ''].filter(Boolean).join(' - '));
+  });
+  // 4 Vor Ort / Zwischenmeldungen
+  const zw = a.zw || [], rows = Math.max(abg ? zw.length : zw.length + 2, leer ? 3 : abg ? 0 : 2);
+  block(4, 'Vor Ort / Zwischenmeldungen', leer ? '' : done(abg && a.tVorOrt, a.sub === 'vorort'), 52 + rows * 15, () => {
+    tim(xL, y, 'Vor Ort', a.tVorOrt, 52); y += 17;
+    if (rows) { t(xL, y, 'Zeit', 7.5, 1, MUTE); t(xL + 50, y, 'Von', 7.5, 1, MUTE); t(xL + 150, y, 'Meldung / Nachforderung / Restdauer', 7.5, 1, MUTE); y += 11;
+      for (let i = 0; i < rows; i++) { const z = zw[i];
+        if (z) { const nf = bedarfText({ adf: z.adf, m: z.m }), ls = wrap([z.text, nf ? 'Nachforderung ' + nf : '', z.rest ? 'Restdauer ' + z.rest : ''].filter(Boolean).join(' - '), CW - 166, 9);
+          need(ls.length * 12 + 4); t(xL, y, hm(z.t), 9, 1); t(xL + 50, y, wrap(z.von || '', 96, 9)[0] || '', 9); ls.forEach((l, j) => t(xL + 150, y + j * 12, l, 9)); y += ls.length * 12 + 3; }
+        else { ul(xL, y + 11, 40); ul(xL + 50, y + 11, 92); ul(xL + 150, y + 11, CW - 166); y += 15; } } }
+  });
+  // 5 Abschluss
+  block(5, 'Abschluss', leer ? '' : abg ? 'erledigt' : '', abg ? 80 : 118, () => {
+    tim(xL, y, 'Erledigt', abg ? a.tAbg : null, 52); y += 17;
+    const kein = abg && /^Kein Einsatz/.test(a.abschluss || '');
+    cbs(xL, y, [['Auftrag erledigt', abg && !kein], ['Kein Einsatz nötig', kein], ['Nicht erledigt', false], ['Folgeauftrag nötig', !!a.folge]]); y += 16;
+    y += fld(xL, y, CW - 16, 'Ergebnis', abg ? a.abschluss : '', abg ? 1 : 2);
+    y += fld(xL, y, CW - 16, 'Material vor Ort', (a.belassen || []).length || a.belassenFrei ? [...(a.belassen || []).map(resName), a.belassenFrei].filter(Boolean).join(', ') : (abg ? '-' : ''));
+    if (a.folge || a.parent) y += fld(xL, y, CW - 16, 'Folgeauftrag', a.folge ? 'Auftrag ' + a.folgeNr : 'ist Folgeauftrag von Auftrag ' + a.parentNr);
+    if (!abg) { y += 14; ul(xL, y, CW / 2 - 24); ul(M + CW / 2 + 8, y, CW / 2 - 16); y += 3; t(xL, y, 'Name Führung (Grad, Name)', 7, 0, MUTE); t(M + CW / 2 + 8, y, 'Unterschrift', 7, 0, MUTE); y += 9; }
+  });
+  // Fotos (klein) + Verlauf
+  if (fotos.length) { need(110); t(M, y, 'Fotos', 11, 1, RED); y += 15; const fh = 82; let x = M;
     for (const f of fotos) { const fw = Math.min(140, fh * f.w / f.h); if (x + fw > W - M) { x = M; y += fh + 16; } need(fh + 14); doc.addImage(f.d, 'JPEG', x, y, fw, fh); t(x, y + fh + 2, f.cap, 7, 0, MUTE); x += fw + 8; }
     y += fh + 18; }
-  // Verlauf (nur im Rapport am Schluss)
   if (abg) { const re = new RegExp('^Auftrag ' + a.nr + '\\b'), ls0 = S.log.filter(l => re.test(l.text)).sort((p, q) => p.t - q.t);
     if (ls0.length) { need(30); t(M, y, 'Verlauf (Journal)', 11, 1, RED); y += 15;
       for (const l of ls0) { const ls = wrap(l.text.replace(re, '').replace(/^[:\s]+/, '') + (l.dev ? ' (' + l.dev + ')' : ''), CW - 60, 8.5); need(ls.length * 10.5 + 3);
         t(M, y, dmy(l.t).slice(0, 6) + ' ' + hm(l.t), 8, 1, MUTE); if (l.prio) { doc.setFillColor(pc.bg); doc.rect(M + 57, y - 1.5, CW - 57, ls.length * 10.5 + 2, 'F'); }
         ls.forEach((ln, i) => t(M + 60, y + i * 10.5, ln, 8.5, !!l.prio, l.prio ? pc.ink : INK)); y += ls.length * 10.5 + 3; } } }
-  // Felder zum Ausfüllen (solange der Auftrag läuft)
-  if (!abg) {
-    need(190); y += 2; t(M, y, 'Rückmeldung (von Hand ausfüllen)', 11, 1, RED); y += 17;
-    const tf = ['Ausgerückt', 'Vor Ort', 'Erledigt'], bw = CW / 3; doc.setDrawColor('#9a958f'); doc.setLineWidth(.7);
-    tf.forEach((k, i) => { const x = M + i * bw; t(x, y, k, 8.5, 1, MUTE); t(x + 58, y - 3, '____ : ____  Uhr', 11, 0, '#9a958f'); }); y += 22;
-    const box = (x, lab) => { doc.rect(x, y - 1, 10, 10); t(x + 15, y, lab, 9.5); };
-    box(M, 'Erledigt'); box(M + 110, 'Nicht erledigt'); box(M + 235, 'Material vor Ort belassen'); box(M + 400, 'Folgeauftrag nötig'); y += 20;
-    t(M, y, 'Notizen / Material / Beobachtungen', 8.5, 1, MUTE); y += 14;
-    for (let i = 0; i < 5; i++) { y += 17; doc.line(M, y, W - M, y); }
-    y += 26; doc.line(M, y, M + CW / 2 - 14, y); doc.line(M + CW / 2 + 14, y, W - M, y); y += 3;
-    t(M, y, 'Name Führung (Grad, Name)', 7.5, 0, MUTE); t(M + CW / 2 + 14, y, 'Unterschrift', 7.5, 0, MUTE);
-  }
 }
 async function makeBlatt(list) {
   const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' }); let first = true;
-  for (const a of list) { const [k, f] = await Promise.all([blattKarte(a), a.status === 'abg' || (a.fotos || []).length || (a.anh || []).length ? blattFotos(a) : []]); blattSeite(doc, a, k, f, first); first = false; }
+  for (const a of list) { if (a.leer) { blattSeite(doc, a, null, [], first); first = false; continue; } const [k, f] = await Promise.all([blattKarte(a), a.status === 'abg' || (a.fotos || []).length || (a.anh || []).length ? blattFotos(a) : []]); blattSeite(doc, a, k, f, first); first = false; }
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(MUTE);
-    doc.text(clean(`${S.meta.name || ''} - gedruckt ${dt(Date.now())}`), 34, H - 22); doc.text(`Seite ${i} / ${n}`, W - 34, H - 22, { align: 'right' }); }
+    doc.text(clean(list[0] && list[0].leer ? 'Leeres Auftragsblatt - bei Ausfall des Systems von Hand ausfüllen' : `${S.meta.name || ''} - gedruckt ${dt(Date.now())}`), 34, H - 22); doc.text(`Seite ${i} / ${n}`, W - 34, H - 22, { align: 'right' }); }
   return new Blob([doc.output('arraybuffer')], { type: 'application/pdf' });
 }
 let BL = null;
 /* Druck: PDF bauen; auf dem iPad das Teilen-Fenster (Drucken / AirPrint), am PC Download. Nach dem Laden der Karte braucht iOS einen neuen Tipp → Knopf «PDF öffnen». */
 async function druckBlatt(list) {
-  if (!S.eid) return alert('Zuerst ein Ereignis öffnen.');
+  const blank = list[0] && list[0].leer;
+  if (!S.eid && !blank) return alert('Zuerst ein Ereignis öffnen.');
   if (!window.jspdf) return alert('PDF-Modul nicht geladen. App einmal mit Internet öffnen.');
   list = list.filter(Boolean); if (!list.length) return;
   const d = $('#dBl'); $('#blMsg').textContent = list.length > 1 ? `${list.length} Auftragsblätter werden erstellt …` : 'Auftragsblatt wird erstellt …'; $('#blGo').hidden = true; if (!d.open) d.showModal();
   try {
     const blob = await makeBlatt(list), one = list.length === 1 ? list[0] : null;
-    const name = one ? `${one.status === 'abg' ? 'Auftragsrapport' : 'Auftragsblatt'}_${one.nr}_${clean(one.art).replace(/[^A-Za-z0-9]+/g, '-').slice(0, 30)}_${stamp()}.pdf` : `Auftragsblaetter_${list.map(a => a.nr).join('-').slice(0, 40)}_${stamp()}.pdf`;
-    BL = { blob, name, nrs: list.map(a => a.nr), rap: !!one && one.status === 'abg' };
-    $('#blMsg').textContent = (one ? `Auftrag ${one.nr} ist bereit.` : `${list.length} Aufträge sind bereit (je eine Seite).`) + ' Zum Drucken öffnen und dort «Drucken» wählen.'; $('#blGo').hidden = false;
+    const name = blank ? '' : one ? `${one.status === 'abg' ? 'Auftragsrapport' : 'Auftragsblatt'}_${one.nr}_${clean(one.art).replace(/[^A-Za-z0-9]+/g, '-').slice(0, 30)}_${stamp()}.pdf` : `Auftragsblaetter_${list.map(a => a.nr).join('-').slice(0, 40)}_${stamp()}.pdf`;
+    BL = { blob, name: blank ? `Auftragsblatt_leer_${stamp()}.pdf` : name, nrs: list.map(a => a.nr), rap: !!one && one.status === 'abg', blank };
+    $('#blMsg').textContent = (blank ? 'Leeres Auftragsblatt ist bereit. Am besten einen Vorrat drucken und im KP bereitlegen.' : one ? `Auftrag ${one.nr} ist bereit.` : `${list.length} Aufträge sind bereit (je eine Seite).`) + ' Zum Drucken öffnen und dort «Drucken» wählen.'; $('#blGo').hidden = false;
   } catch (e) { $('#blMsg').textContent = 'PDF fehlgeschlagen: ' + (e && e.message || e); }
 }
 $('#blGo').onclick = async () => { if (!BL) return; const r = await deliver(BL.blob, BL.name); if (r !== 'abgebrochen') { $('#dBl').close();
-  if (!S.meta.closed) log(BL.nrs.length > 1 ? `Auftragsblätter ${BL.nrs.join(', ')} gedruckt` : `Auftrag ${BL.nrs[0]}: ${BL.rap ? 'Auftragsrapport' : 'Auftragsblatt'} gedruckt`); } };
+  if (!BL.blank && S.eid && !S.meta.closed) log(BL.nrs.length > 1 ? `Auftragsblätter ${BL.nrs.join(', ')} gedruckt` : `Auftrag ${BL.nrs[0]}: ${BL.rap ? 'Auftragsrapport' : 'Auftragsblatt'} gedruckt`); } };
 /* Mehrere Aufträge auswählen und zusammen drucken (☰ Einstellungen › Ausdrucken) */
 const MD = { sel: new Set() };
 function openMulti() {
@@ -1565,6 +1591,7 @@ $('#mdOpen').onclick = () => { MD.sel = new Set(MD.l.filter(a => a.status !== 'a
 $('#mdNone').onclick = () => { MD.sel.clear(); renderMulti(); };
 $('#mdGo').onclick = () => { const l = MD.l.filter(a => MD.sel.has(a.id)).sort((x, y) => x.nr - y.nr); $('#dMulti').close(); druckBlatt(l); };
 $('#bExpA').onclick = () => { $('#dS').close(); openMulti(); };
+$('#mdLeer').onclick = () => { $('#dMulti').close(); druckBlatt([{ leer: true, nr: '' }]); };
 
 /* Eigene Einstellungen (mf_settings) + zentrale Grunddaten (Kachel «Einstellungen»), falls vorhanden */
 function mergeSettings() {
