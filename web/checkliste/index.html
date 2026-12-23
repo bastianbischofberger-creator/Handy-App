@@ -5,7 +5,7 @@
 <script src="../shared/fwdemo.js?v=4"></script>
 <script src="../shared/fwzugriff.js?v=19" data-app="checkliste"></script>
 <script src="../shared/fwschnell.js?v=11" data-app="checkliste" defer></script>
-<script src="../shared/fwplattform.js?v=5"></script>
+<script src="../shared/fwplattform.js?v=6"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Checklisten</title>
@@ -52,7 +52,8 @@ textarea{min-height:70px;resize:vertical}
 .chips button{min-height:40px;padding:4px 12px;border-radius:999px}
 .chips button.on{background:var(--c);border-color:var(--c);color:#fff}
 @media(max-width:860px){.lay{grid-template-columns:1fr}}
-.empty{padding:20px;text-align:center;color:var(--mute)}
+.empty{padding:20px;text-align:center;color:var(--mute)}.empty a{color:inherit;font-weight:700}
+.mu{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;border:1px solid var(--mute);font-size:11.5px;font-weight:700;color:var(--mute);vertical-align:1px}
 /* Formular */
 dialog{border:0;border-radius:14px;padding:0;width:min(1100px,96vw);max-height:94vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
@@ -99,7 +100,7 @@ dialog form{padding:18px}
     <section class="card">
       <h2>Vorlagen</h2>
       <ul class="cl" id="list"></ul>
-      <div class="bar"><button type="button" class="pri" id="bNew">+ Neue Checkliste</button><button type="button" id="bDef" title="Fehlende Standardvorlagen (Brand, BMA, Strassenrettung) wieder hinzufügen">Standardvorlagen</button></div>
+      <div class="bar"><button type="button" class="pri" id="bNew">+ Neue Checkliste</button></div>
       <div class="sec" style="margin-top:14px">ZUORDNUNG TESTEN</div>
       <label>Alarmmeldung bzw. Stichwort<input id="tTxt" placeholder="z. B. A2 Fahrzeugbrand Autobahn A13" autocomplete="off"></label>
       <div class="hits" id="tHits"><span class="mute" style="background:none;color:var(--mute);padding:0;font-weight:500">Erscheint in der Kachel «Einsatzleiter» …</span></div>
@@ -135,6 +136,6 @@ dialog form{padding:18px}
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwmatch.js?v=3"></script>
 <script src="../shared/fwcl.js?v=1"></script>
-<script type="module" src="app.js?v=1.0.1"></script>
+<script type="module" src="app.js?v=1.1.0"></script>
 </body>
 </html>

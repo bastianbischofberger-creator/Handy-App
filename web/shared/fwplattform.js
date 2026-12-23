@@ -42,13 +42,11 @@
   }
 
   /* Seite anpassen */
-  /* Muster-/Demo-Knöpfe in den Apps (Einstellungen › Muster / Demo): Elemente mit data-fw-muster nur zeigen, wenn eingeschaltet.
-     Standard: aus. Der Knopf/Banner zum Beenden eines laufenden Demos oder Tests ist davon nie betroffen. */
+  /* Muster-/Demo-Knöpfe in den Apps (Elemente mit data-fw-muster): immer ausgeblendet. Muster und Demo gibt es nur noch
+     in Einstellungen › Muster / Demo (Bastian 23.12.). Der Knopf/Banner zum Beenden eines laufenden Demos oder Tests ist davon nie betroffen. */
   function musterCss() {
-    let st = document.getElementById('fwMusterCss');
-    if (own.muster === true) { if (st) st.remove(); return; }
-    if (st || !document.head) return;
-    st = document.createElement('style'); st.id = 'fwMusterCss'; st.textContent = '[data-fw-muster]{display:none !important}'; document.head.appendChild(st);
+    if (document.getElementById('fwMusterCss') || !document.head) return;
+    const st = document.createElement('style'); st.id = 'fwMusterCss'; st.textContent = '[data-fw-muster]{display:none !important}'; document.head.appendChild(st);
   }
   musterCss();
   function apply(root) {

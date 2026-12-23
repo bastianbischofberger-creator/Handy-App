@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
-   → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau, Schalter für die Muster-Knöpfe in den Apps.
+   → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.14.0';
+const VERSION = '1.15.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -92,6 +92,8 @@ function start() {
   F.onSnapshot(F.collection(fs, 'rollen'), q => { S.rollen = q.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => cmp(a.name || '', b.name || '')); S.zErr = ''; render(); }, zFail);
   // Musterpläne (App Einsatzpläne): nur Einträge mit muster == true
   F.onSnapshot(F.query(F.collection(fs, 'pl_objekte'), F.where('muster', '==', true)), q => { S.plMuster = q.docs.map(x => x.id); render(); }, e => console.warn('pl_objekte', e));
+  // Checklisten (App Checklisten, cl_vorlagen): alle Vorlagen, Muster = muster == true
+  F.onSnapshot(F.collection(fs, 'cl_vorlagen'), { includeMetadataChanges: true }, q => { S.cl = q.docs.map(x => ({ id: x.id, ...x.data() })); S.clSrv = S.clSrv || !q.metadata.fromCache; render(); }, e => console.warn('cl_vorlagen', e));
   if (window.FWOffline && !(window.FWDemo && FWDemo.on)) FWOffline.auto({ F, fs });   // Offlinemodus: Vorrat alle 12 Std. nachladen
   F.onSnapshot(F.collection(fs, 'benutzer'), q => { S.benutzer = q.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => cmp(a.name || a.id, b.name || b.id)); S.zErr = ''; render(); }, zFail);
 }
@@ -176,7 +178,7 @@ function render() {
   $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
   $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
   if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
-  const nM = ['personen', 'fahrzeuge', 'geraete', 'partner'].reduce((n, k) => n + (d[k] || []).filter(x => x.muster).length, 0) + (S.plMuster ? S.plMuster.length : 0) + muAnz('alarmstufen');
+  const nM = ['personen', 'fahrzeuge', 'geraete', 'partner'].reduce((n, k) => n + (d[k] || []).filter(x => x.muster).length, 0) + (S.plMuster ? S.plMuster.length : 0) + muAnz('alarmstufen') + muAnz('checklisten');
   $('#cMu').textContent = nM || '';
   if (S.tab === 'muster') return renderMuster();
   if (S.tab === 'offline') return renderOffline();
@@ -390,12 +392,12 @@ const MU = [
   { k: 'geraete', t: 'Geräte', info: n => `${n} Muster-Geräte (Wassersauger, Pumpen …)` },
   { k: 'partner', t: 'Partner & Externe', info: n => `${n} Muster (Nachbarwehren, Rettung, Polizei, Spezialisten, Behörden, Partner)` },
   { k: 'alarmstufen', t: 'Alarmstufen', info: n => `${n} Muster-Stufen (Alst. 1–5, StrRe. 0.1 und 0.2) mit Muster-Partnern wie «Feuerwehr XY»` },
+  { k: 'checklisten', t: 'Checklisten', info: n => `${n} Muster-Checklisten (Brand, BMA, Strassenrettung) mit Stichworten – erscheinen beim passenden Alarm im Einsatzleiter` },
   { k: 'plaene', t: 'Einsatzpläne', info: n => `${n} erfundene Pläne mit PDF in Rheineck, Thal, Lutzenberg und auf der A1 St. Gallen – St. Margrethen` }
 ];
-const muAnz = k => k === 'alarmstufen' ? (window.FWNach ? FWNach.cfg().stufen.filter(x => x.muster).length : 0) : k === 'plaene' ? (S.plMuster || []).length : (S.d[k] || []).filter(x => x.muster).length;
-const muMax = k => k === 'alarmstufen' ? (window.FWNach ? FWNach.musterStufen(() => '').length : 0) : k === 'plaene' ? (window.FWMuster ? FWMuster.list.length : 0) : k === 'personen' ? FWStamm.musterPersonen().length : (k === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : k === 'partner' ? FWStamm.musterPartner() : FWStamm.musterGeraete()).length;
+const muAnz = k => k === 'checklisten' ? (S.cl || []).filter(x => x.muster === true).length : k === 'alarmstufen' ? (window.FWNach ? FWNach.cfg().stufen.filter(x => x.muster).length : 0) : k === 'plaene' ? (S.plMuster || []).length : (S.d[k] || []).filter(x => x.muster).length;
+const muMax = k => k === 'checklisten' ? (window.FWCL ? FWCL.DEFAULTS.length : 0) : k === 'alarmstufen' ? (window.FWNach ? FWNach.musterStufen(() => '').length : 0) : k === 'plaene' ? (window.FWMuster ? FWMuster.list.length : 0) : k === 'personen' ? FWStamm.musterPersonen().length : (k === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : k === 'partner' ? FWStamm.musterPartner() : FWStamm.musterGeraete()).length;
 function renderMuster() {
-  const sw = $('#swMuster'); sw.checked = !!(S.pf && S.pf.muster === true); sw.disabled = !S.user || S.muBusy;
   $('#muList').innerHTML = MU.map(m => { const n = muAnz(m.k);
     return `<li><span class="tx"><b>${esc(m.t)}</b><small><b style="font-size:13.5px;color:${n ? 'var(--old)' : 'var(--mute)'}">${n ? 'Gespeichert: ' + n + ' Muster' : 'Keine Muster gespeichert'}</b> · ${esc(m.info(muMax(m.k)))}</small></span>`
       + `<button type="button" data-mi="${m.k}"${S.muBusy ? ' disabled' : ''}>Einfügen</button><button type="button" class="danger" data-md="${m.k}"${n && !S.muBusy ? '' : ' disabled'}>Löschen</button></li>`; }).join('');
@@ -424,12 +426,38 @@ async function planeLoeschen(quiet) {
   } catch (e) { fail(e); }
   S.muBusy = false; render();
 }
+/* Muster-Checklisten (cl_vorlagen, muster: true). Eigene und angepasste Checklisten bleiben immer. */
+const clGleich = (c, d) => c.name === d.name && (c.trig || '') === (d.trig || '') && (c.text || '') === (d.text || '') && (c.prio || 2) === (d.prio || 2);
+async function clEinfuegen() {
+  if (!window.FWCL) return msg('Muster-Checklisten nicht geladen.');
+  if (!S.clSrv) return msg('Bitte kurz warten, die Checklisten werden noch vom Server geladen.');
+  let n = 0, eigen = 0; S.muBusy = true; render();
+  try {
+    for (const d of FWCL.DEFAULTS) {
+      const c = (S.cl || []).find(x => x.id === d.id);
+      // Gleiche Liste schon da (z. B. früher automatisch angelegt) → nur als Muster markieren; angepasste bleibt eigene
+      if (c && c.muster !== true && !clGleich(c, d)) { eigen++; continue; }
+      await F.setDoc(F.doc(fs, 'cl_vorlagen', d.id), { ...d, muster: true, upd: Date.now(), by: S.user.email }); n++;
+    }
+    msg(`${n} Muster-Checklisten eingefügt` + (eigen ? ` · ${eigen} angepasste mit gleichem Namen bleiben unverändert` : ''));
+  } catch (e) { fail(e); }
+  S.muBusy = false; render();
+}
+async function clLoeschen(quiet) {
+  const l = (S.cl || []).filter(x => x.muster === true); if (!l.length) return;
+  S.muBusy = true; render();
+  try { for (const c of l) await F.deleteDoc(F.doc(fs, 'cl_vorlagen', c.id)); if (!quiet) msg(`${l.length} Muster-Checklisten gelöscht`); }
+  catch (e) { fail(e); }
+  S.muBusy = false; render();
+}
 function stammLoeschen(keys, ok) { const d = { ...S.d }; for (const k of keys) d[k] = (S.d[k] || []).filter(x => !x.muster); return save(d, ok); }
 $('#muList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
   const k = b.dataset.mi || b.dataset.md, M = MU.find(m => m.k === k); if (!M) return;
   if (b.dataset.mi && k === 'alarmstufen') return alarmMuster();
+  if (b.dataset.mi && k === 'checklisten') return clEinfuegen();
+  if (b.dataset.md && k === 'checklisten') return confirmBox('Muster-Checklisten löschen?', `${muAnz(k)} mit «Muster» markierte Checklisten werden entfernt. Eigene und bearbeitete Checklisten bleiben.`, () => clLoeschen());
   if (b.dataset.md && k === 'alarmstufen') return confirmBox('Muster-Alarmstufen löschen?', `${muAnz(k)} mit «Muster» markierte Alarmstufen werden entfernt. Eigene und bearbeitete Stufen bleiben.`, () => alarmMusterWeg('Muster-Alarmstufen gelöscht'));
   if (b.dataset.mi) { if (k === 'plaene') { const n = muAnz(k); confirmBox(`${FWMuster.list.length} Musterpläne einfügen?`, `Frei erfundene Pläne mit «MUSTER» im Namen und im PDF. Sie stehen in der App Einsatzpläne zwischen euren echten Plänen.${n ? ' Vorhandene Musterpläne werden ersetzt.' : ''}`, planeEinfuegen, 'Einfügen'); } else musterEinfuegen(k, true); return; }
   confirmBox(`Muster-${M.t} löschen?`, `${muAnz(k)} mit «Muster» markierte ${M.t} werden in allen Apps entfernt. Eigene und bearbeitete Einträge bleiben.`, () => k === 'plaene' ? planeLoeschen() : stammLoeschen([k], `Muster-${M.t} gelöscht`));
@@ -440,18 +468,10 @@ $('#bMuAll').onclick = () => {
   confirmBox('Alle Muster löschen?', `Gelöscht werden nur Muster: ${t}. Eigene und bearbeitete Einträge, Einsätze und Journale bleiben.`, async () => {
     if (MU.slice(0, 4).some(m => muAnz(m.k))) stammLoeschen(['personen', 'fahrzeuge', 'geraete', 'partner']);
     if (muAnz('alarmstufen')) await alarmMusterWeg();
+    if (muAnz('checklisten')) await clLoeschen(true);
     await planeLoeschen(true); msg('Alle Muster gelöscht');
   }, 'Alle löschen');
 };
-$('#swMuster').addEventListener('change', async e => {
-  const on = e.target.checked;
-  if (!fs || !S.user) { e.target.checked = !on; return msg('Bitte zuerst anmelden.'); }
-  if (!S.pfSrv) { e.target.checked = !on; return msg('Bitte kurz warten, die Daten werden noch geladen …'); }
-  try { await F.setDoc(DP, { muster: on }, { merge: true }); if (window.FWPlattform) { FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), muster: on }); S.pf = FWPlattform.get(); }
-    msg(on ? 'Muster-Knöpfe werden in den Apps angezeigt' : 'Muster-Knöpfe in den Apps ausgeblendet'); }
-  catch (x) { e.target.checked = !on; msg(x && x.code === 'permission-denied' ? 'Kein Recht dazu (nur der Administrator).' : 'Nicht gespeichert: ' + (x && (x.code || x.message))); }
-  render();
-});
 $('#bDemoStart').onclick = () => { if (!window.FWDemo) return; FWDemo.on ? FWDemo.askStop() : FWDemo.askStart(); };
 // Demo-Einsatz bei einem Musterplan (Alarm genau dort, nur auf diesem Gerät)
 if (window.FWMuster && FWMuster.alarm) $('#selDemoPlan').innerHTML = '<option value="">Zufällig</option>' + FWMuster.list.map(o => { const a = FWMuster.alarm(o.id);
