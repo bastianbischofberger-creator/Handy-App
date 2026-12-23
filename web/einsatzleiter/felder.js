@@ -67,7 +67,7 @@
       const pin = LAY.pin.includes(id); s.classList.toggle('pin', pin);
       let pb = h2 && h2.querySelector(':scope > .pinB');
       if (h2 && !pb) { pb = document.createElement('button'); pb.type = 'button'; pb.className = 'pinB'; pb.innerHTML = PIN_SVG; h2.appendChild(pb); }
-      if (pb) { pb.hidden = edit; pb.setAttribute('aria-pressed', String(pin)); pb.title = pin ? 'Fixiert – antippen zum Lösen' : 'Feld fixieren (Grösse und Zuklappen sperren)'; pb.setAttribute('aria-label', pb.title); }
+      if (pb) { pb.hidden = edit; pb.setAttribute('aria-pressed', String(pin)); pb.title = pin ? 'Fixiert – antippen zum Lösen' : 'Feld fixieren (Höhe sperren)'; pb.setAttribute('aria-label', pb.title); }
       let gz = s.querySelector(':scope > .wgz');
       if (!gz) { gz = document.createElement('div'); gz.className = 'wgz'; gz.title = 'Ziehen: Feld höher oder niedriger'; gz.setAttribute('aria-hidden', 'true'); gz.innerHTML = GRIP_SVG; s.appendChild(gz); }
       gz.hidden = edit || zu || pin;
@@ -103,7 +103,6 @@
     paint(id);
   }
   function toggle(id) {
-    if (LAY.pin.includes(id) && !LAY.zu.includes(id)) { nudge(id); return; }   // fixiertes Feld klappt nicht aus Versehen zu
     if (LAY.zu.includes(id)) LAY.zu = LAY.zu.filter(x => x !== id); else LAY.zu = [...LAY.zu, id];
     SEEN[id] = CUR[id]; save(); apply();
   }
