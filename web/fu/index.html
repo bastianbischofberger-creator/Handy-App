@@ -295,6 +295,13 @@ dialog.pvd.one .pvnav.pg{display:none}
 .bia{position:absolute;top:calc(50% - 34px);width:44px;height:56px;min-height:0;padding:0;border-radius:10px;background:rgba(22,24,26,.55);border:0;color:#fff;font-size:34px;line-height:1}
 .bia.l{left:6px}.bia.r{right:6px}.bia:disabled{opacity:0;pointer-events:none}
 .bicap{flex:none;display:flex;gap:8px;align-items:baseline;padding-top:6px;min-width:0}.bicap b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}.bicap small{color:var(--mute);font-weight:600;white-space:nowrap;font-size:13px}
+.bif.raster{overflow-y:auto;overscroll-behavior:contain}
+.bigr{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;align-content:start}
+.bik{position:relative;padding:0;border:0;border-radius:8px;overflow:hidden;background:#16181a;aspect-ratio:4/3;min-height:0;display:block}
+.bik img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none}
+.bik span{position:absolute;left:4px;bottom:4px;padding:1px 6px;border-radius:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:600}
+.wg>.card[data-h="1"].hasK:not(.zu) .biV{display:none !important}
+.biV{width:40px;padding:0 !important;display:inline-grid;place-items:center}
 dialog.bid{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;display:none;flex-direction:column;padding:0;background:#0d0e10}
 dialog.bid[open]{display:flex}
 .bilb{flex:1;min-height:0;position:relative;display:grid;place-items:center;touch-action:pan-y}
@@ -409,7 +416,7 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwmittel.js?v=6"></script>
 <script src="../shared/fwnach.js?v=3"></script>
 <script src="../shared/fwelw.js?v=1"></script>
-<script src="../einsatzleiter/felder.js?v=12"></script>
-<script type="module" src="../einsatzleiter/app.js?v=1.24.0"></script>
+<script src="../einsatzleiter/felder.js?v=13"></script>
+<script type="module" src="../einsatzleiter/app.js?v=1.26.0"></script>
 </body>
 </html>
