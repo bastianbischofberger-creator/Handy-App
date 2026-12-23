@@ -401,16 +401,81 @@ function plxList() {
   const kx = 111320 * Math.cos((E.lat || 47) * Math.PI / 180), dist = o => E.lat == null || o.lat == null ? Infinity : Math.hypot((o.lng - E.lng) * kx, (o.lat - E.lat) * 111320);
   const L = (S.plans || FWMatch.readPlans()).filter(o => !window.FWPlattform || !FWPlattform.planAktiv || FWPlattform.planAktiv(o))
     .filter(o => !q || q.split(/\s+/).every(w => FWMatch.norm([o.name, o.adr, (o.tags || []).join(' '), o.trig].join(' ')).includes(w)))
-    .map(o => ({ o, d: dist(o) })).sort((a, b) => a.d - b.d || String(a.o.name).localeCompare(b.o.name, 'de')).slice(0, 60);
+    .map(o => ({ o, d: dist(o) })).sort((a, b) => a.d - b.d || String(a.o.name).localeCompare(b.o.name, 'de'));
+  if (PLX.karte) { plxDraw(L.map(x => x.o), drin);   // Karte: alle gefundenen Pläne, darunter nur die angetippten
+    if (!PLX.hit) { $('#plxL').innerHTML = `<p class="plxhint">${L.length ? 'Auf der Karte einen Plan antippen. Liegen mehrere übereinander, erscheinen hier alle.' : (S.plans || []).length ? 'Kein Plan gefunden.' : 'Pläne werden geladen …'}</p>`; return; }
+    L.splice(0, L.length, ...L.filter(x => PLX.hit.includes(x.o.id)).sort((a, b) => PLX.hit.indexOf(a.o.id) - PLX.hit.indexOf(b.o.id))); }
+  L.splice(60);
   const km = d => !isFinite(d) ? '' : d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(d < 10000 ? 1 : 0) + ' km';
   $('#plxL').innerHTML = L.map(({ o, d }) => `<button type="button" data-plx="${esc(o.id)}"${drin.has(o.id) ? ' class="drin"' : ''}><b>${drin.has(o.id) ? '✓ ' : ''}${esc(o.name)}</b><small>${[o.adr, km(d), drin.has(o.id) ? 'schon im Einsatz' : '', o.pdf ? ((o.docs || []).length > 1 ? o.docs.length + ' PDF' : '') : 'ohne PDF'].filter(Boolean).map(esc).join(' · ')}</small></button>`
     + (PLX.id === o.id ? `<div class="plxw"><p>Welche PDF sind wichtig? Sie bekommen einen Stern und stehen zuerst. Keine gewählt = alle gleich.</p><div class="docd">${o.docs.map((x, k) => `<button type="button" data-plxd="${k}" aria-pressed="${PLX.sel.has(k)}"${PLX.sel.has(k) ? ' class="fav"' : ''}>${PLX.sel.has(k) ? '★ ' : ''}${esc(x.titel || x.name || 'Plan')}</button>`).join('')}</div><button type="button" class="pri" data-plxok>${drin.has(o.id) ? 'Sterne setzen' : 'In den Einsatz holen'}${PLX.sel.size ? ` (${PLX.sel.size} mit Stern)` : ''}</button></div>` : '')).join('')
     || `<p class="empty">${(S.plans || []).length ? 'Kein Plan gefunden.' : 'Pläne werden geladen …'}</p>`;
 }
-const PLX = { id: null, sel: new Set() };
+const PLX = { id: null, sel: new Set(), karte: false, hit: null, map: null, lay: null };
+/* Karte im Dialog: Einsatzort + alle Pläne (Punkt mit Umkreis, Linie, Fläche); grün = schon im Einsatz.
+   Antippen sucht alle Pläne an dieser Stelle (z. B. mehrere auf einem Areal) und zeigt sie unter der Karte. */
+const PLX_TILES = { luft: 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg',
+  karte: 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg' };
+function plxMap() {
+  if (PLX.map || !window.L) return PLX.map;
+  const E = S.E || {}, m = PLX.map = L.map('plxK', { zoomControl: true, attributionControl: false });
+  let base = 'luft'; const tl = L.tileLayer(PLX_TILES.luft, { maxZoom: 20, maxNativeZoom: 20 }).addTo(m);
+  const Base = L.Control.extend({ onAdd: () => { const b = L.DomUtil.create('button', 'plxBase'); b.type = 'button'; b.textContent = 'Karte';
+    L.DomEvent.disableClickPropagation(b);
+    b.addEventListener('click', () => { base = base === 'luft' ? 'karte' : 'luft'; tl.setUrl(PLX_TILES[base]); tl.options.maxNativeZoom = base === 'luft' ? 20 : 18; b.textContent = base === 'luft' ? 'Karte' : 'Luftbild'; });
+    return b; } });
+  new Base({ position: 'topright' }).addTo(m);
+  PLX.lay = L.layerGroup().addTo(m);
+  m.setView(E.lat != null ? [E.lat, E.lng] : (window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]), E.lat != null ? 16 : 13);
+  m.on('click', ev => plxHit(ev.latlng));
+  return m;
+}
+function plxDraw(list, drin) {
+  const m = plxMap(); if (!m) return; PLX.list = list; PLX.lay.clearLayers();
+  const sel = new Set(PLX.hit || []), st = o => ({ color: sel.has(o.id) ? '#ffd23f' : drin.has(o.id) ? '#2ecc71' : '#fff', weight: sel.has(o.id) ? 4 : 2.5, interactive: false });
+  for (const o of list) {
+    const c = st(o);
+    if (o.geo === 'linie' && o.pts.length > 1) { L.polyline(o.pts, { ...c, color: '#16181a', weight: c.weight + 3, opacity: .45 }).addTo(PLX.lay); L.polyline(o.pts, c).addTo(PLX.lay); }
+    else if (o.geo === 'flaeche' && o.pts.length > 2) L.polygon(o.pts, { ...c, fillOpacity: sel.has(o.id) ? .3 : .15 }).addTo(PLX.lay);
+    else if (o.lat != null) { L.circle([o.lat, o.lng], { ...c, weight: 1.5, dashArray: '4 4', fillOpacity: .06, radius: window.FWPlattform ? FWPlattform.planR(o) : (o.radius || 50) }).addTo(PLX.lay);
+      L.circleMarker([o.lat, o.lng], { ...c, color: '#16181a', weight: 2, fillColor: c.color, fillOpacity: 1, radius: sel.has(o.id) ? 9 : 7 }).addTo(PLX.lay); }
+  }
+  const E = S.E || {};
+  if (E.lat != null) L.marker([E.lat, E.lng], { interactive: false, icon: L.divIcon({ className: '', html: '<div style="width:24px;height:24px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c8102e;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)"></div>', iconSize: [24, 24], iconAnchor: [12, 24] }) }).addTo(PLX.lay);
+}
+function plxHit(ll) {
+  const m = PLX.map, P = m.latLngToContainerPoint(ll), px = a => m.latLngToContainerPoint(L.latLng(a[0], a[1])), out = [];
+  const seg = Q => { let d = Infinity; for (let i = 0; i < Q.length - 1; i++) d = Math.min(d, L.LineUtil.pointToSegmentDistance(P, Q[i], Q[i + 1])); return d; };
+  const inPoly = Q => { let c = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) if ((Q[i].y > P.y) !== (Q[j].y > P.y) && P.x < (Q[j].x - Q[i].x) * (P.y - Q[i].y) / (Q[j].y - Q[i].y) + Q[i].x) c = !c; return c; };
+  for (const o of PLX.list || []) {
+    let d = Infinity;
+    if (o.geo === 'linie' && o.pts.length > 1) d = seg(o.pts.map(px));
+    else if (o.geo === 'flaeche' && o.pts.length > 2) { const Q = o.pts.map(px); d = inPoly(Q) ? 21 : seg([...Q, Q[0]]); }   // innen: nach Punkten und Linien an der Stelle
+    else if (o.lat != null) { d = P.distanceTo(px([o.lat, o.lng])); const r = window.FWPlattform ? FWPlattform.planR(o) : (o.radius || 50);
+      if (d > 22 && m.distance(ll, [o.lat, o.lng]) <= r) d = 20; }   // im Umkreis zählt auch, aber nach dem Punkt selbst
+    if (d <= 22) out.push({ id: o.id, d });
+  }
+  PLX.hit = out.length ? out.sort((a, b) => a.d - b.d).map(x => x.id) : null; PLX.id = null;
+  if (PLX.hit && PLX.hit.length === 1) { const o = PLX.list.find(x => x.id === PLX.hit[0]); if ((o.docs || []).length > 1) { PLX.id = o.id; PLX.sel = new Set(o.docs.map((_, k) => k).filter(k => isFav(o, k))); } }
+  plxList();
+}
+function plxModus(karte) {
+  PLX.karte = karte; PLX.hit = null; PLX.id = null; const b = $('#plxM');
+  b.setAttribute('aria-pressed', karte); b.title = karte ? 'Zurück zur Liste' : 'Pläne auf der Karte zeigen'; b.setAttribute('aria-label', b.title);
+  b.innerHTML = karte ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>';
+  $('#plxK').hidden = !karte; $('#dPlx').classList.toggle('karte', karte);
+  if (karte) { plxMap(); setTimeout(() => { if (!PLX.map) return; PLX.map.invalidateSize(); const E = S.E || {}; if (E.lat != null) PLX.map.setView([E.lat, E.lng], 16); }, 60); }
+  plxList();
+}
+$('#plxM').addEventListener('click', () => plxModus(!PLX.karte));
 $('#docAdd').addEventListener('click', e => { PLX.id = null; e.stopPropagation(); e.preventDefault(); if (!S.E) return; if (S.E.closed) return msg('Einsatz ist abgeschlossen');
-  $('#plxQ').value = ''; plxList(); $('#dPlx').showModal(); setTimeout(() => $('#plxQ').focus(), 50); });
-$('#plxQ').addEventListener('input', plxList);
+  $('#plxQ').value = ''; plxModus(false); $('#dPlx').showModal(); setTimeout(() => $('#plxQ').focus(), 50); });
+$('#plxQ').addEventListener('input', () => { PLX.hit = null; plxList();
+  // Karte: auf die gefundenen Pläne zoomen (wenige Treffer), damit sie sichtbar sind
+  clearTimeout(PLX.ft); PLX.ft = setTimeout(() => { const m = PLX.map, Lx = PLX.list || []; if (!PLX.karte || !m || !$('#plxQ').value.trim() || !Lx.length || Lx.length > 15) return;
+    const pts = []; Lx.forEach(o => { if (o.pts && o.pts.length > 1 && o.geo !== 'punkt') pts.push(...o.pts); else if (o.lat != null) pts.push([o.lat, o.lng]); });
+    if (pts.length) m.fitBounds(pts, { padding: [40, 40], maxZoom: 17 }); }, 500); });
 // Objekt mit mehreren PDF (z. B. grosses Firmenareal): zuerst die wichtigen PDF wählen, sie bekommen einen Stern
 $('#plxL').addEventListener('click', e => {
   const dd = e.target.closest('[data-plxd]'); if (dd) { const k = +dd.dataset.plxd; PLX.sel.has(k) ? PLX.sel.delete(k) : PLX.sel.add(k); return plxList(); }
@@ -418,7 +483,7 @@ $('#plxL').addEventListener('click', e => {
   const id = ok ? PLX.id : b.dataset.plx, o = (S.plans || []).find(x => x.id === id); if (!o) return;
   if (b && (o.docs || []).length > 1 && PLX.id !== id) { PLX.id = id; PLX.sel = new Set((o.docs || []).map((_, k) => k).filter(k => isFav(o, k))); plxList();
     const w = $('#plxL .plxw'); if (w) w.scrollIntoView({ block: 'nearest' }); return; }
-  if (b && PLX.id === id) { PLX.id = null; return plxList(); }   // zuklappen
+  if (b && PLX.id === id && !(PLX.hit && PLX.hit.length === 1)) { PLX.id = null; return plxList(); }   // zuklappen (ausser einziger Treffer auf der Karte)
   const drin = new Set(curPlans().map(x => x.id));
   if (!drin.has(id)) { if ((S.E.plaus || {})[id]) plSet('plaus', id, false); else plSet('plx', id, true); }
   if (ok) (o.docs || []).forEach((_, k) => { if (PLX.sel.has(k) !== isFav(o, k)) favSet(o, k); });
