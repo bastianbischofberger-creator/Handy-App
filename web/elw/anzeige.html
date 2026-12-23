@@ -103,6 +103,11 @@ body.vs{cursor:default}
 .log .row.neu{animation:jIn 1.2s ease-out}
 @keyframes jIn{0%{transform:translateY(-100%);opacity:0;background:rgba(242,183,5,.55)}40%{transform:none;opacity:1}100%{}}
 .pd.ein{animation:pdIn .6s ease-out}@keyframes pdIn{from{opacity:0}to{opacity:1}}
+.box[data-id=qrbilder]{flex:none}.box[data-id=qrbilder] .bd{-webkit-mask-image:none;mask-image:none}
+.qrb{display:flex;align-items:center;gap:1.4vw}.qrc{flex:none;width:19vh;height:19vh;background:#fff;border-radius:1vh;padding:.6vh}.qrc svg{width:100%;height:100%;display:block}
+.qrb ol{margin:0;padding-left:1.4em;font-size:2.4vh;line-height:1.35}.dicht .qrc{width:16vh;height:16vh}.dicht .qrb ol{font-size:2vh}
+.qrp{position:absolute;z-index:500;left:1vw;bottom:1vh;background:rgba(11,15,20,.88);border-radius:1.2vh;padding:1vh;display:flex;align-items:center;gap:1vw;max-width:60%}
+.qrp .qrc{width:17vh;height:17vh}.qrp b{display:block;font:700 3vh/1.1 "Barlow Condensed",sans-serif}.qrp span{display:block;font-size:2vh;color:#c5ced8;margin-top:.4vh}
 #vEnde{align-items:center;justify-content:center;text-align:center;gap:2vh;padding:4vw}
 #vEnde img{height:14vh}
 #vEnde b{font:700 5vh/1.1 "Barlow Condensed",sans-serif}
@@ -143,6 +148,7 @@ body.vs{cursor:default}
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="../shared/lagetypen.js?v=3"></script>
 <script src="../shared/fwrapport.js?v=1"></script>
-<script type="module" src="anzeige.js?v=1.3.0"></script>
+<script src="../vendor/qrcode-generator/qrcode.js"></script>
+<script type="module" src="anzeige.js?v=1.4.0"></script>
 </body>
 </html>
