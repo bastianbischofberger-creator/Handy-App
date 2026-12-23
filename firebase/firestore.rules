@@ -311,9 +311,23 @@ service cloud.firestore {
 
     // ---------- Einsatzpläne ----------
     // Nur Konten (staff). Testphase: nur Testdaten – echte Pläne erst auf einem Schweizer Server.
+    // Rechte (Einstellungen › Rollen › Einsatzpläne; ohne gespeicherte Häkchen = alles erlaubt):
+    //  erstellen  = neue Pläne anlegen (mit «erst» = eigenes Konto), eigene TEMPORÄRE Pläne (Feld «bis») ändern und löschen
+    //  bearbeiten = alle Pläne ändern (schliesst erstellen ein), loeschen = alle Pläne löschen
+    function plR(r) { return owner() || (member() && rollenHas('plaene', [r], true)); }
+    function plEigenTemp(d) { return d.get('erst', '') == myMail() && d.get('bis', null) is number; }
+    function plParent(oid) { return /databases/$(database)/documents/pl_objekte/$(oid); }
     match /pl_objekte/{oid} {
-      allow read, write: if staff();
-      match /chunks/{c} { allow read, write: if staff(); }
+      allow read: if staff();
+      allow create: if plR('bearbeiten') || (plR('erstellen') && request.resource.data.get('erst', '') == myMail());
+      allow update: if plR('bearbeiten') || (plR('erstellen') && plEigenTemp(resource.data) && plEigenTemp(request.resource.data));
+      allow delete: if plR('loeschen') || (plR('erstellen') && plEigenTemp(resource.data));
+      // PDF-Stücke: werden VOR dem Plan hochgeladen (Plan gibt es dann noch nicht)
+      match /chunks/{c} {
+        allow read: if staff();
+        allow write: if plR('bearbeiten') || plR('loeschen')
+          || (plR('erstellen') && (!exists(plParent(oid)) || plEigenTemp(get(plParent(oid)).data)));
+      }
     }
 
     // ---------- Strassenrettung: Seitenbilder des SFV-Behelfs «Herangehensweise und Löschen von Fahrzeugen» ----------

@@ -1,7 +1,7 @@
 /* Service Worker der Startseite: macht sie offline verfügbar.
    Nach jedem Update der Dateien hier die Versionsnummer erhöhen. */
 importScripts('../shared/fwoffline-sw.js'); // Offlinemodus: Kartenkacheln aus dem Gerät
-const CACHE = 'start-1.25.9';
+const CACHE = 'start-1.25.10';
 const SHELL = ['../shared/fwoffline.js', '../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwcl.js', '../shared/fwmusterplaene.js', './', './index.html', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   '../asue/icon-192.png', '../mehrfach/icon-192.png', '../aufgebot/icon-192.png', '../vendor/leaflet/leaflet.js', '../vendor/leaflet/leaflet.css', '../asue/config.js', '../shared/fwui.js', '../shared/fwsync.js', '../shared/fwarchiv.js'];
 
