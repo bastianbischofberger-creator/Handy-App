@@ -83,7 +83,7 @@ function kopfZeit(d) {
 function zeiten() { document.querySelectorAll('[data-tin]').forEach(el => { el.textContent = dauer(Date.now() - +el.dataset.tin); }); }
 
 // Feste Felder nehmen ihre Höhe; Journal und Pendenzen (können lang werden) füllen den Rest
-const GROW = { asue: 'flex:1 1 auto', ap: 'flex:1 1 auto', mittel: 'flex:1 1 auto', pend: 'flex:2 1 0;min-height:16vh', journal: 'flex:4 1 0;min-height:22vh' };
+const GROW = { asue: 'flex:1 1 auto', ap: 'flex:1 1 auto', pend: 'flex:0 1 auto;max-height:45%;min-height:14vh', journal: 'flex:1 1 0;min-height:24vh' };
 const box = (id, title, body, n, cls) => `<section class="box${cls ? ' ' + cls : ''}" data-id="${id}"${GROW[id] ? ` style="${GROW[id]}"` : ''}><h2>${esc(title)}${n != null && n !== '' ? `<span class="n">${esc(n)}</span>` : ''}</h2><div class="bd">${body}</div></section>`;
 const leer = t => `<span class="mute">${esc(t)}</span>`;
 const pfeil = (dir, size) => `<svg viewBox="0 0 40 40" style="transform:rotate(${(+dir + 180) % 360}deg)"><path d="M20 3L32 18H24V37H16V18H8Z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
@@ -114,18 +114,35 @@ const TEILE = {
     return box('ap', 'Absprachepunkte', `<div class="ap">${rows}${offen.length ? `<div class="row leer"><span class="tx">Noch nicht gesetzt: ${offen.map(t => t.nr + ' ' + esc(t.name)).join(', ')}</span></div>` : ''}</div>`, n + '/6'); },
   pend: d => { if (!d.pend) return null; const now = Date.now();
     return box('pend', 'Pendenzen', d.pend.length ? `<div class="pd">${d.pend.map(p => { const rot = p.bis && p.bis < now; return `<div class="row${rot ? ' rot' : ''}"><span class="tx">${esc(p.txt)}${p.wer ? ` <span class="mute">(${esc(p.wer)})</span>` : ''}</span>${p.bis ? `<span class="r">${rot ? 'überfällig ' : 'bis '}${hm(p.bis)}</span>` : ''}</div>`; }).join('')}</div>` : leer('Keine offenen Pendenzen.'), d.pend.length ? d.pend.length + ' offen' : ''); },
-  mittel: d => { const M = d.mittel; if (!M) return null; const G = new Map(); for (const x of M.ex || []) { if (!G.has(x.gruppe)) G.set(x.gruppe, []); G.get(x.gruppe).push(x); }
-    return box('mittel', 'Mittel im Einsatz', `<div class="sums"><div><span>Fahrzeuge</span><b>${(M.fz || []).length}</b></div><div><span>AdF</span><b>${M.adf == null ? '–' : M.adf}</b></div><div><span>Extern</span><b>${(M.ex || []).length}</b></div></div>
-      ${(M.fz || []).length ? `<div class="sec">EIGENE FAHRZEUGE</div><div class="chips">${M.fz.map(n => `<span>${esc(n)}</span>`).join('')}</div>` : ''}
-      ${[...G].map(([g, l]) => `<div class="sec">${esc(String(g).toUpperCase())}</div><div class="chips">${l.map(x => `<span>${esc(x.name)}</span>`).join('')}</div>`).join('')}
-      ${!(M.fz || []).length && !(M.ex || []).length ? leer('Noch nichts eingetragen.') : ''}`); },
+  mittel: d => { const M = d.mittel; if (!M) return null; const fz = M.fz || [], ex = M.ex || [];
+    // Kompakt (Bastian 2026-12-23): eine Zeile Zahlen, darunter alle Namen klein
+    return box('mittel', 'Mittel im Einsatz', `<div class="mz"><span><b>${fz.length}</b> Fahrzeuge</span><span><b>${M.adf == null ? '–' : M.adf}</b> AdF</span><span><b>${ex.length}</b> Extern</span></div>
+      ${fz.length || ex.length ? `<div class="chips sm">${fz.map(n => `<span>${esc(n)}</span>`).join('')}${ex.map(x => `<span class="ex">${esc(x.name)}</span>`).join('')}</div>` : ''}`); },
   journal: d => { if (!d.journal) return null; const nurPrio = (sh.felder || []).includes('jprio') && !(sh.felder || []).includes('journal');
-    return box('journal', nurPrio ? 'Prio-Meldungen' : 'Journal', d.journal.length ? `<div class="log">${d.journal.map(e => `<div class="row${e.prio ? ' p' : ''}"><time>${hm(e.t)}</time><span>${esc(e.text)}</span></div>`).join('')}</div>` : leer('Noch keine Einträge.')); },
+    return box('journal', nurPrio ? 'Prio-Meldungen' : 'Journal', d.journal.length ? `<div class="log">${d.journal.map(e => `<div class="row${e.prio ? ' p' : ''}${neuJ(e.t) ? ' neu' : ''}"><time>${hm(e.t)}</time><span>${esc(e.text)}</span></div>`).join('')}</div>` : leer('Noch keine Einträge.')); },
   wetter: d => { const W = d.wx; if (!W) return d.e && d.e.lat != null ? null : null;
     return box('wetter', 'Wind und Wetter', `<div class="wx">${W.dir != null ? pfeil(W.dir) : ''}<div><div class="big">${W.wind != null ? Math.round(W.wind) + ' km/h' : '–'}${W.dir != null ? ' aus ' + richt(W.dir) : ''}</div>
       <div class="d">${W.boe != null ? 'Böen ' + Math.round(W.boe) + ' km/h · ' : ''}${W.temp != null ? Math.round(W.temp) + ' °C' : ''}${W.regen ? ' · Niederschlag ' + W.regen + ' mm' : ''}</div><div class="d mute">Stand ${hm(W.t)}</div></div></div>`, null); }
 };
 TEILE.jprio = TEILE.journal;
+/* Journal: was seit dem letzten Bild neu ist, gleitet oben hinein und leuchtet kurz */
+let jTop = null; const jNeu = new Map();
+function neuJ(t) { return jNeu.has(t) && Date.now() - jNeu.get(t) < 5000; }
+function jMerken(d) { const L = d.journal || []; if (!L.length) return; const top = L[0].t;
+  if (jTop != null) for (const e of L) { if (e.t > jTop && !jNeu.has(e.t)) jNeu.set(e.t, Date.now()); }
+  jTop = Math.max(jTop || 0, top); }
+/* Pendenzen: haben nicht alle Platz, wechseln die Seiten alle 8 Sek. */
+let pdSeite = 0, pdT = null;
+function pendBlaettern() {
+  clearInterval(pdT); const bd = document.querySelector('.box[data-id=pend] .bd'), pd = bd && bd.querySelector('.pd'); if (!pd) return;
+  const rows = [...pd.children]; rows.forEach(r => { r.hidden = false; }); const h = bd.clientHeight, seiten = [[]]; let y = 0;
+  for (const r of rows) { const rh = r.offsetHeight; if (y + rh > h - 4 && seiten[seiten.length - 1].length) { seiten.push([]); y = 0; } seiten[seiten.length - 1].push(r); y += rh; }
+  const n = document.querySelector('.box[data-id=pend] h2 .n');
+  const zeig = () => { pdSeite %= seiten.length; rows.forEach(r => { r.hidden = !seiten[pdSeite].includes(r); }); pd.classList.remove('ein'); void pd.offsetWidth; pd.classList.add('ein');
+    if (n) n.textContent = rows.length + ' offen' + (seiten.length > 1 ? ` · ${pdSeite + 1}/${seiten.length}` : ''); };
+  if (seiten.length < 2) { pdSeite = 0; return; }
+  bd.classList.add('nomask'); zeig(); pdT = setInterval(() => { pdSeite++; zeig(); }, 8000);
+}
 
 let map = null, lay = null, mapSig = '';
 function render() {
@@ -143,17 +160,17 @@ function render() {
   $('#not').hidden = !(d.asue && d.asue.notfall);
 
   const felder = (sh.felder || []).filter(f => f !== 'skizze'), mitKarte = (sh.felder || []).includes('skizze') && d.skizze != null;
-  const parts = []; const seen = new Set();
-  for (const f of felder) { const id = f === 'jprio' ? 'journal' : f; if (seen.has(id) || !TEILE[f]) continue; seen.add(id); const h = TEILE[f](d); if (h) parts.push(h); }
-  // Spalten: Karte gross links, rechts 1 oder 2 Spalten; ohne Karte bis 3 Spalten
-  const n = parts.length, nc = mitKarte ? (n <= 3 ? 1 : 2) : Math.min(3, Math.max(1, Math.ceil(n / 2)));
-  // Reihenfolge bleibt; aufgeteilt nach «Gewicht» (Journal braucht mehr Platz als Wetter)
-  const W = { asue: 3, ap: 3, pend: 2, mittel: 2, journal: 4, wetter: 1.2 }, wt = h => W[(h.match(/data-id="(\w+)"/) || [])[1]] || 2;
-  const total = parts.reduce((a, h) => a + wt(h), 0), cols = Array.from({ length: nc }, () => []);
-  let ci = 0, acc = 0;
-  parts.forEach((p, i) => { const w = wt(p), rest = parts.length - i; if (ci < nc - 1 && cols[ci].length && (acc + w / 2 > total / nc * (ci + 1) || rest <= nc - 1 - ci)) ci++; cols[ci].push(p); acc += w; });
-  const g = $('#grid'); g.classList.toggle('dicht', (mitKarte && nc === 2) || n >= 6);
-  g.style.gridTemplateColumns = mitKarte ? (nc === 1 ? '58fr 42fr' : '46fr 27fr 27fr') : `repeat(${nc},minmax(0,1fr))`;
+  jMerken(d);
+  // Rechte Spalte (Bastian 2026-12-23): Pendenzen oben, Journal darunter. Die übrigen Felder in der gewählten Reihenfolge dazwischen.
+  const mid = [], right = { pend: null, journal: null }; const seen = new Set();
+  for (const f of felder) { const id = f === 'jprio' ? 'journal' : f; if (seen.has(id) || !TEILE[f]) continue; seen.add(id); const h = TEILE[f](d); if (!h) continue; if (id === 'wetter' && mitKarte) continue; if (id in right) right[id] = h; else mid.push(h); }
+  const rechts = [right.pend, right.journal].filter(Boolean);
+  const nm = mid.length, nmc = nm ? (mitKarte ? 1 : (nm > 3 ? 2 : 1)) : 0, mcols = Array.from({ length: nmc }, () => []);
+  mid.forEach((p, i) => mcols[Math.min(nmc - 1, Math.floor(i / Math.ceil(nm / nmc)))].push(p));
+  const cols = mcols.concat(rechts.length ? [rechts] : []);
+  const g = $('#grid'); g.classList.toggle('dicht', mitKarte ? nmc > 0 && rechts.length > 0 : cols.length >= 3);
+  const fr = mitKarte ? ['46fr'].concat(nmc ? ['26fr'] : []).concat(rechts.length ? [nmc ? '28fr' : '40fr'] : []) : cols.map(c => c === rechts ? '1.15fr' : '1fr');
+  g.style.gridTemplateColumns = fr.join(' ');
   const colHtml = cols.map(c => `<div class="col">${c.join('')}</div>`).join('');
   if (mitKarte) {
     let mb = $('#mapBox');
@@ -167,6 +184,7 @@ function render() {
   }
   // Leere Listen nicht ausblenden (Maske nur, wenn der Inhalt überläuft)
   g.querySelectorAll('.box .bd').forEach(b => b.classList.toggle('nomask', b.scrollHeight <= b.clientHeight + 2));
+  pendBlaettern();
 }
 
 function drawMap(d) {
@@ -200,7 +218,7 @@ function drawMap(d) {
   paint();
   // Wind oben rechts auf der Karte (wenn «Wind und Wetter» gewählt)
   const W = d.wx, wp = $('#windp');
-  if (wp) { wp.hidden = !(W && W.dir != null); if (W && W.dir != null) wp.innerHTML = `${pfeil(W.dir)}<span>Wind ${Math.round(W.wind)} km/h aus ${richt(W.dir)}</span>`; }
+  if (wp) { wp.hidden = !(W && W.dir != null); if (W && W.dir != null) wp.innerHTML = `${pfeil(W.dir)}<span>Wind ${Math.round(W.wind)} km/h aus ${richt(W.dir)}<small>${W.boe != null ? 'Böen ' + Math.round(W.boe) + ' km/h' : ''}${W.temp != null ? ' · ' + Math.round(W.temp) + ' °C' : ''}</small></span>`; }
 }
 function paint() { if (drawMap.paint) drawMap.paint(); }
 
@@ -219,7 +237,7 @@ function beispiel() {
   if (f.has('skizze')) d.skizze = JSON.stringify(dr);
   if (f.has('ap')) d.ap = [{ id: 'patientensammelstelle', ll: ll(dr.symbols[5]), adr: 'Hauptstrasse 5, 9424 Rheineck' }, { id: 'sanhist' }, { id: 'rettungsachse', pts: [[P(-160, -30).latitude, P(-160, -30).longitude], [P(90, -24).latitude, P(90, -24).longitude]], von: 'Bahnhofstrasse 2', bis: 'Hauptstrasse 20' }, { id: 'einsatzleitung', ll: ll(dr.symbols[0]), adr: 'Hauptstrasse 7, 9424 Rheineck' }, { id: 'sammelstelle' }, { id: 'warteraum', ll: ll(dr.symbols[7]), adr: 'Parkplatz Gemeindehaus' }];
   if (f.has('asue')) d.asue = { innen: 3, total: 5, notfall: false, trupps: [{ nr: '1', auftrag: 'Menschenrettung 2. OG', tIn: now - 17 * M }, { nr: '2', auftrag: 'Brandbekämpfung Wohnung', tIn: now - 11 * M }, { nr: '3', rz: true, auftrag: 'Kontrolle Dach', tIn: now - 24 * M }] };
-  if (f.has('pend')) d.pend = [{ txt: 'Gasversorgung abstellen lassen', wer: 'Of Gruppe 2', bis: now - 3 * M }, { txt: 'Lüfter Treppenhaus stellen', wer: 'HLF', bis: now + 8 * M }, { txt: 'Bewohner zählen (Sammelstelle)', wer: 'Polizei', bis: null }];
+  if (f.has('pend')) d.pend = [{ txt: 'Gasversorgung abstellen lassen', wer: 'Of Gruppe 2', bis: now - 3 * M }, { txt: 'Lüfter Treppenhaus stellen', wer: 'HLF', bis: now + 8 * M }, { txt: 'Bewohner zählen (Sammelstelle)', wer: 'Polizei', bis: null }, { txt: 'Notunterkunft organisieren', wer: 'Gemeinde', bis: now + 20 * M }, { txt: 'Stromversorgung prüfen', wer: 'EW', bis: now + 25 * M }, { txt: 'Ablösung Atemschutz bereitstellen', wer: 'Of Gruppe 1', bis: now + 12 * M }, { txt: 'Verpflegung für 30 Personen', wer: 'Fourier', bis: now + 60 * M }, { txt: 'Brandwache einteilen', wer: 'Einsatzleiter', bis: null }];
   if (f.has('mittel')) d.mittel = { fz: ['ADL', 'HLF', 'MS', 'TLF'], adf: 24, ex: [{ name: 'Rettungsdienst Rheintal', gruppe: 'Rettung' }, { name: 'Kantonspolizei', gruppe: 'Polizei' }, { name: 'FW Thal', gruppe: 'Nachbarwehr' }] };
   if (f.has('journal') || f.has('jprio')) d.journal = [{ t: now - 2 * M, text: 'Person aus 2. OG gerettet, an Rettungsdienst übergeben', prio: true }, { t: now - 6 * M, text: 'ADL in Stellung, Wasserbezug ab Hydrant Hauptstrasse' }, { t: now - 12 * M, text: 'Alarmstufe 2 – FW Thal aufgeboten', prio: true }, { t: now - 18 * M, text: 'Trupp 1 geht vor zur Menschenrettung' }, { t: now - 30 * M, text: 'Eintreffen TLF, Rauch aus Fenster 2. OG' }].filter(e => f.has('journal') || e.prio);
   if (f.has('wetter')) d.wx = { temp: 4, wind: 14, boe: 27, dir: 225, regen: 0, t: now - 4 * M };
