@@ -23,7 +23,7 @@
 <link rel="icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--red:#c8102e;--warn:#f2b705}
+:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--tile:light-dark(#f4f4f3,#1b1e21);--red:#c8102e;--warn:#f2b705}
 *{box-sizing:border-box;min-width:0}
 html,body{min-height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
@@ -41,9 +41,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system
 .net::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#5ee08f;vertical-align:1px}
 .net.off::before{background:var(--warn)}
 main{max-width:1100px;margin:0 auto;padding:22px max(4vw,16px) calc(24px + env(safe-area-inset-bottom))}
-.grid{display:grid;grid-template-columns:1fr;gap:16px}
-@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
-a.tile{display:flex;flex-direction:column;gap:12px;background:var(--card);color:inherit;text-decoration:none;border:3px solid var(--c);border-radius:12px;padding:20px;min-height:200px;box-shadow:0 1px 3px rgba(0,0,0,.08);transition:transform .12s,box-shadow .12s}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:480px){.grid{grid-template-columns:1fr 1fr}}
+@media(min-width:700px){.grid{grid-template-columns:repeat(3,1fr)}}
+a.tile{display:flex;flex-direction:column;gap:8px;background:var(--tile);color:inherit;text-decoration:none;border:3px solid var(--c);border-radius:10px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08);transition:transform .12s,box-shadow .12s}
 a.tile[hidden]{display:none}.zinfo{text-align:center;color:var(--mute);font-size:14px;margin:14px 0 0}
 a.tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.12)}
 a.tile:active{transform:scale(.98)}
@@ -80,16 +81,16 @@ a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .einsatz .kartenart button+button{border-left:1px solid #ccc}
 .einsatz .kartenart button.on{background:#16181a;color:#fff}
 .einsatz .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--red);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
-.tile .head{display:flex;align-items:center;gap:14px}
-.tile .head .appico{width:60px;height:60px;border-radius:14px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.tile .head{display:flex;align-items:center;gap:10px}
+.tile .head .appico{width:46px;height:46px;border-radius:11px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 /* App-Symbol (Variante D): Kachelfarbe, Logo aus Einstellungen › Plattform als Wasserzeichen, Symbol aus shared/symbole. Masse wie tools/app-symbole.js */
 .appico{position:relative;display:block;overflow:hidden;background:var(--c)}.appico .wm{position:absolute;left:50%;top:-6%;height:118%;width:auto;max-width:none;transform:translateX(-50%);filter:grayscale(1);opacity:.28}.appico .sym{position:absolute;left:17%;top:17%;width:66%;height:66%}
-.tile h2{font:700 26px/1.05 "Barlow Condensed",sans-serif;margin:0}
-.tile h2 small{display:block;font:500 14px Barlow,sans-serif;color:var(--mute);margin-top:3px}
-.tile p{margin:0;color:var(--mute);flex:1}
-.tile .go{align-self:flex-start;font-weight:600;color:#fff;background:var(--c);padding:8px 16px;border-radius:8px}
+.tile h2{font:700 21px/1.05 "Barlow Condensed",sans-serif;margin:0}
+.tile h2 small{display:block;font:500 12.5px/1.25 Barlow,sans-serif;color:var(--mute);margin-top:2px}
+.tile p{margin:0;color:var(--mute);flex:1;font-size:14px;line-height:1.35}
+.tile .go{align-self:flex-start;font-weight:600;font-size:14px;color:#fff;background:var(--c);padding:5px 12px;border-radius:7px}
 .tag{display:inline-block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;background:var(--warn);color:#1a1a1a;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:3px}
-.hint{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;color:var(--mute);font-size:15px}
+.hint{margin-top:22px;background:var(--tile);border:1px solid var(--line);border-radius:12px;padding:14px 18px;color:var(--mute);font-size:15px}
 .hint b{color:var(--ink)}
 @media(max-width:480px){.top{gap:10px}.top img{width:44px;height:46px}.top h1{font-size:22px}.top h1 small{display:none}}
 footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
@@ -401,7 +402,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.27 · Testversionen</footer>
+  <footer>Feuerwehr RTL · Startseite v1.28 · Testversionen</footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
