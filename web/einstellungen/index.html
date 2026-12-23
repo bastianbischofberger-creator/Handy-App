@@ -149,6 +149,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <button type="button" data-t="geraete">Geräte <small id="cG"></small></button>
       <button type="button" data-t="partner">Partner &amp; Externe <small id="cX"></small></button>
       <button type="button" data-t="alarmstufen">Alarmstufen <small id="cA"></small></button>
+      <button type="button" data-t="worte">Wörter fürs Mikrofon <small id="cW"></small></button>
     </div></div>
     <div class="grp"><span class="gl">3 · Zugriffe</span><div class="gb">
       <button type="button" data-t="rollen">Rollen <small id="cR"></small></button>
@@ -178,6 +179,14 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     </form>
     <div class="sec" style="margin-top:18px">STUFEN (VON TIEF NACH HOCH)</div>
     <ul class="lst" id="aList"></ul>
+  </section>
+  <section class="card" id="pWorte" hidden>
+    <div class="bar"><h2 style="margin:0;flex:1 1 140px">Wörter fürs Mikrofon</h2><button type="button" class="pri" id="bWAdd">+ Neues Wort</button></div>
+    <p class="info">Gilt für das Mikrofon in <b>allen Journalen</b> (Einsatzleiter, FU, Atemschutz, Mehrfachereignis, Einsatzjournal) und auf allen Geräten. Hier stehen Wörter, die beim Sprechen oft falsch verstanden werden, und wie sie richtig heissen. Was du beim Diktieren mit «Merken» bestätigst, erscheint auch hier.</p>
+    <p class="info">Von selbst kennt das Mikrofon schon: Personen, Fahrzeuge, Geräte und Partner aus den Grunddaten, Strassen und Orte rund um euren Startort und viele Funk- und Feuerwehrbegriffe. Zahlen werden nie verändert.</p>
+    <div class="bar" id="wqBar"><input id="wq" type="search" placeholder="Suchen …" autocomplete="off" style="margin:0"></div>
+    <ul class="lst" id="wList"></ul>
+    <div class="dbtn" style="justify-content:flex-start"><button type="button" id="bWDef">Fehlende Standardwörter einfügen</button></div>
   </section>
   <section class="card" id="pRollen" hidden>
     <div class="bar"><h2 style="margin:0;flex:1">Rollen</h2><button type="button" class="pri" id="bRAdd">+ Neue Rolle</button></div>
@@ -322,6 +331,14 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   <p class="err" id="aErr"></p>
   <div class="dbtn"><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok">Speichern</button></div>
 </form></dialog>
+<dialog id="dW"><form id="fW" method="dialog" autocomplete="off">
+  <h2 id="wTitle">Wort</h2>
+  <label>Richtiges Wort (so soll es im Journal stehen)<input name="richtig" maxlength="80" placeholder="z. B. TLF"></label>
+  <label>Wird oft so verstanden (eine Schreibweise pro Zeile)<textarea name="oft" rows="4" maxlength="600" placeholder="z. B.&#10;te el ef&#10;tee el eff" style="min-height:110px"></textarea></label>
+  <p class="mute" style="margin:0 0 8px;font-size:13.5px">Gross- und Kleinschreibung spielt keine Rolle. Keine Zahlen: die werden nie geändert.</p>
+  <p class="err" id="wErr"></p>
+  <div class="dbtn"><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok">Speichern</button></div>
+</form></dialog>
 <dialog id="dR"><form id="fR" method="dialog" autocomplete="off">
   <h2 id="rTitle">Rolle</h2>
   <label>Name der Rolle<input name="rname" placeholder="z. B. Gruppenführer, Atemschutz, Kommando"></label>
@@ -359,6 +376,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwoffline.js?v=5"></script>
 <script src="../shared/fwteilen.js?v=2"></script>
 <script src="../shared/fwnach.js?v=3"></script>
-<script type="module" src="app.js?v=1.13.1"></script>
+<script src="../shared/fwdiktat.js?v=2"></script>
+<script type="module" src="app.js?v=1.14.0"></script>
 </body>
 </html>
