@@ -43,6 +43,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git commit -m "Anleitungen: Bildschirmfotos erneuert"
-          git push
+          # main ändert sich oft während der Fotos laufen: neuste Version holen (nur Bilder geändert) und bis 5× versuchen
+          for i in 1 2 3 4 5; do
+            git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push && break
+            sleep 10
+          done
           # Pushes dieses Workflows lösen «Web-App veröffentlichen» nicht selbst aus: darum hier starten
           gh workflow run pages.yml --ref "${GITHUB_REF_NAME}"
