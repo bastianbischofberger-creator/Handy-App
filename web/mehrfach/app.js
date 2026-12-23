@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.25.0';
+const VERSION = '0.26.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -52,6 +52,10 @@ const QUELLEN = ['Anruf', 'E-Mail', 'Alarm', 'Andere'];
 const PRIOS = [['D', 'Dringlicher Einsatz'], ['P1', 'Prio 1'], ['P2', 'Prio 2'], ['P3', 'Prio 3']];
 const PRIO_L = { D: 'DRINGEND', P1: 'Prio 1', P2: 'Prio 2', P3: 'Prio 3' };
 const PRIO_R = { D: 0, P1: 1, P2: 2, P3: 3 };
+/* Bedeutung der Prioritäten (Bastian 2026-12-23), änderbar in Einstellungen › Stammdaten bearbeiten */
+const PRIO_T = { D: 'Menschen oder Tiere in Gefahr. Sofort ausrücken.', P1: 'Grosser Schaden droht oder nimmt zu. Als Nächstes erledigen.', P2: 'Schaden vorhanden, nimmt aber nicht zu. Der Reihe nach erledigen.', P3: 'Keine Gefahr, kann warten.' };
+const prioText = p => p ? ((S.settings.prioText || {})[p] || PRIO_T[p] || '') : '';
+const prioHint = p => p ? `<p class="prioh"><b>${esc(p === 'D' ? 'Dringlicher Einsatz' : PRIO_L[p])}:</b> ${esc(prioText(p))}</p>` : '';
 const DAUER = ['< 30 Min.', '1 h', '2 h', '> 2 h'];
 const COLS = [['offen', 'Offen', '#c8102e'], ['reko', 'Reko', '#7a3db8'], ['pendent', 'Pendent', '#f2b705'], ['bew', 'In Bewältigung', '#1557c0'], ['nach', 'Nacharbeiten', '#0f766e'], ['abg', 'Abgeschlossen', '#8f969c']];
 const STL = { offen: 'Offen', reko: 'Reko', pendent: 'Pendent', bew: 'In Bewältigung', nach: 'Nacharbeiten', abg: 'Abgeschlossen' };
@@ -726,7 +730,7 @@ function chipRow(id, list, cur) { $(id).innerHTML = list.map(([v, l]) => `<butto
 function renderErf() {
   chipRow('#cQuelle', QUELLEN.map(q => [q, q]), ERF.quelle);
   chipRow('#cArt', [...arten().map(a => [a, a]), ['__other', 'Andere …']], ERF.art);
-  chipRow('#cPrio', [['0', 'Einsatz'], ['1', 'Dringlicher Einsatz']], ERF.dringend ? '1' : '0');
+  chipRow('#cPrio', [['0', 'Einsatz'], ['1', 'Dringlicher Einsatz']], ERF.dringend ? '1' : '0'); $('#cPrioH').innerHTML = ERF.dringend ? prioHint('D') : '';
   $('#erfTitle').textContent = ERF.edit ? 'Auftrag bearbeiten' : 'Neuer Auftrag';
   $('#erfNr').textContent = 'Auftrag Nr. ' + (ERF.edit ? A(ERF.edit).nr : nextNr());
   $('#erfNext').hidden = !!ERF.edit;
@@ -1023,7 +1027,7 @@ function renderDetail() {
     abg: [B('reopen', 'Wieder öffnen')]
   }[a.status];
   $('#dABody').innerHTML = `<div class="dh"><span class="nr">${a.nr}</span><div style="flex:1"><h3>${esc(a.art)}</h3><p>${esc(a.adresse)}</p></div>${prioTag(a)}<span class="tag s-${st}">${stTxt}</span></div>
-    ${a.status !== 'abg' ? `<div class="prow"><span class="flab">Priorität</span><div class="chips pr">${PRIOS.map(([k, l]) => `<button type="button" data-prio="${k}" class="${a.prio === k ? 'on ' + prioCls(k) : ''}">${l}</button>`).join('')}</div>
+    ${a.status !== 'abg' ? `<div class="prow"><span class="flab">Priorität</span><div class="chips pr">${PRIOS.map(([k, l]) => `<button type="button" data-prio="${k}" class="${a.prio === k ? 'on ' + prioCls(k) : ''}">${l}</button>`).join('')}</div>${prioHint(a.prio)}
       ${a.prio === 'D' ? `<div class="chips"><button type="button" data-sosi="1" class="${a.sosi ? 'on sosib' : ''}"><i class="bl"></i>Mit Sondersignal</button><button type="button" data-sosi="0" class="${!a.sosi ? 'on' : ''}">Ohne Sondersignal</button></div>` : ''}</div>` : ''}
     <dl class="dl">${rows.map(([k, v]) => `<dt>${k}</dt><dd style="white-space:pre-line">${esc(v)}</dd>`).join('')}</dl>
     ${a.parent ? `<p>Folgeauftrag von <button class="ghost" data-act="goA" data-id="${a.parent}">Auftrag ${a.parentNr}</button></p>` : ''}${a.folge ? `<p>Folgeauftrag: <button class="ghost" data-act="goA" data-id="${a.folge}">Auftrag ${a.folgeNr}</button></p>` : ''}
@@ -1165,7 +1169,7 @@ function openBed(a, mode) {
   renderBed(); $('#dBed').showModal();
 }
 function renderBed() {
-  $('#adfN').textContent = BD.adf;
+  $('#adfN').textContent = BD.adf; $('#bdPH').innerHTML = prioHint(BD.prio);
   $('#bdM').innerHTML = gattungen().map(g => { const n = BD.m[g] || 0, tot = mittel().filter(m => (m.gattung || m.name) === g).length;
     return `<button type="button" data-g="${esc(g)}" class="${n ? 'on' : ''}">${n > 1 ? n + '× ' : ''}${esc(g)}</button>`; }).join('');
   chipRow('#bdD', DAUER.map(d => [d, d]), BD.dauer); chipRow('#bdP', PRIOS.map(([p]) => [p, PRIO_L[p]]), BD.prio);
@@ -1239,7 +1243,7 @@ function confirmBox(title, text, ok) { $('#cTitle').textContent = title; $('#cTe
 let ST = null;
 function openSettings() {
   const f = $('#fS'); ST = { personal: clone(personal()), mittel: clone(mittel()) };
-  f.elements.dev.value = LP.get('dev') || ''; f.elements.org.value = S.settings.org || ''; f.elements.arten.value = S.settings.arten || '';
+  f.elements.dev.value = LP.get('dev') || ''; ['D', 'P1', 'P2', 'P3'].forEach(p => { f.elements['pt' + p].value = prioText(p); }); f.elements.org.value = S.settings.org || ''; f.elements.arten.value = S.settings.arten || '';
   $('#sEreignis').hidden = !S.eid; if (S.eid) { f.elements.eName.value = S.meta.name || ''; f.elements.eEl.value = S.meta.el || ''; $('#bCloseE').hidden = !!S.meta.closed; }
   $('#sAdm').hidden = true; $('#bAdm').hidden = false; $('#bLogout').hidden = SY.mode !== 'cloud' || !SY.user;
   $('#sInfo').textContent = `Version ${VERSION} · ${SY.mode === 'cloud' ? 'Synchronisation über Firebase' + (SY.user ? ' · ' + SY.user.email : '') : 'Nur lokal auf diesem Gerät (keine Synchronisation)'}`;
@@ -1269,8 +1273,9 @@ $('#fS').addEventListener('submit', e => {
   if (S.eid && (f.elements.eName.value.trim() !== (S.meta.name || '') || f.elements.eEl.value.trim() !== (S.meta.el || ''))) {
     S.meta.name = f.elements.eName.value.trim() || S.meta.name; S.meta.el = f.elements.eEl.value.trim() || S.meta.el; saveMeta(); log(`Ereignis: ${S.meta.name}, Einsatzleiter ${S.meta.el}`); }
   if (!$('#sAdm').hidden) {
-    if (S.stamm) BE.putSettings({ ...DEF, ...(S.raw || {}), arten: f.elements.arten.value.trim() });
-    else BE.putSettings({ ...S.settings, org: f.elements.org.value.trim(), arten: f.elements.arten.value.trim(), personal: ST.personal, mittel: ST.mittel });
+    const prioTextNeu = Object.fromEntries(['D', 'P1', 'P2', 'P3'].map(p => [p, f.elements['pt' + p].value.trim() || PRIO_T[p]]));
+    if (S.stamm) BE.putSettings({ ...DEF, ...(S.raw || {}), arten: f.elements.arten.value.trim(), prioText: prioTextNeu });
+    else BE.putSettings({ ...S.settings, org: f.elements.org.value.trim(), arten: f.elements.arten.value.trim(), prioText: prioTextNeu, personal: ST.personal, mittel: ST.mittel });
   }
   render();
 });
