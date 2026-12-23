@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau, Schalter für die Muster-Knöpfe in den Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.12.1';
+const VERSION = '1.13.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -173,7 +173,7 @@ function render() {
   $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
   $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
   if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
-  const nM = ['personen', 'fahrzeuge', 'geraete', 'partner'].reduce((n, k) => n + (d[k] || []).filter(x => x.muster).length, 0) + (S.plMuster ? S.plMuster.length : 0);
+  const nM = ['personen', 'fahrzeuge', 'geraete', 'partner'].reduce((n, k) => n + (d[k] || []).filter(x => x.muster).length, 0) + (S.plMuster ? S.plMuster.length : 0) + muAnz('alarmstufen');
   $('#cMu').textContent = nM || '';
   if (S.tab === 'muster') return renderMuster();
   if (S.tab === 'offline') return renderOffline();
@@ -385,10 +385,11 @@ const MU = [
   { k: 'fahrzeuge', t: 'Fahrzeuge', info: n => `${n} Muster-Fahrzeuge (TLF, HLF, ADL …)` },
   { k: 'geraete', t: 'Geräte', info: n => `${n} Muster-Geräte (Wassersauger, Pumpen …)` },
   { k: 'partner', t: 'Partner & Externe', info: n => `${n} Muster (Nachbarwehren, Rettung, Polizei, Spezialisten, Behörden, Partner)` },
+  { k: 'alarmstufen', t: 'Alarmstufen', info: n => `${n} Muster-Stufen (Alst. 1–5, StrRe. 0.1 und 0.2) mit Muster-Partnern wie «Feuerwehr XY»` },
   { k: 'plaene', t: 'Einsatzpläne', info: n => `${n} erfundene Pläne mit PDF in Rheineck, Thal, Lutzenberg und auf der A1 St. Gallen – St. Margrethen` }
 ];
-const muAnz = k => k === 'plaene' ? (S.plMuster || []).length : (S.d[k] || []).filter(x => x.muster).length;
-const muMax = k => k === 'plaene' ? (window.FWMuster ? FWMuster.list.length : 0) : k === 'personen' ? FWStamm.musterPersonen().length : (k === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : k === 'partner' ? FWStamm.musterPartner() : FWStamm.musterGeraete()).length;
+const muAnz = k => k === 'alarmstufen' ? (window.FWNach ? FWNach.cfg().stufen.filter(x => x.muster).length : 0) : k === 'plaene' ? (S.plMuster || []).length : (S.d[k] || []).filter(x => x.muster).length;
+const muMax = k => k === 'alarmstufen' ? (window.FWNach ? FWNach.musterStufen(() => '').length : 0) : k === 'plaene' ? (window.FWMuster ? FWMuster.list.length : 0) : k === 'personen' ? FWStamm.musterPersonen().length : (k === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : k === 'partner' ? FWStamm.musterPartner() : FWStamm.musterGeraete()).length;
 function renderMuster() {
   const sw = $('#swMuster'); sw.checked = !!(S.pf && S.pf.muster === true); sw.disabled = !S.user || S.muBusy;
   $('#muList').innerHTML = MU.map(m => { const n = muAnz(m.k);
@@ -424,6 +425,8 @@ $('#muList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
   const k = b.dataset.mi || b.dataset.md, M = MU.find(m => m.k === k); if (!M) return;
+  if (b.dataset.mi && k === 'alarmstufen') return alarmMuster();
+  if (b.dataset.md && k === 'alarmstufen') return confirmBox('Muster-Alarmstufen löschen?', `${muAnz(k)} mit «Muster» markierte Alarmstufen werden entfernt. Eigene und bearbeitete Stufen bleiben.`, () => alarmMusterWeg('Muster-Alarmstufen gelöscht'));
   if (b.dataset.mi) { if (k === 'plaene') { const n = muAnz(k); confirmBox(`${FWMuster.list.length} Musterpläne einfügen?`, `Frei erfundene Pläne mit «MUSTER» im Namen und im PDF. Sie stehen in der App Einsatzpläne zwischen euren echten Plänen.${n ? ' Vorhandene Musterpläne werden ersetzt.' : ''}`, planeEinfuegen, 'Einfügen'); } else musterEinfuegen(k, true); return; }
   confirmBox(`Muster-${M.t} löschen?`, `${muAnz(k)} mit «Muster» markierte ${M.t} werden in allen Apps entfernt. Eigene und bearbeitete Einträge bleiben.`, () => k === 'plaene' ? planeLoeschen() : stammLoeschen([k], `Muster-${M.t} gelöscht`));
 });
@@ -432,6 +435,7 @@ $('#bMuAll').onclick = () => {
   const t = MU.filter(m => muAnz(m.k)).map(m => `${muAnz(m.k)} ${m.t}`).join(', ');
   confirmBox('Alle Muster löschen?', `Gelöscht werden nur Muster: ${t}. Eigene und bearbeitete Einträge, Einsätze und Journale bleiben.`, async () => {
     if (MU.slice(0, 4).some(m => muAnz(m.k))) stammLoeschen(['personen', 'fahrzeuge', 'geraete', 'partner']);
+    if (muAnz('alarmstufen')) await alarmMusterWeg();
     await planeLoeschen(true); msg('Alle Muster gelöscht');
   }, 'Alle löschen');
 };
@@ -631,7 +635,7 @@ function renderAlarm() {
   if (!S.nzDirty) { f.elements.nzname.value = C.nz.name === 'Notrufzentrale' && !C.upd ? '' : C.nz.name; f.elements.nztel.value = C.nz.tel; }
   $('#aList').innerHTML = C.stufen.length ? C.stufen.map((x, i) => {
     const names = x.partner.map(id => (P.find(p => p.id === id) || {}).name).filter(Boolean);
-    return `<li><span class="nr">${i + 1}</span><span class="tx"><b>${esc(x.name)}</b><small>${esc([names.length ? names.join(', ') : 'Noch niemand zugeordnet', x.bedarf].filter(Boolean).join(' · '))}</small></span>
+    return `<li><span class="nr">${i + 1}</span><span class="tx"><b>${esc(x.name)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}<small>${esc([names.length ? names.join(', ') : 'Noch niemand zugeordnet', x.bedarf].filter(Boolean).join(' · '))}</small></span>
       <button type="button" data-au="${i}" aria-label="Nach oben"${i ? '' : ' disabled'}>↑</button><button type="button" data-ad="${i}" aria-label="Nach unten"${i < C.stufen.length - 1 ? '' : ' disabled'}>↓</button>
       <button type="button" data-ae="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-ax="${esc(x.id)}" aria-label="Löschen">✕</button></li>`; }).join('')
     : '<li class="empty" style="justify-content:center">Noch keine Alarmstufen. Mit «+ Neue Stufe» erfassen, z. B. eure Stufen und wer dabei aufgeboten wird.</li>';
@@ -680,6 +684,18 @@ $('#aList').addEventListener('click', e => {
   if (ed) return aOpen(ed.dataset.ae);
   if (x) { const s = L.find(y => y.id === x.dataset.ax); if (s) confirmBox('Alarmstufe löschen?', `«${s.name}» wird entfernt. Laufende Einsätze behalten ihre Einträge im Journal.`, () => saveAlarm({ stufen: L.filter(y => y.id !== s.id) }, 'Gelöscht')); }
 });
+/* Muster-Alarmstufen einfügen: fehlende Muster-Partner zuerst in die Grunddaten, dann die Stufen (alte Muster-Stufen ersetzt) */
+async function alarmMuster() {
+  if (!window.FWNach) return;
+  const P = () => FWStamm.partner(S.d), fehlt = FWNach.musterNamen().filter(n => !P().some(x => norm(x.name) === norm(n)));
+  if (fehlt.length) musterEinfuegen('partner', true);
+  const idVon = n => (P().find(x => norm(x.name) === norm(n)) || {}).id || '';
+  const C = FWNach.cfg(), own = C.stufen.filter(x => !x.muster), have = new Set(own.map(x => norm(x.name)));
+  const add = FWNach.musterStufen(idVon).filter(x => !have.has(norm(x.name))).map(x => own.some(y => y.id === x.id) ? { ...x, id: uid('s') } : x);
+  if (!add.length) return msg('Nichts einzufügen – alles schon da.');
+  await saveAlarm({ stufen: [...own, ...add] }, `${add.length} Muster-Alarmstufen eingefügt${fehlt.length ? ' (dazu Muster-Partner)' : ''}`);
+}
+const alarmMusterWeg = ok => saveAlarm({ stufen: FWNach.cfg().stufen.filter(x => !x.muster) }, ok);
 function confirmBox(title, text, ok, okText) {
   $('#dC').querySelector('button[value=ok]').textContent = okText || 'Löschen'; $('#dC').querySelector('button[value=ok]').style.background = $('#dC').querySelector('button[value=ok]').style.borderColor = okText ? 'var(--c)' : 'var(--red)'; $('#cTitle').textContent = title; $('#cText').textContent = text; const d = $('#dC'); d.returnValue = ''; d.onclose = () => { if (d.returnValue === 'ok') ok(); }; d.showModal(); }
 

@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.11.1';
+const VERSION = '1.11.2';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -610,7 +610,7 @@ function renderNa() {
   let ok = true; try { ok = !window.FWZugriff || FWZugriff.allows(FWZugriff.read(), 'alarmstufe'); } catch (e) {}
   b.hidden = !ok || !S.jid; if (b.hidden) return;
   const s = FWNach.sum(S.meta && S.meta.nach);
-  $('#naSum').textContent = s.stufe || 'Keine Erhöhung';
+  $('#naSum').textContent = s.alle || 'Keine Erhöhung';
   $('#naL').textContent = s.L.filter(x => x.st !== 'ab').map(x => x.name + (x.st === 'vor' ? ' (vor Ort)' : ' (aufgeboten)')).join(' · ');
   FWNach.render();
 }

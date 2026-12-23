@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.17.1';
+const VERSION = '1.17.2';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -631,7 +631,7 @@ $('#mittel').addEventListener('click', e => { if (e.target.closest('#miOpen')) m
 function renderNach() {
   const el = $('#nach'); if (!S.E || !el || !window.FWNach) return;
   const s = FWNach.sum(S.jn || {}), L = s.L.filter(x => x.st !== 'ab');
-  el.innerHTML = `<button type="button" class="mib" id="naOpen" title="Antippen: Alarmstufe erhöhen oder einzeln nachalarmieren"><div class="sums" style="grid-template-columns:repeat(2,1fr)"><div><span>Alarmstufe</span><b class="nast">${esc(s.stufe || 'Keine Erhöhung')}</b></div><div><span>Nachalarmiert</span><b>${s.n}</b></div></div>
+  el.innerHTML = `<button type="button" class="mib" id="naOpen" title="Antippen: Alarmstufe erhöhen oder einzeln nachalarmieren"><div class="sums" style="grid-template-columns:repeat(2,1fr)"><div><span>Alarmstufe</span><b class="nast">${esc(s.alle || 'Keine Erhöhung')}</b></div><div><span>Nachalarmiert</span><b>${s.n}</b></div></div>
     <div class="mtl">${L.map(x => `<span class="${x.st === 'vor' ? 'ein' : 'auf'}">${x.st === 'vor' ? '✓ ' : ''}${esc(x.name)} · ${x.st === 'vor' ? 'vor Ort' : 'aufgeboten ' + hm(x.t)}</span>`).join('') || '<span class="frei">Noch niemand nachalarmiert</span>'}</div><span class="naGo">${S.E.closed ? 'Ansehen' : 'Erhöhen / Nachalarmieren'} →</span></button>`;
   if (window.FWFelder) FWFelder.mark('alarm', s.stufe + '|' + s.L.map(x => x.st).join(''));
   FWNach.render();
