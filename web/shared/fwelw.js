@@ -83,7 +83,7 @@
         S.E = neu; if (S.E && !S.src.asueSub) asue(); if (ortNeu) wetter(); later(rpNeu); }, soft));
       src.push(F.onSnapshot(F.doc(fs, 'lk_skizzen', id), d => { let dr = null; try { dr = d.exists() ? JSON.parse(d.data().d) : null; } catch (e) {} S.src.lk = dr ? { dr, apT: d.data().apT || {} } : null; later(); }, soft));
       src.push(F.onSnapshot(F.doc(fs, 'journale', id, 'lage', 'ap'), d => { S.src.ap = d.exists() ? (d.data().p || null) : null; later(); }, soft));
-      src.push(F.onSnapshot(F.doc(fs, 'journale', id), d => { S.src.mittel = d.exists() ? (d.data().mittel || {}) : {}; later(); }, soft));
+      src.push(F.onSnapshot(F.doc(fs, 'journale', id), d => { S.src.mittel = d.exists() ? (d.data().mittel || {}) : {}; S.src.fu = d.exists() ? (d.data().fuehrung || null) : null; later(); }, soft));
       src.push(F.onSnapshot(F.query(F.collection(fs, 'journale', id, 'eintraege'), F.orderBy('t', 'desc'), F.limit(40)), q => { S.src.jl = q.docs.map(d => d.data()); later(); }, soft));
       src.push(F.onSnapshot(F.collection(fs, 'journale', id, 'pendenzen'), q => { S.src.pend = q.docs.map(d => d.data()).filter(p => p && p.txt); later(); }, soft));
     }
@@ -160,7 +160,8 @@
     function rapport(id, idx, eigene) {
       const E = S.E, RP = window.FWRapport; if (!E || !RP) return null;
       const L = rapListe(), R = L.find(x => x.id === id); if (!R) return null;
-      const folien = (eigene ? RP.clean(eigene) : RP.sichtbar(E.rpf && E.rpf[id] && E.rpf[id].folien)).map(f => ({ typ: f.typ, titel: f.titel, text: f.text, ...(f.bau && f.bau.length ? { bau: f.bau } : {}) }));
+      const roh = eigene ? RP.clean(eigene) : RP.sichtbar(E.rpf && E.rpf[id] && E.rpf[id].folien);
+      const folien = roh.map(f => ({ typ: f.typ, titel: f.titel, text: f.text, ...(f.bau && f.bau.length ? { bau: f.bau } : {}), ...(f.img && RP.bildArt && RP.bildArt(f) ? { img: f.img } : {}) }));
       // Typ der Folie und angewählte Bausteine (Bastian 2026-12-23: «Punkte wie Mittel anwählen») bestimmen, welche Daten mitkommen
       const ty = new Set(folien.flatMap(f => [f.typ].concat(f.bau || []))), i = L.indexOf(R);
       const rp = { id, art: String(R.art || 'Rapport').slice(0, 60), t: R.t, ort: String(R.ort || '').slice(0, 60), idx: Math.max(0, Math.min(folien.length - 1, +idx || 0)), folien,
@@ -171,6 +172,11 @@
       if (ty.has('mittel')) { const m = teilMittel(); if (m) rp.mittel = m; }
       if (ty.has('pend')) rp.pend = teilPend() || [];
       if (ty.has('prio')) { rp.prio = (S.src.jl || []).filter(e => e && e.prio && e.text).slice(0, 10).map(e => ({ t: e.t, text: String(e.text).slice(0, 300) })); }
+      if (ty.has('fuehrung')) { const u = S.src.fu, s = (v, n) => String(v || '').slice(0, n || 80);
+        rp.fu = u && u.aktiv ? { aktiv: true, gel: s(u.gel), gelOrg: s(u.gelOrg, 60), bl: s(u.bl), blStv: s(u.blStv), blPol: s(u.blPol), blSan: s(u.blSan),
+          ab: (Array.isArray(u.ab) ? u.ab : []).slice(0, 12).map(a => ({ name: s(a && a.name, 60), ao: s(a && a.ao), stv: (Array.isArray(a && a.stv) ? a.stv : []).slice(0, 4).map(x => s(x)) })) } : { aktiv: false }; }
+      // Vorbereitetes Bild der aktuellen Folie (Bilder/Einsatzplan): geht als eigenes Dokument auf den Bildschirm
+      const cur = roh[rp.idx]; if (cur && cur.img && RP.bildArt && RP.bildArt(cur)) rp.bild = { fid: cur.id, upd: cur.img.upd || 0 };
       if (ty.has('naechster')) { const n = L[i + 1]; rp.next = n ? { art: String(n.art || 'Rapport').slice(0, 60), t: n.t, ort: String(n.ort || '').slice(0, 60) } : null; }
       return rp;
     }
@@ -186,7 +192,8 @@
       // Rapporte (Bastian 2026-12-23): immer im Kopf des Bildschirms, nur die kommenden (und der laufende, 15 Min.)
       if (Array.isArray(E.rap)) { const now = Date.now(); const r = E.rap.filter(x => x && x.t && x.t + 15 * 60000 > now).sort((a, b) => a.t - b.t).slice(0, 3).map(x => ({ art: String(x.art || 'Rapport').slice(0, 60), t: x.t, ort: String(x.ort || '').slice(0, 60) })); if (r.length) d.rap = r; }
       // Laufender Rapport (von Hand gestartet): rechts neben der Karte statt der Felder
-      if (E.rplive && E.rplive.id && !E.closed) { const rp = rapport(E.rplive.id, E.rplive.idx); if (rp && rp.folien.length) d.rp = rp; }
+      if (E.rplive && E.rplive.id && !E.closed) { const rp = rapport(E.rplive.id, E.rplive.idx); if (rp && rp.folien.length) { d.rp = rp;
+        if (rp.bild) { rp.bildFid = 'rp:' + rp.bild.fid + ':' + rp.bild.upd; rpBildSenden(rp.bild.fid, rp.bildFid); } delete rp.bild; } }
       // Zentrale Steuerung: ein Feld gross – dieses Feld immer mitsenden, auch wenn es sonst nicht angewählt ist
       const Z = !d.rp && zeigt(E);
       if (Z) { d.z = { feld: Z.feld }; if (Z.feld === 'journal') f.add('journal'); else if (Z.feld !== 'bilder') f.add(Z.feld);
@@ -223,6 +230,18 @@
         if (bildId !== p.id) return;
         await F.setDoc(F.doc(fs, 'sh_freigaben', k + '-bild'), { art: 'elw', emp: 'Einsatzdisplay ELW (Bild)', aktiv: true, bis: Date.now() + ZEHN_JAHRE, fid: p.id, img: url, upd: Date.now() });
       } catch (e) { if (bildId === p.id) bildId = null; S.err = 'Bild konnte nicht auf den Bildschirm geschickt werden'; emit(); }
+    }
+
+    /* Bild einer Rapport-Folie (in der App «Rapporte» vorbereitet, journale/<Einsatz>/rpbild/<Folie>) auf den Bildschirm */
+    async function rpBildSenden(fid, tag) {
+      const k = S.cfg && S.cfg.key, cur = S.cur; if (!k || o.nurLesen || bildId === tag) return;
+      bildId = tag;
+      try {
+        const x = await F.getDoc(F.doc(fs, 'journale', cur, 'rpbild', fid)), url = x.exists() ? String(x.data().img || '') : '';
+        if (!url.startsWith('data:image/jpeg')) throw new Error('leer');
+        if (bildId !== tag) return;
+        await F.setDoc(F.doc(fs, 'sh_freigaben', k + '-bild'), { art: 'elw', emp: 'Einsatzdisplay ELW (Bild)', aktiv: true, bis: Date.now() + ZEHN_JAHRE, fid: tag, img: url, upd: Date.now() });
+      } catch (e) { if (bildId === tag) bildId = null; S.err = 'Bild der Folie konnte nicht auf den Bildschirm geschickt werden'; emit(); }
     }
 
     /* Firestore nimmt kein undefined, kein NaN und keine Liste direkt in einer Liste: vorher bereinigen */

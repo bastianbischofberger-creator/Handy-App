@@ -240,10 +240,14 @@ const FWLIST = { skizze: 'Lage', asue: 'Atemschutz', ap: 'Absprachepunkte', pend
 /* Rapport (App «Rapporte», von Hand gestartet): Karte bleibt links, rechts die Folie statt der Felder; ohne Karte über die ganze Breite */
 let rpSig = '';
 function rapportZeigen(d, mitKarte) {
-  FWRapport.css(); clearInterval(pdT); einzelAus();
+  FWRapport.css(); clearInterval(pdT);
+  // Folie mit Bild (Bilder / Einsatzplan): Bild kommt als eigenes Dokument (sh_freigaben/<key>-bild), sonst Bild-Abo beenden
+  const bf = d.rp.bildFid; $('#grid').classList.remove('einz');
+  if (bf && !BSP) bildHolen(); else if (bildSub) { bildSub(); bildSub = null; }
+  const bsrc = BSP ? (bf ? '../bilder/logo.png' : '') : (bf && bild && bild.fid === bf && String(bild.img || '').startsWith('data:image/jpeg') ? bild.img : '');
   const g = $('#grid'); g.classList.remove('dicht');
   const sig = d.rp.id + ':' + d.rp.idx, neu = sig !== rpSig; rpSig = sig;
-  const html = `<div class="col rpcol${mitKarte ? '' : ' voll'}${neu ? ' neu' : ''}">${FWRapport.folie(d.rp, d.rp.idx, { adr, live: true })}</div>`;
+  const html = `<div class="col rpcol${mitKarte ? '' : ' voll'}${neu ? ' neu' : ''}">${FWRapport.folie(d.rp, d.rp.idx, { adr, live: true, bild: bsrc })}</div>`;
   if (mitKarte) {
     g.style.gridTemplateColumns = '54fr 46fr';
     let mb = $('#mapBox');

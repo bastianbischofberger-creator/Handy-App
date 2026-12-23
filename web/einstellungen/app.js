@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.24.0';
+const VERSION = '1.24.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -398,9 +398,9 @@ function renderRap() {
     return `<li data-i="${i}"><span class="nr">${i + 1}</span><span><span class="ty">${esc(auto ? 'Automatisch: ' + T.name : 'Eigene Folie')}</span><input data-k="titel" maxlength="80" value="${esc(f.titel)}" placeholder="${esc(auto ? (f.typ === 'titel' ? 'Name des Rapports' : T.name) : 'Titel')}"${dis}></span>
       <span class="bt"><button type="button" data-m="-1" title="Nach oben"${i && S.user ? '' : ' disabled'}>▲</button><button type="button" data-m="1" title="Nach unten"${i < L.length - 1 && S.user ? '' : ' disabled'}>▼</button><button type="button" data-x class="danger" title="Folie entfernen"${dis}>✕</button></span>
       <textarea data-k="text" rows="${Math.min(5, Math.max(1, (f.text || '').split('\n').length))}" maxlength="1200" placeholder="${auto ? 'Stichworte unter den Daten (freiwillig)' : 'Stichworte, eine Zeile = ein Punkt, z. B. «Polizei:»'}"${dis}>${esc(f.text)}</textarea>
-      <span class="bau"><span class="ty">Dazu anzeigen:</span>${R.BAU.filter(b => b !== f.typ).map(b => { const on = (f.bau || []).includes(b); return `<button type="button" data-bau="${b}" class="${on ? 'on' : ''}" title="${esc(R.TYP[b].info)}"${S.user && (on || (f.bau || []).length < R.BAU_MAX) ? '' : ' disabled'}>${on ? '✓ ' : ''}${esc(R.TYP[b].name)}</button>`; }).join('')}</span></li>`; }).join('')
+      <span class="bau"><span class="ty">Dazu anzeigen:</span>${R.BAU.filter(b => b !== f.typ && !(R.BILD || []).includes(b)).map(b => { const on = (f.bau || []).includes(b); return `<button type="button" data-bau="${b}" class="${on ? 'on' : ''}" title="${esc(R.TYP[b].info)}"${S.user && (on || (f.bau || []).length < R.BAU_MAX) ? '' : ' disabled'}>${on ? '✓ ' : ''}${esc(R.TYP[b].name)}</button>`; }).join('')}</span></li>`; }).join('')
     : '<li class="mute" style="display:block">Keine Folien. Unten eine Folie hinzufügen.</li>';
-  $('#rpEAdd').innerHTML = '<span class="mute" style="font-size:13px;align-self:center;font-weight:600">＋ Folie:</span>' + R.TYPEN.map(t => `<button type="button" data-add="${t.id}" title="${esc(t.info)}"${dis}>${esc(t.name)}</button>`).join('');
+  $('#rpEAdd').innerHTML = '<span class="mute" style="font-size:13px;align-self:center;font-weight:600">＋ Folie:</span>' + R.TYPEN.filter(t => !(R.BILD || []).includes(t.id)).map(t => `<button type="button" data-add="${t.id}" title="${esc(t.info)}"${dis}>${esc(t.name)}</button>`).join('');
   $('#bRpSave').disabled = $('#bRpStd').disabled = !S.user;
 }
 const R0 = () => window.FWRapport;
