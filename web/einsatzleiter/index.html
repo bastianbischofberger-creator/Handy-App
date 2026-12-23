@@ -302,6 +302,31 @@ dialog.pvd.one .pvnav.pg{display:none}
 }
 
 .pvh .pvnb{width:38px;padding:0;flex:none}
+/* Favoriten (nur für diesen Einsatz): Stern im Kopf und auf jedem Vorschaubild, Umschalter «Nur Favoriten» */
+.pvbar .pvfav{width:44px;padding:0;display:grid;place-items:center;flex:none}
+.pvbar .pvfav.on{background:rgba(0,0,0,.25);border-color:#ffd23f}
+.pvs .st{position:relative}
+.pvs .st.fav{border-color:#ffd23f}.pvs .st.fav.on{border-color:#fff;box-shadow:0 0 0 2px #ffd23f}
+.pvs .stf{position:absolute;top:0;right:0;width:32px;height:32px;display:grid;place-items:center;border-radius:0 6px 0 8px;background:rgba(22,24,26,.72);color:#fff;cursor:pointer}
+.pvs .stf svg{width:18px;height:18px}
+.pvs .stn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvs .stfil{flex:none;min-height:40px;padding:6px 8px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:2px solid #ffd23f;border-radius:8px;color:#fff;font-size:12.5px;font-weight:700;line-height:1.15;text-align:left}
+.pvs .stfil svg{flex:none;width:18px;height:18px}
+.pvs .stfil.on{background:#ffd23f;color:#16181a}.pvs .stfil.on svg path{stroke:#16181a;fill:#16181a}
+/* Pläne von Hand in den Einsatz (Bastian 2026-12-23): «＋» im Feld, ✕ entfernt/blendet aus – nur für diesen Einsatz */
+.docAdd{width:40px;padding:0 !important;display:inline-grid;place-items:center;font-size:20px}
+.docr{display:flex;gap:6px;align-items:stretch;margin-bottom:6px}.docr>.doc{flex:1;min-width:0;margin-bottom:0}
+.docr>.docx{flex:none;width:40px;min-height:0;padding:0;border-radius:10px;font-size:15px;color:var(--mute)}
+.doc .man{color:var(--red)}
+.docaus{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);font-weight:600;margin:2px 0 4px}.docaus button{min-height:34px;padding:2px 10px;font-size:13.5px}
+.plxw{border:2px solid #e0a800;border-radius:10px;padding:8px 10px;margin:-2px 0 4px}.plxw p{margin:0 0 6px;font-size:13.5px;color:var(--mute);font-weight:600}.plxw .docd{margin:0 0 8px}.plxw .docd button[aria-pressed="true"]{border-color:#e0a800;font-weight:700}.plxw>button{width:100%;min-height:44px}
+dialog#dPlx{width:min(560px,94vw)}dialog#dPlx form{width:auto !important}
+#plxQ{width:100%;font-size:16px;margin-bottom:8px}
+.plxl{max-height:min(55vh,480px);overflow:auto;display:flex;flex-direction:column;gap:6px}
+.plxl>button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;width:100%;min-height:52px;padding:8px 12px;border-radius:10px}
+.plxl>button small{color:var(--mute);font-weight:600}.plxl>button.drin{opacity:.6}
+#docs .favm{font-style:normal;color:#e0a800}
+#docs .docd button.fav{border-color:#e0a800;font-weight:700}
 
 /* Feld «Bilder» */
 .bif{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;touch-action:pan-y}
@@ -359,7 +384,7 @@ dialog.bid[open]{display:flex}
         <section class="card" data-feld="lage"><h2>Lage <a class="btn" href="../#einsatz">Lagekarte öffnen</a></h2><div id="map"></div></section>
         <section class="card" data-feld="ap"><h2>Absprachepunkte <span id="apN" class="mute apN"></span><button type="button" class="btn" id="apSet">Auf Karte setzen</button></h2><div class="wgb apL" id="ap"></div></section>
         <section class="card" data-feld="bilder"><h2>Bilder <span id="biN" class="mute" style="flex:1;font-size:16px"></span><a class="btn" href="../bilder/">Öffnen</a></h2><div class="bif" id="bi"></div></section>
-        <section class="card" data-feld="docs"><h2>Einsatzdokumente <a class="btn" href="../plaene/">Alle Pläne</a></h2><div class="wgb" id="docs"></div></section>
+        <section class="card" data-feld="docs"><h2>Einsatzdokumente <button type="button" class="btn docAdd" id="docAdd" title="Einsatzplan von Hand in diesen Einsatz holen" aria-label="Einsatzplan hinzufügen">＋</button> <a class="btn" href="../plaene/">Alle Pläne</a></h2><div class="wgb" id="docs"></div></section>
         <section class="card" data-feld="mittel"><h2>Mittel <button type="button" class="btn" id="bMi" style="margin-left:auto">Bearbeiten</button><a class="btn" href="../mehrfach/" id="aMf" hidden>Mehrfachereignisse</a></h2><div class="wgb" id="mittel"></div></section>
         <section class="card" data-feld="alarm"><h2>Alarmstufe <a class="btn" href="../alarmstufe/" title="App Alarmstufe öffnen">Öffnen</a></h2><div class="wgb" id="nach"></div></section>
         <section class="card" data-feld="vermisst"><h2>Vermisste Personen <span id="vmN" hidden></span></h2><div id="vm" class="pzbox"></div></section>
@@ -375,6 +400,7 @@ dialog.bid[open]{display:flex}
 
 <dialog id="dPv" class="pvd" aria-label="Einsatzplan"><div class="pvbar">
   <b id="pvT">Plan</b>
+  <button type="button" class="pvfav" id="pvF" data-v="fav" aria-pressed="false" aria-label="Als Favorit markieren (nur für diesen Einsatz)"></button>
   <span class="pvnav pg"><button type="button" data-v="prev" aria-label="Seite zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="pvP"></span><button type="button" data-v="next" aria-label="Seite vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
   <span class="pvnav"><button type="button" data-v="zout" aria-label="kleiner">−</button><button type="button" data-v="zin" aria-label="grösser">+</button></span>
   <a class="btn" id="pvA" href="../plaene/">In Einsatzpläne</a>
@@ -394,6 +420,13 @@ dialog.bid[open]{display:flex}
   <div class="apW"><div id="apMap"></div><div class="apH"><span id="apHint"></span><span id="apAdr"></span>
     <span class="apB"><button type="button" id="apUndo" hidden>Letzten Punkt zurück</button><button type="button" class="danger" id="apDel" hidden>Entfernen</button></span></div></div></dialog>
 
+<dialog id="dPlx" aria-label="Einsatzplan hinzufügen"><form method="dialog" style="width:min(560px,94vw)">
+  <h2>Einsatzplan hinzufügen</h2>
+  <p class="mute" style="margin:-4px 0 10px">Gilt nur für diesen Einsatz, auf allen Geräten. Der Plan selbst bleibt unverändert.</p>
+  <input type="search" id="plxQ" placeholder="Name oder Adresse suchen" autocomplete="off" aria-label="Einsatzplan suchen">
+  <div id="plxL" class="plxl"></div>
+  <div class="dbtn"><button value="cancel" formnovalidate>Schliessen</button></div>
+</form></dialog>
 <dialog id="dEin"><form method="dialog" style="width:min(400px,92vw)">
   <h2 id="dEinT">Einsatz</h2>
   <p class="mute" id="dEinS" style="margin:-4px 0 14px"></p>
@@ -450,6 +483,6 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwnach.js?v=3"></script>
 <script src="../shared/fwelw.js?v=3"></script>
 <script src="felder.js?v=15"></script>
-<script type="module" src="app.js?v=1.29.0"></script>
+<script type="module" src="app.js?v=1.30.0"></script>
 </body>
 </html>
