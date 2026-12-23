@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=5"></script>
-<script src="../shared/fwzugriff.js?v=21" data-app="material"></script>
+<script src="../shared/fwzugriff.js?v=22" data-app="material"></script>
 <script src="../shared/fwplattform.js?v=8"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -93,6 +93,7 @@ button.pri{background:var(--g);border-color:var(--g)}
 .qr > div{flex:1 1 220px}.qr b{font:700 20px/1.1 "Barlow Condensed",sans-serif;display:block}
 .qr .st{font-size:14px;color:var(--mute)}.qr .st.on{color:var(--ok);font-weight:600}
 .qr input[type=checkbox]{width:24px;height:24px;min-height:0;margin:0;flex:none}
+.ge{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:9px 0}.ge:last-child{border-bottom:0}.ge > div{flex:1 1 220px}.ge b{font-weight:700}.ge small{display:block;color:var(--mute);font-size:14px}
 .plist{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:0 10px}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:16px;width:min(560px,94vw);max-height:90vh}
 dialog::backdrop{background:rgba(0,0,0,.45)}
@@ -134,6 +135,7 @@ dialog img.big{display:block;max-width:100%;max-height:70vh;margin:0 auto 10px;b
   <div class="tools">
     <div class="tabs" id="tabs">
       <button type="button" data-v="meld" class="on">Meldungen <span class="n" id="nOffen" hidden></span></button>
+      <button type="button" data-v="ge">Geräte</button>
       <button type="button" data-v="qr" id="tQr">QR-Codes</button>
     </div>
   </div>
@@ -147,6 +149,7 @@ dialog img.big{display:block;max-width:100%;max-height:70vh;margin:0 auto 10px;b
     </div>
     <div class="list" id="list"></div>
   </section>
+  <section id="vGe" hidden></section>
   <section id="vQr" hidden></section>
 </main>
 <dialog id="dlg"><div id="dlgIn"></div></dialog>
@@ -165,6 +168,6 @@ dialog img.big{display:block;max-width:100%;max-height:70vh;margin:0 auto 10px;b
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
-<script type="module" src="app.js?v=1.0.0"></script>
+<script type="module" src="app.js?v=1.1.0"></script>
 </body>
 </html>

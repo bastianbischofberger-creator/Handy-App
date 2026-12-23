@@ -7,9 +7,11 @@
      sm_meldungen/{id}/fotos/{0|1|2}  { d: data:image/jpeg… }  (eigene Dokumente, damit die Liste schnell bleibt)
    - sm_codes/{code}   Code für einen Ort (z. B. Büro Materialwart): { name, org, namen[], aktiv, t, by }
    - fb_codes/{code}   Fahrzeug-Codes: GLEICHE Codes wie im Fahrtenbuch (eine Quelle, Bastian: «gespiegelt»).
+   - config/stammdaten.geraete  Geräteliste (Bastian 2026-12-23: «die Gerätschaften gehören in die Materialverwaltung»); dieselbe Liste wie
+     früher in Einstellungen › Grunddaten (dort jetzt nur ein Link hierher). Geändert wird nur das Feld geraete (Transaktion).
    Atemschutz-Code pro Person: Text «ASUE:<Nr>|<Name Vorname>» (oder «ASUE:<Name Vorname>» ohne Nr.); die Atemschutzüberwachung
    liest ihn mit dem QR-Knopf beim Namen eines Trupps. Kein Server nötig. */
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -28,6 +30,8 @@ const KAT = { fz: 'Fahrzeug', material: 'Feuerwehrmaterial', pers: 'Persönliche
 let F, fs, A, auth;
 const S = { user: null, err: '', stamm: null, fbset: { fz: {} }, fzCodes: [], orte: [], meld: [], view: 'meld', filter: 'offen', q: '', asSel: null };
 try { const v = localStorage.getItem('sm-view'); if (v) S.view = v; } catch (e) {}
+if (location.hash === '#geraete') S.view = 'ge';
+S.geQ = '';
 const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {} return z && (z.rolle || z.name) ? (z.rolle && z.name ? `${z.rolle} (${z.name})` : z.rolle || z.name) : (S.user && S.user.email) || 'unbekannt'; };
 const darf = r => { try { const z = window.FWZugriff && FWZugriff.read(); if (!z || z.admin) return true; return FWZugriff.darf('material', r); } catch (e) { return true; } };
 
@@ -108,8 +112,8 @@ function render() {
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.v === S.view);
   const nO = S.meld.filter(m => (m.status || 'offen') === 'offen').length;
   $('#nOffen').textContent = nO; $('#nOffen').hidden = !nO;
-  $('#vMeld').hidden = S.view !== 'meld'; $('#vQr').hidden = S.view !== 'qr';
-  if (S.view === 'meld') renderMeld(); else renderQr();
+  $('#vMeld').hidden = S.view !== 'meld'; $('#vQr').hidden = S.view !== 'qr'; $('#vGe').hidden = S.view !== 'ge';
+  if (S.view === 'meld') renderMeld(); else if (S.view === 'ge') renderGe(); else renderQr();
 }
 
 /* ---------- Meldungen ---------- */
@@ -183,6 +187,59 @@ $('#bCsv').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   a.download = `Materialmeldungen_${dmy(Date.now()).replace(/\./g, '-')}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 });
+
+/* ---------- Geräte (config/stammdaten.geraete) ---------- */
+const geraete = () => (Array.isArray(S.stamm && S.stamm.geraete) ? S.stamm.geraete : []).filter(g => g && g.id);
+const geNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function renderGe() {
+  const l = geraete().slice().sort((a, b) => cmp(a.name || '', b.name || '')), edit = darf('geraete'), q = geNorm(S.geQ);
+  const hit = l.filter(g => !q || geNorm([g.name, g.typ, g.info].join(' ')).includes(q));
+  const keep = document.activeElement && document.activeElement.id === 'geQ';
+  $('#vGe').innerHTML = `<div class="card"><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 auto">Geräte <span class="mute" style="font:500 16px Barlow,sans-serif">(${l.length})</span></span>${edit ? '<button type="button" class="pri" data-a="geNeu">+ Hinzufügen</button>' : ''}</h2>
+    <p class="mute" style="margin:-4px 0 10px;font-size:15px">Z. B. Wassersauger, Tauchpumpe, Motorsäge, Notstromaggregat. Dieselbe Liste wie in Einstellungen › Grunddaten: die Geräte erscheinen bei den anderen Apps als Vorschlag.</p>
+    ${l.length > 7 ? `<input id="geQ" type="search" placeholder="Suchen …" value="${esc(S.geQ)}" style="margin:0 0 6px">` : ''}
+    ${hit.map(g => `<div class="ge"><div><b>${esc(g.name)}</b>${g.muster ? ' <span class="tag st">Muster</span>' : ''}${g.typ || g.info ? `<small>${esc([g.typ, g.info].filter(Boolean).join(' · '))}</small>` : ''}</div>${edit ? `<button type="button" data-ge="${esc(g.id)}">Bearbeiten</button><button type="button" class="danger" data-gdel="${esc(g.id)}" aria-label="Löschen">✕</button>` : ''}</div>`).join('') || `<p class="empty">${l.length ? 'Nichts gefunden.' : 'Noch keine Geräte erfasst.'}</p>`}</div>`;
+  if (keep) { const i = $('#geQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+}
+$('#vGe').addEventListener('input', e => { if (e.target.id === 'geQ') { S.geQ = e.target.value; renderGe(); } });
+$('#vGe').addEventListener('click', e => {
+  if (!darf('geraete')) return;
+  const n = e.target.closest('[data-a="geNeu"]'), ed = e.target.closest('[data-ge]'), del = e.target.closest('[data-gdel]');
+  if (n) geDialog(null);
+  else if (ed) geDialog(geraete().find(g => g.id === ed.dataset.ge));
+  else if (del) { const g = geraete().find(x => x.id === del.dataset.gdel); if (g && confirm(`Gerät «${g.name}» löschen? Es verschwindet in allen Apps.`)) geSpeichern(l => l.filter(x => x.id !== g.id), 'Gelöscht.'); }
+});
+function geDialog(g) {
+  open(`<h2>${g ? 'Gerät bearbeiten' : 'Neues Gerät'}</h2><form id="fGe">
+    <label>Name<input name="name" maxlength="60" value="${esc(g ? g.name : '')}" placeholder="z. B. Wassersauger 1" required></label>
+    <label>Typ / Gattung<input name="typ" maxlength="60" value="${esc(g ? g.typ : '')}" placeholder="z. B. Wassersauger"></label>
+    <label>Info (freiwillig)<input name="info" maxlength="80" value="${esc(g ? g.info : '')}" placeholder="z. B. Standort Depot Thal"></label>
+    <p class="mute" style="font-size:14px;margin:-4px 0 8px">«Typ» fasst Gleiches zusammen, z. B. Wassersauger 1 und 2 → Wassersauger.</p>
+    <p class="err" id="geErr"></p>
+    <div class="row"><button type="button" data-a="ab">Abbrechen</button><button class="pri">Speichern</button></div></form>`);
+  const f = $('#fGe'); f.querySelector('[data-a="ab"]').onclick = zu; setTimeout(() => f.name.focus(), 50);
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const o = { name: f.name.value.trim(), typ: f.typ.value.trim(), info: f.info.value.trim() };
+    if (!o.name) return $('#geErr').textContent = 'Bitte einen Namen eingeben.';
+    const ok = await geSpeichern(l => g ? l.map(x => x.id === g.id ? { ...x, ...o, muster: false } : x) : [...l, { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...o }], g ? 'Gespeichert.' : 'Gerät hinzugefügt.');
+    if (ok) zu(); else $('#geErr').textContent = 'Speichern fehlgeschlagen.';
+  };
+}
+/* Nur das Feld «geraete» ändern, mit dem neusten Stand vom Server (Personen/Fahrzeuge bleiben unberührt) */
+async function geSpeichern(fn, ok) {
+  try {
+    const D = F.doc(fs, 'config', 'stammdaten');
+    await F.runTransaction(fs, async tx => {
+      const snap = await tx.get(D), d = snap.exists() ? snap.data() : {};
+      const l = fn(Array.isArray(d.geraete) ? d.geraete : []).sort((a, b) => cmp(a.name || '', b.name || ''));
+      const upd = { geraete: JSON.parse(JSON.stringify(l)), upd: Date.now(), by: S.user ? S.user.email : '' };
+      if (!snap.exists()) throw { code: 'keine-grunddaten' };
+      tx.update(D, upd);
+    });
+    msg(ok); return true;
+  } catch (e) { msg(e && e.code === 'keine-grunddaten' ? 'Zuerst in Einstellungen › Grunddaten die Feuerwehr anlegen.' : e && e.code === 'permission-denied' ? 'Keine Berechtigung.' : !navigator.onLine ? 'Keine Internetverbindung – Geräte ändern geht nur online.' : 'Speichern fehlgeschlagen.'); return false; }
+}
 
 /* ---------- Dialog ---------- */
 const dlg = $('#dlg');
