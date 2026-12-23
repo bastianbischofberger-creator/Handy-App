@@ -98,7 +98,7 @@ async function pdfOf(p) {
   const T = (x, y, s, size, bold, col) => { d.setFont('helvetica', bold ? 'bold' : 'normal'); d.setFontSize(size); d.setTextColor(col || '#16181a'); d.text(clean(s), x, y, { baseline: 'top' }); };
   const kopf = () => {
     d.setFillColor('#0f6e5c'); d.rect(0, 0, W, 60, 'F');
-    T(X, 12, 'RTLWiki · ' + FW, 10, 0, '#ffffff'); T(X, 28, p.titel, 18, 1, '#ffffff');
+    T(X, 12, (window.FWPlattform ? FWPlattform.wiki() + ' · ' + FWPlattform.name() : 'RTL Wiki · ' + FW), 10, 0, '#ffffff'); T(X, 28, p.titel, 18, 1, '#ffffff');
     d.setFillColor('#f2b705'); d.rect(W - 200, 14, 160, 32, 'F'); T(W - 188, 22, 'MUSTER - frei erfunden', 12, 1);
     d.saveGraphicsState(); d.setGState(new d.GState({ opacity: 0.07 })); d.setFont('helvetica', 'bold'); d.setFontSize(130); d.setTextColor('#c8102e');
     d.text('MUSTER', W / 2, H / 2 + 60, { align: 'center', angle: 35 }); d.restoreGraphicsState();

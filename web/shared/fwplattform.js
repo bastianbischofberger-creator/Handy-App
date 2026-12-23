@@ -1,9 +1,10 @@
 /* Plattform – unterste Ebene für alle Feuerwehr-Apps: Name der Feuerwehr, Kurzname, Logo, Startort der Karten.
    Ebenen: Plattform → Grunddaten (fwstamm.js) → Zugriffe (fwzugriff.js) → Apps.
-   Gepflegt in Einstellungen › Plattform. Firestore: config/plattform { name, kurz, logo (data:-URL), lat, lng, ort (Adresse), zoom, muster (Muster-Knöpfe zeigen), upd, by }.
+   Gepflegt in Einstellungen › Plattform. Firestore: config/plattform { name, kurz, wiki (Name des Wikis), logo (data:-URL), lat, lng, ort (Adresse), zoom, muster (Muster-Knöpfe zeigen), upd, by }.
    Einbinden im <head>, vor config.js der App:  <script src="../shared/fwplattform.js?v=1"></script>
    - setzt «feuerwehr» in der Konfiguration der App (FW_CONFIG, JR_CONFIG, …) auf den Namen aus den Einstellungen (alle bisherigen Stellen, die CFG.feuerwehr nutzen, stimmen damit)
-   - ersetzt das Logo bei <img data-fw-logo>, den Namen bei [data-fw-name], den Kurznamen bei [data-fw-kurz]
+   - ersetzt das Logo bei <img data-fw-logo>, den Namen bei [data-fw-name], den Kurznamen bei [data-fw-kurz], den Namen des Wikis bei [data-fw-wiki]
+   - FWPlattform.wiki(): Name des Wikis (Bastian 23.12.): eigener aus den Einstellungen, sonst «RTL Wiki» bei der FW Rheineck-Thal-Lutzenberg, sonst «Wiki»
    - FWPlattform.home([lat, lng]) → [lat, lng] und FWPlattform.zoom(z) für den Startort der Karten
    - Farbe der Prio-Meldungen (Feld «prio», eine Farbe aus PRIO_FARBEN): setzt die CSS-Variablen --fw-prio (Hintergrund),
      --fw-prio-ink (Schrift darauf) und --fw-prio-soft (zarter Ton, z. B. Eingabefeld) auf <html>; für PDFs FWPlattform.prio().
@@ -23,6 +24,7 @@
     { k: 'blau', l: 'Hellblau', bg: '#4cc3ff', ink: '#16181a', soft: '#dff4ff' },
     { k: 'gruen', l: 'Grün', bg: '#5fd35f', ink: '#16181a', soft: '#e2f8e2' }
   ];
+  const WIKI_MAX = 18;   // Schnellwahl hat wenig Platz
   const prioOf = k => PRIO_FARBEN.find(f => f.k === k) || PRIO_FARBEN[0];
   const num = v => typeof v === 'number' && isFinite(v);
   const clean = v => {
@@ -30,6 +32,7 @@
     if (!v || typeof v !== 'object') return o;
     if (typeof v.name === 'string' && v.name.trim()) o.name = v.name.trim().slice(0, 120);
     if (typeof v.kurz === 'string' && v.kurz.trim()) o.kurz = v.kurz.trim().slice(0, 40);
+    if (typeof v.wiki === 'string' && v.wiki.trim()) o.wiki = v.wiki.trim().slice(0, WIKI_MAX);
     // Logo nur als eingebettetes Bild (data:image/…), nie als fremde Adresse
     if (typeof v.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v.logo)) o.logo = v.logo;
     if (num(v.lat) && num(v.lng) && Math.abs(v.lat) <= 90 && Math.abs(v.lng) <= 180) { o.lat = v.lat; o.lng = v.lng; }
@@ -43,6 +46,7 @@
   const read = () => { try { return clean(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { return {}; } };
   let own = read();
   const get = () => ({ ...DEF, ...own });
+  const wiki = () => own.wiki || (!own.name || /Rheineck-Thal-Lutzenberg/i.test(own.name) ? 'RTL Wiki' : 'Wiki');
 
   /* Name in die App-Konfiguration übernehmen (feuerwehr) – auch wenn config.js erst danach geladen wird.
      Jede App hat ihren eigenen Namen für die Konfiguration. */
@@ -75,6 +79,9 @@
     for (const i of r.querySelectorAll('img[data-fw-logo]')) i.alt = P.kurz;
     for (const e of r.querySelectorAll('[data-fw-name]')) e.textContent = P.name;
     for (const e of r.querySelectorAll('[data-fw-kurz]')) e.textContent = P.kurz;
+    for (const e of r.querySelectorAll('[data-fw-wiki]')) e.textContent = wiki();
+    if (document.title) document.title = document.title.replace(/\bRTL ?Wiki\b/g, wiki());
+    const am = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (am && /\bRTL ?Wiki\b/.test(am.content)) am.content = wiki();
     if (own.kurz && document.title) document.title = document.title.replace(/\bFW RTL\b|\bFeuerwehr RTL\b/g, own.kurz);
     if (own.name && document.title) document.title = document.title.replace(/Feuerwehr Rheineck-Thal-Lutzenberg/g, own.name);
   }
@@ -142,6 +149,7 @@
     get,
     name: () => get().name,
     kurz: () => get().kurz,
+    wiki, WIKI_MAX,
     logo: () => own.logo || '',
     /* Startort der Karten: eigener aus den Einstellungen, sonst def (bisheriger Wert der App), sonst Standard */
     home: def => own.lat != null ? [own.lat, own.lng] : (Array.isArray(def) ? def : [DEF.lat, DEF.lng]),

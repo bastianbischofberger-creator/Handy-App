@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.17.0';
+const VERSION = '1.18.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -191,7 +191,7 @@ function render() {
   if (S.tab === 'allg') {
     const f = $('#fOrg'), P = S.pf || {};
     if (!S.orgDirty) {
-      f.elements.org.value = P.name || d.org || ''; f.elements.kurz.value = P.kurz || '';
+      f.elements.org.value = P.name || d.org || ''; f.elements.kurz.value = P.kurz || ''; f.elements.wiki.value = P.wiki || ''; f.elements.wiki.placeholder = 'Ohne Eintrag: ' + (window.FWPlattform ? FWPlattform.wiki() : 'RTL Wiki');
       $('#qOrt').value = P.ort || ''; S.ortGewaehlt = P.ort || '';
       f.elements.lat.value = P.lat != null ? P.lat : ''; f.elements.lng.value = P.lng != null ? P.lng : ''; f.elements.zoom.value = P.zoom || '';
       S.logoNeu = undefined;
@@ -241,6 +241,7 @@ fOrg.addEventListener('submit', async e => {
   if (zoom != null && (zoom < 5 || zoom > 19)) { orgStatus('Nicht gespeichert: Zoomstufe zwischen 5 und 19.'); return; }
   const logo = S.logoNeu !== undefined ? S.logoNeu : S.logo;
   const v = { name, kurz: f.kurz.value.trim(), logo: logo || '', upd: Date.now(), by: S.user.email };
+  if (f.wiki.value.trim()) v.wiki = f.wiki.value.trim().slice(0, 18);   // Name des Wikis (sonst Standard «RTL Wiki» bzw. «Wiki»)
   if (lat != null) { v.lat = lat; v.lng = lng; v.ort = $('#qOrt').value.trim() || (S.pf && S.pf.ort) || ''; }
   if (zoom != null) v.zoom = Math.round(zoom);
   if (S.pf && typeof S.pf.muster === 'boolean') v.muster = S.pf.muster; // Schalter «Muster-Knöpfe» (Muster / Demo) behalten

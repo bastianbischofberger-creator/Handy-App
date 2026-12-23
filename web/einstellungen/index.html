@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=5"></script>
-<script src="../shared/fwzugriff.js?v=19" data-app="einstellungen"></script>
-<script src="../shared/fwplattform.js?v=7"></script>
+<script src="../shared/fwzugriff.js?v=20" data-app="einstellungen"></script>
+<script src="../shared/fwplattform.js?v=8"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Einstellungen</title>
@@ -213,6 +213,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <form id="fOrg" autocomplete="off">
       <label>Name der Feuerwehr (z. B. im Rapport, im PDF, in der Kopfzeile)<input name="org" required maxlength="120"></label>
       <label>Kurzname (kurze Anzeige, z. B. «FW RTL»)<input name="kurz" maxlength="40" placeholder="z. B. FW RTL"></label>
+      <label>Name des Wikis (Kachel, Schnellwahl, Kopfzeile, Rollen; höchstens 18 Zeichen)<input name="wiki" maxlength="18" placeholder="z. B. RTL Wiki"></label>
       <div class="sec" style="margin-top:14px">LOGO</div>
       <div class="bar" style="align-items:center"><img id="logoPrev" src="logo.png" alt="" style="width:72px;height:72px;object-fit:contain;border-radius:12px;background:#fff;border:1px solid var(--line,#ddd)">
         <button type="button" id="bLogo">Logo wählen …</button><button type="button" id="bLogoDel">Standard-Logo</button>
@@ -391,6 +392,6 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwnach.js?v=3"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwcl.js?v=1"></script>
-<script type="module" src="app.js?v=1.17.0"></script>
+<script type="module" src="app.js?v=1.18.0"></script>
 </body>
 </html>

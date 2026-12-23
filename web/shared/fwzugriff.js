@@ -80,7 +80,7 @@
       { id: 'beenden', name: 'Alarm beenden' },
       { id: 'handys', name: 'Handys anmelden und entfernen' }
     ] },
-    { id: 'wiki', name: 'RTLWiki', path: 'wiki' },
+    { id: 'wiki', get name() { return window.FWPlattform ? FWPlattform.wiki() : 'RTL Wiki'; }, path: 'wiki' },   // Name aus Einstellungen › Plattform
     { id: 'teilen', name: 'Einsatzdaten teilen', path: 'teilen' },
     { id: 'route', name: 'Route & Sperren', path: 'route' },
     // Ansehen und Öffnen der Pläne = Zugriff auf die App. Alle Rechte stehen auf «standard: true», damit niemand etwas verliert,
