@@ -8,15 +8,15 @@
    Neues Feld: <section class="card" data-feld="neu"> ins HTML und eine Zeile in FELDER (Standardgrösse, App). */
 (function () {
   'use strict';
-  // w = Breite in Sechsteln der Seite (2 = schmal, 3 = halb, 4 = breit, 6 = ganze Breite), h = Höhe in Zeilen (1–4)
+  // w = Breite in Sechsteln der Seite (1 = sehr schmal, 2 = schmal, 3 = halb, 4 = breit, 6 = ganze Breite), h = Höhe in Zeilen (1–4)
   const FELDER = [
     { id: 'checklisten', name: 'Checklisten', app: 'checkliste', w: 2, h: 3 },
-    { id: 'vermisst', name: 'Vermisste Personen', app: null, w: 2, h: 3 },
-    { id: 'bau', name: 'Gebäude · Atemschutz', app: 'asue', w: 2, h: 2 },
+    { id: 'vermisst', name: 'Vermisste Personen', app: null, w: 3, h: 2 },
+    { id: 'bau', name: 'Gebäude · Atemschutz', app: 'asue', w: 1, h: 5 },   // schmal und hoch wie ein Gebäudeschnitt (Bastian 2026-12-23)
     { id: 'bilder', name: 'Bilder', app: 'bilder', w: 2, h: 2 },
-    { id: 'docs', name: 'Einsatzdokumente', app: 'plaene', w: 2, h: 2 },
+    { id: 'docs', name: 'Einsatzdokumente', app: 'plaene', w: 3, h: 2 },
     { id: 'mittel', name: 'Mittel', app: null, w: 2, h: 2 },
-    { id: 'alarm', name: 'Alarmstufe', app: 'alarmstufe', w: 2, h: 2 },
+    { id: 'alarm', name: 'Alarmstufe', app: 'alarmstufe', w: 2, h: 1 },
     { id: 'lage', name: 'Lage', app: 'lagekarte', w: 2, h: 2 },
     { id: 'ap', name: 'Absprachepunkte', app: 'lagekarte', w: 2, h: 3 },
     { id: 'pendenzen', name: 'Pendenzen', app: null, w: 2, h: 2 },
@@ -31,7 +31,7 @@
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
   const STD_HIDE = FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : [];
-  const WS = [2, 3, 4, 6], WN = { 2: 'Schmal', 3: 'Halb', 4: 'Breit', 6: 'Ganz' }, HMAX = 6;
+  const WS = [1, 2, 3, 4, 6], WN = { 1: 'Sehr schmal', 2: 'Schmal', 3: 'Halb', 4: 'Breit', 6: 'Ganz' }, HMAX = 6;
   const KEY = FU ? 'fu-felder' : 'el-felder';
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -230,15 +230,46 @@
   /* Aussehen von Griff und Nadel (hier statt in jeder index.html, gilt für Einsatzleiter und Führungsunterstützung) */
   const css = document.createElement('style');
   css.textContent = `.wg>.card[data-h="5"]{grid-row:span 10}.wg>.card[data-h="6"]{grid-row:span 12}
-.wg>.card:not(.zu):has(> .wgz:not([hidden])){padding-bottom:34px}
-.wgz{position:absolute;right:2px;bottom:2px;width:44px;height:34px;padding:0;margin:0;border:0;background:transparent;display:grid;place-items:end;padding:0 8px 6px 0;color:var(--mute);touch-action:none;z-index:6;border-radius:10px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.wg>.card:not(.zu):has(> .wgz:not([hidden])){padding-bottom:24px}
+.wgz{position:absolute;right:2px;bottom:2px;width:40px;height:30px;padding:0;margin:0;border:0;background:transparent;display:grid;place-items:end;padding:0 6px 4px 0;color:var(--mute);touch-action:none;z-index:6;border-radius:10px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .wgz{cursor:pointer;opacity:.6}.wgz:hover{opacity:1;color:var(--ink)}
-.wg>.card.aend .wgz{opacity:1;color:#fff;background:var(--c);cursor:ns-resize}
+.wg>.card.aend .wgz{opacity:1;color:var(--c);background:transparent;cursor:ns-resize}.wg>.card.aend .wgz svg{background:color-mix(in srgb,var(--c) 16%,var(--card,#fff));border-radius:6px;padding:2px}
 .wg>.card.aend{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}
 .wg>.card.aend>h2{cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
-.wg>.card.aend>h2::after{content:"Titel ziehen = verschieben";font:600 11px/1 system-ui,sans-serif;color:var(--c);margin-left:6px;white-space:nowrap}
+.wg>.card.aend>h2::after{content:"Titel ziehen = verschieben";flex:1 0 100%;font:600 11px/1 system-ui,sans-serif;color:var(--c)}
 .wg>.card.rz{border-color:var(--c);box-shadow:0 0 0 2px var(--c);user-select:none;-webkit-user-select:none}
 .wg>.card.heb{border-color:var(--c);box-shadow:0 12px 30px rgba(0,0,0,.28),0 0 0 2px var(--c);transform:scale(1.015);z-index:5;user-select:none;-webkit-user-select:none;transition:transform .15s}
+/* Kompakter (Bastian 2026-12-23 «übersichtlicher und kleiner»): flachere Zeilen, kleinere Titel, Zahlen in einer Zeile */
+.wg{--wgr:52px;gap:10px}
+.wg>.card{padding:10px 12px;border-radius:10px}
+.wg>.card[data-w="1"]{grid-column:span 1}
+.wg>.card>h2{font-size:18px;margin-bottom:6px;gap:6px}
+.wg>.card>h2 a,.wg>.card>h2 button:not(.wgz){font-size:13px;min-height:34px;padding:3px 10px}
+.wg .sums{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0 0 6px}
+.wg .sums div{border:0;padding:0;display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:5px;min-width:0}
+.wg .sums span{font-size:13px}.wg .sums span.sr{display:none}
+.wg .sums b{display:inline;font-size:20px}.wg .sums b.nast{font-size:20px !important}
+.wg .naGo{margin-top:4px;font-size:13.5px}
+.wg .mtl{gap:4px}.wg .mtl span{font-size:12.5px;padding:2px 8px}
+.wg>.card :is(input,select):not([type=checkbox]):not([type=radio]){min-height:38px;padding:6px 10px;font-size:15px}
+.wg>.card textarea{padding:6px 10px;font-size:15px}
+.wg>.card :is(.qj,.fwpz-q,.fwvm-in,.fwvm-q) button,.wg>.card button.pri{min-height:38px;padding:4px 12px;font-size:14px}
+.wg .fwpz-q .fwpz-a{font-size:22px;padding:0;width:44px}
+.wg .qj{margin-bottom:4px;padding-bottom:6px}
+.wg .log li{padding:4px 2px;font-size:14px;gap:6px;grid-template-columns:44px minmax(0,1fr)}
+.wg .doc{padding:5px 8px;margin-bottom:4px;gap:8px;border-radius:8px}.wg .doc .pdf{width:30px;height:36px}.wg .doc small{font-size:12.5px}
+.wg .apL{gap:4px}.wg .apR{min-height:44px;padding:5px 8px;gap:8px}.wg .apI{width:30px;height:30px}
+.wg .fwvm{gap:6px}.wg .fwvm-s{padding:2px 10px;gap:8px;border-width:1px;border-radius:8px}.wg .fwvm-s b{font-size:28px}.wg .fwvm-s span{font-size:15px}.wg .fwvm-s small{font-size:12px}
+.wg .fwvm-r .pm button{min-height:38px}.wg .fwvm-r .o{min-height:38px}
+.wg>.card[data-feld="bau"]{container-type:inline-size}
+.wg .fl{min-height:30px;grid-template-columns:56px minmax(0,1fr)}.wg .fl .fn{font-size:12.5px}.wg .fl .tm{padding:3px;gap:3px}
+.wg .tb{font-size:13.5px;padding:2px 7px;gap:5px}
+@container (max-width:300px){
+  .wg .fl{grid-template-columns:38px minmax(0,1fr)}.wg .fl .fn{font-size:11.5px}
+  .wg .tb{font-size:13px;padding:2px 5px;gap:3px}.wg .tb small{font-size:11px}
+  .wg .sums{gap:0 10px}.wg .sums b{font-size:17px}.wg .sums span{font-size:12px}
+  .wg>.card>h2{font-size:16px}
+}
 .wgk{display:none}
 .wg>.card[data-h="1"].hasK:not(.zu)>.wgk{display:flex;flex-direction:column;gap:5px;flex:1 1 auto;min-height:0;overflow:hidden}
 .wg>.card[data-h="1"].hasK:not(.zu)>:not(h2):not(.wgk):not(.wgo):not(.wgz){display:none !important}

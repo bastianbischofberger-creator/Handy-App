@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.27.0';
+const VERSION = '1.28.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -330,7 +330,7 @@ function renderBau() {
   const fl = String(S.asue.floors || S.floorsDef || '').split(',').map(f => f.trim()).filter(Boolean);
   const vis = S.teams.filter(t => !t.hidden), inside = vis.filter(t => t.status === 'innen' || t.status === 'rueckzug'), nr = (a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true });
   const cnt = s => vis.filter(t => t.status === s).length, egI = fl.findIndex(isEG);
-  let h = `<div class="sums"><div><span>Im Gebäude</span><b>${inside.length}</b></div><div><span>Bereit</span><b>${cnt('bereit')}</b></div><div><span>Draussen</span><b>${cnt('draussen')}</b></div></div><div class="bau">`;
+  let h = `<div class="sums"><div><span>im Gebäude</span><b>${inside.length}</b></div><div><span>bereit</span><b>${cnt('bereit')}</b></div><div><span>draussen</span><b>${cnt('draussen')}</b></div></div><div class="bau">`;
   for (let i = fl.length - 1; i >= 0; i--) {
     const ts = inside.filter(t => t.stock === fl[i]).sort(nr);
     h += `<div class="fl${egI >= 0 && i < egI ? ' ug' : ''}"><div class="fn">${esc(fl[i])}</div><div class="tm">${ts.map(tBadge).join('')}</div></div>`;
@@ -623,7 +623,7 @@ function renderMittel() {
   if (!S.mf) {
     if (!window.FWMittel) { el.innerHTML = '<p class="empty">Mittelübersicht nicht verfügbar.</p>'; return; }
     const m = S.jm || {}, L = FWMittel.liste(m), s = FWMittel.sum(m);
-    el.innerHTML = `<button type="button" class="mib" id="miOpen" title="Antippen: Fahrzeuge abhaken, eingerückte AdF eintragen"><div class="sums" style="grid-template-columns:repeat(2,1fr)"><div><span>AdF eingerückt</span><b>${s.adf == null ? '–' : s.adf}</b></div><div><span>Fahrzeuge im Einsatz</span><b>${s.n}${s.total ? '/' + s.total : ''}</b></div></div>
+    el.innerHTML = `<button type="button" class="mib" id="miOpen" title="Antippen: Fahrzeuge abhaken, eingerückte AdF eintragen"><div class="sums"><div><span>AdF eingerückt</span><b>${s.adf == null ? '–' : s.adf}</b></div><div><span>Fahrzeuge im Einsatz</span><b>${s.n}${s.total ? '/' + s.total : ''}</b></div></div>
       <div class="mtl">${L.length ? L.map(f => `<span class="${f.ein ? 'ein' : 'frei'}" title="${f.ein ? 'im Einsatz' : 'nicht im Einsatz'}">${f.ein ? '✓ ' : ''}${esc(f.name)}</span>`).join('') : '<span class="frei">Keine Fahrzeuge in den Einstellungen erfasst</span>'}</div>${miEx(s)}</button>`;
     FWMittel.render();
     return;
@@ -666,7 +666,7 @@ $('#mittel').addEventListener('click', e => { if (e.target.closest('#miOpen')) m
 function renderNach() {
   const el = $('#nach'); if (!S.E || !el || !window.FWNach) return;
   const s = FWNach.sum(S.jn || {}), L = s.L.filter(x => x.st !== 'ab');
-  el.innerHTML = `<button type="button" class="mib" id="naOpen" title="Antippen: Alarmstufe erhöhen oder einzeln nachalarmieren"><div class="sums" style="grid-template-columns:repeat(2,1fr)"><div><span>Alarmstufe</span><b class="nast">${esc(s.alle || 'Keine Erhöhung')}</b></div><div><span>Nachalarmiert</span><b>${s.n}</b></div></div>
+  el.innerHTML = `<button type="button" class="mib" id="naOpen" title="Antippen: Alarmstufe erhöhen oder einzeln nachalarmieren"><div class="sums"><div><span class="sr">Alarmstufe</span><b class="nast">${esc(s.alle || 'Keine Erhöhung')}</b></div><div><span>nachalarmiert</span><b>${s.n}</b></div></div>
     <div class="mtl">${L.map(x => `<span class="${x.st === 'vor' ? 'ein' : 'auf'}">${x.st === 'vor' ? '✓ ' : ''}${esc(x.name)} · ${x.st === 'vor' ? 'vor Ort' : 'aufgeboten ' + hm(x.t)}</span>`).join('') || '<span class="frei">Noch niemand nachalarmiert</span>'}</div><span class="naGo">${S.E.closed ? 'Ansehen' : 'Erhöhen / Nachalarmieren'} →</span></button>`;
   if (window.FWFelder) FWFelder.mark('alarm', s.stufe + '|' + s.L.map(x => x.st).join(''));
   FWNach.render();
@@ -1010,7 +1010,7 @@ const tx = el => (el ? el.textContent : '').replace(/\s+/g, ' ').trim();
 const kz = (n, t, rot) => `<div class="kz${rot ? ' r' : ''}"><b>${esc(n)}</b><span>${esc(t)}</span></div>`;
 const kLi = li => { if (!li || li.classList.contains('empty')) return ''; const sp = li.querySelector('span'), wh = sp && sp.querySelector('small'), t = sp ? [...sp.childNodes].filter(n => n !== wh).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim() : '';
   return `<div class="kt${li.classList.contains('prio') ? ' prio' : ''}"><time>${esc(tx(li.querySelector('time')).slice(0, 5))}</time>${esc(t)}${wh ? ` <small>· ${esc(tx(wh).replace(/^·\s*/, ''))}</small>` : ''}</div>`; };
-const sumsOf = sel => { const x = $(sel + ' .sums'); return x ? `<div class="sums" style="grid-template-columns:${x.style.gridTemplateColumns || 'repeat(3,1fr)'}">${x.innerHTML}</div>` : ''; };
+const sumsOf = sel => { const x = $(sel + ' .sums'); return x ? `<div class="sums">${x.innerHTML}</div>` : ''; };
 function kurzAll() {
   const K = window.FWFelder && FWFelder.kurz; if (!K || !S.E) return;
   // Checklisten: Liste, erledigt/gesamt; offene Pflichtpunkte rot
