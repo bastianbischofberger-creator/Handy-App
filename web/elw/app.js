@@ -2,7 +2,7 @@
    Der TV öffnet einfach den festen Link (anzeige.html?k=…), ohne Anmeldung. Änderungen erscheinen sofort.
    Speicher und Ablauf: shared/fwelw.js. Diese Seite schickt die Daten auch selbst an den Bildschirm, solange sie offen ist
    (wie der Einsatzleiter). */
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -48,7 +48,8 @@ function start() {
 
 /* ---------- Anzeige der Einstellungen ---------- */
 const cfg = () => (S.st && S.st.cfg) || null;
-function aktFelder() { const c = cfg(); return S.felder || (c && Array.isArray(c.felder) ? EL.clean(c.felder) : EL.standard()); }
+function aktFelder() { const c = cfg(); if (S.felder) return S.felder; if (!(c && Array.isArray(c.felder))) return EL.standard();
+  const l = EL.clean(c.felder); if (!c.qrb && !l.includes('qrbilder')) l.push('qrbilder'); return l; }   // neues Feld QR-Code Bilder: bis zur ersten Änderung an
 function render() {
   const c = cfg(), st = S.st || {};
   $('#linkNo').hidden = !!(c && c.key); $('#linkYes').hidden = !(c && c.key);
@@ -71,15 +72,17 @@ function render() {
 let flSig = '';
 function renderFelder() {
   const sel = aktFelder(), rest = EL.FELDER.filter(f => !sel.includes(f.id)).map(f => f.id), order = sel.concat(rest);
-  const sig = JSON.stringify([sel, order]); if (sig === flSig) return; flSig = sig;
+  const st = S.st || {}, bi = st.bi, qrInfo = !st.cur ? '' : bi && bi.offen && !bi.closed ? '<span class="qok">● Hochladen ist offen – der Code steht auf dem Bildschirm.</span>'
+    : '<button type="button" class="pri" id="bQrOpen">Hochladen öffnen</button> <span class="mute" style="font-size:13.5px">Erst dann erscheint der Code auf dem Bildschirm.</span>';
+  const sig = JSON.stringify([sel, order, qrInfo]); if (sig === flSig) return; flSig = sig;
   $('#fl').innerHTML = order.map((id, i) => { const f = EL.FELDER.find(x => x.id === id), on = sel.includes(id);
-    return `<li class="${on ? '' : 'off'}"><label><input type="checkbox" data-f="${id}"${on ? ' checked' : ''}><span>${esc(f.name)}<small>${esc(f.info)}</small></span></label>
+    return `<li class="${on ? '' : 'off'}"><label><input type="checkbox" data-f="${id}"${on ? ' checked' : ''}><span>${esc(f.name)}<small>${esc(f.info)}</small>${id === 'qrbilder' && on && qrInfo ? `<span class="qri">${qrInfo}</span>` : ''}</span></label>
       ${on ? `<span class="mv"><button type="button" data-up="${id}" aria-label="${esc(f.name)} nach oben"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-dn="${id}" aria-label="${esc(f.name)} nach unten"${i === sel.length - 1 ? ' disabled' : ''}>▼</button></span>` : ''}</li>`; }).join('');
 }
 function setFelder(l) {
   S.felder = EL.clean(l); flSig = ''; renderFelder(); preview();
   clearTimeout(S.saveT);
-  S.saveT = setTimeout(() => { const v = S.felder; F.setDoc(F.doc(fs, 'config', 'elw'), { felder: v, upd: Date.now(), by: S.user.email }, { merge: true }).then(() => { if (JSON.stringify(S.felder) === JSON.stringify(v)) S.felder = null; }).catch(fail); }, 400);
+  S.saveT = setTimeout(() => { const v = S.felder; F.setDoc(F.doc(fs, 'config', 'elw'), { felder: v, qrb: true, upd: Date.now(), by: S.user.email }, { merge: true }).then(() => { if (JSON.stringify(S.felder) === JSON.stringify(v)) S.felder = null; }).catch(fail); }, 400);
 }
 $('#fl').addEventListener('change', e => {
   const k = e.target.dataset.f; if (!k) return; let l = aktFelder().slice();
@@ -92,6 +95,23 @@ $('#fl').addEventListener('click', e => {
   if (i < 0 || j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; setFelder(l);
 });
 $('#bStd').onclick = () => setFelder(EL.standard());
+/* QR-Hochladen der Einsatzbilder öffnen (wie in der App «Einsatzbilder»: Einsatz anlegen falls nötig, Namensvorschläge aus den Grunddaten) */
+async function namenListe() {
+  let d = null; try { const x = await F.getDoc(F.doc(fs, 'config', 'stammdaten')); d = x.exists() ? x.data() : null; } catch (e) {}
+  const l = d && d.init && Array.isArray(d.personen) ? d.personen.map(p => [p.vorname, p.name].filter(Boolean).join(' ').trim().slice(0, 60)).filter(Boolean) : [];
+  return [...new Set(l)].slice(0, 500);
+}
+$('#fl').addEventListener('click', async e => {
+  if (!e.target.closest('#bQrOpen')) return; e.preventDefault();
+  const st = S.st || {}, E = st.E; if (!E || !S.user) return;
+  try {
+    const namen = await namenListe();
+    if (st.bi) await F.updateDoc(F.doc(fs, 'bi_einsaetze', st.bi.id), { offen: true, closed: false, namen });
+    else { const id = Array.from(crypto.getRandomValues(new Uint8Array(15)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 24);
+      await F.setDoc(F.doc(fs, 'bi_einsaetze', id), { title: E.bez || 'Einsatz', ort: E.adr || '', el: E.el || '', fw: E.fw || 'fw-' + E.t, created: E.t || Date.now(), closed: false, offen: true, namen }); }
+    msg('Hochladen geöffnet – der QR-Code erscheint auf dem Bildschirm');
+  } catch (x) { fail(x); }
+});
 $('#cEin').addEventListener('click', e => {
   const b = e.target.closest('[data-e]'); if (!b || !S.user) return;
   F.setDoc(F.doc(fs, 'config', 'elw'), { einsatz: b.dataset.e, upd: Date.now(), by: S.user.email }, { merge: true }).then(() => msg(b.dataset.e === 'aus' ? 'Bildschirm zeigt das Ruhebild' : 'Gespeichert')).catch(fail);
