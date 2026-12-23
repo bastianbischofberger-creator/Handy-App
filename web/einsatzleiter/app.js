@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.26.0';
+const VERSION = '1.27.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -88,6 +88,8 @@ function start() {
   if (window.FWOffline && !(window.FWDemo && FWDemo.on)) FWOffline.auto({ F, fs });   // Offlinemodus: Vorrat alle 12 Std. nachladen
   // Einsatzdisplay ELW: solange der Einsatzleiter offen ist, bekommt der Bildschirm im ELW die angewählten Felder (shared/fwelw.js)
   if (!FU && window.FWElw && !(window.FWDemo && FWDemo.on)) try { FWElw.sender({ F, fs }); } catch (e) {}
+  // Führungsrhythmus: Standard-Intervall aus den Einstellungen
+  F.onSnapshot(F.doc(fs, 'config', 'einsatzleiter'), d => { if (!d.exists() && d.metadata.fromCache) return; const v = d.exists() ? d.data().rh : null; LP.set('rhdef', [...RH, 0].includes(v) ? String(v) : null); }, soft);
   // ASÜ-Standard-Stockwerke
   F.onSnapshot(F.doc(fs, 'config', 'settings'), d => { S.floorsDef = (d.exists() && d.data().floors) || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach'; renderBau(); }, soft);
   const FW = fwRead();
@@ -99,7 +101,7 @@ function start() {
 async function openFw(FW) {
   const key = 'fw' + FW.t, ref = F.doc(fs, 'el_einsaetze', key);
   let exists = false; try { exists = (await F.getDoc(ref)).exists(); } catch (e) { exists = false; }
-  if (!exists) F.setDoc(ref, { bez: FW.bez, adr: FW.adr || '', el: FW.el || '', lat: FW.lat ?? null, lng: FW.lng ?? null, t: FW.t, fw: 'fw-' + FW.t, stufe: '', closed: false, ticks: {}, extra: [], hidden: [], rh: { int: 10, last: Date.now() }, created: Date.now(), by: S.user.email }, { merge: true }).catch(fail);
+  if (!exists) F.setDoc(ref, { bez: FW.bez, adr: FW.adr || '', el: FW.el || '', lat: FW.lat ?? null, lng: FW.lng ?? null, t: FW.t, fw: 'fw-' + FW.t, stufe: '', closed: false, ticks: {}, extra: [], hidden: [], rh: { int: rhDef(), last: Date.now() }, created: Date.now(), by: S.user.email }, { merge: true }).catch(fail);
   openKey(key);
 }
 function openKey(key) {
@@ -982,8 +984,11 @@ setInterval(wetter, 10 * 60000);
 
 /* ---------- Führungsrhythmus ---------- */
 const RH = [5, 10, 15, 20, 30];
+/* Standard-Intervall für neue Einsätze: Einstellungen › Feuerwehr › Führungsrhythmus (config/einsatzleiter { rh }), ohne Eintrag 10 Min.
+   Auf dem Gerät gemerkt (el-rhdef), damit es auch offline beim Eröffnen stimmt. Laufende Einsätze behalten ihr Intervall. */
+function rhDef() { const v = LP.get('rhdef'); return v !== null && [...RH, 0].includes(+v) ? +v : 10; }
 function rhTick() {
-  if (!S.E) return; const r = S.E.rh || { int: 10, last: S.E.t }, b = $('#bRh');
+  if (!S.E) return; const r = S.E.rh || { int: rhDef(), last: S.E.t }, b = $('#bRh');
   if (!r.int) { b.classList.remove('due'); $('#rhT').textContent = 'aus'; return; }
   const left = Math.round(((r.last || S.E.t) + r.int * 60000 - Date.now()) / 1000), a = Math.abs(left);
   $('#rhT').textContent = (left < 0 ? '+' : '') + pad(Math.floor(a / 60)) + ':' + pad(a % 60);
@@ -992,7 +997,7 @@ function rhTick() {
 setInterval(rhTick, 1000);
 let rhInt = 10;
 const renderRhInt = () => { $('#rhInt').innerHTML = [...RH, 0].map(n => `<button type="button" data-n="${n}" class="${rhInt === n ? 'on' : ''}">${n ? n + ' Min.' : 'Aus'}</button>`).join(''); };
-$('#bRh').onclick = () => { if (!S.E) return; rhInt = (S.E.rh || {}).int ?? 10; renderRhInt(); $('#dRh').querySelector('form').reset(); $('#dRh').showModal(); };
+$('#bRh').onclick = () => { if (!S.E) return; rhInt = (S.E.rh || {}).int ?? rhDef(); renderRhInt(); $('#dRh').querySelector('form').reset(); $('#dRh').showModal(); };
 $('#rhInt').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) { rhInt = +b.dataset.n; renderRhInt(); } });
 $('#dRh').addEventListener('close', () => {
   if ($('#dRh').returnValue !== 'ok' || !S.E) return; const t = $('#dRh').querySelector('[name=txt]').value.trim();

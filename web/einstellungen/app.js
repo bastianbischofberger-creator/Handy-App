@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.19.0';
+const VERSION = '1.20.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -81,6 +81,11 @@ function start() {
     if (window.FWPlattform) FWPlattform.setPlanDef(d.exists() ? d.data().radius : null);
     S.planDirty = false; renderPlanR();
   }, e => console.warn('config/plaene', e));
+  // Führungsrhythmus: Standard-Intervall (config/einsatzleiter { rh })
+  F.onSnapshot(F.doc(fs, 'config', 'einsatzleiter'), d => {
+    if (!d.exists() && d.metadata.fromCache) return;
+    const v = d.exists() ? d.data().rh : null; S.rhStd = RH_W.includes(v) ? v : 10; S.rhSrv = true; if (!S.rhDirty) S.rhSel = S.rhStd; renderRh();
+  }, e => console.warn('config/einsatzleiter', e));
   // Einsatzdaten teilen: Standard-Auswahl (config/teilen)
   if (window.FWTeilen) FWTeilen.watch(F, fs, () => { S.tDirty = false; renderTeilen(); });
   // Alarmstufen + Notrufzentrale (config/alarmstufen, shared/fwnach.js)
@@ -199,7 +204,7 @@ function render() {
     const lg = S.logoNeu !== undefined ? S.logoNeu : S.logo; $('#logoPrev').src = lg || 'logo.png'; $('#bLogoDel').disabled = !lg;
     const upd = S.pfUpd || d.upd, by = S.pfUpd ? S.pfBy : d.by;
     $('#meta').textContent = `Version ${VERSION}` + (upd ? ` · zuletzt geändert ${dt(upd)}${by ? ' von ' + by : ''}` : '') + (S.user ? ` · angemeldet als ${S.user.email}` : '');
-    renderPlanR(); renderPrio(); renderTeilen();
+    renderPlanR(); renderPrio(); renderTeilen(); renderRh();
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
@@ -314,6 +319,24 @@ $('#fPlanR').addEventListener('submit', async e => {
   el.textContent = `✓ Gespeichert: Pläne ohne eigenen Radius gelten bis ${r} m`; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 addEventListener('fw-zugriff', renderPlanR);
+/* Führungsrhythmus: Standard-Intervall für neue Einsätze (Firestore config/einsatzleiter { rh: Minuten, 0 = aus }), ohne Dokument 10 Min.
+   Bastian 2026-12-23: «fixieren welcher Wert Standard sein soll». Gelesen vom Einsatzleiter und FU-Dashboard (einsatzleiter/app.js). */
+const RH_W = [5, 10, 15, 20, 30, 0];
+function renderRh() {
+  const box = $('#rhWahl'); if (!box) return; const sel = S.rhSel ?? 10;
+  box.innerHTML = RH_W.map(n => `<button type="button" role="radio" aria-checked="${sel === n}" data-rh="${n}" class="${sel === n ? 'on' : ''}"${S.user ? '' : ' disabled'}>${n ? n + ' Min.' : 'Aus'}</button>`).join('');
+  $('#bRhStd').disabled = !S.user;
+}
+$('#rhWahl').addEventListener('click', e => { const b = e.target.closest('[data-rh]'); if (!b) return; S.rhSel = +b.dataset.rh; S.rhDirty = true; $('#rhErr').textContent = ''; renderRh(); });
+$('#fRh').addEventListener('submit', async e => {
+  e.preventDefault(); const el = $('#rhErr'); el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Bitte zuerst anmelden.'; return; }
+  const n = S.rhSel ?? 10; if (!RH_W.includes(n)) return; el.textContent = 'Speichert …';
+  try { await F.setDoc(F.doc(fs, 'config', 'einsatzleiter'), { rh: n, upd: Date.now(), by: S.user.email }, { merge: true }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  S.rhDirty = false; S.rhStd = n; renderRh();
+  el.textContent = `✓ Gespeichert: neue Einsätze starten mit ${n ? n + ' Min.' : 'Führungsrhythmus aus'}`; el.style.color = 'var(--ok)'; msg('Gespeichert');
+});
 /* Einsatzdaten teilen: Standard-Auswahl (Firestore config/teilen { felder }). Ohne Dokument gilt die eingebaute Auswahl. */
 function renderTeilen() {
   const box = $('#tFelder'); if (!box || !window.FWTeilen) return;

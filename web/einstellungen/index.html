@@ -248,6 +248,13 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <p class="err" id="planRErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bPlanR">Distanz speichern</button></div>
     </form>
+    <form id="fRh" autocomplete="off" style="margin-top:18px">
+      <div class="sec">FÜHRUNGSRHYTHMUS: STANDARD-INTERVALL</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">So oft erinnert «Lage in» im Einsatzleiter und im FU-Dashboard an die nächste Lagebeurteilung. Gilt für neue Einsätze. Im Einsatz lässt sich das Intervall jederzeit ändern.</p>
+      <div class="chips" id="rhWahl" role="radiogroup" aria-label="Standard-Intervall Führungsrhythmus"></div>
+      <p class="err" id="rhErr"></p>
+      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bRhStd">Intervall speichern</button></div>
+    </form>
     <form id="fTeilen" autocomplete="off" style="margin-top:18px">
       <div class="sec">EINSATZDATEN TEILEN: STANDARD-AUSWAHL</div>
       <p class="mute" style="margin:0 0 8px;font-size:14.5px">Diese Daten sind bei einer neuen Freigabe schon angehakt. Beim Teilen lässt sich die Auswahl jedes Mal anpassen. Empfänger können die Daten nur ansehen, nie ändern.</p>
@@ -397,6 +404,6 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwnach.js?v=3"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwcl.js?v=1"></script>
-<script type="module" src="app.js?v=1.19.0"></script>
+<script type="module" src="app.js?v=1.20.0"></script>
 </body>
 </html>
