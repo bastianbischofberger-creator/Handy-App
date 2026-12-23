@@ -27,7 +27,7 @@
 
   const ROOT = new URL('../', me && me.src ? me.src : location.href).href; // Ordner web/
   const LISTE = [
-    { id: 'einsatzleiter', p: 'einsatzleiter/', t: 'Einsatzleiter', i: '<path d="M12 3 4 7v5c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/>' },
+    { id: 'einsatzleiter', p: 'einsatzleiter/', t: 'Einsatzleiter', i: '<path d="M3 13C3 8 5.8 5 9.5 5S16 8 16 13M1.8 13h15.4M5.5 13c0 2.8 1.8 4.5 4 4.5s4-1.7 4-4.5"/><rect x="18" y="10" width="4.5" height="11" rx="1"/><path d="M19 10V6"/>' },
     { id: 'fu', p: 'fu/', t: 'FU', i: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="4" rx="1.5"/><rect x="13" y="10" width="8" height="10" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/>' },
     // «ELW»: Steuerung des Bildschirms im ELW = Feld im FU-Dashboard (Bastian 2026-12-23), nur in der Leiste der FU
     { id: 'elwz', recht: 'elw', nurFu: true, p: 'fu/', h: '#elw', t: 'ELW', i: '<rect x="2" y="4" width="20" height="13" rx="1.5"/><path d="M8 21h8M12 17v4"/>' },
