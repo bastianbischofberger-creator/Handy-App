@@ -33,6 +33,10 @@ body.vs{cursor:default}
 .kopf .ti span{display:block;font-size:2.7vh;font-weight:600;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kopf .st{flex:none;text-align:right;font-size:2.4vh;font-weight:600;line-height:1.25}
 .kopf .st b{display:block;font:700 4vh/1 "Barlow Condensed",sans-serif}
+.kopf .rp{flex:none;border:.3vh solid rgba(255,255,255,.85);border-radius:1.2vh;padding:.6vh 1.2vw;font-size:2.2vh;font-weight:600;line-height:1.15;max-width:26vw}
+.kopf .rp b{display:block;font:700 3.8vh/1 "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kopf .rp.bald{background:#f2b705;border-color:#f2b705;color:#16181a}
+.kopf .rp.lauf{background:#fff;border-color:#fff;color:#c8102e}
 .kopf .clock{flex:none;font:700 8vh/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .sync{flex:none;font-size:2vh;font-weight:700;padding:.6vh 1.2vw;border-radius:99vh;background:rgba(0,0,0,.22);white-space:nowrap}
 .sync::before{content:"";display:inline-block;width:1.4vh;height:1.4vh;border-radius:50%;margin-right:.6vw;background:#bbb;vertical-align:-.1vh}
@@ -118,6 +122,7 @@ body.vs{cursor:default}
   <header class="kopf">
     <img src="logo.png" data-fw-logo alt="">
     <div class="ti"><b id="kT">–</b><span id="kS"></span></div>
+    <div class="rp" id="kR" hidden></div>
     <div class="st" id="kD"></div>
     <div class="clock" id="kClock">--:--</div>
     <span class="sync" id="sync">Verbindet …</span>
@@ -135,6 +140,6 @@ body.vs{cursor:default}
 <script src="config.js?v=1.0.0"></script>
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="../shared/lagetypen.js?v=3"></script>
-<script type="module" src="anzeige.js?v=1.1.0"></script>
+<script type="module" src="anzeige.js?v=1.2.0"></script>
 </body>
 </html>

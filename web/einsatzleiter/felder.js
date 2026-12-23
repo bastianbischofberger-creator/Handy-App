@@ -19,6 +19,7 @@
     { id: 'alarm', name: 'Alarmstufe', app: 'alarmstufe', w: 2, h: 2 },
     { id: 'lage', name: 'Lage', app: 'lagekarte', w: 2, h: 2 },
     { id: 'ap', name: 'Absprachepunkte', app: 'lagekarte', w: 2, h: 3 },
+    { id: 'rapporte', name: 'Rapporte', app: null, w: 2, h: 2 },
     { id: 'pendenzen', name: 'Pendenzen', app: null, w: 2, h: 2 },
     { id: 'notizen', name: 'Notizen', app: null, w: 2, h: 2 },
     { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 2 },
@@ -27,10 +28,11 @@
   /* Dashboard «Führungsunterstützung» (web/fu, gleiches Programm): eigene Anordnung. Standard (Bastian 2026-12-23):
      Journal, Lage, Pendenzen, Mittel, Alarmstufe sichtbar; die anderen Felder sind ausgeblendet und lassen sich unter «Felder anordnen» einblenden. */
   const FU = document.documentElement.dataset.modus === 'fu';
-  const FU_STD = { journal: [3, 3], lage: [3, 3], vermisst: [2, 3], pendenzen: [2, 2], mittel: [2, 2], alarm: [2, 2] };
+  const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], vermisst: [2, 3], pendenzen: [2, 2], mittel: [2, 2], alarm: [2, 2] };
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
-  const STD_HIDE = FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : [];
+  // Rapporte (Bastian 2026-12-23): Feld für die Führungsunterstützung; im Einsatzleiter steht der nächste Rapport im Kopf, das Feld ist dort ausgeblendet (einblendbar)
+  const STD_HIDE = FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte'];
   const WS = [2, 3, 4, 6], WN = { 2: 'Schmal', 3: 'Halb', 4: 'Breit', 6: 'Ganz' }, HMAX = 6;
   const KEY = FU ? 'fu-felder' : 'el-felder';
   const $ = s => document.querySelector(s);
@@ -39,10 +41,13 @@
   function clean(L) {
     const d = std(); if (!L || typeof L !== 'object') return d;
     const ids = STD_ORDER, order = (Array.isArray(L.order) ? L.order : []).filter(x => ids.includes(x));
-    ids.forEach(x => { if (!order.includes(x)) order.splice(Math.min(ids.indexOf(x), order.length), 0, x); });   // neue Felder an ihrem Standardplatz
+    const neu = ids.filter(x => !order.includes(x));
+    neu.forEach(x => order.splice(Math.min(ids.indexOf(x), order.length), 0, x));   // neue Felder an ihrem Standardplatz
     const w = {}, h = {};
     for (const x of ids) { if (L.w && WS.includes(L.w[x])) w[x] = L.w[x]; if (L.h && L.h[x] >= 1 && L.h[x] <= HMAX) h[x] = Math.round(L.h[x]); }
-    return { order, w, h, hide: (Array.isArray(L.hide) ? L.hide : []).filter(x => ids.includes(x)), zu: (Array.isArray(L.zu) ? L.zu : []).filter(x => ids.includes(x)), pin: (Array.isArray(L.pin) ? L.pin : []).filter(x => ids.includes(x)), t: +L.t || 0 };
+    const hide = (Array.isArray(L.hide) ? L.hide : []).filter(x => ids.includes(x));
+    if (Array.isArray(L.order) && L.order.length) neu.forEach(x => { if (STD_HIDE.includes(x) && !hide.includes(x)) hide.push(x); });   // neues Feld, das im Standard ausgeblendet ist
+    return { order, w, h, hide, zu: (Array.isArray(L.zu) ? L.zu : []).filter(x => ids.includes(x)), pin: (Array.isArray(L.pin) ? L.pin : []).filter(x => ids.includes(x)), t: +L.t || 0 };
   }
   let LAY = (() => { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return std(); } })();
   let edit = false, cloud = null;   // cloud = { save(L) } vom app.js

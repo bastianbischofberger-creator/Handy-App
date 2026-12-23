@@ -22,7 +22,7 @@ function tick() {
   const n = new Date();
   $('#rClock').textContent = hm(n); $('#kClock').textContent = hm(n);
   $('#rDate').textContent = `${TAGE[n.getDay()]}, ${n.getDate()}. ${MON[n.getMonth()]} ${n.getFullYear()}`;
-  if (sh && sh.data && sh.data.e) { kopfZeit(sh.data); badge(); zeiten(); }
+  if (sh && sh.data && sh.data.e) { kopfZeit(sh.data); kopfRap(sh.data); badge(); zeiten(); }
 }
 setInterval(tick, 1000);
 // Einbrennschutz im Ruhebild: alle 2 Min. ein paar Pixel verschieben
@@ -79,6 +79,14 @@ function badge() {
 function kopfZeit(d) {
   const E = d.e;
   $('#kD').innerHTML = E.t ? `Alarm ${hm(E.t)}<b>${esc(dauer((E.closed ? (sh.upd || Date.now()) : Date.now()) - E.t))}</b>` : '';
+}
+/* Nächster Rapport im Kopf (Bastian 2026-12-23: «nicht so gross, aber sichtbar»). 5 Min. vorher gelb, zur Uhrzeit weiss «jetzt» (15 Min.) */
+function kopfRap(d) {
+  const el = $('#kR'), now = Date.now(), r = (d.rap || []).filter(x => x && x.t + 15 * 60000 > now).sort((a, b) => a.t - b.t)[0];
+  el.hidden = !r || !!(d.e && d.e.closed); if (el.hidden) return;
+  const lauf = r.t <= now, bald = !lauf && r.t - now <= 5 * 60000, m = Math.ceil((r.t - now) / 60000);
+  el.className = 'rp' + (lauf ? ' lauf' : bald ? ' bald' : '');
+  el.innerHTML = `${esc(r.art)}${r.ort ? ' · ' + esc(r.ort) : ''}<b>${lauf ? 'jetzt' : hm(r.t) + (m <= 90 ? ` <small style="font-size:.6em">in ${m} Min</small>` : '')}</b>`;
 }
 function zeiten() { document.querySelectorAll('[data-tin]').forEach(el => { el.textContent = dauer(Date.now() - +el.dataset.tin); }); }
 
@@ -155,7 +163,7 @@ function render() {
   $('#kT').textContent = E.bez || 'Einsatz';
   $('#kS').textContent = [E.adr, E.stufe, E.el ? 'EL ' + E.el : ''].filter(Boolean).join(' · ');
   document.title = (E.bez || 'Einsatz') + ' – Einsatzdisplay ELW';
-  kopfZeit(d); badge();
+  kopfZeit(d); kopfRap(d); badge();
   $('#zu').hidden = !E.closed;
   $('#not').hidden = !(d.asue && d.asue.notfall);
 
@@ -233,7 +241,7 @@ function beispiel() {
   const ll = s => [s.coordinate.latitude, s.coordinate.longitude];
   const all = (Q.get('f') || '').split(',').filter(Boolean);
   const f = new Set(all.length ? all : ['skizze', 'asue', 'ap', 'pend', 'mittel', 'journal', 'wetter']);
-  const d = { e: { bez: 'BEISPIEL Brand Mehrfamilienhaus', adr: 'Hauptstrasse 12, 9424 Rheineck', el: 'Muster Hans', t: now - 38 * M, stufe: 'Stufe 2', lat: la, lng: lo } };
+  const d = { e: { bez: 'BEISPIEL Brand Mehrfamilienhaus', adr: 'Hauptstrasse 12, 9424 Rheineck', el: 'Muster Hans', t: now - 38 * M, stufe: 'Stufe 2', lat: la, lng: lo }, rap: [{ art: '1. Lagerapport', t: Math.ceil((now + 22 * M) / (5 * M)) * 5 * M, ort: 'ELW' }] };
   if (f.has('skizze')) d.skizze = JSON.stringify(dr);
   if (f.has('ap')) d.ap = [{ id: 'patientensammelstelle', ll: ll(dr.symbols[5]), adr: 'Hauptstrasse 5, 9424 Rheineck' }, { id: 'sanhist' }, { id: 'rettungsachse', pts: [[P(-160, -30).latitude, P(-160, -30).longitude], [P(90, -24).latitude, P(90, -24).longitude]], von: 'Bahnhofstrasse 2', bis: 'Hauptstrasse 20' }, { id: 'einsatzleitung', ll: ll(dr.symbols[0]), adr: 'Hauptstrasse 7, 9424 Rheineck' }, { id: 'sammelstelle' }, { id: 'warteraum', ll: ll(dr.symbols[7]), adr: 'Parkplatz Gemeindehaus' }];
   if (f.has('asue')) d.asue = { innen: 3, total: 5, notfall: false, trupps: [{ nr: '1', auftrag: 'Menschenrettung 2. OG', tIn: now - 17 * M }, { nr: '2', auftrag: 'Brandbekämpfung Wohnung', tIn: now - 11 * M }, { nr: '3', rz: true, auftrag: 'Kontrolle Dach', tIn: now - 24 * M }] };
