@@ -2,7 +2,14 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.18.0';
+const VERSION = '1.19.0';
+/* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
+   eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
+const FU = document.documentElement.dataset.modus === 'fu';
+const NAME = FU ? 'Führungsunterstützung' : 'Einsatzleiter', SUB = FU ? 'Dashboard Führungsunterstützer' : 'Übersicht für den Einsatzleiter', ZURUECK = FU ? 'Zurück zur Übersicht' : 'Zurück zum Einsatzleiter';
+if (FU) { const zb = document.querySelector('#dPv [data-v="klein"]'), zf = document.querySelector('#dBi form button'); if (zb) zb.textContent = ZURUECK; if (zf) zf.textContent = ZURUECK;
+  ['#bUeb', '#bEnd'].forEach(x => { const b = document.querySelector(x); if (b) b.remove(); });
+  const d = document.querySelector('#dEin .ebt + .ebt'); if (d) d.remove(); const b = document.querySelector('#bEin'); if (b) b.title = 'Einsatz wechseln, Felder anordnen'; }
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -23,7 +30,7 @@ const subs = {}; const unsub = k => { if (subs[k]) { subs[k](); delete subs[k]; 
 // Wer schreibt: angemeldete Rolle und Name (wie Atemschutz und Mehrfachereignisse); sonst wie bisher
 const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
   if (z) { const rolle = z.admin ? 'Administrator' : (z.rolle || ''), name = (z.name || '').trim(), r = (name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle); if (r) return r; }
-  return LP.get('name') || (S.user ? S.user.email.split('@')[0] : 'Einsatzleiter'); };
+  return LP.get('name') || (S.user ? S.user.email.split('@')[0] : NAME); };
 
 /* ---------- Status ---------- */
 function sync() {
@@ -79,7 +86,7 @@ function start() {
   if (window.FWNach) FWNach.watch(F, fs, () => renderNach());   // Alarmstufen + Notrufzentrale (Einstellungen)
   if (window.FWOffline && !(window.FWDemo && FWDemo.on)) FWOffline.auto({ F, fs });   // Offlinemodus: Vorrat alle 12 Std. nachladen
   // Einsatzdisplay ELW: solange der Einsatzleiter offen ist, bekommt der Bildschirm im ELW die angewählten Felder (shared/fwelw.js)
-  if (window.FWElw && !(window.FWDemo && FWDemo.on)) try { FWElw.sender({ F, fs }); } catch (e) {}
+  if (!FU && window.FWElw && !(window.FWDemo && FWDemo.on)) try { FWElw.sender({ F, fs }); } catch (e) {}
   // ASÜ-Standard-Stockwerke
   F.onSnapshot(F.doc(fs, 'config', 'settings'), d => { S.floorsDef = (d.exists() && d.data().floors) || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach'; renderBau(); }, soft);
   const FW = fwRead();
@@ -157,7 +164,7 @@ function watchOthers() {
 
 /* ---------- Kein Einsatz ---------- */
 function renderNone() {
-  if (S.E) return; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#hT').textContent = 'Einsatzleiter'; $('#sub').textContent = 'Übersicht für den Einsatzleiter'; ['#eStufe', '#bEin', '#wx'].forEach(x => $(x).hidden = true);
+  if (S.E) return; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#hT').textContent = NAME; $('#sub').textContent = SUB; ['#eStufe', '#bEin', '#wx'].forEach(x => $(x).hidden = true);
   const FW = fwRead();
   $('#noneFw').innerHTML = FW ? `<button type="button" class="pri" id="bTake">Einsatz «${esc(FW.bez)}» von der Startseite übernehmen</button>` : '';
   const open = S.list.filter(e => !e.closed);
@@ -242,7 +249,7 @@ async function jEnsure() {
 }
 function jEntry(text, src, prio) {
   if (!S.key) return; jEnsure(); const now = Date.now(), id = uid();
-  F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', id), { id, t: now, text, src: src || 'text', who: who(), dev: 'Einsatzleiter', created: now, ...(prio ? { prio: true } : {}) }).catch(fail);
+  F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', id), { id, t: now, text, src: src || 'text', who: who(), dev: NAME, created: now, ...(prio ? { prio: true } : {}) }).catch(fail);
 }
 function renderJ() {
   if (window.FWFelder) FWFelder.mark('journal', S.jl.length ? (S.jl[0].id || S.jl[0].t) : '');
@@ -280,7 +287,7 @@ function ntOpen(key) {
   if (NT.tm) ntSave(); if (NT.sub) { NT.sub(); NT.sub = null; }
   const ta = $('#ntTxt'); NT.key = key; NT.sav = ''; ta.value = ''; ntStatus(null);
   if (!key) { NT.ref = null; return; }
-  NT.ref = F.doc(fs, 'journale', key, 'notizen', 'el');
+  NT.ref = F.doc(fs, 'journale', key, 'notizen', FU ? 'fu' : 'el');   // Führungsunterstützung: eigene Notizen
   NT.sub = F.onSnapshot(NT.ref, d => {
     const v = d.exists() ? d.data() : null, txt = v && typeof v.txt === 'string' ? v.txt : '';
     // Was gerade getippt (und noch nicht gespeichert) wird, nicht überschreiben
@@ -865,7 +872,7 @@ function apUi() {
   if (AE.view) hint = S.E && S.E.closed ? 'Einsatz beendet – nur ansehen.' : 'Nur ansehen. Zum Setzen oder Verschieben «Ändern» antippen.';
   $('#apHint').textContent = hint;
   $('#apTitle').textContent = AE.view ? 'Absprachepunkte' : 'Absprachepunkte setzen';
-  $('#apEdit').hidden = !AE.view || !!(S.E && S.E.closed); $('#apSave').hidden = AE.view; $('#apCancel').textContent = 'Zurück zum Einsatzleiter';
+  $('#apEdit').hidden = !AE.view || !!(S.E && S.E.closed); $('#apSave').hidden = AE.view; $('#apCancel').textContent = ZURUECK;
   const re = () => { clearTimeout(apUi.t); apUi.t = setTimeout(() => { if ($('#dAp').open) apUiAdr(); }, 30); };
   apUi.re = re; apUiAdr();
   $('#apUndo').hidden = AE.view || !(ax && AE.axNew && nP > 0);
@@ -886,7 +893,7 @@ $('#apUndo').onclick = () => { const p = AE.pend.rettungsachse; if (!p || !p.pts
 $('#apDel').onclick = () => { if (!AE.sel) return; AE.pend[AE.sel] = { t: Date.now(), by: who(), del: true }; AE.axNew = false; apUi(); };
 // «Zurück zum Einsatzleiter»: Ist noch etwas nicht gespeichert, zuerst nachfragen (Bastian 2026-12-23)
 function apZurueck() {
-  if (Object.keys(AE.pend).length && !confirm('Es gibt noch nicht gespeicherte Absprachepunkte.\n\nOK = verwerfen und zurück zum Einsatzleiter\nAbbrechen = hier bleiben (dann «Speichern» antippen)')) return;
+  if (Object.keys(AE.pend).length && !confirm('Es gibt noch nicht gespeicherte Absprachepunkte.\n\nOK = verwerfen und ' + (FU ? 'zurück zur Übersicht' : 'zurück zum Einsatzleiter') + '\nAbbrechen = hier bleiben (dann «Speichern» antippen)')) return;
   $('#dAp').close();
 }
 $('#apCancel').onclick = apZurueck;
@@ -928,7 +935,7 @@ $('#apSave').onclick = async () => {
   // Fenster bleibt offen (Bastian 2026-12-23: weiter setzen ohne neu öffnen); zurück nur mit «Zurück zum Einsatzleiter»
   AE.pend = {}; AE.axNew = false; btn.textContent = 'Speichern';
   renderAp(); drawMap(); apUi();
-  $('#apHint').textContent = '✓ Gespeichert. Weitere Punkte setzen oder «Zurück zum Einsatzleiter».';
+  $('#apHint').textContent = '✓ Gespeichert. Weitere Punkte setzen oder «' + ZURUECK + '».';
   btn.textContent = '✓ Gespeichert'; clearTimeout(apUi.ok); apUi.ok = setTimeout(() => { if (btn.textContent === '✓ Gespeichert') btn.textContent = 'Speichern'; }, 2500);
 };
 
@@ -974,7 +981,7 @@ if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.sty
 let felderSub = false;
 function felderCloud() {
   if (felderSub || !S.user || !S.user.email || !window.FWFelder) return; felderSub = true;
-  const ref = F.doc(fs, 'config', 'el_felder_' + S.user.email.toLowerCase());
+  const ref = F.doc(fs, 'config', (FU ? 'fu_felder_' : 'el_felder_') + S.user.email.toLowerCase());
   F.onSnapshot(ref, d => { if (d.exists()) { try { FWFelder.remote(JSON.parse(d.data().d)); } catch (e) {} } }, soft);
   let t = null;
   FWFelder.cloud({ save: L => { clearTimeout(t); t = setTimeout(() => F.setDoc(ref, { d: JSON.stringify(L), t: L.t }).catch(soft), 800); } });
@@ -983,14 +990,14 @@ function felderCloud() {
 /* ---------- Übergabe / Ende ---------- */
 $('#bEin').onclick = () => $('#dEin').showModal();
 // Knöpfe im Einsatz-Fenster: Fenster zuerst schliessen, dann wie bisher (Beenden fragt weiterhin nach)
-['#bUeb', '#bSw', '#bEnd'].forEach(id => $(id).addEventListener('click', () => { if ($('#dEin').open) $('#dEin').close(); }, true));
-$('#bUeb').onclick = () => {
+['#bUeb', '#bSw', '#bEnd'].forEach(id => $(id) && $(id).addEventListener('click', () => { if ($('#dEin').open) $('#dEin').close(); }, true));
+if (!FU) $('#bUeb').onclick = () => {
   if (!S.E) return; const pzo = pzText(); const n = prompt((pzo.length ? `Offene Pendenzen:\n- ${pzo.join('\n- ')}\n\n` : '') + 'Neuer Einsatzleiter (Name):', ''); if (!n || !n.trim()) return;
   const offen = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => i.pflicht ? '! ' + i.text : null)).filter(Boolean);
   upd({ el: n.trim() }); jEntry(`Übergabe Einsatzleitung von ${S.E.el || '–'} an ${n.trim()}` + (offen.length ? ` · offene Pflichtpunkte: ${offen.map(x => x.slice(2)).join('; ')}` : '') + (pzo.length ? ` · offene Pendenzen: ${pzo.join('; ')}` : ''), 'text', true);
   msg('Übergabe eingetragen');
 };
-$('#bEnd').onclick = () => {
+if (!FU) $('#bEnd').onclick = () => {
   if (!S.E) return;
   const pf = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => i.pflicht && !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => c.name + ': ' + i.text));
   const pz = pzText();

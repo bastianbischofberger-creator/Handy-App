@@ -18,12 +18,13 @@
     set(v) { try { if (v) sessionStorage.setItem(KEY, '1'); else sessionStorage.removeItem(KEY); } catch (e) {} } };
   if (APP === 'start') { ss.set(false); return; }
   if (window.LAGE_CFG && window.LAGE_CFG.privat) return; // Polizei Lagekarte: gehört nicht zur Feuerwehr
-  if (APP === 'einsatzleiter') ss.set(true);
+  if (APP === 'einsatzleiter' || APP === 'fu') ss.set(true);   // Dashboard Führungsunterstützung: Leiste wie im Einsatzleiter
   if (!ss.get()) return;
 
   const ROOT = new URL('../', me && me.src ? me.src : location.href).href; // Ordner web/
   const LISTE = [
     { id: 'einsatzleiter', p: 'einsatzleiter/', t: 'Einsatzleiter', i: '<path d="M12 3 4 7v5c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/>' },
+    { id: 'fu', p: 'fu/', t: 'FU', i: '<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="4" rx="1.5"/><rect x="13" y="10" width="8" height="10" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/>' },
     { id: 'lagekarte', p: '', t: 'Lagekarte', i: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/>' },
     { id: 'asue', p: 'asue/', t: 'Atemschutz', i: '<circle cx="12" cy="13" r="7"/><path d="M12 13V9M10 2h4M12 2v4"/>' },
     // Mittelübersicht: öffnet die App «Mittel». Rolle ohne diese App, aber mit Journal: wie bisher das Fenster

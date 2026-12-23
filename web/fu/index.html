@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<!-- ERZEUGT von tools/build-fu.py aus einsatzleiter/index.html – hier nichts von Hand ändern -->
+<html lang="de-CH" data-modus="fu">
+<head>
+<meta charset="utf-8">
+<script src="../shared/fwdemo.js?v=4"></script>
+<script src="../shared/fwzugriff.js?v=18" data-app="fu"></script>
+<script src="../shared/fwschnell.js?v=9" data-app="fu" defer></script>
+<script src="../shared/fwplattform.js?v=5"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="../shared/nozoom.js?v=1"></script>
+<title>Führungsunterstützung</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FU">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--field:light-dark(#f7f6f4,#24282c);--red:#c8102e;--warn:#f2b705;--ok:light-dark(#1d7a46,#45c47a);--c:#44546a;--old:light-dark(#8a5a00,#f0b44c)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+.top{position:sticky;top:0;z-index:1000;background:var(--red);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}
+.top a.logo{flex:none;width:52px;height:54px;display:grid;place-items:center}
+.top a.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+.top h1{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1}
+.top h1{flex:1 1 auto;min-width:min-content}
+.top h1 small{display:block;font:500 14px Barlow,sans-serif;opacity:.9;margin-top:2px}
+#clock{font:700 clamp(28px,5vw,42px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sync{font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap}
+.sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb;vertical-align:1px}
+.sync.ok::before{background:#5ee08f}.sync.warn::before{background:var(--warn)}.sync.err::before{background:#fff;outline:2px solid #000}
+button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button.pri{background:var(--c);border-color:var(--c);color:#fff}
+button.danger{color:var(--red)}
+button:disabled{opacity:.5}
+main{max-width:1280px;margin:0 auto;padding:14px max(2vw,12px) calc(30px + env(safe-area-inset-bottom))}
+.test{background:var(--warn);color:#1a1a1a;border-radius:10px;padding:10px 14px;font-weight:600;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.mute{color:var(--mute)}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.bar input{flex:1 1 260px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:12px}
+input,select,textarea{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px}
+textarea{min-height:70px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:40px;padding:4px 12px;border-radius:999px}
+.chips button.on{background:var(--c);border-color:var(--c);color:#fff}
+@media(max-width:860px){.lay{grid-template-columns:1fr}}
+.empty{padding:20px;text-align:center;color:var(--mute)}
+/* Formular */
+dialog{border:0;border-radius:14px;padding:0;width:min(1100px,96vw);max-height:94vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog form{padding:18px}
+@media(max-width:820px){.fgrid{grid-template-columns:1fr}}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.sec{font:700 13px Barlow,sans-serif;letter-spacing:.06em;color:var(--mute);margin:4px 0 8px}
+.dbtn{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.err{color:var(--red);font-weight:600;margin:0}.err:empty{display:none}
+#login{position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:16px}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:4000;max-width:90vw}
+#msg:empty{display:none}
+@media(max-width:520px){.top h1 small{display:none}.row{grid-template-columns:1fr}}
+
+main{max-width:1600px}
+.top .rh{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:10px;padding:6px 12px;min-height:46px;font:600 15px Barlow,sans-serif}
+.top .rh b{font:700 24px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.top .rh.due{background:var(--warn);color:#16181a;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{background:#fff}}
+/* Einsatzangaben im roten Kopf (Bastian 2026-12-22): Name, Adresse/EL, Stichwort, Wind, Einsatz-Menü */
+.top h1{min-width:0 !important;flex:1 1 140px !important}
+.top h1 #hT{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .hst{width:130px;min-height:40px;margin:0;padding:6px 10px;font:600 15px Barlow,sans-serif;background:rgba(255,255,255,.95);color:#16181a;border:0;border-radius:9px;flex:none}
+.top .hst::placeholder{color:#6b7075}
+.top .wx{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border-radius:10px;padding:4px 10px 4px 6px;min-height:40px;flex:none}
+.top .wx .ar{width:24px;height:24px;display:grid;place-items:center;font-size:20px;line-height:1;color:#fff}
+.top .wx b{font:700 17px/1 "Barlow Condensed",sans-serif;white-space:nowrap}.top .wx small{display:block;font-size:11.5px;font-weight:600;opacity:.9;white-space:nowrap}
+.top .hb{min-height:40px;padding:4px 12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:9px;font:600 15px Barlow,sans-serif;flex:none}
+.top .rh{min-height:40px !important;padding:4px 10px !important}.top .rh b{font-size:20px !important}
+@media(max-width:1000px){.top .wx small{display:none}.top .hst{width:96px}.top .rh span{display:none}}
+.btn .sm{display:none}
+/* Handy: Kopf in zwei Zeilen – oben Logo, Einsatz, Uhr, Status (nur Punkt); darunter Stichwort, Wind, Lage, Einsatz-Menü */
+@media(max-width:600px){
+.top.fwq-host{gap:6px 8px !important}
+.top h1{order:1;flex:1 1 calc(100% - 175px) !important}
+.top #clock{order:2;font-size:26px !important}
+.top .sync{order:3;margin-left:0;font-size:0;padding:6px;line-height:0}
+.top .sync::before{margin:0;width:11px;height:11px}
+.top .hst{order:4;flex:1 1 70px;width:auto}
+.top .wx{order:5}.top .rh{order:6}.top .hb{order:7}
+/* zweite Zeile bleibt eine Zeile, auch bei «+185:09»: Stichwort und Wind werden schmaler (Bastian 2026-12-22) */
+.top .hst{flex:1 1 52px !important;min-width:52px}
+.top .wx{flex:0 1 auto;min-width:0;overflow:hidden;padding:4px 8px 4px 4px}
+.top .wx>div{min-width:0}.top .wx b{display:block;overflow:hidden;text-overflow:ellipsis;font-size:16px}
+.top .rh{flex:none;padding:4px 8px !important}.top .rh b{font-size:18px !important}
+.top .hb{padding:4px 10px}
+.btn .lg{display:none}.btn .sm{display:inline}
+}
+#dEin{width:fit-content}
+.ebt{display:flex;flex-direction:column;gap:8px}.ebt button{min-height:50px;justify-content:flex-start}
+.card h2{font-size:21px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;margin-bottom:8px}
+.card h2 a,.card h2 button{font:600 14px Barlow,sans-serif;min-height:34px;padding:4px 10px;text-decoration:none;color:var(--ink)}
+.empty{padding:14px;text-align:center;color:var(--mute)}
+/* Checklisten */
+.ck{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+.ck>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--field)}
+.ck>summary::-webkit-details-marker{display:none}
+.ck>summary b{font:700 20px/1.1 "Barlow Condensed",sans-serif;flex:1}
+.ck>summary small{color:var(--mute);font-weight:600}
+.ck .why{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--c);color:#fff}
+.ck .why.man{background:var(--mute)}
+.pbar{height:6px;background:var(--line)}.pbar i{display:block;height:100%;background:var(--ok)}
+.ck.pfo{border:2px solid var(--red)}
+.ck h4{font:700 13px Barlow,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);margin:10px 12px 2px}
+.it{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;border:0;border-radius:0;background:transparent;padding:8px 12px;min-height:48px;font-weight:500;justify-content:flex-start}
+.it .bx{flex:none;width:28px;height:28px;border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;font-size:18px;color:#fff;margin-top:-1px}
+.it.pf{color:var(--red);font-weight:700}.it.pf .bx{border-color:var(--red)}
+.it.on{color:var(--mute);font-weight:500}.it.on .bx{background:var(--ok);border-color:var(--ok)}.it.on .tx{text-decoration:line-through}
+.it .tx{flex:1}.it .tm{flex:none;font-size:12px;color:var(--mute);white-space:nowrap;padding-top:4px;max-width:30%;overflow:hidden;text-overflow:ellipsis}
+.ck .ft{display:flex;justify-content:flex-end;padding:4px 8px 8px}.ck .ft button{min-height:34px;font-size:13.5px}
+.addcl{display:flex;gap:8px}.addcl select{margin:0}
+.log{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}
+.log li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:14.5px}
+.log li time{font-weight:700;font-variant-numeric:tabular-nums}.log li small{display:block;color:var(--mute);font-size:12.5px;margin-top:1px}
+.log li.prio span{background:color-mix(in srgb,var(--warn) 45%,transparent)}
+/* Gebäude */
+.bau{display:flex;flex-direction:column;gap:3px}
+.fl{display:grid;grid-template-columns:70px minmax(0,1fr);border:1px solid var(--line);border-radius:6px;min-height:40px;background:var(--field)}
+.fl.ug{background:color-mix(in srgb,var(--mute) 14%,var(--field))}
+.fl .fn{font-weight:700;font-size:13.5px;display:grid;place-items:center;border-right:1px solid var(--line);color:var(--mute)}
+.fl .tm{display:flex;flex-wrap:wrap;gap:4px;padding:4px}
+.ground{height:4px;background:#6b4f2a;border-radius:2px;margin:2px 0}
+.tb{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:3px 8px;font-weight:700;font-size:14px;background:var(--c);color:#fff}
+.tb.rueckzug{background:var(--red);animation:blink 1s steps(2) infinite}.tb.low{background:#b45309}
+.tb small{font-weight:600;opacity:.9}
+.zone{font-size:13px;color:var(--mute);font-weight:700;margin-top:6px}.zone .tm{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.sums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}.sums div{border:1px solid var(--line);border-radius:8px;padding:4px 8px}.sums span{font-size:12px;color:var(--mute);font-weight:600}.sums b{display:block;font:700 24px/1 "Barlow Condensed",sans-serif}
+/* Dokumente, Mittel */
+.doc{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;text-decoration:none;color:var(--ink);background:var(--field)}
+.doc .pdf{flex:none;width:38px;height:46px;border:1px solid var(--line);border-radius:5px;background:var(--card);display:grid;place-items:center;font:700 11px Barlow,sans-serif;color:var(--red)}
+.doc b{display:block}.doc small{color:var(--mute);font-weight:600}
+.docd{display:flex;flex-wrap:wrap;gap:5px;margin:-2px 0 8px 48px}.docd button{min-height:34px;padding:2px 10px;font-size:13.5px}
+.mib{display:block;width:100%;text-align:left;background:none;border:0;padding:0;min-height:0;font:inherit;color:inherit;cursor:pointer}
+.mtl .ein{background:color-mix(in srgb,#1557c0 22%,transparent);border-color:#1557c0}.mtl .auf{background:color-mix(in srgb,#d35400 16%,transparent);border-color:#d35400}
+.nast{color:#d35400;font-size:22px !important}.naGo{display:inline-block;margin-top:8px;font-weight:700;font-size:14.5px;color:#d35400}.mtl .frei{opacity:.6}
+.mtl{display:flex;flex-wrap:wrap;gap:6px}.mtl span{font-size:13.5px;font-weight:700;padding:4px 10px;border-radius:8px;border:1px solid var(--line)}
+.mtl .verfuegbar{background:color-mix(in srgb,var(--ok) 18%,transparent)}.mtl .einsatz{background:color-mix(in srgb,var(--c) 22%,transparent)}.mtl .rueck{background:color-mix(in srgb,#0f766e 25%,transparent)}.mtl .ausser{opacity:.55;text-decoration:line-through}
+#map{height:260px;border-radius:10px;border:1px solid var(--line)}
+@media(min-width:700px){#map{height:340px}}
+.lkInfo{background:rgba(255,255,255,.9);border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;color:#16181a;box-shadow:0 1px 3px rgba(0,0,0,.3)}.lkInfo{display:flex;align-items:center;gap:5px}.lkInfo .dot{width:9px;height:9px;border-radius:50%;background:#8a9096;flex:none}.lkInfo .dot.on{background:#1e9e4a;box-shadow:0 0 0 2px rgba(30,158,74,.25)}.lkInfo:not(.live){color:#5b6166}
+.lkWind{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.92);border-radius:8px;padding:3px 9px 3px 5px;font-size:12.5px;font-weight:600;color:#16181a;box-shadow:0 1px 3px rgba(0,0,0,.3)}.lkWind svg{flex:none}.lkWind[hidden]{display:none}
+.qj{display:flex;gap:6px;margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid var(--line)}.log li time small.d{display:block;font-weight:400;font-size:11.5px;color:var(--mute)}.qj input{margin:0;flex:1}.qj button{flex:none}.qj button.on{background:var(--warn);border-color:var(--warn);color:#16181a}
+/* Felder wie Widgets (felder.js): 6 Spalten quer, 2 Spalten hoch, 1 Spalte Handy; Höhe in Zeilen */
+.wg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:var(--wgr,66px);grid-auto-flow:row dense;gap:12px}
+.wg>.card{display:flex;flex-direction:column;overflow:hidden;position:relative;grid-column:span 2;grid-row:span 2}
+.wg>.card[data-w="3"]{grid-column:span 3}.wg>.card[data-w="4"]{grid-column:span 4}.wg>.card[data-w="6"]{grid-column:span 6}
+.wg>.card[data-h="2"]{grid-row:span 4}.wg>.card[data-h="3"]{grid-row:span 6}.wg>.card[data-h="4"]{grid-row:span 8}
+/* Zuklappen: Titel antippen (Bastian 2026-12-22) */
+.wg>.card>h2.zuH{cursor:pointer;-webkit-tap-highlight-color:transparent;justify-content:flex-start}
+.wg>.card>h2.zuH>a,.wg>.card>h2.zuH>.addcl{margin-left:auto}
+.zuI{flex:none;width:22px;height:22px;display:inline-grid;place-items:center;border-radius:6px;color:var(--mute);margin-right:-2px}
+.zuI::before{content:"";width:8px;height:8px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+.wg>.card.zu{grid-row:span 1 !important;padding-top:10px;padding-bottom:10px;justify-content:center}
+.wg>.card.zu>:not(h2):not(.wgo){display:none !important}
+.wg>.card.zu>h2{margin:0;flex-wrap:nowrap;white-space:nowrap;min-width:0}.wg>.card.zu>h2>a{flex:none}.wg>.card.zu>h2 .addcl,.wg>.card.zu>h2>select{display:none}
+.wg>.card.zu .zuI::before{transform:translateX(-2px) rotate(-45deg)}
+.wg>.card.zu.neu{animation:zuNeu 1.8s ease-in-out infinite;border-color:var(--warn)}
+.wg>.card.zu.neu>h2::after{content:"Neu";font:700 12px Barlow,sans-serif;background:var(--warn);color:#16181a;border-radius:999px;padding:2px 8px;order:1}
+@keyframes zuNeu{50%{background:color-mix(in srgb,var(--warn) 22%,var(--card))}}
+.wg>.card.zu.alarm{background:var(--red);border-color:var(--red);color:#fff;animation:zuAl 1s steps(2) infinite}
+.wg>.card.zu.alarm .zuI{color:#fff}.wg>.card.zu.alarm h2>a{display:none}
+.wg>.card.zu.alarm>h2::after{display:none}
+.zuA{flex:0 1 auto;min-width:0;font:700 14px Barlow,sans-serif;background:#fff;color:var(--red);border-radius:8px;padding:2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes zuAl{50%{background:#8f0b21}}
+@media(prefers-reduced-motion:reduce){.wg>.card.zu.neu,.wg>.card.zu.alarm{animation:none}}
+.wg>.card>h2{flex:none}
+.wg .wgb{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.wg .log{max-height:none}
+.wg #map{flex:1 1 auto;height:auto !important;min-height:0}
+.wg .qj{flex:none}
+.wg .pzbox{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.ntx{box-sizing:border-box;min-height:110px;resize:vertical;line-height:1.4;margin-top:0}
+.ntx:focus{outline:none;border-color:var(--c)}.ntx[readonly]{opacity:.7}
+.wg .ntx{flex:1 1 auto;min-height:0;resize:none}
+.ntS{flex:1;font-size:14px;font-weight:400;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wg #map{isolation:isolate}
+@media(max-width:1000px){.wg{grid-template-columns:repeat(2,minmax(0,1fr))}.wg>.card,.wg>.card[data-w="3"]{grid-column:span 1}.wg>.card[data-w="4"],.wg>.card[data-w="6"]{grid-column:span 2}}
+@media(max-width:600px){.wg{grid-template-columns:1fr}.wg>.card[data-w]{grid-column:span 1}}
+/* Absprachepunkte (Feld + Karte zum Setzen) */
+.apN{flex:1;font:400 14px Barlow,sans-serif;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.apL{display:flex;flex-direction:column;gap:6px}
+.apR{flex:none;width:100%;display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:10px;padding:10px 10px;min-height:56px;background:var(--field);border:1px solid var(--line);border-radius:8px;color:var(--ink);cursor:pointer;font-weight:400}
+.apR[aria-disabled]{cursor:default}
+.apR.leer{border-style:dashed}
+.apI{flex:none;width:36px;height:36px;display:grid;place-items:center;background:#fff;border-radius:6px;border:1px solid var(--line)}
+.apI svg{display:block}
+.apT{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.3;padding:1px 0}
+.apT b{font-weight:700;font-size:15.5px}
+.apA{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.apA em{font-style:normal;font-weight:700;color:var(--mute);margin-right:4px}
+.apNo{color:var(--mute);font-style:italic}
+.apM{font-weight:600;font-size:12px;color:var(--old);margin-left:6px}
+.apGo{flex:none;font-weight:600;font-size:14px;color:var(--c);border:1px solid var(--line);border-radius:8px;padding:4px 12px;min-height:38px;background:var(--card)}
+.apC button.on .apI{border-color:var(--warn)}
+.apR.leer .apGo{background:var(--c);border-color:var(--c);color:#fff}
+dialog.apd{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;display:none;flex-direction:column;padding:0}
+dialog.apd[open]{display:flex}
+.apC{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+.apC button{flex:none;min-height:46px;padding:4px 12px 4px 5px;gap:8px;font-size:15px;border-radius:10px}
+.apC button .apI{width:34px;height:34px}
+.apC button.on{border:2px solid var(--warn);background:color-mix(in srgb,var(--warn) 20%,var(--field))}
+.apC button.ok:not(.on)>span:last-child::after{content:" ✓";color:var(--ok);font-weight:700}
+.apC i{font-style:normal}
+@media(max-width:600px){.apC{gap:5px;padding:6px 8px}.apC button{padding:3px 9px 3px 4px;min-height:42px}.apC button:not(.on) i{display:none}}
+.apW{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column}
+#apMap{flex:1 1 auto;min-height:0;cursor:crosshair}
+.apH{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+#apHint{flex:1 1 100%;font-weight:700;font-size:16px}
+#apAdr{flex:1 1 auto;color:var(--mute);font-size:14.5px}
+.apB{display:flex;gap:8px;margin-left:auto}
+.apMk{width:38px;height:38px;background:#fff;border-radius:7px;box-shadow:0 1px 5px rgba(0,0,0,.55);display:grid;place-items:center}
+.apMk.on{box-shadow:0 0 0 4px #f2b705,0 0 14px 4px rgba(242,183,5,.9)}
+/* Modus «Felder anordnen» */
+.wgbar{position:sticky;top:var(--el-top,0px);z-index:900;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:var(--card);border:2px solid var(--c);border-radius:12px;padding:8px 10px 8px 14px;margin-bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.wgbar span{flex:1 1 260px;color:var(--mute);font-size:14.5px}.wgbar span b{color:var(--ink);font-size:16px;margin-right:6px}
+.wg.edit>.card{border:2px dashed var(--c);touch-action:none;user-select:none;-webkit-user-select:none}
+.wg.edit>.card.aus{opacity:.6;border-color:var(--mute)}
+.wg.edit>.card.zieh{border-style:solid;border-color:var(--warn);box-shadow:0 10px 30px rgba(0,0,0,.3);z-index:2}
+.wgo{position:absolute;inset:0;z-index:500;background:color-mix(in srgb,var(--card) 92%,transparent);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:6px 14px;padding:8px;cursor:grab;touch-action:none}
+.wgo .wgt{flex:1 0 100%;display:flex;align-items:center;justify-content:center;gap:8px;font:700 19px/1.1 "Barlow Condensed",sans-serif}
+.wgo .grip{font-size:22px;color:var(--c)}
+.wgo .wgr{display:flex;align-items:center;gap:6px;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:3px 3px 3px 10px;font-size:13.5px;font-weight:600;color:var(--mute)}
+.wgo .wgr button{min-height:40px;min-width:40px;padding:4px 10px;font-size:18px}
+.wgo .wgr button[data-a="hide"],.wgo .wgr button[data-a="show"]{font-size:14.5px}
+.wgo .wgr em{font-style:normal;color:var(--ink);min-width:44px;text-align:center}
+.wgo .wgaus{flex:1 0 100%;text-align:center;margin:0;color:var(--mute);font-weight:600}
+/* Einsatzplan im Einsatzleiter: Vorschau im Feld + grosses Fenster */
+#docs.haspv{display:flex;flex-direction:column;overflow:hidden}
+.pvw{flex:1;display:flex;flex-direction:column;min-height:0;gap:6px}
+.pvh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:none}.pvh b{flex:1 1 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pvh small{color:var(--mute);font-weight:600;white-space:nowrap}
+.pvh button{min-height:34px;padding:2px 10px;font-size:13.5px}
+.pvc{flex:1;min-height:0;display:grid;place-items:center;padding:2px;background:color-mix(in srgb,var(--mute) 18%,var(--field));border-radius:8px;position:relative;overflow:hidden}
+.pvc canvas{display:block;box-shadow:0 1px 4px rgba(0,0,0,.3);background:#fff}
+.pvl{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-weight:600;font-size:14px}
+dialog.pvd{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;display:none;flex-direction:column;padding:0}
+dialog.pvd[open]{display:flex}
+.pvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--red);color:#fff;flex:none}
+.pvbar>b{flex:1 1 200px;font:600 20px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvbar .pvnav{display:flex;align-items:center;gap:4px;font-weight:600;font-size:14.5px;white-space:nowrap}
+.pvbar button,.pvbar .btn{min-height:40px;padding:4px 12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff}
+.pvbar button.pri{background:#fff;color:#16181a;border-color:#fff}
+.pvbody{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#5b6166;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.pvpg{position:relative;flex:none}.pvpg canvas{display:block;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.pvpg span{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:700;padding:1px 7px;border-radius:6px}
+.pvbody{display:block}.pvin{display:flex;flex-direction:column;align-items:flex-start;gap:12px;width:max-content;min-width:100%;transform-origin:0 0}
+.pvin .pvpg{margin-inline:auto}
+dialog.pvd.one .pvnav.pg{display:none}
+@media(max-width:600px){.pvbar>b{flex-basis:100%}}
+.pvbody:focus{outline:none}
+/* Zweite Zeile im offenen Plan: alle PDF als kleine Vorschau (wie die Schnellwahl), aktuelles markiert */
+.pvs{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px 12px;background:#3d4247;scrollbar-width:none}
+.pvs .st{flex:none;width:92px;min-height:0;padding:4px;display:flex;flex-direction:column;align-items:stretch;gap:3px;background:rgba(255,255,255,.08);border:2px solid transparent;border-radius:8px;color:#fff;font-size:12px;font-weight:600;line-height:1.15;text-align:left}
+.pvs .st.on{border-color:#fff;background:rgba(255,255,255,.22)}
+.pvs .st .thi{height:56px;border-radius:4px;background:rgba(255,255,255,.12);display:grid;place-items:center;overflow:hidden;font:700 10px Barlow,sans-serif;color:#fff}
+.pvs .st .thi img{max-width:100%;max-height:100%;display:block;background:#fff}
+.pvs .st>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvs .st .thi img.ph{width:100%;height:100%;object-fit:cover;background:#16181a}
+.pvbar b small{font:600 14px Barlow,sans-serif;opacity:.85;margin-left:8px}
+@media(max-height:640px){.pvs{display:none}}
+/* Vorschauzeile: iPad quer und PC als Spalte links, iPad hochkant und Handy als Zeile oben (Bastian 2026-12-22).
+   Umstellen: nur die Bedingung dieser Media-Query ändern (gleich in Einsatzleiter, Einsatzpläne, Einsatzbilder). */
+@media (orientation: landscape) and (min-width: 700px) {
+  :root dialog.pvd[open], :root dialog.bid[open] { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  dialog.pvd > :not(.pvbar), dialog.bid > :not(.pvbar) { min-height: 0; grid-row: 2; }
+  dialog.pvd > .pvbar, dialog.bid > .pvbar { grid-column: 1 / -1; }
+  dialog.pvd > .pvs:not([hidden]), dialog.bid > .pvs:not([hidden]) { display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; width: 128px; padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); }
+  .pvs .st { width: 100%; }
+  dialog.pvd > .pvs[hidden] + *, dialog.bid > .pvs[hidden] + * { grid-column: 1 / -1; }
+}
+
+.pvh .pvnb{width:38px;padding:0;flex:none}
+
+/* Feld «Bilder» */
+.bif{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;touch-action:pan-y}
+.bif .empty{margin:auto}
+.bist{flex:1;min-height:0;padding:0;border:0;border-radius:8px;background:#16181a;display:block;position:relative;overflow:hidden;width:100%}
+.bist img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;-webkit-user-drag:none;user-select:none}
+.bia{position:absolute;top:calc(50% - 34px);width:44px;height:56px;min-height:0;padding:0;border-radius:10px;background:rgba(22,24,26,.55);border:0;color:#fff;font-size:34px;line-height:1}
+.bia.l{left:6px}.bia.r{right:6px}.bia:disabled{opacity:0;pointer-events:none}
+.bicap{flex:none;display:flex;gap:8px;align-items:baseline;padding-top:6px;min-width:0}.bicap b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}.bicap small{color:var(--mute);font-weight:600;white-space:nowrap;font-size:13px}
+dialog.bid{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;display:none;flex-direction:column;padding:0;background:#0d0e10}
+dialog.bid[open]{display:flex}
+.bilb{flex:1;min-height:0;position:relative;display:grid;place-items:center;touch-action:pan-y}
+.bilb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;-webkit-user-drag:none;user-select:none}
+.bilb .bia{top:calc(50% - 34px);width:56px;height:72px;font-size:44px}.bilb .bia.l{left:12px}.bilb .bia.r{right:12px}
+.bil{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:600;padding:3px 10px;border-radius:8px}
+/* kein Einsatz */
+.pick li button{width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;min-height:56px}
+.pick li button b{display:block}.pick li small{color:var(--mute)}
+.top .sync{color:#fff;margin-left:auto}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="../einsatzleiter/logo.png" data-fw-logo alt="FW RTL"></a>
+  <h1><span id="hT">Führungsunterstützung</span><small id="sub">Dashboard Führungsunterstützer</small></h1>
+  <input id="eStufe" class="hst" hidden placeholder="Stichwort" title="Alarmstufe / Stichwort ergänzen (z. B. A2, BMA, Autobahn)" aria-label="Alarmstufe / Stichwort ergänzen" autocomplete="off">
+  <div class="wx" id="wx" hidden title="Wind und Wetter am Einsatzort"><span class="ar" id="wxA">↓</span><div><b id="wxV"></b><small id="wxD"></small></div></div>
+  <button type="button" class="rh" id="bRh" hidden title="Führungsrhythmus: nächste Lagebeurteilung"><span>Lage in</span><b id="rhT">--:--</b></button>
+  <button type="button" class="hb" id="bEin" hidden title="Übergabe EL, Einsatz wechseln, Einsatz beenden">Einsatz ▾</button>
+  <div id="clock">--:--</div>
+  <span class="sync" id="sync">Startet …</span>
+</header>
+<main>
+
+  <section id="vNone" class="card" hidden>
+    <h2>Kein Einsatz geöffnet</h2>
+    <div id="noneFw"></div>
+    <ul class="pick" id="noneList" style="list-style:none;padding:0;margin:10px 0 0"></ul>
+    <p class="mute">Neuen Einsatz auf der <a href="../start/">Startseite</a> generieren – danach erscheint er hier.</p>
+  </section>
+
+  <section id="vMain" hidden>
+    <div class="wgbar" id="wgBar" hidden><span><b>Felder anordnen</b> Feld ziehen zum Verschieben · Breite und Höhe mit − / +</span><button type="button" data-a="std">Standard wiederherstellen</button><button type="button" class="pri" data-a="fertig">Fertig</button></div>
+    <div class="wg" id="wg">
+        <section class="card" data-feld="checklisten"><h2>Checklisten <span class="addcl"><select id="selCl" aria-label="Checkliste hinzufügen"></select></span></h2><div class="wgb" id="cls"></div></section>
+        <section class="card" data-feld="cllog"><h2>Journal Checklisten</h2><ul class="log wgb" id="clLog"></ul></section>
+        <section class="card" data-feld="bau"><h2>Gebäude · Atemschutz <a class="btn" href="../asue/" title="Atemschutzüberwachung öffnen"><span class="lg">Atemschutzüberwachung öffnen</span><span class="sm">Öffnen</span></a></h2><div class="wgb" id="bau"></div></section>
+        <section class="card" data-feld="lage"><h2>Lage <a class="btn" href="../#einsatz">Lagekarte öffnen</a></h2><div id="map"></div></section>
+        <section class="card" data-feld="ap"><h2>Absprachepunkte <span id="apN" class="mute apN"></span><button type="button" class="btn" id="apSet">Auf Karte setzen</button></h2><div class="wgb apL" id="ap"></div></section>
+        <section class="card" data-feld="bilder"><h2>Bilder <span id="biN" class="mute" style="flex:1;font-size:16px"></span><a class="btn" href="../bilder/">Öffnen</a></h2><div class="bif" id="bi"></div></section>
+        <section class="card" data-feld="docs"><h2>Einsatzdokumente <a class="btn" href="../plaene/">Alle Pläne</a></h2><div class="wgb" id="docs"></div></section>
+        <section class="card" data-feld="mittel"><h2>Mittel <button type="button" class="btn" id="bMi" style="margin-left:auto">Bearbeiten</button><a class="btn" href="../mehrfach/" id="aMf" hidden>Mehrfachereignisse</a></h2><div class="wgb" id="mittel"></div></section>
+        <section class="card" data-feld="alarm"><h2>Alarmstufe <a class="btn" href="../alarmstufe/" title="App Alarmstufe öffnen">Öffnen</a></h2><div class="wgb" id="nach"></div></section>
+        <section class="card" data-feld="pendenzen"><h2>Pendenzen <span id="pzN" hidden></span></h2><div id="pz" class="pzbox"></div></section>
+        <section class="card" data-feld="notizen"><h2>Notizen <span id="ntS" class="mute ntS"></span></h2>
+          <textarea id="ntTxt" class="ntx" maxlength="20000" placeholder="Eigene Notizen zum Einsatz – werden nicht ins Journal eingetragen …" aria-label="Notizen (nicht im Journal)"></textarea></section>
+        <section class="card" data-feld="journal"><h2>Journal <a class="btn" href="../journal/#einsatz">Öffnen</a></h2>
+          <div class="qj"><input id="qTxt" placeholder="Meldung eintragen …" autocomplete="off"><button type="button" id="qPrio" title="Prio-Meldung">!</button><button type="button" class="pri" id="qAdd">Eintragen</button></div><ul class="log wgb" id="jLog"></ul></section>
+    </div>
+  </section>
+</main>
+
+<dialog id="dPv" class="pvd" aria-label="Einsatzplan"><div class="pvbar">
+  <b id="pvT">Plan</b>
+  <span class="pvnav pg"><button type="button" data-v="prev" aria-label="Seite zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="pvP"></span><button type="button" data-v="next" aria-label="Seite vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
+  <span class="pvnav"><button type="button" data-v="zout" aria-label="kleiner">−</button><button type="button" data-v="zin" aria-label="grösser">+</button></span>
+  <a class="btn" id="pvA" href="../plaene/">In Einsatzpläne</a>
+  <button type="button" class="pri" data-v="klein" title="Die Seite bleibt klein im Feld «Einsatzdokumente»">Zurück zum Einsatzleiter</button>
+</div><div class="pvs" id="pvR" hidden></div><div class="pvbody" id="pvB" tabindex="-1" autofocus></div></dialog>
+
+<dialog id="dBi" class="bid" aria-label="Bild"><div class="pvbar"><b id="biLbT">Bild</b>
+  <span class="pvnav"><button type="button" id="biLbP2" aria-label="Bild zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="biLbC"></span><button type="button" id="biLbN2" aria-label="Bild vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
+  <a class="btn" href="../bilder/">In Einsatzbilder</a><form method="dialog" style="display:contents"><button class="pri">Zurück zum Einsatzleiter</button></form></div>
+  <div class="pvs" id="biR"></div>
+  <div class="bilb" id="biLbS"><img id="biLbI" alt=""><span id="biLbL" class="bil">Grosses Bild wird geladen …</span>
+  <button type="button" class="bia l" id="biLbP" aria-label="Bild zurück">‹</button><button type="button" class="bia r" id="biLbN" aria-label="Bild vor">›</button></div></dialog>
+
+<dialog id="dAp" class="apd" aria-label="Absprachepunkte"><div class="pvbar"><b id="apTitle">Absprachepunkte setzen</b>
+  <button type="button" id="apEdit" hidden>Ändern</button><button type="button" id="apCancel">Abbrechen</button><button type="button" class="pri" id="apSave">Speichern</button></div>
+  <div class="apC" id="apChips"></div>
+  <div class="apW"><div id="apMap"></div><div class="apH"><span id="apHint"></span><span id="apAdr"></span>
+    <span class="apB"><button type="button" id="apUndo" hidden>Letzten Punkt zurück</button><button type="button" class="danger" id="apDel" hidden>Entfernen</button></span></div></div></dialog>
+
+<dialog id="dEin"><form method="dialog" style="width:min(400px,92vw)">
+  <h2 id="dEinT">Einsatz</h2>
+  <p class="mute" id="dEinS" style="margin:-4px 0 14px"></p>
+  <div class="ebt"><button type="button" id="bUeb">Übergabe Einsatzleitung</button><button type="button" id="bSw">Einsatz wechseln</button><button type="button" id="bFeld">Felder anordnen</button></div>
+  <div class="ebt" style="margin-top:22px"><button type="button" class="danger" id="bEnd">Einsatz beenden …</button></div>
+  <div class="dbtn"><button value="cancel" formnovalidate>Schliessen</button></div>
+</form></dialog>
+
+<dialog id="dRh"><form method="dialog" style="width:min(460px,92vw)">
+  <h2>Führungsrhythmus</h2>
+  <label>Lagebeurteilung – Notiz (optional)<input name="txt" placeholder="z. B. Lage stabil, Brand unter Kontrolle" autocomplete="off"></label>
+  <span class="sec" style="display:block">INTERVALL</span><div class="chips" id="rhInt"></div>
+  <div class="dbtn"><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok">Lagebeurteilung erfolgt</button></div>
+</form></dialog>
+
+<div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
+  <img src="../einsatzleiter/logo.png" data-fw-logo alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center">Anmelden</h2>
+  <p class="mute" style="margin:0 0 12px;font-size:14px">Gleiches Konto wie Atemschutzüberwachung und Einsatzpläne.</p>
+  <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
+  <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
+  <p class="err" id="lErr"></p>
+  <button class="pri" style="width:100%">Anmelden</button>
+</form></div>
+<div id="msg"></div>
+<script src="../einsatzleiter/config.js?v=1.0.2"></script>
+<script src="../vendor/leaflet/leaflet.js"></script>
+<script src="../shared/lagetypen.js?v=3"></script>
+<script src="../shared/fwsync.js?v=4"></script>
+<script src="../shared/fwui.js?v=1"></script>
+<script src="../shared/fwpinch.js?v=1"></script>
+<script src="../shared/fwmatch.js?v=3"></script>
+<script src="../shared/fwcl.js?v=1"></script>
+<script src="../shared/fwstamm.js?v=7"></script>
+<script src="../shared/fwoffline.js?v=5"></script>
+<script src="../shared/fwpend.js?v=2"></script>
+<script src="../shared/fwmittel.js?v=6"></script>
+<script src="../shared/fwnach.js?v=3"></script>
+<script src="../shared/fwelw.js?v=1"></script>
+<script src="../einsatzleiter/felder.js?v=8"></script>
+<script type="module" src="../einsatzleiter/app.js?v=1.19.0"></script>
+</body>
+</html>
