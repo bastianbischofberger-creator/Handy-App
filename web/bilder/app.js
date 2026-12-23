@@ -82,7 +82,7 @@ function renderDash() {
 }
 document.querySelector('#vDash').addEventListener('click', e => {
   const c = e.target.closest('[data-close]'), d = e.target.closest('[data-del]'), o = e.target.closest('[data-open]');
-  if (c) { e.stopPropagation(); const x = S.list.find(y => y.id === c.dataset.close); if (x && confirm(`«${x.title}» abschliessen? Das QR-Hochladen wird beendet, die Bilder bleiben.`)) F.updateDoc(F.doc(E, x.id), { closed: true, offen: false, end: Date.now() }).catch(fail); return; }
+  if (c) { e.stopPropagation(); const x = S.list.find(y => y.id === c.dataset.close); if (x && confirm(`«${x.title}» abschliessen? Das QR-Hochladen wird beendet, die Bilder bleiben.`)) F.updateDoc(F.doc(E, x.id), { closed: true, offen: false, namen: [], end: Date.now() }).catch(fail); return; }
   if (d) { const x = S.list.find(y => y.id === d.dataset.del); if (x && confirm(`«${x.title}» mit allen Bildern endgültig löschen?`)) delEinsatz(x.id); return; }
   if (o) openE(o.dataset.open);
 });
@@ -143,7 +143,7 @@ function rename(p) {
 $('#bCloseE').onclick = () => {
   const e = cur();
   if (e.closed) { F.updateDoc(F.doc(E, S.eid), { closed: false, end: null }).catch(fail); return; }
-  if (confirm(`«${e.title}» abschliessen? Das QR-Hochladen wird beendet, die Bilder bleiben.`)) F.updateDoc(F.doc(E, S.eid), { closed: true, offen: false, end: Date.now() }).catch(fail);
+  if (confirm(`«${e.title}» abschliessen? Das QR-Hochladen wird beendet, die Bilder bleiben.`)) F.updateDoc(F.doc(E, S.eid), { closed: true, offen: false, namen: [], end: Date.now() }).catch(fail);
 };
 
 /* ---------- Aufnehmen / hochladen ---------- */
@@ -229,15 +229,25 @@ $('#bAll').onclick = async () => {
 
 /* ---------- QR-Code für AdF ---------- */
 const upUrl = () => new URL('upload.html?e=' + encodeURIComponent(S.eid), location.href).href;
+/* Namensvorschläge für die QR-Handys ohne Konto (Bastian 2026-12-23): nur «Grad Name Vorname» aus den Grunddaten,
+   liegt im Einsatz nur solange das Hochladen offen ist und wird beim Beenden/Abschliessen wieder geleert. */
+async function namenListe() {
+  let d = null;
+  try { const x = await F.getDoc(F.doc(fs, 'config', 'stammdaten')); d = x.exists() ? x.data() : null; } catch (e) {}
+  if (!d || !d.init) { try { d = JSON.parse(localStorage.getItem('fw-stammdaten') || 'null'); } catch (e) {} }
+  const l = d && d.init && Array.isArray(d.personen) ? d.personen.map(p => [p.grad, p.name, p.vorname].filter(Boolean).join(' ').trim().slice(0, 60)).filter(Boolean) : [];
+  return [...new Set(l)].slice(0, 500);
+}
+const namenSetzen = async eid => { try { const n = await namenListe(); await F.updateDoc(F.doc(E, eid), { offen: true, namen: n }); } catch (e) { fail(e); } };
 const qrSvg = (t, c) => { const q = window.qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag(c || 7, 2); };
 $('#bQR').onclick = () => {
-  const e = cur(); if (!e.offen) F.updateDoc(F.doc(E, S.eid), { offen: true }).catch(fail);
+  namenSetzen(S.eid); // öffnet das Hochladen und frischt die Namensliste auf
   $('#qrBody').innerHTML = (window.qrcode ? qrSvg(upUrl()) : '<p class="err">QR-Modul nicht geladen.</p>') +
     `<p class="mute" style="margin:8px 0 0">AdF scannen den Code mit dem Handy, geben einmal ihren Namen ein und können dann direkt fotografieren oder Bilder aus der Galerie hochladen – alles landet in diesem Einsatz.</p>`;
   $('#dQR').showModal();
 };
 $('#qrX').onclick = () => $('#dQR').close();
-$('#qrStop').onclick = () => { F.updateDoc(F.doc(E, S.eid), { offen: false }).catch(fail); $('#dQR').close(); msg('QR-Hochladen beendet.'); };
+$('#qrStop').onclick = () => { F.updateDoc(F.doc(E, S.eid), { offen: false, namen: [] }).catch(fail); $('#dQR').close(); msg('QR-Hochladen beendet.'); };
 $('#qrCopy').onclick = async () => { try { await navigator.clipboard.writeText(upUrl()); msg('Link kopiert.'); } catch (e) { msg(upUrl()); } };
 $('#qrPrint').onclick = () => {
   const e = cur(), w = window.open('', '_blank'); if (!w) return;

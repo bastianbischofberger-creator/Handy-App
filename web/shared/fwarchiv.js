@@ -258,7 +258,7 @@ async function closeAll(D, E, opt) {
   if (can.mf && D.adMf && D.adMf.aktiv && D.mf.some(e => e.id === D.adMf.eid)) ops.push(F.setDoc(F.doc(fs, 'ad_state', 'mf'), { aktiv: false, eid: D.adMf.eid, t: now }));
   D.asue.filter(e => !e.closed).forEach(e => { ops.push(F.setDoc(F.doc(fs, 'einsaetze', e.id), { closed: true, end: now }, { merge: true }));
     ops.push(F.setDoc(F.doc(fs, 'einsaetze', e.id, 'log', 'abschluss-' + uid()), { t: now, text: `Einsatz abgeschlossen (${src})`, dev: src })); });
-  D.bilder.filter(e => !e.closed || e.offen).forEach(e => ops.push(F.setDoc(F.doc(fs, 'bi_einsaetze', e.id), { closed: true, offen: false, end: now }, { merge: true })));
+  D.bilder.filter(e => !e.closed || e.offen).forEach(e => ops.push(F.setDoc(F.doc(fs, 'bi_einsaetze', e.id), { closed: true, offen: false, namen: [], end: now }, { merge: true })));
   if (D.el && !D.el.closed) ops.push(F.setDoc(F.doc(fs, 'el_einsaetze', D.el.id), { closed: true, end: now }, { merge: true }));
   (D.shares || []).filter(s => s.aktiv).forEach(s => ops.push(F.setDoc(F.doc(fs, 'sh_freigaben', s.id), { aktiv: false, endGrund: 'Einsatz abgeschlossen', upd: now }, { merge: true })));
   if (D.alarm && D.alarm.aktiv) ops.push(F.setDoc(F.doc(fs, 'ad_state', 'current'), { aktiv: false, ende: now }, { merge: true }));
