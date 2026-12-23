@@ -156,6 +156,7 @@ body.startmode .top{display:none}
 .anh .file{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 4px 4px 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);font-size:15px}
 .anh .file small{color:var(--mute)}.anh .file button{min-height:36px;padding:0 10px;border:0;background:transparent}
 .anh .add{border-style:dashed;background:#fff}
+.mdlist{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:10px}.mdrow{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);margin:0;font-weight:400}.mdrow:last-child{border-bottom:0}.mdrow input{width:22px;height:22px;margin:0;flex:none}.mdrow>span:nth-child(3){flex:1;min-width:0}
 .dbtn{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
 
 /* Spalten */
@@ -367,7 +368,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
         <span class="flab">Anhänge (optional)</span>
         <div class="anh" id="erfAnh"></div>
         <p class="err" id="erfErr"></p>
-        <div class="dbtn"><button type="button" id="erfCancel">Verwerfen</button><button type="submit" value="save" class="line">Speichern</button><button type="submit" value="next" class="pri" id="erfNext">Speichern &amp; nächster Auftrag</button></div>
+        <div class="dbtn"><button type="button" id="erfCancel">Verwerfen</button><button type="submit" value="save" class="line">Speichern</button><button type="submit" value="print" class="line">Speichern &amp; drucken</button><button type="submit" value="next" class="pri" id="erfNext">Speichern &amp; nächster Auftrag</button></div>
       </form>
       <div>
         <div class="box" style="margin-bottom:14px"><h2>Einsatzort</h2><div id="erfMap"></div></div>
@@ -486,7 +487,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
     <div class="g2"><label>Bezeichnung<input name="eName"></label><label>Einsatzleiter<input name="eEl"></label></div>
     <div class="row"><button type="button" id="bSwitch">Anderes Ereignis öffnen</button><button type="button" id="bCloseE" class="warnb">Ereignis abschliessen</button></div>
     <h4 class="bc" style="font-size:19px;margin:14px 0 8px">Ausdrucken (PDF)</h4>
-    <div class="row"><button type="button" id="bExp">Ereignisrapport (Übersicht Aufträge)</button><button type="button" id="bExpJ">Journal</button></div>
+    <div class="row"><button type="button" id="bExp">Ereignisrapport (Übersicht Aufträge)</button><button type="button" id="bExpJ">Journal</button><button type="button" id="bExpA">Auftragsblätter (einzeln oder mehrere)</button></div>
   </div>
   <p class="hint" id="sInfo" style="margin-top:12px"></p>
   <button type="button" id="bAdm" style="width:100%">Stammdaten bearbeiten (Auftragsarten, Personal, Fahrzeuge)</button>
@@ -516,6 +517,17 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <!-- Beim Öffnen: neues Ereignis? erhaltene Einsätze? -->
 <dialog id="dNeu" style="width:min(620px,96vw)"><div class="dp" id="neuBody"></div></dialog>
 
+<dialog id="dBl" style="width:min(440px,94vw)"><form class="dp" method="dialog">
+  <h3>Auftragsblatt drucken</h3><p id="blMsg"></p>
+  <div class="dbtn"><button value="cancel">Schliessen</button><button type="button" class="pri" id="blGo" hidden>PDF öffnen / drucken</button></div>
+</form></dialog>
+<dialog id="dMulti" style="width:min(640px,96vw)"><form class="dp" method="dialog">
+  <h3>Auftragsblätter drucken</h3><p class="hint">Jeder Auftrag kommt auf eine eigene A4-Seite. Laufende Aufträge mit Feldern zum Ausfüllen, abgeschlossene als Rapport mit allen Details und Fotos.</p>
+  <div class="row" style="margin-bottom:8px"><button type="button" id="mdOpen">Alle offenen</button><button type="button" id="mdAll">Alle</button><button type="button" id="mdNone" class="ghost">Keine</button></div>
+  <div id="mdList" class="mdlist"></div>
+  <div class="dbtn"><button value="cancel">Abbrechen</button><button type="button" class="pri" id="mdGo">Drucken</button></div>
+</form></dialog>
+
 <dialog id="dC"><form class="dp" method="dialog">
   <h3 id="cTitle"></h3><p id="cText"></p>
   <div class="dbtn"><button value="cancel">Abbrechen</button><button class="pri" value="ok">Ja</button></div>
@@ -541,6 +553,6 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwmittel.js?v=6"></script>
-<script src="app.js?v=0.22.2"></script>
+<script src="app.js?v=0.23.0"></script>
 </body>
 </html>
