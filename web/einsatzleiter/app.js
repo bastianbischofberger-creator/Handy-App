@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.23.0';
+const VERSION = '1.24.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -121,7 +121,7 @@ function openKey(key) {
   subs.E = F.onSnapshot(F.doc(fs, 'el_einsaetze', key), { includeMetadataChanges: true }, d => {
     if (!d.exists()) { if (!d.metadata.fromCache) { S.E = null; renderNone(); } return; }
     const first = !S.E || S.E._key !== key; S.E = { ...d.data(), _key: key }; S.err = ''; sync();
-    if (first) { $('#eStufe').value = S.E.stufe || ''; watchOthers(); mapReset = true; fwSetzen(); ntOpen(key); }
+    if (first) { watchOthers(); mapReset = true; fwSetzen(); ntOpen(key); }
     $('#ntTxt').readOnly = !!S.E.closed;
     render(); drawMap(); if (first) wetter();
     // Offlinemodus: Karte und Pläne rund um den Einsatzort auf dieses Gerät (nur einmal pro Einsatz)
@@ -165,7 +165,7 @@ function watchOthers() {
 
 /* ---------- Kein Einsatz ---------- */
 function renderNone() {
-  if (S.E) return; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#hT').textContent = NAME; $('#sub').textContent = SUB; ['#eStufe', '#bEin', '#wx'].forEach(x => $(x).hidden = true);
+  if (S.E) return; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#hT').textContent = NAME; $('#sub').textContent = SUB; ['#bEin', '#wx'].forEach(x => $(x).hidden = true);
   const FW = fwRead();
   $('#noneFw').innerHTML = FW ? `<button type="button" class="pri" id="bTake">Einsatz «${esc(FW.bez)}» von der Startseite übernehmen</button>` : '';
   const open = S.list.filter(e => !e.closed);
@@ -182,9 +182,8 @@ function render() {
   // Einsatzangaben im roten Kopf: Name gross, darunter Adresse · Einsatzleiter · eröffnet
   $('#hT').textContent = E.bez + (E.closed ? ' · beendet' : ''); $('#hT').title = E.bez;
   $('#sub').textContent = [E.adr || 'ohne Adresse', 'EL ' + (E.el || '–'), 'eröffnet ' + dt(E.t)].join(' · ');
-  $('#eStufe').hidden = false; $('#bEin').hidden = false;
+  $('#bEin').hidden = false;
   $('#dEinT').textContent = E.bez; $('#dEinS').textContent = $('#sub').textContent;
-  if (document.activeElement !== $('#eStufe')) $('#eStufe').value = E.stufe || '';
   renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderNach(); renderAp(); renderJ(); rhTick();
   if (PZ) PZ.open(S.key, { closed: !!E.closed });
   if (VM) VM.open(S.key, { closed: !!E.closed });
@@ -238,8 +237,7 @@ function renderClLog() {
   $('#clLog').innerHTML = t.map(x => `<li><time>${hm(x.t)}</time><span>☑ <b>${esc(x.cl)}</b>: ${esc(x.txt)} <small>· ${esc(x.by || '')}</small></span></li>`).join('') || '<li class="empty" style="display:block">Noch nichts abgehakt.</li>';
 }
 const upd = patch => S.key && F.updateDoc(F.doc(fs, 'el_einsaetze', S.key), { ...patch, upd: Date.now() }).catch(fail);
-let stT = null;
-$('#eStufe').addEventListener('input', () => { clearTimeout(stT); stT = setTimeout(() => { const v = $('#eStufe').value.trim(); if (S.E && v !== (S.E.stufe || '')) { upd({ stufe: v }); jEntry(`Alarmstufe / Stichwort ergänzt: ${v || '–'}`, 'auto'); } }, 900); });
+// Feld «Stichwort» im Kopf entfernt (Bastian 2026-12-23: «raus nehmen»). Ein schon gespeicherter Wert (el_einsaetze.stufe) bleibt und wirkt weiter (Checklisten, Pläne).
 
 /* ---------- Einsatzjournal (Gesamtjournal) ---------- */
 let jMetaOk = false;
