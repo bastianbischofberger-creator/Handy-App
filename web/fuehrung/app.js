@@ -1,15 +1,16 @@
 /* Führungsorganisation – Feuerwehr RTL (Bastian 2026-12-22: «Führungswechsel / Aufbauorganisationsänderung, vorerst eine neue App»).
    Gesamteinsatzleiter > Bereichsleiter Feuerwehr (+ Stv, daneben BL Polizei / Sanität) > Abschnitte mit Abschnittsoffizier und Stv.
    Daten im Einsatzjournal-Dokument journale/{Journal-ID}.fuehrung (Baustein shared/fwfuehrung.js), damit Einsatzleiter,
-   Journal und Rollen später daran anschliessen können. Noch keine Journaleinträge (Bastian entscheidet später).
+   Journal und Rollen später daran anschliessen können. Journaleintrag beim Speichern mit «gilt ab» (Bastian 2026-12-23).
    Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), sonst Auswahl der offenen Journale. */
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 const dmy = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(); };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
@@ -109,6 +110,8 @@ function render() {
   FWFuehrung.mount($('#box'), {
     get: () => (S.meta && S.meta.fuehrung) || {},
     put: p => F.setDoc(F.doc(fs, 'journale', S.jid), { fuehrung: p }, { merge: true }).catch(fail),
+    entry: text => { const jid = S.jid, now = Date.now(), id = uid(); F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', id), { id, t: now, text, src: 'fuehrung', who: who(), dev: 'Führungsorganisation', created: now }).catch(fail); },
+    pdf: x => pdfMachen(x),
     el: () => (S.meta && S.meta.el) || '', who, may: () => FWFuehrung.darf(), closed: () => !!(S.meta && S.meta.closed), msg });
 }
 addEventListener('fw-zugriff', render);
@@ -117,17 +120,19 @@ addEventListener('fw-zugriff', render);
 const JSPDF = '../journal/vendor/jspdf.umd.min.js';
 const loadPdf = () => window.jspdf ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = JSPDF; sc.onload = ok; sc.onerror = () => no(new Error('PDF-Modul nicht geladen')); document.head.appendChild(sc); });
 const slug = t => String(t || 'Einsatz').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'Einsatz';
-$('#bPdf').onclick = async () => {
+/* PDF der aktuellen Fassung (Knopf oben) oder einer früheren Fassung (Liste «Fassungen») */
+$('#bPdf').onclick = () => { const j = S.meta; if (!j) return; const L = FWFuehrung.fassungen(j.fuehrung), x = L[L.length - 1]; pdfMachen(x && x.aktiv ? x : j.fuehrung); };
+async function pdfMachen(f) {
   const j = S.meta; if (!j) return;
   try {
     await loadPdf();
-    const buf = FWFuehrung.pdf(j.fuehrung, { title: j.title, ort: j.ort, org: window.FWPlattform ? FWPlattform.kurz() : '' });
-    const blob = new Blob([buf], { type: 'application/pdf' }), d = new Date(), name = `Fuehrungsorganisation_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}_${slug(j.title)}.pdf`;
+    const buf = FWFuehrung.pdf(f, { title: j.title, ort: j.ort, org: window.FWPlattform ? FWPlattform.kurz() : '' });
+    const blob = new Blob([buf], { type: 'application/pdf' }), d = new Date(), name = `Fuehrungsorganisation${f && f.nr ? '_Fassung' + f.nr : ''}_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}_${slug(j.title)}.pdf`;
     const file = new File([blob], name, { type: 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   } catch (e) { msg('PDF ging nicht: ' + (e && e.message)); }
-};
+}
 
 boot();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

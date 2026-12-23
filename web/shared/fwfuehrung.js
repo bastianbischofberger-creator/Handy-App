@@ -4,15 +4,19 @@
 
    Daten: im Einsatzjournal-Dokument journale/{Journal-ID}.fuehrung (gleich wie die Mittel, gleiche ID «fw<Zeit>» wie Einsatzleiter):
      { aktiv: true|false,          // true = Führungswechsel erfolgt (Bereichsleitung + Abschnitte), false = einfache Führung (Einsatzleiter)
-       seit: Zeit,                 // wann der Führungswechsel erfasst wurde
-       gel: 'Name', gelOrg: 'Polizei',   // Gesamteinsatzleiter (in der Regel ein Polizist) und seine Organisation
+       seit: Zeit,                 // ab wann der Führungswechsel gilt (Feld «Gilt ab», vorgeschlagen: jetzt)
+       gilt: Zeit,                 // ab wann der aktuelle Stand gilt (letzte Änderung; beim Wechsel = seit)
+       gel: 'Name', gelOrg: 'Polizei',   // Gesamteinsatzleiter und seine Organisation: nur «Polizei» (Standard) oder «Feuerwehr»; ältere andere Werte bleiben
        blPol: 'Name', blSan: 'Name',     // Bereichsleiter Polizei und Sanität (freiwillig, stehen neben dem Bereichsleiter Feuerwehr)
        bl: 'Name', blStv: 'Name',  // Bereichsleiter Feuerwehr und Stellvertretung
-       ab: [{ id, name, ao: 'Name', stv: ['Name', …] }],   // Abschnitte: Name (Feuerwehr, geografisch oder frei), Abschnittsoffizier, seine Stellvertretung(en)
+       ab: [{ id, name, ao: 'Name', stv: ['Name', …] }],
+       fassungen: [{ nr, was, aktiv, seit, gilt, gel, …, ab, by, upd }],   // jeder gespeicherte Stand (Fassung 1, 2, …)   // Abschnitte: Name (Feuerwehr, geografisch oder frei), Abschnittsoffizier, seine Stellvertretung(en)
    Struktur (Bastian 2026-12-22): Gesamteinsatzleiter > Bereichsleiter Feuerwehr (+ Stv), daneben BL Polizei / Sanität >
    Abschnitte, jeder mit Abschnittsoffizier und der Stellvertretung, die zu ihm gehört.
        upd: Zeit, by: 'Rolle (Name)' }
-   Kein Journaleintrag (Bastian hat noch nicht entschieden, ob der Wechsel automatisch ins Journal kommt).
+   Journal (Bastian 2026-12-23): massgebend ist, ab wann die Struktur gilt. Beim Speichern ein Eintrag mit Funktionen, Namen und
+   «gilt ab HH:MM» (Eintragszeit bleibt die echte); Änderungen gesammelt pro Speichern; auch «Zurück zur einfachen Führung».
+   Das Erstellen des PDF wird nicht journalisiert. Optional o.entry(text) beim mount.
 
    Einbinden:  FWFuehrung.mount(el, { get: () => fuehrung, put: neu => …speichern…, el: () => 'Einsatzleiter', who, may, closed, msg })
    Text:       FWFuehrung.text(f) → eine Zeile für Journal, PDF oder Kopf (später). */
@@ -25,13 +29,23 @@
   const str = (v, n = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
   /* Daten bereinigen (auch was von aussen kommt) */
-  function clean(f) {
+  function clean(f, ohneFassungen) {
     f = f && typeof f === 'object' ? f : {};
     const ab = (Array.isArray(f.ab) ? f.ab : []).slice(0, 30).map(a => ({
       id: str(a && a.id, 30) || uid(), name: str(a && a.name, 60), ao: str(a && a.ao),
       stv: (Array.isArray(a && a.stv) ? a.stv : []).map(x => str(x)).filter(Boolean).slice(0, 10) }));
-    return { aktiv: !!f.aktiv, seit: +f.seit || 0, gel: str(f.gel), gelOrg: str(f.gelOrg, 60), blPol: str(f.blPol), blSan: str(f.blSan), bl: str(f.bl), blStv: str(f.blStv), ab, upd: +f.upd || 0, by: str(f.by, 160) };
+    return { aktiv: !!f.aktiv, seit: +f.seit || 0, gilt: +f.gilt || +f.seit || 0, gel: str(f.gel), gelOrg: str(f.gelOrg, 60), blPol: str(f.blPol), blSan: str(f.blSan), bl: str(f.bl), blStv: str(f.blStv), ab, upd: +f.upd || 0, by: str(f.by, 160),
+      ...(ohneFassungen ? { nr: +f.nr || 0, was: str(f.was, 2000) } : { fassungen: (Array.isArray(f.fassungen) ? f.fassungen : []).slice(-60).map(x => clean(x, true)) }) };
   }
+  /* Jede gespeicherte Fassung bleibt als eigener Stand (Bastian 2026-12-23: «1 Stunde später kommt ein Abschnitt dazu»),
+     damit im Einsatzarchiv jede Fassung als PDF abrufbar ist. Fassung = Kopie ohne die Liste selbst + nr + was (Journaltext). */
+  function mitFassung(f, n, was) {
+    const alt = f.fassungen.slice();
+    if (f.aktiv && !alt.length) alt.push({ ...clean(f, true), nr: 1, was: 'Führungswechsel' });   // Stand von vor den Fassungen
+    const { fassungen, ...kopie } = clean(n);
+    return { ...n, fassungen: [...alt, { ...kopie, nr: alt.length + 1, was }] };
+  }
+  const fassungen = f => clean(f).fassungen;
   const leer = f => { const c = clean(f); return !c.gel && !c.blPol && !c.blSan && !c.bl && !c.blStv && !c.ab.some(a => a.ao || a.name || a.stv.length); };
   const abName = (a, i) => a.name || 'Abschnitt ' + (i + 1);
   /* Eine Zeile, z. B. «Bereichsleiter Feuerwehr Hptm Muster (Stv Oblt Beispiel) · Nord: AO Lt Frei (Stv Wm Huber)» */
@@ -54,7 +68,31 @@
     try { const z = Z.read(); if (!z || z.admin) return true; return Z.darf('fuehrung', 'bearbeiten'); } catch (e) { return true; }
   }
 
+  /* Was hat sich geändert? (für den Journaleintrag beim Speichern) */
+  function diff(a, b) {
+    a = clean(a); b = clean(b); const out = [], w = (t, x, y) => { if (x !== y) out.push(y ? `${t} ${y}${x ? ` (bisher ${x})` : ''}` : `${t} entfernt (bisher ${x})`); };
+    w('Gesamteinsatzleiter', a.gel, b.gel); w('Organisation Gesamteinsatzleiter', a.gelOrg, b.gelOrg);
+    w('Bereichsleiter Feuerwehr', a.bl, b.bl); w('Stellvertretung Bereichsleiter Feuerwehr', a.blStv, b.blStv);
+    w('Bereichsleiter Polizei', a.blPol, b.blPol); w('Bereichsleiter Sanität', a.blSan, b.blSan);
+    b.ab.forEach((x, i) => { const y = a.ab.find(z => z.id === x.id), n = abName(x, i);
+      if (!y) return out.push(`neuer Abschnitt ${n}: AO ${x.ao || '–'}${x.stv.length ? ` (Stv ${x.stv.join(', ')})` : ''}`);
+      if (y.name !== x.name) out.push(`Abschnitt ${abName(y, a.ab.indexOf(y))} heisst neu ${n}`);
+      w(`${n}: Abschnittsoffizier`, y.ao, x.ao); w(`${n}: Stellvertretung`, y.stv.join(', '), x.stv.join(', ')); });
+    a.ab.forEach((y, i) => { if (!b.ab.some(z => z.id === y.id)) out.push(`Abschnitt ${abName(y, i)} aufgehoben`); });
+    return out;
+  }
+  /* «Gilt ab» (HH:MM) → Zeitpunkt: heute, oder gestern, wenn die Uhrzeit mehr als 6 Std. in der Zukunft läge */
+  function zeit(v) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '').trim()); if (!m) return Date.now();
+    const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); let t = d.getTime(); if (t > Date.now() + 6 * 3600e3) t -= 864e5; return t;
+  }
+
   const CSS = `
+.fwfo-fl h3{font:700 19px/1.1 "Barlow Condensed",sans-serif;margin:8px 0 6px;color:var(--mute,#5b6166);letter-spacing:.03em}
+.fwfo-fl ul{list-style:none;margin:0;padding:0;background:var(--card,#fff);border:1px solid var(--line,#d8d4ce);border-radius:12px}
+.fwfo-fl li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line,#d8d4ce)}.fwfo-fl li:first-child{border-top:0}
+.fwfo-fl li span{flex:1}.fwfo-fl li small{display:block;color:var(--mute,#5b6166);font-size:14px;line-height:1.3}
+.fwfo-fl li button{flex:none;min-height:40px}
 .fwfo{display:flex;flex-direction:column;gap:14px;--fo:#23407a}
 .fwfo-st{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;background:var(--card,#fff);border:3px solid var(--fo);border-radius:12px;padding:12px 14px}
 .fwfo-st div{flex:1 1 260px}.fwfo-st small{display:block;font-size:13px;font-weight:700;color:var(--mute,#5b6166);letter-spacing:.03em}
@@ -117,7 +155,13 @@
     let d = null; try { d = window.FWStamm && FWStamm.active(FWStamm.read()) ? FWStamm.read() : null; } catch (e) {}
     add('fwfo-pers', d ? FWStamm.personen(d).map(FWStamm.label) : []);
     add('fwfo-abn', [d && d.org, ...(d ? FWStamm.partner(d).filter(p => p.typ === 'Nachbarwehr').map(p => p.name) : []), 'Nord', 'Süd', 'Ost', 'West', 'Wasser', 'Atemschutz', 'Logistik']);
-    add('fwfo-org', ['Polizei', 'Kantonspolizei', 'Feuerwehr', 'Sanität', 'Gemeinde']);
+  }
+
+  /* Alle Fassungen mit «gilt ab», je als PDF */
+  function liste(f) {
+    const L = f.fassungen; if (!L.length) return '';
+    return `<section class="fwfo-fl"><h3>FASSUNGEN</h3><ul>${L.slice().reverse().map(x => `<li><span><b>Fassung ${x.nr}</b> · gilt ab ${hm(x.gilt || x.seit || x.upd)}${x.by ? ' · ' + esc(x.by) : ''}<small>${esc(x.was || '')}</small></span>
+      ${x.aktiv && O.pdf ? `<button type="button" data-fo="pdf" data-nr="${x.nr}">PDF</button>` : ''}</li>`).join('')}</ul></section>`;
   }
 
   function render() {
@@ -130,12 +174,13 @@
           <span>Bei einem Führungswechsel führt ein Gesamteinsatzleiter. Darunter führt der Bereichsleiter Feuerwehr die Abschnitte mit ihren Abschnittsoffizieren.</span></div>
           ${may ? '<div class="fwfo-bt" style="flex:0 0 auto"><button type="button" class="pri" data-fo="neu">Führungswechsel erfassen</button></div>' : ''}</div>
         ${!may ? nurSehen() : ''}
+        ${liste(f)}
         ${!leer(f) ? '<p class="fwfo-hint">Eine frühere Führungsorganisation ist gespeichert. «Führungswechsel erfassen» übernimmt sie als Vorschlag.</p>' : ''}</div>`;
       return;
     }
     const neben = (t, v, lr) => v ? `<div class="fwfo-k ne ${lr}"><small>${t}</small>${nm(v)}</div>` : '';
     box.innerHTML = `<div class="fwfo">
-      <div class="fwfo-st"><div><small>FÜHRUNGSWECHSEL${f.seit ? ' SEIT ' + hm(f.seit) : ''}</small><b>Führungsorganisation mit ${f.ab.length} ${f.ab.length === 1 ? 'Abschnitt' : 'Abschnitten'}</b>
+      <div class="fwfo-st"><div><small>FÜHRUNGSWECHSEL${f.seit ? ' · GILT AB ' + hm(f.seit) : ''}${f.gilt && f.gilt !== f.seit ? ' · LETZTE ÄNDERUNG GILT AB ' + hm(f.gilt) : ''}</small><b>Führungsorganisation mit ${f.ab.length} ${f.ab.length === 1 ? 'Abschnitt' : 'Abschnitten'}</b>
         ${f.upd ? `<span>Zuletzt geändert ${hm(f.upd)}${f.by ? ' · ' + esc(f.by) : ''}</span>` : ''}</div>
         ${may ? '<div class="fwfo-bt" style="flex:0 0 auto"><button type="button" class="pri" data-fo="edit">Ändern</button><button type="button" data-fo="einfach">Zurück zur einfachen Führung</button></div>' : ''}</div>
       ${!may ? nurSehen() : ''}
@@ -149,7 +194,7 @@
           <div class="r"><small>Abschnittsoffizier</small>${a.ao ? `<b>${esc(a.ao)}</b>` : '<b class="lee">nicht bestimmt</b>'}</div>
           <div class="r sv"><small>${a.stv.length > 1 ? 'Stellvertretungen' : 'Stellvertretung'}</small>${a.stv.length ? a.stv.map(s => `<b>${esc(s)}</b>`).join('') : '<b class="lee">keine</b>'}</div></div>`).join('')}</div>`
           : '<p class="fwfo-hint" style="text-align:center;margin-top:12px">Noch keine Abschnitte erfasst.</p>'}
-      </div></div>`;
+      </div>${liste(f)}</div>`;
   }
 
   function renderEd() {
@@ -157,10 +202,11 @@
     listen();
     box.innerHTML = `<div class="fwfo fwfo-ed">
       <div class="fwfo-st"><div><small>${e.neu ? 'FÜHRUNGSWECHSEL ERFASSEN' : 'FÜHRUNGSORGANISATION ÄNDERN'}</small><b>Wer führt?</b>
-        <span>Namen eintippen oder aus den Personen der Einstellungen wählen. Leere Felder bleiben einfach leer.</span></div></div>
+        <span>Namen eintippen oder aus den Personen der Einstellungen wählen. Leere Felder bleiben einfach leer. Beim Speichern kommt ein Eintrag ins Journal.</span></div>
+        <label style="flex:0 0 150px;margin:0">${e.neu ? 'Gilt ab' : 'Änderung gilt ab'}<input type="time" data-k="giltAb" value="${esc(e.giltAb)}" aria-label="Gilt ab (Uhrzeit)"></label></div>
       <section><h3>GESAMTEINSATZLEITUNG</h3><div class="g"><div class="box">
         <label>Gesamteinsatzleiter${inp('gel', e.gel, 'Name', 'Gesamteinsatzleiter', P)}</label>
-        <label>Organisation${inp('gelOrg', e.gelOrg, 'z. B. Polizei', 'Organisation des Gesamteinsatzleiters', 'fwfo-org')}</label></div></div></section>
+        <label>Organisation<select data-k="gelOrg" aria-label="Organisation des Gesamteinsatzleiters">${[...new Set(['Polizei', 'Feuerwehr', e.gelOrg].filter(Boolean))].map(o => `<option${o === e.gelOrg ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label></div></div></section>
       <section><h3>BEREICHSLEITER</h3><div class="g">
         <div class="box fw"><label>Bereichsleiter Feuerwehr${inp('bl', e.bl, 'Name', 'Bereichsleiter Feuerwehr', P)}</label>
           <label>Stellvertretung${inp('blStv', e.blStv, 'Name', 'Stellvertretung Bereichsleiter Feuerwehr', P)}</label></div>
@@ -179,7 +225,7 @@
 
   /* Eingaben laufend in den Entwurf übernehmen */
   function onInput(ev) {
-    const i = ev.target.closest('input[data-k]'); if (!i || !ed) return;
+    const i = ev.target.closest('input[data-k], select[data-k]'); if (!i || !ed) return;
     const k = i.dataset.k, card = i.closest('[data-a]');
     if (!card) { ed[k] = i.value; return; }
     const a = ed.ab.find(x => x.id === card.dataset.a); if (!a) return;
@@ -188,17 +234,21 @@
   function onClick(ev) {
     const b = ev.target.closest('[data-fo]'); if (!b || !O) return;
     const act = b.dataset.fo, f = clean(O.get());
+    if (act === 'pdf') { const x = f.fassungen.find(y => y.nr === +b.dataset.nr); if (x && O.pdf) O.pdf(x); return; }
     const card = b.closest('[data-a]'), a = card && ed ? ed.ab.find(x => x.id === card.dataset.a) : null;
     if (act === 'neu' || act === 'edit') {
       if (!O.may() || O.closed()) return;
-      ed = JSON.parse(JSON.stringify(f)); ed.neu = act === 'neu';
+      ed = JSON.parse(JSON.stringify(f)); ed.neu = act === 'neu'; if (!ed.gelOrg) ed.gelOrg = 'Polizei'; { const d = new Date(); ed.giltAb = pad(d.getHours()) + ':' + pad(d.getMinutes()); }   // Bastian: Gesamteinsatzleitung = Polizei oder Feuerwehr, in der Regel Polizei
       if (!ed.ab.length) ed.ab.push({ id: uid(), name: '', ao: '', stv: [''] });
       ed.ab.forEach(x => { if (!x.stv.length) x.stv.push(''); });
       render(); const first = box.querySelector('input'); if (first) first.focus(); return;
     }
     if (act === 'einfach') {
       if (!confirm('Zurück zur einfachen Führung mit Einsatzleiter?\nDie Bereichsleitung und die Abschnitte bleiben gespeichert und lassen sich später wieder übernehmen.')) return;
-      O.put({ ...f, aktiv: false, upd: Date.now(), by: O.who() }); O.msg('Einfache Führung'); return;
+      const was = `Zurück zur einfachen Führung, gilt ab ${hm(Date.now())}: Einsatzleiter ${O.el() || '–'}`;
+      O.put(mitFassung(f, { ...f, aktiv: false, gilt: Date.now(), upd: Date.now(), by: O.who() }, was));
+      if (O.entry) O.entry(was);
+      O.msg('Einfache Führung'); return;
     }
     if (!ed) return;
     if (act === 'ab') { ed.ab.push({ id: uid(), name: '', ao: '', stv: [''] }); render(); const l = box.querySelectorAll('.fwfo-a[data-a]'); const c = l[l.length - 1]; if (c) { const inp = c.querySelector('input'); if (inp) inp.focus(); } return; }
@@ -207,32 +257,43 @@
     if (act === 'stvweg' && a) { a.stv.splice(+b.dataset.j, 1); if (!a.stv.length) a.stv.push(''); render(); return; }
     if (act === 'abbr') { ed = null; render(); return; }
     if (act === 'save') {
-      const n = clean({ ...ed, aktiv: true, seit: f.aktiv && f.seit ? f.seit : Date.now(), upd: Date.now(), by: O.who() });
+      const ab = zeit(ed.giltAb);
+      const n = clean({ ...ed, fassungen: f.fassungen, aktiv: true, seit: f.aktiv && f.seit ? f.seit : ab, gilt: ab, upd: Date.now(), by: O.who() });
       n.ab = n.ab.filter(x => x.ao || x.name || x.stv.length);
       if (leer(n)) { O.msg('Bitte mindestens einen Namen eintragen.'); return; }
-      ed = null; O.put(n); render(); O.msg(f.aktiv ? 'Führungsorganisation gespeichert' : 'Führungswechsel gespeichert');
+      const d = f.aktiv ? diff(f, n) : null;
+      if (f.aktiv && !d.length) { ed = null; render(); O.msg('Nichts geändert'); return; }
+      const was = f.aktiv ? `Führungsorganisation geändert, gilt ab ${hm(ab)}: ${d.join('; ')}` : `Führungswechsel, gilt ab ${hm(ab)}: ${text(n)}`;
+      ed = null; O.put(mitFassung(f, n, was)); render();
+      if (O.entry) O.entry(was);
+      O.msg(f.aktiv ? 'Führungsorganisation gespeichert' : 'Führungswechsel gespeichert');
     }
   }
 
   /* PDF des Organigramms, A4 quer (braucht window.jspdf). meta: { title, ort, org } → ArrayBuffer.
      Viele Abschnitte: 5 pro Reihe, weitere Reihen und Seiten nach Bedarf (Kopf mit Einsatz, Adresse und Stand auf jeder Seite). */
   function pdf(f, meta) {
-    const c = clean(f), M = meta || {}, doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+    const c = { ...clean(f), nr: +(f && f.nr) || 0 }, M = meta || {}, doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), X = 12;
     const cl = t => String(t ?? '').replace(/[–—]/g, '-').replace(/[«»]/g, '"').replace(/[^\x20-\x7E\xA0-\xFF\n]/g, '');
     const now = new Date(), stand = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} ${hm(now)}`;
     const RED = '#c8102e', BLUE = '#23407a', GREY = '#5b6166', INK = '#16181a';
+    const dmyhm = t => { const d = new Date(t); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${hm(t)}`; };
+    // Logo der Feuerwehr im Kopf (wie in der App: eigenes Logo aus Einstellungen › Plattform, sonst das Feuerwehr-Logo der Seite)
+    const logo = M.logo || (() => { try { const i = document.querySelector('img[data-fw-logo]'); if (!i || !i.complete || !i.naturalWidth) return null;
+      const cv = document.createElement('canvas'); cv.width = i.naturalWidth; cv.height = i.naturalHeight; cv.getContext('2d').drawImage(i, 0, 0); return cv.toDataURL('image/png'); } catch (e) { return null; } })();
     let seite = 0;
     const kopf = fort => {
       if (seite++) doc.addPage();
       doc.setFillColor(RED); doc.rect(0, 0, W, 17, 'F');
+      let tx = X; if (logo) { try { doc.addImage(logo, 'PNG', X, 1.5, 13.5, 14); tx = X + 17; } catch (e) {} }
       doc.setTextColor('#ffffff'); doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
-      doc.text(cl('Führungsorganisation' + (fort ? ' (Fortsetzung)' : '')), X, 11);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(cl('Stand ' + stand), W - X, 11, { align: 'right' });
+      doc.text(cl('Führungsorganisation' + (c.nr ? ' - Fassung ' + c.nr : '') + (fort ? ' (Fortsetzung)' : '')), tx, 11);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(cl((c.gilt || c.seit ? 'Gilt ab ' + dmyhm(c.gilt || c.seit) + '   -   ' : '') + 'Stand ' + stand), W - X, 11, { align: 'right' });
       doc.setTextColor(INK); doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5);
       doc.text(doc.splitTextToSize(cl(M.title || 'Einsatz'), W - 2 * X)[0], X, 25);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(GREY);
-      const z = [M.ort, c.seit ? 'Führungswechsel ' + hm(c.seit) : '', M.org].filter(Boolean).join('  -  ');
+      const z = [M.ort, c.nr ? 'Fassung ' + c.nr : '', c.seit ? 'Führungswechsel gilt ab ' + dmyhm(c.seit) : '', c.gilt && c.gilt !== c.seit ? (c.nr ? 'diese Fassung gilt ab ' : 'letzte Änderung gilt ab ') + dmyhm(c.gilt) : '', M.org].filter(Boolean).join('  -  ');
       if (z) doc.text(doc.splitTextToSize(cl(z), W - 2 * X)[0], X, 30.5);
       doc.setFontSize(8); doc.text(cl(`${M.org || 'Feuerwehr'} - Führungsorganisation - Stand ${stand} - Seite ${seite}`), W / 2, H - 6, { align: 'center' });
       return 37;
@@ -291,5 +352,5 @@
   const reset = () => { ed = null; render(); };
   const editing = () => !!ed;
 
-  window.FWFuehrung = { clean, leer, text, kurz, darf, mount, render, reset, editing, pdf };
+  window.FWFuehrung = { diff, fassungen, clean, leer, text, kurz, darf, mount, render, reset, editing, pdf };
 })();

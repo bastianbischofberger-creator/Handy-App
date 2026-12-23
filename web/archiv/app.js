@@ -19,7 +19,7 @@ $('#ver').textContent = 'Einsatzarchiv v' + VERSION + ' · nur lesen, es wird ni
 const A = window.FWArchiv;
 // Rechte der Rolle (Einstellungen › Rollen › Einsatzarchiv): was man sehen und herunterladen darf. Gilt nur in dieser App.
 const darf = (app, r) => !window.FWZugriff || FWZugriff.darf(app, r);
-const SEE = { journale: 'journal', asue: 'asue', mf: 'mf', bilder: 'bilder', lk: 'lage', el: 'el', mittel: 'mittel' };
+const SEE = { journale: 'journal', asue: 'asue', mf: 'mf', bilder: 'bilder', lk: 'lage', el: 'el', mittel: 'mittel', fuehrung: 'fuehrung' };
 const sieht = k => !SEE[k] || darf('archiv', SEE[k]);
 const mayDl = () => darf('archiv', 'download');
 
@@ -177,6 +177,7 @@ async function loadData(g) {
   ['journale', 'asue', 'mf', 'bilder'].forEach(k => { if (!sieht(k)) D[k] = []; });
   if (!sieht('el')) D.el = null; if (!sieht('lk')) D.lk = null;
   if (!sieht('mittel')) D.journale.forEach(j => { delete j.mittel; });
+  if (!sieht('fuehrung')) D.journale.forEach(j => { delete j.fuehrung; });
   await A.fill(D);
   // Einträge, die ASÜ oder Mehrfachereignis ins Journal gespiegelt haben
   D.journale.forEach(j => { j.eintraege = (j.eintraege || []).filter(e => !(e.src === 'asue' && !sieht('asue')) && !(e.src === 'mf' && !sieht('mf'))); });
@@ -211,6 +212,10 @@ async function openE(g) {
     if (window.FWMittel) D.journale.forEach(j => { if (!j.mittel) return; const B = FWMittel.bericht(j.mittel); if (B.leer) return;
       const t = [B.fz.length ? B.fz.join(', ') : '', B.adf != null ? B.adf + ' AdF' : '', ...B.ex.map(([g, l]) => g + ': ' + l.join(', '))].filter(Boolean).join(' · ');
       $('#eKv').insertAdjacentHTML('beforeend', `<dt>Mittel</dt><dd>${esc(t)}</dd>`); });
+    // Führungsorganisation (App «Führungsorganisation»): nur wenn beim Einsatz erfasst
+    if (window.FWFuehrung) D.journale.forEach(j => { if (!j.fuehrung || FWFuehrung.leer(j.fuehrung)) return;
+      const f = FWFuehrung.clean(j.fuehrung), t = FWFuehrung.text({ ...f, aktiv: true });
+      $('#eKv').insertAdjacentHTML('beforeend', `<dt>Führung</dt><dd>${esc(t)}${f.aktiv ? '' : ' (danach zurück zur einfachen Führung)'}</dd>`); });
   } catch (e) { if (S.cur === g) $('#eStats').innerHTML = `<div class="empty">Daten konnten nicht geladen werden (${esc(e && (e.code || e.message))}).</div>`; }
 }
 const TAB_OK = { bilder: () => sieht('bilder'), lage: () => sieht('lk'), download: mayDl };
