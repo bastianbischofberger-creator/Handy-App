@@ -486,7 +486,7 @@ const GRUPPEN = [
   ['Im Einsatz', ['einsatzleiter', 'fuehrung', 'lagekarte', 'journal', 'mittel', 'asue', 'mehrfach', 'checkliste', 'bilder', 'wasser', 'strasse', 'gefahrgut', 'route']],
   ['Alarm', ['aufgebot', 'alarmstufe', 'alarm', 'elw']],
   ['Planung & Wissen', ['plaene', 'schicht', 'wiki', 'teilen', 'schaden']],
-  ['Verwaltung', ['archiv', 'einstellungen']]
+  ['Verwaltung', ['fahrtenbuch', 'archiv', 'einstellungen']]
 ];
 function gruppiert() {
   const used = new Set(GRUPPEN.flatMap(g => g[1]));
