@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.18.1';
+const VERSION = '1.19.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -167,7 +167,7 @@ function save(d, ok) {
 const TAB = {
   personen: { t: 'Personen', one: 'Person', info: 'Name, Grad und Funktion. Bitte keine Telefonnummern oder Adressen. Die Atemschutz-Nr. braucht die Atemschutzüberwachung für den QR-Code.' },
   fahrzeuge: { t: 'Fahrzeuge', one: 'Fahrzeug', info: 'Erscheinen bei den Mehrfachereignissen als Mittel, beim Einsatzleiter und als Vorschlag in der Schadenmeldung.' },
-  geraete: { t: 'Geräte', one: 'Gerät', info: 'Z. B. Wassersauger, Tauchpumpe, Motorsäge, Notstromaggregat. Erscheinen bei den Mehrfachereignissen als Mittel.' },
+  geraete: { t: 'Geräte', one: 'Gerät', info: 'Z. B. Wassersauger, Tauchpumpe, Motorsäge, Notstromaggregat.' },
   partner: { t: 'Partner & Externe', one: 'Eintrag', info: 'Nachbarwehren (z. B. «Feuerwehr XY»), Blaulicht (Rettung, Polizei), Spezialisten, Behörden und Partner. Erscheinen in der Mittelübersicht (Einsatzjournal, Einsatzleiter) zum Abhaken. Gruppe: Nachbarwehr, Blaulicht, Spezialisten, Behörden oder Partner.' }
 };
 function render() {
@@ -204,6 +204,9 @@ function render() {
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
   $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#qBar').hidden = l.length < 8;
+  /* Geräte werden in der Materialverwaltung geführt (Bastian 2026-12-23); hier nur der Link dorthin. Gleiche Liste (config/stammdaten.geraete). */
+  const GE = S.tab === 'geraete';
+  $('#geLink').hidden = !GE; $('#list').hidden = GE; $('#bAdd').hidden = GE; if (GE) { $('#qBar').hidden = true; $('#geN').textContent = l.length ? `${l.length} Gerät${l.length === 1 ? '' : 'e'} erfasst. Hinzufügen, ändern und löschen dort.` : 'Noch keine Geräte erfasst. Hinzufügen dort.'; return; }
   const q = norm(S.q);
   const hit = x => !q || norm(Object.values(x).join(' ')).includes(q);
   const rows = l.filter(hit).map(x => S.tab === 'personen'
