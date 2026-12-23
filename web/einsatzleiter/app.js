@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.33.0';
+const VERSION = '1.34.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -1153,6 +1153,9 @@ function rpOpen(id) {
   [f.art, f.zeit, f.ort].forEach(i => { i.disabled = vorbei || ro; });
   $('#rpArt').hidden = vorbei || ro; rpArtChips();
   $('#rpOk').hidden = vorbei || ro; $('#rpDel').hidden = !r || ro;
+  // Folien vorbereiten / präsentieren in der App «Rapporte» (gleicher Rapport)
+  const fol = $('#rpFol'), zOk = (() => { try { return !window.FWZugriff || FWZugriff.allows(FWZugriff.read(), 'rapport'); } catch (e) { return true; } })();
+  fol.hidden = !r || !zOk; if (r) fol.href = '../rapport/#r=' + encodeURIComponent(r.id);
   $('#rpDH').textContent = ro ? 'Einsatz beendet – nur ansehen.' : vorbei ? 'Dieser Rapport steht schon im Journal. Hat er nicht stattgefunden: «Löschen» – das wird im Journal vermerkt.' : 'Zur Uhrzeit kommt der Rapport automatisch ins Journal. Findet er nicht statt: vorher löschen.';
   if ($('#dRpL').open) $('#dRpL').close();
   $('#dRp').showModal();

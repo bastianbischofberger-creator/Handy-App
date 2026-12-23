@@ -1,0 +1,165 @@
+/* Rapporte präsentieren – Feuerwehr RTL (Bastian 2026-12-23: «Absprache- und Lagerapport … Rapporte vorbereiten …
+   auf dem Bildschirm rechts neben der Karte … durch den Rapport begleiten wie eine PowerPoint»;
+   16:15 «durch manuellen Klick startet die Übertragung auf den ELW, statt automatisch»).
+
+   Gleiche Rapporte wie im Feld «Rapporte» (el_einsaetze.rap). Dazu im selben Einsatz-Dokument:
+   - rpf.<Rapport-ID> = { folien: [{ id, typ, titel, text }], upd, by }   – die vorbereiteten Folien
+   - rplive = { id: <Rapport-ID>, idx, start, by, upd }                   – läuft gerade auf dem ELW-Bildschirm (nur von Hand)
+   Der Sender (shared/fwelw.js) baut daraus das Objekt «rp» für den Bildschirm, mit den aktuellen Einsatzdaten.
+   Dieses Skript zeichnet eine Folie (gleich auf dem Bildschirm und in der Vorschau der App). Alle Grössen in em:
+   die Seite bestimmt mit font-size, wie gross es wird. */
+(function () {
+  'use strict';
+  const TYPEN = [
+    { id: 'titel', name: 'Titelfolie', info: 'Rapport, Uhrzeit, Ort und Ablauf (Liste der Folien)' },
+    { id: 'lage', name: 'Lage', info: 'Einsatz, Adresse, Alarmzeit, Dauer, Einsatzleiter, Wind und Wetter' },
+    { id: 'ap', name: 'Absprachepunkte', info: 'Die 6 FKS-Punkte mit Adresse' },
+    { id: 'asue', name: 'Atemschutz', info: 'Trupps im Einsatz mit Auftrag und Zeit (ohne Namen)' },
+    { id: 'mittel', name: 'Mittel', info: 'Fahrzeuge, AdF, Partner & Externe' },
+    { id: 'pend', name: 'Pendenzen', info: 'Offene Aufgaben, überfällige rot' },
+    { id: 'prio', name: 'Prio-Meldungen', info: 'Prio-Meldungen («!») aus dem Journal' },
+    { id: 'naechster', name: 'Nächster Rapport', info: 'Art, Uhrzeit und Ort des folgenden Rapports' },
+    { id: 'text', name: 'Eigene Folie', info: 'Titel und Stichworte, frei geschrieben' }
+  ];
+  const TYP = Object.fromEntries(TYPEN.map(t => [t.id, t]));
+
+  /* Vorschlag beim ersten Öffnen eines Rapports (danach frei änderbar) */
+  const T = (typ, titel, text) => ({ typ, titel: titel || '', text: text || '' });
+  const VORLAGEN = {
+    absprache: { name: 'Abspracherapport', folien: () => [T('titel'), T('lage'), T('text', 'Lage der Partner', 'Polizei:\nSanität:\nWeitere:'), T('ap'), T('text', 'Absichten und Aufträge', 'Feuerwehr:\nPolizei:\nSanität:'), T('mittel'), T('text', 'Verbindungen', 'Funkkanal:\nTelefon:'), T('naechster')] },
+    lage: { name: 'Lagerapport', folien: () => [T('titel'), T('lage'), T('text', 'Beurteilung', ''), T('asue'), T('mittel'), T('pend'), T('prio'), T('text', 'Entschluss und Aufträge', ''), T('naechster')] },
+    schluss: { name: 'Schlussrapport', folien: () => [T('titel'), T('lage'), T('mittel'), T('text', 'Rückblick', 'Was lief gut:\nWas verbessern:'), T('text', 'Retablierung', ''), T('pend')] }
+  };
+  const vorlageFuer = art => /absprache/i.test(art || '') ? 'absprache' : /schluss/i.test(art || '') ? 'schluss' : 'lage';
+
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  /* Folien aufräumen: nur bekannte Typen, Texte begrenzt (gilt beim Speichern und beim Senden) */
+  function clean(l) {
+    return (Array.isArray(l) ? l : []).filter(f => f && TYP[f.typ]).slice(0, 30).map(f => ({ id: String(f.id || uid()).slice(0, 20), typ: f.typ, titel: String(f.titel || '').slice(0, 80), text: String(f.text || '').slice(0, 1200), ...(f.aus ? { aus: true } : {}) }));
+  }
+  const titel = (f, rp) => f.titel || (f.typ === 'titel' ? (rp && rp.art) || 'Rapport' : TYP[f.typ] ? TYP[f.typ].name : 'Folie');
+  const sichtbar = l => clean(l).filter(f => !f.aus);
+
+  const pad = n => String(n).padStart(2, '0');
+  const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const dauer = ms => { const m = Math.max(0, Math.floor(ms / 60000)); return m < 60 ? m + ' Min' : Math.floor(m / 60) + ' h ' + pad(m % 60); };
+  const RICHT = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
+  const richt = d => RICHT[Math.round(((+d % 360) + 360) % 360 / 45) % 8];
+  const leer = t => `<p class="rpm">${esc(t)}</p>`;
+
+  /* Stichworte: eine Zeile = ein Punkt. «Polizei: sperrt …» → Wort vor dem Doppelpunkt fett. Leere Zeilen = Abstand. */
+  function punkte(text) {
+    const L = String(text || '').split('\n').map(s => s.replace(/^\s*[-•*]\s*/, '').trimEnd());
+    if (!L.some(s => s.trim())) return '';
+    return '<ul class="rpu">' + L.map(s => {
+      if (!s.trim()) return '<li class="sp"></li>';
+      const m = /^([^:]{1,32}):\s*(.*)$/.exec(s);
+      return m ? `<li><b>${esc(m[1])}:</b> ${m[2] ? esc(m[2]) : '<span class="rpm">…</span>'}</li>` : `<li>${esc(s)}</li>`;
+    }).join('') + '</ul>';
+  }
+
+  const INHALT = {
+    titel(f, rp, o) {
+      const L = (rp.folien || []).map((x, i) => ({ x, i })).filter(z => z.x.typ !== 'titel');
+      const E = rp.e || {};
+      return `<div class="rpt"><div class="rpt1">${esc(rp.art || 'Rapport')}</div><div class="rpt2">${rp.t ? hm(rp.t) : ''}${rp.ort ? ' · ' + esc(rp.ort) : ''}</div>
+        ${E.bez ? `<div class="rpt3">${esc(E.bez)}${E.adr ? `<small>${esc(E.adr)}</small>` : ''}</div>` : ''}</div>
+        ${L.length ? `<div class="rps">Ablauf</div><ol class="rpo">${L.map(z => `<li class="${z.i === o.idx ? 'on' : ''}">${esc(titel(z.x, rp))}</li>`).join('')}</ol>` : ''}${punkte(f.text)}`;
+    },
+    lage(f, rp) {
+      const E = rp.e || {}, W = rp.wx, now = Date.now();
+      const kv = [['Einsatz', esc(E.bez || '–')], ['Adresse', esc(E.adr || '–')], ['Alarm', E.t ? `${hm(E.t)} <span class="rpm">· seit ${dauer(now - E.t)}</span>` : '–']];
+      if (E.stufe) kv.push(['Stichwort', esc(E.stufe)]);
+      if (E.el) kv.push(['Einsatzleiter', esc(E.el)]);
+      if (W && (W.wind != null || W.temp != null)) kv.push(['Wetter', [W.wind != null ? `Wind ${Math.round(W.wind)} km/h${W.dir != null ? ' aus ' + richt(W.dir) : ''}` : '', W.boe != null ? 'Böen ' + Math.round(W.boe) + ' km/h' : '', W.temp != null ? Math.round(W.temp) + ' °C' : '', W.regen ? 'Niederschlag ' + W.regen + ' mm' : ''].filter(Boolean).map(esc).join(' · ')]);
+      return `<dl class="rpkv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>${punkte(f.text)}`;
+    },
+    ap(f, rp, o) {
+      const A = rp.ap, LT = window.LAGE_TYPEN; if (!A || !LT) return leer('Keine Absprachepunkte.') + punkte(f.text);
+      const adr = o.adr || ((ll, k) => k || ll[0].toFixed(5) + ', ' + ll[1].toFixed(5));
+      let n = 0;
+      const rows = LT.SYMBOL_TYPES.map(t => {
+        const r = A.find(x => x && x.id === t.id) || {}; const pts = r.pts || (r.p0 && r.p1 ? [r.p0, r.p1] : null);
+        let sub; if (pts && pts.length > 1) sub = esc(adr(pts[0], r.von)) + ' → ' + esc(adr(pts[pts.length - 1], r.bis)); else if (r.ll) sub = esc(adr(r.ll, r.adr)); else return '';
+        n++; return `<div class="rpr"><span class="rpi">${LT.svgDoc(t, 30)}</span><span class="rpx">${t.nr} ${esc(t.name)}<small>${sub}</small></span></div>`;
+      }).join('');
+      return (n ? rows : leer('Noch keine Absprachepunkte gesetzt.')) + punkte(f.text);
+    },
+    asue(f, rp) {
+      const A = rp.asue; if (!A) return leer('Keine Atemschutz-Überwachung zu diesem Einsatz.') + punkte(f.text);
+      const now = Date.now();
+      return `<div class="rpz"><span><b>${A.innen}</b> Trupps im Einsatz</span><span><b>${A.total}</b> total</span>${A.notfall ? '<span class="rot"><b>NOTFALL</b></span>' : ''}</div>
+        ${(A.trupps || []).slice(0, 10).map(t => `<div class="rpr${t.not ? ' nf' : t.rz ? ' rz' : ''}"><b>Trupp ${esc(t.nr)}</b><span class="rpx">${esc(t.auftrag || '')}</span><span class="rpv2">${t.not ? 'NOTFALL' : (t.rz ? 'Rückzug · ' : '') + (t.tIn ? dauer(now - t.tIn) : '')}</span></div>`).join('')}${punkte(f.text)}`;
+    },
+    mittel(f, rp) {
+      const M = rp.mittel; if (!M) return leer('Keine Mittel erfasst.') + punkte(f.text);
+      const fz = M.fz || [], ex = M.ex || [];
+      const gr = {}; ex.forEach(x => { (gr[x.gruppe || 'Partner'] = gr[x.gruppe || 'Partner'] || []).push(x.name); });
+      return `<div class="rpz"><span><b>${fz.length}</b> Fahrzeuge</span><span><b>${M.adf == null ? '–' : M.adf}</b> AdF</span><span><b>${ex.length}</b> Partner &amp; Externe</span></div>
+        ${fz.length ? `<div class="rps">Fahrzeuge</div><div class="rpc">${fz.map(n => `<span>${esc(n)}</span>`).join('')}</div>` : ''}
+        ${Object.entries(gr).map(([g, l]) => `<div class="rps">${esc(g)}</div><div class="rpc ex">${l.map(n => `<span>${esc(n)}</span>`).join('')}</div>`).join('')}${punkte(f.text)}`;
+    },
+    pend(f, rp) {
+      const P = rp.pend || [], now = Date.now();
+      return (P.length ? P.slice(0, 12).map(p => { const rot = p.bis && p.bis < now; return `<div class="rpr${rot ? ' rotl' : ''}"><span class="rpx">${esc(p.txt)}${p.wer ? ` <span class="rpm">(${esc(p.wer)})</span>` : ''}</span>${p.bis ? `<span class="rpv2">${rot ? 'überfällig ' : 'bis '}${hm(p.bis)}</span>` : ''}</div>`; }).join('') + (P.length > 12 ? leer('… und ' + (P.length - 12) + ' weitere') : '')
+        : leer('Keine offenen Pendenzen.')) + punkte(f.text);
+    },
+    prio(f, rp) {
+      const P = rp.prio || [];
+      return (P.length ? `<div class="rpl">${P.slice(0, 10).map(e => `<div class="rpr"><time>${hm(e.t)}</time><span class="rpx">${esc(e.text)}</span></div>`).join('')}</div>` : leer('Keine Prio-Meldungen.')) + punkte(f.text);
+    },
+    naechster(f, rp) {
+      const N = rp.next, now = Date.now();
+      if (!N) return leer('Noch kein nächster Rapport geplant.') + punkte(f.text);
+      const m = Math.ceil((N.t - now) / 60000);
+      return `<div class="rpt"><div class="rpt1">${esc(N.art)}</div><div class="rpt2 gross">${hm(N.t)}</div><div class="rpt3">${N.ort ? esc(N.ort) : ''}${m > 0 ? `<small>in ${m < 60 ? m + ' Min' : Math.floor(m / 60) + ' h ' + pad(m % 60)}</small>` : ''}</div></div>${punkte(f.text)}`;
+    },
+    text(f) { return punkte(f.text) || leer('(noch kein Text)'); }
+  };
+
+  /* Eine Folie als HTML. rp = Objekt vom Sender (folien = nur sichtbare), idx = Nummer der Folie (ab 0).
+     o.adr(ll, bekannt) liefert Adressen für Absprachepunkte; o.live = läuft auf dem ELW-Bildschirm (roter Punkt) */
+  function folie(rp, idx, o) {
+    o = o || {}; const L = rp && rp.folien || [], n = L.length;
+    if (!n) return `<div class="rpv"><div class="rpk"><span>${esc(rp && rp.art || 'Rapport')}</span></div><div class="rpb">${leer('Keine Folien vorbereitet.')}</div></div>`;
+    const i = Math.max(0, Math.min(n - 1, +idx || 0)), f = L[i];
+    let body = ''; try { body = (INHALT[f.typ] || INHALT.text)(f, rp, Object.assign({}, o, { idx: i })); } catch (e) { body = leer('Folie kann nicht angezeigt werden.'); }
+    return `<div class="rpv${f.typ === 'titel' || f.typ === 'naechster' ? ' mitte' : ''}">
+      <div class="rpk"><span>${o.live ? '<i class="rpd"></i>' : ''}${esc(rp.art || 'Rapport')}${rp.t ? ' · ' + hm(rp.t) : ''}</span><span>${i + 1} / ${n}</span></div>
+      ${f.typ === 'titel' ? '' : `<h3>${esc(titel(f, rp))}</h3>`}
+      <div class="rpb">${body}</div>
+      <div class="rpp">${L.map((_, k) => `<i class="${k < i ? 'rpdone' : k === i ? 'rpcur' : ''}"></i>`).join('')}</div></div>`;
+  }
+
+  const CSS = `
+.rpv{height:100%;display:flex;flex-direction:column;background:#121922;color:#e8edf2;border:.14em solid #c8102e;border-radius:.6em;padding:.7em .9em .6em;overflow:hidden;font-family:Barlow,system-ui,sans-serif;line-height:1.3}
+.rpv .rpk{flex:none;display:flex;justify-content:space-between;gap:1em;font-weight:700;font-size:.8em;letter-spacing:.06em;text-transform:uppercase;color:#9aa7b4}
+.rpv .rpd{display:inline-block;width:.75em;height:.75em;border-radius:50%;background:#ff3b3b;margin-right:.45em;vertical-align:-.05em;box-shadow:0 0 0 .18em rgba(255,59,59,.3)}
+.rpv h3{flex:none;margin:.25em 0 .45em;font:700 2.1em/1.05 "Barlow Condensed",sans-serif;color:#fff}
+.rpv .rpb{flex:1;min-height:0;overflow:hidden;-webkit-mask-image:linear-gradient(#000 88%,transparent);mask-image:linear-gradient(#000 88%,transparent)}
+.rpv.mitte .rpb{display:flex;flex-direction:column;justify-content:center}
+.rpv .rpp{flex:none;display:flex;gap:.25em;margin-top:.5em}.rpv .rpp i{flex:1;height:.28em;border-radius:.2em;background:#26313d}.rpv .rpp i.rpdone{background:#6b7885}.rpv .rpp i.rpcur{background:#c8102e}
+.rpv .rpm{color:#8794a1;margin:.3em 0}
+.rpv .rpu{margin:.2em 0 0;padding:0 0 0 1.1em;font-size:1.15em}.rpv .rpu li{margin:.18em 0}.rpv .rpu li.sp{list-style:none;height:.4em}.rpv .rpu b{color:#fff}
+.rpv .rpt{text-align:center;margin-bottom:.6em}
+.rpv .rpt1{font:700 2.6em/1 "Barlow Condensed",sans-serif;color:#fff}
+.rpv .rpt2{font:700 1.7em/1.1 "Barlow Condensed",sans-serif;color:#f2b705;margin-top:.15em}.rpv .rpt2.gross{font-size:4.2em;color:#fff}
+.rpv .rpt3{font-size:1.15em;font-weight:600;margin-top:.4em}.rpv .rpt3 small{display:block;font-size:.85em;color:#9aa7b4;font-weight:500}
+.rpv .rps{font-size:.8em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9aa7b4;margin:.6em 0 .25em}
+.rpv .rpo{margin:0;padding-left:1.4em;font-size:1.1em;columns:2;column-gap:1.4em}.rpv .rpo li{margin:.12em 0;break-inside:avoid}.rpv .rpo li.on{color:#f2b705;font-weight:700}
+.rpv .rpkv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.35em 1em;margin:0 0 .5em;font-size:1.15em}.rpv .rpkv dt{color:#9aa7b4;font-weight:600}.rpv .rpkv dd{margin:0;font-weight:600}
+.rpv .rpr{display:flex;align-items:center;gap:.6em;padding:.38em 0;border-top:.06em solid #26313d;font-size:1.08em}.rpv .rpr:first-child{border-top:0}
+.rpv .rpr b{flex:none}.rpv .rpr time{flex:none;font-weight:700;color:#9aa7b4;font-variant-numeric:tabular-nums}
+.rpv .rpx{flex:1;min-width:0}.rpv .rpx small{display:block;color:#9aa7b4;font-size:.85em}
+.rpv .rpv2{flex:none;font-weight:700;font-variant-numeric:tabular-nums}
+.rpv .rpr.nf{background:#c8102e;color:#fff;border-radius:.3em;padding-inline:.4em}.rpv .rpr.rz{background:#f2b705;color:#111;border-radius:.3em;padding-inline:.4em}
+.rpv .rpr.rotl{border-left:.3em solid #ff3b3b;padding-left:.4em}.rpv .rpr.rotl .rpv2{color:#ff6b6b}
+.rpv .rpi{flex:none;width:1.9em;height:1.9em;background:#fff;border-radius:.25em;display:grid;place-items:center}.rpv .rpi svg{width:1.6em;height:1.6em;display:block}
+.rpv .rpz{display:flex;flex-wrap:wrap;gap:.3em 1.2em;font-size:1.1em;color:#c5ced8;margin-bottom:.3em}.rpv .rpz b{font:700 1.7em/1 "Barlow Condensed",sans-serif;color:#fff;margin-right:.2em}.rpv .rpz .rot b{color:#ff5a5a}
+.rpv .rpc{display:flex;flex-wrap:wrap;gap:.3em}.rpv .rpc span{background:#26313d;border-radius:.35em;padding:.15em .5em;font-weight:700}.rpv .rpc.ex span{background:#1d2a38;color:#c5ced8}`;
+  function css() { if (document.getElementById('fwrp-css')) return; const s = document.createElement('style'); s.id = 'fwrp-css'; s.textContent = CSS; document.head.appendChild(s); }
+
+  window.FWRapport = { TYPEN, TYP, VORLAGEN, vorlageFuer, clean, sichtbar, titel, folie, css, uid,
+    neu: (art) => VORLAGEN[vorlageFuer(art)].folien().map(f => ({ id: uid(), ...f })) };
+})();

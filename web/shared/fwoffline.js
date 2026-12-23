@@ -31,7 +31,7 @@ const LK = 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/defaul
 const PARALLEL = 6, PER_SEC = 15, LB_KB = 25, LK_KB = 18;
 // Feuerwehr-Apps mit eigenem Service Worker (nicht: arbeitszeit = anderes Projekt, privat = Polizei)
 const APPS = ['start', 'einsatzleiter', 'fu', 'asue', 'journal', 'bilder', 'checkliste', 'plaene', 'strasse', 'gefahrgut', 'wiki', 'anleitungen',
-  'mehrfach', 'mittel', 'alarmstufe', 'fuehrung', 'route', 'wasser', 'alarm', 'elw', 'aufgebot', 'schicht', 'schaden', 'teilen', 'fahrtenbuch', 'material', 'archiv', 'einstellungen'];
+  'mehrfach', 'mittel', 'alarmstufe', 'fuehrung', 'rapport', 'route', 'wasser', 'alarm', 'elw', 'aufgebot', 'schicht', 'schaden', 'teilen', 'fahrtenbuch', 'material', 'archiv', 'einstellungen'];
 const TEILE = [
   { id: 'apps', name: 'Apps ohne Internet öffnen', info: 'Alle Feuerwehr-Apps und die Lagekarte starten auch ohne Internet.' },
   { id: 'grunddaten', name: 'Grunddaten', info: 'Feuerwehr, Personen, Fahrzeuge, Geräte und Standard-Distanz der Pläne.' },

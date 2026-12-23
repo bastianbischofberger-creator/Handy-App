@@ -629,7 +629,7 @@ const need = () => { if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return
 // Rolle bearbeiten
 // Gruppen für die Übersicht (Apps, die hier fehlen, erscheinen unter «Weitere Apps»)
 const GRUPPEN = [
-  ['Im Einsatz', ['einsatzleiter', 'fu', 'fuehrung', 'lagekarte', 'journal', 'mittel', 'asue', 'mehrfach', 'checkliste', 'bilder', 'wasser', 'strasse', 'gefahrgut', 'route']],
+  ['Im Einsatz', ['einsatzleiter', 'fu', 'fuehrung', 'rapport', 'lagekarte', 'journal', 'mittel', 'asue', 'mehrfach', 'checkliste', 'bilder', 'wasser', 'strasse', 'gefahrgut', 'route']],
   ['Alarm', ['aufgebot', 'alarmstufe', 'alarm', 'elw']],
   ['Planung & Wissen', ['plaene', 'schicht', 'wiki', 'anleitungen', 'teilen', 'schaden']],
   ['Verwaltung', ['fahrtenbuch', 'material', 'archiv', 'einstellungen']]
