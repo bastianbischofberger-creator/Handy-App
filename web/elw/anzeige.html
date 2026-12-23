@@ -43,6 +43,10 @@ body.vs{cursor:default}
 .sync.ok::before{background:#5ee08f}.sync.warn::before{background:#f2b705}.sync.err::before{background:#fff;outline:.3vh solid #000}
 .not{flex:none;background:#fff;color:#c8102e;font:800 4.4vh/1 "Barlow Condensed",sans-serif;text-align:center;padding:1.2vh;letter-spacing:.08em;animation:bl 1s steps(2) infinite}
 @keyframes bl{50%{background:#c8102e;color:#fff}}
+/* Mayday (Atemschutzüberwachung): gelb-schwarz wie der Atemschutznotfall in der App, laufende Zeit */
+.not.may{display:flex;justify-content:center;align-items:center;gap:3vw;background:#16181a;color:#ffe600;font-size:6vh;padding:1vh;border-top:1vh solid transparent;border-bottom:1vh solid transparent;border-image:repeating-linear-gradient(-45deg,#ffe600 0 2vh,#16181a 2vh 4vh) 10;animation:none}
+.not.may[hidden]{display:none}.not.may b{color:#fff;font-variant-numeric:tabular-nums}
+.box.may{border-color:#ffe600;border-width:.5vh}.row.may{background:#16181a;color:#ffe600;border:.3vh solid #ffe600;border-radius:.8vh;padding-inline:.6vw}.row.may .r{color:#fff}
 .zu{flex:none;background:#2a3440;color:#e8edf2;text-align:center;font-weight:700;font-size:2.6vh;padding:.8vh}
 /* Felder */
 #grid{flex:1;min-height:0;display:grid;gap:1.4vh;padding:1.4vh}
@@ -154,6 +158,7 @@ body.vs{cursor:default}
 <script src="../shared/lagetypen.js?v=3"></script>
 <script src="../shared/fwrapport.js?v=5"></script>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
-<script type="module" src="anzeige.js?v=1.6.0"></script>
+<script src="../shared/fwmayday.js?v=1"></script>
+<script type="module" src="anzeige.js?v=1.7.0"></script>
 </body>
 </html>

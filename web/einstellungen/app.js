@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.24.1';
+const VERSION = '1.25.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -87,6 +87,11 @@ function start() {
     if (!d.exists() && d.metadata.fromCache) return;
     const v = d.exists() ? d.data().rh : null; S.rhStd = RH_W.includes(v) ? v : 10; S.rhSrv = true; if (!S.rhDirty) S.rhSel = S.rhStd; renderRh();
   }, e => console.warn('config/einsatzleiter', e));
+  // Atemschutzüberwachung: Mayday-Checkliste (config/settings Feld «mayday», shared/fwmayday.js)
+  F.onSnapshot(F.doc(fs, 'config', 'settings'), d => {
+    if (!d.exists() && d.metadata.fromCache) return;
+    S.mdSrv = d.exists() ? d.data().mayday || null : null; if (!S.mdDirty) S.mdE = null; if (S.tab === 'asue') renderMd();
+  }, e => console.warn('config/settings', e));
   // Rapporte: Standard-Folien pro Rapportart (config/rapport, shared/fwrapport.js)
   if (window.FWRapport) FWRapport.watch(F, fs, () => { if (!S.rpDirty) S.rpE = null; renderRap(); });
   // Einsatzdaten teilen: Standard-Auswahl (config/teilen)
@@ -185,7 +190,7 @@ function render() {
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
   $('#pWorte').hidden = S.tab !== 'worte'; if (window.FWDiktat) $('#cW').textContent = FWDiktat.parseList(FWDiktat.words()).length || '';
-  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pEL').hidden = S.tab !== 'el'; $('#pRap').hidden = S.tab !== 'rapport';
+  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pEL').hidden = S.tab !== 'el'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
   $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
   $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
   if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
@@ -202,6 +207,7 @@ function render() {
   if (S.tab === 'wiki') return renderWiki();
   if (S.tab === 'el') return renderRh();
   if (S.tab === 'rapport') return renderRap();
+  if (S.tab === 'asue') return renderMd();
   if (S.tab === 'allg') {
     const f = $('#fOrg'), P = S.pf || {};
     if (!S.orgDirty) {
@@ -425,6 +431,36 @@ $('#bRpSave').onclick = async () => {
   catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
   R.setVorlagen({ vorlagen: v }); S.rpDirty = false; S.rpE = null; renderRap();
   el.textContent = '✓ Gespeichert: neue Rapporte bekommen diese Folien'; el.style.color = 'var(--ok)'; msg('Gespeichert');
+};
+/* Atemschutzüberwachung: Mayday-Checkliste (Firestore config/settings { mayday: [Text, …] }, gelesen von der ASÜ).
+   Bastian 2026-12-23: «die Checkliste für Mayday soll in den Einstellungen angepasst werden können». */
+function renderMd() {
+  const box = $('#mdList'), M = window.FWMayday; if (!box || !M) return;
+  if (!S.mdE) { S.mdE = M.liste({ mayday: S.mdSrv }); S.mdDirty = false; }
+  const L = S.mdE, dis = S.user ? '' : ' disabled';
+  box.innerHTML = '<li style="grid-template-columns:24px minmax(0,1fr)"><span class="nr">✓</span><span class="mute" style="font-size:15px">Einsatzleiter informiert <small>(automatisch, fest)</small></span></li>'
+    + L.map((t, i) => `<li data-i="${i}"><span class="nr">${i + 1}</span><input data-k="t" maxlength="120" value="${esc(t)}" placeholder="z. B. Sanität bereitstellen"${dis}>
+      <span class="bt"><button type="button" data-m="-1" title="Nach oben"${i && S.user ? '' : ' disabled'}>▲</button><button type="button" data-m="1" title="Nach unten"${i < L.length - 1 && S.user ? '' : ' disabled'}>▼</button><button type="button" data-x class="danger" title="Punkt entfernen"${dis}>✕</button></span></li>`).join('');
+  $('#bMdAdd').disabled = !S.user || L.length >= 15; $('#bMdSave').disabled = $('#bMdStd').disabled = !S.user;
+}
+const mdSet = fn => { fn(S.mdE); S.mdDirty = true; $('#mdErr').style.color = ''; $('#mdErr').textContent = ''; renderMd(); };
+$('#mdList').addEventListener('input', e => { const li = e.target.closest('[data-i]'); if (!li || !e.target.matches('[data-k]')) return; S.mdE[+li.dataset.i] = e.target.value; S.mdDirty = true; $('#mdErr').textContent = ''; });
+$('#mdList').addEventListener('click', e => {
+  const li = e.target.closest('[data-i]'); if (!li) return; const i = +li.dataset.i, m = e.target.closest('[data-m]');
+  if (m) return mdSet(L => { const j = i + +m.dataset.m; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; });
+  if (e.target.closest('[data-x]')) return mdSet(L => { L.splice(i, 1); });
+});
+$('#bMdAdd').onclick = () => { mdSet(L => { if (L.length < 15) L.push(''); }); const ins = $('#mdList').querySelectorAll('input'); if (ins.length) ins[ins.length - 1].focus(); };
+$('#bMdStd').onclick = () => { mdSet(L => { L.splice(0, L.length, ...window.FWMayday.STD); }); $('#mdErr').textContent = 'Eingebaute Checkliste geladen – mit «Checkliste speichern» übernehmen.'; };
+$('#bMdSave').onclick = async () => {
+  const el = $('#mdErr'), M = window.FWMayday; el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Bitte zuerst anmelden.'; return; }
+  const L = M.clean(S.mdE); if (!L.length) { el.textContent = 'Mindestens einen Punkt eintragen.'; return; }
+  el.textContent = 'Speichert …';
+  try { await F.setDoc(F.doc(fs, 'config', 'settings'), { mayday: L }, { merge: true }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  S.mdSrv = L; S.mdDirty = false; S.mdE = null; renderMd();
+  el.textContent = '✓ Gespeichert: der nächste Mayday zeigt diese Checkliste'; el.style.color = 'var(--ok)'; msg('Gespeichert');
 };
 /* Einsatzdaten teilen: Standard-Auswahl (Firestore config/teilen { felder }). Ohne Dokument gilt die eingebaute Auswahl. */
 function renderTeilen() {

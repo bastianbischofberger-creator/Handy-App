@@ -1,8 +1,8 @@
 /* Service Worker: macht die App offline verfügbar.
    Nach jedem Update der App-Dateien hier die Versionsnummer erhöhen. */
 importScripts('../shared/fwoffline-sw.js'); // Offlinemodus: Kartenkacheln aus dem Gerät
-const CACHE = 'es-1.24.1';
-const SHELL = ['../shared/symbole/material.svg', '../shared/symbole/alarmstufe.svg', '../shared/symbole/einsatzleiter.svg', '../shared/symbole/wiki.svg', '../shared/symbole/teilen.svg', '../shared/symbole/plaene.svg', '../shared/fwdiktat.js', '../shared/fwoffline.js', '../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwmusterplaene.js', '../shared/fwmusterwiki.js', '../shared/fwcl.js', './', './index.html', './app.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './config.js', '../shared/fwsync.js', '../shared/fwui.js', '../shared/fwstamm.js', '../shared/fwzugriff.js', '../shared/fwplattform.js', '../shared/fwteilen.js', '../shared/fwnach.js'];
+const CACHE = 'es-1.25.0';
+const SHELL = ['../shared/symbole/material.svg', '../shared/symbole/alarmstufe.svg', '../shared/symbole/einsatzleiter.svg', '../shared/symbole/wiki.svg', '../shared/symbole/teilen.svg', '../shared/symbole/plaene.svg', '../shared/fwdiktat.js', '../shared/fwoffline.js', '../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwmusterplaene.js', '../shared/fwmusterwiki.js', '../shared/fwcl.js', './', './index.html', './app.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './config.js', '../shared/fwsync.js', '../shared/fwui.js', '../shared/fwstamm.js', '../shared/fwzugriff.js', '../shared/fwplattform.js', '../shared/fwteilen.js', '../shared/fwnach.js', '../shared/fwmayday.js'];
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const EXTRA = [];
 const FBMODS = [FB + 'firebase-app.js', FB + 'firebase-auth.js', FB + 'firebase-firestore.js'];

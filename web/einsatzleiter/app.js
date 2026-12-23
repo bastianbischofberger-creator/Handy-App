@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.36.0';
+const VERSION = '1.37.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -321,18 +321,36 @@ const isEG = f => /^(eg|erdgeschoss|parterre)$/i.test(f.replace(/\s+/g, ''));
 function tBadge(T) {
   const ps = (T.members || []).map(m => m.readings && m.readings.length ? m.readings[m.readings.length - 1].p : null).filter(p => p != null);
   const p = ps.length ? Math.min(...ps) : null, min = T.tIn ? Math.floor((Date.now() - T.tIn) / 60000) : null;
-  return `<span class="tb ${T.status}${p != null && p < 100 ? ' low' : ''}">${T.rett ? '🪓 ' : ''}${esc(T.nr)}${p != null ? ` <small>${p} bar</small>` : ''}${min != null && T.status !== 'bereit' ? ` <small>${min}'</small>` : ''}</span>`;
+  const M = mayAkt(); return `<span class="tb ${T.status}${p != null && p < 100 ? ' low' : ''}${M && M.tid && M.tid === T.id ? ' may' : ''}">${T.rett ? '🪓 ' : ''}${esc(T.nr)}${p != null ? ` <small>${p} bar</small>` : ''}${min != null && T.status !== 'bereit' ? ` <small>${min}'</small>` : ''}</span>`;
 }
+/* Mayday aus der Atemschutzüberwachung (shared/fwmayday.js): Streifen oben, Feld gestreift, Trupp im Haus markiert */
+const mayAkt = () => window.FWMayday && S.E && S.asue ? FWMayday.aktiv(S.asue) : null;
+function mayInfo(M) {
+  const T = M.tid ? S.teams.find(t => t.id === M.tid) : null, ps = T ? (T.members || []).map(m => m.readings && m.readings.length ? m.readings[m.readings.length - 1].p : null).filter(p => p != null) : [];
+  const rt = S.teams.find(t => t.rett && t.fuer && String(t.fuer) === String(M.nr) && (t.status === 'innen' || t.status === 'rueckzug')), rb = S.teams.filter(t => t.rett && t.status === 'bereit' && !t.hidden);
+  return [FWMayday.wer(T ? { nr: T.nr, stock: T.stock } : M), T && T.kanal ? 'Funk ' + T.kanal : '', ps.length ? 'tiefster Druck ' + Math.min(...ps) + ' bar' : '',
+    rt ? 'Rettungstrupp ' + rt.nr + ' eingesetzt' : rb.length ? 'Rettungstrupp ' + rb.map(t => t.nr).join(', ') + ' bereit' : 'kein Rettungstrupp bereit'].filter(Boolean).join(' · ');
+}
+function renderMay() {
+  const M = mayAkt(), b = $('#elMay'), card = document.querySelector('.wg>.card[data-feld=bau]'); if (!b) return;
+  if (card) card.classList.toggle('may', !!M);
+  if (!M) { if (!b.hidden) { b.hidden = true; b.innerHTML = ''; } return; }
+  b.hidden = false;
+  b.innerHTML = `<span class="t">⚠ MAYDAY</span><span class="tm" data-may="${+M.t}">${FWMayday.uhr(Date.now() - M.t)}</span><span class="tx">${esc(mayInfo(M))}</span><a href="../asue/">Atemschutz öffnen</a>`;
+}
+setInterval(() => { document.querySelectorAll('[data-may]').forEach(x => { x.textContent = FWMayday.uhr(Date.now() - +x.dataset.may); }); }, 1000);
 function renderBau() {
   const el = $('#bau'); if (!S.E) return;
+  renderMay();
   // zugeklappt: neue Trupps / Wechsel blinken leicht; Rückzug oder Atemschutznotfall immer rot im Titel
   if (window.FWFelder) { const v = S.teams.filter(t => !t.hidden), al = v.filter(t => (t.status === 'rueckzug') || ((t.status === 'innen') && (t.inNot || t.fuer)));
-    FWFelder.mark('bau', v.map(t => t.nr + ':' + t.status + ':' + (t.stock || '')).sort().join(','), al.length ? (al.some(t => t.inNot || t.fuer) ? 'Atemschutznotfall' : 'Rückzug') + ' · Trupp ' + al.map(t => t.nr).join(', ') : ''); }
+    FWFelder.mark('bau', v.map(t => t.nr + ':' + t.status + ':' + (t.stock || '')).sort().join(',') + (mayAkt() ? ':may' : ''), mayAkt() ? 'MAYDAY · ' + FWMayday.wer(mayAkt()) : al.length ? (al.some(t => t.inNot || t.fuer) ? 'Atemschutznotfall' : 'Rückzug') + ' · Trupp ' + al.map(t => t.nr).join(', ') : ''); }
   if (!S.asue) { el.innerHTML = '<p class="empty">Keine Atemschutzüberwachung zu diesem Einsatz. In der Atemschutzüberwachung den Einsatz von der Startseite öffnen.</p>'; return; }
   const fl = String(S.asue.floors || S.floorsDef || '').split(',').map(f => f.trim()).filter(Boolean);
   const vis = S.teams.filter(t => !t.hidden), inside = vis.filter(t => t.status === 'innen' || t.status === 'rueckzug'), nr = (a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true });
   const cnt = s => vis.filter(t => t.status === s).length, egI = fl.findIndex(isEG);
-  let h = `<div class="sums"><div><span>im Gebäude</span><b>${inside.length}</b></div><div><span>bereit</span><b>${cnt('bereit')}</b></div><div><span>draussen</span><b>${cnt('draussen')}</b></div></div><div class="bau">`;
+  const M = mayAkt();
+  let h = (M ? `<div class="mline"><span>MAYDAY ${esc(FWMayday.wer(M))}</span><b data-may="${+M.t}">${FWMayday.uhr(Date.now() - M.t)}</b></div>` : '') + `<div class="sums"><div><span>im Gebäude</span><b>${inside.length}</b></div><div><span>bereit</span><b>${cnt('bereit')}</b></div><div><span>draussen</span><b>${cnt('draussen')}</b></div></div><div class="bau">`;
   // Haus wie in der Atemschutzüberwachung (Bastian 2026-12-23 «Dach als Dach»): oberstes Stockwerk «Dach» = Giebel mit den Trupps darin, sonst ein leeres Dach
   const hasDach = /^dach/i.test(fl[fl.length - 1] || '');
   if (!hasDach) h += '<div class="roof"></div>';

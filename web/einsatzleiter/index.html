@@ -373,6 +373,16 @@ dialog.bid[open]{display:flex}
 .pick li button{width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;min-height:56px}
 .pick li button b{display:block}.pick li small{color:var(--mute)}
 .top .sync{color:#fff;margin-left:auto}
+/* Mayday aus der Atemschutzüberwachung: Streifen über allen Feldern (gelb-schwarz wie der Atemschutznotfall) */
+.elmay{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;margin:0 0 10px;padding:6px 12px;border-radius:12px;border:7px solid transparent;background:linear-gradient(#16181a,#16181a) padding-box,repeating-linear-gradient(-45deg,#ffe600 0 14px,#16181a 14px 28px) border-box;color:#fff;font:600 16px Barlow,sans-serif}
+.elmay[hidden]{display:none}
+.elmay .t{font:800 28px/1 "Barlow Condensed",sans-serif;color:#ffe600;letter-spacing:.06em}
+.elmay .tm{font:800 28px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.elmay .tx{flex:1 1 220px;min-width:0}
+.elmay a{background:#ffe600;color:#16181a;border-radius:8px;padding:7px 14px;font-weight:700;text-decoration:none;min-height:34px;display:inline-flex;align-items:center}
+.wg>.card[data-feld=bau].may{border:5px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,repeating-linear-gradient(-45deg,#ffe600 0 12px,#16181a 12px 24px) border-box}
+.mline{background:#16181a;color:#ffe600;font:800 18px "Barlow Condensed",sans-serif;padding:6px 10px;border-radius:8px;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}.mline b{color:#fff;font-variant-numeric:tabular-nums}
+.tb.may{background:#16181a !important;color:#ffe600 !important;outline:3px solid #ffe600}
 </style>
 </head>
 <body>
@@ -387,6 +397,7 @@ dialog.bid[open]{display:flex}
   <span class="sync" id="sync">Startet …</span>
 </header>
 <main>
+<div class="elmay" id="elMay" hidden></div>
 
   <section id="vNone" class="card" hidden>
     <h2>Kein Einsatz geöffnet</h2>
@@ -505,8 +516,9 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwmittel.js?v=6"></script>
 <script src="../shared/fwnach.js?v=3"></script>
 <script src="../shared/fwrapport.js?v=5"></script>
-<script src="../shared/fwelw.js?v=8"></script>
+<script src="../shared/fwmayday.js?v=1"></script>
+<script src="../shared/fwelw.js?v=9"></script>
 <script src="felder.js?v=20"></script>
-<script type="module" src="app.js?v=1.36.0"></script>
+<script type="module" src="app.js?v=1.37.0"></script>
 </body>
 </html>

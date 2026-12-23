@@ -175,6 +175,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <div class="grp"><span class="gl">4 · Apps</span><div class="gb">
       <!-- Gleiche Reihenfolge und gleiche Namen wie die Kacheln auf der Startseite -->
       <button type="button" data-t="el">Einsatzleiter</button>
+      <button type="button" data-t="asue">Atemschutzüberwachung</button>
       <button type="button" data-t="rapport">Rapporte</button>
       <button type="button" data-t="alarmstufen">Alarmstufe <small id="cA"></small></button>
       <button type="button" data-t="wiki"><span data-fw-wiki>RTL Wiki</span></button>
@@ -278,6 +279,15 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <p class="err" id="rhErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bRhStd">Intervall speichern</button></div>
     </form>
+  </section>
+  <section class="card" id="pAsue" hidden>
+    <div class="apph"><span class="appico" style="--c:#c8102e" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/asue.svg" alt=""></span><h2>Atemschutzüberwachung</h2><a class="btn" href="../asue/">Zur App ›</a></div>
+    <div class="sec">MAYDAY-CHECKLISTE</div>
+    <p class="mute" style="margin:0 0 8px;font-size:14.5px">Diese Punkte zeigt die Atemschutzüberwachung nach dem Auslösen eines Mayday zum Abhaken. Jeder abgehakte Punkt kommt mit der Uhrzeit ins Journal. Ein Punkt mit dem Wort «Rettungstrupp» bekommt den Knopf, der den Rettungstrupp direkt einsetzt. «Einsatzleiter informiert» steht immer zuoberst und wird automatisch abgehakt. Gilt für jeden neuen Mayday.</p>
+    <ol class="rpE" id="mdList"></ol>
+    <div class="rpAdd"><button type="button" id="bMdAdd">＋ Punkt</button></div>
+    <p class="err" id="mdErr"></p>
+    <div class="dbtn" style="justify-content:flex-start"><button type="button" class="pri" id="bMdSave">Checkliste speichern</button><button type="button" id="bMdStd">Eingebaute Checkliste laden</button></div>
   </section>
   <section class="card" id="pRap" hidden>
     <div class="apph"><span class="appico" style="--c:#9c2a5b" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/rapport.svg" alt=""></span><h2>Rapporte</h2><a class="btn" href="../rapport/">Zur App ›</a></div>
@@ -460,6 +470,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwcl.js?v=1"></script>
 <script src="../shared/fwrapport.js?v=5"></script>
-<script type="module" src="app.js?v=1.24.0"></script>
+<script src="../shared/fwmayday.js?v=1"></script>
+<script type="module" src="app.js?v=1.25.0"></script>
 </body>
 </html>

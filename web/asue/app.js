@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.19.0';
+const VERSION = '3.20.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -298,7 +298,8 @@ function card(T) {
     draussen: `<button data-a="again" class="pri">Erneut einsetzen</button><button data-a="hide" class="ghost">Von der Tafel nehmen</button>`
   }[T.status];
   const inNot = T.inNot && (T.status === 'innen' || T.status === 'rueckzug');
-  return `<article class="card${T.rett ? ' rett' : ''}${inNot ? ' innot' : ''}" id="c-${T.id}" data-id="${T.id}">${inNot ? `<div class="innotbar">⚠ IN NOT – Rettungstrupp ${esc(T.inNot)} unterwegs</div>` : ''}
+  const MY = mayIs(T) ? mayM() : null;
+  return `<article class="card${T.rett ? ' rett' : ''}${inNot ? ' innot' : ''}${MY ? ' may' : ''}" id="c-${T.id}" data-id="${T.id}">${MY ? `<div class="maybar"><span>⚠ MAYDAY</span><b data-may="${+MY.t}">${FWMayday.uhr(Date.now() - MY.t)}</b></div>` : ''}${inNot ? `<div class="innotbar">⚠ IN NOT – Rettungstrupp ${esc(T.inNot)} unterwegs</div>` : ''}
   <header><div class="nr">${esc(T.nr)}${window.ASUE_ICONS ? `<span class="nri">${window.ASUE_ICONS.html(aufKeys(T))}</span>` : ''}</div><div class="hd">
     <div class="auftrag">${T.rett ? `<span class="rtag" title="Rettungstrupp">${AXE}<span>Rettungstrupp</span></span> ` : ''}${T.fuer && (T.status === 'innen' || T.status === 'rueckzug') ? `<span class="notf" title="Atemschutznotfall für ${/^\d/.test(T.fuer) ? 'Trupp ' : ''}${esc(T.fuer)}">NOTFALL ${/^\d/.test(T.fuer) ? 'T' + esc(T.fuer) : '?'}</span> ` : ''}${esc(aufText(T) || 'Kein Auftrag erfasst')}</div>
     <div class="row">${T.stock && T.status !== 'draussen' ? `<button type="button" class="stk" data-a="stock">${esc(T.stock)}</button>` : ''}${T.by ? (mine(T) ? `<span class="own me" title="Überwacht von ${esc(ownerName(T))} (du)">${esc(ownerShort(T))}</span>` : `<button type="button" class="own" data-a="take" title="Überwacht von ${esc(ownerName(T))} – antippen, um den Trupp selbst zu übernehmen">${esc(ownerShort(T))}</button>`) : ''}<span class="kanal"><span class="fw">Funk </span>${esc(T.kanal || '–')}</span>${T.runde > 1 ? `<span class="kanal">${T.runde}. Einsatz</span>` : ''}${eqHtml(T)}<span class="st st-${T.status}">${STL[T.status]}</span><span class="lbl d">Druckkontrolle fällig</span><span class="lbl a">RÜCKZUG!</span></div></div></header>
@@ -308,7 +309,7 @@ function card(T) {
 }
 // dringend = muss auch unter «Meine» immer sichtbar sein (Alarm, Kontrolle fällig, bald Rückzug, Notfall)
 function urgent(T, now) {
-  if ((T.status === 'innen' || T.status === 'rueckzug') && (T.inNot || T.fuer)) return true;
+  if ((T.status === 'innen' || T.status === 'rueckzug') && (T.inNot || T.fuer || mayIs(T))) return true;
   if (!active(T)) return false;
   const n = now || Date.now(), k = tCalc(T, n);
   return n >= k.nextCheck || (T.status === 'innen' && k.tRz - n < 180000);
@@ -322,11 +323,11 @@ function render() {
   set('sub', [S.settings.org, S.meta.ereignis].filter(Boolean).join(' · '));
   renderFw(); if (isDash()) renderDash(); publishLage();
   for (const i of document.querySelectorAll('[data-m]')) if (document.activeElement !== i) i.value = S.meta[i.dataset.m] || '';
-  const g = $('#grid');
-  if (!vis.length && all.length) g.innerHTML = fltBar + '<div class="empty" style="grid-column:1/-1"><h2>Keine eigenen Trupps</h2><p>Alle Trupps auf der Tafel gehören anderen Überwachern. «Alle Trupps» zeigt sie.</p></div>';
-  else if (!vis.length) g.innerHTML = `<div class="empty" style="grid-column:1/-1"><h2>Noch kein Trupp auf der Tafel</h2><p>Erfasse Trupp-Nummer, Funkkanal, Auftrag und die Namen mit Anfangsdruck. Beim Eingang startet die Überwachung.</p><div class="row"><button class="pri" data-g="add">+ Trupp erfassen</button></div></div>`;
+  const g = $('#grid'), mp = mayPanel();
+  if (!vis.length && all.length) g.innerHTML = mp + fltBar + '<div class="empty" style="grid-column:1/-1"><h2>Keine eigenen Trupps</h2><p>Alle Trupps auf der Tafel gehören anderen Überwachern. «Alle Trupps» zeigt sie.</p></div>';
+  else if (!vis.length) g.innerHTML = mp + `<div class="empty" style="grid-column:1/-1"><h2>Noch kein Trupp auf der Tafel</h2><p>Erfasse Trupp-Nummer, Funkkanal, Auftrag und die Namen mit Anfangsdruck. Beim Eingang startet die Überwachung.</p><div class="row"><button class="pri" data-g="add">+ Trupp erfassen</button></div></div>`;
   else { const o = { innen: 0, rueckzug: 1, bereit: 2, draussen: 3 };
-    g.innerHTML = fltBar + [...vis].sort((a, b) => o[a.status] - o[b.status] || String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true })).map(card).join(''); }
+    g.innerHTML = mp + fltBar + [...vis].sort((a, b) => o[a.status] - o[b.status] || String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true })).map(card).join(''); }
   $('#personen').innerHTML = personal().map(p => `<option value="${esc(pName(p))}">${esc([p.rang, p.nr ? 'Nr. ' + p.nr : ''].filter(Boolean).join(' · '))}</option>`).join('');
   $('#kanaele').innerHTML = [...new Set([...presets(), ...S.teams.map(t => t.kanal).filter(Boolean)])].map(k => `<option value="${esc(k)}">`).join('');
   const SPK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>';
@@ -408,9 +409,11 @@ function tick() {
       set('k1-' + T.id, dur(T.tOut - T.tIn)); set('k2-' + T.id, '–'); set('k3-' + T.id, hm(T.tOut));
     }
     if (!c) { if (cls || T.inNot || T.fuer) reRender = true; continue; } // unter «Meine» ausgeblendeter Trupp wird dringend → sofort zeigen
-    const nc = 'card' + (T.rett ? ' rett' : '') + (T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : '') + (cls ? ' ' + cls : ''); if (c.className !== nc) c.className = nc;
-    const bd = document.getElementById('b-' + T.id); if (bd) { const bc = 'tbg ' + T.status + (T.rett ? ' rett' : '') + (T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : '') + (cls ? ' ' + cls : ''); if (bd.className !== bc) bd.className = bc; }
+    const mz = mayIs(T) ? ' may' : '';
+    const nc = 'card' + (T.rett ? ' rett' : '') + (T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : '') + (cls ? ' ' + cls : '') + mz; if (c.className !== nc) c.className = nc;
+    const bd = document.getElementById('b-' + T.id); if (bd) { const bc = 'tbg ' + T.status + (T.rett ? ' rett' : '') + (T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : '') + (cls ? ' ' + cls : '') + (mz ? ' maytb' : ''); if (bd.className !== bc) bd.className = bc; }
   }
+  if (window.FWMayday) document.querySelectorAll('[data-may]').forEach(x => { x.textContent = FWMayday.uhr(now - +x.dataset.may); });
   if (reRender) render();
 }
 
@@ -685,7 +688,7 @@ const countOG = fl => fl.filter(f => /^\d+\. ?OG$/i.test(f)).length, countUG = f
 const isEG = f => /^(eg|erdgeschoss|parterre)$/i.test(f.replace(/\s+/g, ''));
 // Rettungstrupp behält nur seine Axt – keine Auftrags-Symbole
 const aufKeys = T => window.ASUE_ICONS && !T.rett ? window.ASUE_ICONS.keys([T.auftrag, T.zusatz].filter(Boolean).join(' ')) : [];
-function badge(T, extra) { return `<button type="button" class="tbg ${T.status}${T.rett ? ' rett' : ''}${T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : ''}" id="b-${T.id}" data-st="${esc(T.id)}" title="${T.rett ? 'Rettungstrupp' : 'Trupp'} ${esc(T.nr)}${T.stock ? ' · ' + esc(T.stock) : ''}${T.auftrag ? ' · ' + esc(T.auftrag) : ''}">${T.rett ? AXE : ''}${window.ASUE_ICONS ? window.ASUE_ICONS.html(aufKeys(T)) : ''}${esc(T.nr)}${extra ? `<small>${esc(extra)}</small>` : ''}</button>`; }
+function badge(T, extra) { return `<button type="button" class="tbg ${T.status}${T.rett ? ' rett' : ''}${T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : ''}${mayIs(T) ? ' maytb' : ''}" id="b-${T.id}" data-st="${esc(T.id)}" title="${T.rett ? 'Rettungstrupp' : 'Trupp'} ${esc(T.nr)}${T.stock ? ' · ' + esc(T.stock) : ''}${T.auftrag ? ' · ' + esc(T.auftrag) : ''}">${T.rett ? AXE : ''}${window.ASUE_ICONS ? window.ASUE_ICONS.html(aufKeys(T)) : ''}${esc(T.nr)}${extra ? `<small>${esc(extra)}</small>` : ''}</button>`; }
 function renderBau() {
   const el = $('#bau'); if (!el) return;
   const fl = floors(), vis = S.teams.filter(t => !t.hidden), inside = vis.filter(t => t.status === 'innen' || t.status === 'rueckzug');
@@ -711,6 +714,7 @@ function renderBau() {
   if (ready.length) h += `<div class="zone">Bereit<div class="tm">${ready.map(t => badge(t)).join('')}</div></div>`;
   if (!inside.length && !ready.length && !rready.length) h += '<div class="zone">Noch kein Trupp im Gebäude.</div>';
   el.innerHTML = h;
+  mayBtn();
 }
 $('#bau').addEventListener('change', e => {
   if (e.target.id !== 'selOG' && e.target.id !== 'selUG') return;
@@ -735,6 +739,24 @@ function enter(T, stock) {
   log(`Trupp ${T.nr} Eingang (Funk ${T.kanal || '–'}${T.stock ? ', ' + T.stock : ''}${aufText(T) ? ', ' + aufText(T) : ''}): ${T.members.map(m => m.name + ' ' + p0t(m)).join(', ')} bar`);
   if (notfallFor === T.id) { notfallFor = null; notfall(T); }
 }
+function eingang(T) {
+  const id = T.id;
+  const go = () => { if (floors().length) openStock(id, 'in'); else enter(T, T.stock || ''); };
+  // Läuft ein Mayday, ist der Rettungstrupp dafür: nicht nochmals «Atemschutznotfall?» fragen
+  const MY = T.rett ? mayM() : null;
+  if (MY) {
+    const X = MY.tid ? team(MY.tid) : null;
+    if (X && (X.status === 'innen' || X.status === 'rueckzug')) { notfallFor = T.id; notfallTarget = X; enter(T, X.stock || ''); return; }
+    askNotfall(T, (yes, target) => { notfallFor = T.id; notfallTarget = target || null; if (target) { mayTrupp(target); enter(T, target.stock || ''); } else go(); }, true);
+    return;
+  }
+  if (T.rett) { askNotfall(T, (yes, target) => {
+    notfallFor = yes ? T.id : null; notfallTarget = target || null;
+    // Notfall für einen bekannten Trupp: Rettungstrupp geht direkt auf dessen Stockwerk – keine Stockwerk-Abfrage
+    if (yes && target) enter(T, target.stock || ''); else go();
+  }); return; }
+  go();
+}
 /* ---------- Atemschutznotfall ---------- */
 // Markierung «in Not» aufheben, wenn der betroffene Trupp oder sein Rettungstrupp draussen ist
 function clearNot(T) {
@@ -742,11 +764,13 @@ function clearNot(T) {
   if (T.rett && T.fuer) { S.teams.filter(x => x.inNot === String(T.nr)).forEach(x => { delete x.inNot; saveTeam(x); }); }
 }
 let notfallFor = null, notfallTarget = null;
-function askNotfall(T, cb) {
+function askNotfall(T, cb, mayday) {
   const d = $('#dNot'), others = S.teams.filter(t => t.id !== T.id && !t.hidden && (t.status === 'innen' || t.status === 'rueckzug'))
     .sort((a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true }));
   $('#notTxt').textContent = `Rettungstrupp ${T.nr} geht in den Einsatz.`;
-  $('#notS1').hidden = false; $('#notS2').hidden = true;
+  $('#notS1').hidden = !!mayday; $('#notS2').hidden = !mayday;
+  $('#notH').textContent = mayday ? 'Mayday: für welchen Trupp?' : 'Atemschutznotfall?'; $('#notBack').textContent = mayday ? 'Abbrechen' : 'Zurück'; $('#notBack').dataset.n = mayday ? 'cancel' : 'back';
+  if (mayday) $('#notTxt').textContent = `Rettungstrupp ${T.nr} geht in den Einsatz. Ist der Trupp in Not noch nicht bekannt, «Unbekannt / Dritte» wählen.`;
   $('#notPick').innerHTML = others.map(t => `<button type="button" data-t="${esc(t.id)}">${window.ASUE_ICONS ? window.ASUE_ICONS.html(aufKeys(t)) : ''}<b>Trupp ${esc(t.nr)}</b>${t.stock ? ' · ' + esc(t.stock) : ''}${t.status === 'rueckzug' ? ' · Rückzug' : ''}</button>`).join('')
     + '<button type="button" class="unk" data-t="unk"><b>Unbekannt / Dritte</b></button>';
   d.onclick = e => {
@@ -767,13 +791,112 @@ function notfall(T) {
   T.fuer = X ? X.nr : 'Unbekannt / Dritte'; saveTeam(T);
   if (X) { X.inNot = String(T.nr); saveTeam(X); } // betroffenen Trupp markieren (Karte und Haus)
   BE.addLog(ensureE(), 'not-' + uid(), { t: now, text, dev: who() || '', prio: true });
-  // Eintrag ins Einsatzjournal (Prio-Meldung), wenn der Einsatz mit der Startseite / dem Journal verknüpft ist
-  const fw = S.meta.fw;
-  if (fw && BE.putJournal) {
-    const t0 = +fw.replace('fw-', '');
-    BE.putJournal('fw' + t0, { title: S.meta.ereignis || 'Einsatz', ort: S.meta.ort || '', el: S.meta.el || '', fu: '', start: t0 || now, end: null, closed: false, createdBy: 'Atemschutzüberwachung', fw },
-      { id: 'asue-not-' + uid(), t: now, text, src: 'asue', who: 'Atemschutzüberwachung' + (who() ? ' (' + who() + ')' : ''), prio: true, created: now });
+  ejPrio(text, 'asue-not-');
+  // laufender Mayday: Punkt «Rettungstrupp einsetzen» abhaken
+  const M = mayM(); if (M) { const i = (M.cl || []).findIndex(FWMayday.istRett); if (i >= 0 && !(M.ck || {})[i]) { M.ck = { ...(M.ck || {}), [i]: now }; saveMeta(); } }
+}
+// Eintrag ins Einsatzjournal (Prio-Meldung), wenn der Einsatz mit der Startseite / dem Journal verknüpft ist
+function ejPrio(text, pre) {
+  const fw = S.meta.fw, now = Date.now();
+  if (!fw || !BE.putJournal) return;
+  const t0 = +fw.replace('fw-', '');
+  BE.putJournal('fw' + t0, { title: S.meta.ereignis || 'Einsatz', ort: S.meta.ort || '', el: S.meta.el || '', fu: '', start: t0 || now, end: null, closed: false, createdBy: 'Atemschutzüberwachung', fw },
+    { id: (pre || 'asue-may-') + uid(), t: now, text, src: 'asue', who: 'Atemschutzüberwachung' + (who() ? ' (' + who() + ')' : ''), prio: true, created: now });
+}
+
+/* ---------- Mayday (Bastian 2026-12-23) ----------
+   EIN allgemeiner Knopf unter dem Haus («Der Trupp weiss ich nicht immer»), 2 s gedrückt halten. Alarm + Zeit + Prio-Eintrag sofort.
+   Der Trupp in Not ist freiwillig: antippen oder er ergibt sich beim Einsetzen des Rettungstrupps → zweiter Prio-Eintrag.
+   Checkliste aus Einstellungen › Apps › Atemschutzüberwachung (shared/fwmayday.js). Daten: S.meta.mayday. */
+const MAY_HOLD = 2000;
+const mayM = () => window.FWMayday ? FWMayday.aktiv(S.meta) : null;
+const mayIs = T => { const M = mayM(); return !!(M && M.tid && T && M.tid === T.id && (T.status === 'innen' || T.status === 'rueckzug')); };
+const mayIn = () => S.teams.filter(t => !t.hidden && !t.rett && (t.status === 'innen' || t.status === 'rueckzug')).sort((a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true }));
+function mayDruck(T) {
+  if (!active(T)) return null;
+  const k = tCalc(T, Date.now()); if (!k.ms || !k.ms.length) return null;
+  let lo = 0; k.ms.forEach((x, i) => { if (x.est < k.ms[lo].est) lo = i; });
+  return { p: Math.round(k.ms[lo].est), name: T.members[lo] && T.members[lo].name || '' };
+}
+function mayStart() {
+  if (mayM() || !need('trupps:bearbeiten', 'Mayday auslösen')) return;
+  const now = Date.now();
+  S.meta.mayday = { id: uid(), t: now, by: who() || '', tid: '', nr: '', stock: '', ck: {}, cl: FWMayday.liste(S.settings) };
+  saveMeta();
+  const text = 'MAYDAY ausgelöst – Trupp noch unbekannt'; log(text, 'may-' + uid(), true); ejPrio(text);
+  beep(3); render();
+  const p = document.querySelector('.mp'); if (p) p.scrollIntoView({ block: 'nearest' });
+}
+function mayTrupp(T) {
+  const M = mayM(); if (!M || !T || M.tid === T.id) return;
+  const alt = M.nr; M.tid = T.id; M.nr = String(T.nr || ''); M.stock = T.stock || ''; saveMeta();
+  const d = mayDruck(T);
+  const text = `MAYDAY ${alt ? 'betrifft neu' : 'betrifft'} Trupp ${T.nr} (${[T.stock, T.kanal ? 'Funk ' + T.kanal : '', d ? 'tiefster Druck ≈' + d.p + ' bar' : ''].filter(Boolean).join(', ')})`;
+  log(text, 'may-' + uid(), true); ejPrio(text); render();
+}
+function mayPanel() {
+  const M = mayM(); if (!M) return '';
+  const T = M.tid ? team(M.tid) : null, d = T ? mayDruck(T) : null, ok = may('trupps:bearbeiten'), L = M.cl && M.cl.length ? M.cl : FWMayday.liste(S.settings), ck = M.ck || {};
+  const rb = S.teams.filter(t => t.rett && !t.hidden && t.status === 'bereit').sort((a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true }));
+  const rIn = S.teams.find(t => t.rett && t.fuer && (t.status === 'innen' || t.status === 'rueckzug') && (!M.nr || String(t.fuer) === M.nr || t.fuer === 'Unbekannt / Dritte'));
+  const pick = mayIn();
+  const wer = T ? `<div class="who">Trupp ${esc(T.nr)}${T.stock ? ' · ' + esc(T.stock) : ''}${T.kanal ? ' · Funk ' + esc(T.kanal) : ''}</div>
+      <div class="inf">${aufText(T) ? `Auftrag <b>${esc(aufText(T))}</b><br>` : ''}${d ? `Tiefster Druck <b>≈${d.p} bar</b>${d.name ? ' (' + esc(d.name) + ')' : ''}<br>` : ''}${T.tIn ? `Im Einsatz seit <b>${dur(Date.now() - T.tIn)}</b>` : ''}</div>`
+    : `<div class="who">Trupp noch unbekannt</div><div class="inf">Später antippen oder beim Einsetzen des Rettungstrupps wählen.</div>`;
+  const chips = ok && pick.length ? `<div class="mpick"><span>${T ? 'Anderer Trupp:' : 'Welcher Trupp?'}</span>${pick.filter(t => !T || t.id !== T.id).map(t => `<button type="button" data-mt="${esc(t.id)}">${esc(t.nr)}${t.stock ? ` <small>${esc(t.stock)}</small>` : ''}</button>`).join('')}</div>` : '';
+  const li = L.map((txt, i) => { const t = ck[i], rett = FWMayday.istRett(txt);
+    const act = rett && !t ? (rIn ? `<small>Rettungstrupp ${esc(rIn.nr)} im Einsatz</small>` : rb.length && ok ? rb.map(r => `<button type="button" class="mrt" data-mrt="${esc(r.id)}">Rettungstrupp ${esc(r.nr)} einsetzen</button>`).join('') : '<small>kein Rettungstrupp bereit</small>') : t ? `<small>${hm(t)}</small>` : '';
+    return `<li class="${t ? 'ok' : ''}"><button type="button" class="mck" data-mck="${i}"${ok ? '' : ' disabled'} aria-pressed="${!!t}" title="${t ? 'Wieder offen' : 'Erledigt'}">${t ? '✓' : ''}</button><span class="tx">${esc(txt)}</span>${act}</li>`; }).join('');
+  return `<section class="mp" aria-live="assertive"><div class="mpl">
+      <h2>MAYDAY <b data-may="${+M.t}">${FWMayday.uhr(Date.now() - M.t)}</b></h2>${wer}${chips}
+      <div class="since">Ausgelöst ${hms(M.t)}${M.by ? ' von ' + esc(M.by) : ''} · im Journal als Prio-Meldung</div>
+      ${ok ? '<div class="end"><button type="button" data-mend>Mayday beendet</button></div>' : ''}</div>
+    <div><p class="ct">Checkliste</p><ol><li class="ok"><span class="mck on">✓</span><span class="tx">Einsatzleiter informiert</span><small>automatisch ${hm(M.t)}</small></li>${li}</ol></div></section>`;
+}
+// Der Knopf bleibt dasselbe Element, auch wenn das Haus neu gezeichnet wird (sonst bricht das Halten ab)
+function mayBtn() {
+  if (!window.FWMayday) return;
+  let b = document.getElementById('mdGo');
+  if (!b) {
+    b = document.createElement('button'); b.type = 'button'; b.id = 'mdGo'; b.className = 'mdgo';
+    let tm = null;
+    const stop = () => { clearTimeout(tm); tm = null; b.classList.remove('hold'); };
+    b.addEventListener('pointerdown', e => {
+      if (mayM()) return; if (!may('trupps:bearbeiten')) { need('trupps:bearbeiten', 'Mayday auslösen'); return; }
+      e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {}
+      b.classList.add('hold'); tm = setTimeout(() => { stop(); mayStart(); }, MAY_HOLD);
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, stop);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    b.addEventListener('click', () => { if (mayM()) { const p = document.querySelector('.mp'); if (p) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } else if (!b.classList.contains('hold')) msg('Zum Auslösen 2 Sekunden gedrückt halten'); });
   }
+  const M = mayM(), cl = document.body.classList, host = cl.contains('nobau') || cl.contains('no-gebaeude-sehen') ? $('.board') : $('#bau');
+  b.hidden = !!S.meta.closed || (!M && !may('trupps:bearbeiten'));
+  const h = M ? `<span>MAYDAY läuft</span><small data-may="${+M.t}">${FWMayday.uhr(Date.now() - M.t)}</small>` : '<i class="fill"></i><span>MAYDAY</span><small>2 s gedrückt halten</small>';
+  if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
+  b.classList.toggle('on', !!M);
+  if (host === $('.board')) { if (b.parentElement !== host) host.insertBefore(b, $('#grid')); }
+  else if (b.parentElement !== host || host.lastElementChild !== b) host.appendChild(b);
+}
+$('#grid').addEventListener('click', e => {
+  const M = mayM(); if (!M || !e.target.closest('.mp')) return;
+  const t = e.target.closest('[data-mt]'); if (t) { if (need('trupps:bearbeiten', 'Mayday bearbeiten')) mayTrupp(team(t.dataset.mt)); return; }
+  const c = e.target.closest('[data-mck]');
+  if (c) { if (!need('trupps:bearbeiten', 'Mayday bearbeiten')) return; const i = +c.dataset.mck, L = M.cl && M.cl.length ? M.cl : FWMayday.liste(S.settings), ck = { ...(M.ck || {}) };
+    if (ck[i]) delete ck[i]; else ck[i] = Date.now(); M.ck = ck; saveMeta(); log(`Mayday-Checkliste: «${L[i]}» ${ck[i] ? 'erledigt' : 'wieder offen'}`); render(); return; }
+  const r = e.target.closest('[data-mrt]');
+  if (r) { const R = team(r.dataset.mrt); if (R && R.status === 'bereit' && need('trupps:bearbeiten', 'Trupps bearbeiten')) eingang(R); else if (R) msg('Rettungstrupp ' + R.nr + ' ist nicht bereit'); return; }
+  if (e.target.closest('[data-mend]')) mayEnd();
+});
+function mayEnd() {
+  const M = mayM(); if (!M) return;
+  $('#mayTitle').textContent = 'Mayday ' + (M.nr ? 'Trupp ' + M.nr + ' ' : '') + 'beenden';
+  $('#mayTxt').textContent = `Dauer ${FWMayday.uhr(Date.now() - M.t)}. Wie ist es ausgegangen? Es kommt ins Journal.`;
+  const d = $('#dMay'); d.returnValue = '';
+  d.onclose = () => { const v = d.returnValue; if (!v || v === 'cancel') return; const N = mayM(); if (!N) return;
+    const now = Date.now(); N.end = now; N.ende = v; saveMeta();
+    const text = `MAYDAY beendet nach ${FWMayday.uhr(now - N.t)}${N.nr ? ' (Trupp ' + N.nr + ')' : ''}: ${v}`; log(text, 'may-' + uid(), true); ejPrio(text); render(); };
+  d.showModal();
 }
 let stCtx = null;
 function openStock(id, mode) {
@@ -916,16 +1039,7 @@ $('#grid').addEventListener('click', e => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const id = b.closest('.card').dataset.id, T = team(id), now = Date.now(), a = b.dataset.a;
   if (!T || !need('trupps:bearbeiten', 'Trupps bearbeiten')) return;
-  if (a === 'in') {
-    const go = () => { if (floors().length) openStock(id, 'in'); else enter(T, T.stock || ''); };
-    // Rettungstrupp: zuerst fragen, ob es ein Atemschutznotfall ist
-    if (T.rett) { askNotfall(T, (yes, target) => {
-      notfallFor = yes ? T.id : null; notfallTarget = target || null;
-      // Notfall für einen bekannten Trupp: Rettungstrupp geht direkt auf dessen Stockwerk – keine Stockwerk-Abfrage
-      if (yes && target) enter(T, target.stock || ''); else go();
-    }); return; }
-    go();
-  }
+  if (a === 'in') eingang(T);
   else if (a === 'druck') openP(id, 'check');
   else if (a === 'arr') openP(id, 'arr');
   else if (a === 'out') confirmBox('Trupp ' + T.nr + ' draussen?', 'Die Überwachung für diesen Trupp wird beendet.', () => {

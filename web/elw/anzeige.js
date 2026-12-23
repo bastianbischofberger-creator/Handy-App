@@ -88,7 +88,8 @@ function kopfRap(d) {
   el.className = 'rp' + (lauf ? ' lauf' : bald ? ' bald' : '');
   el.innerHTML = `${esc(r.art)}${r.ort ? ' · ' + esc(r.ort) : ''}<b>${lauf ? 'jetzt' : hm(r.t) + (m <= 90 ? ` <small style="font-size:.6em">in ${m} Min</small>` : '')}</b>`;
 }
-function zeiten() { document.querySelectorAll('[data-tin]').forEach(el => { el.textContent = dauer(Date.now() - +el.dataset.tin); }); }
+function zeiten() { document.querySelectorAll('[data-tin]').forEach(el => { el.textContent = dauer(Date.now() - +el.dataset.tin); });
+  if (window.FWMayday) document.querySelectorAll('[data-may]').forEach(el => { el.textContent = FWMayday.uhr(Date.now() - +el.dataset.may); }); }
 
 // Feste Felder nehmen ihre Höhe; Journal und Pendenzen (können lang werden) füllen den Rest
 const GROW = { asue: 'flex:1 1 auto', ap: 'flex:1 1 auto', pend: 'flex:0 1 auto;max-height:45%;min-height:14vh', journal: 'flex:1 1 0;min-height:24vh' };
@@ -110,8 +111,11 @@ function adr(ll, known) {
 
 const TEILE = {
   asue: d => { const A = d.asue; if (!A) return null;
-    const rows = A.trupps.map(t => `<div class="row${t.not ? ' nf' : t.rz ? ' rz' : ''}"><b>Trupp ${esc(t.nr)}</b><span class="tx">${esc(t.auftrag || '')}</span><span class="r">${t.not ? 'NOTFALL' : t.rz ? 'Rückzug · ' : ''}${t.tIn && !t.not ? `<span data-tin="${+t.tIn}">${dauer(Date.now() - t.tIn)}</span>` : ''}</span></div>`).join('');
-    return box('asue', 'Atemschutz', `<div class="sums"><div><span>Im Einsatz</span><b>${A.innen}</b></div><div><span>Trupps total</span><b>${A.total}</b></div><div><span>Notfall</span><b style="${A.notfall ? 'color:#ff5a5a' : ''}">${A.notfall ? 'JA' : 'nein'}</b></div></div>${rows || leer('Kein Trupp im Einsatz.')}`, null, A.notfall ? 'alarm' : ''); },
+    const MY = A.may && A.may.t ? A.may : null;
+    const rows = A.trupps.map(t => t.may && MY ? `<div class="row may"><b>Trupp ${esc(t.nr)}</b><span class="tx">MAYDAY${t.auftrag ? ' · ' + esc(t.auftrag) : ''}</span><span class="r" data-may="${+MY.t}">${FWMayday.uhr(Date.now() - MY.t)}</span></div>`
+      : `<div class="row${t.not ? ' nf' : t.rz ? ' rz' : ''}"><b>Trupp ${esc(t.nr)}</b><span class="tx">${esc(t.auftrag || '')}</span><span class="r">${t.not ? 'NOTFALL' : t.rz ? 'Rückzug · ' : ''}${t.tIn && !t.not ? `<span data-tin="${+t.tIn}">${dauer(Date.now() - t.tIn)}</span>` : ''}</span></div>`).join('');
+    const nf = MY ? `<span>Mayday</span><b style="color:#ffe600">${MY.nr ? 'T' + esc(MY.nr) : 'JA'}</b>` : `<span>Notfall</span><b style="${A.notfall ? 'color:#ff5a5a' : ''}">${A.notfall ? 'JA' : 'nein'}</b>`;
+    return box('asue', 'Atemschutz', `<div class="sums"><div><span>Im Einsatz</span><b>${A.innen}</b></div><div><span>Trupps total</span><b>${A.total}</b></div><div>${nf}</div></div>${rows || leer('Kein Trupp im Einsatz.')}`, null, MY ? 'may' : A.notfall ? 'alarm' : ''); },
   ap: d => { if (!d.ap || !window.LAGE_TYPEN) return null; const LT = LAGE_TYPEN; let n = 0;
     // Rettungsachse: Anfang/Ende als p0/p1 (Firestore nimmt keine Liste in einer Liste); alte Daten mit pts gehen auch
     d.ap.forEach(r => { if (r && !r.pts && r.p0 && r.p1) r.pts = [r.p0, r.p1]; });
@@ -171,7 +175,11 @@ function render() {
   document.title = (E.bez || 'Einsatz') + ' – Einsatzdisplay ELW';
   kopfZeit(d); kopfRap(d); badge();
   $('#zu').hidden = !E.closed;
-  $('#not').hidden = !(d.asue && d.asue.notfall);
+  const MY = d.asue && d.asue.may && d.asue.may.t && window.FWMayday ? d.asue.may : null, nt = $('#not');
+  nt.classList.toggle('may', !!MY);
+  if (MY) nt.innerHTML = `<span>⚠ MAYDAY · ${esc(FWMayday.wer(MY).toUpperCase())}</span><b data-may="${+MY.t}">${FWMayday.uhr(Date.now() - MY.t)}</b>`;
+  else nt.textContent = 'ATEMSCHUTZNOTFALL';
+  nt.hidden = !(MY || (d.asue && d.asue.notfall));
 
   const felder = (sh.felder || []).filter(f => f !== 'skizze'), mitKarte = (sh.felder || []).includes('skizze') && d.skizze != null;
   jMerken(d);
@@ -312,7 +320,7 @@ function beispiel() {
   const d = { e: { bez: 'BEISPIEL Brand Mehrfamilienhaus', adr: 'Hauptstrasse 12, 9424 Rheineck', el: 'Muster Hans', t: now - 38 * M, stufe: 'Stufe 2', lat: la, lng: lo }, rap: [{ art: '1. Lagerapport', t: Math.ceil((now + 22 * M) / (5 * M)) * 5 * M, ort: 'ELW' }] };
   if (f.has('skizze')) d.skizze = JSON.stringify(dr);
   if (f.has('ap')) d.ap = [{ id: 'patientensammelstelle', ll: ll(dr.symbols[5]), adr: 'Hauptstrasse 5, 9424 Rheineck' }, { id: 'sanhist' }, { id: 'rettungsachse', p0: [P(-160, -30).latitude, P(-160, -30).longitude], p1: [P(90, -24).latitude, P(90, -24).longitude], von: 'Bahnhofstrasse 2', bis: 'Hauptstrasse 20' }, { id: 'einsatzleitung', ll: ll(dr.symbols[0]), adr: 'Hauptstrasse 7, 9424 Rheineck' }, { id: 'sammelstelle' }, { id: 'warteraum', ll: ll(dr.symbols[7]), adr: 'Parkplatz Gemeindehaus' }];
-  if (f.has('asue')) d.asue = { innen: 3, total: 5, notfall: false, trupps: [{ nr: '1', auftrag: 'Menschenrettung 2. OG', tIn: now - 17 * M }, { nr: '2', auftrag: 'Brandbekämpfung Wohnung', tIn: now - 11 * M }, { nr: '3', rz: true, auftrag: 'Kontrolle Dach', tIn: now - 24 * M }] };
+  if (f.has('asue')) d.asue = { innen: 3, total: 5, notfall: false, ...(Q.get('may') === '1' ? { may: { t: now - 72000, nr: '1', stock: '2. OG' } } : {}), trupps: [{ nr: '1', auftrag: 'Menschenrettung 2. OG', tIn: now - 17 * M, ...(Q.get('may') === '1' ? { may: true } : {}) }, { nr: '1', auftrag: 'Menschenrettung 2. OG', tIn: now - 17 * M }, { nr: '2', auftrag: 'Brandbekämpfung Wohnung', tIn: now - 11 * M }, { nr: '3', rz: true, auftrag: 'Kontrolle Dach', tIn: now - 24 * M }] };
   if (f.has('pend')) d.pend = [{ txt: 'Gasversorgung abstellen lassen', wer: 'Of Gruppe 2', bis: now - 3 * M }, { txt: 'Lüfter Treppenhaus stellen', wer: 'HLF', bis: now + 8 * M }, { txt: 'Bewohner zählen (Sammelstelle)', wer: 'Polizei', bis: null }, { txt: 'Notunterkunft organisieren', wer: 'Gemeinde', bis: now + 20 * M }, { txt: 'Stromversorgung prüfen', wer: 'EW', bis: now + 25 * M }, { txt: 'Ablösung Atemschutz bereitstellen', wer: 'Of Gruppe 1', bis: now + 12 * M }, { txt: 'Verpflegung für 30 Personen', wer: 'Fourier', bis: now + 60 * M }, { txt: 'Brandwache einteilen', wer: 'Einsatzleiter', bis: null }];
   if (f.has('mittel')) d.mittel = { fz: ['ADL', 'HLF', 'MS', 'TLF'], adf: 24, ex: [{ name: 'Rettungsdienst Rheintal', gruppe: 'Rettung' }, { name: 'Kantonspolizei', gruppe: 'Polizei' }, { name: 'FW Thal', gruppe: 'Nachbarwehr' }] };
   if (f.has('journal') || f.has('jprio')) d.journal = [{ t: now - 2 * M, text: 'Person aus 2. OG gerettet, an Rettungsdienst übergeben', prio: true }, { t: now - 6 * M, text: 'ADL in Stellung, Wasserbezug ab Hydrant Hauptstrasse' }, { t: now - 12 * M, text: 'Alarmstufe 2 – FW Thal aufgeboten', prio: true }, { t: now - 18 * M, text: 'Trupp 1 geht vor zur Menschenrettung' }, { t: now - 30 * M, text: 'Eintreffen TLF, Rauch aus Fenster 2. OG' }].filter(e => f.has('journal') || e.prio);

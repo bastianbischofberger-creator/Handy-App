@@ -338,6 +338,39 @@ label select+input{margin-top:6px}
 .no-teilen #bExp{display:none !important}
 .no-einstellungen #bAdmin,.no-einstellungen #sAdmin{display:none !important}
 .no-trupps-sehen.no-gebaeude-sehen main::before{content:'Deine Rolle darf in der Atemschutzüberwachung weder die Trupps noch die Gebäudeansicht sehen.';display:block;padding:40px 16px;text-align:center;font-weight:600;color:var(--mute)}
+/* ---------- Mayday (gelb-schwarz wie der Atemschutznotfall; Rot steht schon für Im Einsatz / Rückzug) ---------- */
+.mdgo{position:sticky;bottom:-12px;z-index:2;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 10px;width:100%;margin-top:10px;min-height:52px;border-radius:10px;border:2px solid #16181a;background:#16181a;color:#ffe600;font:800 22px/1 "Barlow Condensed",Barlow,sans-serif;letter-spacing:.1em;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.mdgo[hidden]{display:none}
+.mdgo small{font:600 12.5px Barlow,sans-serif;letter-spacing:0;color:#fff;opacity:.9;position:relative}.mdgo span{position:relative}
+.mdgo .fill{position:absolute;inset:0 auto 0 0;width:0;background:repeating-linear-gradient(-45deg,#ffe600 0 12px,#16181a 12px 24px)}
+.mdgo.hold .fill{width:100%;transition:width 2s linear}
+.mdgo.hold span,.mdgo.hold small{background:#ffe600;color:#16181a;border-radius:6px;padding:2px 8px;opacity:1}
+.mdgo.on{border:4px solid #ffe600;letter-spacing:.06em}.mdgo.on small{font:800 22px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+.board>.mdgo{position:static;margin:0 0 10px;grid-column:1/-1}
+@media (prefers-reduced-motion:reduce){.mdgo.hold .fill{transition:none;width:60%}}
+.card.may{border:6px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,repeating-linear-gradient(-45deg,#ffe600 0 12px,#16181a 12px 24px) border-box;box-shadow:none}
+.maybar{background:#16181a;color:#ffe600;font:800 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;display:flex;justify-content:space-between;padding:7px 12px}
+.maybar b{color:#fff;font-variant-numeric:tabular-nums}
+.tbg.maytb,.bau .tbg.maytb{outline:3px solid #ffe600;outline-offset:1px;box-shadow:0 0 0 6px #16181a;background:#16181a;color:#ffe600}
+.mp{grid-column:1/-1;color:#fff;border:8px solid transparent;background:linear-gradient(#16181a,#16181a) padding-box,repeating-linear-gradient(-45deg,#ffe600 0 16px,#16181a 16px 32px) border-box;border-radius:14px;padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px 22px}
+@media (max-width:760px){.mp{grid-template-columns:minmax(0,1fr)}}
+.mp h2{margin:0;font:800 38px/1 "Barlow Condensed",sans-serif;color:#ffe600;letter-spacing:.06em;display:flex;align-items:baseline;gap:14px}
+.mp h2 b{color:#fff;font-size:42px;font-variant-numeric:tabular-nums;letter-spacing:0}
+.mp .who{font:700 22px/1.2 "Barlow Condensed",sans-serif;margin:6px 0 4px}
+.mp .inf{font-size:15px;line-height:1.45;color:#dfe3e6}.mp .inf b{color:#fff}
+.mp .since{font-size:12.5px;color:#aab1b7;margin-top:6px}
+.mpick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.mpick span{font-size:13px;color:#aab1b7;font-weight:600}
+.mpick button{min-height:40px;min-width:52px;padding:4px 12px;border-radius:8px;border:2px solid #ffe600;background:transparent;color:#ffe600;font:700 18px "Barlow Condensed",sans-serif}.mpick button small{font:600 12px Barlow,sans-serif;color:#fff}
+.mp .ct{font:700 13px Barlow,sans-serif;letter-spacing:.06em;color:#aab1b7;text-transform:uppercase;margin:0 0 6px}
+.mp ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.mp li{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;background:#24282c;border-radius:8px;padding:4px 10px 4px 4px;font-size:15px;min-height:44px}
+.mp li .tx{flex:1 1 160px;min-width:0}
+.mp .mck{flex:none;width:40px;min-height:36px;padding:0;border-radius:7px;border:2px solid #9aa1a7;background:transparent;color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}
+.mp li.ok{color:#aab1b7}.mp li.ok .mck,.mp .mck.on{background:#1d7a46;border-color:#1d7a46;color:#fff}
+.mp li small{margin-left:auto;color:#aab1b7;font-size:12.5px;white-space:nowrap}
+.mp .mrt{min-height:36px;padding:4px 12px;border-radius:7px;border:0;background:var(--red);color:#fff;font:700 14px Barlow,sans-serif;white-space:nowrap}
+.mp .end{margin-top:10px}.mp .end button{min-height:40px;border-radius:8px;font:700 15px Barlow,sans-serif;padding:6px 14px;border:2px solid #fff;background:transparent;color:#fff}
+.maye{display:grid;gap:8px}.maye button{min-height:46px;font-size:16px}
 </style>
 </head>
 <body class="dashmode">
@@ -523,15 +556,26 @@ label select+input{margin-top:6px}
 </div></dialog>
 
 <dialog id="dNot"><div class="dpad">
-  <h3 style="color:var(--red)">Atemschutznotfall?</h3>
+  <h3 style="color:var(--red)" id="notH">Atemschutznotfall?</h3>
   <p id="notTxt"></p>
   <div id="notS1" class="dbtn"><button type="button" data-n="cancel">Abbrechen</button><button type="button" data-n="nein">Nein – normaler Einsatz</button><button type="button" class="pri" data-n="ja">Ja – Atemschutznotfall</button></div>
   <div id="notS2" hidden>
     <p style="margin:0 0 8px;font-weight:600">Für welchen Trupp?</p>
     <div class="notpick" id="notPick"></div>
-    <div class="dbtn" style="margin-top:10px"><button type="button" data-n="back">Zurück</button></div>
+    <div class="dbtn" style="margin-top:10px"><button type="button" data-n="back" id="notBack">Zurück</button></div>
   </div>
 </div></dialog>
+
+<dialog id="dMay"><form method="dialog">
+  <h3 id="mayTitle">Mayday beenden</h3>
+  <p id="mayTxt" style="color:var(--mute);margin:0 0 12px"></p>
+  <div class="maye">
+    <button class="pri" value="Trupp ist draussen (gerettet)">Trupp ist draussen (gerettet)</button>
+    <button value="Trupp meldet sich, alles in Ordnung">Trupp meldet sich: alles in Ordnung</button>
+    <button value="Fehlauslösung">Fehlauslösung</button>
+    <button class="ghost" value="cancel" formnovalidate>Abbrechen – Mayday läuft weiter</button>
+  </div>
+</form></dialog>
 
 <dialog id="dNum"><form method="dialog" id="fNum">
   <h3 id="numT">Wert</h3>
@@ -570,6 +614,7 @@ label select+input{margin-top:6px}
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
-<script src="app.js?v=3.19.0"></script>
+<script src="../shared/fwmayday.js?v=1"></script>
+<script src="app.js?v=3.20.0"></script>
 </body>
 </html>
