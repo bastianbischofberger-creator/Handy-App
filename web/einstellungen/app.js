@@ -642,7 +642,9 @@ function renderAlarm() {
 }
 async function saveAlarm(patch, ok) {
   if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return false; }
-  if (!S.aSrv) { msg('Bitte warten, die Alarmstufen werden noch geladen …'); return false; }
+  // Stand vom Server holen, falls die Live-Meldung noch fehlt (z. B. Dokument gibt es noch gar nicht)
+  if (!S.aSrv) { try { const d = await F.getDocFromServer(F.doc(fs, 'config', 'alarmstufen')); FWNach.write(d.exists() ? d.data() : null); S.aSrv = true; }
+    catch (x) { msg('Alarmstufen nicht gespeichert: ' + (navigator.onLine ? 'Server nicht erreichbar (' + (x && (x.code || x.message)) + ').' : 'kein Internet.')); return false; } }
   const v = FWNach.clean({ ...FWNach.cfg(), ...patch, upd: Date.now(), by: S.user.email });
   FWNach.write(v); render();
   try { await F.setDoc(F.doc(fs, 'config', 'alarmstufen'), JSON.parse(JSON.stringify(v))); if (ok) msg(ok); return true; }

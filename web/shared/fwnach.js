@@ -35,7 +35,8 @@
   const cfg = () => { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return clean(null); } };
   const write = v => { try { if (v) localStorage.setItem(KEY, JSON.stringify(clean(v))); else localStorage.removeItem(KEY); } catch (e) {} };
   function watch(F, fs, cb) {
-    try { return F.onSnapshot(F.doc(fs, 'config', 'alarmstufen'), d => {
+    // includeMetadataChanges: sonst kommt nach «nicht im Zwischenspeicher» keine zweite Meldung, wenn das Dokument auch auf dem Server fehlt
+    try { return F.onSnapshot(F.doc(fs, 'config', 'alarmstufen'), { includeMetadataChanges: true }, d => {
       if (!d.exists() && d.metadata.fromCache) return;
       // Demo-Modus: Muster-Alarmstufen sind von Anfang an da (nur im Demo-Speicher)
       if (!d.exists() && window.FWDemo && FWDemo.on && ST()) {
