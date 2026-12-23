@@ -20,7 +20,7 @@ function kontoName() {
 /* Vorschläge beim Tippen: Personen aus den Grunddaten (Einstellungen), sonst gilt der getippte Name */
 function personen() {
   let d = null; try { d = JSON.parse(localStorage.getItem('fw-stammdaten') || 'null'); } catch (e) {}
-  const l = d && d.init && Array.isArray(d.personen) ? d.personen.map(p => ({ n: [p.grad, p.name, p.vorname].filter(Boolean).join(' ').trim(), g: p.fkt || '' })) : [];
+  const l = d && d.init && Array.isArray(d.personen) ? d.personen.map(p => ({ n: [p.vorname, p.name].filter(Boolean).join(' ').trim(), g: '' })) : [];
   for (const n of (EV && Array.isArray(EV.namen) ? EV.namen : [])) if (typeof n === 'string' && n.trim()) l.push({ n: n.trim().slice(0, 60), g: '' });
   const seen = new Set(); return l.filter(p => p.n && !seen.has(p.n) && seen.add(p.n)).sort((a, b) => a.n.localeCompare(b.n, 'de'));
 }
