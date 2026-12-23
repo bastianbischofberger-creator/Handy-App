@@ -240,6 +240,12 @@
 .wgz{cursor:pointer;opacity:.6}.wgz:hover{opacity:1;color:var(--ink)}
 .wg>.card.aend .wgz{opacity:1;color:var(--c);background:transparent;cursor:ns-resize}.wg>.card.aend .wgz svg{background:color-mix(in srgb,var(--c) 16%,var(--card,#fff));border-radius:6px;padding:2px}
 .wg>.card.aend{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}
+/* Wackeln wie beim iPhone (Bastian 2026-12-23): was man gerade verschieben kann, wackelt leicht; beim Ziehen ruhig */
+@keyframes fwWackel{0%{transform:rotate(-.45deg)}100%{transform:rotate(.45deg)}}
+.wg>.card.aend:not(.rz):not(.heb),.wg.edit>.card:not(.zieh){animation:fwWackel .16s ease-in-out infinite alternate;transform-origin:50% 50%}
+.wg>.card:nth-child(2n).aend,.wg.edit>.card:nth-child(2n){animation-delay:-.08s;animation-direction:alternate-reverse}
+.wg>.card:nth-child(3n).aend,.wg.edit>.card:nth-child(3n){animation-duration:.18s}
+@media(prefers-reduced-motion:reduce){.wg>.card.aend,.wg.edit>.card{animation:none !important}}
 .wg>.card.aend>h2{cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
 .wg>.card.aend>h2::after{content:"Titel ziehen = verschieben";flex:1 0 100%;font:600 11px/1 system-ui,sans-serif;color:var(--c)}
 .wg>.card.rz{border-color:var(--c);box-shadow:0 0 0 2px var(--c);user-select:none;-webkit-user-select:none}
