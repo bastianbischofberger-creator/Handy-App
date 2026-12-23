@@ -75,7 +75,7 @@ function start() {
   pzStart();
   felderCloud();
   // Vorlagen der Kachel «Checkliste»
-  F.onSnapshot(F.collection(fs, 'cl_vorlagen'), q => { const l = q.docs.map(d => ({ id: d.id, ...d.data() })); if (l.length || !q.metadata.fromCache) { S.cl = l.length ? l : FWCL.DEFAULTS; FWCL.writeCache(S.cl); } render(); }, e => { if (!S.cl.length) S.cl = FWCL.DEFAULTS; render(); fail(e); });
+  F.onSnapshot(F.collection(fs, 'cl_vorlagen'), q => { const l = q.docs.map(d => ({ id: d.id, ...d.data() })); if (l.length || !q.metadata.fromCache) { S.cl = l; FWCL.writeCache(S.cl); } render(); }, e => { render(); fail(e); }); // keine eingebauten Listen mehr: Muster nur über Einstellungen › Muster / Demo
   // Einsatzpläne (Ort und Stichwort) – direkt aus der Datenbank, falls auf diesem Gerät noch kein Index liegt
   F.onSnapshot(F.collection(fs, 'pl_objekte'), q => { S.plans = q.docs.map(d => { const o = d.data(); return { id: d.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, bis: o.bis || null, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: decL(o.line), trig: o.trig || '', pdf: !!o.pdf, pdfm: o.pdf || null, docs: (o.pdfs && o.pdfs.length) ? o.pdfs : (o.pdf ? [o.pdf] : []), upd: o.upd || 0 }; }); renderDocs(); drawMap(); }, soft);
   // Standard-Distanz für Pläne auf einem Punkt (App Einsatzpläne › Einstellungen)
@@ -209,7 +209,7 @@ function renderCl() {
       ${secs.map(s => `${s.title ? `<h4>${esc(s.title)}</h4>` : ''}${s.items.map(i => { const t = ticks[tkey(c.id, i.id)];
         return `<button type="button" class="it${i.pflicht ? ' pf' : ''}${t ? ' on' : ''}" data-i="${i.id}"><span class="bx">${t ? '✓' : ''}</span><span class="tx">${esc(i.text)}</span>${t ? `<span class="tm">${hm(t.t)} ${esc(t.by || '')}</span>` : ''}</button>`; }).join('')}`).join('')}
       <div class="ft"><button type="button" data-hide="${c.id}" class="ghost">Ausblenden</button></div></details>`;
-  }).join('') || `<p class="empty">Keine Checkliste passt zum Stichwort «${esc(FWMatch.einsatzText(eText()))}». Oben rechts eine Checkliste wählen oder die Alarmstufe ergänzen.</p>`;
+  }).join('') || (!S.cl.length ? `<p class="empty">Noch keine Checklisten angelegt. Eigene in der App <a href="../checkliste/">Checklisten</a> erstellen oder Muster einfügen unter <a href="../einstellungen/">Einstellungen › Muster / Demo</a>.</p>` : '') || `<p class="empty">Keine Checkliste passt zum Stichwort «${esc(FWMatch.einsatzText(eText()))}». Oben rechts eine Checkliste wählen oder die Alarmstufe ergänzen.</p>`;
   const shown = new Set(list.map(x => x.c.id));
   $('#selCl').innerHTML = '<option value="">+ Checkliste</option>' + S.cl.filter(c => !shown.has(c.id)).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
 }

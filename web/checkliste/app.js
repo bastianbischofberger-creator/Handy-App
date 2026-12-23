@@ -1,6 +1,6 @@
 /* Checklisten – Feuerwehr RTL. Vorlagen (Firestore «cl_vorlagen», nur Konten) für die Kachel «Einsatzleiter».
    Jede Vorlage hat Auslöser (Stichworte / Alarmstufen): passt die Alarmmeldung, erscheint die Checkliste beim Einsatzleiter. */
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -46,28 +46,21 @@ $('#fLogin').addEventListener('submit', async e => {
   try { await A.signInWithEmailAndPassword(auth, f.email.value.trim(), f.pw.value); f.pw.value = ''; }
   catch (err) { $('#lErr').textContent = !navigator.onLine ? 'Keine Internetverbindung.' : 'E-Mail oder Passwort falsch.'; }
 });
-let started = false, seeded = false;
+let started = false;
 function start() {
   if (started) return; started = true;
   F.onSnapshot(C, { includeMetadataChanges: true }, q => {
-    // Erste Verwendung: Standardvorlagen (Brand, BMA, Strassenrettung) anlegen
-    if (q.empty && !q.metadata.fromCache && !seeded) { seeded = true; addDefaults(); return; }
+    // Muster-Checklisten gibt es nur noch in Einstellungen › Muster / Demo (keine automatischen Standardvorlagen mehr)
     S.list = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.prio || 2) - (b.prio || 2) || a.name.localeCompare(b.name, 'de'));
     S.err = ''; sync(); FWCL.writeCache(S.list); renderList(); test();
     if (!S.sel && S.list.length) select(S.list[0].id);
   }, fail);
 }
-function addDefaults() {
-  const have = new Set(S.list.map(c => c.id)); let n = 0;
-  for (const d of FWCL.DEFAULTS) if (!have.has(d.id)) { n++; F.setDoc(F.doc(C, d.id), { ...d, upd: Date.now(), by: S.user ? S.user.email : '' }).catch(fail); }
-  msg(n ? n + ' Standardvorlage(n) hinzugefügt' : 'Alle Standardvorlagen sind schon vorhanden');
-}
-
 /* ---------- Liste ---------- */
 function renderList() {
   $('#list').innerHTML = S.list.map(c => { const it = FWCL.items(c.text), pf = it.filter(i => i.pflicht).length;
-    return `<li><button type="button" data-id="${c.id}" class="${S.sel === c.id ? 'sel' : ''}"><span><b>${esc(c.name)}</b><small>${it.length} Punkte${pf ? ' · ' + pf + ' Pflicht' : ''}${c.trig ? ' · bei: ' + esc(FWMatch.tokens(c.trig).slice(0, 4).join(', ')) : ' · ohne Auslöser'}</small></span><span class="pr p${c.prio || 2}">${['', 'Hoch', 'Normal', 'Tief'][c.prio || 2]}</span></button></li>`; }).join('')
-    || '<li class="empty">Noch keine Checklisten.</li>';
+    return `<li><button type="button" data-id="${c.id}" class="${S.sel === c.id ? 'sel' : ''}"><span><b>${esc(c.name)}</b>${c.muster === true ? '<span class="mu">Muster</span>' : ''}<small>${it.length} Punkte${pf ? ' · ' + pf + ' Pflicht' : ''}${c.trig ? ' · bei: ' + esc(FWMatch.tokens(c.trig).slice(0, 4).join(', ')) : ' · ohne Auslöser'}</small></span><span class="pr p${c.prio || 2}">${['', 'Hoch', 'Normal', 'Tief'][c.prio || 2]}</span></button></li>`; }).join('')
+    || '<li class="empty">Noch keine Checklisten. Mit «+ Neue Checkliste» eine eigene erstellen, oder Muster-Checklisten (Brand, BMA, Strassenrettung) einfügen unter <a href="../einstellungen/">Einstellungen › Muster / Demo</a>.</li>';
 }
 $('#list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) select(b.dataset.id); });
 
@@ -88,12 +81,12 @@ function preview() {
 }
 f.addEventListener('input', () => { S.dirty = true; preview(); });
 $('#bNew').onclick = () => { if (S.dirty && !confirm('Änderungen verwerfen?')) return; S.dirty = false; select(uid()); f.elements.name.focus(); };
-$('#bDef').onclick = () => { if (!S.user) return msg('Bitte anmelden.'); addDefaults(); };
 f.addEventListener('submit', e => {
   e.preventDefault(); if (!S.user) return msg('Bitte anmelden.');
   const name = f.elements.name.value.trim(), text = f.elements.text.value.trim();
   if (!name) { $('#fErr').textContent = 'Name fehlt.'; return; }
   if (!FWCL.items(text).length) { $('#fErr').textContent = 'Mindestens ein Punkt nötig.'; return; }
+  // Ohne «muster»: eine bearbeitete Muster-Checkliste gilt als eigene und bleibt beim Löschen der Muster
   const data = { name, trig: f.elements.trig.value.trim(), text, prio: S.prio, upd: Date.now(), by: S.user.email };
   F.setDoc(F.doc(C, S.sel), data).then(() => msg('Gespeichert ✓'), fail);
   S.dirty = false; $('#fErr').textContent = ''; $('#bDel').hidden = false;

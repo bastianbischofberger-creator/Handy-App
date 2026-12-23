@@ -79,7 +79,7 @@ function build(T, opt) {
     c.set(`einsaetze/${ASUE}`, { created: tA + 4 * M, start: tA + 8 * M, end: null, closed: false, ereignis: E.bez, ort: E.adr, asue: 'Gfr Sandra Huber', aso: 'Lt Nadine Frei', el: E.el, fw: FWK, floors: 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach' });
     // Checklisten-Vorlagen: Standard + Beispiele
     const CL = (window.FWCL && FWCL.DEFAULTS) || [];
-    CL.forEach(d => c.set(`cl_vorlagen/${d.id}`, { ...d, upd: tA - 86400e3, by: 'Demo' }));
+    CL.forEach(d => c.set(`cl_vorlagen/${d.id}`, { ...d, muster: true, upd: tA - 86400e3, by: 'Demo' }));
     EXTRA_CL.forEach(d => c.set(`cl_vorlagen/${d.id}`, { ...d, upd: tA - 86400e3, by: 'Demo' }));
     c.set(`el_einsaetze/${JID}`, { bez: E.bez, adr: E.adr, el: E.el, lat: E.lat, lng: E.lng, t: tA, fw: FWK, stufe: STUFE, closed: false, ticks: {}, extra: ['cl-demo-as'], hidden: [], rh: { int: 10, last: T - 3 * M }, created: tA + M, by: 'demo@fw-rtl.demo' });
     // Alarmdisplay: ein Demo-Bildschirm und der Alarm (bis 10 Min. nach Demo-Start, danach zeigt der TV das Mehrfachereignis)
