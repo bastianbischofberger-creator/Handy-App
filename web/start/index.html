@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=4"></script>
+<script>
+/* Anmeldeseite: vor dem Anmelden nur Logo, E-Mail und Passwort. Wer auf diesem Gerät schon angemeldet war (oder das Demo läuft), sieht sofort alles – auch ohne Netz. */
+(function () { let z = null; try { z = JSON.parse(localStorage.getItem('fw-zugriff') || 'null'); } catch (e) {}
+  const demo = !!(window.FWDemo && window.FWDemo.on);   // Demo startet man nach dem Anmelden (Knopf «Demo» oben); solange es läuft, keine Anmeldeseite
+  if (!demo && !(z && z.email)) document.documentElement.classList.add('gate'); })();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>FW RTL Einsatz</title>
@@ -81,17 +87,30 @@ a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .hint b{color:var(--ink)}
 @media(max-width:480px){.top{gap:10px}.top img{width:44px;height:46px}.top h1{font-size:22px}.top h1 small{display:none}}
 footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
-.konto{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:3px solid var(--red);border-radius:12px;padding:12px 16px;margin-bottom:16px}
-.konto[hidden]{display:none}.konto p{margin:0;flex:1 1 240px}.konto b{display:block;font:700 20px/1.15 "Barlow Condensed",Barlow,sans-serif}
-.konto button,.dlog button{font:600 17px Barlow,sans-serif;min-height:48px;padding:8px 18px;border-radius:8px;border:0;background:var(--red);color:#fff;cursor:pointer}
-.dlog{border:0;border-radius:14px;padding:18px 20px;width:min(420px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
-.dlog::backdrop{background:rgba(0,0,0,.55)}.dlog h3{font:600 26px/1.1 "Barlow Condensed",Barlow,sans-serif;margin:0 0 6px}.dlog p{margin:0 0 12px;color:var(--mute);font-size:15px}
-.dlog label{display:block;font-size:14px;font-weight:600;margin-bottom:10px}.dlog input{display:block;width:100%;margin-top:4px;font:17px Barlow,sans-serif;color:#16181a;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:48px}
-.dlog .err{color:var(--red);font-weight:600;margin:0 0 10px;min-height:1em}.dlog .bt{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}.dlog button.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.gatebox{display:none}
+html.gate body>header,html.gate body>main{display:none}
+html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));background:var(--red)}
+.gatebox form{width:min(400px,100%);background:var(--card);color:var(--ink);border-radius:16px;padding:26px 22px 20px;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center}
+.gatebox img{width:96px;height:96px;object-fit:contain;margin:0 auto 8px;display:block}
+.gatebox h1{font:600 28px/1.1 "Barlow Condensed",Barlow,sans-serif;margin:0 0 18px}
+.gatebox label{display:block;text-align:left;font-size:14px;font-weight:600;margin-bottom:12px}
+.gatebox input{display:block;width:100%;margin-top:4px;font:17px Barlow,sans-serif;color:#16181a;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:50px}
+.gatebox button[type=submit]{width:100%;font:600 18px Barlow,sans-serif;min-height:52px;border-radius:10px;border:0;background:var(--red);color:#fff;cursor:pointer;margin-top:4px}
+.gatebox .err{color:var(--red);font-weight:600;margin:0 0 10px;min-height:1.2em}
 .zinfo button{margin-left:8px;font:600 13px Barlow,sans-serif;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;padding:2px 10px;cursor:pointer}
 </style>
 </head>
 <body>
+<section class="gatebox" aria-label="Anmelden">
+  <form id="fLogin" autocomplete="on">
+    <img src="logo.png" data-fw-logo alt="Feuerwehr RTL">
+    <h1 data-fw-name>Feuerwehr Rheineck-Thal-Lutzenberg</h1>
+    <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
+    <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="lErr"></p>
+    <button type="submit">Anmelden</button>
+  </form>
+</section>
 <header class="top">
   <img src="logo.png" data-fw-logo alt="Feuerwehr RTL">
   <h1><span data-fw-kurz>FW RTL</span> Einsatz<small data-fw-name>Feuerwehr Rheineck-Thal-Lutzenberg</small></h1>
@@ -102,20 +121,6 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
 
 <main>
   <div class="demo-hint" id="demoHint" hidden><b>DEMO läuft:</b> Alle Apps auf diesem Gerät zeigen Beispielfälle aus Rheineck, Thal und Lutzenberg – nichts ist echt, nichts wird an andere Geräte gesendet. Die Fälle laufen mit der Zeit weiter. Tipp: In der Kachel «Alarmdisplay» auf «Vorschau öffnen» tippen, um den TV-Bildschirm zu sehen.</div>
-  <div class="konto" id="konto" hidden>
-    <p><b>Nicht angemeldet</b>Einmal hier anmelden – danach öffnen alle Apps ohne neues Login, je nach deiner Rolle.</p>
-    <button type="button" id="kLogin">Anmelden</button>
-  </div>
-  <dialog class="dlog" id="dLogin">
-    <form id="fLogin" method="dialog" autocomplete="on">
-      <h3>Anmelden</h3>
-      <p>Gilt auf diesem Gerät für alle Apps.</p>
-      <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
-      <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
-      <p class="err" id="lErr"></p>
-      <div class="bt"><button type="button" class="sec" id="lX">Abbrechen</button><button type="submit">Anmelden</button></div>
-    </form>
-  </dialog>
   <div class="grid">
     <section class="einsatz" id="einsatz" aria-label="Einsatz">
       <div class="cols">
@@ -357,7 +362,7 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.25 · Testversionen</footer>
+  <footer>Feuerwehr RTL · Startseite v1.26 · Testversionen</footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -402,14 +407,12 @@ if (window.FWStamm) FWStamm.vorschlaege(['#eEl']);
   }
   render();
   addEventListener('fw-zugriff', render);
-  /* Anmelden auf der Startseite: gilt für alle Apps (shared/fwzugriff.js › verbinden) */
-  const kb = document.getElementById('konto'), dl = document.getElementById('dLogin'), f = document.getElementById('fLogin'), er = document.getElementById('lErr');
-  addEventListener('fw-konto', e => { kb.hidden = !!(e.detail && e.detail.email); if (!kb.hidden && dl.open) return; if (kb.hidden && dl.open) dl.close(); });
-  document.getElementById('kLogin').addEventListener('click', () => { er.textContent = ''; dl.showModal(); f.email.focus(); });
-  document.getElementById('lX').addEventListener('click', () => dl.close());
+  /* Anmeldeseite (html.gate): gilt für alle Apps (shared/fwzugriff.js › verbinden) */
+  const f = document.getElementById('fLogin'), er = document.getElementById('lErr'), H = document.documentElement;
+  addEventListener('fw-konto', e => { const on = !!(e.detail && e.detail.email); H.classList.toggle('gate', !on); });
   f.addEventListener('submit', async e => {
     e.preventDefault(); er.textContent = 'Anmelden …';
-    try { await FWZugriff.anmelden(f.email.value.trim(), f.pw.value); f.pw.value = ''; er.textContent = ''; dl.close(); }
+    try { await FWZugriff.anmelden(f.email.value.trim(), f.pw.value); f.pw.value = ''; er.textContent = ''; }
     catch (x) { er.textContent = !navigator.onLine ? 'Keine Internetverbindung.' : x && x.message === 'nofb' ? 'Anmeldung lädt noch – bitte nochmals versuchen.' : 'E-Mail oder Passwort falsch.'; }
   });
   if (!(window.FWDemo && FWDemo.on) && window.ASUE_CONFIG && ASUE_CONFIG.firebase) FWZugriff.startKonto(ASUE_CONFIG.firebase);
