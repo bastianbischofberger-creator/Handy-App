@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.22.0';
+const VERSION = '0.22.1';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -1364,7 +1364,7 @@ function makePdf(kind) {
   if (journal) {   // Journal: eigenes PDF, nur Kopf + alle Einträge
     [['Ereignis', S.meta.name], ['Einsatzleiter', S.meta.el], ['Beginn', dt(S.meta.start)], ['Ende', S.meta.closed ? dt(S.meta.end) : 'laufend']].forEach((m, i) => { const x = M + i * CW / 4; t(x, y, m[0], 7.5, 0, MUTE); t(x, y + 9, wrap(m[1] || '-', CW / 4 - 10, 9.5, 1)[0], 9.5, 1); });
     y += 36; t(M, y, `Journal (${S.log.length} Einträge)`, 13, 1, RED); y += 18;
-    for (const l of S.log) { const ls = wrap(l.text + (l.dev ? ' (' + l.dev + ')' : ''), CW - 70, 8.5); need(ls.length * 10.5 + 3); t(M, y, dmy(l.t).slice(0, 6) + ' ' + hm(l.t), 8.5, 1, MUTE); if (l.prio) { doc.setFillColor('#ffe600'); doc.rect(M + 67, y - 1.5, CW - 67, ls.length * 10.5 + 2, 'F'); } ls.forEach((ln, i) => t(M + 70, y + i * 10.5, ln, 8.5, !!l.prio)); y += ls.length * 10.5 + 3; }
+    for (const l of S.log) { const ls = wrap(l.text + (l.dev ? ' (' + l.dev + ')' : ''), CW - 70, 8.5); need(ls.length * 10.5 + 3); t(M, y, dmy(l.t).slice(0, 6) + ' ' + hm(l.t), 8.5, 1, MUTE); const pc = (window.FWPlattform ? FWPlattform.prio() : { bg: '#ffe600', ink: '#16181a' }); if (l.prio) { doc.setFillColor(pc.bg); doc.rect(M + 67, y - 1.5, CW - 67, ls.length * 10.5 + 2, 'F'); } ls.forEach((ln, i) => t(M + 70, y + i * 10.5, ln, 8.5, !!l.prio, l.prio ? pc.ink : INK)); y += ls.length * 10.5 + 3; }
     if (!S.log.length) t(M, y, 'Keine Einträge.', 9, 0, MUTE);
     return pdfFoot(doc, W, H, M, font);
   }
