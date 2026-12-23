@@ -5,12 +5,25 @@
    - setzt «feuerwehr» in der Konfiguration der App (FW_CONFIG, JR_CONFIG, …) auf den Namen aus den Einstellungen (alle bisherigen Stellen, die CFG.feuerwehr nutzen, stimmen damit)
    - ersetzt das Logo bei <img data-fw-logo>, den Namen bei [data-fw-name], den Kurznamen bei [data-fw-kurz]
    - FWPlattform.home([lat, lng]) → [lat, lng] und FWPlattform.zoom(z) für den Startort der Karten
+   - Farbe der Prio-Meldungen (Feld «prio», eine Farbe aus PRIO_FARBEN): setzt die CSS-Variablen --fw-prio (Hintergrund),
+     --fw-prio-ink (Schrift darauf) und --fw-prio-soft (zarter Ton, z. B. Eingabefeld) auf <html>; für PDFs FWPlattform.prio().
    Ohne eigene Angaben bleibt alles wie bisher (Standard = Feuerwehr Rheineck-Thal-Lutzenberg). */
 (function () {
   'use strict';
   const KEY = 'fw-plattform';
   const PROJECT = 'asue-e0f21';
   const DEF = { name: 'Feuerwehr Rheineck-Thal-Lutzenberg', kurz: 'FW RTL', logo: '', lat: 47.4655, lng: 9.5905, zoom: 14 };
+  /* Prio-Meldungen: feste Auswahl gut lesbarer Farben (Schrift jeweils passend schwarz oder weiss). Standard = Gelb. */
+  const PRIO_FARBEN = [
+    { k: 'gelb', l: 'Gelb', bg: '#ffe600', ink: '#16181a', soft: '#fffbd1' },
+    { k: 'orange', l: 'Orange', bg: '#ff9f1a', ink: '#16181a', soft: '#ffeed6' },
+    { k: 'rot', l: 'Rot', bg: '#e3001b', ink: '#ffffff', soft: '#fde0e3' },
+    { k: 'pink', l: 'Pink', bg: '#ff6fb1', ink: '#16181a', soft: '#ffe3f0' },
+    { k: 'violett', l: 'Violett', bg: '#7c4dff', ink: '#ffffff', soft: '#ece5ff' },
+    { k: 'blau', l: 'Hellblau', bg: '#4cc3ff', ink: '#16181a', soft: '#dff4ff' },
+    { k: 'gruen', l: 'Grün', bg: '#5fd35f', ink: '#16181a', soft: '#e2f8e2' }
+  ];
+  const prioOf = k => PRIO_FARBEN.find(f => f.k === k) || PRIO_FARBEN[0];
   const num = v => typeof v === 'number' && isFinite(v);
   const clean = v => {
     const o = {};
@@ -23,6 +36,7 @@
     if (typeof v.ort === 'string') o.ort = v.ort.trim().slice(0, 160);
     if (num(v.zoom) && v.zoom >= 5 && v.zoom <= 19) o.zoom = Math.round(v.zoom);
     if (typeof v.muster === 'boolean') o.muster = v.muster;
+    if (typeof v.prio === 'string' && PRIO_FARBEN.some(f => f.k === v.prio)) o.prio = v.prio;
     if (num(v.upd)) o.upd = v.upd;
     return o;
   };
@@ -51,8 +65,14 @@
     st = document.createElement('style'); st.id = 'fwMusterCss'; st.textContent = '[data-fw-muster]{display:none !important}'; document.head.appendChild(st);
   }
   musterCss();
+  /* Prio-Farbe als CSS-Variablen auf <html> (wirkt sofort, auch vor dem Laden der Seite) */
+  function prioCss() {
+    const f = prioOf(own.prio), st = document.documentElement && document.documentElement.style; if (!st) return;
+    st.setProperty('--fw-prio', f.bg); st.setProperty('--fw-prio-ink', f.ink); st.setProperty('--fw-prio-soft', f.soft);
+  }
+  prioCss();
   function apply(root) {
-    const P = get(), r = root || document; musterCss();
+    const P = get(), r = root || document; musterCss(); prioCss();
     if (own.logo) for (const i of r.querySelectorAll('img[data-fw-logo]')) if (i.getAttribute('src') !== own.logo) i.src = own.logo;
     for (const i of r.querySelectorAll('img[data-fw-logo]')) i.alt = P.kurz;
     for (const e of r.querySelectorAll('[data-fw-name]')) e.textContent = P.name;
@@ -129,6 +149,8 @@
     home: def => own.lat != null ? [own.lat, own.lng] : (Array.isArray(def) ? def : [DEF.lat, DEF.lng]),
     zoom: z => own.zoom != null ? own.zoom : (z != null ? z : DEF.zoom),
     muster: () => own.muster === true,
+    /* Prio-Meldungen: { k, l, bg, ink, soft } der gewählten Farbe (für PDFs: doc.setFillColor(FWPlattform.prio().bg)) */
+    prio: () => prioOf(own.prio), PRIO_FARBEN,
     planDef, setPlanDef, planR, planEigen, planAktiv,
     write, apply, refresh, clean
   };

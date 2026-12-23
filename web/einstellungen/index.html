@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=4"></script>
 <script src="../shared/fwzugriff.js?v=19" data-app="einstellungen"></script>
-<script src="../shared/fwplattform.js?v=5"></script>
+<script src="../shared/fwplattform.js?v=6"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Einstellungen</title>
@@ -129,6 +129,13 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 @media(max-width:480px){.tfields{grid-template-columns:1fr}}
 .tfields label{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:48px;font-weight:600;cursor:pointer;margin:0;color:var(--ink);font-size:15px}
 .tfields input{width:24px;height:24px;min-height:0;margin:0;flex:none;accent-color:var(--c)}
+.prioW{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.prioW button{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px 6px 8px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:600}
+.prioW button i{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;font-style:normal;font-weight:800;border:1px solid rgba(0,0,0,.18)}
+.prioW button.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.prioV{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:15px;margin:0 0 4px}
+.prioV small{display:block;color:var(--mute);font-size:12.5px}
+.prioV .hl{font-weight:700;padding:0 3px;border-radius:2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 </style>
 </head>
 <body>
@@ -219,6 +226,14 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <label>Zoomstufe (5 = Schweiz, 14 = Gemeinde, 17 = Strasse)<input name="zoom" type="number" min="5" max="19" step="1" placeholder="14"></label>
       <p class="err" id="orgErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri">Speichern</button></div>
+    </form>
+    <form id="fPrio" autocomplete="off" style="margin-top:18px">
+      <div class="sec">PRIO-MELDUNGEN: FARBE</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">So werden Prio-Meldungen («!») in allen Apps, auf dem Einsatzdisplay und in allen PDFs hinterlegt. Gilt für die ganze Feuerwehr. Die Schrift wird automatisch schwarz oder weiss, damit sie gut lesbar bleibt.</p>
+      <div class="prioW" id="prioWahl" role="radiogroup" aria-label="Farbe der Prio-Meldungen"></div>
+      <div class="prioV" aria-hidden="true"><b>14:32</b><span><span class="hl" id="prioVTx">Person aus 2. OG gerettet, an Rettungsdienst übergeben</span><small>Einsatzleiter (Muster)</small></span><b>14:35</b><span>Wasserbezug ab Hydrant Hauptstrasse<small>Gruppenführer (Muster)</small></span></div>
+      <p class="err" id="prioErr"></p>
+      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bPrio">Farbe speichern</button></div>
     </form>
     <form id="fPlanR" autocomplete="off" style="margin-top:18px">
       <div class="sec">EINSATZPLÄNE: STANDARD-DISTANZ</div>
@@ -377,6 +392,6 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwteilen.js?v=2"></script>
 <script src="../shared/fwnach.js?v=3"></script>
 <script src="../shared/fwdiktat.js?v=2"></script>
-<script type="module" src="app.js?v=1.14.0"></script>
+<script type="module" src="app.js?v=1.15.0"></script>
 </body>
 </html>

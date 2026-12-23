@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.13.1';
+const VERSION = '1.13.2';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -493,8 +493,8 @@ async function exportPdf() {
     doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor('#16181a'); doc.text(hms(e.t), M, y, { baseline: 'top' });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor('#5b6166'); if (wl.length) doc.text(wl, M, y + 14, { baseline: 'top' });
     doc.setFontSize(10.5); doc.setTextColor(e.src === 'auto' ? '#5b6166' : '#16181a');
-    // Prio-Meldung: gelb hinterlegt und fett, wie im Journal
-    if (e.prio) { doc.setFillColor('#ffe600'); doc.rect(TX - 3, y - 2, W - M - TX + 6, lines.length * 13.6 + 3, 'F'); }
+    // Prio-Meldung: in der Prio-Farbe (Einstellungen › Plattform) hinterlegt und fett, wie im Journal
+    if (e.prio) { const pc = (window.FWPlattform ? FWPlattform.prio() : { bg: '#ffe600', ink: '#16181a' }); doc.setTextColor(pc.ink); doc.setFillColor(pc.bg); doc.rect(TX - 3, y - 2, W - M - TX + 6, lines.length * 13.6 + 3, 'F'); }
     doc.setFont('helvetica', e.prio ? 'bold' : e.src === 'auto' ? 'italic' : 'normal'); doc.text(lines, TX, y, { baseline: 'top', lineHeightFactor: 1.29 });
     y += rowH + 4;
     doc.setDrawColor('#d8d4ce'); doc.setLineWidth(.5); doc.line(M, y, W - M, y); y += 6;

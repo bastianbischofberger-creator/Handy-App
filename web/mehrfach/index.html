@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=4"></script>
 <script src="../shared/fwzugriff.js?v=19" data-app="mehrfach"></script>
-<script src="../shared/fwplattform.js?v=5"></script>
+<script src="../shared/fwplattform.js?v=6"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Mehrfachereignisse</title>
@@ -133,12 +133,12 @@ body.startmode .top{display:none}
 #qrBody svg{width:280px;height:280px}
 .jform{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
 .jform input{margin:0;min-height:42px}.jform button{min-height:42px}
-.qj{border-bottom:1px solid var(--line)}#log time small.d,#log2 time small.d{display:block;font:400 11.5px Barlow,sans-serif;color:var(--mute)}.qj button{flex:none;font-weight:700}.qj #jPrio{width:46px}.qj #jPrio.on{background:var(--warn);border-color:var(--warn);color:#16181a}.qj .jadd{background:#46536a;border-color:#46536a;color:#fff}
+.qj{border-bottom:1px solid var(--line)}#log time small.d,#log2 time small.d{display:block;font:400 11.5px Barlow,sans-serif;color:var(--mute)}.qj button{flex:none;font-weight:700}.qj #jPrio{width:46px}.qj #jPrio.on{background:var(--fw-prio,#ffe600);border-color:var(--fw-prio,#ffe600);color:var(--fw-prio-ink,#16181a)}.qj .jadd{background:#46536a;border-color:#46536a;color:#fff}
 #log,#log2{list-style:none;margin:0;padding:0 0 6px;overflow:auto;font-size:14.5px}
 #tvInfos{list-style:none;margin:0;padding:0}#tvInfos li{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 14px;border-bottom:1px solid var(--line2)}#tvInfos li span{flex:1}#tvInfos li time{color:var(--mute);font-variant-numeric:tabular-nums}#tvInfos li button{min-height:34px;padding:0 10px}#tvInfos li.empty{color:var(--mute);font-size:14px}
 #log li,#log2 li{display:flex;gap:10px;padding:7px 14px;border-bottom:1px solid var(--line2)}
 #log time,#log2 time{font:700 16px "Barlow Condensed",sans-serif;color:var(--ink);white-space:nowrap;min-width:40px;font-variant-numeric:tabular-nums}
-#log li small,#log2 li small{display:block;color:var(--mute);font-size:12.5px;margin-top:1px}#log li.prio span,#log2 li.prio span{background:color-mix(in srgb,var(--warn) 40%,transparent);border-radius:4px;padding:0 4px}
+#log li small,#log2 li small{display:block;color:var(--mute);font-size:12.5px;margin-top:1px}#log li.prio span,#log2 li.prio span{background:var(--fw-prio,#ffe600);color:var(--fw-prio-ink,#16181a);font-weight:700;border-radius:4px;padding:0 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}#log li.prio span small,#log2 li.prio span small{color:inherit;opacity:.8;font-weight:400}
 .boxh .btn{min-height:38px;padding:4px 14px;font-size:15px;text-decoration:none}
 #log em,#log2 em{margin-left:auto;font-style:normal;color:var(--mute);font-size:12.5px;white-space:nowrap}
 .empty{padding:18px 14px;color:var(--mute)}
@@ -541,6 +541,6 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwdiktat.js?v=2"></script>
 <script src="../shared/fwmittel.js?v=6"></script>
-<script src="app.js?v=0.22.0"></script>
+<script src="app.js?v=0.22.1"></script>
 </body>
 </html>
