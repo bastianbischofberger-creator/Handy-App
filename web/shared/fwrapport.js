@@ -30,6 +30,20 @@
     lage: { name: 'Lagerapport', folien: () => [T('titel'), T('lage'), T('text', 'Beurteilung', ''), T('asue'), T('mittel'), T('pend'), T('prio'), T('text', 'Entschluss und Aufträge', ''), T('naechster')] },
     schluss: { name: 'Schlussrapport', folien: () => [T('titel'), T('lage'), T('mittel'), T('text', 'Rückblick', 'Was lief gut:\nWas verbessern:'), T('text', 'Retablierung', ''), T('pend')] }
   };
+  /* Eigene Standard-Folien aus Einstellungen › Apps › Rapporte (config/rapport { vorlagen: { absprache|lage|schluss: { folien } } }).
+     Bastian 2026-12-23: «Standardpositionen und deren Titel als Grundeinstellung». Auf dem Gerät gemerkt (fw-rp-vorlagen). */
+  const STD = Object.fromEntries(Object.entries(VORLAGEN).map(([k, v]) => [k, v.folien]));
+  const VKEY = 'fw-rp-vorlagen';
+  function setVorlagen(cfg, merken) {
+    const v = cfg && cfg.vorlagen && typeof cfg.vorlagen === 'object' ? cfg.vorlagen : {};
+    for (const k of Object.keys(VORLAGEN)) {
+      const L = v[k] && Array.isArray(v[k].folien) ? clean(v[k].folien).map(f => ({ typ: f.typ, titel: f.titel, text: f.text })) : null;
+      VORLAGEN[k].folien = L && L.length ? () => L.map(f => ({ ...f })) : STD[k];
+      VORLAGEN[k].eigen = !!(L && L.length);
+    }
+    if (merken !== false) try { localStorage.setItem(VKEY, JSON.stringify({ vorlagen: v })); } catch (e) {}
+  }
+  const watch = (F, fs, cb) => F.onSnapshot(F.doc(fs, 'config', 'rapport'), d => { if (!d.exists() && d.metadata.fromCache) return; setVorlagen(d.exists() ? d.data() : null); cb && cb(); }, () => {});
   const vorlageFuer = art => /absprache/i.test(art || '') ? 'absprache' : /schluss/i.test(art || '') ? 'schluss' : 'lage';
 
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -161,8 +175,9 @@
 .rpv .rpi{flex:none;width:1.9em;height:1.9em;background:#fff;border-radius:.25em;display:grid;place-items:center}.rpv .rpi svg{width:1.6em;height:1.6em;display:block}
 .rpv .rpz{display:flex;flex-wrap:wrap;gap:.3em 1.2em;font-size:1.1em;color:#c5ced8;margin-bottom:.3em}.rpv .rpz b{font:700 1.7em/1 "Barlow Condensed",sans-serif;color:#fff;margin-right:.2em}.rpv .rpz .rot b{color:#ff5a5a}
 .rpv .rpc{display:flex;flex-wrap:wrap;gap:.3em}.rpv .rpc span{background:#26313d;border-radius:.35em;padding:.15em .5em;font-weight:700}.rpv .rpc.ex span{background:#1d2a38;color:#c5ced8}`;
+  try { const c = JSON.parse(localStorage.getItem(VKEY) || 'null'); if (c) setVorlagen(c, false); } catch (e) {}
   function css() { if (document.getElementById('fwrp-css')) return; const s = document.createElement('style'); s.id = 'fwrp-css'; s.textContent = CSS; document.head.appendChild(s); }
 
-  window.FWRapport = { TYPEN, TYP, VORLAGEN, vorlageFuer, clean, sichtbar, titel, folie, css, uid,
+  window.FWRapport = { TYPEN, TYP, VORLAGEN, STD, setVorlagen, watch, vorlageFuer, clean, sichtbar, titel, folie, css, uid,
     neu: (art) => VORLAGEN[vorlageFuer(art)].folien().map(f => ({ id: uid(), ...f })) };
 })();
