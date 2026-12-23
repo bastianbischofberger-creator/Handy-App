@@ -98,13 +98,24 @@
     let a = h2.querySelector('.zuA'); if (ALARM[id] && zu) { if (!a) { a = document.createElement('span'); a.className = 'zuA'; const nx = [...h2.children].find(c => c !== h2.querySelector('.zuI')); if (nx) h2.insertBefore(a, nx); else h2.appendChild(a); } a.textContent = ALARM[id]; } else if (a) a.remove();
   }
   function mark(id, sig, alarm) {
-    sig = String(sig ?? ''); CUR[id] = sig; ALARM[id] = alarm || '';
+    sig = String(sig ?? ''); CUR[id] = sig; const al = alarm || ''; if (ALARM[id] !== al) { ALARM[id] = al; if (KURZ[id] !== undefined) { const h = KURZ[id].replace(/^<div class="wgkA">[\s\S]*?<\/div>/, ''); KURZ[id] = null; kurz(id, h); } }
     if (SEEN[id] === undefined || !LAY.zu.includes(id)) SEEN[id] = sig;   // beim Laden und offen: nichts Neues
     paint(id);
   }
   function toggle(id) {
     if (LAY.zu.includes(id)) LAY.zu = LAY.zu.filter(x => x !== id); else LAY.zu = [...LAY.zu, id];
     SEEN[id] = CUR[id]; save(); apply();
+  }
+  /* Kleines Feld (Höhe 1): nur das Wichtigste (Bastian 2026-12-23). app.js liefert pro Feld eine Kurzfassung;
+     ein Alarm des Felds (z. B. Rückzug) steht immer zuoberst. Ohne Kurzfassung bleibt der normale Inhalt. */
+  const KURZ = {};
+  function kurz(id, html) {
+    const s = el(id); if (!s) return; html = html || '';
+    const k = (ALARM[id] ? `<div class="wgkA">${esc(ALARM[id])}</div>` : '') + html;
+    if (KURZ[id] === k) return; KURZ[id] = k;
+    let d = s.querySelector(':scope > .wgk');
+    if (!d) { d = document.createElement('div'); d.className = 'wgk'; const h2 = s.querySelector(':scope > h2'); if (h2) h2.after(d); else s.prepend(d); }
+    d.innerHTML = k; s.classList.toggle('hasK', !!k);
   }
   function pinT(id) { LAY.pin = LAY.pin.includes(id) ? LAY.pin.filter(x => x !== id) : [...LAY.pin, id]; save(); apply(); }
   function nudge(id) { const s = el(id); if (!s) return; s.classList.remove('nudge'); void s.offsetWidth; s.classList.add('nudge'); setTimeout(() => s.classList.remove('nudge'), 700); }
@@ -204,6 +215,24 @@
 .pinB[aria-pressed="true"] svg{transform:rotate(30deg)}
 .wg>.card.pin{border-color:var(--c)}
 .wg>.card.zu.alarm .pinB{color:#fff !important}
+.wgk{display:none}
+.wg>.card[data-h="1"].hasK:not(.zu)>.wgk{display:flex;flex-direction:column;gap:5px;flex:1 1 auto;min-height:0;overflow:hidden}
+.wg>.card[data-h="1"].hasK:not(.zu)>:not(h2):not(.wgk):not(.wgo):not(.wgz){display:none !important}
+.wg>.card[data-h="1"].hasK:not(.zu)>h2{flex-wrap:nowrap;white-space:nowrap;min-width:0;margin-bottom:6px}
+.wg>.card[data-h="1"].hasK:not(.zu)>h2>.addcl,.wg>.card[data-h="1"].hasK:not(.zu)>h2>:is(a,.btn,button:not(.pinB))~:is(a,.btn,button:not(.pinB)){display:none !important}
+.wg>.card[data-h="1"].hasK:not(.zu)>h2 .lg{display:none}.wg>.card[data-h="1"].hasK:not(.zu)>h2 .sm{display:inline}
+.wg>.card[data-h="1"].hasK:not(.zu)>h2>#apN,.wg>.card[data-h="1"].hasK:not(.zu)>h2>#biN{display:none}
+.wgk .sums{margin:0;gap:6px}.wgk .sums div{padding:2px 8px}.wgk .sums b{font-size:20px}
+.wgk .kz{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:14.5px;line-height:1.3}
+.wgk .kz>b{flex:none;font:700 22px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.wgk .kz>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wgk .kz.r>b,.wgk .kz.r>span{color:var(--red)}
+.wgk .kt{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wgk .kt time{font-weight:700;margin-right:6px;font-variant-numeric:tabular-nums}.wgk .kt small{color:var(--mute)}
+.wgk .kt.prio{background:color-mix(in srgb,var(--warn) 40%,transparent);font-weight:700;border-radius:4px;padding:0 4px}
+.wgk .kc{display:flex;flex-wrap:wrap;gap:4px}.wgk .kc span{font-size:13px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}.wgk .kc span.r{border-color:var(--red);color:var(--red)}
+.wgk .ki{display:flex;gap:10px;align-items:center;min-height:0;flex:1}.wgk .ki img{height:100%;max-height:72px;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:#16181a}
+.wgkA{background:var(--red);color:#fff;font-weight:700;font-size:14.5px;border-radius:8px;padding:4px 10px;animation:zuAl 1s steps(2) infinite}
 .wg>.card.nudge{animation:fwNudge .5s}
 @keyframes fwNudge{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
 @media(prefers-reduced-motion:reduce){.wg>.card.nudge{animation:none}}`;
@@ -217,7 +246,7 @@
     // Anordnung aus Firestore (anderes Gerät): übernehmen, wenn neuer als die auf diesem Gerät
     remote(L) { const c = clean(L); if (c.t > LAY.t && !drag) { LAY = c; try { localStorage.setItem(KEY, JSON.stringify(LAY)); } catch (e) {} apply(); } },
     cloud(c) { cloud = c; },
-    mark, toggle,
+    mark, toggle, kurz,
     apply, init
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
