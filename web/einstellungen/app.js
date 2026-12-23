@@ -1,7 +1,7 @@
 /* Einstellungen – in Ebenen aufgebaut: 1 Plattform (Feuerwehr, Name, Logo, Startort) → 2 Grunddaten (Personen, Fahrzeuge, Geräte)
    → 3 Zugriffe (Rollen, Benutzer) → Apps. Dazu 4 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau, Schalter für die Muster-Knöpfe in den Apps.
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.13.0';
+const VERSION = '1.13.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -261,18 +261,18 @@ $('#iLogo').addEventListener('change', async e => {
     S.logoNeu = d; S.orgDirty = true; render(); msg('Logo geladen – mit «Speichern» übernehmen.');
   } catch (x) { msg('Dieses Bild lässt sich nicht öffnen.'); }
 });
-/* Einsatzpläne: Standard-Distanz (Firestore config/plaene, Recht «Einsatzpläne › Einstellungen der App») */
-const planMay = () => !window.FWZugriff || FWZugriff.darf('plaene', 'einstellungen');
+/* Einsatzpläne: Standard-Distanz (Firestore config/plaene, Recht «Einsatzpläne › Pläne hinzufügen und bearbeiten») */
+const planMay = () => !window.FWZugriff || FWZugriff.darf('plaene', 'bearbeiten');
 function renderPlanR() {
   const n = $('#planR'); if (!n) return; const ok = !!S.user && planMay();
   if (!S.planDirty) n.value = window.FWPlattform ? FWPlattform.planDef() : 50;
   $('#planRV').textContent = n.value + ' m'; n.disabled = !ok; $('#bPlanR').disabled = !ok;
-  if (!ok && S.user) $('#planRErr').textContent = 'Deine Rolle darf die Einstellungen der Einsatzpläne nicht ändern.';
+  if (!ok && S.user) $('#planRErr').textContent = 'Nur wer Einsatzpläne bearbeiten darf, kann die Distanz ändern.';
 }
 $('#planR').addEventListener('input', () => { S.planDirty = true; $('#planRV').textContent = $('#planR').value + ' m'; $('#planRErr').textContent = ''; });
 $('#fPlanR').addEventListener('submit', async e => {
   e.preventDefault(); const el = $('#planRErr'); el.style.color = '';
-  if (!S.user || !planMay()) { el.textContent = 'Deine Rolle darf die Einstellungen der Einsatzpläne nicht ändern.'; return; }
+  if (!S.user || !planMay()) { el.textContent = 'Nur wer Einsatzpläne bearbeiten darf, kann die Distanz ändern.'; return; }
   const r = Math.round(+$('#planR').value); if (!(r >= 20 && r <= 500)) { el.textContent = 'Bitte 20 bis 500 m wählen.'; return; }
   el.textContent = 'Speichert …';
   try { await F.setDoc(F.doc(fs, 'config', 'plaene'), { radius: r, upd: Date.now(), by: S.user.email }); }

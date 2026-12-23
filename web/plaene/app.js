@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.11.1';
+const VERSION = '1.11.2';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -32,7 +32,7 @@ const RAD = o => window.FWPlattform ? FWPlattform.planR(o) : (o.geo === 'flaeche
 /* Rechte der Rolle (Einstellungen › Rollen › Einsatzpläne); ohne Rolle / Administrator: alles */
 const may = r => !window.FWZugriff || FWZugriff.darf('plaene', r);
 function rechte() {
-  $('#bAdd').hidden = !may('bearbeiten'); $('#bMuster').classList.toggle('nr', !may('bearbeiten')); $('#bSet').hidden = !may('einstellungen');
+  $('#bAdd').hidden = !may('bearbeiten'); $('#bMuster').classList.toggle('nr', !may('bearbeiten')); $('#bSet').hidden = !may('bearbeiten'); // Standard-Distanz: wer Pläne bearbeiten darf (Bastian 23.12.)
 }
 addEventListener('fw-zugriff', () => { rechte(); renderDet(); });
 const HOME = (window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]); // Startort aus Einstellungen › Plattform
@@ -523,13 +523,13 @@ function renderSet() {
   n.value = planDef(); $('#sRV').textContent = planDef() + ' m';
   $('#sMeta').textContent = S.pdUpd ? `Zuletzt geändert ${dt(S.pdUpd)}${S.pdBy ? ' von ' + S.pdBy : ''}` : 'Noch nicht geändert (Voreinstellung 50 m).';
 }
-$('#bSet').onclick = () => { if (!may('einstellungen')) return; S.setDirty = false; $('#sErr').textContent = ''; $('#dSet').showModal(); renderSet(); };
+$('#bSet').onclick = () => { if (!may('bearbeiten')) return; S.setDirty = false; $('#sErr').textContent = ''; $('#dSet').showModal(); renderSet(); };
 $('#sR').addEventListener('input', () => { S.setDirty = true; $('#sRV').textContent = $('#sR').value + ' m'; });
 $('#fSet').addEventListener('submit', async e => {
   if (!e.submitter || e.submitter.value !== 'ok') { S.setDirty = false; return; }
   e.preventDefault();
   if (!S.user || !F) { $('#sErr').textContent = 'Zuerst anmelden.'; return; }
-  if (!may('einstellungen')) { $('#sErr').textContent = 'Deine Rolle darf die Einstellungen nicht ändern.'; return; }
+  if (!may('bearbeiten')) { $('#sErr').textContent = 'Nur wer Einsatzpläne bearbeiten darf, kann die Distanz ändern.'; return; }
   const r = Math.round(+$('#sR').value), now = Date.now();
   if (!(r >= 20 && r <= 500)) { $('#sErr').textContent = 'Bitte 20 bis 500 m wählen.'; return; }
   $('#sErr').textContent = 'Speichert …';

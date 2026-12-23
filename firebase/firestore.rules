@@ -96,10 +96,10 @@ service cloud.firestore {
       // damit auch Seiten ohne Anmeldung (QR-Handys, Upload) Name und Logo zeigen. Ändern nur der Administrator.
       allow get: if staff() || doc == 'plattform';
       allow list: if staff();
-      // config/plaene (Standard-Distanz der Einsatzpläne): nur mit dem Recht «Einsatzpläne › Einstellungen der App»
+      // config/plaene (Standard-Distanz der Einsatzpläne): nur wer Einsatzpläne bearbeiten darf (Recht «bearbeiten»)
       // (ohne gespeicherte Häkchen gilt der Standard = erlaubt, solange die Rolle die App hat), Wert 20–500 m.
       allow write: if (doc != 'plattform' && doc != 'plaene' && staff()) || (doc == 'plattform' && admin())
-        || (doc == 'plaene' && (owner() || (member() && rollenHas('plaene', ['einstellungen'], true)))
+        || (doc == 'plaene' && (owner() || (member() && rollenHas('plaene', ['bearbeiten'], true)))
             && (request.resource == null || (request.resource.data.radius is number && request.resource.data.radius >= 20 && request.resource.data.radius <= 500)));
     }
     // Geteilte Lage (QR-Code im Tableau): nur Gebäude + Trupps, ohne Namen; lesen mit Link (anonym)
