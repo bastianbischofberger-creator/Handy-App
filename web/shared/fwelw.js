@@ -95,6 +95,8 @@
       if (!E || !S.cur) return d;
       d.e = { bez: E.bez || '', adr: E.adr || '', el: E.el || '', t: E.t || null, stufe: E.stufe || '', closed: !!E.closed };
       if (E.lat != null) { d.e.lat = E.lat; d.e.lng = E.lng; }
+      // Rapporte (Bastian 2026-12-23): immer im Kopf des Bildschirms, nur die kommenden (und der laufende, 15 Min.)
+      if (Array.isArray(E.rap)) { const now = Date.now(); const r = E.rap.filter(x => x && x.t && x.t + 15 * 60000 > now).sort((a, b) => a.t - b.t).slice(0, 3).map(x => ({ art: String(x.art || 'Rapport').slice(0, 60), t: x.t, ort: String(x.ort || '').slice(0, 60) })); if (r.length) d.rap = r; }
       const LT = window.LAGE_TYPEN;
       if ((f.has('skizze') || f.has('ap')) && LT) {
         const lk = S.src.lk, dr = JSON.parse(JSON.stringify(lk ? { symbols: lk.dr.symbols || [], lines: lk.dr.lines || [], pin: lk.dr.pin || null } : { symbols: [], lines: [] }));

@@ -74,6 +74,23 @@ main{max-width:1600px}
 .top .rh b{font:700 24px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .top .rh.due{background:var(--warn);color:#16181a;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{background:#fff}}
+/* Rapporte (Bastian 2026-12-23): feste Uhrzeit, weisser Rahmen – nicht verwechseln mit «Lage in» (Countdown, gefüllt) */
+.top .rp{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;background:transparent;border:2px solid rgba(255,255,255,.85);color:#fff;border-radius:10px;padding:2px 10px;min-height:40px;font:600 12px/1.1 Barlow,sans-serif;flex:none;max-width:170px;text-align:left}
+.top .rp span{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .rp b{font:700 19px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.top .rp.bald{background:var(--warn);border-color:var(--warn);color:#16181a}
+.top .rp.lauf{background:#fff;border-color:#fff;color:var(--red)}
+.top .rp.leer{border-style:dashed;border-color:rgba(255,255,255,.6)}
+@media(max-width:1000px){.top .rp{max-width:120px}}
+.rpl{display:flex;flex-direction:column;gap:6px}
+.rpr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;justify-content:flex-start;min-height:48px;padding:6px 10px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:600 16px Barlow,sans-serif}
+.rpr time{font:700 22px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;min-width:54px}
+.rpr time small{display:block;font:600 11px Barlow,sans-serif;color:var(--mute)}
+.rpr .tx{flex:1;min-width:0}.rpr .tx small{display:block;color:var(--mute);font-weight:500;font-size:13px}
+.rpr .st{font-size:13px;font-weight:700;white-space:nowrap;color:var(--mute)}
+.rpr.bald{border-color:var(--warn);background:light-dark(#fff8dc,#3a3115)}.rpr.bald .st{color:var(--old)}
+.rpr.lauf{border-color:var(--red)}.rpr.lauf .st{color:var(--red)}
+.rpr.vorbei{opacity:.6}
 /* Einsatzangaben im roten Kopf (Bastian 2026-12-22): Name, Adresse/EL, Stichwort, Wind, Einsatz-Menü */
 .top h1{min-width:0 !important;flex:1 1 140px !important}
 .top h1 #hT{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -94,7 +111,7 @@ main{max-width:1600px}
 .top .sync{order:3;margin-left:0;font-size:0;padding:6px;line-height:0}
 .top .sync::before{margin:0;width:11px;height:11px}
 .top .hst{order:4;flex:1 1 70px;width:auto}
-.top .wx{order:5}.top .rh{order:6}.top .hb{order:7}
+.top .wx{order:5}.top .rp{order:6;max-width:96px;padding:2px 7px}.top .rh{order:6}.top .hb{order:7}
 /* zweite Zeile bleibt eine Zeile, auch bei «+185:09»: Stichwort und Wind werden schmaler (Bastian 2026-12-22) */
 .top .hst{flex:1 1 52px !important;min-width:52px}
 .top .wx{flex:0 1 auto;min-width:0;overflow:hidden;padding:4px 8px 4px 4px}
@@ -319,6 +336,7 @@ dialog.bid[open]{display:flex}
   <a class="logo" href="../start/" title="Zur Startseite"><img src="../einsatzleiter/logo.png" data-fw-logo alt="FW RTL"></a>
   <h1><span id="hT">Führungsunterstützung</span><small id="sub">Dashboard Führungsunterstützer</small></h1>
   <div class="wx" id="wx" hidden title="Wind und Wetter am Einsatzort"><span class="ar" id="wxA">↓</span><div><b id="wxV"></b><small id="wxD"></small></div></div>
+  <button type="button" class="rp" id="bRp" hidden title="Nächster Rapport (Uhrzeit)"><span id="rpHL">Rapport</span><b id="rpHT">--:--</b></button>
   <button type="button" class="rh" id="bRh" hidden title="Führungsrhythmus: nächste Lagebeurteilung"><span>Lage in</span><b id="rhT">--:--</b></button>
   <button type="button" class="hb" id="bEin" hidden title="Übergabe EL, Einsatz wechseln, Einsatz beenden">Einsatz ▾</button>
   <div id="clock">--:--</div>
@@ -346,6 +364,7 @@ dialog.bid[open]{display:flex}
         <section class="card" data-feld="mittel"><h2>Mittel <button type="button" class="btn" id="bMi" style="margin-left:auto">Bearbeiten</button><a class="btn" href="../mehrfach/" id="aMf" hidden>Mehrfachereignisse</a></h2><div class="wgb" id="mittel"></div></section>
         <section class="card" data-feld="alarm"><h2>Alarmstufe <a class="btn" href="../alarmstufe/" title="App Alarmstufe öffnen">Öffnen</a></h2><div class="wgb" id="nach"></div></section>
         <section class="card" data-feld="vermisst"><h2>Vermisste Personen <span id="vmN" hidden></span></h2><div id="vm" class="pzbox"></div></section>
+        <section class="card" data-feld="rapporte"><h2>Rapporte <button type="button" class="btn" id="rpAdd">+ Rapport</button></h2><div class="wgb" id="rp"></div></section>
         <section class="card" data-feld="pendenzen"><h2>Pendenzen <span id="pzN" hidden></span></h2><div id="pz" class="pzbox"></div></section>
         <section class="card" data-feld="notizen"><h2>Notizen <span id="ntS" class="mute ntS"></span></h2>
           <textarea id="ntTxt" class="ntx" maxlength="20000" placeholder="Eigene Notizen zum Einsatz – werden nicht ins Journal eingetragen …" aria-label="Notizen (nicht im Journal)"></textarea></section>
@@ -391,6 +410,21 @@ dialog.bid[open]{display:flex}
   <div class="dbtn"><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok">Lagebeurteilung erfolgt</button></div>
 </form></dialog>
 
+<dialog id="dRpL"><form method="dialog" style="width:min(520px,92vw)">
+  <h2>Rapporte</h2>
+  <div id="rpL"></div>
+  <div class="dbtn"><button type="button" id="rpAdd2">+ Rapport</button><button value="cancel" formnovalidate class="pri">Schliessen</button></div>
+</form></dialog>
+
+<dialog id="dRp"><form method="dialog" style="width:min(480px,92vw)">
+  <h2 id="rpDT">Rapport planen</h2>
+  <span class="sec" style="display:block">ART</span><div class="chips" id="rpArt"></div>
+  <label>Bezeichnung<input name="art" required maxlength="60" autocomplete="off" placeholder="z. B. 1. Lagerapport"></label>
+  <div class="row"><label>Uhrzeit<input name="zeit" type="time" required></label><label>Ort (optional)<input name="ort" maxlength="60" autocomplete="off" placeholder="z. B. ELW"></label></div>
+  <p class="mute" id="rpDH" style="margin:0;font-size:14px">Zur Uhrzeit kommt der Rapport automatisch ins Journal. Findet er nicht statt: vorher löschen.</p>
+  <div class="dbtn"><button type="button" class="danger" id="rpDel" hidden>Löschen</button><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok" id="rpOk">Speichern</button></div>
+</form></dialog>
+
 <div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
   <img src="../einsatzleiter/logo.png" data-fw-logo alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center">Anmelden</h2>
   <p class="mute" style="margin:0 0 12px;font-size:14px">Gleiches Konto wie Atemschutzüberwachung und Einsatzpläne.</p>
@@ -415,8 +449,8 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwverm.js?v=1"></script>
 <script src="../shared/fwmittel.js?v=6"></script>
 <script src="../shared/fwnach.js?v=3"></script>
-<script src="../shared/fwelw.js?v=1"></script>
-<script src="../einsatzleiter/felder.js?v=13"></script>
-<script type="module" src="../einsatzleiter/app.js?v=1.27.0"></script>
+<script src="../shared/fwelw.js?v=2"></script>
+<script src="../einsatzleiter/felder.js?v=14"></script>
+<script type="module" src="../einsatzleiter/app.js?v=1.28.0"></script>
 </body>
 </html>
