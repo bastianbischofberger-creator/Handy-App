@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.24.0';
+const VERSION = '0.24.1';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -1412,7 +1412,7 @@ $('#bExpJ').onclick = () => { if (!may('journal:sehen')) return nope(); $('#dS')
    Stufengerecht: offen/pendent → Auftragsblatt mit Feldern zum Ausfüllen (für die AdF bei der Auftragserteilung),
    Reko → Reko-Auftrag, disponiert → mit zugeteilten Leuten und Mitteln, abgeschlossen → Auftragsrapport mit allen Details,
    Verlauf und kleinen Fotos (keine Videos). */
-const TILE_K = (z, x, y) => `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/${z}/${x}/${y}.jpeg`;
+const TILE_K = (z, x, y) => `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/${z}/${x}/${y}.jpeg?pdf=1`;   // eigene Adresse: die Karte lädt Kacheln ohne CORS, der Zwischenspeicher würde sonst diese (fürs PDF gesperrten) Kacheln liefern
 const loadImg = (src, ms) => new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; const to = setTimeout(() => res(null), ms || 5000);
   im.onload = () => { clearTimeout(to); res(im); }; im.onerror = () => { clearTimeout(to); res(null); }; im.src = src; });
 /* Kartenausschnitt (swisstopo Landeskarte, Zoom 17) mit rotem Punkt + Nummer; ohne Internet → null */
