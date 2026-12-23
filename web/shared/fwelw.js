@@ -104,7 +104,7 @@
         if (f.has('skizze')) d.skizze = JSON.stringify(dr);
         if (f.has('ap')) d.ap = LT.SYMBOL_TYPES.map(t => {
           const e = S.src.ap && S.src.ap[t.id] && !S.src.ap[t.id].del ? S.src.ap[t.id] : null;
-          if (t.id === 'rettungsachse') { const l = dr.lines.find(x => x.typeId === 'rettungsachse'); return l && l.points.length > 1 ? { id: t.id, pts: [[l.points[0].latitude, l.points[0].longitude], [l.points[l.points.length - 1].latitude, l.points[l.points.length - 1].longitude]], von: e && e.von || '', bis: e && e.bis || '' } : { id: t.id }; }
+          if (t.id === 'rettungsachse') { const l = dr.lines.find(x => x.typeId === 'rettungsachse'); return l && l.points.length > 1 ? { id: t.id, p0: [l.points[0].latitude, l.points[0].longitude], p1: [l.points[l.points.length - 1].latitude, l.points[l.points.length - 1].longitude], von: e && e.von || '', bis: e && e.bis || '' } : { id: t.id }; }
           const y = dr.symbols.find(x => x.typeId === t.id); if (!y || !y.coordinate) return { id: t.id };
           const ll = [y.coordinate.latitude, y.coordinate.longitude];
           return { id: t.id, ll, adr: e && e.lat === ll[0] && e.lng === ll[1] ? e.adr || '' : '' };
@@ -130,16 +130,34 @@
       return d;
     }
 
+    /* Firestore nimmt kein undefined, kein NaN und keine Liste direkt in einer Liste: vorher bereinigen */
+    function sauber(v, inList) {
+      if (v === undefined || typeof v === 'function') return undefined;
+      if (typeof v === 'number') return isFinite(v) ? v : null;
+      if (Array.isArray(v)) { const a = v.map(x => sauber(x, true)).filter(x => x !== undefined); return inList ? Object.assign({}, a) : a; }
+      if (v && typeof v === 'object') { const o = {}; for (const [k2, x] of Object.entries(v)) { const y = sauber(x, false); if (y !== undefined) o[k2] = y; } return o; }
+      return v;
+    }
+
     /* Schreiben: 2 Sek. nach einer Änderung (gesammelt), sonst alle 2 Min. ein Lebenszeichen */
     let t = null;
     function later(now) { clearTimeout(t); t = setTimeout(write, now ? 300 : 2000); emit(); }
     async function write() {
       const k = S.cfg && S.cfg.key; if (!k) return;
       if (!navigator.onLine) return;
-      const data = build(), felder = clean(S.cfg.felder), j = JSON.stringify([data, felder]);
+      const data = sauber(build()) || {}, felder = clean(S.cfg.felder), j = JSON.stringify([data, felder]);
       if (j === S.last && Date.now() - S.lastT < 110000) return;
-      try { await F.updateDoc(F.doc(fs, 'sh_freigaben', k), { data, felder, upd: Date.now() }); S.last = j; S.lastT = Date.now(); S.err = ''; }
-      catch (e) { S.err = e && e.code || 'Fehler'; }
+      const ref = F.doc(fs, 'sh_freigaben', k), go = d => F.updateDoc(ref, { data: d, felder, upd: Date.now() });
+      try { await go(data); S.last = j; S.lastT = Date.now(); S.err = ''; }
+      catch (e) {
+        // Ein einzelnes fehlerhaftes Feld soll nicht die ganze Übertragung blockieren: ohne dieses Feld nochmals senden
+        let ok = false;
+        if (e && e.code === 'invalid-argument') for (const key of Object.keys(data).filter(x => x !== 'e')) {
+          const d = Object.assign({}, data); delete d[key];
+          try { await go(d); ok = true; S.last = j; S.lastT = Date.now(); S.err = 'Feld «' + key + '» konnte nicht übertragen werden, der Rest ist auf dem Bildschirm.'; break; } catch (e2) {}
+        }
+        if (!ok) S.err = e && e.code || 'Fehler';
+      }
       emit();
     }
     const beat = setInterval(write, 60000);
