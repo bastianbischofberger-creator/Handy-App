@@ -76,12 +76,12 @@ textarea{min-height:70px;resize:vertical}
 <main>
   <section class="ein" id="eBar" hidden>
     <div><small>EINSATZ</small><b id="eT">–</b><span class="sum" id="eSum"></span></div>
-    <button type="button" id="bPdf" hidden title="Organigramm als PDF (A4 quer) zum Herunterladen, Teilen und Drucken">Organigramm (PDF)</button><button type="button" id="bWahl">Einsatz wechseln</button>
+    <button type="button" id="bPdf" hidden title="Organigramm als PDF (A4 quer) zum Herunterladen, Teilen und Drucken">Organigramm (PDF)</button>
   </section>
   <section class="card" id="vWahl" hidden>
-    <h2>Für welchen Einsatz?</h2>
-    <p class="mute" style="margin:0 0 8px">Die Führungsorganisation gehört zum Einsatz (gleicher Einsatz wie Einsatzjournal und Einsatzleiter).</p>
-    <ul class="jl" id="jList"></ul>
+    <h2>Kein Einsatz offen</h2>
+    <p class="mute" style="margin:0 0 12px">Den Einsatz gibt der Einsatzleiter vor. Im Einsatzleiter den Einsatz eröffnen oder öffnen – danach zeigt diese App automatisch diesen Einsatz.</p>
+    <button type="button" class="pri" id="bZumEl">Zum Einsatzleiter →</button>
   </section>
   <div id="box" hidden></div>
 </main>
@@ -99,6 +99,6 @@ textarea{min-height:70px;resize:vertical}
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwfuehrung.js?v=3"></script>
-<script type="module" src="app.js?v=1.1.0"></script>
+<script type="module" src="app.js?v=1.2.0"></script>
 </body>
 </html>

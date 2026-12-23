@@ -132,12 +132,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <section class="ein" id="eBar" hidden>
     <div><small>EINSATZ</small><b id="eT">–</b></div>
     <span class="elw" id="elw" title="Status des ELW-Bildschirms"></span>
-    <button type="button" id="bWahl">Einsatz wechseln</button>
+    
   </section>
   <section class="card" id="vWahl" hidden>
-    <h2>Für welchen Einsatz?</h2>
-    <p class="mute" style="margin:0 0 6px">Die Rapporte gehören zum Einsatz (gleicher Einsatz wie Einsatzleiter und Einsatzjournal).</p>
-    <ul class="jl" id="jList"></ul>
+    <h2>Kein Einsatz offen</h2>
+    <p class="mute" style="margin:0 0 12px">Den Einsatz gibt der Einsatzleiter vor. Im Einsatzleiter den Einsatz eröffnen oder öffnen – danach zeigt diese App automatisch diesen Einsatz.</p>
+    <button type="button" class="pri" id="bZumEl">Zum Einsatzleiter →</button>
   </section>
 
   <div class="lay" id="lay" hidden>
@@ -217,6 +217,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <script src="../shared/lagetypen.js?v=3"></script>
 <script src="../shared/fwrapport.js?v=1"></script>
 <script src="../shared/fwelw.js?v=4"></script>
-<script type="module" src="app.js?v=1.0.0"></script>
+<script type="module" src="app.js?v=1.1.0"></script>
 </body>
 </html>

@@ -57,7 +57,7 @@ function start() {
       const FW = fwRead();
       if (FW) { const hit = S.list.find(x => x.fw === 'fw-' + FW.t || x.id === 'fw' + FW.t), id = hit ? hit.id : key();
         if (!hit) F.setDoc(F.doc(E, id), { title: FW.bez, ort: FW.adr || '', el: FW.el || '', fw: 'fw-' + FW.t, created: FW.t || Date.now(), closed: false, offen: false }).catch(fail);
-        if (!hit || !hit.closed) return openE(id); }
+        return openE(id); }   // Der Einsatzleiter gibt den Einsatz vor: immer der aktive Einsatz, kein Wechseln (Bastian 2026-12-23)
       showDash(); return; }
     if (!$('#vDash').hidden) renderDash(); else if (S.eid) renderHead();
   }, fail);
@@ -66,7 +66,8 @@ function start() {
 /* ---------- Ansichten ---------- */
 function show(v) { $('#vDash').hidden = v !== 'dash'; $('#vE').hidden = v !== 'e'; scrollTo(0, 0); }
 function showDash() { if (unsub) { unsub(); unsub = null; } S.eid = null; $('#hSub').textContent = 'Fotos zum Einsatz'; show('dash'); renderDash(); }
-$('#aHome').onclick = e => { if (!$('#vE').hidden) { e.preventDefault(); showDash(); } };
+// Logo: mit aktivem Einsatz → Startseite (kein Wechseln über die Übersicht); sonst im Einsatz → Übersicht
+$('#aHome').onclick = e => { if (!$('#vE').hidden && !fwRead()) { e.preventDefault(); showDash(); } };
 
 function renderDash() {
   const FW = fwRead(), key = FW && 'fw-' + FW.t;

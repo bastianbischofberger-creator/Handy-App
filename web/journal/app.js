@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.13.3';
+const VERSION = '1.14.0';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -197,6 +197,7 @@ function renderJ() {
   ].filter(x => x[1]).map(([k, v]) => `<span>${k}: <b>${esc(v)}</b></span>`).join('');
   $('#cWho').textContent = myName() || '–';
   $('#comp').hidden = !!j.closed;
+  $('#bJournals').hidden = !!fwRead();   // mit aktivem Einsatz kein Wechseln über das Dashboard
   $('#bClose').textContent = j.closed ? 'Wieder öffnen' : 'Journal abschliessen';
   renderEntries();
   show('vJ');
@@ -252,7 +253,8 @@ function goHome() {
   // aus der Schnellwahl des Einsatzleiters (#einsatz): Journal dieses Einsatzes öffnen, auch wenn es abgeschlossen ist
   const mi = location.hash === '#mittel';   // alte Links «Mittel» (früher Mittelübersicht hier): Journal des Einsatzes öffnen
   const ein = location.hash === '#einsatz' || mi; if (ein) history.replaceState(null, '', location.pathname + location.search);
-  if (FW) { const j = S.list.find(x => x.id === fwId(FW)); if (!j || !j.closed) return openFw(FW); if (ein) { S.view = null; return openJ(j.id); } }
+  // Der Einsatzleiter gibt den Einsatz vor (Bastian 2026-12-23): mit aktivem Einsatz immer dessen Journal, keine Übersicht zum Wechseln
+  if (FW) { const j = S.list.find(x => x.id === fwId(FW)); if (!j || !j.closed) return openFw(FW); S.view = null; return openJ(j.id); }
   const cur = LP.get('cur');
   if (cur) return openJ(cur);
   const open = S.list.filter(j => !j.closed);
@@ -298,7 +300,7 @@ $('#bNew').onclick = async () => {
 };
 $('#fwCard').addEventListener('click', e => { if (e.target.closest('#bFw')) { const FW = fwRead(); if (FW) openFw(FW); } });
 $('#bBack').onclick = () => renderJ();
-$('#bJournals').onclick = () => { stopRec(); renderList(); show('vList'); };
+$('#bJournals').onclick = () => { if (fwRead()) return renderJ(); stopRec(); renderList(); show('vList'); };
 $('#bClose').onclick = () => {
   if (!may('abschliessen')) return nope();
   const j = S.meta; if (!j) return;
@@ -545,8 +547,9 @@ function start() {
     else if (S.view === 'vList') renderList();
   });
 }
-// Logo: im Journal → Übersicht der Journale; dort → Startseite aller Apps
-$('#aHome').onclick = e => { if (S.view === 'vAll') { e.preventDefault(); renderJ(); return; } if (S.view === 'vJ' || S.view === 'vEdit' || S.view === 'vSet') { e.preventDefault(); stopRec(); renderList(); show('vList'); } };
+// Logo: mit aktivem Einsatz → Startseite; sonst im Journal → Übersicht der Journale, dort → Startseite aller Apps
+$('#aHome').onclick = e => { if (S.view === 'vAll') { e.preventDefault(); renderJ(); return; } if (fwRead()) { stopRec(); return; }   // aktiver Einsatz: Logo führt zur Startseite
+  if (S.view === 'vJ' || S.view === 'vEdit' || S.view === 'vSet') { e.preventDefault(); stopRec(); renderList(); show('vList'); } };
 $('#bLogout').onclick = () => { if (confirm('Abmelden? Danach braucht dieses Gerät Internet, um sich wieder anzumelden.')) BE.logout(); };
 $('#fLogin').addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target; $('#lErr').textContent = '';

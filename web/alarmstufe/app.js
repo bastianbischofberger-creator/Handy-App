@@ -2,8 +2,8 @@
    Kein eigener Datenbestand: steht im Einsatzjournal (journale/{Journal-ID}.nach, Einträge in …/eintraege) und ist dasselbe
    wie im Feld «Alarmstufe» des Einsatzleiters und im Fenster im Einsatzjournal (shared/fwnach.js).
    Die App alarmiert nicht selbst: das Aufgebot macht die Notrufzentrale. Stufen und Telefonnummer: Einstellungen › Apps › Alarmstufe.
-   Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), sonst Auswahl der offenen Journale. */
-const VERSION = '1.0.1';
+   Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), ohne aktiven Einsatz ein Hinweis (keine eigene Einsatzwahl, der Einsatzleiter gibt den Einsatz vor). */
+const VERSION = '1.1.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -61,14 +61,11 @@ function start() {
   FWNach.watch(F, fs, () => render());   // Alarmstufen + Notrufzentrale aus Einstellungen
   addEventListener('fw-einsatz', () => { S.jid = null; waehle(); });
 }
-/* Aktiver Einsatz dieses Geräts → dessen Journal; sonst zuletzt gewählt; sonst einziges offenes; sonst Auswahl */
+/* Aktiver Einsatz dieses Geräts (Startseite / Einsatzleiter); ohne aktiven Einsatz: Hinweis «Zum Einsatzleiter» */
 function waehle() {
+  // Der Einsatzleiter gibt den Einsatz vor (Bastian 2026-12-23): nur der aktive Einsatz dieses Geräts, keine eigene Auswahl
   const FW = fwRead();
   if (FW && FW.t) return openJ('fw' + FW.t, FW);
-  let cur = null; try { cur = localStorage.getItem(KEY); } catch (e) {}
-  if (cur && S.list.some(j => j.id === cur && !j.closed)) return openJ(cur);
-  const offen = S.list.filter(j => !j.closed);
-  if (offen.length === 1) return openJ(offen[0].id);
   S.wahl = true; renderWahl();
 }
 function openJ(id, FW) {
@@ -88,13 +85,9 @@ function openJ(id, FW) {
   render();
 }
 function renderWahl() {
-  $('#vWahl').hidden = false; $('#box').hidden = true; $('#eBar').hidden = !S.jid;
-  const l = S.list.filter(j => !j.closed);
-  $('#jList').innerHTML = l.length ? l.map(j => `<li><button type="button" data-j="${esc(j.id)}"><span><b>${esc(j.title || 'Ohne Bezeichnung')}</b><small>${dmy(j.start)} ${hm(j.start)}${j.ort ? ' · ' + esc(j.ort) : ''}</small></span><span>Öffnen →</span></button></li>`).join('')
-    : '<li class="empty">Kein offener Einsatz. Einen Einsatz auf der Startseite eröffnen oder im Einsatzjournal ein Journal eröffnen.</li>';
+  $('#vWahl').hidden = false; $('#box').hidden = true; $('#eBar').hidden = true;
 }
-$('#jList').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b) openJ(b.dataset.j); });
-$('#bWahl').onclick = () => { S.wahl = true; renderWahl(); };
+$('#bZumEl').onclick = () => { location.href = '../einsatzleiter/'; };
 
 /* ---------- Anzeige ---------- */
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

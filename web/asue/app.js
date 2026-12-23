@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.18.0';
+const VERSION = '3.19.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -81,6 +81,7 @@ function LocalBackend() {
     delTeam(eid, id) { if (!db.einsaetze[eid]) return; delete db.einsaetze[eid].teams[id]; ch(); },
     addLog(eid, id, e) { if (!db.einsaetze[eid]) return; db.einsaetze[eid].log[id] = clone(e); ch(); },
     delEinsatz(eid) { delete db.einsaetze[eid]; persist(); emitList(); },
+    async teamsOf(eid) { const e = db.einsaetze[eid]; return e ? clone(Object.values(e.teams)) : []; },
     exportAll() { return clone(db); },
     importAll(o) { let n = 0; for (const [id, e] of Object.entries(o.einsaetze || {})) { if (!e || !e.meta) continue; const cur = db.einsaetze[id];
       if (!cur) { db.einsaetze[id] = e; n++; } else { Object.assign(cur.teams, e.teams || {}); Object.assign(cur.log, e.log || {}); cur.meta = { ...e.meta, ...cur.meta }; n++; } }
@@ -146,6 +147,7 @@ async function CloudBackend(fbConfig) {
       if (Object.keys(diff).length) w(F.updateDoc(ref, diff));
     },
     delTeam(eid, id) { w(F.deleteDoc(F.doc(E, eid, 'teams', id))); },
+    async teamsOf(eid) { const q = await F.getDocs(F.collection(E, eid, 'teams')); return q.docs.map(d => d.data()); },
     addLog(eid, id, e) { w(F.setDoc(F.doc(E, eid, 'log', id), clone(e))); },
     // Prio-Eintrag ins Einsatzjournal des aktiven Einsatzes (legt das Journal an, falls es noch fehlt)
     async putJournal(jid, meta, e) {
@@ -986,7 +988,7 @@ logShow(LP.get('logshow') === true || LP.get('logshow') === '1');
 $('#bLog').onclick = () => { const v = !document.body.classList.contains('logshow'); LP.set('logshow', v ? '1' : ''); logShow(v); if (v) setTimeout(() => $('.logp').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
 /* Logo: im Tableau → Dashboard, im Dashboard → Startseite */
 $('#bHome').onclick = () => {
-  if (!isDash()) return showDash();
+  if (!isDash() && !fwRead()) return showDash();   // aktiver Einsatz: kein Dashboard zum Wechseln, Logo → Startseite
   const inside = S.teams.filter(t => t.status === 'innen' || t.status === 'rueckzug').length;
   if (!inside) { location.href = '../start/'; return; }
   confirmBox('Zur Startseite wechseln?', `Achtung: ${inside} Trupp(s) sind noch drin. Die Daten bleiben gespeichert, aber solange die Atemschutzüberwachung nicht offen ist, gibt es keine Alarme für Druckkontrolle und Rückzug.`, () => { location.href = '../start/'; });
@@ -1200,6 +1202,10 @@ function fwRead() { try { const e = JSON.parse(localStorage.getItem('fw-einsatz'
 let fwSynced = false;
 function renderFw() {
   const el = $('#fwbar'), FW = fwRead(), on = FW && S.meta.fw === 'fw-' + FW.t;
+  // nur über den roten Hinweis «Trupps noch drin» kommt man in einen anderen Einsatz: immer sichtbar zurück
+  const fremd = FW && S.eid && !on && S.meta.created;
+  el.classList.toggle('fremd', !!fremd);
+  if (fremd) { el.hidden = false; el.innerHTML = `<span>Anderer Einsatz: <b>${esc(S.meta.ereignis || 'Ohne Bezeichnung')}</b></span> <button type="button" id="bFwBack">Zurück zu «${esc(FW.bez)}»</button>`; return; }
   el.hidden = !on; if (!on) return;
   el.innerHTML = `<b>${esc(FW.bez)}</b> · ${esc(FW.adr)} · EL ${esc(FW.el)}`;
   // Änderungen auf der Startseite übernehmen (einmal pro Start)
@@ -1213,6 +1219,7 @@ function newFromOther(add) {
   setTimeout(() => showNewE(add), 1500); // eigene neue Einsätze sind bis dahin geöffnet und werden übersprungen
 }
 function showNewE(add) {
+  if (fwRead()) return;   // der Einsatzleiter gibt den Einsatz vor: kein Wechseln über diesen Hinweis
   const e = add.find(x => !x.closed && x.id !== S.eid && Date.now() - (x.created || 0) < 3600000); if (!e) return;
   let b = $('#newE');
   if (!b) { b = document.createElement('div'); b.id = 'newE'; b.className = 'banner'; b.style.cssText = 'display:flex;gap:10px;align-items:center;justify-content:space-between';
@@ -1222,6 +1229,28 @@ function showNewE(add) {
   b.querySelector('[data-o]').onclick = () => { openE(e.id); b.hidden = true; showBoard(); };
   b.querySelector('[data-x]').onclick = () => { b.hidden = true; };
 }
+
+/* ================= Trupps in einem anderen Einsatz =================
+   Mit aktivem Einsatz zeigt die Atemschutzüberwachung nur diesen. Sind in einem anderen offenen Einsatz noch Trupps drin
+   (z. B. der Einsatzleiter hat den Einsatz gewechselt), dürfen sie nie unbemerkt verschwinden: roter Hinweis mit «Anzeigen». */
+function fwEid() { const FW = fwRead(), key = FW && 'fw-' + FW.t; const e = key && (S.list || []).find(x => x.fw === key && !x.closed); return e ? e.id : null; }
+async function andere() {
+  const FW = fwRead(); if (!FW || !BE || !BE.teamsOf) return;
+  const drin = T => T.status === 'innen' || T.status === 'rueckzug';
+  const fw = fwEid(), res = [];
+  // alle offenen Einsätze ausser dem angezeigten (auch der aktive, wenn gerade ein anderer angezeigt wird)
+  for (const e of (S.list || []).filter(x => !x.closed && x.id !== S.eid)) {
+    let n = 0; try { n = (await BE.teamsOf(e.id)).filter(drin).length; } catch (x) { continue; }
+    if (n) res.push({ e, n });
+  }
+  let b = $('#altE');
+  if (!b) { b = document.createElement('div'); b.id = 'altE'; b.className = 'banner alt'; $('#banner').after(b);
+    b.addEventListener('click', ev => { const o = ev.target.closest('[data-alt]'); if (o) { openE(o.dataset.alt); showBoard(); setTimeout(andere, 300); } }); }
+  const zeigen = res.filter(r => r.e.id !== S.eid);
+  b.hidden = !zeigen.length;
+  b.innerHTML = zeigen.map(r => `<div><span><b>Achtung:</b> Im ${r.e.id === fw ? 'aktiven ' : ''}Einsatz «${esc(r.e.ereignis || 'Ohne Bezeichnung')}» ${r.n === 1 ? 'ist noch 1 Trupp' : 'sind noch ' + r.n + ' Trupps'} drin. Alarme für Druckkontrolle und Rückzug gibt es nur, solange dieser Einsatz angezeigt wird.</span><button type="button" data-alt="${esc(r.e.id)}">Anzeigen</button></div>`).join('');
+}
+$('#fwbar').addEventListener('click', e => { if (!e.target.closest('#bFwBack')) return; const id = fwEid(); if (id) { openE(id); showBoard(); setTimeout(andere, 300); } });
 
 /* ================= Start ================= */
 let started = false;
@@ -1236,6 +1265,8 @@ function start() {
   const FW = fwRead(), key = FW && 'fw-' + FW.t;
   let linked = !FW;
   if (FW) showBoard(); else showDash();
+  $('#bList').hidden = !!FW;   // der Einsatzleiter gibt den Einsatz vor (Bastian 2026-12-23): mit aktivem Einsatz kein Dashboard zum Wechseln
+  if (FW) { setTimeout(andere, 4000); setInterval(andere, 30000); }
   // Einsatz von der Startseite: passenden ASÜ-Einsatz öffnen oder einmalig anlegen
   const link = (l, final) => {
     if (linked) return;
@@ -1245,7 +1276,7 @@ function start() {
   };
   let known = null;
   BE.watchList((l, fromCache) => {
-    S.list = l; renderList();
+    S.list = l; renderList(); if (FW && !fromCache) { clearTimeout(andere.t); andere.t = setTimeout(andere, 2000); }
     if (!fromCache) { if (known) newFromOther(l.filter(e => !known.has(e.id))); known = new Set(l.map(e => e.id)); }
     if (FW) { link(l, SY.mode === 'local' || !fromCache); return; }
     if (!S.eid && !muDemo) { const want = LP.get('eid'); const hit = l.find(e => e.id === want && !e.closed) || l.find(e => !e.closed); if (hit) openE(hit.id); }

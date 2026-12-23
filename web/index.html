@@ -3845,8 +3845,9 @@
       // mit gespeichertem Ausschnitt der aktiven Skizze starten
       const act = activeId && findSketch(activeId);
       if (act && act.view) { firstFix = false; map.setView([act.view[0], act.view[1]], act.view[2], { animate: false }); }
-      // aus der Schnellwahl des Einsatzleiters (#einsatz): Skizze des aktiven Einsatzes direkt öffnen, sonst neu für diesen Einsatz anlegen
-      const FWe = location.hash === '#einsatz' && !CFG.privat ? fwRead() : null;
+      // Der Einsatzleiter gibt den Einsatz vor (Bastian 2026-12-23): mit aktivem Einsatz immer direkt dessen Skizze öffnen
+      // (auch ohne «#einsatz» aus der Schnellwahl), sonst einmalig neu für diesen Einsatz anlegen
+      const FWe = !CFG.privat ? fwRead() : null;
       if (location.hash === '#einsatz') history.replaceState(null, '', location.pathname + location.search);
       if (FWe) {
         const sk = sketches.filter((x) => x.fw === 'fw-' + FWe.t).sort((a, b) => b.updated - a.updated)[0];

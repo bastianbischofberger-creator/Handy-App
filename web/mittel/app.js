@@ -1,10 +1,10 @@
 /* Mittel – Feuerwehr RTL (Bastian 2026-12-22: «eigene App für direkten Zugriff, spiegelt sich in den anderen Apps»).
    Kein eigener Datenbestand: die Mittel stehen im Einsatzjournal (journale/{Journal-ID}.mittel) und sind dieselben wie
    im Fenster «Mittelübersicht» im Einsatzjournal und im Feld «Mittel» des Einsatzleiters (shared/fwmittel.js).
-   Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), sonst Auswahl der offenen Journale.
+   Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), ohne aktiven Einsatz ein Hinweis (keine eigene Einsatzwahl, der Einsatzleiter gibt den Einsatz vor).
    Läuft ein Mehrfachereignis, zeigt die App dessen Fahrzeuge und AdF (dort geführt); Partner & Externe bleiben hier erfassbar.
    Keine Journaleinträge (Bastian: die Zeit des Abhakens ist nicht die echte Zeit). */
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -64,14 +64,11 @@ function start() {
   F.onSnapshot(F.doc(fs, 'config', 'mf_settings'), d => { S.mf.set = d.exists() ? d.data() : {}; render(); }, soft);
   addEventListener('fw-einsatz', () => { S.jid = null; waehle(); });
 }
-/* Aktiver Einsatz dieses Geräts → dessen Journal; sonst zuletzt gewählt; sonst einziges offenes; sonst Auswahl */
+/* Aktiver Einsatz dieses Geräts (Startseite / Einsatzleiter); ohne aktiven Einsatz: Hinweis «Zum Einsatzleiter» */
 function waehle() {
+  // Der Einsatzleiter gibt den Einsatz vor (Bastian 2026-12-23): nur der aktive Einsatz dieses Geräts, keine eigene Auswahl
   const FW = fwRead();
   if (FW && FW.t) return openJ('fw' + FW.t, FW);
-  let cur = null; try { cur = localStorage.getItem(KEY); } catch (e) {}
-  if (cur && S.list.some(j => j.id === cur && !j.closed)) return openJ(cur);
-  const offen = S.list.filter(j => !j.closed);
-  if (offen.length === 1) return openJ(offen[0].id);
   S.wahl = true; renderWahl();
 }
 function openJ(id, FW) {
@@ -91,13 +88,9 @@ function openJ(id, FW) {
   render();
 }
 function renderWahl() {
-  $('#vWahl').hidden = false; $('#box').hidden = true; $('#eBar').hidden = !S.jid;
-  const l = S.list.filter(j => !j.closed);
-  $('#jList').innerHTML = l.length ? l.map(j => `<li><button type="button" data-j="${esc(j.id)}"><span><b>${esc(j.title || 'Ohne Bezeichnung')}</b><small>${dmy(j.start)} ${hm(j.start)}${j.ort ? ' · ' + esc(j.ort) : ''}</small></span><span>Öffnen →</span></button></li>`).join('')
-    : '<li class="empty">Kein offener Einsatz. Einen Einsatz auf der Startseite eröffnen oder im Einsatzjournal ein Journal eröffnen.</li>';
+  $('#vWahl').hidden = false; $('#box').hidden = true; $('#eBar').hidden = true;
 }
-$('#jList').addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b) openJ(b.dataset.j); });
-$('#bWahl').onclick = () => { S.wahl = true; renderWahl(); };
+$('#bZumEl').onclick = () => { location.href = '../einsatzleiter/'; };
 
 /* ---------- Mehrfachereignis ---------- */
 function mfPick() {
@@ -128,22 +121,7 @@ function render() {
 }
 addEventListener('fw-zugriff', render);
 
-/* Zusammenfassung «was war im Einsatz» als PDF (gleich wie im Einsatzarchiv) */
-const JSPDF = '../journal/vendor/jspdf.umd.min.js';
-const loadPdf = () => window.jspdf ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = JSPDF; sc.onload = ok; sc.onerror = () => no(new Error('PDF-Modul nicht geladen')); document.head.appendChild(sc); });
-const slug = t => String(t || 'Einsatz').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'Einsatz';
-$('#bPdf').onclick = async () => {
-  const j = S.meta; if (!j) return;
-  if (FWMittel.bericht(j.mittel).leer) return msg('Noch keine Mittel eingetragen.');
-  try {
-    await loadPdf();
-    const buf = FWMittel.pdf(j.mittel, { title: j.title, ort: j.ort, el: j.el, start: j.start, org: window.FWPlattform ? FWPlattform.kurz() : '' });
-    const blob = new Blob([buf], { type: 'application/pdf' }), d = new Date(j.start || Date.now()), name = `Mittel_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${slug(j.title)}.pdf`;
-    const file = new File([blob], name, { type: 'application/pdf' });
-    if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  } catch (e) { msg('PDF ging nicht: ' + (e && e.message)); }
-};
+/* Zusammenfassung als PDF gibt es nur im Einsatzarchiv (Bastian 2026-12-23: «etwas fürs Archiv») */
 boot();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.MI_TEST = { S, render, VERSION };
