@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.17.3';
+const VERSION = '1.18.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -870,6 +870,7 @@ function apUi() {
   apUi.re = re; apUiAdr();
   $('#apUndo').hidden = AE.view || !(ax && AE.axNew && nP > 0);
   $('#apDel').hidden = AE.view || !(r && (r.ll || r.pts));
+  if (Object.keys(AE.pend).length) $('#apSave').textContent = 'Speichern';
   $('#apSave').disabled = !Object.keys(AE.pend).length || (AE.pend.rettungsachse && !AE.pend.rettungsachse.del && (AE.pend.rettungsachse.pts || []).length < 2 && Object.keys(AE.pend).length === 1);
   apDraw();
 }
@@ -883,11 +884,17 @@ $('#apChips').addEventListener('click', e => { const b = e.target.closest('[data
   if (AE.view) { const r = apCur(); if (r && r.ll) AE.map.setView(r.ll, Math.max(AE.map.getZoom(), 17)); else if (r && r.pts) AE.map.fitBounds(r.pts, { padding: [50, 50], maxZoom: 18 }); } });
 $('#apUndo').onclick = () => { const p = AE.pend.rettungsachse; if (!p || !p.pts) return; p.pts = p.pts.slice(0, -1); p.t = Date.now(); if (!p.pts.length) { delete AE.pend.rettungsachse; AE.axNew = false; } apUi(); };
 $('#apDel').onclick = () => { if (!AE.sel) return; AE.pend[AE.sel] = { t: Date.now(), by: who(), del: true }; AE.axNew = false; apUi(); };
-$('#apCancel').onclick = () => $('#dAp').close();
+// «Zurück zum Einsatzleiter»: Ist noch etwas nicht gespeichert, zuerst nachfragen (Bastian 2026-12-23)
+function apZurueck() {
+  if (Object.keys(AE.pend).length && !confirm('Es gibt noch nicht gespeicherte Absprachepunkte.\n\nOK = verwerfen und zurück zum Einsatzleiter\nAbbrechen = hier bleiben (dann «Speichern» antippen)')) return;
+  $('#dAp').close();
+}
+$('#apCancel').onclick = apZurueck;
+$('#dAp').addEventListener('cancel', e => { e.preventDefault(); apZurueck(); });   // Esc-Taste
 $('#apEdit').onclick = () => { if (S.E && S.E.closed) return; AE.view = false; apUi(); };
 $('#dAp').addEventListener('close', () => { AE.pend = {}; });
 $('#apSave').onclick = async () => {
-  const key = AE.key, pend = AE.pend; if (!key || key !== S.key || !Object.keys(pend).length) return $('#dAp').close();
+  const key = AE.key, pend = AE.pend; if (!key || key !== S.key || !Object.keys(pend).length) return;
   const LT = LAGE_TYPEN, btn = $('#apSave'); btn.disabled = true; btn.textContent = 'Speichert …';
   try {
   const out = {}, log = [];
@@ -918,8 +925,11 @@ $('#apSave').onclick = async () => {
     btn.textContent = 'Speichern'; btn.disabled = false;
     $('#apHint').textContent = 'Speichern hat nicht geklappt – bitte nochmals «Speichern» antippen.'; return;
   }
-  btn.textContent = 'Speichern';
-  $('#dAp').close(); renderAp(); drawMap();
+  // Fenster bleibt offen (Bastian 2026-12-23: weiter setzen ohne neu öffnen); zurück nur mit «Zurück zum Einsatzleiter»
+  AE.pend = {}; AE.axNew = false; btn.textContent = 'Speichern';
+  renderAp(); drawMap(); apUi();
+  $('#apHint').textContent = '✓ Gespeichert. Weitere Punkte setzen oder «Zurück zum Einsatzleiter».';
+  btn.textContent = '✓ Gespeichert'; clearTimeout(apUi.ok); apUi.ok = setTimeout(() => { if (btn.textContent === '✓ Gespeichert') btn.textContent = 'Speichern'; }, 2500);
 };
 
 /* ---------- Wind und Wetter (Open-Meteo, ohne Schlüssel) ---------- */
