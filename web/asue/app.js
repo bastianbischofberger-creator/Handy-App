@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.16.2';
+const VERSION = '3.17.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -98,6 +98,7 @@ async function CloudBackend(fbConfig) {
   let fs;
   try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
   catch (e) { fs = F.getFirestore(app); }
+  if (window.FWDiktat) FWDiktat.connect(F, fs);
   const E = F.collection(fs, 'einsaetze');
   const fail = e => { SY.error = syErr(e); renderSync(); };
   SY.open = 0;
@@ -969,6 +970,8 @@ $('#bView').onclick = () => { const o = ['kompakt', 'mini', 'gross'], v = LP.get
 for (const k of ['view', 'bau']) $('#fS').elements[k].addEventListener('change', e => { LP.set(k, e.target.value); render(); });
 $('#bSet').onclick = openSettings;
 // Schnelleintrag ins Journal (Überwacher oder wer gerade am Gerät ist); Text bleibt beim Neuzeichnen erhalten, da ausserhalb von #log
+// Mikrofon (Diktat) vor «!» – wie in allen Journal-Feldern
+if (window.FWDiktat) FWDiktat.attach($('#logIn'), { before: $('#logPrio'), submit: $('#fLog') });
 $('#fLog').addEventListener('submit', e => {
   e.preventDefault(); const i = $('#logIn'), t = i.value.trim();
   if (!t || !S.eid || S.meta.closed || !need('trupps:bearbeiten', 'Journal-Einträge schreiben')) return;

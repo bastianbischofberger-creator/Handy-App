@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.12.0';
+const VERSION = '1.13.0';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -353,6 +353,8 @@ function addEntry() {
   if (!text) return msg('Der Eintrag ist leer.');
   const now = Date.now();
   BE.putEntry(S.jid, { id: uid(), t: draftT || now, text, src: usedVoice ? 'voice' : 'text', who: myName(), dev: LP.get('dev'), created: now, ...(prioNext ? { prio: true } : {}) });
+  // Von Hand verbesserte diktierte Wörter: fragen, ob die App sie sich merken soll
+  if (dictated) { DK.learn(dictated, text); dictated = ''; }
   resetDraft(); setPrio(false); msg('Eingetragen ✓');
 }
 $('#bAdd').onclick = addEntry;
@@ -398,82 +400,32 @@ $('#list').onclick = e => {
   }
 };
 
-/* ---------- Diktat: Fachbegriffe und Satzzeichen ---------- */
-const DEF_WORDS = [
-  'te el ef | t l f | tee el eff | tlf = TLF',
-  'em te ef | m t f | mtf = MTF',
-  'a de ef | a d f | adf | ah de ef = AdF',
-  'a s ü | asü | a es ü = Atemschutzüberwachung',
-  'ka po | kapo | kappo = KAPO',
-  'reco | recco | rekko | rekko | reko = Reko',
-  'ka pe | k p = KP',
-  'be em a | b m a | bma = BMA',
-  'atemschutz trupp = Atemschutztrupp',
-  'atemschutz geräte träger | atemschutz geräteträger = Atemschutzgeräteträger',
-  'einsatz leiter = Einsatzleiter',
-  'rettungs achse = Rettungsachse',
-  'pionier fahrzeug = Pionierfahrzeug',
-  'tank lösch fahrzeug = Tanklöschfahrzeug',
-  'strahl rohr = Strahlrohr',
-  'schlauch leitung = Schlauchleitung',
-  'öl wehr = Ölwehr',
-  'chemie wehr = Chemiewehr',
-  'verkehrs dienst = Verkehrsdienst',
-  'ab sperrung = Absperrung'
-].join('\n');
-const PUNCT = [
-  ['neue zeile|neuer absatz|nächste zeile', '\n'],
-  ['doppelpunkt', ':'], ['fragezeichen', '?'], ['ausrufezeichen', '!'],
-  ['bindestrich', '-'], ['komma', ','], ['punkt', '.']
-];
-const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const L_ = '\\p{L}\\p{N}';
-const wordRe = alt => new RegExp(`(^|[^${L_}])(${alt})(?=$|[^${L_}])`, 'giu');
-let DICT = [];
-function buildDict(txt) {
-  DICT = [];
-  for (const line of String(txt || '').split('\n')) {
-    const i = line.lastIndexOf('='); if (i < 1) continue;
-    const to = line.slice(i + 1).trim(); if (!to) continue;
-    const alts = line.slice(0, i).split('|').map(a => a.trim()).filter(Boolean)
-      .map(a => a.split(/\s+/).map(reEsc).join('[\\s.\\-]*'));
-    if (alts.length) DICT.push([wordRe(alts.join('|')), to]);
-  }
-}
-const PUNCT_RE = PUNCT.map(([a, to]) => [wordRe(a.split('|').map(x => x.split(' ').map(reEsc).join('\\s+')).join('|')), to]);
-function applyDict(t) {
-  for (const [re, to] of DICT) t = t.replace(re, (m, pre) => pre + to);
-  for (const [re, to] of PUNCT_RE) t = t.replace(re, (m, pre) => pre + to);
-  return t;
-}
-function tidy(t) {
-  return t.replace(/[ \t]+([.,:;?!])/g, '$1')
-    .replace(/[ \t]*\n[ \t]*/g, '\n')
-    .replace(/([.,:;?!])(?=[^\s.,:;?!\d])/g, '$1 ')
-    .replace(/(^|[.?!]\s+|\n)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase())
-    .replace(/[ \t]{2,}/g, ' ');
-}
-const SETT = { words: DEF_WORDS };
-buildDict(SETT.words);
+/* ---------- Diktat: Fachbegriffe, Grunddaten, Strassen und Satzzeichen (gemeinsam: shared/fwdiktat.js) ---------- */
+const DK = window.FWDiktat;
+const DEF_WORDS = DK.DEF_WORDS;
+const buildDict = w => DK.setWords(w);
+const applyDict = t => DK.correct(t);
+const tidy = t => DK.tidy(t);
+const SETT = { words: DK.words() };
 
 $('#aSet').onclick = e => {
   e.preventDefault(); stopRec();
-  $('#sLang').value = LP.get('lang') || 'de-CH';
-  $('#sWords').value = SETT.words;
+  $('#sLang').value = LP.get('lang') || DK.lang();
+  $('#sWords').value = DK.words();
   show('vSet');
 };
 $('#bSetCancel').onclick = () => renderJ();
 $('#bSetReset').onclick = () => { if (confirm('Standardliste laden? Eigene Ergänzungen in der Liste gehen dabei verloren (erst beim Speichern).')) $('#sWords').value = DEF_WORDS; };
 $('#bSetSave').onclick = () => {
-  LP.set('lang', $('#sLang').value);
+  LP.set('lang', $('#sLang').value); DK.setLang($('#sLang').value);
   const w = $('#sWords').value.replace(/\r/g, '').trim();
-  if (w !== SETT.words) BE.putSettings({ words: w, by: myName(), t: Date.now() });
+  if (w !== DK.words()) BE.putSettings({ words: w, by: myName(), t: Date.now() });
   SETT.words = w; buildDict(w); msg('Gespeichert ✓'); renderJ();
 };
 
 /* ---------- Spracherkennung (Diktat) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, recOn = false, finalBase = '';
+let rec = null, recOn = false, finalBase = '', dictated = '';
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 function micHint(t) { const h = $('#micHint'); h.textContent = t; h.hidden = !t; }
 function micUi() { $('#bMic').classList.toggle('rec', recOn); $('#micLbl').textContent = recOn ? 'Stopp' : 'Sprechen'; }
@@ -482,11 +434,11 @@ function startRec() {
   micHint(navigator.onLine ? '' : 'Offline: Die Spracherkennung braucht je nach Gerät Internet. Sonst das Mikrofon der Tastatur benutzen.');
   if (!draftT) setDraftTime(Date.now());
   usedVoice = true; recOn = true; finalBase = $('#txt').value.trim();
-  rec = new SR(); rec.lang = LP.get('lang') || 'de-CH'; rec.continuous = true; rec.interimResults = true;
+  DK.loadStrassen(); rec = new SR(); rec.lang = LP.get('lang') || DK.lang(); rec.continuous = true; rec.interimResults = true;
   rec.onresult = ev => {
     let fin = '', intr = '';
     for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) fin += r[0].transcript; else intr += r[0].transcript; }
-    if (fin) { finalBase = tidy((finalBase + ' ' + applyDict(fin.trim())).trim()); $('#txt').value = cap(finalBase); }
+    if (fin) { finalBase = tidy((finalBase + ' ' + applyDict(fin.trim())).trim()); $('#txt').value = cap(finalBase); dictated = $('#txt').value; }
     $('#interim').textContent = intr;
   };
   rec.onerror = ev => {
@@ -495,7 +447,7 @@ function startRec() {
     else if (ev.error === 'language-not-supported') rec.lang = 'de-DE';
   };
   rec.onend = () => {
-    if ($('#interim').textContent) { finalBase = tidy((finalBase + ' ' + applyDict($('#interim').textContent.trim())).trim()); $('#txt').value = cap(finalBase); $('#interim').textContent = ''; }
+    if ($('#interim').textContent) { finalBase = tidy((finalBase + ' ' + applyDict($('#interim').textContent.trim())).trim()); $('#txt').value = cap(finalBase); dictated = $('#txt').value; $('#interim').textContent = ''; }
     if (recOn) { try { rec.start(); return; } catch (e) {} }
     recOn = false; micUi();
   };
@@ -574,6 +526,8 @@ function start() {
   migrateV1(); migrateLocal();
   // Personen aus Einstellungen › Grunddaten als Vorschläge (Name, Einsatzleiter, Journalführer)
   if (window.FWStamm) { FWStamm.vorschlaege(['#myName', '#eEl', '#eFu', '#nEl', '#nFu']); if (BE.fb) FWStamm.watch(BE.fb.F, BE.fb.fs, () => {}); }
+  // Diktat: gemerkte Korrekturen in die gemeinsame Wortliste (config/journal) schreiben; ohne Cloud lokal
+  if (BE.fb) DK.connect(BE.fb.F, BE.fb.fs); else DK.onLearn = w => BE.putSettings({ words: w, by: myName(), t: Date.now() });
   BE.watchSettings(o => { if (o && typeof o.words === 'string') { SETT.words = o.words; buildDict(o.words); } });
   let first = true;
   BE.watchList(l => {
