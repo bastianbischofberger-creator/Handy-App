@@ -128,7 +128,7 @@ function build(T, opt) {
   /* ---------- Führungsrhythmus beim Einsatzleiter ---------- */
   for (let k = 1; k <= 9; k++) { const t = T - 3 * M + k * 10 * M;
     step('rh' + k, t, c => { if (c.get(`el_einsaetze/${JID}`)) c.merge(`el_einsaetze/${JID}`, { rh: { int: 10, last: t }, upd: t }); });
-    J(t, `Führungsrhythmus: Lagerapport ${k + 1} durchgeführt`, 'auto', 'Einsatzleiter'); }
+    J(t, 'Lagebeurteilung erfolgt (nächste in 10 Min.)', 'auto', 'Einsatzleiter'); }   // gleicher Text wie der Einsatzleiter (Führungsrhythmus)
 
   /* ---------- Checklisten abhaken (beim Einsatzleiter) ---------- */
   const allCl = [...((window.FWCL && FWCL.DEFAULTS) || []), ...EXTRA_CL];
