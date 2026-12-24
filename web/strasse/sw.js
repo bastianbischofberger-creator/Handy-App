@@ -30,6 +30,11 @@ self.addEventListener('fetch', e => {
   const own = u.origin === location.origin;
   e.respondWith(caches.open(CACHE).then(async c => {
     if (own) {
+      // Symbole, Bilder, Schriften, CSS und Dateien mit ?v=: sofort aus dem Gerät, im Hintergrund auffrischen (schneller Start bei langsamer Leitung)
+      if (r.mode !== 'navigate' && (/^(image|font|style)$/.test(r.destination) || u.searchParams.has('v'))) {
+        const hit0 = await c.match(r);
+        if (hit0) { e.waitUntil(fetch(r, { cache: 'no-cache' }).then(res => { if (res && res.ok) return c.put(r, res); }).catch(() => {})); return hit0; }
+      }
       try {
         const res = await timeout(fetch(r, { cache: 'no-cache' }), 4000);
         if (res && res.ok) { c.put(r, res.clone()); return res; }
