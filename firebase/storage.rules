@@ -1,0 +1,24 @@
+rules_version = '2';
+// Firebase-Dateispeicher (Storage) – Einsatzvideos (Bastian 2026-12-24)
+// Nur Konten der Feuerwehr (wie «staff» in firestore.rules, keine anonymen QR-Handys), nur Videos, höchstens 300 MB pro Datei.
+service firebase.storage {
+  match /b/{bucket}/o {
+    // gleich wie «staff» in firestore.rules: Administrator oder aktiver Benutzer aus Einstellungen › Benutzer
+    function konto() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && request.auth.token.email is string
+        && (request.auth.token.email in ['bastian.bischofberger@bluewin.ch']
+          || firestore.get(/databases/(default)/documents/benutzer/$(request.auth.token.email.lower())).data.aktiv == true);
+    }
+    match /einsatzbilder/{eid}/{datei} {
+      allow read: if konto();
+      allow create: if konto()
+        && request.resource.size < 300 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+      allow delete: if konto();
+    }
+    // alles andere: gesperrt
+    match /{rest=**} { allow read, write: if false; }
+  }
+}

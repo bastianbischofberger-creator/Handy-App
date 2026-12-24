@@ -15,7 +15,7 @@ const fwRead = () => { try { const e = JSON.parse(localStorage.getItem('fw-einsa
 const fwWrite = e => { try { localStorage.setItem('fw-einsatz', JSON.stringify(e)); } catch (x) {} };
 
 /* ---------- Firebase ---------- */
-let F, fs, A, auth, E, S = { list: [], eid: null, fotos: [], user: null, err: '' }, unsub = null;
+let F, fs, A, auth, E, FAPP, S = { list: [], eid: null, fotos: [], user: null, err: '' }, unsub = null;
 const sync = () => {
   const el = $('#sync'); let c = 'ok', t = 'Synchronisiert';
   if (S.err) { c = 'err'; t = S.err; } else if (!navigator.onLine) { c = 'warn'; t = 'Offline – wird nachgeladen'; } else if (S.pending) { c = 'warn'; t = 'Wird hochgeladen …'; }
@@ -31,7 +31,7 @@ async function boot() {
     const [appM, Au, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
     F = Fm; A = Au;
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase); // gleiche Anmeldung wie ASÜ/Journal
-    auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
+    FAPP = app; auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
     try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
     E = F.collection(fs, 'bi_einsaetze');
   } catch (e) { $('#sync').textContent = 'Keine Verbindung'; msg('Einsatzbilder brauchen beim ersten Öffnen Internet.'); return; }
@@ -127,7 +127,7 @@ function renderHead() {
 function renderGal() {
   $('#cnt').textContent = S.fotos.length ? `(${S.fotos.length})` : '';
   $('#gal').innerHTML = S.fotos.length ? S.fotos.map((p, i) => `<div class="ph" data-i="${i}"><img src="${esc(imgSrc(p.thumb))}" alt="${esc(p.name)}" data-a="open" loading="lazy">
-      <div class="nm" data-a="ren" title="Umbenennen">${esc(p.name)}</div><div class="mt">${p.src === 'qr' ? '<span class="qr">QR</span>' : ''}${hm(p.t)} · ${esc(p.by || '')}</div></div>`).join('')
+      <div class="nm" data-a="ren" title="Umbenennen">${esc(p.name)}</div><div class="mt">${BI.isVid(p) ? '<span class="qr vd">▶ Video' + (p.dauer ? ' ' + BI.dauer(p.dauer) : '') + '</span>' : ''}${p.src === 'qr' ? '<span class="qr">QR</span>' : ''}${hm(p.t)} · ${esc(p.by || '')}</div></div>`).join('')
     : '<p class="empty" style="grid-column:1/-1">Noch keine Bilder. Foto aufnehmen, aus der Galerie wählen oder per QR-Code von den Handys der AdF.</p>';
 }
 $('#gal').addEventListener('click', e => {
@@ -183,6 +183,10 @@ async function lbRender() {
   const p = S.fotos[LB.i]; if (!p) return lbClose();
   $('#lbName').innerHTML = `${esc(p.name)}<small>Bild ${LB.i + 1}/${S.fotos.length} · ${dmy(p.t)} ${hm(p.t)} · ${esc(p.by || '')}${p.src === 'qr' ? ' · per QR' : ''}</small>`;
   lbStrip();
+  const vv = $('#lbVid'), isV = BI.isVid(p); vv.pause(); vv.hidden = !isV; $('#lbImg').hidden = isV;
+  $('#lbP').disabled = LB.i <= 0; $('#lbN').disabled = LB.i >= S.fotos.length - 1;
+  if (isV) { const u = BI.vidUrl(p); vv.poster = imgSrc(p.thumb); if (vv.dataset.id !== p.id) { vv.dataset.id = p.id; u ? vv.src = u : vv.removeAttribute('src'); }
+    $('#lbLd').hidden = !!u; $('#lbLd').textContent = 'Video nicht verfügbar'; return; }
   $('#lbImg').src = imgSrc(p.thumb); $('#lbLd').hidden = false; $('#lbLd').textContent = 'Lädt …';
   $('#lbP').disabled = LB.i <= 0; $('#lbN').disabled = LB.i >= S.fotos.length - 1;
   try { const u = await full(p); if (S.fotos[LB.i] === p) { $('#lbImg').src = u; $('#lbLd').hidden = true; } }
@@ -202,29 +206,33 @@ $('#lbS').addEventListener('click', e => { const b = e.target.closest('[data-li]
   el.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
   el.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) (dx < 0 ? $('#lbN') : $('#lbP')).click(); }); }
-function lbClose() { LB.open = false; $('#lb').hidden = true; }
+function lbClose() { LB.open = false; $('#lb').hidden = true; const v = $('#lbVid'); v.pause(); v.removeAttribute('src'); v.load(); delete v.dataset.id; }
 $('#lbX').onclick = lbClose;
 $('#lbP').onclick = () => { if (LB.i > 0) { LB.i--; lbRender(); } };
 $('#lbN').onclick = () => { if (LB.i < S.fotos.length - 1) { LB.i++; lbRender(); } };
 addEventListener('keydown', e => { if (!LB.open) return; if (e.key === 'Escape') lbClose(); if (e.key === 'ArrowLeft') $('#lbP').click(); if (e.key === 'ArrowRight') $('#lbN').click(); });
 $('#lbRen').onclick = () => rename(S.fotos[LB.i]);
-const fileName = p => `${BI.stamp(p.t)}_${p.name.replace(/[^\wäöüÄÖÜ\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 50)}.jpg`;
-async function blobOf(p) { return await (await fetch(await full(p))).blob(); }
-$('#lbDl').onclick = async () => { const p = S.fotos[LB.i]; try { const a = document.createElement('a'); a.href = URL.createObjectURL(await blobOf(p)); a.download = fileName(p); a.click(); } catch (e) { msg('Bild noch nicht verfügbar.'); } };
+const vidExt = p => (/\.(mov|mp4|m4v|webm)$/i.exec(p.pfad || '') || [, 'mp4'])[1].toLowerCase();
+const fileName = p => `${BI.stamp(p.t)}_${p.name.replace(/[^\wäöüÄÖÜ\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 50)}.${BI.isVid(p) ? vidExt(p) : 'jpg'}`;
+async function blobOf(p) { const u = BI.isVid(p) ? BI.vidUrl(p) : await full(p); if (!u) throw new Error('leer'); return await (await fetch(u)).blob(); }
+$('#lbDl').onclick = async () => { const p = S.fotos[LB.i]; if (BI.isVid(p)) { const u = BI.vidUrl(p); if (u) window.open(u, '_blank'); else msg('Video nicht verfügbar.'); return; } try { const a = document.createElement('a'); a.href = URL.createObjectURL(await blobOf(p)); a.download = fileName(p); a.click(); } catch (e) { msg('Bild noch nicht verfügbar.'); } };
 $('#lbShare').onclick = async () => {
   const p = S.fotos[LB.i];
-  try { const file = new File([await blobOf(p)], fileName(p), { type: 'image/jpeg' });
+  if (BI.isVid(p)) return $('#lbDl').click();   // Videos: im Browser öffnen, dort Teilen/Sichern
+  try { const file = new File([await blobOf(p)], fileName(p), { type: BI.isVid(p) ? (p.mime || 'video/mp4') : 'image/jpeg' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: p.name }); else $('#lbDl').click(); }
   catch (e) { if (!(e && e.name === 'AbortError')) msg('Teilen nicht möglich.'); }
 };
 $('#lbDel').onclick = () => { const p = S.fotos[LB.i]; if (confirm(`«${p.name}» löschen?`)) { delFoto(S.eid, p.id).catch(fail); if (LB.i >= S.fotos.length - 1) LB.i = Math.max(0, LB.i - 1); } };
 async function delFoto(eid, fid) {
+  const v = S.fotos.find(x => x.id === fid) || (await F.getDoc(F.doc(E, eid, 'fotos', fid))).data();
+  if (BI.isVid(v) && v.pfad) await BI.vidDelete(FAPP, v.pfad);
   const q = await F.getDocs(F.collection(E, eid, 'fotos', fid, 'chunks'));
   await Promise.all(q.docs.map(d => F.deleteDoc(d.ref))); await F.deleteDoc(F.doc(E, eid, 'fotos', fid));
 }
 $('#bAll').onclick = async () => {
   if (!S.fotos.length) return;
-  if (!confirm(`${S.fotos.length} Bilder einzeln herunterladen?`)) return;
+  if (!confirm(`${S.fotos.length} Bilder und Videos einzeln herunterladen?`)) return;
   for (const p of [...S.fotos].reverse()) { try { const a = document.createElement('a'); a.href = URL.createObjectURL(await blobOf(p)); a.download = fileName(p); a.click(); await new Promise(r => setTimeout(r, 400)); } catch (e) {} }
 };
 

@@ -207,6 +207,12 @@ function fileList(D, E) {
   });
   D.asue.forEach((e, i) => L.push({ path: `Atemschutz/ASUE-Journal_${pad(i + 1)}_${slug(e.ereignis)}.pdf`, grp: 'Atemschutz', label: `Journal der Atemschutzüberwachung «${e.ereignis || ''}» (${(e.teams || []).length} Trupps)`, make: async () => asuePdf(e, foot) }));
   D.bilder.forEach(e => (e.fotos || []).forEach(f => { const t = new Date(f.t);
+    if (f.typ === 'video') { const u = /^https:\/\/firebasestorage\.googleapis\.com\//.test(String(f.url || '')) ? String(f.url) : '', ext = (/\.(mov|mp4|m4v|webm)$/i.exec(f.pfad || '') || [, 'mp4'])[1].toLowerCase();
+      // Video aus dem Firebase-Dateispeicher; lässt es sich nicht herunterladen, kommt eine Seite mit dem Link ins ZIP
+      const it = { path: `Bilder/${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}_${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}_${slug(f.name)}.${ext}`, grp: 'Bilder', label: `Video «${f.name || ''}»`, t: f.t, by: f.by, thumb: f.thumb, url: u || undefined,
+        make: async () => { if (!u) return null; try { const r = await fetch(u); if (!r.ok) throw 0; return new Uint8Array(await r.arrayBuffer()); }
+          catch (x) { it.path = it.path.replace(/\.[a-z0-9]+$/i, '_oeffnen.html'); return new TextEncoder().encode(`<!DOCTYPE html><html lang="de-CH"><head><meta charset="utf-8"><title>${esc(f.name || 'Video')}</title></head><body style="font-family:sans-serif;padding:30px"><h1>${esc(f.name || 'Video')}</h1><p><a href="${esc(u)}">Video öffnen</a> (Internet nötig)</p></body></html>`); } } };
+      L.push(it); return; }
     L.push({ path: `Bilder/${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}_${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}_${slug(f.name)}.jpg`, grp: 'Bilder', label: `Foto «${f.name || ''}»`, t: f.t, by: f.by, thumb: f.thumb,
       make: async () => { const b = await chunks(['bi_einsaetze', e.id, 'fotos', f.id, 'chunks']); return b ? b64bin(b) : null; } }); }));
   if (D.lk) { const url = lageLink(D.lk);
