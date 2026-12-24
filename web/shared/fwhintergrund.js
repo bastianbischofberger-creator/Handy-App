@@ -1,6 +1,6 @@
 /* Hintergrund der Startseite (Bastian 24.12.2026): blasse, stehende Motive am Rand, passend zu Jahreszeit und Feiertag.
    Wunsch: dezent, nichts bewegt sich, fast keine Daten (nur diese Zeichnung, keine Bilder).
-   Freigegeben (läuft automatisch): Weihnachtszeit mit Christbaumkugeln (1. Advent bis 26.12.), Silvester/Neujahr (Feuerwerk),
+   Freigegeben (läuft automatisch): Advent 1–4 (Kranz, n-te Woche = n brennende Kerzen; schmaler Rand → Kranz in der Kopfleiste), Weihnachten mit Christbaumkugeln (24.–26.12.), Silvester/Neujahr (Feuerwerk),
    Halloween (geschnitzte Kürbisse), Ostern (Osterhasen, Karfreitag bis Ostermontag), Sommer (Juni bis August), Dreikönig (6.1., Dreikönigskuchen). Zeiträume vorläufig (Bastian: «klären wir später»).
    Entwürfe (nur über die Vorschau-Adresse ?hg=<name>, noch nicht automatisch): winter, herbst, fruehling, advent1–advent4, dreikoenig1 (Karawane), dreikoenig3 (Sternsinger) (Kranz, jede Woche eine Kerze mehr).
    Ein Motiv freigeben: Namen in FREI eintragen.
@@ -8,7 +8,7 @@
    Einbinden am Ende von <body>:  <script src="../shared/fwhintergrund.js?v=2"></script> */
 (function () {
   'use strict';
-  const FREI = ['weihnachten', 'silvester', 'halloween', 'ostern', 'sommer', 'dreikoenig'];
+  const FREI = ['weihnachten', 'silvester', 'halloween', 'ostern', 'sommer', 'dreikoenig', 'advent1', 'advent2', 'advent3', 'advent4'];
   const f = n => (+n).toFixed(1);
 
   /* ---------- Bausteine ---------- */
@@ -189,6 +189,55 @@
     return kind(W - r / 2, H * .98, '#7a3a8a', true) + kind(W - r / 2, H * .98 - b * 1.9, '#2f5fa0', false) + kind(r / 2, H * .98, '#a0302f', false) +
       funkeln(r / 2, H * .45, Math.min(r * .12, H * .02), '#e0a400', .4) + funkeln(W - r / 2, H * .3, Math.min(r * .1, H * .018), '#e0a400', .35);
   }
+  /* Winterlandschaft (Bastian 24.12., Wunsch nach ruhiger, flächiger Schneelandschaft): verschneite Hügel, Hütte mit Licht,
+     Tannen, Fuchs, Mond bzw. Sonne. Am Tag hell, in der Nacht dunkelblau. Hütte und Mond sitzen im freien Rand. */
+  function winterland(W, H, nacht) {
+    const C = nacht ? { h1: '#1f2d57', h2: '#45598f', fern: '#5d74a8', mitte: '#8ea4cc', nah: '#bccbe3', vorn: '#d7e1ef', baum: '#4d6699', baumS: '#7f97c3', wand: '#2b3960', dach: '#e3eaf5', fenster: '#f2b04a', fuchs: '#c26a2e', spur: '#a9b9d6' }
+                    : { h1: '#9fc3e8', h2: '#e2edf8', fern: '#bfd1ea', mitte: '#d6e2f2', nah: '#e9f0f8', vorn: '#f5f8fc', baum: '#6f8fbd', baumS: '#a8bfdf', wand: '#8b6d55', dach: '#f7f9fc', fenster: '#f5c766', fuchs: '#d0762f', spur: '#d3deee' };
+    const rand = randBreite(W), hy = H * .6;
+    const welle = (y0, amp, per, ph) => { let d = `M0 ${f(H)}L0 ${f(y0)}`; for (let x = 0; x <= W + 30; x += 30) d += `L${x} ${f(y0 + Math.sin(x / per + ph) * amp)}`; return d + `L${W} ${f(H)}Z`; };
+    const hoehe = (x, y0, amp, per, ph) => y0 + Math.sin(x / per + ph) * amp;
+    let g = `<defs><linearGradient id="hgW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.h1}"/><stop offset="1" stop-color="${C.h2}"/></linearGradient>
+      <linearGradient id="hgV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.vorn}"/><stop offset="1" stop-color="${C.nah}"/></linearGradient></defs>
+      <rect width="${W}" height="${H}" fill="url(#hgW)"/>`;
+    // Mond (Sichel) oder blasse Sonne oben rechts im Rand
+    const mr = Math.min(rand * .32, H * .075), mx = W - rand / 2, my = H * .3;
+    g += nacht ? `<path d="M${f(mx + mr * .2)} ${f(my - mr)}A${f(mr)} ${f(mr)} 0 1 0 ${f(mx + mr * .2)} ${f(my + mr)}A${f(mr * .78)} ${f(mr * .78)} 0 1 1 ${f(mx + mr * .2)} ${f(my - mr)}Z" fill="#e8edf7"/>`
+               : `<circle cx="${f(mx)}" cy="${f(my)}" r="${f(mr * 2)}" fill="#fff6d8" opacity=".5"/><circle cx="${f(mx)}" cy="${f(my)}" r="${f(mr * .8)}" fill="#fff3c4"/>`;
+    if (nacht) { let st = ''; for (let k = 0; k < 26; k++) { const x = ((k * 97) % 100) / 100 * W, y = ((k * 53) % 100) / 100 * hy * .8; st += `<circle cx="${f(x)}" cy="${f(y)}" r="${k % 5 ? 1 : 1.6}" fill="#fff" opacity=".55"/>`; } g += st; }
+    // Hügel von hinten nach vorne
+    g += `<path d="${welle(hy, H * .035, W / 5, 1)}" fill="${C.fern}"/>`;
+    g += `<path d="${welle(hy + H * .09, H * .045, W / 3.2, 2.4)}" fill="${C.mitte}"/>`;
+    g += `<path d="${welle(hy + H * .2, H * .05, W / 2.6, 4.2)}" fill="${C.nah}"/>`;
+    g += `<path d="${welle(hy + H * .3, H * .03, W / 2, .5)}" fill="url(#hgV)"/>`;
+    // Spur im Schnee (geschwungen, vorne)
+    g += `<path d="M${f(W * .02)} ${f(H * .97)}C${f(W * .3)} ${f(H * .84)} ${f(W * .55)} ${f(H * .99)} ${f(W * .98)} ${f(H * .86)}" stroke="${C.spur}" stroke-width="${f(H * .012)}" fill="none" stroke-linecap="round"/>`;
+    // Tanne mit Schnee
+    const tanne = (x, yb, h) => { const w = h * .36; let t = `<rect x="${f(x - h * .03)}" y="${f(yb - h * .14)}" width="${f(h * .06)}" height="${f(h * .14)}" fill="${C.baum}"/>`;
+      [[0, .45, .62], [.28, .72, .82], [.5, 1, 1]].forEach(([a, b, ww]) => { t += `<path d="M${f(x)} ${f(yb - h + a * h * .86)}L${f(x + w * ww)} ${f(yb - h * .12 - (1 - b) * h * .74)}L${f(x - w * ww)} ${f(yb - h * .12 - (1 - b) * h * .74)}Z" fill="${C.baum}"/>`; });
+      return t + `<path d="M${f(x)} ${f(yb - h)}L${f(x + w * .2)} ${f(yb - h * .76)}L${f(x - w * .2)} ${f(yb - h * .76)}Z" fill="${C.baumS}"/>`; };
+    // Hütte im linken Rand auf dem mittleren Hügel
+    const hb = Math.min(rand * .7, H * .16), hx = rand / 2, hyb = hoehe(hx, hy + H * .09, H * .045, W / 3.2, 2.4) + hb * .08;
+    g += `<rect x="${f(hx - hb * .42)}" y="${f(hyb - hb * .5)}" width="${f(hb * .84)}" height="${f(hb * .5)}" fill="${C.wand}"/>
+      <path d="M${f(hx - hb * .56)} ${f(hyb - hb * .46)}L${f(hx)} ${f(hyb - hb * .9)}L${f(hx + hb * .56)} ${f(hyb - hb * .46)}Q${f(hx)} ${f(hyb - hb * .58)} ${f(hx - hb * .56)} ${f(hyb - hb * .46)}Z" fill="${C.dach}"/>
+      <rect x="${f(hx - hb * .22)}" y="${f(hyb - hb * .36)}" width="${f(hb * .14)}" height="${f(hb * .14)}" rx="${f(hb * .02)}" fill="${C.fenster}"/>
+      <rect x="${f(hx + hb * .08)}" y="${f(hyb - hb * .3)}" width="${f(hb * .16)}" height="${f(hb * .3)}" fill="${nacht ? '#1c274a' : '#6a5240'}"/>
+      <rect x="${f(hx + hb * .18)}" y="${f(hyb - hb * .78)}" width="${f(hb * .08)}" height="${f(hb * .16)}" fill="${C.wand}"/>`;
+    g += tanne(hx - hb * .85, hyb + hb * .05, hb * .9) + tanne(hx - hb * .6, hyb + hb * .1, hb * .65);
+    // Tannengruppe rechts
+    const tx = W - rand / 2, tyb = hoehe(tx, hy + H * .2, H * .05, W / 2.6, 4.2) + H * .01, th = Math.min(rand * .55, H * .13);
+    g += tanne(tx - th * .35, tyb, th) + tanne(tx + th * .2, tyb + th * .05, th * .75);
+    // Fuchs im Schnee, rechts unten
+    const fx = W - rand * .55, fy = H * .93, fs = Math.min(rand * .45, H * .07);
+    g += `<g fill="${C.fuchs}"><ellipse cx="${f(fx)}" cy="${f(fy - fs * .28)}" rx="${f(fs * .42)}" ry="${f(fs * .2)}"/>
+      <path d="M${f(fx + fs * .3)} ${f(fy - fs * .4)}l${f(fs * .28)} ${f(-fs * .12)}l${f(fs * .06)} ${f(-fs * .16)}l${f(fs * .06)} ${f(fs * .14)}l${f(fs * .12)} ${f(fs * .1)}l${f(-fs * .24)} ${f(fs * .12)}z"/>
+      <path d="M${f(fx - fs * .38)} ${f(fy - fs * .3)}q${f(-fs * .4)} ${f(-fs * .05)} ${f(-fs * .55)} ${f(fs * .2)}q${f(fs * .25)} ${f(fs * .02)} ${f(fs * .55)} ${f(-fs * .05)}z"/>
+      <rect x="${f(fx - fs * .28)}" y="${f(fy - fs * .14)}" width="${f(fs * .06)}" height="${f(fs * .16)}"/><rect x="${f(fx + fs * .2)}" y="${f(fy - fs * .14)}" width="${f(fs * .06)}" height="${f(fs * .16)}"/></g>
+      <path d="M${f(fx - fs * .93)} ${f(fy - fs * .1)}l${f(fs * .12)} ${f(-fs * .04)}" stroke="#fff" stroke-width="${f(fs * .06)}" stroke-linecap="round"/>`;
+    // ein paar stehende Schneeflocken
+    for (let k = 0; k < 10; k++) g += kristall(((k * 37 + 11) % 100) / 100 * W, ((k * 61 + 7) % 100) / 100 * H * .55, H * (.008 + (k % 3) * .004), 1.4, nacht ? .5 : .35, k * 9).replace('#7f98b3', nacht ? '#ffffff' : '#9fb3cf');
+    return g;
+  }
   const wellen = (W, y, h) => { let d = `M0 ${f(y)}`; for (let x = 0; x <= W; x += h * 2) d += `q${f(h * .5)} ${f(-h * .5)} ${f(h)} 0t${f(h)} 0`; return `<path d="${d}" stroke="#4c9fd6" stroke-width="${f(h * .12)}" fill="none" opacity=".25" stroke-linecap="round"/>`; };
 
   /* ---------- Motive (W/H = Bildschirmgrösse; Motive sitzen am Rand, die Mitte gehört den Kacheln) ---------- */
@@ -196,7 +245,9 @@
     weihnachten: (W, H) => [[.03, .18, .04, '#c8102e'], [.075, .32, .03, '#c9a227'], [.125, .12, .028, '#2f7a4a'], [.88, .14, .032, '#c9a227'], [.93, .3, .045, '#c8102e'],
       [.975, .2, .028, '#2f7a4a'], [.6, .04, .022, '#c8102e'], [.35, .06, .02, '#c9a227']].map(([x, l, r, c]) => kugel(W * x, H * l, H * r, c)).join('') +
       kristall(W * .06, H * .85, H * .06, 3, .14, 10) + kristall(W * .95, H * .75, H * .05, 3, .13, 0),
-    winter: (W, H) => kristall(W * .93, H * .2, H * .17, 6, .2, 8) + kristall(W * .05, H * .66, H * .13, 5, .17, 22) + kristall(W * .97, H * .92, H * .1, 4.5, .15, 0) +
+    winterTag: (W, H) => winterland(W, H, false),
+    winterNacht: (W, H) => winterland(W, H, true),
+    winterKristalle: (W, H) => kristall(W * .93, H * .2, H * .17, 6, .2, 8) + kristall(W * .05, H * .66, H * .13, 5, .17, 22) + kristall(W * .97, H * .92, H * .1, 4.5, .15, 0) +
       kristall(W * .08, H * .25, H * .05, 3, .17, 14) + kristall(W * .5, H * 1.02, H * .08, 4, .13, 5),
     silvester: (W, H) => rakete(W * .92, H * .26, H * .16, ['#e0a400', '#ff5e3a', '#e0a400'], .38, 3) + rakete(W * .07, H * .5, H * .13, ['#c8102e', '#e0a400'], .32, 7) +
       rakete(W * .95, H * .78, H * .1, ['#2f7fd6', '#9b59d0'], .32, 11) + rakete(W * .1, H * .17, H * .06, ['#2f7fd6', '#e0a400'], .32, 5) +
@@ -222,7 +273,9 @@
       bluete(W * .19, H * .97, H * .025, '#ffffff') + bluete(W * .86, H * .975, H * .022, '#f7c3d4') + bluete(W * .06, H * .6, H * .02, '#f7c3d4') + bluete(W * .95, H * .55, H * .022, '#f4a7c0')
   };
 
-  const adventM = n => (W, H) => adventkranz(W, H, n) + [[.04, .14, .028, '#c8102e'], [.09, .26, .022, '#c9a227'], [.96, .1, .024, '#c9a227']].map(([x, l, r, c]) => kugel(W * x, H * l, H * r, c)).join('') +
+  MOTIV.winter = (W, H) => { const h = new Date().getHours(); return winterland(W, H, h < 7 || h >= 17); };   // vorläufig: Nacht 17–7 Uhr
+  const KRANZ_KOPF = W => randBreite(W) < 75;   // zu schmaler Rand (iPad hoch, Handy): Kranz in der Kopfleiste vor der Uhr
+  const adventM = n => (W, H) => (KRANZ_KOPF(W) ? '' : adventkranz(W, H, n)) + [[.04, .14, .028, '#c8102e'], [.09, .26, .022, '#c9a227'], [.96, .1, .024, '#c9a227']].map(([x, l, r, c]) => kugel(W * x, H * l, H * r, c)).join('') +
     kristall(W * .07, H * .7, H * .06, 3, .14, 10);
   [1, 2, 3, 4].forEach(n => { MOTIV['advent' + n] = adventM(n); });
 
@@ -238,7 +291,8 @@
     const advent1 = new Date(y, 11, advent4.getDate() - 21);
     const o = Math.round((tag - ostersonntag(y)) / 864e5);
     if (mo === 12 && t === 31 || mo === 1 && t === 1) return 'silvester';
-    if (tag >= advent1 && (mo === 11 || mo === 12 && t <= 26)) return 'weihnachten';
+    if (mo === 12 && t >= 24 && t <= 26) return 'weihnachten';
+    if (tag >= advent1 && (mo === 11 || mo === 12 && t <= 23)) return 'advent' + Math.min(4, Math.floor(Math.round((tag - advent1) / 864e5) / 7) + 1);
     if (mo === 1 && t === 6) return 'dreikoenig';
     if (mo === 10 && t === 31) return 'halloween';
     if (o >= -2 && o <= 1) return 'ostern';
@@ -257,7 +311,14 @@
     const m = vorschau || (aus ? '' : heute(new Date()));
     const an = !!m && (!!vorschau || FREI.includes(m));
     document.documentElement.classList.toggle('fwhg', an);
+    const alt = document.getElementById('fwhgKranz'); if (alt) alt.remove();
     if (!an) { if (box) { box.remove(); box = null; } return; }
+    const uhr = document.getElementById('clock'), wk = /^advent(\d)$/.exec(m);
+    if (wk && uhr && KRANZ_KOPF(innerWidth)) {   // Kranz in der roten Kopfleiste, helle Kerzen damit man sie auf Rot sieht
+      const r = 26, k = document.createElement('span'); k.id = 'fwhgKranz'; k.setAttribute('aria-hidden', 'true');
+      k.innerHTML = `<svg viewBox="0 0 ${r * 2.5} ${r * 2}" width="${r * 2.5}" height="${r * 2}" style="display:block">${adventkranz(0, 0, +wk[1], { cx: r * 1.25, cy: r * 1.5, r }).replace(/#c8102e/g, '#f4efe6').replace(/#e0475e/g, '#ffffff')}</svg>`;
+      k.style.cssText = 'flex:none;margin-right:-6px'; uhr.before(k);
+    }
     const W = innerWidth, H = innerHeight;
     if (!box) { box = document.createElement('div'); box.id = 'fwhg'; box.setAttribute('aria-hidden', 'true'); document.body.prepend(box); }
     box.dataset.motiv = m;
