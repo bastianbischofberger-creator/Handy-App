@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.37.0';
+const VERSION = '1.38.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -159,7 +159,7 @@ function watchOthers() {
     renderMittel();
   }, soft);
   // Einsatzbilder zum gleichen Einsatz (App «Einsatzbilder»: bi_einsaetze mit fw = Einsatz der Startseite)
-  BIL.eid = null; BIL.fotos = []; BIL.i = -1; renderBilder();
+  BIL.eid = null; BIL.pend = null; BIL.fotos = []; BIL.i = -1; renderBilder();
   subs.bi = F.onSnapshot(F.query(F.collection(fs, 'bi_einsaetze'), F.where('fw', '==', fwk), F.limit(1)), q => {
     const d = q.docs[0]; if ((d && d.id) === BIL.eid) return; unsub('biF'); BIL.eid = d ? d.id : null; BIL.fotos = []; BIL.i = -1; renderBilder();
     if (d) subs.biF = F.onSnapshot(F.query(F.collection(fs, 'bi_einsaetze', d.id, 'fotos'), F.orderBy('t', 'asc')), qq => { biSet(qq.docs.map(x => ({ id: x.id, ...x.data() }))); }, soft);
@@ -711,11 +711,14 @@ const BIL = { eid: null, fotos: [], i: -1, full: new Map(), lb: false, v: (() =>
 /* Ansicht im Feld «Bilder» (Bastian 2026-12-23 «mehr Bilder anzeigen»): «Gross» = ein Bild, «Übersicht» = Kacheln, neustes zuerst */
 const BI_SVG = { raster: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
   gross: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6" fill="currentColor" stroke="none"/></svg>' };
+const CAM_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.6l1.6-2.2h6.6L16.9 7h2.6A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg>';
 const QR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h2v2h-2v-2zm4 0h4v2h-4v-2zm-4 4h4v4h-4v-4zm6 0h2v4h-4v-2h2v-2z"/></svg>';
 function biVBtn() { const b = $('#biV'); if (!b) return; const z = BIL.v === 'raster' ? 'gross' : 'raster'; b.innerHTML = BI_SVG[z]; b.title = z === 'raster' ? 'Übersicht: mehrere Bilder' : 'Ein Bild gross'; b.setAttribute('aria-label', b.title); }
 { const h = document.querySelector('[data-feld="bilder"] > h2'), a = h && h.querySelector('a.btn');
   if (h && !$('#biV')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn biV'; b.id = 'biV'; h.insertBefore(b, a); }
   if (h && !$('#biQ')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn biV'; b.id = 'biQ'; b.innerHTML = QR_SVG; b.title = 'QR-Code: AdF laden Fotos per Handy hoch'; b.setAttribute('aria-label', b.title); h.insertBefore(b, $('#biV')); }
+  if (h && !$('#biC')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn biV'; b.id = 'biC'; b.innerHTML = CAM_SVG; b.title = 'Foto aufnehmen: Kamera öffnen'; b.setAttribute('aria-label', b.title); h.insertBefore(b, $('#biQ')); }
+  if (!$('#biCf')) { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.setAttribute('capture', 'environment'); i.id = 'biCf'; i.hidden = true; document.body.appendChild(i); }
   biVBtn();
   $('#biV').addEventListener('click', e => { e.stopPropagation(); BIL.v = BIL.v === 'raster' ? 'gross' : 'raster'; try { localStorage.setItem('el-bi-ansicht', BIL.v); } catch (x) {} biVBtn(); delete $('#bi').dataset.cur; renderBilder(); }); }
 const biImg = d => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(d || '')) ? String(d) : '';
@@ -744,15 +747,42 @@ function biQrDlg() {
     if (b.dataset.q === 'stop') { F.updateDoc(F.doc(fs, 'bi_einsaetze', d.dataset.e), { offen: false, namen: [] }).then(() => msg('QR-Hochladen beendet')).catch(soft); d.close(); } });
   return d;
 }
+/* Bilder-Einsatz zum laufenden Einsatz holen oder anlegen (gleiche Felder wie in der App «Einsatzbilder»).
+   offen = true: QR-Hochladen für die AdF öffnen (mit Namensliste). */
+async function biEnsure(offen) {
+  let id = BIL.eid || BIL.pend;
+  const namen = offen ? await biNamen() : [];
+  if (!id) { id = biKey(); BIL.pend = id; await F.setDoc(F.doc(fs, 'bi_einsaetze', id), { title: S.E.bez || 'Einsatz', ort: S.E.adr || '', el: S.E.el || '', fw: S.E.fw || 'fw-' + S.E.t, created: S.E.t || Date.now(), closed: false, offen: !!offen, namen }); }
+  else if (offen) await F.updateDoc(F.doc(fs, 'bi_einsaetze', id), { offen: true, namen });
+  return id;
+}
+/* Kamera-Knopf im Feld «Bilder» (Bastian 2026-12-24): ein Tipp öffnet direkt die Kamera des iPhones/iPads.
+   Das Foto wird verkleinert und sofort zu den Einsatzbildern dieses Einsatzes gespeichert (wie in der App «Einsatzbilder»). */
+async function biCam(files) {
+  if (!files.length || !S.E || !S.user) return; if (!window.BI) return msg('Bildmodul nicht geladen');
+  let id; try { id = await biEnsure(false); } catch (e) { return msg(navigator.onLine ? 'Foto konnte nicht gespeichert werden' : 'Offline – Einsatzbilder nicht erreichbar'); }
+  let ok = 0;
+  for (const f of files) {
+    if (!/^image\//.test(f.type || 'image/')) { msg('Nur Fotos möglich'); continue; }
+    try {
+      msg('Foto wird gespeichert …');
+      const im = await BI.prepare(f), parts = BI.parts(im.full), fid = BI.uid(), t = Date.now(), b = F.writeBatch(fs);
+      b.set(F.doc(fs, 'bi_einsaetze', id, 'fotos', fid), { name: 'Bild ' + BI.stamp(t).replace('_', ' '), t, by: who(), w: im.w, h: im.h, n: parts.length, size: im.full.length, thumb: im.thumb, src: 'kp', uid: S.user.uid });
+      parts.forEach((d, k) => b.set(F.doc(fs, 'bi_einsaetze', id, 'fotos', fid, 'chunks', String(k).padStart(3, '0')), { d }));
+      b.commit().catch(soft); ok++;
+    } catch (e) { msg('Foto konnte nicht gelesen werden'); }
+  }
+  if (ok) msg(navigator.onLine ? '✓ Foto gespeichert' : 'Foto gespeichert – wird hochgeladen, sobald Internet da ist');
+}
+$('#biC').addEventListener('click', e => { e.stopPropagation();
+  if (!S.E) return msg('Kein Einsatz geöffnet'); if (S.E.closed) return msg('Einsatz ist beendet – keine Fotos mehr');
+  $('#biCf').click(); });
+$('#biCf').addEventListener('change', e => { const fl = [...e.target.files]; e.target.value = ''; biCam(fl); });
 async function biQr() {
   if (!S.E) return; if (S.E.closed) return msg('Einsatz ist beendet – kein Hochladen mehr');
   if (!window.qrcode) return msg('QR-Modul nicht geladen');
-  let id = BIL.eid;
-  try {
-    const namen = await biNamen();
-    if (!id) { id = biKey(); await F.setDoc(F.doc(fs, 'bi_einsaetze', id), { title: S.E.bez || 'Einsatz', ort: S.E.adr || '', el: S.E.el || '', fw: S.E.fw || 'fw-' + S.E.t, created: S.E.t || Date.now(), closed: false, offen: true, namen }); }
-    else await F.updateDoc(F.doc(fs, 'bi_einsaetze', id), { offen: true, namen });
-  } catch (e) { return msg('QR-Code konnte nicht geöffnet werden'); }
+  let id;
+  try { id = await biEnsure(true); } catch (e) { return msg('QR-Code konnte nicht geöffnet werden'); }
   const d = biQrDlg(), q = qrcode(0, 'M'); q.addData(biUp(id)); q.make();
   d.dataset.e = id; $('#biQc').innerHTML = q.createSvgTag(7, 2); d.showModal();
 }
