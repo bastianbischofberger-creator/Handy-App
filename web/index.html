@@ -800,7 +800,7 @@
       myDot = L.marker(ll, { icon: L.divIcon({ className: 'symbolIcon', html: '<div class="myDot"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, keyboard: false, zIndexOffset: -1000 }).addTo(map);
     }
 
-    const IOS_HILFE = 'Bitte erlaube den Zugriff auf deinen Standort. Auf dem iPhone: Einstellungen › Datenschutz › Ortungsdienste › Safari-Websites › «Beim Verwenden».';
+    const IOS_HILFE = 'Bitte erlaube den Zugriff auf deinen Standort. Damit iPhone/iPad nicht jedes Mal fragt: 1) Einstellungen › Datenschutz & Sicherheit › Ortungsdienste › Safari-Websites › «Beim Verwenden der App» und «Genauer Standort» ein. 2) Einstellungen › Apps › Safari › Standort › «Erlauben» (statt «Fragen»).';
     // Text je nach Gerät. Polizei am PC: keine Anleitung (Ortung ist dort von der Stadt gesperrt).
     function standortHilfe() {
       const ua = navigator.userAgent || '';
