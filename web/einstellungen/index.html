@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=5"></script>
 <script src="../shared/fwzugriff.js?v=24" data-app="einstellungen"></script>
-<script src="../shared/fwplattform.js?v=9"></script>
+<script src="../shared/fwplattform.js?v=10"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Einstellungen</title>
@@ -259,6 +259,18 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <div class="chips" id="karteWahl" role="radiogroup" aria-label="Kartenart auf der Startseite" style="--c:#16181a;margin:0 0 10px"></div>
       <p class="err" id="karteErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bKarte">Kartenart speichern</button></div>
+    </form>
+    <form id="fBild" autocomplete="off" style="margin-top:18px">
+      <div class="sec">HINTERGRUND DER ANMELDESEITE</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">Das Bild hinter dem Anmeldefeld der Startseite. Ohne eigenes Bild bleibt der Hintergrund rot. Am besten ein Bild im Querformat; es wird verkleinert und füllt den ganzen Bildschirm.</p>
+      <div id="bildPrev" aria-label="Vorschau der Anmeldeseite" style="position:relative;width:min(360px,100%);aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:#c8102e center/cover no-repeat;border:1px solid var(--line,#ddd);display:grid;place-items:center;margin:0 0 10px">
+        <span style="width:30%;aspect-ratio:4/5;background:#fff;border-radius:8px;box-shadow:0 6px 16px rgba(0,0,0,.35);display:grid;place-items:center"><img src="logo.png" data-fw-logo alt="" style="width:38%"></span>
+      </div>
+      <div class="bar"><button type="button" id="bBildWahl">Bild wählen …</button><button type="button" id="bBildDel">Standard (rot)</button>
+        <input type="file" id="iBild" accept="image/jpeg,image/png,image/webp" hidden></div>
+      <p class="help" style="margin:6px 0 0">Achtung: Die Anmeldeseite sieht jeder, der den Link kennt, auch ohne Anmeldung. Darum kein Bild mit Personen, Autonummern oder vertraulichen Inhalten.</p>
+      <p class="err" id="bildErr"></p>
+      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bBild">Hintergrund speichern</button></div>
     </form>
     <form id="fPrio" autocomplete="off" style="margin-top:18px">
       <div class="sec">PRIO-MELDUNGEN: FARBE</div>

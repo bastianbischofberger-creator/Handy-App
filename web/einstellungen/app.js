@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.25.0';
+const VERSION = '1.25.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -74,6 +74,9 @@ function start() {
     if (!d.metadata.fromCache) S.pfSrv = true;
     const v = d.exists() ? d.data() : null;
     if (window.FWPlattform) { FWPlattform.write(v || {}); S.pf = FWPlattform.get(); S.logo = FWPlattform.logo(); }
+    // Hintergrundbild der Anmeldeseite: nicht im Zwischenspeicher fw-plattform (zu gross), darum hier separat
+    S.bild = v && FWPlattform.okBild(v.anmeldebild) ? v.anmeldebild : ''; S.bildUpd = S.bild && typeof v.bildUpd === 'number' ? v.bildUpd : 0;
+    if (!d.metadata.fromCache) FWPlattform.setBild(S.bildUpd, S.bild);
     S.pfUpd = v && v.upd; S.pfBy = v && v.by; render();
   }, e => console.warn('config/plattform', e));
   // Standard-Distanz der Einsatzpläne (gleicher Wert wie App Einsatzpläne › Einstellungen)
@@ -219,7 +222,7 @@ function render() {
     const lg = S.logoNeu !== undefined ? S.logoNeu : S.logo; $('#logoPrev').src = lg || 'logo.png'; $('#bLogoDel').disabled = !lg;
     const upd = S.pfUpd || d.upd, by = S.pfUpd ? S.pfBy : d.by;
     $('#meta').textContent = `Version ${VERSION}` + (upd ? ` · zuletzt geändert ${dt(upd)}${by ? ' von ' + by : ''}` : '') + (S.user ? ` · angemeldet als ${S.user.email}` : '');
-    renderPrio(); renderKarte();
+    renderPrio(); renderKarte(); renderBild();
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
@@ -270,6 +273,7 @@ fOrg.addEventListener('submit', async e => {
   if (S.pf && typeof S.pf.muster === 'boolean') v.muster = S.pf.muster; // Schalter «Muster-Knöpfe» (Muster / Demo) behalten
   if (S.pf && S.pf.prio) v.prio = S.pf.prio; // Farbe der Prio-Meldungen behalten
   if (S.pf && S.pf.startkarte && S.pf.startkarte !== 'karte') v.startkarte = S.pf.startkarte; // Kartenart der Startseite behalten
+  if (S.bild) { v.anmeldebild = S.bild; v.bildUpd = S.bildUpd || Date.now(); } // Hintergrund der Anmeldeseite behalten
   if (JSON.stringify(v).length > 900000) { orgStatus('Nicht gespeichert: das Logo ist zu gross. Bitte ein kleineres Bild wählen.'); return; }
   orgStatus('Speichert …', true);
   try { await F.setDoc(DP, v); }
@@ -333,6 +337,50 @@ $('#fKarte').addEventListener('submit', async e => {
   catch (y) { el.textContent = 'Nicht gespeichert: ' + (y && y.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (y && (y.code || y.message)) + '. Bitte Internet prüfen.'); return; }
   FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), startkarte: k }); S.pf = FWPlattform.get(); S.karteNeu = null; renderKarte();
   el.textContent = `✓ Gespeichert: die Startseite zeigt zuerst «${x ? x.l : k}» (Geräte, auf denen schon von Hand umgeschaltet wurde, behalten ihre Wahl)`; el.style.color = 'var(--ok)'; msg('Gespeichert');
+});
+/* Hintergrund der Anmeldeseite (config/plattform { anmeldebild: data:-URL (JPEG), bildUpd }). Öffentlich sichtbar. Nur der Administrator.
+   Wird beim Wählen verkleinert (längste Seite höchstens 1920 px, JPEG), damit die Anmeldeseite schnell bleibt. */
+const BILD_MAX = 420000; // Zeichen der data:-URL (≈ 310 KB Bild)
+function renderBild() {
+  const p = $('#bildPrev'); if (!p) return;
+  const b = S.bildNeu !== undefined ? S.bildNeu : (S.bild || '');
+  p.style.backgroundImage = b ? `url("${b}")` : '';
+  $('#bBildDel').disabled = !S.user || !b; $('#bBildWahl').disabled = !S.user; $('#bBild').disabled = !S.user || S.bildNeu === undefined;
+}
+async function bildKlein(file) {
+  const url = URL.createObjectURL(file), img = new Image();
+  try { await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; }); } finally { setTimeout(() => URL.revokeObjectURL(url), 0); }
+  for (const [N, q] of [[1920, .8], [1600, .75], [1280, .7], [1024, .65]]) {
+    const k = Math.min(1, N / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const g = c.getContext('2d'); g.fillStyle = '#c8102e'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    const d = c.toDataURL('image/jpeg', q); if (d.length <= BILD_MAX) return d;
+  }
+  return null;
+}
+$('#bBildWahl').onclick = () => $('#iBild').click();
+$('#bBildDel').onclick = () => { S.bildNeu = ''; $('#bildErr').textContent = 'Roter Standard gewählt – mit «Hintergrund speichern» übernehmen.'; $('#bildErr').style.color = ''; renderBild(); };
+$('#iBild').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0]; e.target.value = ''; if (!file) return;
+  const el = $('#bildErr'); el.style.color = ''; el.textContent = 'Bild wird verkleinert …';
+  let d = null; try { d = await bildKlein(file); } catch (x) { el.textContent = 'Dieses Bild lässt sich nicht öffnen.'; return; }
+  if (!d) { el.textContent = 'Das Bild ist zu gross. Bitte ein anderes wählen.'; return; }
+  S.bildNeu = d; renderBild(); el.textContent = `Bild geladen (${Math.round(d.length * .75 / 1024)} KB) – mit «Hintergrund speichern» übernehmen.`;
+});
+$('#fBild').addEventListener('submit', async e => {
+  e.preventDefault(); const el = $('#bildErr'); el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Nicht gespeichert: bitte zuerst anmelden.'; return; }
+  if (!S.pfSrv) { el.textContent = 'Bitte kurz warten, die Daten werden noch geladen …'; return; }
+  if (S.bildNeu === undefined) return;
+  const b = S.bildNeu, u = b ? Date.now() : 0;
+  if (b.length + (S.logo || '').length > 900000) { el.textContent = 'Nicht gespeichert: Bild und Logo zusammen sind zu gross. Bitte ein kleineres Bild wählen.'; return; }
+  el.textContent = 'Speichert …';
+  try { await F.setDoc(DP, { anmeldebild: b, bildUpd: u, upd: Date.now(), by: S.user.email }, { merge: true }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  S.bild = b; S.bildUpd = u; S.bildNeu = undefined; FWPlattform.setBild(u, b);
+  const neu = { ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), bildUpd: u }; if (!u) delete neu.bildUpd;
+  FWPlattform.write(neu); S.pf = FWPlattform.get(); renderBild();
+  el.textContent = b ? '✓ Gespeichert: die Anmeldeseite zeigt jetzt dieses Bild (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)' : '✓ Gespeichert: die Anmeldeseite ist wieder rot'; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 /* Wiki: eigener Name (Firestore config/plattform.wiki; leer = Standard «RTL Wiki» bzw. «Wiki») */
 function renderWiki() {

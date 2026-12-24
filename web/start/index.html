@@ -97,6 +97,7 @@ footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
 .gatebox{display:none}
 html.gate body>header,html.gate body>main{display:none}
 html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));background:var(--red)}
+html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 .gatebox form{width:min(400px,100%);background:var(--card);color:var(--ink);border-radius:16px;padding:26px 22px 20px;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center}
 .gatebox img{width:96px;height:96px;object-fit:contain;margin:0 auto 8px;display:block}
 .gatebox h1{font:600 28px/1.1 "Barlow Condensed",Barlow,sans-serif;margin:0 0 18px}
@@ -414,7 +415,7 @@ html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:1
 <script src="../shared/fwfuehrung.js?v=3"></script>
 <script src="../shared/fwzugriff.js?v=24" data-app="start"></script>
 <script src="../shared/fwschnell.js?v=15" data-app="start" defer></script>
-<script src="../shared/fwplattform.js?v=9"></script>
+<script src="../shared/fwplattform.js?v=10"></script>
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwoffline.js?v=8"></script>
 <script src="../shared/fwhintergrund.js?v=6"></script>
@@ -452,6 +453,12 @@ if (window.FWStamm) FWStamm.vorschlaege(['#eEl']);
   /* Anmeldeseite (html.gate): gilt für alle Apps (shared/fwzugriff.js › verbinden) */
   const f = document.getElementById('fLogin'), er = document.getElementById('lErr'), H = document.documentElement;
   addEventListener('fw-konto', e => { const on = !!(e.detail && e.detail.email); H.classList.toggle('gate', !on); });
+  /* Eigenes Hintergrundbild (Einstellungen › Plattform › Hintergrund der Anmeldeseite): nur solange die Anmeldeseite zu sehen ist.
+     Sofort aus dem Gerät, ein neueres wird im Hintergrund geholt – die Anmeldung wartet nie darauf. */
+  const gb = document.querySelector('.gatebox');
+  const gateBild = () => { if (!H.classList.contains('gate') || !window.FWPlattform || !FWPlattform.anmeldebild) return;
+    FWPlattform.anmeldebild(d => { gb.classList.toggle('bild', !!d); gb.style.backgroundImage = d ? `url("${d}")` : ''; }); };
+  gateBild(); addEventListener('fwplattform', gateBild); addEventListener('fw-konto', gateBild);
   f.addEventListener('submit', async e => {
     e.preventDefault(); er.textContent = 'Anmelden …';
     try { await FWZugriff.anmelden(f.email.value.trim(), f.pw.value); f.pw.value = ''; er.textContent = ''; }
