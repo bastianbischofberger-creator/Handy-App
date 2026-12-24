@@ -42,6 +42,7 @@
     if (typeof v.prio === 'string' && PRIO_FARBEN.some(f => f.k === v.prio)) o.prio = v.prio;
     if (v.startkarte === 'karte' || v.startkarte === 'luftbild') o.startkarte = v.startkarte;
     if (num(v.upd)) o.upd = v.upd;
+    if (num(v.bildUpd) && v.bildUpd > 0) o.bildUpd = v.bildUpd; // Stand des Hintergrundbilds der Anmeldeseite (das Bild selbst: siehe anmeldebild())
     return o;
   };
   const read = () => { try { return clean(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { return {}; } };
@@ -107,13 +108,17 @@
     if ('booleanValue' in v) return v.booleanValue;
     return null;
   }
+  const DOC = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/config/plattform`;
+  const FELDER = ['name', 'kurz', 'wiki', 'logo', 'lat', 'lng', 'ort', 'zoom', 'muster', 'prio', 'startkarte', 'upd', 'bildUpd'];
   async function refresh(force) {
     if (window.FWDemo && window.FWDemo.on) return;
     let t = 0; try { t = +localStorage.getItem(KEY + '-t') || 0; } catch (e) {}
     if (!force && Date.now() - t < 600000) return;
     try { localStorage.setItem(KEY + '-t', String(Date.now())); } catch (e) {}
     try {
-      const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/config/plattform`);
+      // Nur die kleinen Felder holen – das Hintergrundbild der Anmeldeseite (anmeldebild) nicht, das holt nur die Anmeldeseite selbst.
+      // Neues Feld in config/plattform? Hier in FELDER eintragen, sonst kommt es nie auf den Geräten an.
+      const r = await fetch(DOC + '?' + FELDER.map(k => 'mask.fieldPaths=' + k).join('&'));
       if (r.status === 404) { write({}); return; }
       if (!r.ok) return; // z. B. Regeln noch nicht veröffentlicht: bisherigen Stand behalten
       const j = await r.json(), f = j.fields || {};
@@ -121,6 +126,33 @@
     } catch (e) {}
   }
   if (navigator.onLine !== false) setTimeout(refresh, 1500);
+
+  /* Hintergrundbild der Anmeldeseite (Einstellungen › Plattform, Firestore config/plattform { anmeldebild: data:-URL, bildUpd }).
+     Ohne Bild bleibt der rote Hintergrund. Das Bild ist öffentlich (die Anmeldeseite erscheint vor dem Anmelden).
+     Auf dem Gerät als «fw-anmeldebild» { u: bildUpd, d: data:-URL } gemerkt; neu geholt nur, wenn bildUpd sich geändert hat.
+     anmeldebild(cb): cb(url) sofort mit dem gemerkten Bild, und nochmals, falls ein neueres geholt wurde. Wartet nie. */
+  const BKEY = 'fw-anmeldebild';
+  const okBild = d => typeof d === 'string' && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(d);
+  function bildCache() { try { const o = JSON.parse(localStorage.getItem(BKEY) || 'null'); return o && okBild(o.d) && num(o.u) ? o : null; } catch (e) { return null; } }
+  function setBild(u, d) {
+    try { if (okBild(d) && num(u)) localStorage.setItem(BKEY, JSON.stringify({ u, d })); else localStorage.removeItem(BKEY); } catch (e) {}
+  }
+  let bildLaeuft = null;
+  function anmeldebild(cb) {
+    const want = own.bildUpd || 0, c = bildCache();
+    if (!want) { if (c) setBild(0, ''); cb(''); return; }
+    cb(c ? c.d : '');
+    if ((c && c.u === want) || (window.FWDemo && window.FWDemo.on) || navigator.onLine === false) return;
+    if (!bildLaeuft) bildLaeuft = (async () => {
+      try {
+        const r = await fetch(DOC + '?mask.fieldPaths=anmeldebild&mask.fieldPaths=bildUpd'); if (!r.ok) return null;
+        const f = (await r.json()).fields || {}, d = val(f.anmeldebild), u = val(f.bildUpd);
+        if (okBild(d) && num(u)) { setBild(u, d); return d; }
+        setBild(0, ''); return '';
+      } catch (e) { return null; } finally { bildLaeuft = null; }
+    })();
+    bildLaeuft.then(d => { if (d != null && d !== (c && c.d)) cb(d); });
+  }
 
   /* Einsatzpläne: Standard-Distanz für Pläne auf einem Punkt (App Einsatzpläne › Einstellungen, Firestore config/plaene { radius }).
      Lokal als «fw-plan-radius» gemerkt, damit auch Startseite, Alarm und Seiten ohne Anmeldung/offline denselben Wert nehmen. Ohne Angabe 50 m.
@@ -161,6 +193,7 @@
     /* Kartenart der Karte im Einsatz-Kasten der Startseite: 'karte' (Landeskarte, Standard) oder 'luftbild' (SWISSIMAGE).
        Standard der Feuerwehr aus Einstellungen › Plattform; jedes Gerät kann direkt auf der Karte umschalten (fw-start-karte). */
     startkarte: () => own.startkarte || 'karte',
+    anmeldebild, setBild, okBild,
     planDef, setPlanDef, planR, planEigen, planAktiv,
     write, apply, refresh, clean
   };
