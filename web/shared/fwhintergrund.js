@@ -8,7 +8,7 @@
    Einbinden am Ende von <body>:  <script src="../shared/fwhintergrund.js?v=2"></script> */
 (function () {
   'use strict';
-  const FREI = ['weihnachten', 'silvester', 'halloween', 'ostern', 'sommer', 'dreikoenig', 'advent1', 'advent2', 'advent3', 'advent4'];
+  const FREI = ['weihnachten', 'silvester', 'halloween', 'ostern', 'sommer', 'dreikoenig', 'advent1', 'advent2', 'advent3', 'advent4', 'winter'];   // winter = Winterlandschaft Tag/Nacht (Bastian: «Sehr schön»)
   const f = n => (+n).toFixed(1);
 
   /* ---------- Bausteine ---------- */
@@ -238,6 +238,94 @@
     for (let k = 0; k < 10; k++) g += kristall(((k * 37 + 11) % 100) / 100 * W, ((k * 61 + 7) % 100) / 100 * H * .55, H * (.008 + (k % 3) * .004), 1.4, nacht ? .5 : .35, k * 9).replace('#7f98b3', nacht ? '#ffffff' : '#9fb3cf');
     return g;
   }
+  /* Jahreszeiten-Landschaften im gleichen ruhigen Stil wie der Winter (Bastian 24.12.): Frühling, Sommer, Herbstwald, Stadt; je Tag und Nacht. */
+  const LAND = {
+    fruehling: [{ h1: '#a8d2f0', h2: '#eaf5fb', fern: '#b9d7b0', mitte: '#9ccb8a', nah: '#86bd72', vorn: '#a6d48e', baum: '#5f9a54', wand: '#c9a27e', dach: '#b5523b', fenster: '#f5c766' },
+                { h1: '#1c2a4f', h2: '#3d5480', fern: '#3d5a66', mitte: '#3f6457', nah: '#3b5d4a', vorn: '#46694f', baum: '#2f4f3c', wand: '#3a3f55', dach: '#5a3a3a', fenster: '#f2b04a' }],
+    sommer:    [{ h1: '#78b6ea', h2: '#d9ecf9', fern: '#93bf8a', mitte: '#74ad62', nah: '#5f9e4c', vorn: '#e9d9a8', baum: '#3f7f3e', wand: '#d8b48a', dach: '#a8483a', fenster: '#f5c766' },
+                { h1: '#14224a', h2: '#34497c', fern: '#2f4c58', mitte: '#2e4f45', nah: '#2c4a3c', vorn: '#5a5a63', baum: '#22402f', wand: '#3a3f55', dach: '#4f3434', fenster: '#f2b04a' }],
+    herbst:    [{ h1: '#a9c6df', h2: '#f1ebe0', fern: '#c9b48a', mitte: '#c29a5e', nah: '#b08348', vorn: '#c99e5e', baum: '#4f6b3c', wand: '#9a7656', dach: '#7a3a2e', fenster: '#f5c766' },
+                { h1: '#1b2446', h2: '#3c4670', fern: '#4b4a5c', mitte: '#54483f', nah: '#4d3f33', vorn: '#5a4936', baum: '#2c3b2c', wand: '#33384e', dach: '#4a3030', fenster: '#f2b04a' }],
+    stadt:     [{ h1: '#9cc4e6', h2: '#e6eef6', fern: '#b7c4d3', mitte: '#a3b2c4', nah: '#8e9db1', vorn: '#c9cfd6', baum: '#5f8a5a', wand: '#b8bec8', dach: '#8a93a2', fenster: '#d8e2ee' },
+                { h1: '#0f1a3a', h2: '#2a3866', fern: '#2a3556', mitte: '#232d4b', nah: '#1d2541', vorn: '#2a3048', baum: '#1f3a33', wand: '#232b45', dach: '#1a2038', fenster: '#f2c15a' }]
+  };
+  function himmelSzene(W, H, C, nacht, rand) {
+    const mr = Math.min(rand * .32, H * .075), mx = W - rand / 2, my = H * .3;
+    let g = `<defs><linearGradient id="hgW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.h1}"/><stop offset="1" stop-color="${C.h2}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#hgW)"/>`;
+    if (nacht) { for (let k = 0; k < 26; k++) g += `<circle cx="${f(((k * 97) % 100) / 100 * W)}" cy="${f(((k * 53) % 100) / 100 * H * .48)}" r="${k % 5 ? 1 : 1.6}" fill="#fff" opacity=".55"/>`;
+      g += `<path d="M${f(mx + mr * .2)} ${f(my - mr)}A${f(mr)} ${f(mr)} 0 1 0 ${f(mx + mr * .2)} ${f(my + mr)}A${f(mr * .78)} ${f(mr * .78)} 0 1 1 ${f(mx + mr * .2)} ${f(my - mr)}Z" fill="#e8edf7"/>`; }
+    else g += `<circle cx="${f(mx)}" cy="${f(my)}" r="${f(mr * 1.4)}" fill="#fff6d8" opacity=".35"/><circle cx="${f(mx)}" cy="${f(my)}" r="${f(mr * .8)}" fill="#fff3c4"/>`;
+    return g;
+  }
+  const welleP = (W, H, y0, amp, per, ph) => { let d = `M0 ${f(H)}L0 ${f(y0)}`; for (let x = 0; x <= W + 30; x += 30) d += `L${x} ${f(y0 + Math.sin(x / per + ph) * amp)}`; return d + `L${W} ${f(H)}Z`; };
+  const laubbaum = (x, yb, h, krone, stamm) => `<rect x="${f(x - h * .035)}" y="${f(yb - h * .45)}" width="${f(h * .07)}" height="${f(h * .45)}" fill="${stamm}"/><circle cx="${f(x)}" cy="${f(yb - h * .62)}" r="${f(h * .3)}" fill="${krone}"/><circle cx="${f(x - h * .18)}" cy="${f(yb - h * .5)}" r="${f(h * .2)}" fill="${krone}"/><circle cx="${f(x + h * .18)}" cy="${f(yb - h * .52)}" r="${f(h * .2)}" fill="${krone}"/>`;
+  const tanneS = (x, yb, h, col) => { const w = h * .36; let t = `<rect x="${f(x - h * .03)}" y="${f(yb - h * .14)}" width="${f(h * .06)}" height="${f(h * .14)}" fill="${col}"/>`;
+    [[0, .45, .62], [.28, .72, .82], [.5, 1, 1]].forEach(([a, b, ww]) => { t += `<path d="M${f(x)} ${f(yb - h + a * h * .86)}L${f(x + w * ww)} ${f(yb - h * .12 - (1 - b) * h * .74)}L${f(x - w * ww)} ${f(yb - h * .12 - (1 - b) * h * .74)}Z" fill="${col}"/>`; }); return t; };
+  function huette(x, yb, hb, C, nacht) {
+    return `<rect x="${f(x - hb * .42)}" y="${f(yb - hb * .5)}" width="${f(hb * .84)}" height="${f(hb * .5)}" fill="${C.wand}"/>
+      <path d="M${f(x - hb * .56)} ${f(yb - hb * .46)}L${f(x)} ${f(yb - hb * .9)}L${f(x + hb * .56)} ${f(yb - hb * .46)}Z" fill="${C.dach}"/>
+      <rect x="${f(x - hb * .22)}" y="${f(yb - hb * .36)}" width="${f(hb * .14)}" height="${f(hb * .14)}" fill="${nacht ? C.fenster : '#e9eef3'}"/>
+      <rect x="${f(x + hb * .08)}" y="${f(yb - hb * .3)}" width="${f(hb * .16)}" height="${f(hb * .3)}" fill="${nacht ? '#1c274a' : '#6a5240'}"/>`;
+  }
+  function jahreszeitLand(W, H, jz, nacht) {
+    const C = LAND[jz][nacht ? 1 : 0], rand = randBreite(W), hy = H * .6, sb = nacht ? '#2a2420' : '#6a4a32';
+    const y1 = x => hy + H * .09 + Math.sin(x / (W / 3.2) + 2.4) * H * .045, y2 = x => hy + H * .2 + Math.sin(x / (W / 2.6) + 4.2) * H * .05;
+    let g = himmelSzene(W, H, C, nacht, rand);
+    g += `<path d="${welleP(W, H, hy, H * .035, W / 5, 1)}" fill="${C.fern}"/><path d="${welleP(W, H, hy + H * .09, H * .045, W / 3.2, 2.4)}" fill="${C.mitte}"/>`;
+    const b = Math.min(rand * .55, H * .13);
+    if (jz === 'herbst') {   // Herbstwald: viele Laubbäume in Rot, Orange, Gelb auf dem mittleren Hügel, dazwischen Tannen
+      const farben = nacht ? ['#6a3a2a', '#7a4a26', '#6e5a2a', '#5a3328'] : ['#d9822b', '#c2551f', '#e0a63a', '#a8441d', '#cf6a2a'];
+      for (let k = 0, x = -10; x < W + 20; k++, x += b * (.32 + ((k * 37) % 10) / 40)) {
+        const h = b * (.75 + ((k * 53) % 10) / 22), yb = y1(x) + b * .1;
+        g += k % 5 === 2 ? tanneS(x, yb, h * 1.1, C.baum) : laubbaum(x, yb, h, farben[k % farben.length], sb);
+      }
+    }
+    g += `<path d="${welleP(W, H, hy + H * .2, H * .05, W / 2.6, 4.2)}" fill="${C.nah}"/>`;
+    // Haus im linken Rand
+    const hb = Math.min(rand * .7, H * .16), hx = rand / 2;
+    g += huette(hx, y2(hx) + hb * .06, hb, C, nacht);
+    if (jz === 'fruehling') {   // blühende Bäume und Blumenwiese
+      const bl = nacht ? ['#7a5a72', '#6a6a7a'] : ['#f4b6c9', '#ffffff', '#f7c3d4'];
+      g += laubbaum(hx - hb * .8, y2(hx - hb * .8) + b * .05, b * .95, bl[0], sb) + laubbaum(W - rand / 2, y2(W - rand / 2) + b * .05, b * 1.05, bl[1 % bl.length], sb) + laubbaum(W - rand * .15, y2(W - rand * .15) + b * .1, b * .7, bl[bl.length - 1], sb);
+      for (let k = 0; k < 40; k++) { const x = ((k * 41) % 100) / 100 * W, y = y2(x) + H * .03 + ((k * 29) % 100) / 100 * H * .15; g += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(H * .005)}" fill="${nacht ? '#8a8aa8' : ['#f2b705', '#ffffff', '#e8546b', '#c58cff'][k % 4]}" opacity=".85"/>`; }
+    } else if (jz === 'sommer') {   // Bäume, See, Strandschirm und Liege
+      g += laubbaum(hx - hb * .8, y2(hx - hb * .8) + b * .05, b, C.baum, sb) + laubbaum(W - rand / 2, y2(W - rand / 2) + b * .05, b * 1.05, C.baum, sb);
+      g += `<path d="${welleP(W, H, H * .9, H * .012, W / 3, 1)}" fill="${C.vorn}"/>`;
+      const sx = W - rand / 2, ss = Math.min(rand * .8, H * .2);
+      g += schirm(sx, H * .985, ss, nacht ? '#5a3a46' : '#c8102e', nacht ? '#4a4f66' : '#ffffff', 8).replace('opacity=".3"', 'opacity="1"');
+      g += liege(rand * .5, H * .985, Math.min(rand * .6, H * .12), nacht ? '#3a4a6a' : '#2f7fd6', false).replace('opacity=".3"', 'opacity="1"');
+      if (nacht) for (let k = 0; k < 14; k++) g += `<circle cx="${f(((k * 37 + 5) % 100) / 100 * W)}" cy="${f(y2(((k * 37 + 5) % 100) / 100 * W) - H * .05 + (k % 4) * H * .02)}" r="${f(H * .004)}" fill="#e9ff7a" opacity=".8"/>`;
+    } else if (jz === 'herbst') {
+      for (let k = 0; k < 16; k++) { const x = ((k * 43 + 9) % 100) / 100 * W, y = y2(x) + H * .04 + ((k * 31) % 100) / 100 * H * .14; g += blatt(x, y, H * .025, k * 47, nacht ? '#6a4a30' : ['#d9822b', '#c2551f', '#e0a63a'][k % 3]).replace('opacity=".28"', 'opacity=".8"'); }
+      g += laubbaum(W - rand / 2, y2(W - rand / 2) + b * .05, b * 1.1, nacht ? '#6a3a2a' : '#c2551f', sb);
+    }
+    return g;
+  }
+  function stadt(W, H, nacht) {   // Stadt-Silhouette, nachts mit Licht in den Fenstern
+    const C = LAND.stadt[nacht ? 1 : 0], rand = randBreite(W);
+    let g = himmelSzene(W, H, C, nacht, rand);
+    const reihe = (yb, hMin, hMax, col, seed, fen) => {
+      let out = '', s = seed, x = -10;
+      const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+      while (x < W + 10) {
+        const w = H * (.05 + rnd() * .07), h = H * (hMin + rnd() * (hMax - hMin));
+        out += `<rect x="${f(x)}" y="${f(yb - h)}" width="${f(w + 1)}" height="${f(h + 2)}" fill="${col}"/>`;
+        if (rnd() < .3) out += `<path d="M${f(x)} ${f(yb - h)}L${f(x + w / 2)} ${f(yb - h - w * .45)}L${f(x + w)} ${f(yb - h)}Z" fill="${col}"/>`;
+        if (rnd() < .12) out += `<rect x="${f(x + w * .42)}" y="${f(yb - h - H * .06)}" width="${f(w * .16)}" height="${f(H * .06)}" fill="${col}"/>`;
+        if (fen) for (let fy = yb - h + H * .02; fy < yb - H * .02; fy += H * .028) for (let fx = x + w * .15; fx < x + w * .85; fx += w * .25) {
+          const an = nacht ? rnd() < .55 : false;
+          out += `<rect x="${f(fx)}" y="${f(fy)}" width="${f(w * .12)}" height="${f(H * .012)}" fill="${an ? C.fenster : (nacht ? '#2b3557' : C.fenster)}" opacity="${an ? 1 : nacht ? .8 : .55}"/>`;
+        }
+        x += w + H * (.004 + rnd() * .01);
+      }
+      return out;
+    };
+    g += reihe(H * .72, .12, .3, C.fern, 3, false);
+    g += reihe(H * .86, .1, .26, C.mitte, 7, true);
+    g += reihe(H * 1.0, .06, .18, C.nah, 11, true);
+    if (nacht) for (let k = 0; k < 10; k++) { const x = ((k * 23 + 4) % 100) / 100 * W; g += `<line x1="${f(x)}" y1="${f(H)}" x2="${f(x)}" y2="${f(H * .92)}" stroke="#111a33" stroke-width="2"/><circle cx="${f(x)}" cy="${f(H * .92)}" r="${f(H * .006)}" fill="#ffd27a"/>`; }
+    return g;
+  }
   const wellen = (W, y, h) => { let d = `M0 ${f(y)}`; for (let x = 0; x <= W; x += h * 2) d += `q${f(h * .5)} ${f(-h * .5)} ${f(h)} 0t${f(h)} 0`; return `<path d="${d}" stroke="#4c9fd6" stroke-width="${f(h * .12)}" fill="none" opacity=".25" stroke-linecap="round"/>`; };
 
   /* ---------- Motive (W/H = Bildschirmgrösse; Motive sitzen am Rand, die Mitte gehört den Kacheln) ---------- */
@@ -246,6 +334,10 @@
       [.975, .2, .028, '#2f7a4a'], [.6, .04, .022, '#c8102e'], [.35, .06, .02, '#c9a227']].map(([x, l, r, c]) => kugel(W * x, H * l, H * r, c)).join('') +
       kristall(W * .06, H * .85, H * .06, 3, .14, 10) + kristall(W * .95, H * .75, H * .05, 3, .13, 0),
     winterTag: (W, H) => winterland(W, H, false),
+    fruehlingTag: (W, H) => jahreszeitLand(W, H, 'fruehling', false), fruehlingNacht: (W, H) => jahreszeitLand(W, H, 'fruehling', true),
+    sommerTag: (W, H) => jahreszeitLand(W, H, 'sommer', false), sommerNacht: (W, H) => jahreszeitLand(W, H, 'sommer', true),
+    herbstTag: (W, H) => jahreszeitLand(W, H, 'herbst', false), herbstNacht: (W, H) => jahreszeitLand(W, H, 'herbst', true),
+    stadtTag: (W, H) => stadt(W, H, false), stadtNacht: (W, H) => stadt(W, H, true),
     winterNacht: (W, H) => winterland(W, H, true),
     winterKristalle: (W, H) => kristall(W * .93, H * .2, H * .17, 6, .2, 8) + kristall(W * .05, H * .66, H * .13, 5, .17, 22) + kristall(W * .97, H * .92, H * .1, 4.5, .15, 0) +
       kristall(W * .08, H * .25, H * .05, 3, .17, 14) + kristall(W * .5, H * 1.02, H * .08, 4, .13, 5),
