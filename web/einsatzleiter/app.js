@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.39.0';
+const VERSION = '1.40.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -512,9 +512,12 @@ function renderDocs() {
   // Zuletzt angeschauter Plan dieses Einsatzes: Seite verkleinert im Feld (Bastian 2026-12-22)
   const pv = docPrev(), po = pv && (S.plans || []).find(o => o.id === pv.id && o.pdfm);
   if (po) {
-    if (el.dataset.pv !== po.id + '|' + (pv.d || 0) + '|' + pv.page + '|' + po.upd) {
-      el.dataset.pv = po.id + '|' + (pv.d || 0) + '|' + pv.page + '|' + po.upd;
-      el.innerHTML = `<div class="pvw"><div class="pvh"><b>${esc(po.name)}${(po.docs || []).length > 1 && po.docs[pv.d || 0] ? ' · ' + esc(po.docs[pv.d || 0].titel || po.docs[pv.d || 0].name) : ''}</b><small id="pvS">Seite ${pv.page}</small><button type="button" class="pvnb" data-pv="prev" aria-label="Zurück blättern">‹</button><button type="button" class="pvnb" data-pv="next" aria-label="Weiter blättern">›</button><button type="button" data-pv="x" title="Vorschau schliessen, zurück zur Liste der Pläne">✕ Liste</button></div>
+    // Favoriten auch direkt im Feld (Bastian 2026-12-24: «ich sehe die Favoriten nicht»): Stern des PDF + «Nur Favoriten»
+    const nd = (po.docs || []).length, nf = nd > 1 ? favN(po) : 0, fv = isFav(po, pv.d || 0), nur = nf && favNur(), zu = !(S.E && S.E.closed);
+    const key = [po.id, pv.d || 0, pv.page, po.upd, fv, nf, nur].join('|');
+    if (el.dataset.pv !== key) {
+      el.dataset.pv = key;
+      el.innerHTML = `<div class="pvw"><div class="pvh"><b>${esc(po.name)}${(po.docs || []).length > 1 && po.docs[pv.d || 0] ? ' · ' + esc(po.docs[pv.d || 0].titel || po.docs[pv.d || 0].name) : ''}</b><small id="pvS">Seite ${pv.page}</small><button type="button" class="pvnb" data-pv="prev" aria-label="Zurück blättern">‹</button><button type="button" class="pvnb" data-pv="next" aria-label="Weiter blättern">›</button>${zu || fv ? `<button type="button" class="pvnb pvfs${fv ? ' on' : ''}" data-pv="fav" aria-pressed="${fv}" title="${fv ? 'Favorit für diesen Einsatz – antippen entfernt den Stern' : 'Als Favorit markieren (nur für diesen Einsatz)'}" aria-label="${fv ? 'Stern entfernen' : 'Als Favorit markieren'}">${STAR(fv)}</button>` : ''}${nf ? `<button type="button" class="pvfil${nur ? ' on' : ''}" data-pv="fil" aria-pressed="${!!nur}" title="${nur ? 'Alle PDF zeigen' : 'Nur die Favoriten durchblättern'}">${nur ? `Alle (${nd})` : `★ Favoriten (${nf})`}</button>` : ''}<button type="button" data-pv="x" title="Vorschau schliessen, zurück zur Liste der Pläne">✕ Liste</button></div>
         <button type="button" class="pvc" data-pv="open" title="Plan gross öffnen"><canvas id="pvC" aria-label="Seite ${pv.page} von ${esc(po.name)}"></canvas><span class="pvl" id="pvL">Seite wird geladen …</span></button></div>`;
       el.classList.add('haspv'); pvDraw();
     }
@@ -535,6 +538,11 @@ $('#docs').addEventListener('click', e => {
   if (e.target.closest('[data-zeig]') && S.E && S.key) { S.E.plaus = {}; F.updateDoc(F.doc(fs, 'el_einsaetze', S.key), 'plaus', F.deleteField(), 'upd', Date.now()).catch(fail); return renderDocs(); }
   const b = e.target.closest('[data-pv]'); if (!b) return; const pv = docPrev();
   if (b.dataset.pv === 'x') { LP.set(pvKey(), null); renderDocs(); }
+  const po = pv && (S.plans || []).find(o => o.id === pv.id);
+  if (b.dataset.pv === 'fav' && po) favSet(po, pv.d || 0);
+  if (b.dataset.pv === 'fil' && po) { LP.set('favnur', favNur() ? null : '1'); const ord = favOrder(po);
+    if (!ord.includes(pv.d || 0)) LP.set(pvKey(), JSON.stringify({ id: po.id, d: ord[0], page: 1, t: Date.now() }));   // aktuelles PDF ausgeblendet: erster Favorit
+    if (V.o) { delete $('#pvR').dataset.o; pvStrip(V.o); } renderDocs(); }
   if (b.dataset.pv === 'open' && pv) pvOpen(pv.id, pv.page, pv.d || 0);
   if (b.dataset.pv === 'prev' || b.dataset.pv === 'next') fieldGo(b.dataset.pv === 'next' ? 1 : -1);
 });
