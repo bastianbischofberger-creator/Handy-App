@@ -12,6 +12,7 @@
    Die Kacheln auf der Startseite und in Einstellungen setzen dasselbe Bild mit HTML zusammen
    (Klasse .appico), dort kommt das Logo aus Einstellungen › Plattform.
 
+   Beim Veröffentlichen bettet tools/symbole-einbetten.js die Symbole direkt in die Seiten ein (schneller Start).
    NEUE APP: Symbol als web/shared/symbole/<id>.svg zeichnen, Zeile unten in APPS eintragen
    (Farbe = --c der Kachel in web/start/index.html), Werkzeug laufen lassen, Kachel mit .appico bauen.
    Danach in der sw.js der geänderten Apps die Cache-Version erhöhen. */
