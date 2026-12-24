@@ -531,6 +531,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     kLayer = L.tileLayer(KARTEN[k][0], { maxZoom: 19, maxNativeZoom: KARTEN[k][1], attribution: '© swisstopo' }).addTo(map);
   }
   function showPos() {
+    // Karte erst nach dem Aufbau der Seite (Kartenstücke sollen Symbole und Skripte nicht ausbremsen)
+    if (!map && document.readyState !== 'complete') { $('eMapEmpty').hidden = !!pos; if (!showPos.w) { showPos.w = 1; addEventListener('load', () => setTimeout(showPos, 0)); } return; }
     initMap(); $('eMapEmpty').hidden = !!pos; if (!map) return;
     if (pos) { if (pin) pin.setLatLng([pos.lat, pos.lng]); else pin = L.marker([pos.lat, pos.lng], { icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(map);
       map.setView([pos.lat, pos.lng], 17); }
