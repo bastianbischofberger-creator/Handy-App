@@ -1,14 +1,14 @@
 /* Hintergrund der Startseite (Bastian 24.12.2026): blasse, stehende Motive am Rand, passend zu Jahreszeit und Feiertag.
    Wunsch: dezent, nichts bewegt sich, fast keine Daten (nur diese Zeichnung, keine Bilder).
    Freigegeben (läuft automatisch): Weihnachtszeit mit Christbaumkugeln (1. Advent bis 26.12.), Silvester/Neujahr (Feuerwerk),
-   Halloween (geschnitzte Kürbisse), Ostern (Osterhasen, Karfreitag bis Ostermontag), Sommer (Juni bis August). Zeiträume vorläufig (Bastian: «klären wir später»).
-   Entwürfe (nur über die Vorschau-Adresse ?hg=<name>, noch nicht automatisch): winter, herbst, fruehling.
+   Halloween (geschnitzte Kürbisse), Ostern (Osterhasen, Karfreitag bis Ostermontag), Sommer (Juni bis August), Dreikönig (6.1., Dreikönigskuchen). Zeiträume vorläufig (Bastian: «klären wir später»).
+   Entwürfe (nur über die Vorschau-Adresse ?hg=<name>, noch nicht automatisch): winter, herbst, fruehling, advent1–advent4, dreikoenig1 (Karawane), dreikoenig3 (Sternsinger) (Kranz, jede Woche eine Kerze mehr).
    Ein Motiv freigeben: Namen in FREI eintragen.
    Abschalten nur auf diesem Gerät: localStorage «fw-hintergrund» = 'aus'.
    Einbinden am Ende von <body>:  <script src="../shared/fwhintergrund.js?v=2"></script> */
 (function () {
   'use strict';
-  const FREI = ['weihnachten', 'silvester', 'halloween', 'ostern', 'sommer'];
+  const FREI = ['weihnachten', 'silvester', 'halloween', 'ostern', 'sommer', 'dreikoenig'];
   const f = n => (+n).toFixed(1);
 
   /* ---------- Bausteine ---------- */
@@ -116,6 +116,83 @@
     for (let k = 1; k <= 6; k++) { const t = k / 6.5, x = x0 + (x1 - x0) * t + Math.sin(t * Math.PI) * s * .2, y = y0 + (y1 - y0) * t; g += bluete(x + (k % 2 ? s * .12 : -s * .12), y, s * (k % 3 ? .16 : .12), k % 2 ? '#f4a7c0' : '#f7c3d4'); }
     return g;
   }
+  function kerze(x, yb, w, an) {   // einzelne Adventskerze von vorne, mit Tannenzweig am Fuss
+    const h = w * 2.6; let g = '';
+    g += `<ellipse cx="${f(x - w * .55)}" cy="${f(yb)}" rx="${f(w * .75)}" ry="${f(w * .22)}" transform="rotate(-14 ${f(x - w * .55)} ${f(yb)})" fill="#2f6a3e"/><ellipse cx="${f(x + w * .55)}" cy="${f(yb)}" rx="${f(w * .75)}" ry="${f(w * .22)}" transform="rotate(14 ${f(x + w * .55)} ${f(yb)})" fill="#3f7a4c"/>`;
+    g += `<rect x="${f(x - w / 2)}" y="${f(yb - h)}" width="${f(w)}" height="${f(h)}" rx="${f(w * .12)}" fill="#c8102e"/><line x1="${f(x)}" y1="${f(yb - h)}" x2="${f(x)}" y2="${f(yb - h - w * .2)}" stroke="#3a2a1a" stroke-width="${f(w * .07)}"/>`;
+    g += `<circle cx="${f(x + w * .25)}" cy="${f(yb)}" r="${f(w * .14)}" fill="#c8102e"/>`;
+    if (an) g += `<circle cx="${f(x)}" cy="${f(yb - h - w * .5)}" r="${f(w * .75)}" fill="#ffd27a" opacity=".45"/><path d="M${f(x)} ${f(yb - h - w * .95)}q${f(w * .28)} ${f(w * .42)} 0 ${f(w * .72)}q${f(-w * .28)} ${f(-w * .3)} 0 ${f(-w * .72)}z" fill="#f2a516"/><path d="M${f(x)} ${f(yb - h - w * .62)}q${f(w * .12)} ${f(w * .2)} 0 ${f(w * .36)}q${f(-w * .12)} ${f(-w * .16)} 0 ${f(-w * .36)}z" fill="#fff3c4"/>`;
+    return g;
+  }
+  /* Adventskerzen: alle 4 Kerzen immer ganz sichtbar im freien Rand (nie hinter Kacheln), «brennt» davon angezündet.
+     Breiter Rand (PC): Kranz von vorne mit 4 Kerzen nebeneinander. Schmaler Rand (iPad, Handy): 4 Kerzen übereinander am rechten Rand. */
+  function adventkerzen(W, H, brennt) {
+    const rand = randBreite(W);
+    let g = '';
+    if (rand >= 190) {
+      const w = Math.min(rand / 7.5, H * .035), cx = W - rand / 2, yb = H * .9, sp = w * 1.6;
+      g += `<ellipse cx="${f(cx)}" cy="${f(yb + w * .2)}" rx="${f(sp * 2.6)}" ry="${f(w * .55)}" fill="#2f6a3e"/>`;
+      for (let k = 0; k < 14; k++) { const t = k / 13 - .5, x = cx + t * sp * 5.2; g += `<ellipse cx="${f(x)}" cy="${f(yb + w * .2 + Math.sin(k * 1.7) * w * .15)}" rx="${f(w * .55)}" ry="${f(w * .2)}" transform="rotate(${k % 2 ? 20 : -20} ${f(x)} ${f(yb)})" fill="${k % 2 ? '#3f7a4c' : '#2f6a3e'}"/>`; }
+      [-1.5, -.5, .5, 1.5].forEach((o, i) => { g += kerze(cx + o * sp, yb, w, i < brennt); });
+      for (let k = 0; k < 5; k++) g += `<circle cx="${f(cx + (k - 2) * sp * 1.1 + sp * .3)}" cy="${f(yb + w * .45)}" r="${f(w * .14)}" fill="#c8102e"/>`;
+    } else {
+      const w = Math.max(10, Math.min(rand * .34, 26)), x = W - rand / 2, top = H * .32, bot = H * .97, st = (bot - top) / 4;
+      for (let i = 0; i < 4; i++) g += kerze(x, top + st * (i + 1) - st * .05, w, i < brennt);
+    }
+    return `<g opacity=".45">${g}</g>`;
+  }
+  function krone(x, yb, s, col, stein) {   // Königskrone
+    const w = s, h = s * .62;
+    return `<g opacity=".32"><path d="M${f(x - w / 2)} ${f(yb)}V${f(yb - h * .55)}L${f(x - w * .3)} ${f(yb - h * .2)}L${f(x - w * .15)} ${f(yb - h)}L${f(x)} ${f(yb - h * .3)}L${f(x + w * .15)} ${f(yb - h)}L${f(x + w * .3)} ${f(yb - h * .2)}L${f(x + w / 2)} ${f(yb - h * .55)}V${f(yb)}Z" fill="${col}"/>
+      <rect x="${f(x - w / 2)}" y="${f(yb - h * .22)}" width="${f(w)}" height="${f(h * .22)}" fill="${col}" stroke="#fff" stroke-width="${f(s * .02)}" stroke-opacity=".5"/>
+      ${[-.3, 0, .3].map((o, k) => `<circle cx="${f(x + o * w)}" cy="${f(yb - h * .11)}" r="${f(s * .045)}" fill="${stein[k % stein.length]}"/>`).join('')}
+      ${[-.5, -.15, .15, .5].map(o => `<circle cx="${f(x + o * w)}" cy="${f(yb - (Math.abs(o) > .4 ? h * .55 : h))}" r="${f(s * .04)}" fill="${col}"/>`).join('')}</g>`;
+  }
+  function schweifstern(x, y, s) {   // Stern von Betlehem mit Schweif
+    return `<g opacity=".35"><path d="M${f(x)} ${f(y)}Q${f(x - s * 1.6)} ${f(y + s * .6)} ${f(x - s * 3.2)} ${f(y + s * 2.4)}Q${f(x - s * 1.3)} ${f(y + s * .9)} ${f(x)} ${f(y)}Z" fill="#e0b13a" opacity=".55"/>${funkeln(x, y, s * .7, '#e0a400', 1)}${funkeln(x, y, s * .35, '#fff3c4', 1)}</g>`;
+  }
+  const randBreite = W => (W - Math.min(W, 1100)) / 2 + Math.max(W * .04, 16);   // freier Rand neben den Kacheln
+  // Figur aus Pfad in einem 100er-Feld, auf Breite b skaliert, Fuss bei (x, yb), Mitte x
+  const figur = (d, x, yb, b, fill, op, spiegel) => `<path d="${d}" fill="${fill}" opacity="${op}" transform="translate(${f(x)} ${f(yb)}) scale(${f((spiegel ? -1 : 1) * b / 100)} ${f(b / 100)}) translate(-50 -100)"/>`;
+  const KAMEL = 'M14 68Q14 56 26 52Q30 34 44 36Q50 28 58 38Q66 42 68 50L76 30Q78 22 86 22L94 25L92 31L85 31L80 52Q78 62 70 64L70 100L64 100L62 70L44 70L40 100L34 100L34 68Q26 70 24 100L18 100L20 66Q14 66 14 68Z';
+  const REITER = 'M44 36L46 16L56 16L58 36ZM51 5A5 5 0 1 1 50.9 5Z';
+  const KRONE_K = 'M45 8L46 2L48 5L51 0L54 5L56 2L57 8Z';
+  const KIND = 'M38 100L40 62Q36 58 36 50L38 34Q42 28 50 28Q58 28 62 34L64 50Q64 58 60 62L62 100ZM50 6A10 10 0 1 1 49.9 6Z';
+  const KIND_KRONE = 'M41 10L42 0L46 5L50 -2L54 5L58 0L59 10Z';
+  function karawane(W, H) {
+    const r = randBreite(W), b = Math.min(r * .78, H * .16), x = W - r / 2, step = b * 1.05;
+    let g = schweifstern(x + b * .1, H * .3, Math.min(b * .32, H * .05));
+    for (let i = 0; i < 3; i++) {
+      const yb = H * .98 - i * step * .95, xs = x + (i % 2 ? -b * .06 : b * .06);
+      g += figur(KAMEL, xs, yb, b, '#8a6a4a', .3) + figur(REITER, xs, yb - b * .128, b * .8, ['#7a3a8a', '#2f5fa0', '#a0302f'][i], .4) + figur(KRONE_K, xs, yb - b * .128, b * .8, '#d4a520', .6);
+    }
+    g += `<path d="M${f(x - r * .45)} ${f(H * .995)}Q${f(x)} ${f(H * .97)} ${f(x + r * .5)} ${f(H * .99)}" stroke="#c9a874" stroke-width="${f(b * .05)}" fill="none" opacity=".3"/>`;
+    return g + funkeln(r / 2, H * .3, Math.min(r * .12, H * .02), '#e0a400', .4) + funkeln(r / 2, H * .6, Math.min(r * .09, H * .016), '#e0a400', .35);
+  }
+  function kuchen(W, H) {
+    const r = randBreite(W), x = W - r / 2, R = Math.min(r * .4, H * .1), yb = H * .95, cy = yb - R * .45;
+    let g = `<ellipse cx="${f(x)}" cy="${f(yb)}" rx="${f(R * 1.25)}" ry="${f(R * .25)}" fill="#c9c2b6" opacity=".35"/>`;
+    for (let k = 0; k < 8; k++) { const a = k / 8 * 2 * Math.PI; g += `<ellipse cx="${f(x + Math.cos(a) * R * .72)}" cy="${f(cy + Math.sin(a) * R * .3)}" rx="${f(R * .34)}" ry="${f(R * .3)}" fill="${k % 2 ? '#d9a35a' : '#cf9548'}" opacity=".35"/>`; }
+    g += `<ellipse cx="${f(x)}" cy="${f(cy - R * .05)}" rx="${f(R * .45)}" ry="${f(R * .36)}" fill="#e0ad62" opacity=".38"/>`;
+    for (let k = 0; k < 14; k++) { const a = k * 2.4; g += `<circle cx="${f(x + Math.cos(a) * R * .8 * ((k % 3) / 3 + .3))}" cy="${f(cy - R * .15 + Math.sin(a) * R * .25)}" r="${f(R * .03)}" fill="#fff" opacity=".6"/>`; }
+    // goldene Papierkrone auf dem Kuchen
+    const cw = R * 1.1, ch = R * .7, cyb = cy - R * .3;
+    g += `<path d="M${f(x - cw / 2)} ${f(cyb)}V${f(cyb - ch * .5)}L${f(x - cw * .3)} ${f(cyb - ch * .25)}L${f(x - cw * .15)} ${f(cyb - ch)}L${f(x)} ${f(cyb - ch * .35)}L${f(x + cw * .15)} ${f(cyb - ch)}L${f(x + cw * .3)} ${f(cyb - ch * .25)}L${f(x + cw / 2)} ${f(cyb - ch * .5)}V${f(cyb)}Z" fill="#e0b13a" opacity=".5"/>`;
+    // kleiner König (Plastikfigur) daneben, links oben im Rand
+    const kb = Math.min(r * .5, H * .09);
+    g += figur(KIND, r / 2, H * .9, kb, '#c9a227', .35) + figur(KIND_KRONE, r / 2, H * .9 - kb * .0, kb, '#c9a227', .55);
+    return g + funkeln(x, H * .35, Math.min(r * .1, H * .02), '#e0a400', .4) + funkeln(r / 2, H * .4, Math.min(r * .1, H * .02), '#e0a400', .4) + funkeln(W - r * .25, H * .55, Math.min(r * .07, H * .014), '#e0a400', .35);
+  }
+  function sternsinger(W, H) {
+    const r = randBreite(W), b = Math.min(r * .7, H * .13);
+    const kind = (x, yb, col, stern) => {
+      let g = figur(KIND, x, yb, b, col, .3) + figur(KIND_KRONE, x, yb, b, '#d4a520', .55);
+      if (stern) { const sx = x + b * .28, top = yb - b * 1.55; g += `<line x1="${f(sx)}" y1="${f(yb - b * .4)}" x2="${f(sx)}" y2="${f(top)}" stroke="#8a6a4a" stroke-width="${f(b * .04)}" opacity=".4"/>` + funkeln(sx, top, b * .26, '#e0a400', .55) + funkeln(sx, top, b * .12, '#fff3c4', .7); }
+      return g;
+    };
+    return kind(W - r / 2, H * .98, '#7a3a8a', true) + kind(W - r / 2, H * .98 - b * 1.9, '#2f5fa0', false) + kind(r / 2, H * .98, '#a0302f', false) +
+      funkeln(r / 2, H * .45, Math.min(r * .12, H * .02), '#e0a400', .4) + funkeln(W - r / 2, H * .3, Math.min(r * .1, H * .018), '#e0a400', .35);
+  }
   const wellen = (W, y, h) => { let d = `M0 ${f(y)}`; for (let x = 0; x <= W; x += h * 2) d += `q${f(h * .5)} ${f(-h * .5)} ${f(h)} 0t${f(h)} 0`; return `<path d="${d}" stroke="#4c9fd6" stroke-width="${f(h * .12)}" fill="none" opacity=".25" stroke-linecap="round"/>`; };
 
   /* ---------- Motive (W/H = Bildschirmgrösse; Motive sitzen am Rand, die Mitte gehört den Kacheln) ---------- */
@@ -136,6 +213,10 @@
     sommer: (W, H) => sonne(W * .93, H * .2, H * .07) + schirm(W * .08, H * 1.0, H * .38, '#c8102e', '#ffffff', -8) + schirm(W * .92, H * 1.0, H * .3, '#2f7fd6', '#ffffff', 10) +
       liege(W * .15, H * .99, H * .2, '#2f7fd6', false) + liege(W * .84, H * .99, H * .17, '#c8102e', true) +
       wellen(W, H * .985, H * .025) + funkeln(W * .06, H * .22, H * .02, '#f2b705', .35),
+    dreikoenig: (W, H) => kuchen(W, H),   // Bastian 24.12.: «Dreikönigskuchen passt super»
+    dreikoenig1: (W, H) => karawane(W, H),
+    dreikoenig2: (W, H) => kuchen(W, H),
+    dreikoenig3: (W, H) => sternsinger(W, H),
     herbst: (W, H) => zweig(W * -.01, H * .08, W * .16, H * .2, H * .16, ['#d9822b', '#c2551f', '#e0a63a']) + zweig(W * 1.01, H * .12, W * .84, H * .26, H * .14, ['#c2551f', '#e0a63a', '#a8441d']) +
       [[.05, .55, 30, 'b'], [.12, .72, -50, 'a'], [.94, .5, 70, 'a'], [.9, .68, -20, 'b'], [.97, .85, 15, 'a'], [.03, .9, -10, 'a'], [.2, .97, 60, 'b'], [.8, .97, -70, 'b']]
         .map(([x, y, r, t], i) => (t === 'a' ? ahorn : blatt)(W * x, H * y, H * (t === 'a' ? .075 : .06), r, ['#d9822b', '#c2551f', '#e0a63a', '#a8441d'][i % 4])).join(''),
@@ -144,6 +225,10 @@
       tulpe(W * .96, H * 1.01, H * .28, '#f2b705', 5) + tulpe(W * .91, H * 1.01, H * .21, '#e8546b', -7) +
       bluete(W * .19, H * .97, H * .025, '#ffffff') + bluete(W * .86, H * .975, H * .022, '#f7c3d4') + bluete(W * .06, H * .6, H * .02, '#f7c3d4') + bluete(W * .95, H * .55, H * .022, '#f4a7c0')
   };
+
+  const adventM = n => (W, H) => adventkerzen(W, H, n) + [[.04, .14, .028, '#c8102e'], [.09, .26, .022, '#c9a227'], [.96, .1, .024, '#c9a227']].map(([x, l, r, c]) => kugel(W * x, H * l, H * r, c)).join('') +
+    kristall(W * .07, H * .7, H * .06, 3, .14, 10);
+  [1, 2, 3, 4].forEach(n => { MOTIV['advent' + n] = adventM(n); });
 
   /* ---------- Welches Motiv heute? ---------- */
   function ostersonntag(y) {
@@ -158,6 +243,7 @@
     const o = Math.round((tag - ostersonntag(y)) / 864e5);
     if (mo === 12 && t === 31 || mo === 1 && t === 1) return 'silvester';
     if (tag >= advent1 && (mo === 11 || mo === 12 && t <= 26)) return 'weihnachten';
+    if (mo === 1 && t === 6) return 'dreikoenig';
     if (mo === 10 && t === 31) return 'halloween';
     if (o >= -2 && o <= 1) return 'ostern';
     if (mo >= 6 && mo <= 8) return 'sommer';
