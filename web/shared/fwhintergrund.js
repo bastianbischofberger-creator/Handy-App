@@ -1,13 +1,14 @@
 /* Hintergrund der Startseite (Bastian 24.12.2026): blasse, stehende Motive am Rand, passend zu Jahreszeit und Feiertag.
    Wunsch: dezent, nichts bewegt sich, fast keine Daten (nur diese Zeichnung, keine Bilder).
-   Freigegeben (läuft automatisch): Weihnachtszeit mit Christbaumkugeln (1. Advent bis 26.12.).
-   Entwürfe (nur über die Vorschau-Adresse ?hg=<name>, noch nicht automatisch): winter, silvester, halloween, ostern, sommer.
+   Freigegeben (läuft automatisch): Weihnachtszeit mit Christbaumkugeln (1. Advent bis 26.12.), Silvester/Neujahr (Feuerwerk),
+   Halloween (geschnitzte Kürbisse), Ostern (Osterhasen, Karfreitag bis Ostermontag), Sommer (Juni bis August). Zeiträume vorläufig (Bastian: «klären wir später»).
+   Entwürfe (nur über die Vorschau-Adresse ?hg=<name>, noch nicht automatisch): winter, herbst, fruehling.
    Ein Motiv freigeben: Namen in FREI eintragen.
    Abschalten nur auf diesem Gerät: localStorage «fw-hintergrund» = 'aus'.
    Einbinden am Ende von <body>:  <script src="../shared/fwhintergrund.js?v=2"></script> */
 (function () {
   'use strict';
-  const FREI = ['weihnachten'];
+  const FREI = ['weihnachten', 'silvester', 'halloween', 'ostern', 'sommer'];
   const f = n => (+n).toFixed(1);
 
   /* ---------- Bausteine ---------- */
@@ -87,6 +88,34 @@
       <path d="M${X(-.38)} ${Y(.1)}Q${X(-.05)} ${Y(.12)} ${X(.13)} ${Y(.52)}" stroke="${col}" stroke-width="${f(s * .12)}"/>
       <path d="M${X(-.38)} ${Y(.1)}Q${X(-.05)} ${Y(.12)} ${X(.13)} ${Y(.52)}" stroke="#fff" stroke-width="${f(s * .03)}" stroke-dasharray="${f(s * .05)} ${f(s * .05)}"/></g>`;
   }
+  function blatt(x, y, s, rot, col) {   // Herbstblatt mit Mittelrippe
+    return `<g opacity=".28" transform="translate(${f(x)} ${f(y)}) rotate(${rot}) scale(${f(s / 40)})"><path d="M0 0C6-16 26-24 40-22 38-8 26 8 4 6Z" fill="${col}"/><path d="M0 0C12-6 24-12 38-20" stroke="#fff" stroke-width="1.6" fill="none" opacity=".6"/><path d="M0 0l-8 6" stroke="${col}" stroke-width="2.4" stroke-linecap="round"/></g>`;
+  }
+  function ahorn(x, y, s, rot, col) {   // Ahornblatt
+    return `<g opacity=".26" transform="translate(${f(x)} ${f(y)}) rotate(${rot}) scale(${f(s / 50)})"><path d="M0 -25L6 -12 16 -16 12 -4 24 0 12 4 16 14 4 10 2 22 0 18-2 22-4 10-16 14-12 4-24 0-12-4-16-16-6-12Z" fill="${col}"/><path d="M0 18V32" stroke="${col}" stroke-width="2.4" stroke-linecap="round"/></g>`;
+  }
+  function zweig(x0, y0, x1, y1, s, col) {   // Laubzweig: Ast mit Blättern
+    let g = `<path d="M${f(x0)} ${f(y0)}Q${f((x0 + x1) / 2)} ${f(Math.min(y0, y1) + s * .6)} ${f(x1)} ${f(y1)}" stroke="#8a6a4a" stroke-width="${f(s * .06)}" fill="none" opacity=".3" stroke-linecap="round"/>`;
+    for (let k = 1; k <= 5; k++) { const t = k / 6, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * s * .3; g += blatt(x, y, s * .55, k % 2 ? -40 : 140, col[k % col.length]); }
+    return g;
+  }
+  function tulpe(x, yb, h, col, neig) {   // Tulpe mit Stiel und Blättern
+    const top = yb - h, r = h * .13;
+    return `<g opacity=".3" transform="rotate(${neig} ${f(x)} ${f(yb)})"><path d="M${f(x)} ${f(yb)}V${f(top + r)}" stroke="#5f9a4f" stroke-width="${f(h * .03)}" stroke-linecap="round"/>
+      <path d="M${f(x)} ${f(yb)}q${f(-h * .22)} ${f(-h * .25)} ${f(-h * .14)} ${f(-h * .55)}q${f(h * .06)} ${f(h * .3)} ${f(h * .14)} ${f(h * .4)}z" fill="#6fab5a"/>
+      <path d="M${f(x)} ${f(yb)}q${f(h * .2)} ${f(-h * .2)} ${f(h * .12)} ${f(-h * .42)}q${f(-h * .05)} ${f(h * .24)} ${f(-h * .12)} ${f(h * .32)}z" fill="#6fab5a"/>
+      <path d="M${f(x - r)} ${f(top)}q0 ${f(r * 1.6)} ${f(r)} ${f(r * 1.6)}t${f(r)} ${f(-r * 1.6)}l${f(-r * .5)} ${f(r * .5)}l${f(-r * .5)} ${f(-r * .6)}l${f(-r * .5)} ${f(r * .6)}z" fill="${col}"/></g>`;
+  }
+  function bluete(x, y, r, col) {   // fünfblättrige Blüte
+    let g = '';
+    for (let k = 0; k < 5; k++) { const a = k / 5 * 2 * Math.PI - Math.PI / 2; g += `<circle cx="${f(x + Math.cos(a) * r * .55)}" cy="${f(y + Math.sin(a) * r * .55)}" r="${f(r * .45)}" fill="${col}"/>`; }
+    return `<g opacity=".3">${g}<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * .3)}" fill="#f2b705"/></g>`;
+  }
+  function bluetenast(x0, y0, x1, y1, s) {   // blühender Kirschzweig von oben
+    let g = `<path d="M${f(x0)} ${f(y0)}Q${f((x0 + x1) / 2 + s * .4)} ${f((y0 + y1) / 2)} ${f(x1)} ${f(y1)}" stroke="#7a5a44" stroke-width="${f(s * .05)}" fill="none" opacity=".3" stroke-linecap="round"/>`;
+    for (let k = 1; k <= 6; k++) { const t = k / 6.5, x = x0 + (x1 - x0) * t + Math.sin(t * Math.PI) * s * .2, y = y0 + (y1 - y0) * t; g += bluete(x + (k % 2 ? s * .12 : -s * .12), y, s * (k % 3 ? .16 : .12), k % 2 ? '#f4a7c0' : '#f7c3d4'); }
+    return g;
+  }
   const wellen = (W, y, h) => { let d = `M0 ${f(y)}`; for (let x = 0; x <= W; x += h * 2) d += `q${f(h * .5)} ${f(-h * .5)} ${f(h)} 0t${f(h)} 0`; return `<path d="${d}" stroke="#4c9fd6" stroke-width="${f(h * .12)}" fill="none" opacity=".25" stroke-linecap="round"/>`; };
 
   /* ---------- Motive (W/H = Bildschirmgrösse; Motive sitzen am Rand, die Mitte gehört den Kacheln) ---------- */
@@ -106,7 +135,14 @@
       ei(W * .05, H * .3, H * .05, '#c58cff', 15) + ei(W * .95, H * .3, H * .06, '#ff8a3d', -15) + ei(W * .92, H * .45, H * .04, '#4cc3ff', 5),
     sommer: (W, H) => sonne(W * .93, H * .2, H * .07) + schirm(W * .08, H * 1.0, H * .38, '#c8102e', '#ffffff', -8) + schirm(W * .92, H * 1.0, H * .3, '#2f7fd6', '#ffffff', 10) +
       liege(W * .15, H * .99, H * .2, '#2f7fd6', false) + liege(W * .84, H * .99, H * .17, '#c8102e', true) +
-      wellen(W, H * .985, H * .025) + funkeln(W * .06, H * .22, H * .02, '#f2b705', .35)
+      wellen(W, H * .985, H * .025) + funkeln(W * .06, H * .22, H * .02, '#f2b705', .35),
+    herbst: (W, H) => zweig(W * -.01, H * .08, W * .16, H * .2, H * .16, ['#d9822b', '#c2551f', '#e0a63a']) + zweig(W * 1.01, H * .12, W * .84, H * .26, H * .14, ['#c2551f', '#e0a63a', '#a8441d']) +
+      [[.05, .55, 30, 'b'], [.12, .72, -50, 'a'], [.94, .5, 70, 'a'], [.9, .68, -20, 'b'], [.97, .85, 15, 'a'], [.03, .9, -10, 'a'], [.2, .97, 60, 'b'], [.8, .97, -70, 'b']]
+        .map(([x, y, r, t], i) => (t === 'a' ? ahorn : blatt)(W * x, H * y, H * (t === 'a' ? .075 : .06), r, ['#d9822b', '#c2551f', '#e0a63a', '#a8441d'][i % 4])).join(''),
+    fruehling: (W, H) => bluetenast(W * .99, -H * .02, W * .86, H * .3, H * .3) + bluetenast(W * .01, -H * .02, W * .12, H * .22, H * .22) +
+      tulpe(W * .04, H * 1.01, H * .3, '#e8546b', -4) + tulpe(W * .09, H * 1.01, H * .24, '#f2b705', 6) + tulpe(W * .14, H * 1.01, H * .18, '#c58cff', 10) +
+      tulpe(W * .96, H * 1.01, H * .28, '#f2b705', 5) + tulpe(W * .91, H * 1.01, H * .21, '#e8546b', -7) +
+      bluete(W * .19, H * .97, H * .025, '#ffffff') + bluete(W * .86, H * .975, H * .022, '#f7c3d4') + bluete(W * .06, H * .6, H * .02, '#f7c3d4') + bluete(W * .95, H * .55, H * .022, '#f4a7c0')
   };
 
   /* ---------- Welches Motiv heute? ---------- */
@@ -125,6 +161,8 @@
     if (mo === 10 && t === 31) return 'halloween';
     if (o >= -2 && o <= 1) return 'ostern';
     if (mo >= 6 && mo <= 8) return 'sommer';
+    if (mo >= 9 && mo <= 11) return 'herbst';
+    if (mo >= 3 && mo <= 5) return 'fruehling';
     if (mo === 12 || mo <= 2) return 'winter';
     return '';
   }
