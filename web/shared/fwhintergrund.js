@@ -1,14 +1,14 @@
 /* Hintergrund der Startseite (Bastian 24.12.2026): blasse, stehende Motive am Rand, passend zu Jahreszeit und Feiertag.
    Wunsch: dezent, nichts bewegt sich, fast keine Daten (nur diese Zeichnung, keine Bilder).
    Freigegeben (läuft automatisch): Weihnachtszeit mit Christbaumkugeln (1. Advent bis 26.12.), Silvester/Neujahr (Feuerwerk),
-   Halloween (geschnitzte Kürbisse), Ostern (Osterhasen, Karfreitag bis Ostermontag), Sommer (Juni bis August). Zeiträume vorläufig (Bastian: «klären wir später»).
-   Entwürfe (nur über die Vorschau-Adresse ?hg=<name>, noch nicht automatisch): winter, herbst, fruehling, dreikoenig, advent1–advent4 (Kranz, jede Woche eine Kerze mehr).
+   Halloween (geschnitzte Kürbisse), Ostern (Osterhasen, Karfreitag bis Ostermontag), Sommer (Juni bis August), Dreikönig (6.1., Dreikönigskuchen). Zeiträume vorläufig (Bastian: «klären wir später»).
+   Entwürfe (nur über die Vorschau-Adresse ?hg=<name>, noch nicht automatisch): winter, herbst, fruehling, advent1–advent4, dreikoenig1 (Karawane), dreikoenig3 (Sternsinger) (Kranz, jede Woche eine Kerze mehr).
    Ein Motiv freigeben: Namen in FREI eintragen.
    Abschalten nur auf diesem Gerät: localStorage «fw-hintergrund» = 'aus'.
    Einbinden am Ende von <body>:  <script src="../shared/fwhintergrund.js?v=2"></script> */
 (function () {
   'use strict';
-  const FREI = ['weihnachten', 'silvester', 'halloween', 'ostern', 'sommer'];
+  const FREI = ['weihnachten', 'silvester', 'halloween', 'ostern', 'sommer', 'dreikoenig'];
   const f = n => (+n).toFixed(1);
 
   /* ---------- Bausteine ---------- */
@@ -213,7 +213,7 @@
     sommer: (W, H) => sonne(W * .93, H * .2, H * .07) + schirm(W * .08, H * 1.0, H * .38, '#c8102e', '#ffffff', -8) + schirm(W * .92, H * 1.0, H * .3, '#2f7fd6', '#ffffff', 10) +
       liege(W * .15, H * .99, H * .2, '#2f7fd6', false) + liege(W * .84, H * .99, H * .17, '#c8102e', true) +
       wellen(W, H * .985, H * .025) + funkeln(W * .06, H * .22, H * .02, '#f2b705', .35),
-    dreikoenig: (W, H) => karawane(W, H),
+    dreikoenig: (W, H) => kuchen(W, H),   // Bastian 24.12.: «Dreikönigskuchen passt super»
     dreikoenig1: (W, H) => karawane(W, H),
     dreikoenig2: (W, H) => kuchen(W, H),
     dreikoenig3: (W, H) => sternsinger(W, H),
@@ -243,6 +243,7 @@
     const o = Math.round((tag - ostersonntag(y)) / 864e5);
     if (mo === 12 && t === 31 || mo === 1 && t === 1) return 'silvester';
     if (tag >= advent1 && (mo === 11 || mo === 12 && t <= 26)) return 'weihnachten';
+    if (mo === 1 && t === 6) return 'dreikoenig';
     if (mo === 10 && t === 31) return 'halloween';
     if (o >= -2 && o <= 1) return 'ostern';
     if (mo >= 6 && mo <= 8) return 'sommer';
