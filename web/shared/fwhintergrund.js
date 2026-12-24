@@ -116,30 +116,26 @@
     for (let k = 1; k <= 6; k++) { const t = k / 6.5, x = x0 + (x1 - x0) * t + Math.sin(t * Math.PI) * s * .2, y = y0 + (y1 - y0) * t; g += bluete(x + (k % 2 ? s * .12 : -s * .12), y, s * (k % 3 ? .16 : .12), k % 2 ? '#f4a7c0' : '#f7c3d4'); }
     return g;
   }
-  function kerze(x, yb, w, an) {   // einzelne Adventskerze von vorne, mit Tannenzweig am Fuss
-    const h = w * 2.6; let g = '';
-    g += `<ellipse cx="${f(x - w * .55)}" cy="${f(yb)}" rx="${f(w * .75)}" ry="${f(w * .22)}" transform="rotate(-14 ${f(x - w * .55)} ${f(yb)})" fill="#2f6a3e"/><ellipse cx="${f(x + w * .55)}" cy="${f(yb)}" rx="${f(w * .75)}" ry="${f(w * .22)}" transform="rotate(14 ${f(x + w * .55)} ${f(yb)})" fill="#3f7a4c"/>`;
-    g += `<rect x="${f(x - w / 2)}" y="${f(yb - h)}" width="${f(w)}" height="${f(h)}" rx="${f(w * .12)}" fill="#c8102e"/><line x1="${f(x)}" y1="${f(yb - h)}" x2="${f(x)}" y2="${f(yb - h - w * .2)}" stroke="#3a2a1a" stroke-width="${f(w * .07)}"/>`;
-    g += `<circle cx="${f(x + w * .25)}" cy="${f(yb)}" r="${f(w * .14)}" fill="#c8102e"/>`;
-    if (an) g += `<circle cx="${f(x)}" cy="${f(yb - h - w * .5)}" r="${f(w * .75)}" fill="#ffd27a" opacity=".45"/><path d="M${f(x)} ${f(yb - h - w * .95)}q${f(w * .28)} ${f(w * .42)} 0 ${f(w * .72)}q${f(-w * .28)} ${f(-w * .3)} 0 ${f(-w * .72)}z" fill="#f2a516"/><path d="M${f(x)} ${f(yb - h - w * .62)}q${f(w * .12)} ${f(w * .2)} 0 ${f(w * .36)}q${f(-w * .12)} ${f(-w * .16)} 0 ${f(-w * .36)}z" fill="#fff3c4"/>`;
-    return g;
-  }
-  /* Adventskerzen: alle 4 Kerzen immer ganz sichtbar im freien Rand (nie hinter Kacheln), «brennt» davon angezündet.
-     Breiter Rand (PC): Kranz von vorne mit 4 Kerzen nebeneinander. Schmaler Rand (iPad, Handy): 4 Kerzen übereinander am rechten Rand. */
-  function adventkerzen(W, H, brennt) {
-    const rand = randBreite(W);
-    let g = '';
-    if (rand >= 190) {
-      const w = Math.min(rand / 7.5, H * .035), cx = W - rand / 2, yb = H * .9, sp = w * 1.6;
-      g += `<ellipse cx="${f(cx)}" cy="${f(yb + w * .2)}" rx="${f(sp * 2.6)}" ry="${f(w * .55)}" fill="#2f6a3e"/>`;
-      for (let k = 0; k < 14; k++) { const t = k / 13 - .5, x = cx + t * sp * 5.2; g += `<ellipse cx="${f(x)}" cy="${f(yb + w * .2 + Math.sin(k * 1.7) * w * .15)}" rx="${f(w * .55)}" ry="${f(w * .2)}" transform="rotate(${k % 2 ? 20 : -20} ${f(x)} ${f(yb)})" fill="${k % 2 ? '#3f7a4c' : '#2f6a3e'}"/>`; }
-      [-1.5, -.5, .5, 1.5].forEach((o, i) => { g += kerze(cx + o * sp, yb, w, i < brennt); });
-      for (let k = 0; k < 5; k++) g += `<circle cx="${f(cx + (k - 2) * sp * 1.1 + sp * .3)}" cy="${f(yb + w * .45)}" r="${f(w * .14)}" fill="#c8102e"/>`;
-    } else {
-      const w = Math.max(10, Math.min(rand * .34, 26)), x = W - rand / 2, top = H * .32, bot = H * .97, st = (bot - top) / 4;
-      for (let i = 0; i < 4; i++) g += kerze(x, top + st * (i + 1) - st * .05, w, i < brennt);
+  /* Adventskranz (Bastian 24.12.): in der n-ten Adventswoche stehen genau n Kerzen auf dem Kranz, alle brennen.
+     Der Kranz sitzt immer ganz im freien Rand rechts unten (nie hinter Kacheln), bei schmalem Rand einfach kleiner. */
+  const KERZEN_WINKEL = { 1: [90], 2: [135, 45], 3: [90, 210, 330], 4: [60, 120, 200, 340] };   // Grad, 90 = vorne Mitte
+  function adventkranz(W, H, n, pos) {
+    const rand = randBreite(W), r = pos ? pos.r : Math.min(rand * .4, H * .12), cx = pos ? pos.cx : W - rand / 2, ry = r * .38, cy = pos ? pos.cy : H * .97 - ry - r * .12;
+    let g = `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(r)}" ry="${f(ry)}" fill="none" stroke="#2f6a3e" stroke-width="${f(r * .22)}"/>`;
+    for (let k = 0; k < 40; k++) {   // Tannenzweige rund um den Kranz
+      const a = k / 40 * 2 * Math.PI, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * ry, rot = a * 180 / Math.PI + 90 + (k % 2 ? 25 : -25);
+      g += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(r * .2)}" ry="${f(r * .07)}" transform="rotate(${f(rot)} ${f(x)} ${f(y)})" fill="${k % 3 ? '#3f7a4c' : '#2f6a3e'}"/>`;
     }
-    return `<g opacity=".45">${g}</g>`;
+    for (let k = 0; k < 8; k++) { const a = k / 8 * 2 * Math.PI + .2; g += `<circle cx="${f(cx + Math.cos(a) * r * 1.06)}" cy="${f(cy + Math.sin(a) * ry * 1.12)}" r="${f(r * .05)}" fill="#c8102e"/>`; }
+    const h = r * .62, w = r * .19;
+    (KERZEN_WINKEL[n] || []).map(d => [cx + Math.cos(d * Math.PI / 180) * r, cy + Math.sin(d * Math.PI / 180) * ry]).sort((p, q) => p[1] - q[1]).forEach(([x, y]) => {
+      g += `<rect x="${f(x - w / 2)}" y="${f(y - h)}" width="${f(w)}" height="${f(h)}" rx="${f(w * .15)}" fill="#c8102e"/><ellipse cx="${f(x)}" cy="${f(y - h)}" rx="${f(w / 2)}" ry="${f(w * .18)}" fill="#e0475e"/>
+        <line x1="${f(x)}" y1="${f(y - h)}" x2="${f(x)}" y2="${f(y - h - r * .06)}" stroke="#3a2a1a" stroke-width="${f(r * .018)}"/>
+        <circle cx="${f(x)}" cy="${f(y - h - r * .12)}" r="${f(r * .2)}" fill="#ffd27a" opacity=".5"/>
+        <path d="M${f(x)} ${f(y - h - r * .26)}q${f(r * .07)} ${f(r * .11)} 0 ${f(r * .19)}q${f(-r * .07)} ${f(-r * .08)} 0 ${f(-r * .19)}z" fill="#f2a516"/>
+        <path d="M${f(x)} ${f(y - h - r * .18)}q${f(r * .03)} ${f(r * .05)} 0 ${f(r * .1)}q${f(-r * .03)} ${f(-r * .04)} 0 ${f(-r * .1)}z" fill="#fff3c4"/>`;
+    });
+    return `<g opacity="${pos ? 1 : .5}">${g}</g>`;
   }
   function krone(x, yb, s, col, stein) {   // Königskrone
     const w = s, h = s * .62;
@@ -226,7 +222,7 @@
       bluete(W * .19, H * .97, H * .025, '#ffffff') + bluete(W * .86, H * .975, H * .022, '#f7c3d4') + bluete(W * .06, H * .6, H * .02, '#f7c3d4') + bluete(W * .95, H * .55, H * .022, '#f4a7c0')
   };
 
-  const adventM = n => (W, H) => adventkerzen(W, H, n) + [[.04, .14, .028, '#c8102e'], [.09, .26, .022, '#c9a227'], [.96, .1, .024, '#c9a227']].map(([x, l, r, c]) => kugel(W * x, H * l, H * r, c)).join('') +
+  const adventM = n => (W, H) => adventkranz(W, H, n) + [[.04, .14, .028, '#c8102e'], [.09, .26, .022, '#c9a227'], [.96, .1, .024, '#c9a227']].map(([x, l, r, c]) => kugel(W * x, H * l, H * r, c)).join('') +
     kristall(W * .07, H * .7, H * .06, 3, .14, 10);
   [1, 2, 3, 4].forEach(n => { MOTIV['advent' + n] = adventM(n); });
 
@@ -276,6 +272,6 @@
     addEventListener('resize', () => { clearTimeout(tl); tl = setTimeout(zeichnen, 250); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) zeichnen(); });   // neuer Tag → neues Motiv
   }
-  window.FWHintergrund = { heute, zeichnen, MOTIV };
+  window.FWHintergrund = { heute, zeichnen, MOTIV, kranz: (n, r) => adventkranz(0, 0, n, { cx: r * 1.25, cy: r * 1.5, r }) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
