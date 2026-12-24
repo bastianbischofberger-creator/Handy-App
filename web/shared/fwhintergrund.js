@@ -3,9 +3,11 @@
    Freigegeben (läuft automatisch): Advent 1–4 (Kranz, n-te Woche = n brennende Kerzen; schmaler Rand → Kranz in der Kopfleiste), Weihnachten mit Christbaumkugeln (24.–26.12.), Silvester/Neujahr (Feuerwerk),
    Halloween (geschnitzte Kürbisse), Ostern (Osterhasen, Karfreitag bis Ostermontag), Sommer (Juni bis August), Dreikönig (6.1., Dreikönigskuchen). Zeiträume vorläufig (Bastian: «klären wir später»).
    Entwürfe (nur über die Vorschau-Adresse ?hg=<name>, noch nicht automatisch): winter, herbst, fruehling, advent1–advent4, dreikoenig1 (Karawane), dreikoenig3 (Sternsinger) (Kranz, jede Woche eine Kerze mehr).
-   Ein Motiv freigeben: Namen in FREI eintragen.
+   Ein Motiv freigeben: Namen in FREI eintragen (oder in LISTE frei: true). Neues Motiv: Zeichnung in MOTIV + Zeile in LISTE (unten), dann erscheint es von selbst in den Einstellungen.
+   Seit 24.12. in allen Feuerwehr-Apps (Bastian: «Wichtiger wäre, dass die Hintergründe auch bei den Apps kommen»), nicht auf der Lagekarte, den TV-Anzeigen und den QR-Seiten.
+   Ein/aus, eigener Zeitraum pro Motiv und eigene Bilder: Einstellungen › 1 · Plattform › Hintergründe (Feld «hg» in config/plattform, siehe einstellungen()).
    Abschalten nur auf diesem Gerät: localStorage «fw-hintergrund» = 'aus'.
-   Einbinden am Ende von <body>:  <script src="../shared/fwhintergrund.js?v=2"></script> */
+   Einbinden am Ende von <body>:  <script src="../shared/fwhintergrund.js?v=7"></script> */
 (function () {
   'use strict';
   const FREI = ['weihnachten', 'silvester', 'halloween', 'ostern', 'sommer', 'dreikoenig', 'advent1', 'advent2', 'advent3', 'advent4', 'winter'];   // winter = Winterlandschaft Tag/Nacht (Bastian: «Sehr schön»)
@@ -377,54 +379,130 @@
       h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
     return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
   }
-  function heute(dt) {
+  /* LISTE = alle Motive, die in Einstellungen › Plattform › Hintergründe erscheinen, in der Reihenfolge des Vorrangs
+     (gelten zwei am selben Tag, gewinnt das obere). Neues Motiv: Zeichnung in MOTIV, dann hier eine Zeile mit
+     k (Name), l (Bezeichnung), zeit (Text für die Einstellungen), ist(d) (automatischer Zeitraum), vor (Motiv für die kleine Vorschau),
+     frei: true sobald Bastian es freigegeben hat (vorher nur Vorschau ?hg=<name>). Optional motiv(d): welches MOTIV an diesem Tag gezeichnet wird.
+     In den Einstellungen kann man jedes Motiv ausschalten oder ihm einen eigenen Zeitraum geben (gilt dann statt ist). */
+  const LISTE = [
+    { k: 'silvester', l: 'Silvester / Neujahr (Feuerwerk)', zeit: '31.12. – 1.1.', frei: true, ist: d => d.mo === 12 && d.t === 31 || d.mo === 1 && d.t === 1 },
+    { k: 'weihnachten', l: 'Weihnachten (Christbaumkugeln)', zeit: '24. – 26.12.', frei: true, ist: d => d.mo === 12 && d.t >= 24 && d.t <= 26 },
+    { k: 'advent', l: 'Advent (Kranz, jede Woche eine Kerze mehr)', zeit: '1. Advent – 23.12.', frei: true, vor: 'advent2',
+      ist: d => d.tag >= d.advent1 && (d.mo === 11 || d.mo === 12 && d.t <= 23),
+      motiv: d => 'advent' + (d.tag < d.advent1 ? 1 : Math.min(4, Math.floor(Math.round((d.tag - d.advent1) / 864e5) / 7) + 1)) },
+    { k: 'dreikoenig', l: 'Dreikönig (Dreikönigskuchen)', zeit: '6.1.', frei: true, ist: d => d.mo === 1 && d.t === 6 },
+    { k: 'halloween', l: 'Halloween (Kürbisse)', zeit: '31.10.', frei: true, ist: d => d.mo === 10 && d.t === 31 },
+    { k: 'ostern', l: 'Ostern (Osterhasen und Eier)', zeit: 'Karfreitag – Ostermontag', frei: true, ist: d => d.o >= -2 && d.o <= 1 },
+    { k: 'sommer', l: 'Sommer (Sonne, Strand)', zeit: 'Juni – August', frei: true, ist: d => d.mo >= 6 && d.mo <= 8 },
+    { k: 'herbst', l: 'Herbst (Laub)', zeit: 'September – November', frei: false, ist: d => d.mo >= 9 && d.mo <= 11 },
+    { k: 'fruehling', l: 'Frühling (Blüten, Tulpen)', zeit: 'März – Mai', frei: false, ist: d => d.mo >= 3 && d.mo <= 5 },
+    { k: 'winter', l: 'Winterlandschaft (tagsüber hell, 17–7 Uhr Nacht)', zeit: 'Dezember – Februar, wenn kein Fest ist', frei: true, vor: 'winterTag', ist: d => d.mo === 12 || d.mo <= 2 }
+  ];
+  const FREI_ALT = FREI;   // FREI (oben) bleibt gültig: was dort steht, gilt als freigegeben, auch ohne frei: true
+  const istFrei = e => e.frei || FREI_ALT.includes(e.k) || (e.k === 'advent' && FREI_ALT.includes('advent1'));
+  const mmtt = s => { const m = /^(\d\d)-(\d\d)$/.exec(s || ''); return m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31 ? +m[1] * 100 + +m[2] : 0; };
+  /* von/bis «MM-TT», jedes Jahr; von > bis = über Neujahr (z. B. 12-27 bis 02-28) */
+  function imZeitraum(d, von, bis) {
+    const a = mmtt(von), b = mmtt(bis), x = d.mo * 100 + d.t; if (!a || !b) return false;
+    return a <= b ? x >= a && x <= b : x >= a || x <= b;
+  }
+  function tagInfo(dt) {
     const y = dt.getFullYear(), mo = dt.getMonth() + 1, t = dt.getDate(), tag = new Date(y, mo - 1, t);
     const advent4 = new Date(y, 11, 24 - new Date(y, 11, 24).getDay());   // 4. Advent = letzter Sonntag bis 24.12.
-    const advent1 = new Date(y, 11, advent4.getDate() - 21);
-    const o = Math.round((tag - ostersonntag(y)) / 864e5);
-    if (mo === 12 && t === 31 || mo === 1 && t === 1) return 'silvester';
-    if (mo === 12 && t >= 24 && t <= 26) return 'weihnachten';
-    if (tag >= advent1 && (mo === 11 || mo === 12 && t <= 23)) return 'advent' + Math.min(4, Math.floor(Math.round((tag - advent1) / 864e5) / 7) + 1);
-    if (mo === 1 && t === 6) return 'dreikoenig';
-    if (mo === 10 && t === 31) return 'halloween';
-    if (o >= -2 && o <= 1) return 'ostern';
-    if (mo >= 6 && mo <= 8) return 'sommer';
-    if (mo >= 9 && mo <= 11) return 'herbst';
-    if (mo >= 3 && mo <= 5) return 'fruehling';
-    if (mo === 12 || mo <= 2) return 'winter';
+    return { y, mo, t, tag, advent1: new Date(y, 11, advent4.getDate() - 21), o: Math.round((tag - ostersonntag(y)) / 864e5) };
+  }
+  /* Einstellungen der Feuerwehr (Einstellungen › Plattform › Hintergründe), Feld «hg» in config/plattform (JSON-Text):
+     { apps: false = nur Startseite, m: { <k>: { aus: true, von: 'MM-TT', bis: 'MM-TT' } }, b: [ eigene Bilder { id, n, an, von, bis, s (1 blass, 2 mittel, 3 kräftig), u } ] } */
+  function einstellungen() {
+    let s = '';
+    try { s = window.FWPlattform ? FWPlattform.get().hg || '' : (JSON.parse(localStorage.getItem('fw-plattform') || '{}').hg || ''); } catch (e) {}
+    try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
+  }
+  /* heute(dt, cfg): Name des Motivs (Zeichnung) oder 'bild:<id>' (eigenes Bild) für diesen Tag, sonst ''. Ohne cfg = Standard (alles an). */
+  function heute(dt, cfg) {
+    const d = tagInfo(dt || new Date()), c = cfg || {}, M = c.m || {};
+    for (const b of Array.isArray(c.b) ? c.b : []) if (b && b.an !== false && b.id && imZeitraum(d, b.von, b.bis)) return 'bild:' + b.id;
+    for (const e of LISTE) {
+      const o = M[e.k] || {}; if (o.aus || !istFrei(e)) continue;
+      if (o.von && o.bis ? imZeitraum(d, o.von, o.bis) : e.ist(d)) return e.motiv ? e.motiv(d) : e.k;
+    }
     return '';
+  }
+  /* Ohne Einstellungen, alle Motive, auch nicht freigegebene (wie früher, für Tests) */
+  const heuteRoh = dt => { const d = tagInfo(dt); for (const e of LISTE) if (e.ist(d)) return e.motiv ? e.motiv(d) : e.k; return ''; };
+
+  /* ---------- Eigene Bilder (Firestore config/hgbild-<id> { d: data:-URL, u }) ----------
+     Geholt wird ein Bild nur, wenn es heute läuft und auf dem Gerät nicht schon in diesem Stand liegt («fw-hgbild» { id, u, d }).
+     Die Seite wartet nie darauf: zuerst ohne Bild, nachher eingeblendet. */
+  const BKEY = 'fw-hgbild', PROJECT = 'asue-e0f21';
+  const okBild = d => typeof d === 'string' && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(d);
+  function bildCache(id) { try { const o = JSON.parse(localStorage.getItem(BKEY) || 'null'); return o && o.id === id && okBild(o.d) ? o : null; } catch (e) { return null; } }
+  function bildMerken(id, u, d) { try { if (okBild(d)) localStorage.setItem(BKEY, JSON.stringify({ id, u, d })); else localStorage.removeItem(BKEY); } catch (e) {} }
+  let holt = '';
+  function bildHolen(id, u) {
+    if (holt === id || navigator.onLine === false || (window.FWDemo && window.FWDemo.on) || !/^[a-z0-9]{4,24}$/.test(id)) return;
+    holt = id;
+    fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/config/hgbild-${id}`)
+      .then(r => r.ok ? r.json() : null).then(j => {
+        const f = j && j.fields || {}, d = f.d && f.d.stringValue, uu = f.u && (Number(f.u.integerValue) || f.u.doubleValue);
+        if (okBild(d)) { bildMerken(id, uu || u || 0, d); zeichnen(); }
+      }).catch(() => {}).finally(() => { holt = ''; });
   }
 
   /* ---------- Zeichnen ---------- */
   const q = new URLSearchParams(location.search), vorschau = MOTIV[q.get('hg')] ? q.get('hg') : '';
+  const START = /\/start\/(index\.html)?$/.test(location.pathname);   // Kranz in der Kopfleiste nur auf der Startseite
+  const STAERKE = { 1: .3, 2: .5, 3: .8 };
   let box, tl;
   function zeichnen() {
     let aus = false; try { aus = localStorage.getItem('fw-hintergrund') === 'aus'; } catch (e) {}
-    const m = vorschau || (aus ? '' : heute(new Date()));
-    const an = !!m && (!!vorschau || FREI.includes(m));
+    const cfg = einstellungen();
+    if (!START && cfg.apps === false) aus = true;
+    let m = vorschau || (aus ? '' : heute(new Date(), cfg)), bild = null;
+    if (m.startsWith('bild:')) {
+      const id = m.slice(5), e = (cfg.b || []).find(x => x.id === id) || {}, c = bildCache(id);
+      if (c) bild = { d: c.d, op: (STAERKE[e.s] || STAERKE[1]) * (START ? 1 : .8) };
+      if (!c || (e.u && c.u !== e.u)) setTimeout(() => bildHolen(id, e.u), 300);
+      if (!bild) m = heute(new Date(), { ...cfg, b: [] });   // bis das Bild da ist: das normale Motiv
+    }
+    const an = !!bild || (!!m && !!MOTIV[m]);
     document.documentElement.classList.toggle('fwhg', an);
     const alt = document.getElementById('fwhgKranz'); if (alt) alt.remove();
     if (!an) { if (box) { box.remove(); box = null; } return; }
+    if (!box) { box = document.createElement('div'); box.id = 'fwhg'; box.setAttribute('aria-hidden', 'true'); document.body.prepend(box); }
+    if (bild) {
+      box.dataset.motiv = 'bild'; box.innerHTML = '';
+      box.style.cssText = `background:url("${bild.d}") center/cover no-repeat;opacity:${bild.op}`;
+      return;
+    }
+    box.style.cssText = '';
     const uhr = document.getElementById('clock'), wk = /^advent(\d)$/.exec(m);
-    if (wk && uhr && KRANZ_KOPF(innerWidth)) {   // Kranz in der roten Kopfleiste, helle Kerzen damit man sie auf Rot sieht
+    if (wk && uhr && START && KRANZ_KOPF(innerWidth)) {   // Kranz in der roten Kopfleiste, helle Kerzen damit man sie auf Rot sieht
       const r = 26, k = document.createElement('span'); k.id = 'fwhgKranz'; k.setAttribute('aria-hidden', 'true');
       k.innerHTML = `<svg viewBox="0 0 ${r * 2.5} ${r * 2}" width="${r * 2.5}" height="${r * 2}" style="display:block">${adventkranz(0, 0, +wk[1], { cx: r * 1.25, cy: r * 1.5, r }).replace(/#c8102e/g, '#f4efe6').replace(/#e0475e/g, '#ffffff')}</svg>`;
       k.style.cssText = 'flex:none;margin-right:-6px'; uhr.before(k);
     }
     const W = innerWidth, H = innerHeight;
-    if (!box) { box = document.createElement('div'); box.id = 'fwhg'; box.setAttribute('aria-hidden', 'true'); document.body.prepend(box); }
     box.dataset.motiv = m;
     box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%">${MOTIV[m](W, H)}</svg>`;
+  }
+  /* Kleine Vorschau eines Motivs (für die Einstellungen): SVG-Text, gezeichnet für W×H und verkleinert */
+  function vorschauSvg(k, W, H) {
+    const e = LISTE.find(x => x.k === k), m = MOTIV[k] ? k : e && (e.vor || e.k);
+    if (!MOTIV[m]) return '';
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">${MOTIV[m](W, H)}</svg>`;
   }
   function start() {
     const css = document.createElement('style');
     css.textContent = '#fwhg{position:fixed;inset:0;z-index:-1;pointer-events:none}#fwhg svg{display:block}' +
-      'html.fwhg{background:var(--bg)}html.fwhg body{background:transparent}html.fwhg{--tile:light-dark(rgba(244,244,243,.86),rgba(27,30,33,.86))}';
+      'html.fwhg{background:var(--bg)}html.fwhg body{background:transparent}html.fwhg{--tile:light-dark(rgba(244,244,243,.86),rgba(27,30,33,.86))}' +
+      (START ? '' : '#fwhg>svg{opacity:.6}');   // in den Apps blasser: Lesbarkeit im Einsatz geht vor
     document.head.appendChild(css);
     zeichnen();
     addEventListener('resize', () => { clearTimeout(tl); tl = setTimeout(zeichnen, 250); });
+    addEventListener('fwplattform', () => zeichnen());   // neue Einstellungen der Feuerwehr angekommen
     document.addEventListener('visibilitychange', () => { if (!document.hidden) zeichnen(); });   // neuer Tag → neues Motiv
   }
-  window.FWHintergrund = { heute, zeichnen, MOTIV, kranz: (n, r) => adventkranz(0, 0, n, { cx: r * 1.25, cy: r * 1.5, r }) };
+  window.FWHintergrund = { heute, heuteRoh, zeichnen, MOTIV, LISTE, istFrei, imZeitraum, tagInfo, einstellungen, vorschauSvg, okBild, bildMerken, bildCache, kranz: (n, r) => adventkranz(0, 0, n, { cx: r * 1.25, cy: r * 1.5, r }) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
