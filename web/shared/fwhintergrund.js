@@ -1,0 +1,157 @@
+/* Hintergrund der Startseite (Bastian 24.12.2026): blasse, stehende Motive am Rand, passend zu Jahreszeit und Feiertag.
+   Wunsch: dezent, nichts bewegt sich, fast keine Daten (nur diese Zeichnung, keine Bilder).
+   Freigegeben (läuft automatisch): Weihnachtszeit mit Christbaumkugeln (1. Advent bis 26.12.).
+   Entwürfe (nur über die Vorschau-Adresse ?hg=<name>, noch nicht automatisch): winter, silvester, halloween, ostern, sommer.
+   Ein Motiv freigeben: Namen in FREI eintragen.
+   Abschalten nur auf diesem Gerät: localStorage «fw-hintergrund» = 'aus'.
+   Einbinden am Ende von <body>:  <script src="../shared/fwhintergrund.js?v=2"></script> */
+(function () {
+  'use strict';
+  const FREI = ['weihnachten'];
+  const f = n => (+n).toFixed(1);
+
+  /* ---------- Bausteine ---------- */
+  function kristall(cx, cy, r, sw, op, rot) {
+    let d = '';
+    for (let k = 0; k < 6; k++) {
+      const a = (k * 60 + rot) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+      const P = (t, o) => f(cx + c * r * t - s * r * o) + ' ' + f(cy + s * r * t + c * r * o);
+      d += `M${P(0, 0)}L${P(1, 0)}`;
+      for (const t of [.45, .7]) { const l = t === .45 ? .26 : .18; d += `M${P(t, 0)}L${P(t + l * .8, l)}M${P(t, 0)}L${P(t + l * .8, -l)}`; }
+    }
+    return `<path d="${d}" fill="none" stroke="#7f98b3" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+  }
+  function kugel(x, len, r, col) {   // Christbaumkugel, hängt von oben
+    const cy = len + r;
+    return `<g opacity=".3"><line x1="${f(x)}" y1="0" x2="${f(x)}" y2="${f(len - r * .25)}" stroke="#9a8a6a" stroke-width="1.5"/>
+      <rect x="${f(x - r * .28)}" y="${f(len - r * .3)}" width="${f(r * .56)}" height="${f(r * .4)}" rx="2" fill="#b8a16a"/>
+      <circle cx="${f(x)}" cy="${f(cy)}" r="${f(r)}" fill="${col}"/>
+      <path d="M${f(x - r * .95)} ${f(cy)}Q${f(x)} ${f(cy + r * .35)} ${f(x + r * .95)} ${f(cy)}" stroke="#fff" stroke-width="${f(r * .08)}" fill="none" opacity=".7"/>
+      <circle cx="${f(x - r * .35)}" cy="${f(cy - r * .35)}" r="${f(r * .2)}" fill="#fff" opacity=".6"/></g>`;
+  }
+  function funkeln(x, y, s, col, op) {   // vierzackiger Glitzer
+    return `<path d="M${f(x)} ${f(y - s)}Q${f(x + s * .15)} ${f(y - s * .15)} ${f(x + s)} ${f(y)}Q${f(x + s * .15)} ${f(y + s * .15)} ${f(x)} ${f(y + s)}Q${f(x - s * .15)} ${f(y + s * .15)} ${f(x - s)} ${f(y)}Q${f(x - s * .15)} ${f(y - s * .15)} ${f(x)} ${f(y - s)}Z" fill="${col}" opacity="${op}"/>`;
+  }
+  function rakete(cx, cy, r, cols, op, seed) {   // Feuerwerk: Aufstiegsspur, Strahlen mit Funken, innerer Kranz
+    let s = seed; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    const n = 22; let g = '';
+    g += `<path d="M${f(cx)} ${f(cy + r * .25)}q${f(r * .12)} ${f(r * 1.1)} ${f(-r * .05)} ${f(r * 2.2)}" stroke="${cols[0]}" stroke-width="${f(r * .025)}" stroke-dasharray="${f(r * .03)} ${f(r * .07)}" stroke-linecap="round" fill="none" opacity=".7"/>`;
+    for (let k = 0; k < n; k++) {
+      const a = k / n * 2 * Math.PI + rnd() * .12, c = Math.cos(a), si = Math.sin(a), rr = r * (.85 + rnd() * .2), col = cols[k % cols.length];
+      g += `<path d="M${f(cx + c * rr * .22)} ${f(cy + si * rr * .22)}Q${f(cx + c * rr * .7)} ${f(cy + si * rr * .7)} ${f(cx + c * rr)} ${f(cy + si * rr + rr * .08)}" stroke="${col}" stroke-width="${f(r * .028)}" stroke-linecap="round" fill="none"/>`;
+      g += `<circle cx="${f(cx + c * rr)}" cy="${f(cy + si * rr + rr * .08)}" r="${f(r * .03)}" fill="${col}"/>`;
+      g += `<circle cx="${f(cx + c * rr * 1.12)}" cy="${f(cy + si * rr * 1.12 + rr * .14)}" r="${f(r * .016)}" fill="${col}"/>`;
+    }
+    for (let k = 0; k < 12; k++) { const a = k / 12 * 2 * Math.PI + .26; g += `<circle cx="${f(cx + Math.cos(a) * r * .42)}" cy="${f(cy + Math.sin(a) * r * .42)}" r="${f(r * .022)}" fill="${cols[(k + 1) % cols.length]}"/>`; }
+    g += funkeln(cx, cy, r * .12, cols[0], 1);
+    return `<g opacity="${op}">${g}</g>`;
+  }
+  function kuerbis(x, yb, s) {   // geschnitzter Kürbis mit Gesicht
+    const ry = s * .42, cy = yb - ry, dk = '#6b3410';
+    return `<g opacity=".3"><ellipse cx="${f(x - s * .3)}" cy="${f(cy)}" rx="${f(s * .32)}" ry="${f(ry)}" fill="#d9772b"/><ellipse cx="${f(x + s * .3)}" cy="${f(cy)}" rx="${f(s * .32)}" ry="${f(ry)}" fill="#d9772b"/>
+      <ellipse cx="${f(x)}" cy="${f(cy)}" rx="${f(s * .36)}" ry="${f(ry * 1.02)}" fill="#e8862f"/>
+      <path d="M${f(x - s * .04)} ${f(cy - ry * .92)}q${f(s * .02)} ${f(-s * .18)} ${f(s * .12)} ${f(-s * .24)}l${f(s * .04)} ${f(s * .06)}q${f(-s * .08)} ${f(s * .06)} ${f(-s * .07)} ${f(s * .2)}z" fill="#5d7a3a"/>
+      <path d="M${f(x - s * .34)} ${f(cy - ry * .2)}l${f(s * .12)} ${f(-s * .16)}l${f(s * .1)} ${f(s * .16)}zM${f(x + s * .12)} ${f(cy - ry * .2)}l${f(s * .12)} ${f(-s * .16)}l${f(s * .1)} ${f(s * .16)}zM${f(x - s * .05)} ${f(cy + ry * .05)}l${f(s * .05)} ${f(-s * .09)}l${f(s * .05)} ${f(s * .09)}zM${f(x - s * .4)} ${f(cy + ry * .25)}q${f(s * .4)} ${f(s * .32)} ${f(s * .8)} 0l${f(-s * .1)} ${f(s * .02)}l${f(-s * .06)} ${f(s * .07)}l${f(-s * .08)} ${f(-s * .05)}l${f(-s * .08)} ${f(s * .07)}l${f(-s * .08)} ${f(-s * .05)}l${f(-s * .08)} ${f(s * .07)}l${f(-s * .08)} ${f(-s * .05)}l${f(-s * .06)} ${f(s * .05)}z" fill="${dk}"/></g>`;
+  }
+  function hase(x, yb, s, spiegel) {   // sitzender Osterhase (Silhouette)
+    const m = spiegel ? -1 : 1, X = v => f(x + v * s * m), Y = v => f(yb - v * s);
+    return `<g opacity=".22" fill="#a68a6d"><ellipse cx="${X(0)}" cy="${Y(.32)}" rx="${f(s * .38)}" ry="${f(s * .32)}"/>
+      <circle cx="${X(.3)}" cy="${Y(.72)}" r="${f(s * .19)}"/>
+      <ellipse cx="${X(.24)}" cy="${Y(1.08)}" rx="${f(s * .06)}" ry="${f(s * .24)}" transform="rotate(${-12 * m} ${X(.24)} ${Y(1.08)})"/>
+      <ellipse cx="${X(.4)}" cy="${Y(1.06)}" rx="${f(s * .06)}" ry="${f(s * .24)}" transform="rotate(${16 * m} ${X(.4)} ${Y(1.06)})"/>
+      <ellipse cx="${X(.22)}" cy="${Y(.04)}" rx="${f(s * .16)}" ry="${f(s * .05)}"/>
+      <circle cx="${X(-.36)}" cy="${Y(.3)}" r="${f(s * .09)}" fill="#fff" opacity=".9"/></g>`;
+  }
+  function ei(x, y, s, col, rot) {
+    return `<g opacity=".3" transform="rotate(${rot} ${f(x)} ${f(y)})"><ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * .38)}" ry="${f(s * .5)}" fill="${col}"/>
+      <path d="M${f(x - s * .36)} ${f(y - s * .05)}q${f(s * .18)} ${f(s * .12)} ${f(s * .36)} 0t${f(s * .36)} 0" stroke="#fff" stroke-width="${f(s * .07)}" fill="none"/>
+      <path d="M${f(x - s * .3)} ${f(y + s * .2)}h${f(s * .6)}" stroke="#fff" stroke-width="${f(s * .05)}" stroke-dasharray="${f(s * .06)} ${f(s * .06)}"/></g>`;
+  }
+  function sonne(cx, cy, r) {
+    let g = '';
+    for (let k = 0; k < 16; k++) { const a = k / 16 * 2 * Math.PI, l = k % 2 ? 1.45 : 1.7; g += `M${f(cx + Math.cos(a) * r * 1.2)} ${f(cy + Math.sin(a) * r * 1.2)}L${f(cx + Math.cos(a) * r * l)} ${f(cy + Math.sin(a) * r * l)}`; }
+    return `<g opacity=".3"><circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" fill="#f2b705"/><path d="${g}" stroke="#f2b705" stroke-width="${f(r * .09)}" stroke-linecap="round"/></g>`;
+  }
+  function schirm(x, yb, s, c1, c2, neig) {   // Strandschirm mit Streifen
+    const top = yb - s, r = s * .55, n = 6; let seg = '';
+    for (let k = 0; k < n; k++) {
+      const a1 = Math.PI + k / n * Math.PI, a2 = Math.PI + (k + 1) / n * Math.PI;
+      seg += `<path d="M${f(x)} ${f(top)}L${f(x + Math.cos(a1) * r)} ${f(top + Math.sin(a1) * r * .55 + r * .28)}Q${f(x + Math.cos((a1 + a2) / 2) * r * 1.04)} ${f(top + Math.sin((a1 + a2) / 2) * r * .58 + r * .36)} ${f(x + Math.cos(a2) * r)} ${f(top + Math.sin(a2) * r * .55 + r * .28)}Z" fill="${k % 2 ? c2 : c1}"/>`;
+    }
+    return `<g opacity=".3" transform="rotate(${neig} ${f(x)} ${f(yb)})"><line x1="${f(x)}" y1="${f(top - s * .04)}" x2="${f(x)}" y2="${f(yb)}" stroke="#8a6a4a" stroke-width="${f(s * .025)}" stroke-linecap="round"/>${seg}</g>`;
+  }
+  function liege(x, yb, s, col, spiegel) {   // Strandliege (Liegestuhl) von der Seite, mit Stoffstreifen
+    const m = spiegel ? -1 : 1, X = v => f(x + v * s * m), Y = v => f(yb - v * s), w = f(s * .035);
+    return `<g opacity=".3" stroke-linecap="round" fill="none">
+      <path d="M${X(-.5)} ${Y(0)}L${X(.15)} ${Y(.42)}M${X(.35)} ${Y(0)}L${X(-.1)} ${Y(.28)}M${X(-.5)} ${Y(0)}L${X(.35)} ${Y(0)}" stroke="#8a6a4a" stroke-width="${w}"/>
+      <path d="M${X(-.38)} ${Y(.1)}Q${X(-.05)} ${Y(.12)} ${X(.13)} ${Y(.52)}" stroke="${col}" stroke-width="${f(s * .12)}"/>
+      <path d="M${X(-.38)} ${Y(.1)}Q${X(-.05)} ${Y(.12)} ${X(.13)} ${Y(.52)}" stroke="#fff" stroke-width="${f(s * .03)}" stroke-dasharray="${f(s * .05)} ${f(s * .05)}"/></g>`;
+  }
+  const wellen = (W, y, h) => { let d = `M0 ${f(y)}`; for (let x = 0; x <= W; x += h * 2) d += `q${f(h * .5)} ${f(-h * .5)} ${f(h)} 0t${f(h)} 0`; return `<path d="${d}" stroke="#4c9fd6" stroke-width="${f(h * .12)}" fill="none" opacity=".25" stroke-linecap="round"/>`; };
+
+  /* ---------- Motive (W/H = Bildschirmgrösse; Motive sitzen am Rand, die Mitte gehört den Kacheln) ---------- */
+  const MOTIV = {
+    weihnachten: (W, H) => [[.03, .18, .04, '#c8102e'], [.075, .32, .03, '#c9a227'], [.125, .12, .028, '#2f7a4a'], [.88, .14, .032, '#c9a227'], [.93, .3, .045, '#c8102e'],
+      [.975, .2, .028, '#2f7a4a'], [.6, .04, .022, '#c8102e'], [.35, .06, .02, '#c9a227']].map(([x, l, r, c]) => kugel(W * x, H * l, H * r, c)).join('') +
+      kristall(W * .06, H * .85, H * .06, 3, .14, 10) + kristall(W * .95, H * .75, H * .05, 3, .13, 0),
+    winter: (W, H) => kristall(W * .93, H * .2, H * .17, 6, .2, 8) + kristall(W * .05, H * .66, H * .13, 5, .17, 22) + kristall(W * .97, H * .92, H * .1, 4.5, .15, 0) +
+      kristall(W * .08, H * .25, H * .05, 3, .17, 14) + kristall(W * .5, H * 1.02, H * .08, 4, .13, 5),
+    silvester: (W, H) => rakete(W * .92, H * .26, H * .16, ['#e0a400', '#ff5e3a', '#e0a400'], .38, 3) + rakete(W * .07, H * .5, H * .13, ['#c8102e', '#e0a400'], .32, 7) +
+      rakete(W * .95, H * .78, H * .1, ['#2f7fd6', '#9b59d0'], .32, 11) + rakete(W * .1, H * .17, H * .06, ['#2f7fd6', '#e0a400'], .32, 5) +
+      funkeln(W * .18, H * .36, H * .02, '#e0a400', .4) + funkeln(W * .84, H * .5, H * .025, '#c8102e', .35) + funkeln(W * .04, H * .9, H * .02, '#2f7fd6', .35) + funkeln(W * .97, H * .06, H * .018, '#e0a400', .4),
+    halloween: (W, H) => kuerbis(W * .07, H * 1.0, H * .22) + kuerbis(W * .17, H * 1.01, H * .13) + kuerbis(W * .92, H * 1.0, H * .19) + kuerbis(W * .97, H * .6, H * .09) +
+      [[.05, .3, 0], [.94, .18, 40], [.1, .5, -30], [.9, .4, 70]].map(([x, y, r]) => `<path transform="translate(${f(W * x)} ${f(H * y)}) rotate(${r}) scale(${f(H / 800)})" d="M0 0c14-22 38-22 40-18-4 18-20 34-40 18z" fill="#c2551f" opacity=".2"/>`).join(''),
+    ostern: (W, H) => hase(W * .07, H * .99, H * .28, false) + hase(W * .93, H * .99, H * .22, true) +
+      ei(W * .16, H * .95, H * .07, '#ff6fb1', -12) + ei(W * .2, H * .97, H * .055, '#4cc3ff', 10) + ei(W * .84, H * .96, H * .065, '#ffd23f', 8) + ei(W * .8, H * .98, H * .05, '#7de37d', -10) +
+      ei(W * .05, H * .3, H * .05, '#c58cff', 15) + ei(W * .95, H * .3, H * .06, '#ff8a3d', -15) + ei(W * .92, H * .45, H * .04, '#4cc3ff', 5),
+    sommer: (W, H) => sonne(W * .93, H * .2, H * .07) + schirm(W * .08, H * 1.0, H * .38, '#c8102e', '#ffffff', -8) + schirm(W * .92, H * 1.0, H * .3, '#2f7fd6', '#ffffff', 10) +
+      liege(W * .15, H * .99, H * .2, '#2f7fd6', false) + liege(W * .84, H * .99, H * .17, '#c8102e', true) +
+      wellen(W, H * .985, H * .025) + funkeln(W * .06, H * .22, H * .02, '#f2b705', .35)
+  };
+
+  /* ---------- Welches Motiv heute? ---------- */
+  function ostersonntag(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, g = Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3),
+      h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+  }
+  function heute(dt) {
+    const y = dt.getFullYear(), mo = dt.getMonth() + 1, t = dt.getDate(), tag = new Date(y, mo - 1, t);
+    const advent4 = new Date(y, 11, 24 - new Date(y, 11, 24).getDay());   // 4. Advent = letzter Sonntag bis 24.12.
+    const advent1 = new Date(y, 11, advent4.getDate() - 21);
+    const o = Math.round((tag - ostersonntag(y)) / 864e5);
+    if (mo === 12 && t === 31 || mo === 1 && t === 1) return 'silvester';
+    if (tag >= advent1 && (mo === 11 || mo === 12 && t <= 26)) return 'weihnachten';
+    if (mo === 10 && t === 31) return 'halloween';
+    if (o >= -2 && o <= 1) return 'ostern';
+    if (mo >= 6 && mo <= 8) return 'sommer';
+    if (mo === 12 || mo <= 2) return 'winter';
+    return '';
+  }
+
+  /* ---------- Zeichnen ---------- */
+  const q = new URLSearchParams(location.search), vorschau = MOTIV[q.get('hg')] ? q.get('hg') : '';
+  let box, tl;
+  function zeichnen() {
+    let aus = false; try { aus = localStorage.getItem('fw-hintergrund') === 'aus'; } catch (e) {}
+    const m = vorschau || (aus ? '' : heute(new Date()));
+    const an = !!m && (!!vorschau || FREI.includes(m));
+    document.documentElement.classList.toggle('fwhg', an);
+    if (!an) { if (box) { box.remove(); box = null; } return; }
+    const W = innerWidth, H = innerHeight;
+    if (!box) { box = document.createElement('div'); box.id = 'fwhg'; box.setAttribute('aria-hidden', 'true'); document.body.prepend(box); }
+    box.dataset.motiv = m;
+    box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%">${MOTIV[m](W, H)}</svg>`;
+  }
+  function start() {
+    const css = document.createElement('style');
+    css.textContent = '#fwhg{position:fixed;inset:0;z-index:-1;pointer-events:none}#fwhg svg{display:block}' +
+      'html.fwhg{background:var(--bg)}html.fwhg body{background:transparent}html.fwhg{--tile:light-dark(rgba(244,244,243,.86),rgba(27,30,33,.86))}';
+    document.head.appendChild(css);
+    zeichnen();
+    addEventListener('resize', () => { clearTimeout(tl); tl = setTimeout(zeichnen, 250); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) zeichnen(); });   // neuer Tag → neues Motiv
+  }
+  window.FWHintergrund = { heute, zeichnen, MOTIV };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
