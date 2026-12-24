@@ -42,6 +42,8 @@
     if (typeof v.prio === 'string' && PRIO_FARBEN.some(f => f.k === v.prio)) o.prio = v.prio;
     if (v.startkarte === 'karte' || v.startkarte === 'luftbild') o.startkarte = v.startkarte;
     if (num(v.upd)) o.upd = v.upd;
+    // Hintergründe (Einstellungen › Plattform › Hintergründe): JSON-Text, siehe shared/fwhintergrund.js einstellungen()
+    if (typeof v.hg === 'string' && v.hg.length <= 20000) { try { const h = JSON.parse(v.hg); if (h && typeof h === 'object' && !Array.isArray(h)) o.hg = v.hg; } catch (e) {} }
     if (num(v.bildUpd) && v.bildUpd > 0) o.bildUpd = v.bildUpd; // Stand des Hintergrundbilds der Anmeldeseite (das Bild selbst: siehe anmeldebild())
     return o;
   };
@@ -109,7 +111,7 @@
     return null;
   }
   const DOC = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/config/plattform`;
-  const FELDER = ['name', 'kurz', 'wiki', 'logo', 'lat', 'lng', 'ort', 'zoom', 'muster', 'prio', 'startkarte', 'upd', 'bildUpd'];
+  const FELDER = ['name', 'kurz', 'wiki', 'logo', 'lat', 'lng', 'ort', 'zoom', 'muster', 'prio', 'startkarte', 'upd', 'bildUpd', 'hg'];
   async function refresh(force) {
     if (window.FWDemo && window.FWDemo.on) return;
     let t = 0; try { t = +localStorage.getItem(KEY + '-t') || 0; } catch (e) {}

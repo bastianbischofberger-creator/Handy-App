@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=5"></script>
 <script src="../shared/fwzugriff.js?v=24" data-app="einstellungen"></script>
-<script src="../shared/fwplattform.js?v=10"></script>
+<script src="../shared/fwplattform.js?v=11"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Einstellungen</title>
@@ -88,6 +88,13 @@ dialog form{padding:18px}
 .lst{list-style:none;margin:0;padding:0}
 .lst li{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 2px;min-height:56px}
 .lst li:last-child{border-bottom:0}
+.hgl li{flex-wrap:wrap;align-items:flex-start;padding:10px 2px}
+.hgv{width:160px;height:100px;flex:none;border-radius:8px;border:1px solid var(--line);background:#efedea center/cover no-repeat;overflow:hidden}
+.hgv svg{display:block}.hgv svg [opacity]{opacity:.85}
+.hgt{flex:1 1 200px;min-width:0}.hgt b{display:block}.hgt .mute{font-size:14px}
+.hgz{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}.hgz input,.hgz select{width:auto;margin:0;min-height:40px}
+.hgz input[type=date]{width:150px}.hgt input.hgn{margin:0 0 4px;max-width:320px}
+li.hgaus .hgv,li.hgaus .hgt b{opacity:.45}
 .lst .tx{flex:1}.lst .tx b{font-size:17px}.lst .tx small{display:block;color:var(--mute);font-size:13.5px}
 .lst .gr{flex:none;min-width:46px;font-weight:700;font-size:13px;color:var(--mute)}
 .lst .nr{flex:none;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
@@ -160,6 +167,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   <nav class="tabs" id="tabs" aria-label="Bereiche">
     <div class="grp"><span class="gl">1 · Plattform</span><div class="gb">
       <button type="button" data-t="allg">Feuerwehr</button>
+      <button type="button" data-t="hg">Hintergründe</button>
     </div></div>
     <div class="grp"><span class="gl">2 · Grunddaten</span><div class="gb">
       <button type="button" data-t="personen">Personen <small id="cP"></small></button>
@@ -260,7 +268,30 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <p class="err" id="karteErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bKarte">Kartenart speichern</button></div>
     </form>
-    <form id="fBild" autocomplete="off" style="margin-top:18px">
+    <form id="fPrio" autocomplete="off" style="margin-top:18px">
+      <div class="sec">PRIO-MELDUNGEN: FARBE</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">So werden Prio-Meldungen («!») in allen Apps, auf dem Einsatzdisplay und in allen PDFs hinterlegt. Gilt für die ganze Feuerwehr. Die Schrift wird automatisch schwarz oder weiss, damit sie gut lesbar bleibt.</p>
+      <div class="prioW" id="prioWahl" role="radiogroup" aria-label="Farbe der Prio-Meldungen"></div>
+      <div class="prioV" aria-hidden="true"><b>14:32</b><span><span class="hl" id="prioVTx">Person aus 2. OG gerettet, an Rettungsdienst übergeben</span><small>Einsatzleiter (Muster)</small></span><b>14:35</b><span>Wasserbezug ab Hydrant Hauptstrasse<small>Gruppenführer (Muster)</small></span></div>
+      <p class="err" id="prioErr"></p>
+      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bPrio">Farbe speichern</button></div>
+    </form>
+    <p class="mute" id="meta" style="margin:16px 0 0;font-size:13px"></p>
+  </section>
+  <section class="card" id="pHg" hidden>
+    <h2>Plattform: Hintergründe</h2>
+    <p class="info">Blasse Motive am Rand der Startseite und der Apps, passend zu Fest und Jahreszeit. Gilt für die ganze Feuerwehr und alle Geräte. Nicht auf der Lagekarte, den Bildschirmen im ELW und den QR-Seiten. <span id="hgHeute"></span></p>
+    <label class="chk"><input type="checkbox" id="hgApps"> Auch in den Apps zeigen (sonst nur auf der Startseite)</label>
+    <div class="sec" style="margin-top:14px">MOTIVE</div>
+    <p class="mute" style="margin:0 0 6px;font-size:14.5px">Jedes Motiv ein- oder ausschalten. «Eigener Zeitraum» gilt jedes Jahr. Fallen zwei auf denselben Tag, gewinnt das obere.</p>
+    <ul class="lst hgl" id="hgList"></ul>
+    <div class="sec" style="margin-top:18px">EIGENE BILDER</div>
+    <p class="mute" style="margin:0 0 6px;font-size:14.5px">Ein eigenes Bild füllt im gewählten Zeitraum den ganzen Hintergrund und geht den Motiven oben vor. Es wird beim Hochladen verkleinert und auf jedem Gerät nur einmal geholt. Die Bilder sind ohne Anmeldung abrufbar: darum keine Personen, Autonummern oder vertraulichen Inhalte.</p>
+    <ul class="lst hgl" id="hgBilder"></ul>
+    <div class="bar"><button type="button" id="hgAdd">+ Bild hochladen …</button><input type="file" id="hgFile" accept="image/jpeg,image/png,image/webp" hidden></div>
+    <p class="err" id="hgErr"></p>
+    <div class="dbtn" style="justify-content:flex-start"><button type="button" class="pri" id="hgSave">Hintergründe speichern</button></div>
+    <form id="fBild" autocomplete="off" style="margin-top:22px">
       <div class="sec">HINTERGRUND DER ANMELDESEITE</div>
       <p class="mute" style="margin:0 0 8px;font-size:14.5px">Das Bild hinter dem Anmeldefeld der Startseite. Ohne eigenes Bild bleibt der Hintergrund rot. Am besten ein Bild im Querformat; es wird verkleinert und füllt den ganzen Bildschirm.</p>
       <div id="bildPrev" aria-label="Vorschau der Anmeldeseite" style="position:relative;width:min(360px,100%);aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:#c8102e center/cover no-repeat;border:1px solid var(--line,#ddd);display:grid;place-items:center;margin:0 0 10px">
@@ -272,15 +303,6 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <p class="err" id="bildErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bBild">Hintergrund speichern</button></div>
     </form>
-    <form id="fPrio" autocomplete="off" style="margin-top:18px">
-      <div class="sec">PRIO-MELDUNGEN: FARBE</div>
-      <p class="mute" style="margin:0 0 8px;font-size:14.5px">So werden Prio-Meldungen («!») in allen Apps, auf dem Einsatzdisplay und in allen PDFs hinterlegt. Gilt für die ganze Feuerwehr. Die Schrift wird automatisch schwarz oder weiss, damit sie gut lesbar bleibt.</p>
-      <div class="prioW" id="prioWahl" role="radiogroup" aria-label="Farbe der Prio-Meldungen"></div>
-      <div class="prioV" aria-hidden="true"><b>14:32</b><span><span class="hl" id="prioVTx">Person aus 2. OG gerettet, an Rettungsdienst übergeben</span><small>Einsatzleiter (Muster)</small></span><b>14:35</b><span>Wasserbezug ab Hydrant Hauptstrasse<small>Gruppenführer (Muster)</small></span></div>
-      <p class="err" id="prioErr"></p>
-      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bPrio">Farbe speichern</button></div>
-    </form>
-    <p class="mute" id="meta" style="margin:16px 0 0;font-size:13px"></p>
   </section>
   <section class="card" id="pEL" hidden>
     <div class="apph"><span class="appico" style="--c:#16181a" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/einsatzleiter.svg" alt=""></span><h2>Einsatzleiter</h2><a class="btn" href="../einsatzleiter/">Zur App ›</a></div>
@@ -483,6 +505,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwcl.js?v=1"></script>
 <script src="../shared/fwrapport.js?v=5"></script>
 <script src="../shared/fwmayday.js?v=1"></script>
-<script type="module" src="app.js?v=1.25.0"></script>
+<script type="module" src="app.js?v=1.26.0"></script>
+<script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
