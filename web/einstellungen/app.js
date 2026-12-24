@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.25.0';
+const VERSION = '1.26.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -74,6 +74,9 @@ function start() {
     if (!d.metadata.fromCache) S.pfSrv = true;
     const v = d.exists() ? d.data() : null;
     if (window.FWPlattform) { FWPlattform.write(v || {}); S.pf = FWPlattform.get(); S.logo = FWPlattform.logo(); }
+    // Hintergrundbild der Anmeldeseite: nicht im Zwischenspeicher fw-plattform (zu gross), darum hier separat
+    S.bild = v && FWPlattform.okBild(v.anmeldebild) ? v.anmeldebild : ''; S.bildUpd = S.bild && typeof v.bildUpd === 'number' ? v.bildUpd : 0;
+    if (!d.metadata.fromCache) FWPlattform.setBild(S.bildUpd, S.bild);
     S.pfUpd = v && v.upd; S.pfBy = v && v.by; render();
   }, e => console.warn('config/plattform', e));
   // Standard-Distanz der Einsatzpläne (gleicher Wert wie App Einsatzpläne › Einstellungen)
@@ -188,7 +191,7 @@ function render() {
   $('#cP').textContent = d.personen.length; $('#cF').textContent = d.fahrzeuge.length; $('#cG').textContent = d.geraete.length; $('#cX').textContent = (d.partner || []).length;
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === S.tab);
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
-  $('#pAllg').hidden = S.tab !== 'allg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
+  $('#pAllg').hidden = S.tab !== 'allg'; $('#pHg').hidden = S.tab !== 'hg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
   $('#pWorte').hidden = S.tab !== 'worte'; if (window.FWDiktat) $('#cW').textContent = FWDiktat.parseList(FWDiktat.words()).length || '';
   $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pEL').hidden = S.tab !== 'el'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
   $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
@@ -208,6 +211,7 @@ function render() {
   if (S.tab === 'el') return renderRh();
   if (S.tab === 'rapport') return renderRap();
   if (S.tab === 'asue') return renderMd();
+  if (S.tab === 'hg') { renderHg(); renderBild(); return; }
   if (S.tab === 'allg') {
     const f = $('#fOrg'), P = S.pf || {};
     if (!S.orgDirty) {
@@ -219,7 +223,7 @@ function render() {
     const lg = S.logoNeu !== undefined ? S.logoNeu : S.logo; $('#logoPrev').src = lg || 'logo.png'; $('#bLogoDel').disabled = !lg;
     const upd = S.pfUpd || d.upd, by = S.pfUpd ? S.pfBy : d.by;
     $('#meta').textContent = `Version ${VERSION}` + (upd ? ` · zuletzt geändert ${dt(upd)}${by ? ' von ' + by : ''}` : '') + (S.user ? ` · angemeldet als ${S.user.email}` : '');
-    renderPrio(); renderKarte();
+    renderPrio(); renderKarte(); renderBild();
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
@@ -270,6 +274,8 @@ fOrg.addEventListener('submit', async e => {
   if (S.pf && typeof S.pf.muster === 'boolean') v.muster = S.pf.muster; // Schalter «Muster-Knöpfe» (Muster / Demo) behalten
   if (S.pf && S.pf.prio) v.prio = S.pf.prio; // Farbe der Prio-Meldungen behalten
   if (S.pf && S.pf.startkarte && S.pf.startkarte !== 'karte') v.startkarte = S.pf.startkarte; // Kartenart der Startseite behalten
+  if (S.pf && S.pf.hg) v.hg = S.pf.hg; // Hintergründe behalten (Plattform › Hintergründe)
+  if (S.bild) { v.anmeldebild = S.bild; v.bildUpd = S.bildUpd || Date.now(); } // Hintergrund der Anmeldeseite behalten
   if (JSON.stringify(v).length > 900000) { orgStatus('Nicht gespeichert: das Logo ist zu gross. Bitte ein kleineres Bild wählen.'); return; }
   orgStatus('Speichert …', true);
   try { await F.setDoc(DP, v); }
@@ -334,6 +340,178 @@ $('#fKarte').addEventListener('submit', async e => {
   FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), startkarte: k }); S.pf = FWPlattform.get(); S.karteNeu = null; renderKarte();
   el.textContent = `✓ Gespeichert: die Startseite zeigt zuerst «${x ? x.l : k}» (Geräte, auf denen schon von Hand umgeschaltet wurde, behalten ihre Wahl)`; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
+/* Hintergrund der Anmeldeseite (config/plattform { anmeldebild: data:-URL (JPEG), bildUpd }). Öffentlich sichtbar. Nur der Administrator.
+   Wird beim Wählen verkleinert (längste Seite höchstens 1920 px, JPEG), damit die Anmeldeseite schnell bleibt. */
+const BILD_MAX = 420000; // Zeichen der data:-URL (≈ 310 KB Bild)
+function renderBild() {
+  const p = $('#bildPrev'); if (!p) return;
+  const b = S.bildNeu !== undefined ? S.bildNeu : (S.bild || '');
+  p.style.backgroundImage = b ? `url("${b}")` : '';
+  $('#bBildDel').disabled = !S.user || !b; $('#bBildWahl').disabled = !S.user; $('#bBild').disabled = !S.user || S.bildNeu === undefined;
+}
+async function bildKlein(file) {
+  const url = URL.createObjectURL(file), img = new Image();
+  try { await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; }); } finally { setTimeout(() => URL.revokeObjectURL(url), 0); }
+  for (const [N, q] of [[1920, .8], [1600, .75], [1280, .7], [1024, .65]]) {
+    const k = Math.min(1, N / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const g = c.getContext('2d'); g.fillStyle = '#c8102e'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    const d = c.toDataURL('image/jpeg', q); if (d.length <= BILD_MAX) return d;
+  }
+  return null;
+}
+$('#bBildWahl').onclick = () => $('#iBild').click();
+$('#bBildDel').onclick = () => { S.bildNeu = ''; $('#bildErr').textContent = 'Roter Standard gewählt – mit «Hintergrund speichern» übernehmen.'; $('#bildErr').style.color = ''; renderBild(); };
+$('#iBild').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0]; e.target.value = ''; if (!file) return;
+  const el = $('#bildErr'); el.style.color = ''; el.textContent = 'Bild wird verkleinert …';
+  let d = null; try { d = await bildKlein(file); } catch (x) { el.textContent = 'Dieses Bild lässt sich nicht öffnen.'; return; }
+  if (!d) { el.textContent = 'Das Bild ist zu gross. Bitte ein anderes wählen.'; return; }
+  S.bildNeu = d; renderBild(); el.textContent = `Bild geladen (${Math.round(d.length * .75 / 1024)} KB) – mit «Hintergrund speichern» übernehmen.`;
+});
+$('#fBild').addEventListener('submit', async e => {
+  e.preventDefault(); const el = $('#bildErr'); el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Nicht gespeichert: bitte zuerst anmelden.'; return; }
+  if (!S.pfSrv) { el.textContent = 'Bitte kurz warten, die Daten werden noch geladen …'; return; }
+  if (S.bildNeu === undefined) return;
+  const b = S.bildNeu, u = b ? Date.now() : 0;
+  if (b.length + (S.logo || '').length > 900000) { el.textContent = 'Nicht gespeichert: Bild und Logo zusammen sind zu gross. Bitte ein kleineres Bild wählen.'; return; }
+  el.textContent = 'Speichert …';
+  try { await F.setDoc(DP, { anmeldebild: b, bildUpd: u, upd: Date.now(), by: S.user.email }, { merge: true }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  S.bild = b; S.bildUpd = u; S.bildNeu = undefined; FWPlattform.setBild(u, b);
+  const neu = { ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), bildUpd: u }; if (!u) delete neu.bildUpd;
+  FWPlattform.write(neu); S.pf = FWPlattform.get(); renderBild();
+  el.textContent = b ? '✓ Gespeichert: die Anmeldeseite zeigt jetzt dieses Bild (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)' : '✓ Gespeichert: die Anmeldeseite ist wieder rot'; el.style.color = 'var(--ok)'; msg('Gespeichert');
+});
+/* Hintergründe (Plattform › Hintergründe): Feld «hg» in config/plattform (JSON-Text, Aufbau siehe shared/fwhintergrund.js einstellungen()).
+   Motive ein/aus und eigener Zeitraum; eigene Bilder als config/hgbild-<id> { d: data:-URL, u } (öffentlich lesbar, nur Administrator).
+   Bastian 24.12.: «Ja mach das in den Einstellungen … Wichtiger wäre, dass die Hintergründe auch bei den Apps kommen», auch eigene Bilder hochladen. */
+const HG = () => window.FWHintergrund;
+const hgSrv = () => { try { return JSON.parse((S.pf && S.pf.hg) || '{}') || {}; } catch (e) { return {}; } };
+const hgCfg = () => S.hgE || hgSrv();
+const hgEdit = () => { if (!S.hgE) S.hgE = JSON.parse(JSON.stringify(hgSrv())); S.hgE.m = S.hgE.m || {}; S.hgE.b = S.hgE.b || []; return S.hgE; };
+const mmtt2date = v => { const m = /^(\d\d)-(\d\d)$/.exec(v || ''); return m ? `${new Date().getFullYear()}-${m[1]}-${m[2]}` : ''; };
+const date2mmtt = v => { const m = /^\d{4}-(\d\d)-(\d\d)$/.exec(v || ''); return m ? `${m[1]}-${m[2]}` : ''; };
+const tt = v => { const m = /^(\d\d)-(\d\d)$/.exec(v || ''); return m ? `${+m[2]}.${+m[1]}.` : '?'; };
+const STK = [[1, 'blass'], [2, 'mittel'], [3, 'kräftig']];
+function hgName(k, c) {
+  if (!k) return 'kein Hintergrund';
+  if (k.startsWith('bild:')) { const b = (c.b || []).find(x => x.id === k.slice(5)); return 'eigenes Bild «' + (b && b.n || 'ohne Name') + '»'; }
+  const e = HG().LISTE.find(x => x.k === k || (x.k === 'advent' && /^advent\d$/.test(k))); return e ? e.l : k;
+}
+function renderHg() {
+  const H = HG(), ul = $('#hgList'); if (!ul) return;
+  if (!H) { ul.innerHTML = '<li class="mute">Die Motive konnten nicht geladen werden. Bitte Seite neu laden.</li>'; return; }
+  const c = hgCfg(), M = c.m || {}, ok = !!S.user;
+  $('#hgApps').checked = c.apps !== false; $('#hgApps').disabled = !ok;
+  $('#hgHeute').innerHTML = `Heute: <b>${esc(hgName(H.heute(new Date(), c), c))}</b>.`;
+  ul.innerHTML = H.LISTE.filter(H.istFrei).map(e => {
+    const o = M[e.k] || {}, eigen = !!(o.von && o.bis), dis = ok ? '' : ' disabled';
+    return `<li data-k="${e.k}" class="${o.aus ? 'hgaus' : ''}"><div class="hgv">${H.vorschauSvg(e.k, 1920, 1200)}</div>
+      <div class="hgt"><b>${esc(e.l)}</b><span class="mute">${eigen ? 'Eigener Zeitraum: ' + tt(o.von) + ' – ' + tt(o.bis) : 'Automatisch: ' + esc(e.zeit)}</span>
+      <div class="hgz"><label class="chk" style="min-height:40px"><input type="checkbox" data-a="an"${o.aus ? '' : ' checked'}${dis}> An</label>
+        <select data-a="art"${dis}><option value="auto">Zeitraum automatisch</option><option value="eigen"${eigen ? ' selected' : ''}>Eigener Zeitraum</option></select>
+        ${eigen ? `<input type="date" data-a="von" value="${mmtt2date(o.von)}" aria-label="von"${dis}> bis <input type="date" data-a="bis" value="${mmtt2date(o.bis)}" aria-label="bis"${dis}>` : ''}
+        <a class="btn mini" href="../start/?hg=${encodeURIComponent(e.vor || e.k)}" target="_blank" rel="noopener">Vorschau ›</a></div></div></li>`;
+  }).join('');
+  const bl = $('#hgBilder'), B = c.b || [];
+  bl.innerHTML = B.length ? B.map(b => {
+    const dis = ok ? '' : ' disabled';
+    return `<li data-id="${esc(b.id)}" class="${b.an === false ? 'hgaus' : ''}"><div class="hgv" data-bild="${esc(b.id)}"></div>
+      <div class="hgt"><input class="hgn" data-a="n" maxlength="40" value="${esc(b.n || '')}" placeholder="Name, z. B. Feuerwehrfest" aria-label="Name"${dis}>
+      <div class="hgz"><label class="chk" style="min-height:40px"><input type="checkbox" data-a="an"${b.an === false ? '' : ' checked'}${dis}> An</label>
+        <input type="date" data-a="von" value="${mmtt2date(b.von)}" aria-label="von"${dis}> bis <input type="date" data-a="bis" value="${mmtt2date(b.bis)}" aria-label="bis"${dis}>
+        <select data-a="s" aria-label="Stärke"${dis}>${STK.map(([v, l]) => `<option value="${v}"${(b.s || 1) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <button type="button" data-a="del"${dis}>Löschen</button></div></div></li>`;
+  }).join('') : '<li class="mute" style="min-height:0">Noch keine eigenen Bilder.</li>';
+  for (const b of B) hgThumb(b.id);
+  $('#hgAdd').disabled = !ok || B.length >= 12; $('#hgSave').disabled = !ok || !S.hgE;
+}
+/* Vorschaubild eines eigenen Bildes: vom Gerät, sonst einmal aus der Datenbank (angemeldet) */
+async function hgThumb(id) {
+  const el = document.querySelector(`.hgv[data-bild="${id}"]`); if (!el) return;
+  const set = d => { el.style.backgroundImage = `url("${d}")`; };
+  if (S.hgImg && S.hgImg[id]) return set(S.hgImg[id]);
+  const c = HG() && HG().bildCache(id); if (c) return set(c.d);
+  if (!fs) return;
+  try { const x = await F.getDoc(F.doc(fs, 'config', 'hgbild-' + id)); const d = x.exists() && x.data().d; if (HG().okBild(d)) { (S.hgImg = S.hgImg || {})[id] = d; set(d); } } catch (e) {}
+}
+function hgDirty(t) { $('#hgSave').disabled = !S.user; const el = $('#hgErr'); el.style.color = ''; el.textContent = t || 'Geändert – mit «Hintergründe speichern» übernehmen.'; }
+$('#hgApps').addEventListener('change', e => { const c = hgEdit(); if (e.target.checked) delete c.apps; else c.apps = false; hgDirty(); renderHg(); });
+$('#hgList').addEventListener('change', e => {
+  const li = e.target.closest('li[data-k]'), a = e.target.dataset.a; if (!li || !a) return;
+  const c = hgEdit(), k = li.dataset.k, o = c.m[k] = c.m[k] || {};
+  if (a === 'an') { if (e.target.checked) delete o.aus; else o.aus = true; }
+  if (a === 'art') {
+    if (e.target.value === 'eigen') { o.von = o.von || '12-01'; o.bis = o.bis || '12-31'; }
+    else { delete o.von; delete o.bis; }
+  }
+  if (a === 'von' || a === 'bis') { const v = date2mmtt(e.target.value); if (v) o[a] = v; }
+  if (!Object.keys(o).length) delete c.m[k];
+  hgDirty(); renderHg();
+});
+$('#hgBilder').addEventListener('change', e => {
+  const li = e.target.closest('li[data-id]'), a = e.target.dataset.a; if (!li || !a) return;
+  const b = hgEdit().b.find(x => x.id === li.dataset.id); if (!b) return;
+  if (a === 'an') { if (e.target.checked) delete b.an; else b.an = false; }
+  if (a === 'n') b.n = e.target.value.trim().slice(0, 40);
+  if (a === 'von' || a === 'bis') { const v = date2mmtt(e.target.value); if (v) b[a] = v; }
+  if (a === 's') b.s = +e.target.value || 1;
+  hgDirty(); if (a !== 'n') renderHg();
+});
+$('#hgBilder').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-a="del"]'); if (!btn) return;
+  const id = btn.closest('li').dataset.id, b = hgEdit().b.find(x => x.id === id);
+  confirmBox('Bild löschen?', `«${b && b.n || 'Bild'}» wird auf allen Geräten entfernt.`, async () => {
+    const c = hgEdit(); c.b = c.b.filter(x => x.id !== id);
+    if (await hgSpeichern('✓ Bild gelöscht')) { try { await F.deleteDoc(F.doc(fs, 'config', 'hgbild-' + id)); } catch (x) {} }
+  }, 'Löschen');
+});
+$('#hgAdd').onclick = () => $('#hgFile').click();
+async function hgKlein(file) {   // längste Seite höchstens 1920 px, JPEG, höchstens ~600 KB
+  const url = URL.createObjectURL(file), img = new Image();
+  try { await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; }); } finally { setTimeout(() => URL.revokeObjectURL(url), 0); }
+  for (const [N, q] of [[1920, .78], [1600, .72], [1280, .68], [1024, .62]]) {
+    const k = Math.min(1, N / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const g = cv.getContext('2d'); g.fillStyle = '#efedea'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+    const d = cv.toDataURL('image/jpeg', q); if (d.length <= 800000) return d;
+  }
+  return null;
+}
+$('#hgFile').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0]; e.target.value = ''; if (!file) return;
+  const el = $('#hgErr'); el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Bitte zuerst anmelden.'; return; }
+  if (!S.pfSrv) { el.textContent = 'Bitte kurz warten, die Daten werden noch geladen …'; return; }
+  el.textContent = 'Bild wird verkleinert …';
+  let d = null; try { d = await hgKlein(file); } catch (x) { el.textContent = 'Dieses Bild lässt sich nicht öffnen.'; return; }
+  if (!d) { el.textContent = 'Das Bild ist zu gross. Bitte ein anderes wählen.'; return; }
+  const id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), u = Date.now();
+  el.textContent = `Lädt hoch (${Math.round(d.length * .75 / 1024)} KB) …`;
+  try { await F.setDoc(F.doc(fs, 'config', 'hgbild-' + id), { d, u, by: S.user.email }); }
+  catch (x) { el.textContent = 'Nicht hochgeladen: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  (S.hgImg = S.hgImg || {})[id] = d;
+  const t = new Date(), mm = n => String(n).padStart(2, '0'), von = `${mm(t.getMonth() + 1)}-${mm(t.getDate())}`, t2 = new Date(t.getTime() + 6 * 864e5);
+  hgEdit().b.push({ id, n: (file.name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 40), von, bis: `${mm(t2.getMonth() + 1)}-${mm(t2.getDate())}`, s: 1, u });
+  await hgSpeichern('✓ Bild hochgeladen. Es läuft ab heute eine Woche lang – Zeitraum und Stärke unten anpassen und speichern.');
+});
+async function hgSpeichern(okText) {
+  const el = $('#hgErr'); el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Nicht gespeichert: bitte zuerst anmelden.'; return false; }
+  if (!S.pfSrv) { el.textContent = 'Bitte kurz warten, die Daten werden noch geladen …'; return false; }
+  const c = hgEdit(); for (const b of c.b) if (!b.von || !b.bis) { el.textContent = 'Bitte bei jedem Bild «von» und «bis» angeben.'; return false; }
+  if (!Object.keys(c.m).length) delete c.m; if (!c.b.length) delete c.b;
+  const hg = JSON.stringify(c); el.textContent = 'Speichert …';
+  try { await F.setDoc(DP, { hg, upd: Date.now(), by: S.user.email }, { merge: true }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); S.hgE = null; renderHg(); return false; }
+  FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), hg }); S.pf = FWPlattform.get(); S.hgE = null;
+  if (HG()) HG().zeichnen();
+  renderHg(); el.textContent = okText || '✓ Gespeichert (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)'; el.style.color = 'var(--ok)'; msg('Gespeichert');
+  return true;
+}
+$('#hgSave').onclick = () => hgSpeichern();
 /* Wiki: eigener Name (Firestore config/plattform.wiki; leer = Standard «RTL Wiki» bzw. «Wiki») */
 function renderWiki() {
   const f = $('#fWiki').elements;

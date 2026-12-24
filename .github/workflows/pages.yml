@@ -3,7 +3,7 @@ name: Web-App veröffentlichen
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'tools/build-fu.py', 'tools/build-privat.sh', 'tools/csp.py', '.github/workflows/pages.yml']
+    paths: ['web/**', 'tools/build-fu.py', 'tools/build-privat.sh', 'tools/csp.py', 'tools/symbole-einbetten.js', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -25,6 +25,9 @@ jobs:
         run: python3 tools/build-fu.py
       - name: Lagekarte Privat erzeugen
         run: sh tools/build-privat.sh
+      # App-Symbole direkt in die Seiten (keine ~30 Einzelanfragen beim Start)
+      - name: App-Symbole in die Seiten einbetten
+        run: node tools/symbole-einbetten.js
       # Sicherheitsregel (CSP) in alle Feuerwehr-Seiten. Notfalls ausschalten: diesen Schritt auskommentieren.
       - name: Sicherheitsregel (CSP) in alle Feuerwehr-Seiten setzen
         run: python3 tools/csp.py

@@ -1,7 +1,7 @@
 /* Service Worker: macht die App offline verfügbar.
    Nach jedem Update der App-Dateien hier die Versionsnummer erhöhen. */
 importScripts('../shared/fwoffline-sw.js'); // Offlinemodus: Kartenkacheln aus dem Gerät
-const CACHE = 'es-1.25.0';
+const CACHE = 'es-1.25.1';
 const SHELL = ['../shared/symbole/material.svg', '../shared/symbole/alarmstufe.svg', '../shared/symbole/einsatzleiter.svg', '../shared/symbole/wiki.svg', '../shared/symbole/teilen.svg', '../shared/symbole/plaene.svg', '../shared/fwdiktat.js', '../shared/fwoffline.js', '../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwmusterplaene.js', '../shared/fwmusterwiki.js', '../shared/fwcl.js', './', './index.html', './app.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './config.js', '../shared/fwsync.js', '../shared/fwui.js', '../shared/fwstamm.js', '../shared/fwzugriff.js', '../shared/fwplattform.js', '../shared/fwteilen.js', '../shared/fwnach.js', '../shared/fwmayday.js'];
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const EXTRA = [];
@@ -30,6 +30,11 @@ self.addEventListener('fetch', e => {
   const own = u.origin === location.origin;
   e.respondWith(caches.open(CACHE).then(async c => {
     if (own) {
+      // Symbole, Bilder, Schriften, CSS und Dateien mit ?v=: sofort aus dem Gerät, im Hintergrund auffrischen (schneller Start bei langsamer Leitung)
+      if (r.mode !== 'navigate' && (/^(image|font|style)$/.test(r.destination) || u.searchParams.has('v'))) {
+        const hit0 = await c.match(r);
+        if (hit0) { e.waitUntil(fetch(r, { cache: 'no-cache' }).then(res => { if (res && res.ok) return c.put(r, res); }).catch(() => {})); return hit0; }
+      }
       try {
         const res = await timeout(fetch(r, { cache: 'no-cache' }), 4000);
         if (res && res.ok) { c.put(r, res.clone()); return res; }
