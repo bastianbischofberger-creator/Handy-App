@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.38.0';
+const VERSION = '1.39.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -24,7 +24,7 @@ function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); m
 const fwRead = () => { try { const e = JSON.parse(localStorage.getItem('fw-einsatz')); return e && e.bez ? e : null; } catch (e) { return null; } };
 const decL = a => (a || []).map(p => Array.isArray(p) ? p : [p.la, p.lo]);
 
-let F, fs, A, auth;
+let F, fs, A, auth, FAPP;
 const S = { user: null, err: '', key: LP.get('cur'), E: null, cl: FWCL.readCache() || [], jl: [], asue: null, teams: [], floorsDef: '', mf: null, mfRes: [], mfSet: {}, plans: null, list: [], wx: null };
 const subs = {}; const unsub = k => { if (subs[k]) { subs[k](); delete subs[k]; } };
 // Wer schreibt: angemeldete Rolle und Name (wie Atemschutz und Mehrfachereignisse); sonst wie bisher
@@ -57,11 +57,11 @@ async function boot() {
     const [appM, Au, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
     F = Fm; A = Au;
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
-    auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
+    FAPP = app; auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
     try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
     if (window.FWDiktat) FWDiktat.connect(F, fs);
   } catch (e) { bootFail(e); return; }
-  A.onAuthStateChanged(auth, u => { S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync(); if (S.user) start(); });
+  A.onAuthStateChanged(auth, u => { S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync(); if (S.user) { start(); if (window.BI) BI.vidOn(FAPP).catch(() => {}); } });
 }
 $('#fLogin').addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target; $('#lErr').textContent = '';
@@ -712,12 +712,15 @@ const BIL = { eid: null, fotos: [], i: -1, full: new Map(), lb: false, v: (() =>
 const BI_SVG = { raster: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
   gross: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6" fill="currentColor" stroke="none"/></svg>' };
 const CAM_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.6l1.6-2.2h6.6L16.9 7h2.6A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg>';
+const VID_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg>';
 const QR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h2v2h-2v-2zm4 0h4v2h-4v-2zm-4 4h4v4h-4v-4zm6 0h2v4h-4v-2h2v-2z"/></svg>';
 function biVBtn() { const b = $('#biV'); if (!b) return; const z = BIL.v === 'raster' ? 'gross' : 'raster'; b.innerHTML = BI_SVG[z]; b.title = z === 'raster' ? 'Übersicht: mehrere Bilder' : 'Ein Bild gross'; b.setAttribute('aria-label', b.title); }
 { const h = document.querySelector('[data-feld="bilder"] > h2'), a = h && h.querySelector('a.btn');
   if (h && !$('#biV')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn biV'; b.id = 'biV'; h.insertBefore(b, a); }
   if (h && !$('#biQ')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn biV'; b.id = 'biQ'; b.innerHTML = QR_SVG; b.title = 'QR-Code: AdF laden Fotos per Handy hoch'; b.setAttribute('aria-label', b.title); h.insertBefore(b, $('#biV')); }
   if (h && !$('#biC')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn biV'; b.id = 'biC'; b.innerHTML = CAM_SVG; b.title = 'Foto aufnehmen: Kamera öffnen'; b.setAttribute('aria-label', b.title); h.insertBefore(b, $('#biQ')); }
+  if (h && !$('#biVd')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn biV'; b.id = 'biVd'; b.innerHTML = VID_SVG; b.title = 'Video aufnehmen: Kamera öffnen'; b.setAttribute('aria-label', b.title); h.insertBefore(b, $('#biQ')); }
+  if (!$('#biVf')) { const i = document.createElement('input'); i.type = 'file'; i.accept = 'video/*'; i.setAttribute('capture', 'environment'); i.id = 'biVf'; i.hidden = true; document.body.appendChild(i); }
   if (!$('#biCf')) { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.setAttribute('capture', 'environment'); i.id = 'biCf'; i.hidden = true; document.body.appendChild(i); }
   biVBtn();
   $('#biV').addEventListener('click', e => { e.stopPropagation(); BIL.v = BIL.v === 'raster' ? 'gross' : 'raster'; try { localStorage.setItem('el-bi-ansicht', BIL.v); } catch (x) {} biVBtn(); delete $('#bi').dataset.cur; renderBilder(); }); }
@@ -778,6 +781,38 @@ $('#biC').addEventListener('click', e => { e.stopPropagation();
   if (!S.E) return msg('Kein Einsatz geöffnet'); if (S.E.closed) return msg('Einsatz ist beendet – keine Fotos mehr');
   $('#biCf').click(); });
 $('#biCf').addEventListener('change', e => { const fl = [...e.target.files]; e.target.value = ''; biCam(fl); });
+/* Video-Knopf (Bastian 2026-12-24): ein Tipp öffnet die Kamera im Videomodus. Videos liegen im Firebase-Dateispeicher (Storage).
+   Ist der noch nicht eingeschaltet, kommt nur die Meldung «im Aufbau» und die Kamera bleibt zu. */
+function biInfo(titel, text, knoepfe) {
+  let d = $('#dBiV'); if (!d) { d = document.createElement('dialog'); d.id = 'dBiV'; d.className = 'biqd'; document.body.appendChild(d);
+    d.addEventListener('click', e => { if (e.target === d) d.close(); const b = e.target.closest('[data-v]'); if (!b) return; const f = d._k && d._k[+b.dataset.v]; d.close(); if (f && f.fn) f.fn(); }); }
+  d._k = knoepfe || [{ t: 'OK', pri: true }];
+  d.innerHTML = `<h3>${esc(titel)}</h3><p>${text}</p><div class="bt">${d._k.map((k, i) => `<button type="button" data-v="${i}"${k.pri ? ' class="pri"' : ''}>${esc(k.t)}</button>`).join('')}</div>`;
+  d.showModal();
+}
+$('#biVd').addEventListener('click', e => { e.stopPropagation();
+  if (!S.E) return msg('Kein Einsatz geöffnet'); if (S.E.closed) return msg('Einsatz ist beendet – keine Videos mehr');
+  if (window.BI && BI._on === true) return $('#biVf').click();
+  if (window.BI && BI._on == null && navigator.onLine) { BI.vidOn(FAPP).catch(() => {}); return msg('Videospeicher wird geprüft – gleich nochmals tippen'); }
+  biInfo('🚧 Video – im Aufbau', 'Videos aufnehmen ist vorbereitet, aber noch nicht eingeschaltet. Dafür braucht es zuerst den Dateispeicher bei Firebase. Bis dahin bitte Fotos machen (Kamera-Knopf daneben).');
+});
+$('#biVf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) biVideo(f); });
+async function biVideo(f) {
+  if (!S.E || !S.user || !window.BI) return;
+  const sichern = async () => { try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Einsatzvideo' }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name || 'Einsatzvideo.mov'; a.click(); } } catch (x) {} };
+  if (f.size > BI.VMAX) return biInfo('Video zu gross', `Das Video hat ${Math.round(f.size / 1048576)} MB, erlaubt sind höchstens ${Math.round(BI.VMAX / 1048576)} MB (etwa 3–5 Minuten). Bitte kürzer aufnehmen. Du kannst dieses Video auf dem Gerät sichern.`, [{ t: 'Auf dem Gerät sichern', fn: sichern }, { t: 'Schliessen', pri: true }]);
+  let id; try { id = await biEnsure(false); } catch (x) { return biInfo('Video nicht gespeichert', 'Die Einsatzbilder sind gerade nicht erreichbar. Sichere das Video auf dem Gerät, damit es nicht verloren geht.', [{ t: 'Auf dem Gerät sichern', fn: sichern, pri: true }, { t: 'Nochmals versuchen', fn: () => biVideo(f) }]); }
+  const fid = BI.uid(), t = Date.now(); let last = -1;
+  try {
+    msg('Video wird vorbereitet …');
+    const th = await BI.vidThumb(f);
+    const up = await BI.vidUpload(FAPP, id, fid, f, x => { const pc = Math.floor(x * 100); if (pc !== last) { last = pc; msg(`Video wird hochgeladen … ${pc} % – App offen lassen`); } });
+    await F.setDoc(F.doc(fs, 'bi_einsaetze', id, 'fotos', fid), { name: 'Video ' + BI.stamp(t).replace('_', ' '), t, by: who(), w: th.w, h: th.h, n: 0, size: f.size, thumb: th.thumb, src: 'kp', uid: S.user.uid, typ: 'video', pfad: up.pfad, url: up.url, dauer: th.dauer, mime: f.type || '' });
+    msg('✓ Video gespeichert');
+  } catch (x) {
+    biInfo('Video nicht hochgeladen', (navigator.onLine ? 'Das Hochladen hat nicht geklappt.' : 'Kein Internet.') + ' Sichere das Video auf dem Gerät, damit es nicht verloren geht, oder versuche es nochmals.', [{ t: 'Auf dem Gerät sichern', fn: sichern, pri: true }, { t: 'Nochmals versuchen', fn: () => biVideo(f) }]);
+  }
+}
 async function biQr() {
   if (!S.E) return; if (S.E.closed) return msg('Einsatz ist beendet – kein Hochladen mehr');
   if (!window.qrcode) return msg('QR-Modul nicht geladen');
@@ -804,7 +839,8 @@ async function biFull(p) {
     if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new Error('leer'); return 'data:image/jpeg;base64,' + b64; })();
   BIL.full.set(p.id, pr); pr.catch(() => BIL.full.delete(p.id)); return pr;
 }
-const biCap = p => `${BIL.i + 1} / ${BIL.fotos.length} · ${hm(p.t)}${p.by ? ' · ' + esc(p.by) : ''}`;
+const BI_isV = p => !!p && p.typ === 'video';
+const biCap = p => `${BIL.i + 1} / ${BIL.fotos.length} · ${hm(p.t)}${BI_isV(p) ? ' · ▶ Video' + (p.dauer && window.BI ? ' ' + BI.dauer(p.dauer) : '') : ''}${p.by ? ' · ' + esc(p.by) : ''}`;
 function renderBilder() {
   const el = $('#bi'); if (!el) return; const n = BIL.fotos.length; $('#biN').textContent = n ? '(' + n + ')' : '';
   if (!n) { delete el.dataset.cur; el.innerHTML = `<p class="empty">Noch keine Bilder zu diesem Einsatz.<br><a class="btn" href="../bilder/" style="margin-top:8px">Bild hinzufügen</a></p>`; return; }
@@ -823,7 +859,7 @@ function renderBilder() {
       <div class="bicap"><b>${esc(p.name || '')}</b><small>${biCap(p)}</small></div>`;
   }
   const box = el.querySelector('.bist');
-  if (box && (box.clientWidth > 340 || box.clientHeight > 340)) biFull(p).then(u => { const im = $('#biImg'); if (im && BIL.fotos[BIL.i] === p) im.src = u; }).catch(() => {});
+  if (box && !BI_isV(p) && (box.clientWidth > 340 || box.clientHeight > 340)) biFull(p).then(u => { const im = $('#biImg'); if (im && BIL.fotos[BIL.i] === p) im.src = u; }).catch(() => {});
 }
 function biGo(d) { const n = BIL.fotos.length; if (!n) return; const j = Math.min(n - 1, Math.max(0, BIL.i + d)); if (j === BIL.i) return; BIL.i = j; renderBilder(); if (BIL.lb) biLb(); }
 $('#bi').addEventListener('click', e => { const k = e.target.closest('[data-bk]'); if (k) { BIL.i = +k.dataset.bk; BIL.lb = true; $('#dBi').showModal(); biLb(); return; } const b = e.target.closest('[data-b]'); if (!b || b.disabled) return;
@@ -843,9 +879,12 @@ async function biLb() {
   $('#biLbT').innerHTML = `${esc(p.name || 'Bild')}<small>${hm(p.t)}${p.by ? ' · ' + esc(p.by) : ''}</small>`; $('#biLbC').textContent = `Bild ${BIL.i + 1}/${BIL.fotos.length}`;
   $('#biLbP').disabled = $('#biLbP2').disabled = BIL.i <= 0; $('#biLbN').disabled = $('#biLbN2').disabled = BIL.i >= BIL.fotos.length - 1;
   biStrip();
-  const im = $('#biLbI'); im.src = biImg(p.thumb); $('#biLbL').hidden = false;
+  const im = $('#biLbI'), vv = $('#biLbV'); vv.pause(); vv.hidden = !BI_isV(p); im.hidden = BI_isV(p);
+  if (BI_isV(p)) { const u = window.BI ? BI.vidUrl(p) : ''; vv.poster = biImg(p.thumb); if (vv.dataset.id !== p.id) { vv.dataset.id = p.id; u ? vv.src = u : vv.removeAttribute('src'); }
+    $('#biLbL').hidden = !!u; $('#biLbL').textContent = 'Video nicht verfügbar'; return; }
+  im.src = biImg(p.thumb); $('#biLbL').hidden = false; $('#biLbL').textContent = 'Grosses Bild wird geladen …';
   try { const u = await biFull(p); if (BIL.fotos[BIL.i] === p) { im.src = u; $('#biLbL').hidden = true; } } catch (e) { $('#biLbL').textContent = navigator.onLine ? 'Grosses Bild nicht verfügbar' : 'Offline – nur Vorschau'; }
-  const nx = BIL.fotos[BIL.i + 1]; if (nx) biFull(nx).catch(() => {});   // nächstes schon holen
+  const nx = BIL.fotos[BIL.i + 1]; if (nx && !BI_isV(nx)) biFull(nx).catch(() => {});   // nächstes schon holen
 }
 $('#biLbP').onclick = $('#biLbP2').onclick = () => biGo(-1); $('#biLbN').onclick = $('#biLbN2').onclick = () => biGo(1);
 /* Zeile mit allen Vorschaubildern (wie bei den Plänen); aktuelles weiss umrandet, antippen = dieses Bild */
@@ -857,7 +896,7 @@ function biStrip() {
   const cur = st.querySelector('.st.on'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 $('#biR').addEventListener('click', e => { const b = e.target.closest('[data-bi]'); if (b) { BIL.i = +b.dataset.bi; renderBilder(); biLb(); } });
-$('#dBi').addEventListener('close', () => { BIL.lb = false; $('#biLbI').removeAttribute('src'); });
+$('#dBi').addEventListener('close', () => { BIL.lb = false; $('#biLbI').removeAttribute('src'); const v = $('#biLbV'); v.pause(); v.removeAttribute('src'); v.load(); delete v.dataset.id; });
 addEventListener('keydown', e => { if (!BIL.lb) return; if (e.key === 'ArrowLeft') biGo(-1); if (e.key === 'ArrowRight') biGo(1); });
 
 /* ---------- Mittel ----------

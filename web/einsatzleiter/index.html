@@ -367,6 +367,7 @@ dialog.bid{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;bor
 dialog.bid[open]{display:flex}
 .bilb{flex:1;min-height:0;position:relative;display:grid;place-items:center;touch-action:pan-y}
 .bilb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;-webkit-user-drag:none;user-select:none}
+.bilb video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}.bilb video[hidden],.bilb img[hidden]{display:none}
 .bilb .bia{top:calc(50% - 34px);width:56px;height:72px;font-size:44px}.bilb .bia.l{left:12px}.bilb .bia.r{right:12px}
 .bil{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:600;padding:3px 10px;border-radius:8px}
 /* kein Einsatz */
@@ -443,7 +444,7 @@ dialog.bid[open]{display:flex}
   <span class="pvnav"><button type="button" id="biLbP2" aria-label="Bild zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="biLbC"></span><button type="button" id="biLbN2" aria-label="Bild vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
   <a class="btn" href="../bilder/">In Einsatzbilder</a><form method="dialog" style="display:contents"><button class="pri">Zurück zum Einsatzleiter</button></form></div>
   <div class="pvs" id="biR"></div>
-  <div class="bilb" id="biLbS"><img id="biLbI" alt=""><span id="biLbL" class="bil">Grosses Bild wird geladen …</span>
+  <div class="bilb" id="biLbS"><img id="biLbI" alt=""><video id="biLbV" controls playsinline preload="metadata" hidden></video><span id="biLbL" class="bil">Grosses Bild wird geladen …</span>
   <button type="button" class="bia l" id="biLbP" aria-label="Bild zurück">‹</button><button type="button" class="bia r" id="biLbN" aria-label="Bild vor">›</button></div></dialog>
 
 <dialog id="dAp" class="apd" aria-label="Absprachepunkte"><div class="pvbar"><b id="apTitle">Absprachepunkte setzen</b>
@@ -511,7 +512,7 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwoffline.js?v=8"></script>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
-<script src="../bilder/foto.js?v=1"></script>
+<script src="../bilder/foto.js?v=2"></script>
 <script src="../shared/fwpend.js?v=3"></script>
 <script src="../shared/fwverm.js?v=1"></script>
 <script src="../shared/fwmittel.js?v=6"></script>
@@ -520,7 +521,7 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwmayday.js?v=1"></script>
 <script src="../shared/fwelw.js?v=9"></script>
 <script src="felder.js?v=20"></script>
-<script type="module" src="app.js?v=1.38.0"></script>
+<script type="module" src="app.js?v=1.39.0"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
