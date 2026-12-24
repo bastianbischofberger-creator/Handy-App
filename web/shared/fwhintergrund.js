@@ -326,6 +326,54 @@
     if (nacht) for (let k = 0; k < 10; k++) { const x = ((k * 23 + 4) % 100) / 100 * W; g += `<line x1="${f(x)}" y1="${f(H)}" x2="${f(x)}" y2="${f(H * .92)}" stroke="#111a33" stroke-width="2"/><circle cx="${f(x)}" cy="${f(H * .92)}" r="${f(H * .006)}" fill="#ffd27a"/>`; }
     return g;
   }
+  /* Herbstwald in drei Stilen zum Vergleichen (Entwürfe 24.12.): A Ton in Ton, B Nebelschichten, C schmaler Streifen unten */
+  function waldReihe(W, yb, hoch, col, seed) {   // Silhouette: runde Kronen und spitze Tannen nebeneinander
+    let s = seed, d = `M-20 ${f(yb + hoch)}`, x = -20;
+    const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    d += `L-20 ${f(yb)}`;
+    while (x < W + 20) {
+      const w = hoch * (.35 + rnd() * .35), h = hoch * (.5 + rnd() * .5);
+      if (rnd() < .35) d += `L${f(x + w * .5)} ${f(yb - h * 1.15)}L${f(x + w)} ${f(yb)}`;
+      else d += `Q${f(x)} ${f(yb - h)} ${f(x + w * .5)} ${f(yb - h)}Q${f(x + w)} ${f(yb - h)} ${f(x + w)} ${f(yb)}`;
+      x += w * (.7 + rnd() * .2);
+    }
+    return `<path d="${d}L${f(W + 20)} ${f(yb + hoch)}Z" fill="${col}"/>`;
+  }
+  function himmelVerlauf(W, H, c1, c2, id) { return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#${id})"/>`; }
+  function mondSonne(W, H, nacht, rand, col) {
+    const mr = Math.min(rand * .3, H * .07), mx = W - rand / 2, my = H * .3;
+    return nacht ? `<path d="M${f(mx + mr * .2)} ${f(my - mr)}A${f(mr)} ${f(mr)} 0 1 0 ${f(mx + mr * .2)} ${f(my + mr)}A${f(mr * .78)} ${f(mr * .78)} 0 1 1 ${f(mx + mr * .2)} ${f(my - mr)}Z" fill="${col}"/>` : `<circle cx="${f(mx)}" cy="${f(my)}" r="${f(mr * .85)}" fill="${col}"/>`;
+  }
+  function herbstA(W, H, nacht) {   // Ton in Ton: nur Bernstein-/Rostbraun-Töne (nachts Pflaume/Blau)
+    const P = nacht ? ['#231c2e', '#3a2c3e', '#4a3646', '#5c4250', '#6e4f58', '#7f5d62'] : ['#f6e7d3', '#ecd2b2', '#dcb48a', '#c99567', '#b57a4f', '#9c623d'];
+    const rand = randBreite(W);
+    let g = himmelVerlauf(W, H, nacht ? '#1b1626' : '#efdcc4', nacht ? '#3e2f42' : '#f8eee2', 'hgA') + mondSonne(W, H, nacht, rand, nacht ? '#e9d9c9' : '#fbf1de');
+    g += waldReihe(W, H * .62, H * .1, P[2], 5) + `<path d="${welleP(W, H, H * .66, H * .03, W / 4, 1)}" fill="${P[3]}"/>`;
+    g += waldReihe(W, H * .76, H * .13, P[4], 9) + `<path d="${welleP(W, H, H * .8, H * .035, W / 3, 3)}" fill="${P[4]}"/>`;
+    g += waldReihe(W, H * .9, H * .16, P[5], 13) + `<path d="${welleP(W, H, H * .93, H * .02, W / 2.5, 5)}" fill="${P[5]}"/>`;
+    const hb = Math.min(rand * .6, H * .13), hx = rand / 2, hyb = H * .8;
+    g += `<rect x="${f(hx - hb * .4)}" y="${f(hyb - hb * .48)}" width="${f(hb * .8)}" height="${f(hb * .5)}" fill="${P[5]}"/><path d="M${f(hx - hb * .55)} ${f(hyb - hb * .45)}L${f(hx)} ${f(hyb - hb * .88)}L${f(hx + hb * .55)} ${f(hyb - hb * .45)}Z" fill="${P[5]}"/>
+      <rect x="${f(hx - hb * .2)}" y="${f(hyb - hb * .34)}" width="${f(hb * .14)}" height="${f(hb * .14)}" fill="${nacht ? '#f2b04a' : P[1]}"/>`;
+    for (let k = 0; k < 12; k++) g += blatt(((k * 43 + 9) % 100) / 100 * W, H * (.25 + ((k * 31) % 100) / 100 * .4), H * .022, k * 47, P[3]).replace('opacity=".28"', 'opacity=".7"');
+    return g;
+  }
+  function herbstB(W, H, nacht) {   // Nebelschichten: Waldreihen, nach hinten heller, dazwischen Nebel
+    const L = nacht ? ['#3b4660', '#323b55', '#29304a', '#20263e', '#181d33'] : ['#e3d6c6', '#d2b597', '#bf8f66', '#a86c45', '#8a5234'];
+    const neb = nacht ? '#4a5677' : '#f1e8dc', rand = randBreite(W);
+    let g = himmelVerlauf(W, H, nacht ? '#141a30' : '#e9e0d4', nacht ? '#46527a' : '#f6efe6', 'hgB') + mondSonne(W, H, nacht, rand, nacht ? '#dfe6f2' : '#fbf3e3');
+    [.5, .6, .7, .8, .9].forEach((y, i) => {
+      g += waldReihe(W, H * y, H * (.07 + i * .025), L[i], 3 + i * 4);
+      g += `<rect x="0" y="${f(H * y - H * .015)}" width="${W}" height="${f(H * .05)}" fill="${neb}" opacity="${f(.45 - i * .07)}"/>`;
+    });
+    g += `<rect x="0" y="${f(H * .95)}" width="${W}" height="${f(H * .05)}" fill="${L[4]}"/>`;
+    return g;
+  }
+  function herbstC(W, H, nacht) {   // schmaler Streifen unten, darüber nur ruhiger Farbverlauf
+    const rand = randBreite(W);
+    let g = himmelVerlauf(W, H, nacht ? '#1a2140' : '#f3ece3', nacht ? '#3c3552' : '#f2dcc2', 'hgC') + mondSonne(W, H, nacht, rand, nacht ? '#e6e3ee' : '#fbe7c6');
+    g += waldReihe(W, H * .9, H * .07, nacht ? '#3a2f45' : '#d9a273', 21) + waldReihe(W, H * .95, H * .06, nacht ? '#2a2236' : '#b8703f', 25) + `<rect x="0" y="${f(H * .97)}" width="${W}" height="${f(H * .03)}" fill="${nacht ? '#2a2236' : '#b8703f'}"/>`;
+    return g;
+  }
   const wellen = (W, y, h) => { let d = `M0 ${f(y)}`; for (let x = 0; x <= W; x += h * 2) d += `q${f(h * .5)} ${f(-h * .5)} ${f(h)} 0t${f(h)} 0`; return `<path d="${d}" stroke="#4c9fd6" stroke-width="${f(h * .12)}" fill="none" opacity=".25" stroke-linecap="round"/>`; };
 
   /* ---------- Motive (W/H = Bildschirmgrösse; Motive sitzen am Rand, die Mitte gehört den Kacheln) ---------- */
@@ -337,6 +385,9 @@
     fruehlingTag: (W, H) => jahreszeitLand(W, H, 'fruehling', false), fruehlingNacht: (W, H) => jahreszeitLand(W, H, 'fruehling', true),
     sommerTag: (W, H) => jahreszeitLand(W, H, 'sommer', false), sommerNacht: (W, H) => jahreszeitLand(W, H, 'sommer', true),
     herbstTag: (W, H) => jahreszeitLand(W, H, 'herbst', false), herbstNacht: (W, H) => jahreszeitLand(W, H, 'herbst', true),
+    herbstATag: (W, H) => herbstA(W, H, false), herbstANacht: (W, H) => herbstA(W, H, true),
+    herbstBTag: (W, H) => herbstB(W, H, false), herbstBNacht: (W, H) => herbstB(W, H, true),
+    herbstCTag: (W, H) => herbstC(W, H, false), herbstCNacht: (W, H) => herbstC(W, H, true),
     stadtTag: (W, H) => stadt(W, H, false), stadtNacht: (W, H) => stadt(W, H, true),
     winterNacht: (W, H) => winterland(W, H, true),
     winterKristalle: (W, H) => kristall(W * .93, H * .2, H * .17, 6, .2, 8) + kristall(W * .05, H * .66, H * .13, 5, .17, 22) + kristall(W * .97, H * .92, H * .1, 4.5, .15, 0) +
