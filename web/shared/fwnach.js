@@ -13,7 +13,7 @@
    Journal (Bastian: «Eine Alarmstufenerhöhung wird journalisiert!»): Erhöhung (Prio), Nachaufgebot, Eingetroffen, Abbestellt.
 
    FWNach.open(o) / FWNach.mount(el, o), o = {
-     nach: () => journal.nach, put: patch => merge in journale/{id} ({ nach, mittel }), entry: (text, prio) => Journaleintrag,
+     nach: () => journal.nach, mittel: () => journal.mittel (für die Anzahl AdF/Fahrzeuge), put: patch => merge in journale/{id} ({ nach, mittel }), entry: (text, prio) => Journaleintrag,
      info: () => ({ bez, adr, el }), who: () => 'Rolle (Name)', may: () => true, closed: () => false, msg, teilen: name => … } */
 (function () {
   'use strict';
@@ -134,6 +134,11 @@
 .fwna-e a{color:inherit;font-weight:700}
 .fwna-pri{background:#d35400 !important;border-color:#d35400 !important;color:#fff !important}
 .fwna-share{display:flex;flex-direction:column;gap:8px;margin-top:8px}.fwna-share button{justify-content:flex-start;min-height:52px;font-size:17px}
+.fwna-sps{display:flex;flex-wrap:wrap;gap:12px 24px}
+.fwna-sp{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700;color:var(--mute,#5b6166)}
+.fwna-sp .r{display:flex;align-items:center;gap:6px}
+.fwna-sp button{min-width:52px;min-height:52px;padding:0;font-size:24px;font-weight:700}
+.fwna-sp input{width:84px;margin:0;min-height:52px;text-align:center;font:700 28px "Barlow Condensed",sans-serif;padding:2px;color:var(--ink,#16181a)}
 .fwna-page .fwna-b{overflow:visible;padding:0}
 @media(min-width:900px){.fwna-page .fwna-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}}
 .fwna-page .fwna-c{background:var(--card,#fff);border:1px solid var(--line,#d8d4ce);border-radius:12px;padding:4px 14px 14px;margin-bottom:14px}
@@ -153,12 +158,18 @@
   }
   function render() {
     if (!dlg || !O || !(inline || dlg.open)) return;
-    const a = document.activeElement; if (a && dlg.contains(a) && a.matches('input[type=text],input:not([type]),textarea')) { render.pend = true; return; }
+    const a = document.activeElement; if (a && dlg.contains(a) && a.matches('input[type=text],input:not([type]),textarea,[data-vn]')) { render.pend = true; return; }
     render.pend = false;
     const b = dlg.querySelector('.fwna-b');
     b.innerHTML = step ? renderStep() : renderMain();
     const f = dlg.querySelector('.fwna-f'); if (f) f.hidden = !!step;
   }
+  /* Status unterwegs: aufgeboten → Auftrag erhalten → unterwegs (Fahrzeuge gemeldet), aus «Einsatzdaten teilen» (shared/fwrueck.js) */
+  const labAuf = x => { const R = window.FWRueck, st = R ? R.status(x.name, 'auf') : null, I = R && R.info(x.name);
+    return (st && st.k !== 'auf' ? st.lab : 'aufgeboten ' + hm(x.t) + (st && / noch nicht/.test(st.lab) ? ' · noch nicht bestätigt' : '')) + (I && I.r ? ' · ' + R.meldTxt(I.r) : ''); };
+  const exOf = x => { const m = O && O.mittel ? O.mittel() : null, ex = obj(obj(m).ex); return obj(ex[x.id]); };
+  const nz = v => typeof v === 'number' && v >= 0 ? v : null;
+  const anzOf = x => { const y = exOf(x), f = nz(y.fzn), a = nz(y.adf); return [f != null ? f + ' Fz' : '', a != null ? a + ' AdF' : ''].filter(Boolean).join(' · ') + (f != null || a != null ? (y.anzSrc === 'hand' ? '' : ' (noch prüfen)') : ''); };
   function renderMain() {
     const C = cfg(), n = N(), s = sum(n), R = ro();
     // pro Reihe (z. B. «Alst.» und «StrRe.») gilt die zuletzt erhöhte Stufe dieser Reihe
@@ -177,7 +188,7 @@
         return `<button type="button" class="fwna-p" data-p="${esc(x.id)}"${R || ak ? ' disabled' : ''}><span>${esc(x.name)}<small>${esc(x.info || '')}</small></span><em>${ak ? (ak.st === 'vor' ? 'vor Ort' : 'aufgeboten') : 'Aufbieten →'}</em></button>`; }).join('')}</div></details>`; }).join('')
       : '<p class="fwna-e">Noch keine Partner. In Einstellungen › Grunddaten › Partner &amp; Externe erfassen oder unten direkt eintragen.</p>';
     const auf = s.L.length ? `<div class="fwna-a">${s.L.slice().reverse().map(x => `<div class="fwna-ai ${x.st}"><b>${esc(x.name)}</b>${x.bem ? ' · ' + esc(x.bem) : ''}
-      <small><span class="lab">${x.st === 'vor' ? 'vor Ort seit ' + hm(x.tv) : x.st === 'ab' ? 'abbestellt ' + hm(x.ta) : 'aufgeboten ' + hm(x.t)}</span>${x.stufe ? ' · ' + esc(x.stufe) : ''}${x.st !== 'auf' ? ' · aufgeboten ' + hm(x.t) : ''}</small>
+      <small><span class="lab">${x.st === 'vor' ? 'vor Ort seit ' + hm(x.tv) : x.st === 'ab' ? 'abbestellt ' + hm(x.ta) : esc(labAuf(x))}</span>${x.st === 'vor' && anzOf(x) ? ' · ' + esc(anzOf(x)) : ''}${x.stufe ? ' · ' + esc(x.stufe) : ''}${x.st !== 'auf' ? ' · aufgeboten ' + hm(x.t) : ''}</small>
       ${R || x.st === 'ab' ? (isWehr(x.gruppe) && x.st !== 'ab' && O.teilen ? `<div class="fwna-ab"><button type="button" data-sh="${esc(x.name)}">Einsatzdaten teilen</button></div>` : '') : `<div class="fwna-ab">${x.st === 'auf' ? `<button type="button" data-vor="${esc(x.id)}">✓ Vor Ort</button><button type="button" class="danger" data-abb="${esc(x.id)}">Abbestellen</button>` : ''}${isWehr(x.gruppe) && O.teilen ? `<button type="button" data-sh="${esc(x.name)}">Einsatzdaten teilen</button>` : ''}</div>`}</div>`).join('')}</div>`
       : '<p class="fwna-e">Noch niemand nachalarmiert.</p>';
     return `${nzBox()}<div class="fwna-main"><div class="fwna-c">
@@ -202,6 +213,13 @@
   }
   function renderStep() {
     const st = step;
+    if (st.kind === 'vor') {
+      const sp = (k, lab, max) => `<label class="fwna-sp"><span>${lab}</span><span class="r"><button type="button" data-vd="${k}:-1" aria-label="${lab} eins weniger">−</button><input type="number" inputmode="numeric" min="0" max="${max}" data-vn="${k}" value="${st[k] == null ? '' : st[k]}" placeholder="–"><button type="button" data-vd="${k}:1" aria-label="${lab} eins mehr">+</button></span></label>`;
+      return `<div class="fwna-step"><div class="fwna-sec">EINGETROFFEN</div><div class="fwna-cur"><div><b>${esc(st.name)}</b>${st.meld ? `<em>Gemeldet: ${esc(st.meld)}</em>` : ''}</div></div>
+        <div class="fwna-sec">MIT WIE VIELEN IST SIE VOR ORT?</div><div class="fwna-sps">${sp('fzn', 'Fahrzeuge', 99)}${sp('adf', 'AdF', 999)}</div>
+        <p class="fwna-note">Kommt mit der Uhrzeit ins Journal und zu den Mitteln (dort später änderbar). Weisst du es noch nicht: «Ohne Anzahl» – die Organisation steht dann bei den Mitteln auf «noch prüfen».</p>
+        <div class="fwna-stepf"><button type="button" data-a="zurueck">Abbrechen</button><button type="button" data-a="vor0">Ohne Anzahl</button><button type="button" class="fwna-pri" data-a="vor">✓ Vor Ort – ins Journal</button></div></div>`;
+    }
     if (st.kind === 'teilen') return `<div class="fwna-step"><div class="fwna-sec">AUFGEBOTEN ✓</div><h3 style="font:700 24px/1.15 'Barlow Condensed',sans-serif;margin:0 0 6px">Einsatzdaten teilen?</h3>
       <p style="margin:0">Die Nachbarwehr bekommt einen Link und sieht die Einsatzdaten <b>nur an</b>. Deine Standard-Auswahl aus den Einstellungen ist schon angehakt, du kannst sie noch anpassen.</p>
       <div class="fwna-share">${st.names.map(x => `<button type="button" class="fwna-pri" data-sh="${esc(x)}">Ja, mit ${esc(x)} teilen →</button>`).join('')}<button type="button" data-a="fertig">Nein, jetzt nicht</button></div></div>`;
@@ -249,8 +267,18 @@
     if (ro()) return; const x = liste(N()).find(y => y.id === id); if (!x) return;
     const now = Date.now(), by = O.who();
     if (neu === 'vor') {
-      O.put({ nach: { auf: { [id]: { st: 'vor', tv: now, byV: by } } }, mittel: { ex: { [id]: { ein: true, war: true, auf: false, name: x.name, gruppe: x.gruppe, t: now, by, ...(x.frei ? { frei: true } : {}) } } } });
-      O.entry(`Eingetroffen: ${x.name}`, false);
+      const y = exOf(x), I = window.FWRueck && FWRueck.info(x.name), r = I && I.r;
+      step = { kind: 'vor', id, name: x.name, fzn: nz(y.fzn) != null ? y.fzn : r && nz(r.fzn) != null ? r.fzn : null, adf: nz(y.adf), meld: r ? FWRueck.meldTxt(r) : '' };
+      render(); top(); return;
+    }
+    if (neu === 'vor!') {
+      const st = step || {}, mit = st.mit, fzn = mit ? st.fzn : null, adf = mit ? st.adf : null;
+      const anz = mit && (fzn != null || adf != null) ? { fzn, adf, anzSrc: 'hand', anzBy: by, anzT: now } : {};
+      step = null;
+      O.put({ nach: { auf: { [id]: { st: 'vor', tv: now, byV: by } } }, mittel: { ex: { [id]: { ein: true, war: true, auf: false, name: x.name, gruppe: x.gruppe, t: now, by, ...anz, ...(x.frei ? { frei: true } : {}) } } } });
+      const at = [fzn != null ? fzn + (fzn === 1 ? ' Fahrzeug' : ' Fahrzeugen') : '', adf != null ? adf + ' AdF' : ''].filter(Boolean).join(' und ');
+      O.entry(`Eingetroffen: ${x.name}${at ? ' mit ' + at : ''}`, false);
+      render(); return;
     } else {
       if (!confirm(`«${x.name}» abbestellen? Das steht dann im Journal. Die ${nzName()} musst du selbst informieren.`)) return;
       O.put({ nach: { auf: { [id]: { st: 'ab', ta: now, byA: by } } }, mittel: { ex: { [id]: { ein: false, war: false, auf: false, name: x.name, gruppe: x.gruppe, t: now, by, ...(x.frei ? { frei: true, weg: true } : {}) } } } });
@@ -268,7 +296,8 @@
     dlg.addEventListener('click', e => {
       if (!inline && e.target === dlg) return dlg.close();
       const a = e.target.closest('[data-a]');
-      if (a) { const k = a.dataset.a; if (k === 'schliessen') return dlg.close(); if (k === 'zurueck' || k === 'fertig') { step = null; return render(); } if (k === 'ok') return confirmStep(); }
+      if (a) { const k = a.dataset.a; if (k === 'schliessen') return dlg.close(); if (k === 'zurueck' || k === 'fertig') { step = null; return render(); } if (k === 'ok') return confirmStep(); if ((k === 'vor' || k === 'vor0') && step && step.kind === 'vor') { step.mit = k === 'vor'; return setStatus(step.id, 'vor!'); } }
+      const vd = e.target.closest('[data-vd]'); if (vd && step && step.kind === 'vor') { const [f, d] = vd.dataset.vd.split(':'); step[f] = Math.max(0, (step[f] || 0) + +d); const i = dlg.querySelector(`[data-vn="${f}"]`); if (i) i.value = step[f]; return; }
       const sh = e.target.closest('[data-sh]'); if (sh && O.teilen) { step = null; if (!inline) dlg.close(); return O.teilen(sh.dataset.sh); }
       if (ro()) return;
       const s = e.target.closest('[data-stufe]'); if (s) return stepStufe(s.dataset.stufe);
@@ -277,7 +306,8 @@
       const ab = e.target.closest('[data-abb]'); if (ab) return setStatus(ab.dataset.abb, 'ab');
     });
     dlg.addEventListener('change', e => { const c = e.target.closest('[data-sel]'); if (c && step) { c.checked ? step.sel.add(c.dataset.sel) : step.sel.delete(c.dataset.sel); const t = dlg.querySelector('#fwnaTxt'); if (t) t.textContent = text(); } });
-    dlg.addEventListener('input', e => { if (e.target.matches('[data-bedarf]') && step) { step.bedarf = e.target.value; const t = dlg.querySelector('#fwnaTxt'); if (t) t.textContent = text(); } });
+    dlg.addEventListener('input', e => { if (e.target.matches('[data-vn]') && step && step.kind === 'vor') { const v = e.target.value.trim(); step[e.target.dataset.vn] = v === '' ? null : Math.max(0, Math.min(999, Math.round(+v) || 0)); return; }
+      if (e.target.matches('[data-bedarf]') && step) { step.bedarf = e.target.value; const t = dlg.querySelector('#fwnaTxt'); if (t) t.textContent = text(); } });
     dlg.addEventListener('toggle', e => { const g = e.target.closest && e.target.closest('.fwna-g'); if (g) { if (g.open) opened.add(g.dataset.g); else opened.delete(g.dataset.g); } }, true);
     dlg.addEventListener('submit', e => {
       const f = e.target.closest('.fwna-neu'); if (!f) return; e.preventDefault(); if (ro()) return;

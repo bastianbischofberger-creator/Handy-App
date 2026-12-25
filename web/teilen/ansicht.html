@@ -66,6 +66,22 @@ a.tel{display:inline-flex;min-height:48px;align-items:center;padding:8px 16px;bo
 .end b{font:700 28px "Barlow Condensed",sans-serif;display:block;margin-bottom:6px}
 footer{text-align:center;font-size:13px;color:var(--mute);margin-top:16px}
 @media(max-width:520px){.top h1 small{display:none}}
+/* Rückmeldung an die Einsatzleitung (zuoberst): «Auftrag erhalten» + «Mit welchen Fahrzeugen» */
+#rq{padding:12px max(3vw,12px) 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+@media(max-width:760px){#rq{grid-template-columns:1fr}}
+.rqc{background:var(--card);border:3px solid var(--red);border-radius:12px;padding:14px}
+.rqc.done{border-color:var(--ok)}
+.rqc h2{cursor:default;margin-bottom:6px}
+.rqc p{margin:0 0 10px}
+.rqc label{display:block;font-size:14px;font-weight:700;color:var(--mute);margin:8px 0 4px}
+.rqc input{width:100%;font:17px Barlow,sans-serif;min-height:48px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+.rqc .row{display:flex;align-items:center;gap:8px}
+.rqc .row input{width:96px;text-align:center;font:700 28px "Barlow Condensed",sans-serif;padding:2px}
+.rqc .row button{min-width:56px;min-height:56px;font-size:26px;font-weight:700;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+.rqb{display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;margin-top:12px;border:0;border-radius:10px;background:var(--ok);color:#fff;font:700 20px Barlow,sans-serif;cursor:pointer}
+.rqb:disabled{opacity:.6}
+.rqok{font-weight:700;color:var(--ok);font-size:17px}
+.rqerr{color:var(--red);font-weight:700;margin-top:8px}
 </style>
 </head>
 <body>
@@ -76,12 +92,13 @@ footer{text-align:center;font-size:13px;color:var(--mute);margin-top:16px}
   <span class="sync" id="badge">Lädt …</span>
 </header>
 <div class="info" id="info" hidden></div>
+<section id="rq" hidden></section>
 <main id="main">
   <div class="card end"><b>Einsatzdaten werden geladen …</b><span class="mute">Einen Moment bitte.</span></div>
 </main>
 <script src="config.js?v=1.0.0"></script>
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="../shared/lagetypen.js?v=3"></script>
-<script type="module" src="ansicht.js?v=2.0.0"></script>
+<script type="module" src="ansicht.js?v=2.1.0"></script>
 </body>
 </html>

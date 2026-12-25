@@ -2,7 +2,10 @@
    eine Freigabe aus dem Link – live, solange sie aktiv und gültig ist.
    Aufbau wie der Einsatzleiter (Bastian 2026-12-22): roter Kopf mit Einsatz, Adresse, Uhr und Live-Status, darunter
    zuklappbare Felder. Gezeigt wird nur, was freigegeben ist. Alles NUR ZUM ANSEHEN: keine Knöpfe zum Bearbeiten,
-   keine Schnellwahl, keine Links in die internen Apps. (Spätere Rechte pro Freigabe: Feld sh.rechte, heute immer leer.) */
+   keine Schnellwahl, keine Links in die internen Apps.
+   Einzige Eingaben (Bastian 2026-12-25, nur wenn beim Teilen angehakt): zuoberst «Auftrag erhalten» bestätigen (sh_ok, eine pro Gerät,
+   Name freiwillig) und melden, mit welchen Fahrzeugen sie anrücken (sh_rueck, eine pro Freigabe, bis zur Ankunft änderbar).
+   Nach AdF wird nicht gefragt. «Seite geöffnet» zählt nicht als Bestätigung (Mailprogramme öffnen Links manchmal selbst). */
 const CFG = window.SH_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -17,11 +20,12 @@ function ende(t, s) {
   $('#badge').textContent = 'Nicht verfügbar'; $('#badge').className = 'sync err'; $('#info').hidden = true;
   if (map) { map.remove(); map = null; }
   $('#main').innerHTML = `<div class="card end"><b>${esc(t)}</b><span class="mute">${esc(s)}</span></div>`;
+  $('#rq').hidden = true;
 }
 if (!/^[a-z0-9]{20,40}$/.test(k)) ende('Ungültiger Link', 'Bitte den Link bzw. QR-Code der Feuerwehr erneut verwenden.');
 else boot();
 
-let map = null, lay = null, sh = null, fit = true, online = false;
+let map = null, lay = null, sh = null, fit = true, online = false, FB = null;
 async function boot() {
   try {
     const [appM, Au, F] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]);
@@ -29,15 +33,68 @@ async function boot() {
     const auth = Au.getAuth(app);
     if (!auth.currentUser) await Au.signInAnonymously(auth);
     const fs = F.getFirestore(app);
+    FB = { F, fs, uid: auth.currentUser.uid };
+    // Schon bestätigt / gemeldet? (auch von einer anderen Person der gleichen Organisation: die Fahrzeugmeldung gilt pro Link)
+    F.getDoc(F.doc(fs, 'sh_ok', k + '_' + FB.uid)).then(d => { if (d.exists()) { RQ.ok = d.data(); RQ.name = RQ.name || RQ.ok.name || ''; rqRender(); } }).catch(() => {});
+    F.getDoc(F.doc(fs, 'sh_rueck', k)).then(d => { if (d.exists()) { RQ.r = d.data(); if (!RQ.edit) { RQ.fzn = RQ.r.fzn; RQ.fz = RQ.r.fz || ''; RQ.min = RQ.r.min ?? null; } rqRender(); } }).catch(() => {});
     F.onSnapshot(F.doc(fs, 'sh_freigaben', k), { includeMetadataChanges: true }, d => {
       online = !d.metadata || !d.metadata.fromCache;
       if (!d.exists()) return ende('Freigabe nicht gefunden', 'Der Link ist ungültig oder wurde gelöscht.');
-      sh = d.data(); render();
+      sh = d.data(); render(); rqRender();
     }, () => ende('Freigabe beendet oder abgelaufen', 'Die Feuerwehr hat diese Freigabe beendet oder sie ist nicht mehr gültig.'));
   } catch (e) { ende('Keine Verbindung', 'Bitte Internetverbindung prüfen und die Seite neu laden.'); }
 }
 addEventListener('online', () => sh && renderBadge()); addEventListener('offline', () => sh && renderBadge());
 setInterval(() => { if (sh) { if (Date.now() > sh.bis) ende('Freigabe abgelaufen', 'Die Gültigkeit dieser Freigabe ist abgelaufen.'); else renderBadge(); } }, 30000);
+
+/* ---------- Rückmeldung an die Einsatzleitung ---------- */
+const RQ = { ok: null, r: null, name: (() => { try { return localStorage.getItem('sh-rq-name') || ''; } catch (e) { return ''; } })(), fzn: null, fz: '', min: null, edit: false, busy: '', err: '' };
+function rqRender() {
+  const box = $('#rq'), f = sh && sh.felder || [], wOk = f.includes('ok'), wR = f.includes('rueck');
+  if (!sh || !sh.aktiv || Date.now() > sh.bis || (!wOk && !wR)) { box.hidden = true; return; }
+  const a = document.activeElement; if (a && box.contains(a) && a.matches('input')) return;   // nicht neu zeichnen, solange jemand tippt
+  box.hidden = false;
+  const ok = RQ.ok, r = RQ.r, num = v => v == null || v === '' ? '' : v;
+  const cOk = !wOk ? '' : ok ? `<div class="rqc done"><h2>✓ Auftrag erhalten</h2><p class="rqok">Bestätigt um ${hm(ok.t)}${ok.name ? ' von ' + esc(ok.name) : ''}.</p><p class="mute small">Die Einsatzleitung sieht das. Die Einsatzdaten unten bleiben laufend aktuell.</p></div>`
+    : `<div class="rqc"><h2>Auftrag erhalten?</h2><p>Bitte zuerst bestätigen, dass ihr den Auftrag erhalten habt. Die Einsatzleitung sieht dann «Auftrag erhalten».</p>
+      <label for="rqName">Name / Funktion (freiwillig)</label><input id="rqName" maxlength="60" autocomplete="name" value="${esc(RQ.name)}" placeholder="z. B. Kdt Muster">
+      <button type="button" class="rqb" id="rqOk"${RQ.busy === 'ok' ? ' disabled' : ''}>✓ Auftrag erhalten</button>${RQ.err === 'ok' ? '<p class="rqerr">Senden ging nicht. Bitte Internet prüfen und nochmals tippen.</p>' : ''}</div>`;
+  const cR = !wR ? '' : `<div class="rqc${r ? ' done' : ''}"><h2>Mit welchen Fahrzeugen rückt ihr an?</h2>
+      ${r ? `<p class="rqok">Gemeldet um ${hm(r.t)}${r.name ? ' von ' + esc(r.name) : ''}: ${esc([r.fzn != null ? r.fzn + ' Fahrzeug' + (r.fzn === 1 ? '' : 'e') : '', r.fz, r.min ? 'in ca. ' + r.min + ' Min' : ''].filter(Boolean).join(' · '))}</p><p class="mute small">Ändert sich etwas, unten anpassen und nochmals melden.</p>` : '<p>Die Einsatzleitung plant damit. Die Anzahl Personen braucht es nicht.</p>'}
+      <label for="rqFzn">Anzahl Fahrzeuge</label><div class="row"><button type="button" data-rqd="-1" aria-label="Eins weniger">−</button><input id="rqFzn" type="number" inputmode="numeric" min="0" max="99" value="${num(RQ.fzn)}" placeholder="–"><button type="button" data-rqd="1" aria-label="Eins mehr">+</button></div>
+      <label for="rqFz">Welche Fahrzeuge</label><input id="rqFz" maxlength="200" value="${esc(RQ.fz)}" placeholder="z. B. TLF, HLF, ADL">
+      <label for="rqMin">Eintreffen in ca. … Minuten (freiwillig)</label><input id="rqMin" type="number" inputmode="numeric" min="0" max="600" value="${num(RQ.min)}" placeholder="z. B. 15">
+      ${wOk ? '' : `<label for="rqName2">Name / Funktion (freiwillig)</label><input id="rqName2" maxlength="60" value="${esc(RQ.name)}">`}
+      <button type="button" class="rqb" id="rqSend"${RQ.busy === 'r' ? ' disabled' : ''}>${r ? 'Änderung melden' : 'Fahrzeuge melden'}</button>${RQ.err === 'r' ? '<p class="rqerr">Senden ging nicht. Bitte Internet prüfen und nochmals tippen.</p>' : RQ.err === 'r0' ? '<p class="rqerr">Bitte Anzahl oder welche Fahrzeuge angeben.</p>' : ''}</div>`;
+  box.innerHTML = cOk + cR;
+}
+const rqVal = () => {
+  const n = id => { const e = $(id); if (!e) return undefined; const v = e.value.trim(); return v === '' ? null : Math.max(0, Math.round(+v) || 0); };
+  if ($('#rqFzn')) { const v = n('#rqFzn'); RQ.fzn = v == null ? null : Math.min(99, v); }
+  if ($('#rqMin')) { const v = n('#rqMin'); RQ.min = v == null ? null : Math.min(600, v); }
+  if ($('#rqFz')) RQ.fz = $('#rqFz').value.trim().slice(0, 200);
+  const nm = $('#rqName') || $('#rqName2'); if (nm) { RQ.name = nm.value.trim().slice(0, 60); try { localStorage.setItem('sh-rq-name', RQ.name); } catch (e) {} }
+};
+$('#rq').addEventListener('input', () => { RQ.edit = true; rqVal(); });
+$('#rq').addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!a || !$('#rq').contains(a)) rqRender(); }, 0));
+$('#rq').addEventListener('click', async e => {
+  const d = e.target.closest('[data-rqd]'); if (d) { rqVal(); RQ.edit = true; RQ.fzn = Math.max(0, Math.min(99, (RQ.fzn || 0) + +d.dataset.rqd)); $('#rqFzn').value = RQ.fzn; return; }
+  if (!FB || !sh) return;
+  const base = { k, fw: sh.fw ?? null, emp: sh.emp, uid: FB.uid };
+  if (e.target.closest('#rqOk')) {
+    rqVal(); RQ.busy = 'ok'; RQ.err = ''; rqRender();
+    const o = { ...base, name: RQ.name, t: Date.now() };
+    try { await FB.F.setDoc(FB.F.doc(FB.fs, 'sh_ok', k + '_' + FB.uid), o); RQ.ok = o; } catch (x) { RQ.err = 'ok'; }
+    RQ.busy = ''; return rqRender();
+  }
+  if (e.target.closest('#rqSend')) {
+    rqVal(); if (RQ.fzn == null && !RQ.fz) { RQ.err = 'r0'; return rqRender(); }
+    RQ.busy = 'r'; RQ.err = ''; rqRender();
+    const o = { ...base, name: RQ.name, fz: RQ.fz, t: Date.now(), ...(RQ.fzn != null ? { fzn: RQ.fzn } : {}), ...(RQ.min ? { min: RQ.min } : {}) };
+    try { await FB.F.setDoc(FB.F.doc(FB.fs, 'sh_rueck', k), o); RQ.r = o; RQ.edit = false; } catch (x) { RQ.err = 'r'; }
+    RQ.busy = ''; return rqRender();
+  }
+});
 
 function renderBadge() {
   const min = Math.round((Date.now() - sh.upd) / 60000), b = $('#badge');
@@ -75,7 +132,7 @@ function render() {
   $('#hT').innerHTML = `${esc(d.einsatz || 'Einsatzdaten')}<small>${esc([d.adresse, d.el ? 'EL ' + d.el : '', d.alarm ? 'Alarm ' + dhm(d.alarm) : ''].filter(Boolean).join(' · ') || (window.FWPlattform ? FWPlattform.name() : ''))}</small>`;
   document.title = (d.einsatz ? d.einsatz + ' – ' : '') + 'Einsatzdaten';
   $('#info').hidden = false;
-  $('#info').innerHTML = `<span>Einsatzdaten für <b>${esc(sh.emp)}</b></span><span class="ro">Nur Ansicht</span><span class="mute">Gültig bis ${sh.bisArt === 'ende' ? 'Einsatzende' : dhm(sh.bis)}${sh.mode === 'live' ? ' · wird laufend aktualisiert' : ' · Momentaufnahme'}</span>`;
+  $('#info').innerHTML = `<span>Einsatzdaten für <b>${esc(sh.emp)}</b></span><span class="ro">${(sh.felder || []).some(x => x === 'ok' || x === 'rueck') ? 'Nur Ansicht · Rückmeldung oben' : 'Nur Ansicht'}</span><span class="mute">Gültig bis ${sh.bisArt === 'ende' ? 'Einsatzende' : dhm(sh.bis)}${sh.mode === 'live' ? ' · wird laufend aktualisiert' : ' · Momentaufnahme'}</span>`;
 
   if (d.asue && d.asue.notfall) out.push('<div class="not full">ATEMSCHUTZ-NOTFALL</div>');
   let sk = null; try { sk = d.skizze ? JSON.parse(d.skizze) : null; } catch (e) {}

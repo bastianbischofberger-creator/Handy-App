@@ -2,7 +2,7 @@
    Erstellt Freigaben (Firestore «sh_freigaben», ID = geheimer Schlüssel) mit ausgewählten Feldern.
    Live: Dieses Gerät liest laufend Einsatz (Startseite), Atemschutzüberwachung, Journal und Sperren und schreibt eine Kopie
    der gewählten Felder in die Freigabe. Momentaufnahme: einmalige Kopie. Empfänger: ansicht.html?k=… */
-const VERSION = '1.4.2';
+const VERSION = '1.5.0';
 const CFG = window.SH_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -14,6 +14,7 @@ const key = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); ret
 function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); if (t) msg.t = setTimeout(() => m.textContent = '', 4000); }
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
 const fwRead = () => { try { const e = JSON.parse(localStorage.getItem('fw-einsatz')); return e && e.bez ? e : null; } catch (e) { return null; } };
+const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {} return z && (z.rolle || z.name) ? (z.rolle && z.name ? `${z.rolle} (${z.name})` : z.rolle || z.name) : (S.user && S.user.email) || 'unbekannt'; };
 const SAFE_MAX = 24 * 3600000;
 // Geräte-Kennung: Live-Daten und «bis Einsatzende» verwaltet nur das Gerät, das die Freigabe erstellt hat
 const DEV = (() => { try { let d = localStorage.getItem('sh-dev'); if (!d) { d = Math.random().toString(36).slice(2, 12); localStorage.setItem('sh-dev', d); } return d; } catch (e) { return 'x'; } })(); // «bis Einsatzende» läuft spätestens nach 24 h ab
@@ -76,6 +77,7 @@ let srcFw = null, unsub = [];
 async function watchSources() {
   const FW = fwRead(); const k = FW ? 'fw-' + FW.t : null;
   if (k === srcFw) return; srcFw = k; unsub.forEach(u => u()); unsub = []; S.src = { asue: null, journal: [], sperren: S.src.sperren, lk: null, ap: null, mittel: null };
+  rueckStart();
   if (!FW) return;
   // Lageskizze (Lagekarte), Absprachepunkte (Einsatzleiter) und Mittelübersicht (Journal-Dokument) – gleiche Dokumente wie im Einsatzleiter
   const jk = 'fw' + FW.t, soft = () => {};
@@ -100,6 +102,21 @@ async function watchSources() {
     } else S.src.journalHinweis = 'Journal auf diesem Gerät nicht angemeldet';
   } catch (e) {}
 }
+/* Rückmeldungen der Empfänger (shared/fwrueck.js): «Auftrag erhalten» und gemeldete Fahrzeuge – hier anzeigen und ins Journal */
+function rueckStart() {
+  if (!window.FWRueck) return;
+  const FW = fwRead(), jk = FW ? 'fw' + FW.t : null;
+  FWRueck.start({ F, fs, fw: FW ? 'fw-' + FW.t : null,
+    entry: jk ? (id, t, text) => F.setDoc(F.doc(fs, 'journale', jk, 'eintraege', id), { id, t, text, src: 'teilen', who: 'Einsatzdaten teilen', dev: 'Einsatzdaten teilen', created: t }) : null });
+}
+if (window.FWRueck) FWRueck.onChange(() => renderList());
+const rueckHtml = sh => {
+  if (!window.FWRueck) return '';
+  const D = FWRueck.data(), ok = D.ok.filter(x => x.k === sh.id).sort((a, b) => a.t - b.t), r = D.r.find(x => x.id === sh.id), f = sh.felder || [];
+  const a = f.includes('ok') ? (ok.length ? `<span class="small rq ok">✓ ${esc(FWRueck.okTxt(ok.map(x => ({ name: x.name, t: x.t }))))}</span>` : '<span class="small rq">Auftrag noch nicht bestätigt</span>') : '';
+  const b = f.includes('rueck') ? (r ? `<span class="small rq ok">Gemeldet ${hm(r.t)}: ${esc(FWRueck.meldTxt(r))}</span>` : '<span class="small mute">Noch keine Fahrzeugmeldung</span>') : '';
+  return a + b;
+};
 let sperrUnsub = null;
 function watchSperren() {
   if (sperrUnsub) return;
@@ -194,7 +211,7 @@ function renderList() {
     return `<li><div><span class="st${abg ? ' off' : ''}">${abg ? 'ABGELAUFEN' : sh.mode === 'live' ? 'LIVE' : 'MOMENTAUFNAHME'}</span><b>${esc(sh.emp)}</b></div>
       <span class="mute small">${sh.felder.map(k => (FIELDS.find(f => f[0] === k) || [, k])[1]).join(' · ')}</span>
       <span class="small">Gültig bis ${sh.bisArt === 'ende' ? 'Einsatzende (spätestens ' + dhm(sh.bis) + ')' : dhm(sh.bis)} · Stand ${sh.upd ? hm(sh.upd) : '–'}</span>
-      ${sh.dev !== DEV ? '<span class="small mute">Erstellt auf einem anderen Gerät – Live-Daten kommen von dort.</span>' : ''}${fsLage(sh)}
+      ${rueckHtml(sh)}${sh.dev !== DEV ? '<span class="small mute">Erstellt auf einem anderen Gerät – Live-Daten kommen von dort.</span>' : ''}${fsLage(sh)}
       <div class="btns"><button type="button" data-q="${sh.id}">QR / Link</button>${sh.mode === 'live' && sh.dev === DEV ? `<button type="button" data-l="${sh.id}">Lagemeldung ändern</button>` : ''}<button type="button" class="danger" data-x="${sh.id}">Beenden</button></div></li>`; }).join('')
     : '<li class="mute">Keine aktiven Freigaben.</li>';
 }
@@ -221,12 +238,14 @@ $('#bNew').onclick = async () => {
   else bis = now + (+bisSel) * 3600000;
   const sh = { emp, mode, felder: [...fsel], bisArt: bisSel, bis, aktiv: true, created: now, upd: now, by: S.user.email, fw: FW ? 'fw-' + FW.t : null,
     lage: $('#lage').value.trim(), treff: $('#treff').value.trim(), tel: $('#tel').value.trim(), dev: DEV,
-    rechte: {} }; // vorbereitet für später (z. B. journal, mittel) – heute immer leer: Empfänger sehen nur an
+    rechte: { ...(fsel.has('ok') ? { ok: true } : {}), ...(fsel.has('rueck') ? { rueck: true } : {}) } }; // Empfänger sehen nur an; einzig «Auftrag erhalten» und Fahrzeugmeldung (eigene Sammlungen)
   const mail = $('#mail').value.trim(); if (mail && !FWTeilen.mailOk(mail)) { $('#fErr').textContent = 'Die Mailadresse stimmt nicht (z. B. name@feuerwehr.ch).'; return; }
   if (mail) sh.mail = mail;
   sh.data = build(sh);
   const id = key();
-  try { $('#bNew').disabled = true; await F.setDoc(F.doc(SH, id), sh); showQr({ id, ...sh }); $('#lage').value = ''; fselGeaendert = false; fsel = new Set(FWTeilen.standard()); renderForm(); }
+  try { $('#bNew').disabled = true; await F.setDoc(F.doc(SH, id), sh); showQr({ id, ...sh });
+    // Journal (Bastian 2026-12-25): mit wem geteilt wurde
+    if (FW) F.setDoc(F.doc(fs, 'journale', 'fw' + FW.t, 'eintraege', 'sh-' + id), { id: 'sh-' + id, t: now, text: `Einsatzdaten geteilt mit ${emp}${sh.felder.includes('ok') ? ' (Empfang bestätigen lassen)' : ''}`, src: 'teilen', who: who(), dev: 'Einsatzdaten teilen', created: now }).catch(() => {}); $('#lage').value = ''; fselGeaendert = false; fsel = new Set(FWTeilen.standard()); renderForm(); }
   catch (e2) { fail(e2); $('#fErr').textContent = S.err; }
   $('#bNew').disabled = false;
 };
@@ -246,6 +265,7 @@ $('#qMail').onclick = () => {
   const bis = sh.bisArt === 'ende' ? 'bis Einsatzende (spätestens ' + dhm(sh.bis) + ')' : 'bis ' + dhm(sh.bis);
   const subj = `Einsatzdaten ${kurz}${FW && FW.bez ? ': ' + FW.bez : ''}`;
   const body = [`Hallo ${sh.emp}`, '', `Hier sind unsere aktuellen Einsatzdaten${FW && FW.adr ? ' (' + FW.adr + ')' : ''}:`, url(sh.id), '',
+    ...(sh.felder.includes('ok') || sh.felder.includes('rueck') ? [[sh.felder.includes('ok') ? 'Bitte im Link zuoberst «Auftrag erhalten» bestätigen' : '', sh.felder.includes('rueck') ? 'melden, mit welchen Fahrzeugen ihr anrückt' : ''].filter(Boolean).join(' und ') + '.', ''] : []),
     `Der Link gilt ${bis}.`, sh.mode === 'live' ? 'Die Daten werden laufend aktualisiert, die Seite einfach offen lassen oder neu laden.' : 'Es ist eine Momentaufnahme.', '',
     'Freundliche Grüsse', kurz].join('\n');
   const an = sh.mail || partnerMail(sh.emp);
