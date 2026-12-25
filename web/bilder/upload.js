@@ -86,6 +86,10 @@ async function upload(files) {
     } catch (e) { $('#mErr').textContent = e && e.code === 'permission-denied' ? 'Hochladen nicht erlaubt – ist das Hochladen noch offen?' : !navigator.onLine ? 'Keine Internetverbindung – bitte später nochmals.' : 'Ein Bild konnte nicht hochgeladen werden.'; }
   }
   pr.textContent = ok ? `✓ ${ok} Bild${ok === 1 ? '' : 'er'} hochgeladen.` : 'Nichts hochgeladen.';
+  // ins Journal des Einsatzes: ein Eintrag für alle Bilder dieses Hochladens, Autor = Name (Regeln: nur solange das Hochladen offen ist)
+  const jid = ok && EV && BI.jId(EV.fw);
+  if (jid) { const xid = 'bild-' + BI.uid(), t = Date.now();
+    F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', xid), { id: xid, t, text: BI.jText(Math.min(ok, 99), 'per QR-Code hochgeladen'), src: 'bilder', who: String(ME.name || '').slice(0, 60), created: t, bi: eid }).catch(() => {}); }
   setTimeout(() => pr.hidden = true, 5000);
 }
 boot();

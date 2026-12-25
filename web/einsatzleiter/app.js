@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.40.1';
+const VERSION = '1.41.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -783,7 +783,8 @@ async function biCam(files) {
       b.commit().catch(soft); ok++;
     } catch (e) { msg('Foto konnte nicht gelesen werden'); }
   }
-  if (ok) msg(navigator.onLine ? '✓ Foto gespeichert' : 'Foto gespeichert – wird hochgeladen, sobald Internet da ist');
+  if (ok) { msg(navigator.onLine ? '✓ Foto gespeichert' : 'Foto gespeichert – wird hochgeladen, sobald Internet da ist');
+    jEntry(BI.jText(ok, 'mit der Kamera aufgenommen'), 'bilder'); }   // ins Journal (Bastian 2026-12-25), ein Eintrag pro Aufnahme
 }
 $('#biC').addEventListener('click', e => { e.stopPropagation();
   if (!S.E) return msg('Kein Einsatz geöffnet'); if (S.E.closed) return msg('Einsatz ist beendet – keine Fotos mehr');
@@ -820,7 +821,7 @@ async function biVideo(f) {
     const th = await BI.vidThumb(f);
     const up = await BI.vidUpload(FAPP, id, fid, f, x => { const pc = Math.floor(x * 100); if (pc !== last) { last = pc; msg(`Video wird hochgeladen … ${pc} % – App offen lassen`); } });
     await F.setDoc(F.doc(fs, 'bi_einsaetze', id, 'fotos', fid), { name: 'Video ' + BI.stamp(t).replace('_', ' '), t, by: who(), w: th.w, h: th.h, n: 0, size: f.size, thumb: th.thumb, src: 'kp', uid: S.user.uid, typ: 'video', pfad: up.pfad, url: up.url, dauer: th.dauer, mime: f.type || '' });
-    msg('✓ Video gespeichert');
+    msg('✓ Video gespeichert'); jEntry('Video aufgenommen' + (th.dauer ? ' (' + BI.dauer(th.dauer) + ')' : ''), 'bilder');
   } catch (x) {
     biInfo('Video nicht hochgeladen', (navigator.onLine ? 'Das Hochladen hat nicht geklappt.' : 'Kein Internet.') + ' Sichere das Video auf dem Gerät, damit es nicht verloren geht, oder versuche es nochmals.', [{ t: 'Auf dem Gerät sichern', fn: sichern, pri: true }, { t: 'Nochmals versuchen', fn: () => biVideo(f) }]);
   }
