@@ -246,9 +246,8 @@
 .wgz{position:absolute;right:2px;bottom:2px;width:40px;height:30px;padding:0;margin:0;border:0;background:transparent;display:grid;place-items:end;padding:0 6px 4px 0;color:var(--mute);touch-action:none;z-index:6;border-radius:10px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .wgz{cursor:pointer;opacity:.6}.wgz:hover{opacity:1;color:var(--ink)}
 .wg>.card.aend .wgz{opacity:1;color:var(--c);background:transparent;cursor:ns-resize}.wg>.card.aend .wgz svg{background:color-mix(in srgb,var(--c) 16%,var(--card,#fff));border-radius:6px;padding:2px}
-.wgp{position:absolute;right:46px;bottom:3px;z-index:7;display:inline-flex;align-items:center;gap:5px;min-height:34px !important;padding:3px 10px 3px 8px !important;border-radius:999px;border:0 !important;background:var(--c) !important;color:#fff !important;font:700 13px Barlow,sans-serif !important;box-shadow:0 2px 6px rgba(0,0,0,.25);animation:none !important}
-.wgp svg{transform:rotate(-10deg)}
-.wg>.card.aend:not(.zu){padding-bottom:42px}
+.wgp{position:absolute;right:42px;bottom:2px;z-index:7;display:inline-flex;align-items:center;gap:3px;height:20px;min-height:20px !important;padding:0 7px 0 5px !important;border-radius:999px;border:0 !important;background:var(--c) !important;color:#fff !important;font:700 11px/1 Barlow,sans-serif !important;animation:none !important}
+.wgp svg{width:12px;height:12px}
 .wg>.card.aend{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}
 /* Wackeln wie beim iPhone (Bastian 2026-12-23): was man gerade verschieben kann, wackelt leicht; beim Ziehen ruhig */
 @keyframes fwWackel{0%{transform:rotate(-.45deg)}100%{transform:rotate(.45deg)}}
