@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.21.1';
+const VERSION = '3.21.2';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -864,12 +864,17 @@ function mayBtn() {
   let b = document.getElementById('mdGo');
   if (!b) {
     b = document.createElement('button'); b.type = 'button'; b.id = 'mdGo'; b.className = 'mdgo';
-    let tm = null;
-    const stop = () => { clearTimeout(tm); tm = null; b.classList.remove('hold'); };
+    // Der Balken füllt sich per Skript (nicht per CSS-Übergang): so läuft er auch mit «Bewegung reduzieren» (iPad/iPhone) sichtbar mit,
+    // dazu zählt die Zeit rückwärts. Bastian 2026-12-25: «Das sich der Balken füllt».
+    let tm = null, raf = 0, t0 = 0;
+    const fill = p => { const f = b.querySelector('.fill'), sm = b.querySelector('small'); if (f) f.style.width = (p * 100).toFixed(1) + '%';
+      if (sm) sm.textContent = p ? 'weiter halten … ' + Math.max(0, (1 - p) * MAY_HOLD / 1000).toFixed(1).replace('.', ',') + ' s' : '2 s gedrückt halten'; };
+    const lauf = () => { const p = Math.min(1, (performance.now() - t0) / MAY_HOLD); fill(p); if (p < 1 && tm) raf = requestAnimationFrame(lauf); };
+    const stop = () => { clearTimeout(tm); tm = null; cancelAnimationFrame(raf); b.classList.remove('hold'); if (!mayM()) fill(0); };
     b.addEventListener('pointerdown', e => {
       if (mayM()) return; if (!may('trupps:bearbeiten')) { need('trupps:bearbeiten', 'Mayday auslösen'); return; }
       e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {}
-      b.classList.add('hold'); tm = setTimeout(() => { stop(); mayStart(); }, MAY_HOLD);
+      b.classList.add('hold'); t0 = performance.now(); tm = setTimeout(() => { fill(1); stop(); mayStart(); }, MAY_HOLD); lauf();
     });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, stop);
     b.addEventListener('contextmenu', e => e.preventDefault());
