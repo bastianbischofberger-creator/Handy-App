@@ -107,7 +107,7 @@ function pdfDoc(title, sub, landscape) {
 const SRC = { j: ['Journal', '#7a3db8'], asue: ['Atemschutz', '#c8102e'], mf: ['Mehrfachereignisse', '#1557c0'], bild: ['Einsatzbilder', '#b8860b'] };
 function gesamtRows(D) {
   const out = [];
-  D.journale.forEach(j => j.eintraege.forEach(e => out.push({ t: e.t, src: e.src === 'asue' ? 'asue' : e.src === 'mf' ? 'mf' : 'j', text: e.text, by: e.src === 'mf' ? String(e.who || '').replace(/^Mehrfachereignisse \(?|\)$/g, '') : (e.who || ''), prio: !!e.prio })));
+  D.journale.forEach(j => j.eintraege.filter(e => e.src !== 'bilder').forEach(e => out.push({ t: e.t, src: e.src === 'asue' ? 'asue' : e.src === 'mf' ? 'mf' : 'j', text: e.text, by: e.src === 'mf' ? String(e.who || '').replace(/^Mehrfachereignisse \(?|\)$/g, '') : (e.who || ''), prio: !!e.prio })));
   D.asue.forEach(e => e.log.forEach(l => out.push({ t: l.t, src: 'asue', text: l.text, by: l.dev, prio: !!l.prio })));
   D.mf.forEach(e => e.log.forEach(l => out.push({ t: l.t, src: 'mf', text: l.text, by: l.dev, prio: !!l.prio })));
   D.bilder.forEach(e => e.fotos.forEach(f => out.push({ t: f.t, src: 'bild', text: `Foto «${f.name}»${f.src === 'qr' ? ' (per QR)' : ''}`, by: f.by })));

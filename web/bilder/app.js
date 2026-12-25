@@ -152,6 +152,17 @@ $('#bCam').onclick = () => $('#fCam').click();
 $('#bPick').onclick = () => $('#fPick').click();
 for (const id of ['#fCam', '#fPick']) $(id).addEventListener('change', async e => { const fl = [...e.target.files]; e.target.value = ''; upload(fl); });
 const myName = () => (S.user && S.user.email ? S.user.email.split('@')[0] : 'KP');
+// Autor im Journal = Rolle (Name) wie in den anderen Apps
+const jWho = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
+  if (z) { const rolle = z.admin ? 'Administrator' : (z.rolle || ''), name = (z.name || '').trim(), r = (name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle); if (r) return r; }
+  return myName(); };
+/* Hochladen ins Journal des Einsatzes eintragen (ein Eintrag pro Hochladen); legt das Journal an, falls es noch fehlt */
+async function jBild(e, text) {
+  const jid = BI.jId(e && e.fw); if (!jid) return;
+  const ref = F.doc(fs, 'journale', jid), now = Date.now(), xid = 'bild-' + uid();
+  try { if (!(await F.getDoc(ref)).exists()) await F.setDoc(ref, { title: e.title || 'Einsatz', ort: e.ort || '', el: e.el || '', fu: jWho(), start: +String(e.fw).slice(3), end: null, closed: false, createdBy: jWho(), fw: e.fw }, { merge: true }); } catch (x) {}
+  F.setDoc(F.doc(ref, 'eintraege', xid), { id: xid, t: now, text, src: 'bilder', who: jWho(), dev: 'Einsatzbilder', created: now }).catch(fail);
+}
 async function upload(files) {
   if (!files.length || !S.eid) return;
   const eid = S.eid, pr = $('#prog'); pr.hidden = false; let ok = 0;
@@ -166,6 +177,7 @@ async function upload(files) {
     } catch (err) { msg('Ein Bild konnte nicht gelesen werden.'); }
   }
   pr.textContent = `${ok} Bild${ok === 1 ? '' : 'er'} gespeichert${navigator.onLine ? '' : ' – wird hochgeladen, sobald Internet da ist'}.`;
+  if (ok) jBild(S.list.find(x => x.id === eid), BI.jText(ok, 'hochgeladen (Einsatzbilder)'));
   setTimeout(() => pr.hidden = true, 4000);
 }
 

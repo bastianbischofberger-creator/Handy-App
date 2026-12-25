@@ -122,6 +122,19 @@ service cloud.firestore {
     match /journale/{jid} {
       allow read, write: if staff();
       match /{path=**} { allow read, write: if staff(); }
+      // Bilder per QR-Code (anonym): genau ein neuer Eintrag «N Bilder per QR-Code hochgeladen» mit Name,
+      // nur solange das Hochladen beim zugehörigen Einsatz offen ist (bi = Einsatzbilder-ID mit fw = dieses Journal). Kein Lesen, kein Ändern.
+      match /eintraege/{xid} {
+        allow create: if request.auth != null && jid.matches('fw[0-9]+') && xid.matches('bild-[a-z0-9]{6,30}')
+          && request.resource.data.keys().hasOnly(['id', 't', 'text', 'src', 'who', 'created', 'bi'])
+          && request.resource.data.id == xid && request.resource.data.src == 'bilder'
+          && request.resource.data.text is string && request.resource.data.text.matches('[0-9]{1,2} (Bild|Bilder) per QR-Code hochgeladen')
+          && request.resource.data.who is string && request.resource.data.who.size() <= 60
+          && request.resource.data.t is int && request.resource.data.created == request.resource.data.t
+          && request.resource.data.bi is string && request.resource.data.bi.size() <= 40
+          && biOffen(request.resource.data.bi)
+          && get(/databases/$(database)/documents/bi_einsaetze/$(request.resource.data.bi)).data.fw.replace('-', '') == jid;
+      }
     }
 
     // ---------- Mehrfachereignisse ----------

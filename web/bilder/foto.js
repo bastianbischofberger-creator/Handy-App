@@ -61,6 +61,10 @@ const BI = window.BI = {
     return { pfad, url: await m.getDownloadURL(r) };
   },
   async vidDelete(app, pfad) { if (!pfad) return; const { m, st } = await BI.storage(app); await m.deleteObject(m.ref(st, pfad)).catch(e => { if (!(e && e.code === 'storage/object-not-found')) throw e; }); },
+  /* Journal (Bastian 2026-12-25: «gehört auch ins Journal»): ein Eintrag pro Hochladen, nicht pro Bild.
+     Journal-ID = 'fw<Zeit>' aus dem Startseiten-Einsatz (fw: 'fw-<Zeit>'), sonst kein Eintrag. src 'bilder' (Gesamtjournal zeigt die Fotos schon einzeln). */
+  jId: fw => /^fw-[0-9]+$/.test(String(fw || '')) ? 'fw' + String(fw).slice(3) : '',
+  jText: (n, wie) => `${n} ${n === 1 ? 'Bild' : 'Bilder'} ${wie}`,
   dauer: s => s ? Math.floor(s / 60) + ':' + pad(s % 60) : '',
   stamp: t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`; }
 };
