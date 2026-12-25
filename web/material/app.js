@@ -11,7 +11,7 @@
      früher in Einstellungen › Grunddaten (dort jetzt nur ein Link hierher). Geändert wird nur das Feld geraete (Transaktion).
    Atemschutz-Code pro Person: Text «ASUE:<Nr>|<Name Vorname>» (oder «ASUE:<Name Vorname>» ohne Nr.); die Atemschutzüberwachung
    liest ihn mit dem QR-Knopf beim Namen eines Trupps. Kein Server nötig. */
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -28,7 +28,7 @@ const URG = ['Normal', 'Dringend', 'Sofort – nicht einsatzbereit'];
 const KAT = { fz: 'Fahrzeug', material: 'Feuerwehrmaterial', pers: 'Persönliche Ausrüstung' };
 
 let F, fs, A, auth;
-const S = { user: null, err: '', stamm: null, fbset: { fz: {} }, fzCodes: [], orte: [], meld: [], view: 'meld', filter: 'offen', q: '', asSel: null };
+const S = { user: null, err: '', stamm: null, fbset: { fz: {} }, fzCodes: [], orte: [], meld: [], view: 'meld', filter: 'offen', q: '', asSel: null, asGr: (() => { try { return localStorage.getItem('material.asGr') || 'klein'; } catch (e) { return 'klein'; } })() };
 try { const v = localStorage.getItem('sm-view'); if (v) S.view = v; } catch (e) {}
 if (location.hash === '#geraete') S.view = 'ge';
 S.geQ = '';
@@ -251,7 +251,9 @@ function open(html) { $('#dlgIn').innerHTML = html; if (!dlg.open) dlg.showModal
 const token = () => { const b = crypto.getRandomValues(new Uint8Array(18)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const fzLink = c => new URL('../fahrtenbuch/fahrt.html?c=' + encodeURIComponent(c.id), location.href).href;
 const ortLink = c => new URL('melden.html?m=' + encodeURIComponent(c.id), location.href).href;
-const qrSvg = (txt, cell = 6, lvl = 'M') => { const q = qrcode(0, lvl); q.addData(txt, 'Byte'); q.make(); return q.createSvgTag({ cellSize: cell, margin: 2, scalable: true }); };
+/* UTF-8, sonst werden Umlaute (Müller) als Latin-1 geschrieben und die iPad-Kamera liest den Namen leer */
+if (window.qrcode && qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+const qrSvg = (txt, cell = 6, lvl = 'M', rand = 2) => { const q = qrcode(0, lvl); q.addData(txt, 'Byte'); q.make(); return q.createSvgTag({ cellSize: cell, margin: rand, scalable: true }); };
 const asName = p => `${p.name || ''} ${p.vorname || ''}`.trim();   // so heisst die Person in der Atemschutzüberwachung
 const asText = p => 'ASUE:' + (p.nr ? String(p.nr).trim() + '|' : '') + asName(p);
 const logo = () => (document.querySelector('.top img') || {}).src || 'logo.png';
@@ -263,7 +265,8 @@ function renderQr() {
   const fzs = fahrzeuge(), nl = namen();
   $('#vQr').innerHTML = `
   <div class="card sec"><h2><span>Atemschutz – persönlicher Code</span><button type="button" class="pri" data-a="asDruck">Auswahl drucken (${ps.filter(p => S.asSel.has(p.id)).length})</button></h2>
-    <p class="info">Etikett pro Person mit Atemschutz-Nr. und Name (A4, 3 × 7). In der Atemschutzüberwachung beim Trupp den QR-Knopf neben dem Namen antippen und das Etikett scannen – der Name wird eingesetzt. Personen und Nummern kommen aus <a href="../einstellungen/">Einstellungen</a> › Grunddaten › Personen.</p>
+    <div class="row" style="justify-content:flex-start;margin:0 0 8px;align-items:center"><span class="mute">Grösse:</span><button type="button" data-a="asKlein"${S.asGr !== 'gross' ? ' class="pri"' : ''}>Klein – QR 1,5 × 1,5 cm</button><button type="button" data-a="asGross"${S.asGr === 'gross' ? ' class="pri"' : ''}>Gross – QR 3 × 3 cm</button></div>
+    <p class="info">${S.asGr === 'gross' ? 'Etikett pro Person mit Atemschutz-Nr. und Name (A4, 3 × 7).' : 'Kleines Etikett pro Person: QR-Code höchstens 1,5 × 1,5 cm, daneben Nr. und Name (A4, 4 × 13, mit Schnittlinien).'} In der Atemschutzüberwachung beim Trupp den QR-Knopf neben dem Namen antippen und das Etikett scannen – der Name wird eingesetzt. Personen und Nummern kommen aus <a href="../einstellungen/">Einstellungen</a> › Grunddaten › Personen.</p>
     <div class="row" style="justify-content:flex-start;margin:0 0 8px"><button type="button" data-a="asAlle">Alle wählen</button><button type="button" data-a="asNr">Nur mit Atemschutz-Nr.</button><button type="button" data-a="asKeine">Keine</button></div>
     <div class="plist">${ps.map(p => `<label class="qr" style="margin:0;color:var(--ink)"><input type="checkbox" data-as="${esc(p.id)}"${S.asSel.has(p.id) ? ' checked' : ''}><div><b>${esc(asName(p))}</b><span class="st">${esc(p.grad || '')}${p.nr ? ' · Nr. ' + esc(p.nr) : ' · keine Atemschutz-Nr.'}</span></div></label>`).join('') || '<p class="empty">Keine Personen in den Grunddaten.</p>'}</div>
   </div>
@@ -288,6 +291,7 @@ $('#vQr').addEventListener('click', e => {
   if (a.dataset.a === 'asAlle') { S.asSel = new Set(ps.map(p => p.id)); renderQr(); }
   else if (a.dataset.a === 'asNr') { S.asSel = new Set(ps.filter(p => p.nr).map(p => p.id)); renderQr(); }
   else if (a.dataset.a === 'asKeine') { S.asSel = new Set(); renderQr(); }
+  else if (a.dataset.a === 'asKlein' || a.dataset.a === 'asGross') { S.asGr = a.dataset.a === 'asGross' ? 'gross' : 'klein'; try { localStorage.setItem('material.asGr', S.asGr); } catch (e) {} renderQr(); }
   else if (a.dataset.a === 'asDruck') { const l = ps.filter(p => S.asSel.has(p.id)).sort((x, y) => cmp(asName(x), asName(y))); if (!l.length) return msg('Bitte zuerst Personen wählen.'); druckAs(l); }
   else if (a.dataset.a === 'fzAlle') druckFz(fahrzeuge().map(f => codeVon(f.id)).filter(Boolean));
   else if (a.dataset.a === 'ortNeu') ortNeu();
@@ -349,6 +353,9 @@ function codeDialog(t, info, url, druck, neu, del) {
 /* ---------- Drucken ---------- */
 function drucke(html) { $('#print').innerHTML = html; setTimeout(() => window.print(), 300); }
 function druckAs(l) {
+  /* Klein (Bastian 2026-12-25: «maximal 1,5 cm hoch und breit»): Code 15 × 15 mm inkl. 1 Feld Rand, Fehlerkorrektur M
+     (so wenig Punkte wie möglich, damit sie für die iPad-Kamera gross genug bleiben); weisser Rand des Etiketts = Ruhezone. */
+  if (S.asGr !== 'gross') return drucke(`<div class="pg-as2">${l.map(p => `<div class="as2">${qrSvg(asText(p), 2, 'M', 1)}<div>${p.nr ? `<p class="nr">${esc(p.nr)}</p>` : '<p class="k">ATEMSCHUTZ</p>'}<b>${esc(asName(p))}</b></div></div>`).join('')}</div>`);
   drucke(`<div class="pg-as">${l.map(p => `<div class="as">${qrSvg(asText(p), 3, 'Q')}<div><p class="k">ATEMSCHUTZ</p><b>${esc(asName(p))}</b><span>${esc(p.grad || '')}</span>${p.nr ? `<p class="nr">Nr. ${esc(p.nr)}</p>` : ''}</div></div>`).join('')}</div>`);
 }
 function druckFz(list) {
