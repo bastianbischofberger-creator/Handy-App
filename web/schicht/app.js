@@ -277,7 +277,7 @@ function initCloud() {
     const auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
     // Eine Anmeldung für alle Apps (shared/fwzugriff.js)
     if (window.FWZugriff && FWZugriff.verbinden) await FWZugriff.verbinden(appM, Au).catch(() => {});
-    let fs; try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
+    let fs; try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); } catch (e) { fs = F.getFirestore(app); }
     Object.assign(cloud, { F, fs, Au, auth });
     await new Promise(res => { let first = true; Au.onAuthStateChanged(auth, u => { cloud.user = u && !u.isAnonymous ? u : null; renderSync(); if (cloud.user && window.FWStamm && !cloud.stamm) cloud.stamm = FWStamm.watch(F, fs, () => {}); if (first) { first = false; res(); } }); });
   })();

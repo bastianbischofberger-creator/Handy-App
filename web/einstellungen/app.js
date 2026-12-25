@@ -46,7 +46,7 @@ async function boot() {
     F = Fm; A = Au; AM = appM;
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
-    try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
+    try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); } catch (e) { fs = F.getFirestore(app); }
     if (window.FWDiktat) { FWDiktat.connect(F, fs); addEventListener('fwdiktat', () => render()); }
     D = F.doc(fs, 'config', 'stammdaten'); DP = F.doc(fs, 'config', 'plattform');
   } catch (e) { bootFail(e); return; }

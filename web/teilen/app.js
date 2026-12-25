@@ -60,7 +60,7 @@ async function boot() {
     A = Au;
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
-    try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
+    try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); } catch (e) { fs = F.getFirestore(app); }
     SH = F.collection(fs, 'sh_freigaben');
   } catch (e) { $('#sync').textContent = 'Keine Verbindung'; msg('Zum Teilen braucht es Internet.'); return; }
   A.onAuthStateChanged(auth, u => { S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync(); if (S.user) start(); });
@@ -95,7 +95,7 @@ async function watchSources() {
     if (window.FWZugriff && FWZugriff.verbinden) await FWZugriff.verbinden(appM, Au).catch(() => {});
     const ju = await new Promise(r => { const u = Au.onAuthStateChanged(jauth, x => { u(); r(x); }); });
     if (ju && !ju.isAnonymous) {
-      let jfs; try { jfs = F.initializeFirestore(japp, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { jfs = F.getFirestore(japp); }
+      let jfs; try { jfs = (window.FWFs ? FWFs.init(F, japp) : F.initializeFirestore(japp, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); } catch (e) { jfs = F.getFirestore(japp); }
       unsub.push(F.onSnapshot(F.collection(jfs, 'journale', 'fw' + FW.t, 'eintraege'), s => { S.src.journal = s.docs.map(d => d.data()).sort((a, b) => a.t - b.t); pushLive(); }, () => {}));
     } else S.src.journalHinweis = 'Journal auf diesem Gerät nicht angemeldet';
   } catch (e) {}

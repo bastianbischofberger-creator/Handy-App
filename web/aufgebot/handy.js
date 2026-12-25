@@ -37,7 +37,7 @@ async function boot() {
     F = Fm; A = Au;
     appRef = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     auth = Au.getAuth(appRef); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
-    try { fs = F.initializeFirestore(appRef, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(appRef); }
+    try { fs = (window.FWFs ? FWFs.init(F, appRef) : F.initializeFirestore(appRef, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); } catch (e) { fs = F.getFirestore(appRef); }
   } catch (e) { $('#vLoad').innerHTML = '<p class="err">Keine Verbindung. Beim ersten Öffnen braucht es Internet.</p><button class="wide" id="vRetry">Nochmals versuchen</button>'; $('#vRetry').onclick = () => location.reload(); return; }
   A.onAuthStateChanged(auth, u => {
     if (!u) { A.signInAnonymously(auth).catch(() => { $('#vLoad').innerHTML = '<p class="err">Anmeldung nicht möglich – Internet prüfen.</p>'; }); return; }

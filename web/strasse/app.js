@@ -212,7 +212,7 @@ function fb() {
     F = Fm; A = Au;
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
-    try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
+    try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); } catch (e) { fs = F.getFirestore(app); }
     await new Promise(res => { const un = A.onAuthStateChanged(auth, u => { user = u && !u.isAnonymous ? u : null; un(); res(); }); });
     A.onAuthStateChanged(auth, u => { user = u && !u.isAnonymous ? u : null; if (!$('#vHeft').hidden) showHeft(); });
   })();
