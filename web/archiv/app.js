@@ -3,7 +3,7 @@
    Lageskizze, Einsatzleiter), gruppiert nach dem Einsatz-Schlüssel «fw-<Zeit>» der Startseite.
    Dashboard pro Einsatz + Downloadcenter (alles oder Auswahl als ZIP, einzelne Dateien direkt).
    Nur lesen – nichts wird verändert. Nur mit Konto (staff). PDF/ZIP-Bausteine: shared/fwarchiv.js. */
-const VERSION = '1.3.1';
+const VERSION = '1.4.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -211,7 +211,8 @@ async function openE(g) {
     // Mittelübersicht (App «Mittel»): was im Einsatz war
     if (window.FWMittel) D.journale.forEach(j => { if (!j.mittel) return; const B = FWMittel.bericht(j.mittel); if (B.leer) return;
       const t = [B.fz.length ? B.fz.join(', ') : '', B.adf != null ? B.adf + ' AdF' : '', ...B.ex.map(([g, l]) => g + ': ' + l.join(', '))].filter(Boolean).join(' · ');
-      $('#eKv').insertAdjacentHTML('beforeend', `<dt>Mittel</dt><dd>${esc(t)}</dd>`); });
+      $('#eKv').insertAdjacentHTML('beforeend', `<dt>Mittel</dt><dd>${esc(t)}</dd>`);
+      const T = B.total; if (T.exFz || T.exAdf || B.ex.length) $('#eKv').insertAdjacentHTML('beforeend', `<dt>Total im Einsatz</dt><dd><b>${T.fz} Fahrzeuge · ${T.adf} AdF</b> (eigene ${T.ownFz} Fz / ${T.ownAdf} AdF, Partner &amp; Externe ${T.exFz} Fz / ${T.exAdf} AdF)${T.offen.length ? ' · ohne Anzahl: ' + esc(T.offen.join(', ')) : ''}</dd>`); });
     // Führungsorganisation (App «Führungsorganisation»): nur wenn beim Einsatz erfasst
     if (window.FWFuehrung) D.journale.forEach(j => { if (!j.fuehrung || FWFuehrung.leer(j.fuehrung)) return;
       const f = FWFuehrung.clean(j.fuehrung), t = FWFuehrung.text({ ...f, aktiv: true });

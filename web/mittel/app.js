@@ -4,7 +4,7 @@
    Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), ohne aktiven Einsatz ein Hinweis (keine eigene Einsatzwahl, der Einsatzleiter gibt den Einsatz vor).
    Läuft ein Mehrfachereignis, zeigt die App dessen Fahrzeuge und AdF (dort geführt); Partner & Externe bleiben hier erfassbar.
    Keine Journaleinträge (Bastian: die Zeit des Abhakens ist nicht die echte Zeit). */
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -117,6 +117,9 @@ function render() {
   const jid = S.jid, o = { mittel: () => (S.jid === jid && S.meta && S.meta.mittel) || {}, put: p => F.setDoc(F.doc(fs, 'journale', S.jid), { mittel: p }, { merge: true }).catch(fail),
     who, mf: mfStand, mfHref: '../mehrfach/', may: () => FWMittel.darf(), closed: () => !!(S.meta && S.meta.closed), msg };
   if (!mounted) { mounted = true; FWMittel.mount($('#box'), o); } else { FWMittel.mount($('#box'), o); }
+  // Rückmeldungen auf «Einsatzdaten teilen» (Auftrag erhalten, gemeldete Fahrzeuge) – shared/fwrueck.js
+  if (window.FWRueck) FWRueck.start({ F, fs, fw: j.fw || 'fw-' + jid.slice(2), mittel: o.mittel, putMittel: o.put, may: () => FWMittel.darf() && !j.closed,
+    entry: (id, t, text) => F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', id), { id, t, text, src: 'teilen', who: 'Einsatzdaten teilen', dev: 'Mittel', created: t }) });
   void s;
 }
 addEventListener('fw-zugriff', render);

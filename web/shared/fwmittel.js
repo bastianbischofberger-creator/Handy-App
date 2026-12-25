@@ -41,32 +41,50 @@
   const ST = () => window.FWStamm;
   const GR = () => (ST() && ST().GRUPPEN) || ['Nachbarwehr', 'Blaulicht', 'Spezialisten', 'Behörden', 'Partner'];
   const grLab = g => ST() && ST().gruppeLabel ? ST().gruppeLabel(g) : g;
+  /* Anzahl AdF und Fahrzeuge einer Organisation (Bastian 2026-12-25). anzSrc 'rueck' = aus der Rückmeldung über
+     «Einsatzdaten teilen» (shared/fwrueck.js), 'hand' = von Hand gesetzt (gilt dann, eine spätere Rückmeldung überschreibt sie nicht). */
+  const nn = v => typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
+  const anz = y => ({ rq: !!y.rq, adf: nn(y.adf), fzn: nn(y.fzn), anzSrc: y.anzSrc || '', anzBy: y.anzBy || '', anzT: y.anzT || 0 });
+  const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+  const anzTxt = x => [x.fzn != null ? plural(x.fzn, 'Fahrzeug', 'Fahrzeuge') : '', x.adf != null ? x.adf + ' AdF' : ''].filter(Boolean).join(', ');
+  /* Summen: eigene (AdF-Zahl, abgehakte Fahrzeuge) + Partner & Externe vor Ort; unterwegs (aufgeboten) separat, nie doppelt */
+  function totals(m, mf) {
+    const L = exListe(m).filter(x => x.ein), vor = L.filter(x => !x.auf), weg = L.filter(x => x.auf);
+    const s = (l, k) => l.reduce((a, x) => a + (x[k] || 0), 0), s0 = sumOwn(m);
+    const own = { adf: mf ? mf.adf : s0.adf, fz: mf ? mf.n : s0.n };
+    const ext = { adf: s(vor, 'adf'), fz: s(vor, 'fzn'), n: vor.length, offen: vor.filter(x => x.adf == null && x.fzn == null).length };
+    return { own, ext, weg: { adf: s(weg, 'adf'), fz: s(weg, 'fzn'), n: weg.length }, adf: (own.adf || 0) + ext.adf, fz: own.fz + ext.fz };
+  }
   function exListe(m) {
     const ex = obj(obj(m).ex), S = ST(), d = S && S.read(), st = S && S.active(d) && S.partner ? S.partner(d) : [], ids = new Set();
-    const L = st.filter(x => x && x.id && x.name).map(x => { ids.add(x.id); const y = obj(ex[x.id]); return { id: x.id, name: x.name, gruppe: x.typ || 'Partner', info: x.info || '', ein: !!y.ein, war: !!(y.ein || y.war), auf: !!(y.ein && y.auf), bem: y.bem || '' }; });
-    for (const [id, y] of Object.entries(ex)) if (!ids.has(id) && y && !y.weg && (y.frei || y.ein)) L.push({ id, name: y.name || id, gruppe: y.gruppe || 'Partner', info: '', ein: !!y.ein, war: !!(y.ein || y.war), auf: !!(y.ein && y.auf), bem: y.bem || '', frei: !!y.frei, alt: !y.frei });
+    const L = st.filter(x => x && x.id && x.name).map(x => { ids.add(x.id); const y = obj(ex[x.id]); return { id: x.id, name: x.name, gruppe: x.typ || 'Partner', info: x.info || '', ein: !!y.ein, war: !!(y.ein || y.war), auf: !!(y.ein && y.auf), bem: y.bem || '', ...anz(y) }; });
+    for (const [id, y] of Object.entries(ex)) if (!ids.has(id) && y && !y.weg && (y.frei || y.ein)) L.push({ id, name: y.name || id, gruppe: y.gruppe || 'Partner', info: '', ein: !!y.ein, war: !!(y.ein || y.war), auf: !!(y.ein && y.auf), bem: y.bem || '', ...anz(y), frei: !!y.frei, alt: !y.frei });
     return L;
   }
+  function sumOwn(m) { const L = liste(m), a = obj(m).adf; return { n: L.filter(f => f.ein).length, adf: typeof a === 'number' && a >= 0 ? a : null }; }
   function sum(m) {
     const L = liste(m), ein = L.filter(f => f.ein), a = obj(m).adf, ex = exListe(m).filter(x => x.ein);
     return { fz: ein.map(f => f.name), n: ein.length, total: L.filter(f => !f.alt).length, adf: typeof a === 'number' && a >= 0 ? a : null, adfT: obj(m).adfT || 0,
-      ex: ex.map(x => ({ name: x.name, bem: x.bem, gruppe: x.gruppe, auf: x.auf })), exN: ex.length };
+      ex: ex.map(x => ({ name: x.name, bem: x.bem, gruppe: x.gruppe, auf: x.auf, adf: x.adf, fzn: x.fzn })), exN: ex.length, tot: totals(m) };
   }
   // auf = über «Alarmstufe / Nachaufgebot» aufgeboten, noch nicht vor Ort (shared/fwnach.js)
-  const exTxt = x => x.name + (x.bem ? ' (' + x.bem + ')' : '') + (x.auf ? ' – aufgeboten' : '');
+  const exTxt = x => { const a = anzTxt(x), b = [a, x.bem].filter(Boolean).join(', '); return x.name + (b ? ' (' + b + ')' : '') + (x.auf ? ' – ' + (window.FWRueck ? FWRueck.status(x.name, 'auf').lab : 'aufgeboten') : ''); };
   function kurz(m, mf) {
     const s = sum(m), n = mf ? mf.n : s.n, adf = mf ? mf.adf : s.adf;
-    return n + ' Fahrzeug' + (n === 1 ? '' : 'e') + ' · ' + (adf == null ? '– AdF' : adf + ' AdF') + (s.exN ? ' · ' + s.exN + ' extern' : '');
+    const T = totals(m, mf), ext = T.ext.adf || T.ext.fz;
+    return n + ' Fahrzeug' + (n === 1 ? '' : 'e') + ' · ' + (adf == null ? '– AdF' : adf + ' AdF') + (s.exN ? ' · ' + s.exN + ' extern' : '') + (ext ? ' · total ' + T.fz + ' Fz / ' + T.adf + ' AdF' : '');
   }
 
   /* Zusammenfassung «was war im Einsatz» (Bastian 2026-12-22) – ohne Uhrzeiten (die Zeit des Abhakens stimmt nicht).
      Eigene Fahrzeuge, höchste AdF-Zahl, Partner & Externe nach Gruppe mit Bemerkung. Nur gespeicherte Namen nötig. */
   function bericht(m) {
     m = obj(m); const fz = Object.values(obj(m.fz)).filter(x => x && (x.ein || x.war)).map(x => x.name).filter(Boolean);
-    const ex = Object.entries(obj(m.ex)).filter(([, y]) => y && !y.weg && (y.ein || y.war)).map(([, y]) => ({ name: y.name || '', gruppe: y.gruppe || 'Partner', bem: y.bem || '' }));
+    const ex = Object.entries(obj(m.ex)).filter(([, y]) => y && !y.weg && (y.ein || y.war)).map(([, y]) => ({ name: y.name || '', gruppe: y.gruppe || 'Partner', bem: y.bem || '', ...anz(y) }));
     const num = v => typeof v === 'number' && v >= 0 ? v : null, adf = Math.max(num(m.adfMax) || 0, num(m.adf) || 0);
     const grs = [...GR(), ...new Set(ex.map(x => x.gruppe).filter(g => !GR().includes(g)))];
-    return { fz: fz.sort((a, b) => a.localeCompare(b, 'de', { numeric: true })), adf: adf || (num(m.adf) === 0 ? 0 : null),
+    const sx = k => ex.reduce((a, x) => a + (x[k] || 0), 0), exAdf = sx('adf'), exFz = sx('fzn');
+    const total = { ownAdf: adf || 0, ownFz: fz.length, exAdf, exFz, adf: (adf || 0) + exAdf, fz: fz.length + exFz, offen: ex.filter(x => x.adf == null && x.fzn == null).map(x => x.name) };
+    return { total, fz: fz.sort((a, b) => a.localeCompare(b, 'de', { numeric: true })), adf: adf || (num(m.adf) === 0 ? 0 : null),
       ex: grs.map(g => [grLab(g), ex.filter(x => x.gruppe === g).map(exTxt)]).filter(x => x[1].length), leer: !fz.length && !ex.length && !adf };
   }
   /* PDF (braucht window.jspdf). meta: { title, ort, el, start, end, org } → ArrayBuffer */
@@ -84,6 +102,9 @@
     sec('Eigene Fahrzeuge', B.fz);
     sec('AdF (höchste eingetragene Zahl)', B.adf != null ? [B.adf + ' AdF eingerückt'] : []);
     if (B.ex.length) B.ex.forEach(([g, l]) => sec(g, l)); else sec('Partner & Externe', []);
+    const T = B.total;
+    sec('Total im Einsatz', [`Eigene: ${T.ownFz} Fahrzeuge, ${T.ownAdf} AdF`, `Partner & Externe: ${T.exFz} Fahrzeuge, ${T.exAdf} AdF`, `Total: ${T.fz} Fahrzeuge, ${T.adf} AdF`]
+      .concat(T.offen.length ? ['Ohne Anzahl: ' + T.offen.join(', ')] : []));
     y += 4; tx('Ohne Uhrzeiten: Die Zeit des Abhakens ist nicht die echte Ausrück- oder Einrückzeit.', 8.5, 0, '#5b6166');
     const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor('#5b6166'); doc.text(cl([M.org, M.title, 'erstellt ' + new Date().toLocaleString('de-CH')].filter(Boolean).join(' - ')), X, H - 22); doc.text(`Seite ${i} / ${n}`, W - X, H - 22, { align: 'right' }); }
     return doc.output('arraybuffer');
@@ -152,13 +173,30 @@
 .fwmi-page .fwmi-b{overflow:visible;padding:0}
 @media(min-width:900px){.fwmi-page .fwmi-b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}}
 .fwmi-page .fwmi-c1,.fwmi-page .fwmi-c2{background:var(--card,#fff);border:1px solid var(--line,#d8d4ce);border-radius:12px;padding:4px 14px 14px;margin-bottom:14px}
+.fwmi-anz{display:flex;flex-wrap:wrap;gap:8px 14px;padding:0 10px 8px 54px}
+.fwmi-sp{display:flex;align-items:center;gap:4px}
+.fwmi-sp em{font-style:normal;font-size:13px;font-weight:700;color:var(--mute,#5b6166);margin-right:2px}
+.fwmi-sp button{min-width:40px;min-height:40px;padding:0;font-size:20px;font-weight:700}
+.fwmi-sp input{width:58px;margin:0;min-height:40px;text-align:center;font:700 20px "Barlow Condensed",sans-serif;padding:2px}
+.fwmi-rm{margin:0;padding:0 10px 6px 54px;font-size:13.5px;color:var(--mute,#5b6166)}
+.fwmi-pr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 10px 10px 54px;padding:6px 10px;border-radius:8px;font-size:14px}
+.fwmi-pr.offen{border:2px solid #d35400;background:color-mix(in srgb,#d35400 10%,transparent)}.fwmi-pr.offen b{color:#d35400}
+.fwmi-pr.ok{border:1px solid #1d7a46;color:#1d7a46;font-weight:600}
+.fwmi-ok{min-height:36px;padding:2px 12px;font-size:14px;font-weight:700;background:#1d7a46 !important;border-color:#1d7a46 !important;color:#fff !important}
+.fwmi-tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 8px;grid-column:1/-1}
+.fwmi-tot>div{border:1px solid var(--line,#d8d4ce);border-radius:10px;padding:6px 10px;background:var(--card,#fff)}
+.fwmi-tot>div.t{border:2px solid #1557c0}
+.fwmi-tot span{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--mute,#5b6166)}
+.fwmi-tot b{display:block;font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.fwmi-tot p{grid-column:1/-1;margin:0;font-size:13.5px;color:var(--mute,#5b6166)}.fwmi-tot p b{display:inline;font:inherit;font-weight:700;color:#d35400}
+@media(max-width:520px){.fwmi-anz,.fwmi-rm{padding-left:12px}.fwmi-pr{margin-left:12px}.fwmi-tot{grid-template-columns:1fr 1fr}.fwmi-tot>div.t{grid-column:1/-1}}
 .fwmi-f{display:flex;gap:8px;justify-content:flex-end;padding:10px 18px 16px;border-top:1px solid var(--line,#d8d4ce)}`;
   let cssDone = false;
   const addCss = () => { if (cssDone) return; cssDone = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); };
 
   let dlg = null, O = null, adfT = null, adfLast, opened = new Set(), pend = false, inline = false;   // adfLast: zuletzt gesendeter Wert
   const ro = () => !O || !O.may() || O.closed();
-  const tippt = () => { const a = document.activeElement; return !!(dlg && a && dlg.contains(a) && a.matches('input[type=text],input:not([type]),.fwmi-bem input')); };
+  const tippt = () => { const a = document.activeElement; return !!(dlg && a && dlg.contains(a) && a.matches('input[type=text],input:not([type]),.fwmi-bem input,.fwmi-anz input')); };
   function render() {
     if (!dlg || !O || !(inline || dlg.open)) return;
     if (tippt()) { pend = true; return; }   // nicht neu zeichnen, solange jemand tippt (nach dem Verlassen des Felds)
@@ -201,10 +239,37 @@
     const html = grs.map(g => { const l = L.filter(x => x.gruppe === g); if (!l.length) return '';
       const n = l.filter(x => x.ein).length, open = n > 0 || opened.has(g);
       return `<details class="fwmi-g" data-g="${esc(g)}"${open ? ' open' : ''}><summary>${esc(grLab(g))}<em class="${n ? 'on' : ''}">${n ? n + ' im Einsatz' : l.length}</em></summary><div class="fwmi-l">${l.map(x => `
-        <div class="fwmi-w${x.ein ? ' on' : ''}"><div style="display:flex;align-items:center"><button type="button" class="fwmi-r" data-ex="${esc(x.id)}"${R ? ' disabled' : ''}><i>${x.ein ? '✓' : ''}</i><span>${esc(x.name)}<small>${x.ein ? (x.auf ? '<b>aufgeboten</b> (noch nicht vor Ort)' : '<b>im Einsatz</b>') + (x.bem ? ' · ' + esc(x.bem) : '') : x.war ? 'war im Einsatz' + (x.bem ? ' · ' + esc(x.bem) : '') : esc(x.info || (x.frei ? 'eigener Eintrag' : ''))}</small></span></button>${!x.ein && x.war && !x.frei && !R ? warX('ex', x.id) : ''}${x.frei && !R ? `<button type="button" class="fwmi-x" data-weg="${esc(x.id)}" title="Eintrag entfernen" aria-label="Entfernen">✕</button>` : ''}</div>
-        ${x.ein ? `<div class="fwmi-bem"><input data-bem="${esc(x.id)}" value="${esc(x.bem)}" maxlength="80" placeholder="Anzahl / Bemerkung, z. B. 2 RTW"${R ? ' disabled' : ''}></div>` : ''}</div>`).join('')}</div></details>`; }).join('');
+        <div class="fwmi-w${x.ein ? ' on' : ''}"><div style="display:flex;align-items:center"><button type="button" class="fwmi-r" data-ex="${esc(x.id)}"${R ? ' disabled' : ''}><i>${x.ein ? '✓' : ''}</i><span>${esc(x.name)}<small>${x.ein ? (x.auf ? '<b>' + esc(window.FWRueck ? FWRueck.status(x.name, 'auf').lab : 'aufgeboten') + '</b> (noch nicht vor Ort)' : '<b>im Einsatz</b>') + (x.bem ? ' · ' + esc(x.bem) : '') : x.war ? 'war im Einsatz' + (x.bem ? ' · ' + esc(x.bem) : '') : esc(x.info || (x.frei ? 'eigener Eintrag' : ''))}</small></span></button>${!x.ein && x.war && !x.frei && !R ? warX('ex', x.id) : ''}${x.frei && !R ? `<button type="button" class="fwmi-x" data-weg="${esc(x.id)}" title="Eintrag entfernen" aria-label="Entfernen">✕</button>` : ''}</div>
+        ${x.ein ? anzHtml(x, R) + `<div class="fwmi-bem"><input data-bem="${esc(x.id)}" value="${esc(x.bem)}" maxlength="80" placeholder="Welche Fahrzeuge / Bemerkung, z. B. TLF, HLF"${R ? ' disabled' : ''}></div>` : ''}</div>`).join('')}</div></details>`; }).join('');
+    renderTot();
     box.innerHTML = html || '<p class="fwmi-e">Noch keine Partner oder Externe. In Einstellungen › Grunddaten › Partner &amp; Externe erfassen oder unten direkt eintragen.</p>';
     dlg.querySelector('.fwmi-neu').hidden = R;
+  }
+  /* Anzahl AdF + Fahrzeuge pro Organisation; «noch prüfen» bis jemand (FU) die Zahlen von Hand setzt oder «Geprüft» tippt */
+  const stp = (id, k, v, lab, R) => `<span class="fwmi-sp"><em>${lab}</em><button type="button" data-ad="${esc(id)}:${k}:-1"${R ? ' disabled' : ''} aria-label="${lab} eins weniger">−</button><input type="number" inputmode="numeric" min="0" max="${k === 'adf' ? 999 : 99}" data-an="${esc(id)}:${k}" value="${v == null ? '' : v}" placeholder="–" aria-label="Anzahl ${lab}"${R ? ' disabled' : ''}><button type="button" data-ad="${esc(id)}:${k}:1"${R ? ' disabled' : ''} aria-label="${lab} eins mehr">+</button></span>`;
+  function anzHtml(x, R) {
+    const RU = window.FWRueck, I = RU && RU.info(x.name), ok = x.anzSrc === 'hand';
+    const st = [I && I.ok.length ? RU.okTxt(I.ok) : I && I.will ? 'Auftrag noch nicht bestätigt' : '', I && I.r ? 'gemeldet ' + hm(I.r.t) + ': ' + RU.meldTxt(I.r) : ''].filter(Boolean);
+    const neuer = ok && I && I.r && (I.r.t || 0) > (x.anzT || 0) && x.fzn !== I.r.fzn;
+    return `${x.auf && x.rq && !R ? `<div class="fwmi-anz"><button type="button" class="fwmi-ok" data-vo="${esc(x.id)}">✓ Vor Ort</button></div>` : ''}<div class="fwmi-anz">${stp(x.id, 'fzn', x.fzn, 'Fahrzeuge', R)}${stp(x.id, 'adf', x.adf, 'AdF', R)}</div>
+      ${st.length ? `<p class="fwmi-rm">${st.map(esc).join(' · ')}</p>` : ''}
+      <div class="fwmi-pr ${ok ? 'ok' : 'offen'}">${ok ? `✓ Zahlen geprüft${x.anzBy ? ' · ' + esc(x.anzBy) : ''}` : `<b>Noch prüfen</b>${x.anzSrc === 'rueck' ? ' · Fahrzeuge aus der Rückmeldung' : ''}`}
+        ${R ? '' : ok ? (neuer ? `<button type="button" class="fwmi-wx" data-rn="${esc(x.id)}">Neue Meldung übernehmen (${esc(RU.meldTxt(I.r))})</button>` : '') : `<button type="button" class="fwmi-ok" data-pr="${esc(x.id)}">✓ Geprüft</button>`}</div>`;
+  }
+  function renderTot() {
+    const box = dlg.querySelector('.fwmi-tot'); if (!box) return;
+    const m = O.mittel() || {}, T = totals(m, O.mf ? O.mf() : null), pr = exListe(m).filter(x => x.ein && x.anzSrc !== 'hand').length;
+    box.innerHTML = `<div><span>Eigene</span><b>${T.own.fz} Fz · ${T.own.adf == null ? '–' : T.own.adf} AdF</b></div><div><span>Partner &amp; Externe vor Ort</span><b>${T.ext.fz} Fz · ${T.ext.adf} AdF</b></div><div class="t"><span>Total</span><b>${T.fz} Fz · ${T.adf} AdF</b></div>
+      ${T.weg.n || pr ? `<p>${[T.weg.n ? plural(T.weg.n, 'Organisation', 'Organisationen') + ' unterwegs' + (T.weg.fz ? ' (' + T.weg.fz + ' Fz)' : '') + ', zählt ab «vor Ort»' : '', pr ? `<b>${pr} noch prüfen</b>` : ''].filter(Boolean).join(' · ')}</p>` : ''}`;
+  }
+  function putAnz(id, patch) {
+    if (ro()) return; const x = exListe(O.mittel()).find(y => y.id === id); if (!x) return;
+    putEx(id, { ein: true, name: x.name, gruppe: x.gruppe, ...(x.auf ? { auf: true } : {}), ...(x.frei ? { frei: true } : {}), adf: x.adf, fzn: x.fzn, ...patch, anzSrc: 'hand', anzBy: O.who(), anzT: Date.now() });
+  }
+  function saveAnz(inp) {
+    const [id, k] = inp.dataset.an.split(':'), raw = inp.value.trim(), v = raw === '' ? null : Math.max(0, Math.min(k === 'adf' ? 999 : 99, Math.round(+raw)));
+    if (raw !== '' && !isFinite(v)) return; const x = exListe(O.mittel()).find(y => y.id === id); if (!x || (x[k] === v && x.anzSrc === 'hand')) return;
+    putAnz(id, { [k]: v });
   }
   function saveAdf() {
     clearTimeout(adfT); adfT = null;
@@ -230,7 +295,7 @@
     if (el) { dlg = el; el.classList.add('fwmi-page'); }
     else { dlg = document.createElement('dialog'); dlg.className = 'fwmi-dlg'; dlg.setAttribute('aria-label', 'Mittelübersicht'); }
     dlg.innerHTML = (inline ? '' : `<div class="fwmi-h"><h3>Mittelübersicht</h3></div>`) + `
-      <div class="fwmi-b"><div class="fwmi-c1"><div class="fwmi-mfv" hidden></div><div class="fwmi-own">
+      <div class="fwmi-b"><div class="fwmi-tot"></div><div class="fwmi-c1"><div class="fwmi-mfv" hidden></div><div class="fwmi-own">
         <div class="fwmi-sec">EINGERÜCKTE AdF</div>
         <div class="fwmi-adf"><button type="button" data-d="-1" aria-label="Eins weniger">−</button><input id="fwmiAdf" type="number" inputmode="numeric" min="0" max="999" placeholder="Anzahl" aria-label="Anzahl eingerückte AdF"><button type="button" data-d="1" aria-label="Eins mehr">+</button></div>
         <p class="fwmi-note" id="fwmiAdfN"></p>
@@ -255,6 +320,11 @@
       if (r && !(O.mf && O.mf())) { const f = liste(O.mittel()).find(x => x.id === r.dataset.fz); if (f) O.put({ fz: { [f.id]: { ein: !f.ein, name: f.name, t: Date.now(), by: O.who(), ...(!f.ein ? { war: true } : {}) } } }); return; }
       const x = e.target.closest('[data-ex]');
       if (x) { const it = exListe(O.mittel()).find(y => y.id === x.dataset.ex); if (it) { opened.add(it.gruppe); putEx(it.id, { ein: !it.ein, auf: false, name: it.name, gruppe: it.gruppe, bem: it.bem, ...(it.frei ? { frei: true } : {}), ...(!it.ein ? { war: true } : {}) }); } return; }
+      const ad = e.target.closest('[data-ad]');
+      if (ad) { const [id, k, d] = ad.dataset.ad.split(':'), x = exListe(O.mittel()).find(y => y.id === id); if (x) putAnz(id, { [k]: Math.max(0, (x[k] || 0) + +d) }); return; }
+      const vo = e.target.closest('[data-vo]'); if (vo) { const x = exListe(O.mittel()).find(y => y.id === vo.dataset.vo); if (x) putEx(x.id, { ein: true, war: true, auf: false, name: x.name, gruppe: x.gruppe, ...(x.frei ? { frei: true } : {}) }); return; }
+      const pr = e.target.closest('[data-pr]'); if (pr) { putAnz(pr.dataset.pr, {}); return; }
+      const rn = e.target.closest('[data-rn]'); if (rn) { const x = exListe(O.mittel()).find(y => y.id === rn.dataset.rn), I = x && window.FWRueck && FWRueck.info(x.name); if (I && I.r) putAnz(x.id, { fzn: typeof I.r.fzn === 'number' ? I.r.fzn : x.fzn }); return; }
       if (e.target.closest('[data-mx]')) { const a = sum(O.mittel()).adf; O.put({ adfMax: a || 0 }); return; }
       const wx = e.target.closest('[data-wx]');
       if (wx) { const [k, id] = wx.dataset.wx.split(':'); const m = O.mittel() || {};
@@ -270,8 +340,8 @@
       const g = f.g.value, id = 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
       opened.add(g); putEx(id, { ein: true, war: true, name: n, gruppe: g, bem: '', frei: true }); f.n.value = ''; f.n.blur(); setTimeout(render, 0);
     });
-    dlg.addEventListener('change', e => { if (e.target.matches('[data-bem]')) saveBem(e.target); });
-    dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-bem]')) { e.preventDefault(); e.target.blur(); } });
+    dlg.addEventListener('change', e => { if (e.target.matches('[data-bem]')) saveBem(e.target); if (e.target.matches('[data-an]')) saveAnz(e.target); });
+    dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-bem],[data-an]')) { e.preventDefault(); e.target.blur(); } });
     dlg.addEventListener('focusout', () => setTimeout(() => { if (pend && !tippt()) render(); }, 0));
     inp.addEventListener('input', () => { clearTimeout(adfT); adfT = setTimeout(saveAdf, 1500); });
     inp.addEventListener('change', () => saveAdf());
@@ -296,5 +366,5 @@
     if (!dlg.open) dlg.showModal();
     render();
   }
-  window.FWMittel = { liste, exListe, sum, kurz, exTxt, bericht, pdf, open, mount, darf, mfPick, mfStand, render: () => render() };
+  window.FWMittel = { liste, exListe, sum, totals, anzTxt, kurz, exTxt, bericht, pdf, open, mount, darf, mfPick, mfStand, render: () => render() };
 })();

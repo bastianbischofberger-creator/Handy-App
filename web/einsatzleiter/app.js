@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.45.1';
+const VERSION = '1.46.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -135,7 +135,7 @@ function openKey(key) {
   }, fail);
   // Mittelübersicht steht im Journal-Dokument (gleich wie Einsatzjournal)
   S.jm = null; S.jn = null;
-  subs.jm = F.onSnapshot(F.doc(fs, 'journale', key), d => { S.jm = d.exists() ? (d.data().mittel || {}) : {}; S.jn = d.exists() ? (d.data().nach || {}) : {}; renderMittel(); renderNach(); }, soft);
+  subs.jm = F.onSnapshot(F.doc(fs, 'journale', key), d => { S.jm = d.exists() ? (d.data().mittel || {}) : {}; S.jn = d.exists() ? (d.data().nach || {}) : {}; renderMittel(); renderNach(); rueckStart(); }, soft);
   S.jl = []; S.lade.add('jl');
   subs.jl = F.onSnapshot(F.query(F.collection(fs, 'journale', key, 'eintraege'), F.orderBy('t', 'desc'), F.limit(10)), { includeMetadataChanges: true }, q => { leer('jl', q); S.jl = q.docs.map(d => d.data()); renderJ(); }, () => { S.lade.delete('jl'); renderJ(); });
 }
@@ -991,13 +991,23 @@ function renderNach() {
 function naOpen() {
   if (!S.E || !S.key || !window.FWNach) return;
   const key = S.key;
-  FWNach.open({ nach: () => (S.key === key && S.jn) || {}, who,
+  FWNach.open({ nach: () => (S.key === key && S.jn) || {}, mittel: () => (S.key === key && S.jm) || {}, who,
     put: p => { jEnsure(); F.setDoc(F.doc(fs, 'journale', key), p, { merge: true }).catch(fail); },
     entry: (text, prio) => jEntry(text, 'alarmstufe', prio),
     info: () => ({ bez: [S.E.bez, S.E.stufe].filter(Boolean).join(' · '), adr: S.E.adr || '', el: S.E.el || '' }),
     may: () => FWNach.darf(), closed: () => !!(S.E && S.E.closed), msg,
     teilen: name => { location.href = FWNach.teilenHref(name); } });
 }
+/* Rückmeldungen auf «Einsatzdaten teilen» (shared/fwrueck.js): Auftrag erhalten, gemeldete Fahrzeuge → Mittel + Journal */
+function rueckStart() {
+  if (!window.FWRueck || !S.key || !S.E) return;
+  const key = S.key;
+  FWRueck.start({ F, fs, fw: S.E.fw || 'fw-' + key.slice(2), mittel: () => (S.key === key && S.jm) || {},
+    putMittel: p => { jEnsure(); return F.setDoc(F.doc(fs, 'journale', key), { mittel: p }, { merge: true }).catch(soft); },
+    entry: (id, t, text) => { jEnsure(); return F.setDoc(F.doc(fs, 'journale', key, 'eintraege', id), { id, t, text, src: 'teilen', who: 'Einsatzdaten teilen', dev: NAME, created: t }); },
+    may: () => !(S.E && S.E.closed) && (!window.FWMittel || FWMittel.darf()) });
+}
+if (window.FWRueck) FWRueck.onChange(() => { renderMittel(); renderNach(); });
 $('#nach').addEventListener('click', e => { if (e.target.closest('#naOpen')) naOpen(); });
 
 /* ---------- Lage-Karte ---------- */

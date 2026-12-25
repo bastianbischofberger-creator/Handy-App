@@ -324,6 +324,39 @@ service cloud.firestore {
       allow get: if staff() || (request.auth != null && resource.data.aktiv == true && resource.data.bis > request.time.toMillis());
       allow list, write: if staff();
     }
+    // Rückmeldungen der Empfänger (Bastian 2026-12-25, shared/fwrueck.js): nur mit gültiger, aktiver Freigabe, deren Feld angehakt ist.
+    //  sh_ok/{Schlüssel}_{uid}  «Auftrag erhalten» (eine pro Gerät, Name freiwillig)
+    //  sh_rueck/{Schlüssel}     «Mit welchen Fahrzeugen» (eine pro Freigabe, bis zur Ankunft änderbar). Keine Einsatzdaten änderbar.
+    function shDoc(k) { return get(/databases/$(database)/documents/sh_freigaben/$(k)).data; }
+    function shOffen(k, feld) {
+      return exists(/databases/$(database)/documents/sh_freigaben/$(k))
+        && shDoc(k).aktiv == true && shDoc(k).bis > request.time.toMillis() && feld in shDoc(k).get('felder', []);
+    }
+    function shBasis(d, k) {
+      return d.k == k && d.uid == request.auth.uid && d.emp == shDoc(k).emp && d.fw == shDoc(k).get('fw', null)
+        && d.get('name', '') is string && d.get('name', '').size() <= 60
+        && d.t is int && d.t > request.time.toMillis() - 86400000 && d.t < request.time.toMillis() + 86400000;
+    }
+    match /sh_ok/{id} {
+      allow get: if staff() || (request.auth != null && id.matches('[a-z0-9]{20,40}_' + request.auth.uid));
+      allow list, delete: if staff();
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['k', 'fw', 'emp', 'name', 't', 'uid'])
+        && request.resource.data.keys().hasAll(['k', 'fw', 'emp', 't', 'uid'])
+        && request.resource.data.k is string && id == request.resource.data.k + '_' + request.auth.uid
+        && shOffen(request.resource.data.k, 'ok') && shBasis(request.resource.data, request.resource.data.k);
+    }
+    match /sh_rueck/{k} {
+      allow get: if staff() || (request.auth != null && shOffen(k, 'rueck'));
+      allow list, delete: if staff();
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['k', 'fw', 'emp', 'name', 'fzn', 'fz', 'min', 't', 'uid'])
+        && request.resource.data.keys().hasAll(['k', 'fw', 'emp', 'fz', 't', 'uid'])
+        && shOffen(k, 'rueck') && shBasis(request.resource.data, k)
+        && request.resource.data.fz is string && request.resource.data.fz.size() <= 200
+        && (!('fzn' in request.resource.data) || (request.resource.data.fzn is int && request.resource.data.fzn >= 0 && request.resource.data.fzn <= 99))
+        && (!('min' in request.resource.data) || (request.resource.data.min is int && request.resource.data.min >= 0 && request.resource.data.min <= 600));
+    }
 
     // ---------- Einsatzpläne ----------
     // Nur Konten (staff). Testphase: nur Testdaten – echte Pläne erst auf einem Schweizer Server.

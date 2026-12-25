@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.26.0';
+const VERSION = '1.26.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -655,9 +655,9 @@ $('#fTeilen').addEventListener('submit', async e => {
   if (!fs || !S.user) { el.textContent = 'Bitte zuerst anmelden.'; return; }
   const felder = FWTeilen.clean([...S.tSel]); if (!felder.length) { el.textContent = 'Mindestens ein Feld anhaken.'; return; }
   el.textContent = 'Speichert …';
-  try { await F.setDoc(F.doc(fs, 'config', 'teilen'), { felder, upd: Date.now(), by: S.user.email }); }
+  try { await F.setDoc(F.doc(fs, 'config', 'teilen'), { felder, kennt: FWTeilen.kennt(), upd: Date.now(), by: S.user.email }); }
   catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
-  FWTeilen.write({ felder }); S.tDirty = false; renderTeilen();
+  FWTeilen.write({ felder, kennt: FWTeilen.kennt() }); S.tDirty = false; renderTeilen();
   el.textContent = '✓ Gespeichert: neue Freigaben starten mit dieser Auswahl'; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 function setOrt(lat, lng, zoom) {
