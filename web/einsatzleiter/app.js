@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.44.0';
+const VERSION = '1.44.1';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -1492,7 +1492,7 @@ function kurzAll() {
   { let x = ''; if (window.FWNach && S.E) { const sm = FWNach.sum(S.jn || {}), L = sm.L.filter(y => y.st !== 'ab').sort((a, b) => (b.t || 0) - (a.t || 0));
       if (L.length) x = `<div class="mtl">${sm.alle ? `<b class="nast" style="font-size:16px !important;align-self:center">${esc(sm.alle)}</b>` : ''}${L.slice(0, 2).map(y => `<span class="${y.st === 'vor' ? 'ein' : 'auf'}">${y.st === 'vor' ? '✓ ' : ''}${esc(y.name)} · ${y.st === 'vor' ? 'vor Ort' : 'aufgeboten ' + hm(y.t)}</span>`).join('')}${L.length > 2 ? `<span class="frei">+${L.length - 2}</span>` : ''}</div>`; }
     K('alarm', x || sumsOf('#nach')); }
-  { const n = $('#vmN'), r = document.querySelector('#vm .fwvm-r:not(.gef)'); K('vermisst', n && !n.hidden ? kz(tx(n).replace(/\D.*$/, '') || '0', 'vermisst' + (r ? ' · ' + tx(r.querySelector('.o span')) : ''), !n.classList.contains('ok')) : $('#vm') ? kz('?', 'Noch nicht erfasst') : ''); }
+  K('vermisst', '');   // Vermisste Personen: kleine Fassung macht shared/fwverm.js selbst (Status + Orte, antippen = Fenster)
   { const n = $('#pzN'), r = document.querySelector('#pz .fwpz-r:not(.ok)'); K('pendenzen', n && !n.hidden ? kz(tx(n).replace(/\D.*$/, '') || '0', tx(n).replace(/^\d+\s*/, '') + (r ? ' · ' + tx(r.querySelector('.x span')) : ''), n.classList.contains('rot')) : $('#pz') ? kz('0', 'offen · keine Pendenzen') : ''); }
   { const t = $('.ntx') ? $('.ntx').value.trim() : ''; K('notizen', t ? `<div class="kt">${esc(t.split('\n').filter(Boolean).slice(0, 2).join(' · '))}</div>` : ''); }
   K('journal', kLi($('#jLog li')));
