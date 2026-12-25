@@ -79,6 +79,10 @@
       gz.title = an ? 'Ändern ist ein: hier ziehen = Höhe, Titel ziehen = verschieben. Antippen = fertig' : 'Antippen: Grösse und Platz ändern';
       gz.setAttribute('aria-label', gz.title); gz.setAttribute('aria-pressed', String(an));
       gz.hidden = edit || zu;
+      // Stecknadel (Bastian 2026-12-25 «beim Bewegen gehört eine Stecknadel hin»): solange Ändern ein ist, antippen = fixieren
+      let pn = s.querySelector(':scope > .wgp');
+      if (an && !pn) { pn = document.createElement('button'); pn.type = 'button'; pn.className = 'wgp'; pn.innerHTML = PIN_SVG + '<span>Fixieren</span>'; pn.title = 'Feld fixieren: Grösse und Platz bleiben so'; pn.setAttribute('aria-label', pn.title); s.appendChild(pn); }
+      if (!an && pn) pn.remove();
       if (h2) h2.title = an ? 'Ziehen: Feld verschieben' : 'Antippen: Feld zu- oder aufklappen';
       paint(id);
       let o = s.querySelector(':scope > .wgo');
@@ -212,6 +216,7 @@
 
   function init() {
     const wg = $('#wg'); if (!wg) return;
+    wg.addEventListener('click', e => { const b = e.target.closest('#wg > .card > .wgp'); if (!b) return; e.stopPropagation(); const id = b.parentElement.dataset.feld; if (AEND.has(id)) aendT(id); });
     wg.addEventListener('contextmenu', e => { if (e.target.closest('.wgz')) e.preventDefault(); });
     wg.addEventListener('pointerdown', rzDown); addEventListener('pointermove', rzMove, { passive: false }); addEventListener('pointerup', rzUp); addEventListener('pointercancel', rzUp);
     wg.addEventListener('click', e => {
@@ -231,6 +236,7 @@
     apply();
   }
 
+  const PIN_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M15.5 2.5 21.5 8.5 19.8 9.4 16.6 12.6 17 17.5 15.5 19 11 14.5 4.5 21 3 21 3 19.5 9.5 13 5 8.5 6.5 7 11.4 7.4 14.6 4.2z"/></svg>';
   const EDIT_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg>';
   const GRIP_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 9 9 20M20 15l-5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
   /* Aussehen von Griff und Nadel (hier statt in jeder index.html, gilt für Einsatzleiter und Führungsunterstützung) */
@@ -240,6 +246,9 @@
 .wgz{position:absolute;right:2px;bottom:2px;width:40px;height:30px;padding:0;margin:0;border:0;background:transparent;display:grid;place-items:end;padding:0 6px 4px 0;color:var(--mute);touch-action:none;z-index:6;border-radius:10px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .wgz{cursor:pointer;opacity:.6}.wgz:hover{opacity:1;color:var(--ink)}
 .wg>.card.aend .wgz{opacity:1;color:var(--c);background:transparent;cursor:ns-resize}.wg>.card.aend .wgz svg{background:color-mix(in srgb,var(--c) 16%,var(--card,#fff));border-radius:6px;padding:2px}
+.wgp{position:absolute;right:46px;bottom:3px;z-index:7;display:inline-flex;align-items:center;gap:5px;min-height:34px !important;padding:3px 10px 3px 8px !important;border-radius:999px;border:0 !important;background:var(--c) !important;color:#fff !important;font:700 13px Barlow,sans-serif !important;box-shadow:0 2px 6px rgba(0,0,0,.25);animation:none !important}
+.wgp svg{transform:rotate(-10deg)}
+.wg>.card.aend:not(.zu){padding-bottom:42px}
 .wg>.card.aend{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}
 /* Wackeln wie beim iPhone (Bastian 2026-12-23): was man gerade verschieben kann, wackelt leicht; beim Ziehen ruhig */
 @keyframes fwWackel{0%{transform:rotate(-.45deg)}100%{transform:rotate(.45deg)}}
