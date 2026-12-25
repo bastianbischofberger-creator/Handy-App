@@ -840,6 +840,7 @@ function initErfMap() {
   if (!erfMap) {
     L.Control.Attribution.prototype.options.prefix = false; // nur «© swisstopo» anzeigen
     erfMap = L.map('erfMap', { zoomControl: true, attributionControl: true }).setView([KS.lat, KS.lng], KS.zoom);
+    if (window.FWKarte) FWKarte.wisch(erfMap);
     mkTiles('karte').addTo(erfMap);
     erfOld = L.layerGroup().addTo(erfMap);
     erfMap.on('click', ev => { ERF.lat = +ev.latlng.lat.toFixed(6); ERF.lng = +ev.latlng.lng.toFixed(6); placeErfMarker(false); });
@@ -887,6 +888,7 @@ function initLageMap() {
   if (!lageMap) {
     L.Control.Attribution.prototype.options.prefix = false;
     lageMap = L.map('lageMap').setView([KS.lat, KS.lng], KS.zoom);
+    if (window.FWKarte) FWKarte.wisch(lageMap);
     baseK = mkTiles('karte').addTo(lageMap); baseL = mkTiles('luft');
     lageLayer = L.layerGroup().addTo(lageMap);
     const leg = L.control({ position: 'bottomleft' });

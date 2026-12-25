@@ -106,6 +106,7 @@ function showPos() {
   const q = s => dlg.querySelector(s); q('.mapempty').hidden = !!pos;
   if (!window.L) return;
   if (!map) { map = L.map(q('.map'), { zoomControl: true, attributionControl: true }).setView([47.4655, 9.5905], 14);
+    if (window.FWKarte) FWKarte.wisch(map);
     map.attributionControl.setPrefix(false);
     L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 19, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(map); }
   if (pos) { if (pin) pin.setLatLng([pos.lat, pos.lng]); else pin = L.marker([pos.lat, pos.lng], { icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(map); map.setView([pos.lat, pos.lng], 17); }

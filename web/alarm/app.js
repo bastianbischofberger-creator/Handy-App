@@ -88,6 +88,7 @@ $('#cStufe').addEventListener('click', e => { const b = e.target.closest('[data-
 $('#cDauer').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { dauer = +b.dataset.d; renderForm(); } });
 L.Control.Attribution.prototype.options.prefix = false;
 const pmap = L.map('pMap').setView(HOME, 13);
+if (window.FWKarte) FWKarte.wisch(pmap);
 L.tileLayer(TILE, { maxZoom: 19, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(pmap);
 let pin = null;
 function setPos(p, label) { pos = p; if (label != null) $('#adr').value = label; if (pin) pin.remove(); pin = L.circleMarker(p, { radius: 10, color: '#fff', weight: 3, fillColor: '#c8102e', fillOpacity: 1 }).addTo(pmap); pmap.setView(p, 16); }

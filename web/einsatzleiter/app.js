@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.42.2';
+const VERSION = '1.42.3';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -438,6 +438,7 @@ const PLX_TILES = { luft: 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissima
 function plxMap() {
   if (PLX.map || !window.L) return PLX.map;
   const E = S.E || {}, m = PLX.map = L.map('plxK', { zoomControl: true, attributionControl: false });
+  if (window.FWKarte) FWKarte.wisch(m);   // iPad: ein Finger scrollt die Seite
   let base = 'luft'; const tl = L.tileLayer(PLX_TILES.luft, { maxZoom: 20, maxNativeZoom: 20 }).addTo(m);
   const Base = L.Control.extend({ onAdd: () => { const b = L.DomUtil.create('button', 'plxBase'); b.type = 'button'; b.textContent = 'Karte';
     L.DomEvent.disableClickPropagation(b);
@@ -1009,6 +1010,7 @@ function drawMap() {
   if (!map) { map = L.map('map', { zoomControl: true, attributionControl: false }).setView((window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]), window.FWPlattform ? FWPlattform.zoom(14) : 14);
     L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 20 }).addTo(map); // Luftbild (Bastian 2026-12-22)
     lay = L.layerGroup().addTo(map);
+    if (window.FWKarte) FWKarte.wisch(map);   // iPad: ein Finger scrollt die Seite, zwei Finger bewegen die Lage (Bastian 2026-12-25)
     if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe($('#map'));   // Feld grösser / kleiner
     map.on('zoomend', () => { if (S.lk || S.ap) drawMap(); });   // Symbole der Skizze wachsen mit dem Zoom
     const Info = L.Control.extend({ onAdd: () => { lkInfo = L.DomUtil.create('div', 'lkInfo'); return lkInfo; } });
@@ -1131,6 +1133,7 @@ function apOpen(id, view, nah) {
     AE.map = L.map('apMap', { zoomControl: true, attributionControl: false, doubleClickZoom: false });
     L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 20 }).addTo(AE.map);
     AE.lay = L.layerGroup().addTo(AE.map);
+    if (window.FWKarte) FWKarte.wisch(AE.map);
     AE.map.on('click', e => { if (!AE.view) apTap(e.latlng); });
     AE.map.on('zoomend', apDraw);
   }
