@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<script src="../shared/fwdemo.js?v=5"></script>
+<script src="../shared/fwzugriff.js?v=26" data-app="funk"></script>
+<script src="../shared/fwfs.js?v=4"></script>
+<script src="../shared/fwplattform.js?v=11"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="../shared/nozoom.js?v=1"></script>
+<title>Funkkanäle</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Funkkanäle">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--field:light-dark(#f7f6f4,#24282c);--red:#c8102e;--warn:#f2b705;--ok:light-dark(#1d7a46,#45c47a);--g:#4a6b0f;--old:light-dark(#8a5a00,#f0b44c)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+.top{position:sticky;top:0;z-index:1000;background:var(--red);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}
+.top a.logo{flex:none;width:52px;height:54px;display:grid;place-items:center}
+.top a.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+.top h1{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1 1 auto;min-width:min-content}
+.top h1 small{display:block;font:500 14px Barlow,sans-serif;opacity:.9;margin-top:2px}
+#clock{font:700 clamp(28px,5vw,42px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sync{order:9;margin-left:auto;color:#fff;font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap;cursor:pointer}
+.sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb;vertical-align:1px}
+.sync.ok::before{background:#5ee08f}.sync.warn::before{background:var(--warn)}.sync.err::before{background:#fff;outline:2px solid #000}
+button,.btn{font:600 15px Barlow,sans-serif;min-height:38px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button.pri{background:var(--g);border-color:var(--g);color:#fff}
+button.danger{color:var(--red)}
+button:disabled{opacity:.45;cursor:default}
+main{max-width:1280px;margin:0 auto;padding:12px max(2vw,12px) calc(30px + env(safe-area-inset-bottom))}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.card{background:var(--card);border:2px solid var(--g);border-radius:10px;padding:10px 12px}
+.ch{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ch h2{font:700 18px/1.15 "Barlow Condensed",sans-serif;margin:0;flex:1 1 auto}
+.ch h2 small{display:block;font:500 12.5px Barlow,sans-serif;color:var(--mute)}
+.ch button{font-size:13px;min-height:34px;padding:3px 10px}
+.n{font-weight:700;color:var(--mute);font-size:13px}
+ul.kl{list-style:none;margin:0;padding:0}
+ul.kl li{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+ul.kl li:first-child{border-top:0}
+.kt{flex:1 1 auto}
+.kt b{font-size:15.5px}
+.kt .nr{font-weight:600;color:var(--mute);margin-left:6px;font-size:14px}
+.kt .z{display:block;font-size:14px}
+.kt small{display:block;font-size:12.5px;color:var(--mute)}
+.mu{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--old);border:1px solid var(--old);border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:1px}
+.ka{display:flex;gap:4px;flex:none}
+.ka button{min-height:34px;min-width:34px;padding:2px 8px;font-size:14px}
+body.no-edit .ka,body.no-edit .ch button{display:none}
+.empty{padding:10px 2px;color:var(--mute);font-size:14.5px}
+.hint{color:var(--mute);font-size:13.5px;margin:10px 2px 0}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:10px}
+input,textarea{display:block;width:100%;margin-top:4px;font:15px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:38px}
+textarea{min-height:60px;resize:vertical}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:14px 16px;width:min(480px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
+.two{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+.err{color:var(--red);font-weight:600;margin:0 0 6px}.err:empty{display:none}
+#login{position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:16px}
+#login .card{border-color:var(--line);padding:14px}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:4000;max-width:90vw}
+#msg:empty{display:none}
+@media(max-width:520px){.top h1 small{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
+  <h1>Funkkanäle<small id="sub">Polycom und Florian-Funk</small></h1>
+  <div id="clock">--:--</div>
+  <span class="sync" id="sync">Startet …</span>
+</header>
+<main>
+  <div class="cols" id="cols"></div>
+  <p class="hint" id="hint"></p>
+</main>
+<dialog id="dlg"><form id="fK" method="dialog" autocomplete="off">
+  <h2 id="dT">Kanal</h2>
+  <div class="two">
+    <label>Name<input name="name" maxlength="60" required placeholder="wie auf dem Funkgerät"></label>
+    <label>Nummer / Kanal<input name="nr" maxlength="30" placeholder="freiwillig"></label>
+  </div>
+  <label>Zweck<input name="zweck" maxlength="80" list="zwecke" placeholder="z. B. Führung, Atemschutz"></label>
+  <label>Bemerkung<textarea name="bem" maxlength="300" placeholder="freiwillig"></textarea></label>
+  <p class="err" id="dErr"></p>
+  <div class="row"><button type="button" class="danger" id="dDel">Löschen</button><span style="flex:1"></span><button type="button" id="dCancel">Abbrechen</button><button class="pri" id="dOk">Speichern</button></div>
+</form></dialog>
+<datalist id="zwecke"><option value="Führung"><option value="Atemschutz"><option value="Wasserversorgung"><option value="Verkehrsdienst"><option value="Sanität"><option value="Zusammenarbeit mit Nachbarfeuerwehren"><option value="Reserve"></datalist>
+<div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
+  <img src="logo.png" data-fw-logo alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center;font:700 24px 'Barlow Condensed',sans-serif;margin:0 0 6px">Anmelden</h2>
+  <p style="margin:0 0 12px;font-size:14px;color:var(--mute)">Gleiches Konto wie Einsatzjournal und Einsatzleiter.</p>
+  <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
+  <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
+  <p class="err" id="lErr"></p>
+  <button class="pri" style="width:100%">Anmelden</button>
+</form></div>
+<div id="msg"></div>
+<script src="config.js?v=1.0.0"></script>
+<script src="../shared/fwsync.js?v=5"></script>
+<script src="../shared/fwui.js?v=1"></script>
+<script src="../shared/fwfunk.js?v=1"></script>
+<script type="module" src="app.js?v=1.0.0&amp;fs=1"></script>
+<script src="../shared/fwhintergrund.js?v=7"></script>
+</body>
+</html>

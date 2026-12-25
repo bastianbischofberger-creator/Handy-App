@@ -3,7 +3,7 @@
 
    Stufe 1 «Vorrat» (Knopf «Jetzt laden», danach von selbst alle 12 Std., wenn eine App mit Konto offen ist):
      apps       alle Apps und die Lagekarte starten ohne Internet (Service Worker jeder App registrieren)
-     grunddaten Feuerwehr, Personen, Fahrzeuge, Geräte (Firestore-Zwischenspeicher + fw-stammdaten/fw-plattform)
+     grunddaten Feuerwehr, Personen, Fahrzeuge, Geräte, Funkkanäle (Firestore-Zwischenspeicher + fw-stammdaten/fw-plattform)
      wissen     Checklisten, Strassenrettung (Originalseiten), RTL Wiki (mit Anhängen); Gefahrgut ist schon in der App
      plaene     alle Einsatzpläne mit PDF → Cache «fw-offline-daten» (über Firestore-REST, nicht im SDK-Speicher,
                 der sonst bei grossen PDFs aufgeräumt würde). Die App Einsatzpläne liest zuerst von dort (FWOffline.planPdf).
@@ -31,10 +31,10 @@ const LK = 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/defaul
 const PARALLEL = 6, PER_SEC = 15, LB_KB = 25, LK_KB = 18;
 // Feuerwehr-Apps mit eigenem Service Worker (nicht: arbeitszeit = anderes Projekt, privat = Polizei)
 const APPS = ['start', 'einsatzleiter', 'fu', 'asue', 'journal', 'bilder', 'checkliste', 'plaene', 'strasse', 'gefahrgut', 'wiki', 'anleitungen',
-  'mehrfach', 'mittel', 'alarmstufe', 'fuehrung', 'rapport', 'route', 'wasser', 'alarm', 'elw', 'aufgebot', 'schicht', 'schaden', 'teilen', 'fahrtenbuch', 'material', 'archiv', 'einstellungen'];
+  'mehrfach', 'mittel', 'alarmstufe', 'fuehrung', 'rapport', 'route', 'wasser', 'alarm', 'elw', 'aufgebot', 'schicht', 'schaden', 'teilen', 'funk', 'fahrtenbuch', 'material', 'archiv', 'einstellungen'];
 const TEILE = [
   { id: 'apps', name: 'Apps ohne Internet öffnen', info: 'Alle Feuerwehr-Apps und die Lagekarte starten auch ohne Internet.' },
-  { id: 'grunddaten', name: 'Grunddaten', info: 'Feuerwehr, Personen, Fahrzeuge, Geräte und Standard-Distanz der Pläne.' },
+  { id: 'grunddaten', name: 'Grunddaten', info: 'Feuerwehr, Personen, Fahrzeuge, Geräte, Funkkanäle und Standard-Distanz der Pläne.' },
   { id: 'wissen', name: 'Checklisten, Strassenrettung, Gefahrgut, RTL Wiki', info: 'Alle Checklisten, die Originalseiten der Strassenrettung und alle Wiki-Artikel mit Anhängen.' },
   { id: 'plaene', name: 'Einsatzpläne mit PDF', info: 'Alle Pläne mit ihren PDF. Neue und geänderte Pläne kommen von selbst dazu.' },
   { id: 'karte', name: 'Karte Einsatzgebiet', info: 'Luftbild und Landeskarte über den gewählten Gemeinden.' },
@@ -322,11 +322,12 @@ async function apps(L) {
 
 /* ---------- Grunddaten und Wissen (Firestore-Zwischenspeicher, gilt für alle Apps mit dem gleichen Konto) ---------- */
 async function grunddaten(F, fs, L) {
-  L.total += 3; emit();
+  L.total += 4; emit();
   const one = async (p, cb) => { try { const d = await withTimeout(F.getDocFromServer(F.doc(fs, ...p)), 20000); if (cb && d.exists()) cb(d.data()); } catch (e) { L.fehl++; } L.done++; emit(); };
   await one(['config', 'stammdaten'], v => { if (window.FWStamm && v.init) FWStamm.write(v); });
   await one(['config', 'plattform'], v => { if (window.FWPlattform) FWPlattform.write(v); });
   await one(['config', 'plaene'], v => { if (window.FWPlattform && FWPlattform.setPlanDef) FWPlattform.setPlanDef(v.radius); });
+  await one(['config', 'funk'], v => { if (window.FWFunk) FWFunk.write(v); else try { localStorage.setItem('fw-funk', JSON.stringify({ polycom: v.polycom || [], florian: v.florian || [] })); } catch (e) {} });
 }
 async function wissen(F, fs, L) {
   const coll = async (path, label) => { L.txt = label; try { const q = await withTimeout(F.getDocsFromServer(F.collection(fs, ...path)), 60000); return q.docs; } catch (e) { if (!(e && e.code === 'permission-denied')) L.fehl++; return []; } };

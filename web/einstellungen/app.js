@@ -109,6 +109,7 @@ function start() {
   // Musterpläne (App Einsatzpläne): nur Einträge mit muster == true
   F.onSnapshot(F.query(F.collection(fs, 'pl_objekte'), F.where('muster', '==', true)), q => { S.plMuster = q.docs.map(x => x.id); render(); }, e => console.warn('pl_objekte', e));
   // Checklisten (App Checklisten, cl_vorlagen): alle Vorlagen, Muster = muster == true
+  if (window.FWFunk) FWFunk.watch(F, fs, (d, srv) => { S.funk = d; S.funkSrv = S.funkSrv || srv; render(); }, e => console.warn('funk', e));
   F.onSnapshot(F.collection(fs, 'cl_vorlagen'), { includeMetadataChanges: true }, q => { S.cl = q.docs.map(x => ({ id: x.id, ...x.data() })); S.clSrv = S.clSrv || !q.metadata.fromCache; render(); }, e => console.warn('cl_vorlagen', e));
   // Muster-Artikel im Wiki: nur Einträge mit muster == true (bearbeitete sind keine Muster mehr)
   F.onSnapshot(F.query(F.collection(fs, 'wiki_artikel'), F.where('muster', '==', true)), q => { S.wiMuster = q.docs.map(x => x.id); render(); }, e => console.warn('wiki_artikel', e));
@@ -747,10 +748,11 @@ const MU = [
   { k: 'alarmstufen', t: 'Alarmstufen', info: n => `${n} Muster-Stufen (Alst. 1–5, StrRe. 0.1 und 0.2) mit Muster-Partnern wie «Feuerwehr XY»` },
   { k: 'checklisten', t: 'Checklisten', info: n => `${n} Muster-Checklisten (Brand, BMA, Strassenrettung) mit Stichworten – erscheinen beim passenden Alarm im Einsatzleiter` },
   { k: 'plaene', t: 'Einsatzpläne', info: n => `${n} erfundene Pläne mit PDF in Rheineck, Thal, Lutzenberg und auf der A1 St. Gallen – St. Margrethen` },
+  { k: 'funk', t: 'Funkkanäle', info: n => `${n} erfundene Kanäle (Polycom und Florian-Funk) mit «MUSTER» im Namen` },
   { k: 'wiki', t: 'Wiki-Artikel', info: n => `${n} erfundene Artikel mit PDF, je einer pro Fachthema (Strassenrettung, Funk, Chemie …). Jedes PDF hat ein Testwort für die Suche, z. B. «${window.FWMusterWiki ? FWMusterWiki.testwoerter.slice(0, 2).join('», «') : 'Zitronenfalter'}»` }
 ];
-const muAnz = k => k === 'checklisten' ? (S.cl || []).filter(x => x.muster === true).length : k === 'alarmstufen' ? (window.FWNach ? FWNach.cfg().stufen.filter(x => x.muster).length : 0) : k === 'plaene' ? (S.plMuster || []).length : k === 'wiki' ? (S.wiMuster || []).length : (S.d[k] || []).filter(x => x.muster).length;
-const muMax = k => k === 'checklisten' ? (window.FWCL ? FWCL.DEFAULTS.length : 0) : k === 'alarmstufen' ? (window.FWNach ? FWNach.musterStufen(() => '').length : 0) : k === 'plaene' ? (window.FWMuster ? FWMuster.list.length : 0) : k === 'wiki' ? (window.FWMusterWiki ? FWMusterWiki.list.length : 0) : k === 'personen' ? FWStamm.musterPersonen().length : (k === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : k === 'partner' ? FWStamm.musterPartner() : FWStamm.musterGeraete()).length;
+const muAnz = k => k === 'funk' ? (window.FWFunk ? FWFunk.alle(S.funk).filter(c => c.muster).length : 0) : k === 'checklisten' ? (S.cl || []).filter(x => x.muster === true).length : k === 'alarmstufen' ? (window.FWNach ? FWNach.cfg().stufen.filter(x => x.muster).length : 0) : k === 'plaene' ? (S.plMuster || []).length : k === 'wiki' ? (S.wiMuster || []).length : (S.d[k] || []).filter(x => x.muster).length;
+const muMax = k => k === 'funk' ? (window.FWFunk ? FWFunk.musterZahl() : 0) : k === 'checklisten' ? (window.FWCL ? FWCL.DEFAULTS.length : 0) : k === 'alarmstufen' ? (window.FWNach ? FWNach.musterStufen(() => '').length : 0) : k === 'plaene' ? (window.FWMuster ? FWMuster.list.length : 0) : k === 'wiki' ? (window.FWMusterWiki ? FWMusterWiki.list.length : 0) : k === 'personen' ? FWStamm.musterPersonen().length : (k === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : k === 'partner' ? FWStamm.musterPartner() : FWStamm.musterGeraete()).length;
 function renderMuster() {
   $('#muList').innerHTML = MU.map(m => { const n = muAnz(m.k);
     return `<li><span class="tx"><b>${esc(m.t)}</b><small><b style="font-size:13.5px;color:${n ? 'var(--old)' : 'var(--mute)'}">${n ? 'Gespeichert: ' + n + ' Muster' : 'Keine Muster gespeichert'}</b> · ${esc(m.info(muMax(m.k)))}</small></span>`
@@ -825,12 +827,31 @@ async function wikiLoeschen(quiet) {
   } catch (e) { fail(e); }
   S.muBusy = false; render();
 }
+/* Muster-Funkkanäle (config/funk, muster: true). Eigene und bearbeitete Kanäle bleiben. */
+async function funkMuster(weg, quiet) {
+  if (!window.FWFunk) return msg('Funkkanäle nicht geladen.');
+  if (!S.funkSrv) return msg('Bitte kurz warten, die Funkkanäle werden noch vom Server geladen.');
+  S.muBusy = true; render();
+  try {
+    const n = await FWFunk.aendern(F, fs, d => {
+      let c = 0;
+      if (weg) { for (const N of FWFunk.NETZE) { const v = d[N.k].length; d[N.k] = d[N.k].filter(x => x.muster !== true); c += v - d[N.k].length; } return c; }
+      const m = FWFunk.muster();
+      for (const N of FWFunk.NETZE) { const ids = new Set(d[N.k].map(x => x.id)); for (const x of m[N.k]) if (!ids.has(x.id)) { d[N.k].push(x); c++; } }
+      return c;
+    }, S.user.email);
+    if (!quiet) msg(weg ? `${n} Muster-Funkkanäle gelöscht` : n ? `${n} Muster-Funkkanäle eingefügt` : 'Nichts einzufügen – alles schon da.');
+  } catch (e) { fail(e); }
+  S.muBusy = false; render();
+}
 function stammLoeschen(keys, ok) { const d = { ...S.d }; for (const k of keys) d[k] = (S.d[k] || []).filter(x => !x.muster); return save(d, ok); }
 $('#muList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
   const k = b.dataset.mi || b.dataset.md, M = MU.find(m => m.k === k); if (!M) return;
   if (b.dataset.mi && k === 'alarmstufen') return alarmMuster();
+  if (b.dataset.mi && k === 'funk') return funkMuster(false);
+  if (b.dataset.md && k === 'funk') return confirmBox('Muster-Funkkanäle löschen?', `${muAnz(k)} mit «Muster» markierte Funkkanäle werden entfernt. Eigene und bearbeitete Kanäle bleiben.`, () => funkMuster(true));
   if (b.dataset.mi && k === 'checklisten') return clEinfuegen();
   if (b.dataset.md && k === 'checklisten') return confirmBox('Muster-Checklisten löschen?', `${muAnz(k)} mit «Muster» markierte Checklisten werden entfernt. Eigene und bearbeitete Checklisten bleiben.`, () => clLoeschen());
   if (b.dataset.md && k === 'alarmstufen') return confirmBox('Muster-Alarmstufen löschen?', `${muAnz(k)} mit «Muster» markierte Alarmstufen werden entfernt. Eigene und bearbeitete Stufen bleiben.`, () => alarmMusterWeg('Muster-Alarmstufen gelöscht'));
@@ -845,6 +866,7 @@ $('#bMuAll').onclick = () => {
     if (MU.slice(0, 4).some(m => muAnz(m.k))) stammLoeschen(['personen', 'fahrzeuge', 'geraete', 'partner']);
     if (muAnz('alarmstufen')) await alarmMusterWeg();
     if (muAnz('checklisten')) await clLoeschen(true);
+    if (muAnz('funk')) await funkMuster(true, true);
     await planeLoeschen(true); await wikiLoeschen(true); msg('Alle Muster gelöscht');
   }, 'Alle löschen');
 };
@@ -889,7 +911,7 @@ const need = () => { if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return
 const GRUPPEN = [
   ['Im Einsatz', ['einsatzleiter', 'fu', 'fuehrung', 'rapport', 'lagekarte', 'journal', 'mittel', 'asue', 'mehrfach', 'checkliste', 'bilder', 'wasser', 'strasse', 'gefahrgut', 'route']],
   ['Alarm', ['aufgebot', 'alarmstufe', 'alarm', 'elw']],
-  ['Planung & Wissen', ['plaene', 'schicht', 'wiki', 'anleitungen', 'teilen', 'schaden']],
+  ['Planung & Wissen', ['plaene', 'funk', 'schicht', 'wiki', 'anleitungen', 'teilen', 'schaden']],
   ['Verwaltung', ['fahrtenbuch', 'material', 'archiv', 'einstellungen']]
 ];
 function gruppiert() {
