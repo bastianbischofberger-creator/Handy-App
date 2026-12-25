@@ -2,7 +2,7 @@
    Der TV öffnet einfach den festen Link (anzeige.html?k=…), ohne Anmeldung. Änderungen erscheinen sofort.
    Speicher und Ablauf: shared/fwelw.js. Diese Seite schickt die Daten auch selbst an den Bildschirm, solange sie offen ist
    (wie der Einsatzleiter). */
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);

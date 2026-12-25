@@ -14,7 +14,7 @@
     { id: 'titel', name: 'Titelfolie', info: 'Rapport, Uhrzeit, Ort und Ablauf (Liste der Folien)' },
     { id: 'lage', name: 'Lage', info: 'Einsatz, Adresse, Alarmzeit, Dauer, Einsatzleiter, Wind und Wetter' },
     { id: 'ap', name: 'Absprachepunkte', info: 'Die 6 FKS-Punkte mit Adresse' },
-    { id: 'asue', name: 'Atemschutz', info: 'Trupps im Einsatz mit Auftrag und Zeit (ohne Namen)' },
+    { id: 'asue', name: 'Atemschutz', info: 'Haus mit Stockwerken: Trupps mit Druck, Funkkanal und Auftrag (ohne Namen)' },
     { id: 'mittel', name: 'Mittel', info: 'Fahrzeuge, AdF, Partner & Externe' },
     { id: 'pend', name: 'Pendenzen', info: 'Offene Aufgaben, überfällige rot' },
     { id: 'prio', name: 'Prio-Meldungen', info: 'Prio-Meldungen («!») aus dem Journal' },
@@ -143,7 +143,7 @@
       const A = rp.asue; if (!A) return leer('Keine Atemschutz-Überwachung zu diesem Einsatz.') + punkte(f.text);
       const now = Date.now();
       return `<div class="rpz"><span><b>${A.innen}</b> Trupps im Einsatz</span><span><b>${A.total}</b> total</span>${A.notfall ? '<span class="rot"><b>NOTFALL</b></span>' : ''}</div>
-        ${(A.trupps || []).slice(0, 10).map(t => `<div class="rpr${t.not ? ' nf' : t.rz ? ' rz' : ''}"><b>Trupp ${esc(t.nr)}</b><span class="rpx">${esc(t.auftrag || '')}</span><span class="rpv2">${t.not ? 'NOTFALL' : (t.rz ? 'Rückzug · ' : '') + (t.tIn ? dauer(now - t.tIn) : '')}</span></div>`).join('')}${punkte(f.text)}`;
+        ${bau(A) || (A.trupps || []).slice(0, 10).map(t => `<div class="rpr${t.not ? ' nf' : t.rz ? ' rz' : ''}"><b>Trupp ${esc(t.nr)}</b><span class="rpx">${esc(t.auftrag || '')}</span><span class="rpv2">${t.not ? 'NOTFALL' : (t.rz ? 'Rückzug · ' : '') + (t.tIn ? dauer(now - t.tIn) : '')}</span></div>`).join('')}${punkte(f.text)}`;
     },
     mittel(f, rp) {
       const M = rp.mittel; if (!M) return leer('Keine Mittel erfasst.') + punkte(f.text);
@@ -243,10 +243,51 @@
 .rpv .rpimg{position:relative;height:16em;border-radius:.4em;overflow:hidden;background:#0b0f14;margin:.3em 0;border:.08em solid #26313d;display:grid;place-items:center}.rpv .rpimg.klein{height:11em}
 .rpv .rpb>.rpimg:first-child:not(.klein){height:calc(100% - .6em);min-height:12em}.rpv .rpimg img{max-width:100%;max-height:100%;object-fit:contain;display:block}.rpv .rpimg.leer{border-style:dashed}
 .rpv .rpab b{width:9em;overflow:hidden;text-overflow:ellipsis}
+.fwbau{display:flex;flex-direction:column;gap:.15em;margin:.2em 0 .3em}
+.fwbau .ro{height:1.4em;margin:0 .1em;background:#3a4654;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.fwbau .da{position:relative;min-height:2.6em;margin:0 -.3em;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:1.3em 8% .25em;gap:.15em}
+.fwbau .da::before{content:"";position:absolute;inset:0;background:#3a4654;clip-path:polygon(50% 0,100% 100%,0 100%)}.fwbau .da>*{position:relative}
+.fwbau .da .fn{font-size:.75em;font-weight:700;color:#c5ced8}.fwbau .da .tm{display:flex;flex-wrap:wrap;justify-content:center;gap:.25em}
+.fwbau .fl{display:grid;grid-template-columns:3.6em minmax(0,1fr);border:.08em solid #3a4654;border-radius:.3em;min-height:1.9em;background:#0b0f14}
+.fwbau .fl.ug{background:#161d26}.fwbau .fl .fn{display:grid;place-items:center;font-size:.78em;font-weight:700;color:#9aa7b4;border-right:.08em solid #3a4654;text-align:center;line-height:1.05}
+.fwbau .fl .tm{display:flex;flex-wrap:wrap;gap:.25em;padding:.2em;min-width:0}
+.fwbau .gr{height:.25em;background:#6b4f2a;border-radius:.1em;margin:.05em -.2em}
+.fwbau .zo{font-size:.78em;font-weight:700;color:#9aa7b4;margin-top:.35em;text-transform:uppercase;letter-spacing:.05em}.fwbau .zo+.tm{display:flex;flex-wrap:wrap;gap:.25em;margin-top:.15em}
+.fwt{display:inline-flex;flex-direction:column;align-items:flex-start;max-width:100%;min-width:0;border-radius:.3em;padding:.12em .4em;background:#2c5f8f;color:#fff;font-weight:700;line-height:1.15}
+.fwt .l1{display:inline-flex;align-items:baseline;gap:.35em;white-space:nowrap}.fwt .l1 b{font-size:1.05em}.fwt small{font-size:.8em;font-weight:600;opacity:.92}.fwt small.k{border-left:.08em solid rgba(255,255,255,.55);padding-left:.35em}
+.fwt .au{font-size:.72em;font-weight:500;opacity:.95;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fwt.bereit{background:#26313d}.fwt.low{background:#b45309}.fwt.rz{background:#f2b705;color:#111;animation:fwtB 1s steps(2) infinite}.fwt.rz small.k{border-color:rgba(0,0,0,.4)}
+.fwt.nf{background:#c8102e;color:#fff;outline:.15em solid #fff}.fwt.may{background:#16181a;color:#ffe600;outline:.18em solid #ffe600}
+.fwt .lab{font-size:.8em;font-weight:800;letter-spacing:.04em}
+@keyframes fwtB{50%{opacity:.55}}
 .rpv .rpc{display:flex;flex-wrap:wrap;gap:.3em}.rpv .rpc span{background:#26313d;border-radius:.35em;padding:.15em .5em;font-weight:700}.rpv .rpc.ex span{background:#1d2a38;color:#c5ced8}`;
+  /* Atemschutz als Haus wie im Einsatzleiter (Bastian 2026-12-25): pro Trupp Nummer, tiefster Druck, Funkkanal, Auftrag – keine Minuten, keine Namen.
+     A = Daten aus FWElw (floors, trupps mit stock/kanal/p, bereitL). Ohne floors (alter Sender) → null, dann die alte Liste. */
+  function bau(A) {
+    if (!A || !Array.isArray(A.floors)) return null;
+    const e = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const nr = (a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true });
+    const chip = (t, ber) => { const lab = t.may ? 'MAYDAY' : t.not ? 'NOTFALL' : t.rz ? 'RÜCKZUG' : '';
+      const c = t.may ? ' may' : t.not ? ' nf' : t.rz ? ' rz' : ber ? ' bereit' : t.p != null && t.p < 100 ? ' low' : '';
+      return `<span class="fwt${c}"><span class="l1"><b>${t.rett ? '🪓 ' : ''}${e(t.nr)}</b>${t.p != null ? `<small>${e(t.p)} bar</small>` : ''}${t.kanal ? `<small class="k">${e(t.kanal)}</small>` : ''}${lab ? `<span class="lab">${lab}</span>` : ''}</span>${t.auftrag ? `<span class="au">${e(t.auftrag)}</span>` : ''}</span>`; };
+    const fl = A.floors.map(String), T = (A.trupps || []).slice().sort(nr), egI = fl.findIndex(f => /^(eg|erdgeschoss|parterre)$/i.test(f.replace(/\s+/g, '')));
+    const hasDach = /^dach/i.test(fl[fl.length - 1] || '');
+    let h = '<div class="fwbau">' + (hasDach ? '' : '<div class="ro"></div>');
+    for (let i = fl.length - 1; i >= 0; i--) {
+      const ts = T.filter(t => t.stock === fl[i]).map(t => chip(t)).join('');
+      if (i === fl.length - 1 && hasDach) { h += `<div class="da"><div class="fn">${e(fl[i])}</div><div class="tm">${ts}</div></div>`; continue; }
+      h += `<div class="fl${egI >= 0 && i < egI ? ' ug' : ''}"><div class="fn">${e(fl[i])}</div><div class="tm">${ts}</div></div>`;
+      if (i === egI) h += '<div class="gr"></div>';
+    }
+    h += '</div>';
+    const other = T.filter(t => !fl.includes(t.stock)), ber = (A.bereitL || []).slice().sort(nr);
+    if (other.length) h += `<div class="fwbau"><div class="zo">Anderer Ort / ohne Stockwerk</div><div class="tm">${other.map(t => chip(t)).join('')}</div></div>`;
+    if (ber.length) h += `<div class="fwbau"><div class="zo">Bereit</div><div class="tm">${ber.map(t => chip(t, true)).join('')}</div></div>`;
+    return h;
+  }
   try { const c = JSON.parse(localStorage.getItem(VKEY) || 'null'); if (c) setVorlagen(c, false); } catch (e) {}
   function css() { if (document.getElementById('fwrp-css')) return; const s = document.createElement('style'); s.id = 'fwrp-css'; s.textContent = CSS; document.head.appendChild(s); }
 
-  window.FWRapport = { TYPEN, TYP, BAU, BAU_MAX, BILD, bildArt, cleanImg, VORLAGEN, STD, setVorlagen, watch, vorlageFuer, clean, sichtbar, titel, folie, css, uid,
+  window.FWRapport = { bau, TYPEN, TYP, BAU, BAU_MAX, BILD, bildArt, cleanImg, VORLAGEN, STD, setVorlagen, watch, vorlageFuer, clean, sichtbar, titel, folie, css, uid,
     neu: (art) => VORLAGEN[vorlageFuer(art)].folien().map(f => ({ id: uid(), ...f })) };
 })();
