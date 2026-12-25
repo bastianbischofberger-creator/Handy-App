@@ -35,17 +35,22 @@ function ui() {
   document.body.appendChild(dlg);
   dlg.addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'close') dlg.close(); else if (ctx && ctx.all) runAll(ctx.all); else run(); });
 }
+let diag = [];
 function set(t, c) {
   const r = dlg.querySelector('.res'); r.textContent = t; r.className = 'res' + (c ? ' ' + c : '');
-  dlg.querySelector('dl').innerHTML = `<dt>Letzte Bestätigung</dt><dd>${lastOk ? hms(lastOk) : '–'}</dd><dt>Internet</dt><dd>${navigator.onLine ? 'verbunden' : 'keine Verbindung'}</dd><dt>Konto</dt><dd>${esc(ctx.user || '–')}</dd>`;
+  dlg.querySelector('dl').innerHTML = `<dt>Letzte Bestätigung</dt><dd>${lastOk ? hms(lastOk) : '–'}</dd><dt>Internet</dt><dd>${navigator.onLine ? 'verbunden' : 'keine Verbindung'}</dd><dt>Konto</dt><dd>${esc(ctx.user || '–')}</dd>` +
+    diag.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
 }
 async function run() {
   if (!navigator.onLine) return set('Kein Internet – die Änderungen werden abgeglichen, sobald wieder Netz da ist.', 'err');
-  if (busy) return; busy = true; set('Synchronisiere …');
+  if (busy) return; busy = true; diag = []; set('Synchronisiere …');
   const { F, fs } = ctx;
   try {
     await F.disableNetwork(fs); await F.enableNetwork(fs);
     await Promise.race([F.waitForPendingWrites(fs), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 12000))]);
+    // Wirklich mit dem Server sprechen (sonst meldet es «Synchronisiert», auch wenn nie Daten kommen – iPad 2026-12-25)
+    if (window.FWFs && !(window.FWDemo && FWDemo.on)) { set('Prüfe Verbindung zum Server …'); diag = await FWFs.diagnose(F, fs); const t = (diag.find(r => r[0] === 'Test-Abfrage') || [])[1] || '';
+      if (!t.startsWith('✓')) { set('✗ Server antwortet nicht. Bitte dieses Fenster fotografieren.', 'err'); busy = false; return; } }
     lastOk = Date.now(); set('✓ Synchronisiert ' + hm(lastOk), 'ok');
     if (ctx.onDone) try { ctx.onDone(); } catch (x) {}
   } catch (e) { set(errText(e), 'err'); }
