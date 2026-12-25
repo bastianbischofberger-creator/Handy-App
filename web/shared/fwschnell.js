@@ -16,6 +16,11 @@
   const KEY = 'fw-el';
   const ss = { get() { try { return sessionStorage.getItem(KEY); } catch (e) { return null; } },
     set(v) { try { if (v) sessionStorage.setItem(KEY, v === 'fu' ? 'fu' : '1'); else sessionStorage.removeItem(KEY); } catch (e) {} } };
+  // Mayday-Fenster (shared/fwmayday.js): in jeder App des Einsatzes und auf der Startseite, nicht in der Atemschutzüberwachung selbst
+  if (!(window.LAGE_CFG && window.LAGE_CFG.privat) && APP !== 'asue') {
+    const go = () => { try { window.FWMayday && FWMayday.wache(APP); } catch (e) {} };
+    if (window.FWMayday) go(); else { const sc = document.createElement('script'); sc.src = new URL('fwmayday.js?v=2', me && me.src ? me.src : location.href).href; sc.onload = go; document.head.appendChild(sc); }
+  }
   if (APP === 'start') { ss.set(false); return; }
   if (window.LAGE_CFG && window.LAGE_CFG.privat) return; // Polizei Lagekarte: gehört nicht zur Feuerwehr
   if (APP === 'einsatzleiter') ss.set(true);
