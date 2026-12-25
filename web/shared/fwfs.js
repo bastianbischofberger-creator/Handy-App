@@ -2,14 +2,18 @@
    Alle Apps teilen auf einem Gerät denselben Datenspeicher (IndexedDB, mehrere Tabs). In Safari auf iPad/iPhone kann dieser
    hängen bleiben, z. B. wenn ein anderer Tab im Hintergrund eingefroren ist: Anmeldung klappt, aber es kommen nie Daten.
    FWFs.init(F, app) startet Firestore wie bisher mit Gerätespeicher und prüft dann, ob der Server antwortet.
-   Kommt online 12 Sek. lang keine Antwort, lädt die Seite einmal neu, und dieser Tab arbeitet danach ohne Gerätespeicher
-   (nur im Arbeitsspeicher, direkt vom Server). Nichts wird gelöscht. Neuer Tab = wieder normal.
+   Kommt online 12 Sek. lang gar nichts – nicht einmal aus dem Gerätespeicher –, lädt die Seite einmal neu, und dieser Tab arbeitet
+   20 Min. ohne Gerätespeicher (nur im Arbeitsspeicher, direkt vom Server). Nichts wird gelöscht. Antwortet nur der Server nicht,
+   wird NICHT neu geladen (der Gerätespeicher zeigt die zuletzt bekannten Daten), oben steht dann rot «Keine Serverantwort».
    Einbinden: <script src="../shared/fwfs.js?v=1"></script> vor app.js, dann
    fs = window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: … }); */
 (function () {
   'use strict';
   const KEY = 'fw-fs-mem', WAIT = 12000;
   const ss = { get: () => { try { return sessionStorage.getItem(KEY); } catch (e) { return null; } }, set: v => { try { sessionStorage.setItem(KEY, v); } catch (e) {} } };
+  // Ersatz ohne Gerätespeicher gilt nur 20 Min. (ohne Gerätespeicher lädt jede App kalt vom Server = langsamer)
+  const isMem = () => { const v = +ss.get(); return v > 1 && Date.now() - v < 20 * 60e3; };
+  const setMem = () => ss.set(String(Date.now()));
   let watched = false;
   const ST = { t0: Date.now(), server: 0, err: '', haenger: false };   // für die Anzeige im Fenster «Synchronisation»
 
@@ -39,14 +43,15 @@
         Keine Antwort → rot + Hinweis; kommt sie wieder → Hinweis weg, Status wie vorher. */
   function watch(F, fs) {
     if (watched || !F.onSnapshot || !F.doc) return; watched = true;
-    const mem = ss.get() === '1';
-    let done = false, tm = null, off = null, busy = false;
-    const ok = e => { gut(e); if (done) return; done = true; clearTimeout(tm); if (off) try { off(); } catch (x) {} };
+    const mem = isMem();
+    let lebt = false, done = false, tm = null, off = null, busy = false;
+    const ok = e => { lebt = true; gut(e); if (done) return; done = true; clearTimeout(tm); if (off) try { off(); } catch (x) {} };
     const arm = () => { clearTimeout(tm); if (done || !navigator.onLine) return;
       tm = setTimeout(() => {
         if (done || !navigator.onLine || document.hidden) return arm();
-        if (!mem) { ss.set('1'); try { console.warn('FWFs: Datenspeicher hängt – lade ohne Gerätespeicher neu'); } catch (e) {} location.reload(); }
-        else rot(F, fs);
+        // Gerätespeicher hat geantwortet (Daten aus dem Gerät) → er hängt nicht, nur der Server ist langsam: NICHT neu laden, nur ehrlich rot
+        if (lebt || mem) return rot(F, fs);
+        setMem(); try { console.warn('FWFs: Datenspeicher hängt – lade ohne Gerätespeicher neu'); } catch (e) {} location.reload();
       }, WAIT); };
     const nach = async () => {
       if (!done || busy || !navigator.onLine || document.hidden || !F.getDocFromServer) return; busy = true;
@@ -54,7 +59,7 @@
       catch (e) { if (e.message === 'timeout') { if (navigator.onLine && !document.hidden) rot(F, fs); } else gut(e); }
       busy = false;
     };
-    try { off = F.onSnapshot(F.doc(fs, 'config', 'settings'), { includeMetadataChanges: true }, d => { if (!d.metadata.fromCache) ok(); }, e => ok(e)); } catch (e) { return; }
+    try { off = F.onSnapshot(F.doc(fs, 'config', 'settings'), { includeMetadataChanges: true }, d => { lebt = true; if (!d.metadata.fromCache) ok(); }, e => ok(e)); } catch (e) { return; }
     addEventListener('online', () => { arm(); setTimeout(nach, 3000); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { arm(); setTimeout(nach, 1500); } });
     setInterval(nach, 180000);
@@ -71,7 +76,7 @@
   async function diagnose(F, fs) {
     const v = (document.querySelector('script[type=module][src*="app.js"]') || {}).src || '';
     const rows = [['Seite', location.pathname.replace(/^.*Handy-App/i, '') + (/[?&]v=([^&]+)/.exec(v) ? ' · ' + /[?&]v=([^&]+)/.exec(v)[1] : '')],
-      ['Gerätespeicher', ss.get() === '1' ? 'aus (Ersatz nach Hänger)' : 'normal'],
+      ['Gerätespeicher', isMem() ? 'aus (Ersatz nach Hänger)' : 'normal'],
       ['Letzte Serverantwort', ST.server ? hms(ST.server) + (ST.err ? ' (' + ST.err + ')' : '') : 'noch keine seit ' + hms(ST.t0)]];
     const [a, b, c] = await Promise.all([host('https://firestore.googleapis.com/'), host('https://securetoken.googleapis.com/'), host('https://www.googleapis.com/')]);
     rows.push(['Datenbank-Server', a], ['Anmelde-Server', b], ['Google-Server', c]);
@@ -83,11 +88,11 @@
   }
 
   function init(F, app) {
-    const mem = ss.get() === '1' && F.memoryLocalCache;
+    const mem = isMem() && F.memoryLocalCache;
     const fs = F.initializeFirestore(app, { localCache: mem ? F.memoryLocalCache() : F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
     if (!(window.FWDemo && FWDemo.on)) watch(F, fs);
     return fs;
   }
 
-  window.FWFs = { init, watch, diagnose, state: () => ({ ...ST }), memory: () => ss.get() === '1' };
+  window.FWFs = { init, watch, diagnose, state: () => ({ ...ST }), memory: isMem };
 })();

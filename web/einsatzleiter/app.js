@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.44.1';
+const VERSION = '1.44.2';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -25,7 +25,9 @@ const fwRead = () => { try { const e = JSON.parse(localStorage.getItem('fw-einsa
 const decL = a => (a || []).map(p => Array.isArray(p) ? p : [p.la, p.lo]);
 
 let F, fs, A, auth, FAPP;
-const S = { user: null, err: '', key: LP.get('cur'), E: null, cl: FWCL.readCache() || [], jl: [], asue: null, teams: [], floorsDef: '', mf: null, mfRes: [], mfSet: {}, plans: null, list: [], wx: null };
+const S = { user: null, err: '', key: LP.get('cur'), E: null, cl: FWCL.readCache() || [], jl: [], asue: null, teams: [], floorsDef: '', mf: null, mfRes: [], mfSet: {}, plans: null, list: [], wx: null, lade: new Set() };
+/* Noch keine Antwort vom Server? Dann zeigt ein Feld «wird geladen …» statt «Noch keine …» (Bastian 2026-12-25: Bilder sahen leer aus) */
+const leer = (k, q) => { if (!q.empty || !q.metadata.fromCache || !navigator.onLine) S.lade.delete(k); };
 const subs = {}; const unsub = k => { if (subs[k]) { subs[k](); delete subs[k]; } };
 // Wer schreibt: angemeldete Rolle und Name (wie Atemschutz und Mehrfachereignisse); sonst wie bisher
 const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
@@ -134,7 +136,8 @@ function openKey(key) {
   // Mittelübersicht steht im Journal-Dokument (gleich wie Einsatzjournal)
   S.jm = null; S.jn = null;
   subs.jm = F.onSnapshot(F.doc(fs, 'journale', key), d => { S.jm = d.exists() ? (d.data().mittel || {}) : {}; S.jn = d.exists() ? (d.data().nach || {}) : {}; renderMittel(); renderNach(); }, soft);
-  subs.jl = F.onSnapshot(F.query(F.collection(fs, 'journale', key, 'eintraege'), F.orderBy('t', 'desc'), F.limit(10)), q => { S.jl = q.docs.map(d => d.data()); renderJ(); }, soft);
+  S.jl = []; S.lade.add('jl');
+  subs.jl = F.onSnapshot(F.query(F.collection(fs, 'journale', key, 'eintraege'), F.orderBy('t', 'desc'), F.limit(10)), { includeMetadataChanges: true }, q => { leer('jl', q); S.jl = q.docs.map(d => d.data()); renderJ(); }, () => { S.lade.delete('jl'); renderJ(); });
 }
 /* Der im Einsatzleiter geöffnete Einsatz wird auf diesem Gerät der aktive Einsatz – so öffnen Lagekarte, Journal,
    Atemschutz und Bilder aus der Schnellwahl direkt diesen Einsatz */
@@ -147,11 +150,12 @@ function fwSetzen() {
 /* ASÜ-Einsatz und Mehrfachereignis zum gleichen Einsatz */
 function watchOthers() {
   const fwk = S.E.fw || 'fw-' + S.E.t;
-  subs.asue = F.onSnapshot(F.query(F.collection(fs, 'einsaetze'), F.where('fw', '==', fwk), F.limit(1)), q => {
-    const d = q.docs[0]; unsub('teams'); S.asue = d ? { id: d.id, ...d.data() } : null; S.teams = [];
+  S.lade.add('asue'); S.lade.add('bi');
+  subs.asue = F.onSnapshot(F.query(F.collection(fs, 'einsaetze'), F.where('fw', '==', fwk), F.limit(1)), { includeMetadataChanges: true }, q => {
+    leer('asue', q); const d = q.docs[0]; if (d && S.asue && S.asue.id === d.id) { S.asue = { id: d.id, ...d.data() }; renderBau(); return; } unsub('teams'); S.asue = d ? { id: d.id, ...d.data() } : null; S.teams = [];
     if (d) subs.teams = F.onSnapshot(F.collection(fs, 'einsaetze', d.id, 'teams'), qq => { S.teams = qq.docs.map(x => x.data()); renderBau(); }, soft);
     renderBau();
-  }, soft);
+  }, () => { S.lade.delete('asue'); renderBau(); });
   subs.mf = F.onSnapshot(F.query(F.collection(fs, 'mf_ereignisse'), F.orderBy('created', 'desc'), F.limit(5)), q => {
     const d = q.docs.find(x => !x.data().closed && (x.data().created || 0) > (S.E.t || 0) - 12 * 3600e3); unsub('mfRes');   // gleiche Regel wie FWMittel.mfPick (Einsatzjournal)
     S.mf = d ? { id: d.id, ...d.data() } : null; S.mfRes = [];
@@ -159,11 +163,18 @@ function watchOthers() {
     renderMittel();
   }, soft);
   // Einsatzbilder zum gleichen Einsatz (App «Einsatzbilder»: bi_einsaetze mit fw = Einsatz der Startseite)
-  BIL.eid = null; BIL.pend = null; BIL.fotos = []; BIL.i = -1; renderBilder();
-  subs.bi = F.onSnapshot(F.query(F.collection(fs, 'bi_einsaetze'), F.where('fw', '==', fwk), F.limit(1)), q => {
-    const d = q.docs[0]; if ((d && d.id) === BIL.eid) return; unsub('biF'); BIL.eid = d ? d.id : null; BIL.fotos = []; BIL.i = -1; renderBilder();
-    if (d) subs.biF = F.onSnapshot(F.query(F.collection(fs, 'bi_einsaetze', d.id, 'fotos'), F.orderBy('t', 'asc')), qq => { biSet(qq.docs.map(x => ({ id: x.id, ...x.data() }))); }, soft);
-  }, soft);
+  BIL.eid = null; BIL.pend = null; BIL.fotos = []; BIL.i = -1;
+  // Bilder sofort holen: die Nummer des Bilder-Einsatzes ist auf dem Gerät gemerkt (sonst zwei Abfragen nacheinander)
+  const fotos = id => { unsub('biF'); BIL.eid = id; BIL.fotos = []; BIL.i = -1; renderBilder(); if (!id) return;
+    subs.biF = F.onSnapshot(F.query(F.collection(fs, 'bi_einsaetze', id, 'fotos'), F.orderBy('t', 'asc')), { includeMetadataChanges: true }, qq => {
+      leer('bi', qq); const l = qq.docs.map(x => ({ id: x.id, ...x.data() }));
+      if (BIL.fotos.length === l.length && BIL.fotos.every((x, i) => x.id === l[i].id && x.thumb === l[i].thumb)) { if (!S.lade.has('bi')) renderBilder(); return; }
+      biSet(l); }, () => { S.lade.delete('bi'); renderBilder(); }); };
+  const biMerk = LP.get('bi-' + fwk); if (biMerk) fotos(biMerk); else renderBilder();
+  subs.bi = F.onSnapshot(F.query(F.collection(fs, 'bi_einsaetze'), F.where('fw', '==', fwk), F.limit(1)), { includeMetadataChanges: true }, q => {
+    const d = q.docs[0]; if (!d) { leer('bi', q); if (!S.lade.has('bi')) { LP.set('bi-' + fwk, null); if (BIL.eid) fotos(null); else renderBilder(); } return; }
+    if (d.id === BIL.eid) return; LP.set('bi-' + fwk, d.id); fotos(d.id);
+  }, () => { S.lade.delete('bi'); renderBilder(); });
  subs.mfSet = F.onSnapshot(F.doc(fs, 'config', 'mf_settings'), d => { S.mfSet = d.exists() ? d.data() : {}; renderMittel(); }, soft);
 }
 
@@ -257,7 +268,7 @@ function jEntry(text, src, prio) {
 }
 function renderJ() {
   if (window.FWFelder) FWFelder.mark('journal', S.jl.length ? (S.jl[0].id || S.jl[0].t) : '');
-  $('#jLog').innerHTML = S.jl.slice(0, 8).map(e => `<li class="${e.prio ? 'prio' : ''}"><time>${hm(e.t)}${tagD(e.t) ? `<small class="d">${tagD(e.t)}</small>` : ''}</time><span>${esc(e.text)}${e.who ? `<small>${esc(e.who)}</small>` : ''}</span></li>`).join('') || '<li class="empty" style="display:block">Noch keine Einträge.</li>';
+  $('#jLog').innerHTML = S.jl.slice(0, 8).map(e => `<li class="${e.prio ? 'prio' : ''}"><time>${hm(e.t)}${tagD(e.t) ? `<small class="d">${tagD(e.t)}</small>` : ''}</time><span>${esc(e.text)}${e.who ? `<small>${esc(e.who)}</small>` : ''}</span></li>`).join('') || `<li class="empty" style="display:block">${S.lade.has('jl') ? 'Journal wird geladen …' : 'Noch keine Einträge.'}</li>`;
 }
 let qPrio = false;
 $('#qPrio').onclick = () => { qPrio = !qPrio; $('#qPrio').classList.toggle('on', qPrio); };
@@ -345,6 +356,7 @@ function renderBau() {
   // zugeklappt: neue Trupps / Wechsel blinken leicht; Rückzug oder Atemschutznotfall immer rot im Titel
   if (window.FWFelder) { const v = S.teams.filter(t => !t.hidden), al = v.filter(t => (t.status === 'rueckzug') || ((t.status === 'innen') && (t.inNot || t.fuer)));
     FWFelder.mark('bau', v.map(t => t.nr + ':' + t.status + ':' + (t.stock || '')).sort().join(',') + (mayAkt() ? ':may' : ''), mayAkt() ? 'MAYDAY · ' + FWMayday.wer(mayAkt()) : al.length ? (al.some(t => t.inNot || t.fuer) ? 'Atemschutznotfall' : 'Rückzug') + ' · Trupp ' + al.map(t => t.nr).join(', ') : ''); }
+  if (!S.asue && S.lade.has('asue')) { el.innerHTML = '<p class="empty">Atemschutzüberwachung wird geladen …</p>'; return; }
   if (!S.asue) { el.innerHTML = '<p class="empty">Keine Atemschutzüberwachung zu diesem Einsatz. In der Atemschutzüberwachung den Einsatz von der Startseite öffnen.</p>'; return; }
   const fl = String(S.asue.floors || S.floorsDef || '').split(',').map(f => f.trim()).filter(Boolean);
   const vis = S.teams.filter(t => !t.hidden), inside = vis.filter(t => t.status === 'innen' || t.status === 'rueckzug'), nr = (a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true });
@@ -858,6 +870,7 @@ const BI_isV = p => !!p && p.typ === 'video';
 const biCap = p => `${BIL.i + 1} / ${BIL.fotos.length} · ${hm(p.t)}${BI_isV(p) ? ' · ▶ Video' + (p.dauer && window.BI ? ' ' + BI.dauer(p.dauer) : '') : ''}${p.by ? ' · ' + esc(p.by) : ''}`;
 function renderBilder() {
   const el = $('#bi'); if (!el) return; const n = BIL.fotos.length; $('#biN').textContent = n ? '(' + n + ')' : '';
+  if (!n && S.lade.has('bi')) { if (el.dataset.cur !== 'lade') { el.dataset.cur = 'lade'; el.innerHTML = '<p class="empty">Bilder werden geladen …</p>'; } return; }
   if (!n) { delete el.dataset.cur; el.innerHTML = `<p class="empty">Noch keine Bilder zu diesem Einsatz.<br><a class="btn" href="../bilder/" style="margin-top:8px">Bild hinzufügen</a></p>`; return; }
   el.classList.toggle('raster', BIL.v === 'raster');
   if (BIL.v === 'raster') {   // Kacheln: nur kleine Vorschaubilder, gross erst beim Antippen
