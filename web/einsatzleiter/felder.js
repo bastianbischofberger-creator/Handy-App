@@ -307,6 +307,7 @@
 .wg>.card[data-h="1"].hasK:not(.zu)>h2>.addcl,.wg>.card[data-h="1"].hasK:not(.zu)>h2>:is(a,.btn,button)~:is(a,.btn,button){display:none !important}
 .wg>.card[data-h="1"].hasK:not(.zu)>h2 .lg{display:none}.wg>.card[data-h="1"].hasK:not(.zu)>h2 .sm{display:inline}
 .wg>.card[data-h="1"].hasK:not(.zu)>h2>#apN,.wg>.card[data-h="1"].hasK:not(.zu)>h2>#biN{display:none}
+.wgk .mtl{flex-wrap:wrap;overflow:hidden;gap:2px 4px;flex:none;padding-top:1px}.wgk .mtl span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0 6px !important;font-size:12px !important;line-height:1.28}
 .wgk .sums{margin:0;gap:6px}.wgk .sums div{padding:2px 8px}.wgk .sums b{font-size:20px}
 .wgk .kz{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:14.5px;line-height:1.3}
 .wgk .kz>b{flex:none;font:700 22px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
