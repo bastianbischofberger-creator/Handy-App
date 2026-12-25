@@ -24,11 +24,15 @@ const BI = window.BI = {
   /* Videos (Bastian 2026-12-24): Datei in Firebase Storage (einsatzbilder/<Einsatz>/<id>.<endung>), Eintrag in «fotos» mit typ:'video',
      Vorschaubild (thumb) und Abspiel-Link (url). Läuft erst, wenn in Firebase der Dateispeicher (Storage) eingeschaltet ist. */
   VMAX: 300 * 1024 * 1024,
+  /* Schalter (Bastian 2026-12-25): solange false, sind Videos «im Aufbau» – Knopf mit 🚧, Kamera öffnet nicht.
+     Erst auf true stellen, wenn Firebase Storage eingerichtet und getestet ist. */
+  VIDEO_FREI: false,
   isVid: p => !!p && p.typ === 'video',
   vidUrl: p => /^https:\/\/firebasestorage\.googleapis\.com\//.test(String(p && p.url || '')) ? String(p.url) : '',
   async storage(app) { if (!BI._st) BI._st = import('https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js').then(m => ({ m, st: m.getStorage(app) })); return BI._st; },
   /* Ist der Dateispeicher eingeschaltet? Fragt nach einer Datei, die es nicht gibt: «nicht gefunden» = Speicher da und Zugriff erlaubt. */
   async vidOn(app) {
+    if (!BI.VIDEO_FREI) return (BI._on = false);
     if (BI._on != null) return BI._on;
     if (window.FWDemo && FWDemo.on) return (BI._on = false);
     try { const { m, st } = await BI.storage(app); await m.getMetadata(m.ref(st, 'einsatzbilder/_probe')); BI._on = true; }
