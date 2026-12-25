@@ -21,38 +21,37 @@
   const KEINE = 'keine', NMAX = 999, OMAX = 120;
 
   const CSS = `
-.fwvm{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;gap:8px}
-.fwvm-s{flex:none;display:flex;align-items:center;gap:12px;padding:4px 12px;border-radius:12px;border:2px solid var(--line,#d8d4ce);background:var(--field,#f7f6f4)}
-.fwvm-s b{font:700 40px/1 "Barlow Condensed",sans-serif;min-width:34px;text-align:center}
-.fwvm-s span{font-weight:700;font-size:17px;line-height:1.2}.fwvm-s small{display:block;font-weight:600;font-size:13px;color:var(--mute,#5b6166)}
-.fwvm-s.rot{border-color:var(--red,#c8102e);background:color-mix(in srgb,var(--red,#c8102e) 10%,var(--card,#fff))}.fwvm-s.rot b{color:var(--red,#c8102e)}
-.fwvm-s.ok{border-color:var(--ok,#1d7a46);background:color-mix(in srgb,var(--ok,#1d7a46) 9%,var(--card,#fff))}.fwvm-s.ok b{color:var(--ok,#1d7a46)}
-.fwvm-s.leer b{color:var(--mute,#5b6166)}
-.fwvm-l{display:flex;flex-direction:column;gap:6px}
-.fwvm-r{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:4px;border:2px solid var(--red,#c8102e);border-radius:10px;background:var(--card,#fff)}
+.fwvm{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;gap:6px;--vm-o:#d9670b;--vm-r:var(--red,#c8102e);--vm-g:var(--ok,#1d7a46)}
+.fwvm-s{flex:none;display:flex;align-items:center;gap:8px;min-height:38px;padding:2px 4px 2px 10px;border-radius:8px;border:2px solid var(--vm-o);background:color-mix(in srgb,var(--vm-o) 12%,var(--card,#fff))}
+.fwvm-s b{font:700 24px/1 "Barlow Condensed",sans-serif;min-width:16px;text-align:center;color:var(--vm-o)}
+.fwvm-s span{flex:1;min-width:0;font-weight:700;font-size:15px;line-height:1.15}.fwvm-s small{font-weight:600;font-size:12.5px;color:var(--mute,#5b6166);margin-left:6px}
+.fwvm-s button{flex:none;min-height:34px;padding:3px 10px;font-size:13px}
+.fwvm-s.rot{border-color:var(--vm-r);background:color-mix(in srgb,var(--vm-r) 10%,var(--card,#fff))}.fwvm-s.rot b{color:var(--vm-r)}
+.fwvm-s.ok{border-color:var(--vm-g);background:color-mix(in srgb,var(--vm-g) 9%,var(--card,#fff))}.fwvm-s.ok b{color:var(--vm-g)}
+.fwvm-l{display:flex;flex-direction:column}
+.fwvm-r{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;padding:3px 0;border-bottom:1px solid var(--line,#d8d4ce)}
 .fwvm-r .pm{display:flex;align-items:center;flex:none}
-.fwvm-r .pm button{width:40px;min-height:44px;padding:0;font-size:22px;font-weight:700}
-.fwvm-r .pm em{font:700 26px/1 "Barlow Condensed",sans-serif;font-style:normal;min-width:32px;text-align:center;color:var(--red,#c8102e)}
-.fwvm-r .o{display:block;flex:1 1 90px;min-width:0;min-height:44px;text-align:left;border:0;background:transparent;padding:2px 4px;font-weight:700;font-size:15px;line-height:1.2;color:inherit;overflow-wrap:anywhere}
-.fwvm-r .o small{display:block;font-size:12.5px;font-weight:600;color:var(--mute,#5b6166)}
-.fwvm-r .g{flex:none;min-height:44px;padding:4px 10px;font-size:14px}
-.fwvm-r .wv{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--mute,#5b6166)}
-.fwvm-r .wv button{min-height:40px;min-width:44px;padding:4px 10px;border-radius:999px}
-.fwvm-r.gef{border:1px solid var(--line,#d8d4ce);background:var(--field,#f7f6f4)}.fwvm-r.gef .o{color:var(--mute,#5b6166);font-weight:600}
-.fwvm-r.gef .ck{flex:none;width:30px;height:30px;border-radius:7px;background:var(--ok,#1d7a46);color:#fff;display:grid;place-items:center;font-weight:700;margin-left:6px}
-.fwvm-d>summary{cursor:pointer;color:var(--mute,#5b6166);font-weight:600;font-size:14px;padding:4px 2px;list-style:none}
+.fwvm-r .pm button{width:34px;min-height:34px;padding:0;font-size:18px;font-weight:700}
+.fwvm-r .pm em{font:700 20px/1 "Barlow Condensed",sans-serif;font-style:normal;min-width:28px;text-align:center;color:var(--vm-r)}
+.fwvm-r .o{display:block;flex:1 1 90px;min-width:0;min-height:34px;text-align:left;border:0;background:transparent;padding:1px 2px;font-weight:700;font-size:15px;line-height:1.2;color:inherit;overflow-wrap:anywhere}
+.fwvm-r .o small{display:block;font-size:12px;font-weight:600;color:var(--mute,#5b6166)}
+.fwvm-r .g{flex:none;min-height:34px;padding:3px 10px;font-size:13px}
+.fwvm-r .wv{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--mute,#5b6166)}
+.fwvm-r .wv button{min-height:34px;min-width:38px;padding:3px 10px;border-radius:999px;font-size:13px}
+.fwvm-r.gef .o{color:var(--mute,#5b6166);font-weight:600;font-size:14px}
+.fwvm-r.gef .ck{flex:none;width:22px;height:22px;border-radius:6px;background:var(--vm-g);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.fwvm-d>summary{cursor:pointer;color:var(--mute,#5b6166);font-weight:600;font-size:13px;padding:4px 0;list-style:none}
 .fwvm-d>summary::-webkit-details-marker{display:none}.fwvm-d>summary::before{content:"▸ "}.fwvm-d[open]>summary::before{content:"▾ "}
-.fwvm-d .fwvm-r{margin-bottom:6px}
 .fwvm-in{flex:none;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .fwvm-in .an{display:flex;align-items:center;flex:none}
-.fwvm-in .an button{width:40px;min-height:44px;padding:0;font-size:20px;font-weight:700}
-.fwvm-in .an input{width:56px;min-height:44px;margin:0;text-align:center;font-weight:700;padding:4px}
-.fwvm-in .ot{flex:1 1 150px;margin:0;min-height:44px}
-.fwvm-in .ad{flex:none}
-.fwvm-in .kv{flex:1 0 100%}
-.fwvm.zu .fwvm-in,.fwvm.zu .pm button,.fwvm.zu .g,.fwvm.zu .wv{display:none}
+.fwvm-in .an button{width:34px;min-height:38px;padding:0;font-size:18px;font-weight:700}
+.fwvm-in .an input{width:44px;min-height:38px;margin:0 2px;text-align:center;font-weight:700;font-size:15px;padding:4px 2px}
+.fwvm-in .ot{flex:1 1 110px;min-width:0;margin:0;min-height:38px;padding:6px 10px;font-size:15px}
+.fwvm-in .ad{flex:none;min-height:38px;padding:6px 12px;font-size:15px}
+.fwvm.zu .fwvm-in,.fwvm.zu .pm button,.fwvm.zu .g,.fwvm.zu .wv,.fwvm.zu .fwvm-s button{display:none}
 .fwvm-n{font:700 13px Barlow,sans-serif;padding:3px 9px;border-radius:999px;background:var(--red,#c8102e);color:#fff;vertical-align:middle}
-.fwvm-n.ok{background:var(--ok,#1d7a46)}
+.fwvm-n.ok{background:var(--ok,#1d7a46)}.fwvm-n.offen{background:#d9670b}
+.wg:not(.edit)>.card.vm-offen{border:2px solid #d9670b}.wg:not(.edit)>.card.vm-rot{border:2px solid var(--red,#c8102e)}.wg:not(.edit)>.card.vm-ok{border:2px solid var(--ok,#1d7a46)}
 .fwvm-dlg{border:0;border-radius:14px;padding:18px;width:min(440px,92vw);background:var(--card,#fff);color:var(--ink,#16181a);box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .fwvm-dlg::backdrop{background:rgba(0,0,0,.55)}
 .fwvm-dlg h3{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
@@ -69,11 +68,11 @@
     let jid = null, unsub = null, L = [], keine = null, zu = false, wieviel = null, cur = null, openGef = false, nNeu = 1;
     const pend = {};   // − / +: erst nach kurzer Pause ins Journal (mehrmals tippen = ein Eintrag)
     root.classList.add('fwvm');
-    root.innerHTML = `<div class="fwvm-s leer" role="status" aria-live="polite"></div><div class="fwvm-l ${o.scrollCls || ''}"></div>
+    root.innerHTML = `<div class="fwvm-s" role="status" aria-live="polite"></div>
       <div class="fwvm-in"><span class="an"><button type="button" data-a="n-" aria-label="eine weniger">−</button><input type="number" class="nn" min="1" max="${NMAX}" value="1" inputmode="numeric" aria-label="Anzahl vermisste Personen"><button type="button" data-a="n+" aria-label="eine mehr">+</button></span>
-        <input class="ot" placeholder="Vermutet wo? z. B. 1. OG, Schlafzimmer" autocomplete="off" enterkeyhint="done" maxlength="${OMAX}" aria-label="Vermuteter Ort (optional)">
-        <button type="button" class="pri ad" data-a="add">Vermisst erfassen</button>
-        <button type="button" class="kv" data-a="keine" hidden>Keine Vermissten (bestätigt)</button></div>`;
+        <input class="ot" placeholder="Vermutet wo? (optional)" autocomplete="off" enterkeyhint="done" maxlength="${OMAX}" aria-label="Vermuteter Ort (optional)">
+        <button type="button" class="pri ad" data-a="add">Erfassen</button></div>
+      <div class="fwvm-l ${o.scrollCls || ''}"></div>`;
     const dlg = document.createElement('dialog'); dlg.className = 'fwvm-dlg';
     dlg.innerHTML = `<form method="dialog"><h3>Vermisste Personen</h3>
       <label>Anzahl<input name="n" type="number" min="1" max="${NMAX}" inputmode="numeric" required></label>
@@ -96,7 +95,7 @@
 
     function render() {
       const of = offenL(), n = offen(), gf = gefL(), ng = gefN(), erfasst = L.length > 0 || !!keine;
-      if (!erfasst) { sum.className = 'fwvm-s leer'; sum.innerHTML = `<b>?</b><span>Noch nicht erfasst<small>Anzahl unbekannt</small></span>`; }
+      if (!erfasst) { sum.className = 'fwvm-s'; sum.innerHTML = `<b>?</b><span>Noch nicht erfasst</span><button type="button" data-a="keine">Keine Vermissten</button>`; }
       else if (n) { sum.className = 'fwvm-s rot'; sum.innerHTML = `<b>${n}</b><span>${n === 1 ? 'Person vermisst' : 'Personen vermisst'}${ng ? `<small>${ng} gefunden</small>` : ''}</span>`; }
       else { sum.className = 'fwvm-s ok'; sum.innerHTML = `<b>0</b><span>${ng ? 'Keine Vermissten mehr' : 'Keine Vermissten'}<small>${ng ? `alle ${ng} gefunden` : keine ? `bestätigt ${hm(keine.t)}${keine.by ? ' · ' + esc(keine.by) : ''}` : ''}</small></span>`; }
       lst.innerHTML = of.map(g => `<div class="fwvm-r" data-g="${esc(g.id)}"><span class="pm"><button type="button" data-a="-" aria-label="eine Person weniger">−</button><em>${g.n}</em><button type="button" data-a="+" aria-label="eine Person mehr">+</button></span>
@@ -104,9 +103,10 @@
           <button type="button" class="g" data-a="gef">✓ Gefunden</button>
           ${wieviel === g.id ? `<div class="wv">Wie viele gefunden? ${Array.from({ length: Math.min(g.n - 1, 9) }, (_, i) => `<button type="button" data-a="gk" data-k="${i + 1}">${i + 1}</button>`).join('')}<button type="button" class="pri" data-a="gk" data-k="${g.n}">Alle ${g.n}</button><button type="button" data-a="gx">Abbrechen</button></div>` : ''}</div>`).join('')
         + (gf.length ? `<details class="fwvm-d"${openGef ? ' open' : ''}><summary>Gefunden (${ng})</summary>${gf.map(g => `<div class="fwvm-r gef" data-g="${esc(g.id)}"><span class="ck" aria-hidden="true">✓</span><button type="button" class="o" data-a="wieder"><span>${P(g.n)} · ${esc(ortT(g))}</span><small>gefunden ${hm(g.gef.t)}${g.gef.by ? ' · ' + esc(g.gef.by) : ''}</small></button></div>`).join('')}</details>` : '');
-      q('[data-a="keine"]').hidden = erfasst;
+      const card = o.cardEl || root.closest('.card');
+      if (card) { card.classList.toggle('vm-offen', !!jid && !erfasst); card.classList.toggle('vm-rot', !!n); card.classList.toggle('vm-ok', erfasst && !n); }
       root.classList.toggle('zu', zu);
-      if (o.countEl) { o.countEl.textContent = n ? n + ' vermisst' : erfasst ? '0 vermisst' : ''; o.countEl.hidden = !erfasst; o.countEl.classList.add('fwvm-n'); o.countEl.classList.toggle('ok', !n); }
+      if (o.countEl) { o.countEl.textContent = n ? n + ' vermisst' : erfasst ? '0 vermisst' : 'offen'; o.countEl.hidden = !jid; o.countEl.classList.add('fwvm-n'); o.countEl.classList.toggle('ok', erfasst && !n); o.countEl.classList.toggle('offen', !erfasst); }
       if (o.onChange) o.onChange(api);
     }
     lst.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('fwvm-d')) openGef = e.target.open; }, true);
@@ -124,11 +124,12 @@
     }
     q('[data-a="add"]').onclick = add;
     oIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
-    q('[data-a="keine"]').onclick = () => {
+    sum.addEventListener('click', e => {
+      if (!e.target.closest('[data-a="keine"]')) return;
       if (!jid) return; if (zu) return nur();
       keine = { keine: true, t: Date.now(), by: o.who() };
       F.setDoc(ref(KEINE), keine).catch(fail); log('Keine vermissten Personen gemeldet'); render();
-    };
+    });
 
     // − / + : sofort speichern, Journal nach 4 s Ruhe (ein Eintrag «2 → 4»)
     function flush(id) {
