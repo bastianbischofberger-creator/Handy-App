@@ -407,6 +407,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
+<script src="../shared/fwkarte.js?v=1"></script>
 <script src="../asue/config.js"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwsync.js?v=5"></script>
@@ -507,6 +508,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     if (map || !window.L) return;
     L.Control.Attribution.prototype.options.prefix = false; // nur «© swisstopo» anzeigen
     map = L.map('eMap', { zoomControl: true, attributionControl: true }).setView((window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]), window.FWPlattform ? FWPlattform.zoom(14) : 14);
+    if (window.FWKarte) FWKarte.wisch(map);   // iPad: ein Finger scrollt die Seite
     // Standort auch direkt auf der Karte setzen (z. B. Autobahn ohne Adresse)
     map.on('click', ev => { if ($('eForm').hidden) return; pos = { lat: ev.latlng.lat, lng: ev.latlng.lng }; $('eAdrOk').textContent = '✓ Standort auf Karte gesetzt'; res = []; sug(); showPos(); });
     // Kartenart: Landeskarte oder Luftbild. Umschalter oben rechts auf der Karte; das Gerät merkt sich die Wahl,

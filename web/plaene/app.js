@@ -461,6 +461,7 @@ function openForm(o) {
   $('#dF').showModal();
   if (!fmap) {
     fmap = L.map('fMap').setView(HOME, 14);
+    if (window.FWKarte) FWKarte.wisch(fmap);
     L.tileLayer(TILE, { maxZoom: 19, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(fmap);
     fmap.on('click', e => { if (fgeo === 'punkt') fpos = { lat: e.latlng.lat, lng: e.latlng.lng }; else fline.push([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]); drawF(); });
     fmap.on('zoomend', drawF);
