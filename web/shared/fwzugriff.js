@@ -70,6 +70,10 @@
     ] },
     // Einsatzdisplay ELW: einstellen, was der Bildschirm (TV) im ELW zeigt. Der TV selbst braucht keine Anmeldung (fester Link).
     { id: 'elw', name: 'Einsatzdisplay ELW', path: 'elw' },
+    // Funkkanäle (Polycom, Florian-Funk): gemeinsame Liste config/funk (shared/fwfunk.js). Ansehen = App öffnen.
+    { id: 'funk', name: 'Funkkanäle', path: 'funk', rechte: [
+      { id: 'bearbeiten', name: 'Funkkanäle eintragen, ändern, sortieren und löschen', standard: true }
+    ] },
     // Fahrtenbuch: Ansehen = App öffnen (Statistik). Lenker erfassen Fahrten per QR-Code ohne Login (fahrt.html, nicht gesperrt).
     { id: 'fahrtenbuch', name: 'Fahrtenbuch', path: 'fahrtenbuch', rechte: [
       { id: 'bearbeiten', name: 'Fahrten nachtragen, korrigieren und löschen', standard: true },

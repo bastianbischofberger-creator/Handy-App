@@ -50,6 +50,7 @@ const APPS = [
   { id: 'teilen', c: '#6a3fb5', out: 'teilen' },
   { id: 'route', c: '#1565c0', out: 'route' },
   { id: 'plaene', c: '#44546a', out: 'plaene' },
+  { id: 'funk', c: '#4a6b0f', out: 'funk' },
   { id: 'fahrtenbuch', c: '#2e6b3e', out: 'fahrtenbuch' },
   { id: 'material', c: '#b3541e', out: 'material' },
   { id: 'archiv', c: '#4e5d6c', out: 'archiv' },
