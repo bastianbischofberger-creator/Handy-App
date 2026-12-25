@@ -16,7 +16,10 @@
   const KEY = 'fw-zugriff';
   // Jede App kann später eine Liste «rechte: [{ id, name }]» bekommen – dann erscheinen die Häkchen dafür in den Einstellungen › Rollen.
   const APPS = [
-    { id: 'einsatzleiter', name: 'Einsatzleiter', path: 'einsatzleiter' },
+    { id: 'einsatzleiter', name: 'Einsatzleiter', path: 'einsatzleiter', rechte: [
+      // Bastian 2026-12-25: Einsatzleiter und Stellvertretung bestätigen einen Mayday mit Eintrag ins Journal (shared/fwmayday.js)
+      { id: 'mayday', name: 'Mayday bestätigen mit Eintrag ins Journal (Einsatzleiter / Stellvertretung)', standard: true }
+    ] },
     // Dashboard Führungsunterstützung (web/fu): gleiche Felder wie der Einsatzleiter, eigene Anordnung, ohne Übergabe/Beenden
     { id: 'fu', name: 'Führungsunterstützung (Dashboard)', path: 'fu' },
     { id: 'checkliste', name: 'Checkliste', path: 'checkliste' },

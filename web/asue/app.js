@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.21.0';
+const VERSION = '3.21.1';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -827,7 +827,7 @@ function mayStart() {
   if (mayM() || !need('trupps:bearbeiten', 'Mayday auslösen')) return;
   const now = Date.now();
   S.meta.mayday = { id: uid(), t: now, by: who() || '', tid: '', nr: '', stock: '', ck: {}, cl: FWMayday.liste(S.settings) };
-  saveMeta();
+  saveMeta(); FWMayday.gesehen(S.meta.mayday.id);   // dieses Gerät hat ihn ausgelöst: kein Mayday-Fenster hier
   const text = 'MAYDAY ausgelöst – Trupp noch unbekannt'; log(text, 'may-' + uid(), true); ejPrio(text);
   beep(3); render();
   const p = document.querySelector('.mp'); if (p) p.scrollIntoView({ block: 'nearest' });
