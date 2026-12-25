@@ -1,7 +1,7 @@
 /* Service Worker Dashboard Führungsunterstützung (Programm aus ../einsatzleiter/): macht die App offline verfügbar.
    Nach jedem Update der App-Dateien hier die Versionsnummer erhöhen. */
 importScripts('../shared/fwoffline-sw.js'); // Offlinemodus: Kartenkacheln aus dem Gerät
-const CACHE = 'fu-1.41.0';
+const CACHE = 'fu-1.42.0';
 const SHELL = ['../shared/fwdiktat.js', '../shared/fwoffline.js', '../shared/fwstamm.js', '../shared/lagetypen.js', '../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwcl.js', '../shared/fwmusterplaene.js', './', './index.html', '../einsatzleiter/app.js', '../einsatzleiter/felder.js', '../einsatzleiter/logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', '../einsatzleiter/config.js', '../vendor/leaflet/leaflet.js', '../vendor/leaflet/leaflet.css', '../shared/fwsync.js', '../shared/fwui.js', '../shared/fwpinch.js', '../shared/fwmatch.js', '../vendor/pdfjs/pdf.min.js', '../vendor/pdfjs/pdf.worker.min.js', '../shared/fwpend.js', '../vendor/qrcode-generator/qrcode.js', '../shared/fwverm.js', '../shared/fwmittel.js', '../shared/fwnach.js', '../shared/fwelw.js', '../shared/fwmayday.js', '../bilder/foto.js'];
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const EXTRA = [];
