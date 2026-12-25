@@ -24,8 +24,8 @@
 .fwvm{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;gap:6px;--vm-o:#d9670b;--vm-r:var(--red,#c8102e);--vm-g:var(--ok,#1d7a46)}
 .fwvm-s{flex:none;display:flex;align-items:center;gap:8px;min-height:38px;padding:2px 4px 2px 10px;border-radius:8px;border:2px solid var(--vm-o);background:color-mix(in srgb,var(--vm-o) 12%,var(--card,#fff))}
 .fwvm-s b{font:700 24px/1 "Barlow Condensed",sans-serif;min-width:16px;text-align:center;color:var(--vm-o)}
-.fwvm-s span{flex:1;min-width:0;font-weight:700;font-size:15px;line-height:1.15}.fwvm-s small{font-weight:600;font-size:12.5px;color:var(--mute,#5b6166);margin-left:6px}
-.fwvm-s button{flex:none;min-height:34px;padding:3px 10px;font-size:13px}
+.fwvm-s span{flex:1;min-width:0;font-weight:700;font-size:15px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fwvm-s small{font-weight:600;font-size:12.5px;color:var(--mute,#5b6166);margin-left:6px}
+.fwvm-s button{flex:none;min-height:34px;padding:3px 8px;font-size:13px}
 .fwvm-s.rot{border-color:var(--vm-r);background:color-mix(in srgb,var(--vm-r) 10%,var(--card,#fff))}.fwvm-s.rot b{color:var(--vm-r)}
 .fwvm-s.ok{border-color:var(--vm-g);background:color-mix(in srgb,var(--vm-g) 9%,var(--card,#fff))}.fwvm-s.ok b{color:var(--vm-g)}
 .fwvm-l{display:flex;flex-direction:column}
@@ -48,7 +48,14 @@
 .fwvm-in .an input{width:44px;min-height:38px;margin:0 2px;text-align:center;font-weight:700;font-size:15px;padding:4px 2px}
 .fwvm-in .ot{flex:1 1 110px;min-width:0;margin:0;min-height:38px;padding:6px 10px;font-size:15px}
 .fwvm-in .ad{flex:none;min-height:38px;padding:6px 12px;font-size:15px}
-.fwvm.zu .fwvm-in,.fwvm.zu .pm button,.fwvm.zu .g,.fwvm.zu .wv,.fwvm.zu .fwvm-s button{display:none}
+.fwvm-k,.fwvm-s .gr{display:none}
+.wg>.card[data-h="1"]:not(.zu) .fwvm{gap:3px}
+.wg>.card[data-h="1"]:not(.zu) .fwvm>.fwvm-in,.wg>.card[data-h="1"]:not(.zu) .fwvm>.fwvm-l{display:none}
+.wg>.card[data-h="1"]:not(.zu) .fwvm-s{cursor:pointer}
+.wg>.card[data-h="1"]:not(.zu) .fwvm-s .gr{display:inline-block}
+.wg>.card[data-h="1"]:not(.zu) .fwvm-k{display:block;flex:none;font-size:13px;font-weight:600;line-height:18px;color:var(--ink,#16181a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;padding:0 2px}
+.fwvm-gd{width:min(560px,94vw)}.fwvm-gb{max-height:65vh;overflow:auto}.fwvm-gb .fwvm-l{max-height:none}
+.fwvm.zu .fwvm-in,.fwvm.zu .pm button,.fwvm.zu .g,.fwvm.zu .wv,.fwvm.zu .fwvm-s button{display:none !important}
 .fwvm-n{font:700 13px Barlow,sans-serif;padding:3px 9px;border-radius:999px;background:var(--red,#c8102e);color:#fff;vertical-align:middle}
 .fwvm-n.ok{background:var(--ok,#1d7a46)}.fwvm-n.offen{background:#d9670b}
 .wg:not(.edit)>.card.vm-offen{border:2px solid #d9670b}.wg:not(.edit)>.card.vm-rot{border:2px solid var(--red,#c8102e)}.wg:not(.edit)>.card.vm-ok{border:2px solid var(--ok,#1d7a46)}
@@ -68,7 +75,7 @@
     let jid = null, unsub = null, L = [], keine = null, zu = false, wieviel = null, cur = null, openGef = false, nNeu = 1;
     const pend = {};   // − / +: erst nach kurzer Pause ins Journal (mehrmals tippen = ein Eintrag)
     root.classList.add('fwvm');
-    root.innerHTML = `<div class="fwvm-s" role="status" aria-live="polite"></div>
+    root.innerHTML = `<div class="fwvm-s" role="status" aria-live="polite"></div><div class="fwvm-k"></div>
       <div class="fwvm-in"><span class="an"><button type="button" data-a="n-" aria-label="eine weniger">−</button><input type="number" class="nn" min="1" max="${NMAX}" value="1" inputmode="numeric" aria-label="Anzahl vermisste Personen"><button type="button" data-a="n+" aria-label="eine mehr">+</button></span>
         <input class="ot" placeholder="Vermutet wo? (optional)" autocomplete="off" enterkeyhint="done" maxlength="${OMAX}" aria-label="Vermuteter Ort (optional)">
         <button type="button" class="pri ad" data-a="add">Erfassen</button></div>
@@ -80,7 +87,21 @@
       <p class="info"></p>
       <div class="bt"><button type="button" class="del">Löschen (Irrtum)</button><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok">Speichern</button></div></form>`;
     document.body.appendChild(dlg);
-    const q = s => root.querySelector(s), sum = q('.fwvm-s'), lst = q('.fwvm-l'), nIn = q('.nn'), oIn = q('.ot');
+    const q = s => root.querySelector(s), sum = q('.fwvm-s'), kz = q('.fwvm-k'), lst = q('.fwvm-l'), inR = q('.fwvm-in'), nIn = q('.nn'), oIn = q('.ot');
+    /* Kleinste Höhe (Bastian 2026-12-25): im Feld nur Status + Orte; antippen öffnet Erfassen und Liste in einem Fenster */
+    const gd = document.createElement('dialog'); gd.className = 'fwvm-dlg fwvm-gd';
+    gd.innerHTML = `<h3>Vermisste Personen</h3><div class="fwvm fwvm-gb"></div><div class="bt"><button type="button" class="pri" data-a="zu">Schliessen</button></div>`;
+    document.body.appendChild(gd);
+    const gb = gd.querySelector('.fwvm-gb');
+    const klein = () => { const c = root.closest('.card'); return !!c && c.dataset.h === '1' && !c.classList.contains('zu'); };
+    function gross(fokus) {
+      if (gd.open) return;
+      gb.classList.toggle('zu', zu); gb.append(inR, lst); gd.showModal();
+      if (fokus && !zu) setTimeout(() => oIn.focus(), 50);
+    }
+    gd.querySelector('[data-a="zu"]').onclick = () => gd.close();
+    gd.addEventListener('close', () => { root.append(inR, lst); });
+    kz.addEventListener('click', () => gross(true));
 
     const ref = id => F.doc(fs, 'journale', jid, 'vermisste', id);
     const fail = e => o.fail && o.fail(e);
@@ -93,11 +114,14 @@
     const log = (t, prio) => o.log(t, !!prio);
     const nur = () => { if (o.msg) o.msg('Einsatz beendet – nur noch ansehen.'); };
 
+    const GR = '<button type="button" class="gr" data-a="gross" aria-label="Vermisste erfassen und anpassen">Erfassen</button>';
     function render() {
       const of = offenL(), n = offen(), gf = gefL(), ng = gefN(), erfasst = L.length > 0 || !!keine;
-      if (!erfasst) { sum.className = 'fwvm-s'; sum.innerHTML = `<b>?</b><span>Noch nicht erfasst</span><button type="button" data-a="keine">Keine Vermissten</button>`; }
-      else if (n) { sum.className = 'fwvm-s rot'; sum.innerHTML = `<b>${n}</b><span>${n === 1 ? 'Person vermisst' : 'Personen vermisst'}${ng ? `<small>${ng} gefunden</small>` : ''}</span>`; }
-      else { sum.className = 'fwvm-s ok'; sum.innerHTML = `<b>0</b><span>${ng ? 'Keine Vermissten mehr' : 'Keine Vermissten'}<small>${ng ? `alle ${ng} gefunden` : keine ? `bestätigt ${hm(keine.t)}${keine.by ? ' · ' + esc(keine.by) : ''}` : ''}</small></span>`; }
+      if (!erfasst) { sum.className = 'fwvm-s'; sum.innerHTML = `<b>?</b><span>Nicht erfasst</span><button type="button" data-a="keine">Keine Vermissten</button>${GR}`; }
+      else if (n) { sum.className = 'fwvm-s rot'; sum.innerHTML = `<b>${n}</b><span>${n === 1 ? 'Person vermisst' : 'Personen vermisst'}${ng ? `<small>${ng} gefunden</small>` : ''}</span>${GR}`; }
+      else { sum.className = 'fwvm-s ok'; sum.innerHTML = `<b>0</b><span>${ng ? 'Keine Vermissten mehr' : 'Keine Vermissten'}<small>${ng ? `alle ${ng} gefunden` : keine ? `bestätigt ${hm(keine.t)}${keine.by ? ' · ' + esc(keine.by) : ''}` : ''}</small></span>${GR}`; }
+      // Kleinste Höhe: darunter eine Zeile mit den vermuteten Orten (antippen = alles im Fenster)
+      kz.textContent = of.length ? of.map(g => g.n + '× ' + ortT(g)).join(' · ') : n || erfasst ? (ng ? 'gefunden: ' + gf.map(g => g.n + '× ' + ortT(g)).join(' · ') : '') : 'Anzahl unbekannt – antippen zum Erfassen';
       lst.innerHTML = of.map(g => `<div class="fwvm-r" data-g="${esc(g.id)}"><span class="pm"><button type="button" data-a="-" aria-label="eine Person weniger">−</button><em>${g.n}</em><button type="button" data-a="+" aria-label="eine Person mehr">+</button></span>
           <button type="button" class="o" data-a="edit"><span>${esc(ortT(g))}</span><small>erfasst ${hm(g.t)}${g.by ? ' · ' + esc(g.by) : ''}</small></button>
           <button type="button" class="g" data-a="gef">✓ Gefunden</button>
@@ -125,7 +149,8 @@
     q('[data-a="add"]').onclick = add;
     oIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
     sum.addEventListener('click', e => {
-      if (!e.target.closest('[data-a="keine"]')) return;
+      if (e.target.closest('[data-a="gross"]')) return gross(true);
+      if (!e.target.closest('[data-a="keine"]')) { if (klein()) gross(false); return; }
       if (!jid) return; if (zu) return nur();
       keine = { keine: true, t: Date.now(), by: o.who() };
       F.setDoc(ref(KEINE), keine).catch(fail); log('Keine vermissten Personen gemeldet'); render();
@@ -213,7 +238,7 @@
       render, offen, gefunden: gefN,
       erfasst: () => L.length > 0 || !!keine,
       text: () => offenL().map(g => g.n + ' · ' + ortT(g)),
-      stop() { flushAll(); if (unsub) unsub(); unsub = null; dlg.remove(); }
+      stop() { flushAll(); if (unsub) unsub(); unsub = null; dlg.remove(); gd.remove(); }
     };
     render();
     return api;

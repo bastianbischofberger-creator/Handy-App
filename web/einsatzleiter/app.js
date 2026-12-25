@@ -1488,7 +1488,7 @@ function kurzAll() {
   { const d = [...document.querySelectorAll('#docs .doc b')].map(tx); K('docs', d.length ? kz(d.length, d.length === 1 ? 'Plan · ' + d[0] : 'Pläne · ' + d[0] + ' …') : ''); }
   K('mittel', sumsOf('#mittel'));
   K('alarm', sumsOf('#nach'));
-  { const n = $('#vmN'), r = document.querySelector('#vm .fwvm-r:not(.gef)'); K('vermisst', n && !n.hidden ? kz(tx(n).replace(/\D.*$/, '') || '0', 'vermisst' + (r ? ' · ' + tx(r.querySelector('.o span')) : ''), !n.classList.contains('ok')) : $('#vm') ? kz('?', 'Noch nicht erfasst') : ''); }
+  K('vermisst', '');   // Vermisste Personen: kleine Fassung macht shared/fwverm.js selbst (Status + Orte, antippen = Fenster)
   { const n = $('#pzN'), r = document.querySelector('#pz .fwpz-r:not(.ok)'); K('pendenzen', n && !n.hidden ? kz(tx(n).replace(/\D.*$/, '') || '0', tx(n).replace(/^\d+\s*/, '') + (r ? ' · ' + tx(r.querySelector('.x span')) : ''), n.classList.contains('rot')) : $('#pz') ? kz('0', 'offen · keine Pendenzen') : ''); }
   { const t = $('.ntx') ? $('.ntx').value.trim() : ''; K('notizen', t ? `<div class="kt">${esc(t.split('\n').filter(Boolean).slice(0, 2).join(' · '))}</div>` : ''); }
   K('journal', kLi($('#jLog li')));

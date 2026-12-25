@@ -11,7 +11,7 @@
   // w = Breite in Sechsteln der Seite (1 = sehr schmal, 2 = schmal, 3 = halb, 4 = breit, 6 = ganze Breite), h = Höhe in Zeilen (1–4)
   const FELDER = [
     { id: 'checklisten', name: 'Checklisten', app: 'checkliste', w: 2, h: 3 },
-    { id: 'vermisst', name: 'Vermisste Personen', app: null, w: 2, h: 2 },
+    { id: 'vermisst', name: 'Vermisste Personen', app: null, w: 2, h: 1 },
     { id: 'bau', name: 'Gebäude · Atemschutz', app: 'asue', w: 2, h: 5 },   // hoch wie ein Gebäudeschnitt (Bastian 2026-12-23); Drittel, damit es auf dem iPad Platz hat
     { id: 'bilder', name: 'Bilder', app: 'bilder', w: 2, h: 2 },
     { id: 'docs', name: 'Einsatzdokumente', app: 'plaene', w: 2, h: 2 },
@@ -29,7 +29,7 @@
   /* Dashboard «Führungsunterstützung» (web/fu, gleiches Programm): eigene Anordnung. Standard (Bastian 2026-12-23):
      Journal, Lage, Pendenzen, Mittel, Alarmstufe sichtbar; die anderen Felder sind ausgeblendet und lassen sich unter «Felder anordnen» einblenden. */
   const FU = document.documentElement.dataset.modus === 'fu';
-  const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 2], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
+  const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
   // Rapporte (Bastian 2026-12-23): Feld für die Führungsunterstützung; im Einsatzleiter steht der nächste Rapport im Kopf, das Feld ist dort ausgeblendet (einblendbar)
