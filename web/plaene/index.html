@@ -69,13 +69,15 @@ textarea{min-height:70px;resize:vertical}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tags span{font-size:13px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--c);color:#fff}
 .empty{padding:20px;text-align:center;color:var(--mute)}
 /* Plan ansehen in der App (pdf.js) – iPhone-Heimbildschirm kann Blob-Fenster nicht öffnen */
-dialog.pvd{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;display:none;flex-direction:column;padding:0}
+dialog.pvd{position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;border-radius:0;display:none;flex-direction:column;padding:0}
 dialog.pvd[open]{display:flex}
 .pvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--red);color:#fff;flex:none}
 .pvbar>b{flex:1 1 200px;font:600 20px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pvbar .pvnav{display:flex;align-items:center;gap:4px;font-weight:600;font-size:14.5px;white-space:nowrap}
 .pvbar button{min-height:40px;padding:4px 12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff}
 .pvbar button.pri{background:#fff;color:#16181a;border-color:#fff}
+/* Knöpfe links bei der Vorschauleiste, Titel daneben, − + ganz rechts (Bastian 2026-12-25, wie Einsatzleiter) */
+.pvbar .pvz{margin-left:auto}
 .pvbody{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#5b6166;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 .pvbody .empty{color:#fff}
 .pvpg{position:relative;flex:none}.pvpg canvas{display:block;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
@@ -233,11 +235,11 @@ input[type=range]:disabled{opacity:.45}
 </main>
 
 <dialog id="dPv" class="pvd" aria-label="Einsatzplan"><div class="pvbar">
-  <b id="pvT">Plan</b>
-  <span class="pvnav pg"><button type="button" data-v="prev" aria-label="Seite zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><select id="pvD" aria-label="PDF wählen" hidden></select><span id="pvP"></span><button type="button" data-v="next" aria-label="Seite vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
-  <span class="pvnav"><button type="button" data-v="zout" aria-label="kleiner">−</button><button type="button" data-v="zin" aria-label="grösser">+</button></span>
-  <button type="button" data-v="teilen" title="PDF teilen oder in «Dateien» sichern">Teilen</button>
   <button type="button" class="pri" data-v="zu">Schliessen</button>
+  <span class="pvnav pg"><button type="button" data-v="prev" aria-label="Seite zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><select id="pvD" aria-label="PDF wählen" hidden></select><span id="pvP"></span><button type="button" data-v="next" aria-label="Seite vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
+  <button type="button" data-v="teilen" title="PDF teilen oder in «Dateien» sichern">Teilen</button>
+  <b id="pvT">Plan</b>
+  <span class="pvnav pvz"><button type="button" data-v="zout" aria-label="kleiner">−</button><button type="button" data-v="zin" aria-label="grösser">+</button></span>
 </div><div class="pvs" id="pvS" hidden></div><div class="pvbody" id="pvB" tabindex="-1" autofocus></div></dialog>
 <dialog id="dF"><form method="dialog" id="fF">
   <h2 id="fT">Neuer Einsatzplan</h2>
@@ -322,7 +324,7 @@ input[type=range]:disabled{opacity:.45}
 <script src="../shared/fwpinch.js?v=1"></script>
 <script src="../shared/fwmusterplaene.js?v=6"></script>
 <script src="../shared/fwoffline.js?v=8"></script>
-<script type="module" src="app.js?v=1.13.0&amp;fs=1&amp;wk=1"></script>
+<script type="module" src="app.js?v=1.14.0&amp;fs=1&amp;wk=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>

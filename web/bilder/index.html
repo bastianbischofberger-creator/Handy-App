@@ -103,6 +103,8 @@ input{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:
 #lb .lbs img{width:100%;height:56px;object-fit:cover;border-radius:4px;display:block;background:#16181a}
 #lb .lbs span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #lb .lbx{background:#fff;color:#16181a;border-color:#fff}
+/* Knöpfe links bei der Vorschauleiste (Bastian 2026-12-25, wie Einsatzleiter); Handy: Name oben auf eigener Zeile */
+@media(max-width:600px){#lb .lbtop b{flex-basis:100%;order:-1}}
 #lb .lbimg{touch-action:pan-y}
 @media(max-height:560px){#lb .lbs{display:none}}
 /* Vorschauzeile: iPad quer und PC als Spalte links, hochkant als Zeile oben (Bastian 2026-12-22). Umstellen: nur diese Bedingung ändern. */
@@ -176,8 +178,8 @@ dialog h2{margin-bottom:8px}
 
 <!-- Grossansicht -->
 <div id="lb" hidden data-zoom-ok>
-  <div class="lbtop"><b id="lbName"></b>
-    <button id="lbRen">Umbenennen</button><button id="lbDl">Herunterladen</button><button id="lbShare">Teilen</button><button id="lbDel">Löschen</button><button id="lbX" class="lbx">Zurück</button></div>
+  <div class="lbtop"><button id="lbX" class="lbx">Zurück</button><button id="lbShare">Teilen</button><button id="lbDl">Herunterladen</button><button id="lbRen">Umbenennen</button>
+    <b id="lbName"></b><button id="lbDel">Löschen</button></div>
   <div class="lbs" id="lbS"></div>
   <div class="lbimg"><img id="lbImg" alt=""><video id="lbVid" controls playsinline preload="metadata" hidden></video><div class="ld" id="lbLd">Lädt …</div>
     <button class="nav p" id="lbP" aria-label="Vorheriges Bild">‹</button><button class="nav n" id="lbN" aria-label="Nächstes Bild">›</button></div>
@@ -208,7 +210,7 @@ dialog h2{margin-bottom:8px}
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
 <script src="../shared/fwsync.js?v=5"></script>
 <script src="../shared/fwui.js?v=1"></script>
-<script type="module" src="app.js?v=1.4.0&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.4.1&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
