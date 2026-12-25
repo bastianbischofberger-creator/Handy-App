@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.20.0';
+const VERSION = '3.21.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -652,11 +652,11 @@ async function startScan(field) {
   hint.textContent = 'Kamera startet …'; $('#dQR').showModal();
   qr = { field, stop: false };
   try {
-    qr.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+    qr.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 } }, audio: false });
   } catch (e) { hint.textContent = 'Kein Zugriff auf die Kamera. Bitte in den Einstellungen des Geräts erlauben.'; return; }
   if (!qr || qr.stop) { stopScan(); return; }
   const v = $('#qrVideo'); v.srcObject = qr.stream; try { await v.play(); } catch (e) {}
-  hint.textContent = 'QR-Code in den Rahmen halten.';
+  hint.textContent = 'QR-Code in den Rahmen halten. Kleine Etiketten nah heranhalten (ca. 10 cm).';
   const det = ('BarcodeDetector' in window) ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
   const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
   const me = qr;
@@ -666,8 +666,13 @@ async function startScan(field) {
     if (v.readyState >= 2 && v.videoWidth) {
       try {
         if (det) { const r = await det.detect(v); if (r[0]) txt = r[0].rawValue; }
-        else if (window.jsQR) { const sc = Math.min(1, 640 / v.videoWidth); cv.width = v.videoWidth * sc; cv.height = v.videoHeight * sc;
-          cx.drawImage(v, 0, 0, cv.width, cv.height); const r = window.jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: 'attemptBoth' }); if (r) txt = r.data; }
+        else if (window.jsQR) {
+          /* abwechselnd ganzes Bild (verkleinert) und Bildmitte in voller Auflösung: so liest die Kamera auch die kleinen
+             Etiketten (QR 1,5 × 1,5 cm, Materialverwaltung) aus 10–15 cm Abstand. */
+          const vw = v.videoWidth, vh = v.videoHeight; me.n = (me.n || 0) + 1;
+          if (me.n % 2) { const sc = Math.min(1, 640 / vw); cv.width = vw * sc; cv.height = vh * sc; cx.drawImage(v, 0, 0, cv.width, cv.height); }
+          else { const k = Math.min(640, vw, vh); cv.width = cv.height = k; cx.drawImage(v, (vw - k) / 2, (vh - k) / 2, k, k, 0, 0, k, k); }
+          const r = window.jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: 'attemptBoth' }); if (r) txt = r.data || (r.binaryData && r.binaryData.length ? String.fromCharCode(...r.binaryData) : null); }  // ältere Etiketten mit Umlauten (Latin-1)
       } catch (e) {}
     }
     const name = txt && (persByCode(txt) || qrText(txt));
