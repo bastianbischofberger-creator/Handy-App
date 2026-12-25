@@ -11,7 +11,7 @@
      früher in Einstellungen › Grunddaten (dort jetzt nur ein Link hierher). Geändert wird nur das Feld geraete (Transaktion).
    Atemschutz-Code pro Person: Text «ASUE:<Nr>|<Name Vorname>» (oder «ASUE:<Name Vorname>» ohne Nr.); die Atemschutzüberwachung
    liest ihn mit dem QR-Knopf beim Namen eines Trupps. Kein Server nötig. */
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -355,7 +355,7 @@ function drucke(html) { $('#print').innerHTML = html; setTimeout(() => window.pr
 function druckAs(l) {
   /* Klein (Bastian 2026-12-25: «maximal 1,5 cm hoch und breit»): Code 15 × 15 mm inkl. 1 Feld Rand, Fehlerkorrektur M
      (so wenig Punkte wie möglich, damit sie für die iPad-Kamera gross genug bleiben); weisser Rand des Etiketts = Ruhezone. */
-  if (S.asGr !== 'gross') return drucke(`<div class="pg-as2">${l.map(p => `<div class="as2">${qrSvg(asText(p), 2, 'M', 1)}<div>${p.nr ? `<p class="nr">${esc(p.nr)}</p>` : '<p class="k">ATEMSCHUTZ</p>'}<b>${esc(asName(p))}</b></div></div>`).join('')}</div>`);
+  if (S.asGr !== 'gross') return drucke(`<div class="pg-as2">${l.map(p => `<div class="as2">${qrSvg(asText(p), 2, 'M', 1)}<div><img class="lg" src="${esc(logo())}" alt="">${p.nr ? `<p class="nr">${esc(p.nr)}</p>` : '<p class="k">ATEMSCHUTZ</p>'}<b>${esc(asName(p))}</b></div></div>`).join('')}</div>`);
   drucke(`<div class="pg-as">${l.map(p => `<div class="as">${qrSvg(asText(p), 3, 'Q')}<div><p class="k">ATEMSCHUTZ</p><b>${esc(asName(p))}</b><span>${esc(p.grad || '')}</span>${p.nr ? `<p class="nr">Nr. ${esc(p.nr)}</p>` : ''}</div></div>`).join('')}</div>`);
 }
 function druckFz(list) {
