@@ -51,7 +51,7 @@ async function boot() {
     F = Fm; A = Au;
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
-    try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
+    try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); } catch (e) { fs = F.getFirestore(app); }
   } catch (e) {
     const el = $('#sync'); el.className = 'sync err'; el.textContent = 'Keine Verbindung – antippen';
     msg(navigator.onLine ? 'Firebase lädt nicht. Antippen lädt neu.' : 'Kein Internet. Beim ersten Öffnen braucht es Internet.'); return;

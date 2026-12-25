@@ -32,7 +32,7 @@ async function boot() {
     F = Fm; A = Au;
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase); // gleiche Anmeldung wie ASÜ/Journal
     FAPP = app; auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
-    try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
+    try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); } catch (e) { fs = F.getFirestore(app); }
     E = F.collection(fs, 'bi_einsaetze');
   } catch (e) { $('#sync').textContent = 'Keine Verbindung'; msg('Einsatzbilder brauchen beim ersten Öffnen Internet.'); return; }
   A.onAuthStateChanged(auth, u => {
