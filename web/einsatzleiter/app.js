@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.40.0';
+const VERSION = '1.40.1';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -61,7 +61,7 @@ async function boot() {
     try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
     if (window.FWDiktat) FWDiktat.connect(F, fs);
   } catch (e) { bootFail(e); return; }
-  A.onAuthStateChanged(auth, u => { S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync(); if (S.user) { start(); if (window.BI) BI.vidOn(FAPP).catch(() => {}); } });
+  A.onAuthStateChanged(auth, u => { S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync(); if (S.user) { start(); if (window.BI) BI.vidOn(FAPP).then(biVdMark, biVdMark); } });
 }
 $('#fLogin').addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target; $('#lErr').textContent = '';
@@ -798,10 +798,14 @@ function biInfo(titel, text, knoepfe) {
   d.innerHTML = `<h3>${esc(titel)}</h3><p>${text}</p><div class="bt">${d._k.map((k, i) => `<button type="button" data-v="${i}"${k.pri ? ' class="pri"' : ''}>${esc(k.t)}</button>`).join('')}</div>`;
   d.showModal();
 }
+/* Baustellen-Zeichen 🚧 am Video-Knopf, solange Videos noch nicht freigeschaltet sind (Bastian 2026-12-25) */
+function biVdMark() { const b = $('#biVd'); if (!b) return; const on = !!(window.BI && BI._on === true); b.classList.toggle('bau', !on);
+  b.title = on ? 'Video aufnehmen: Kamera öffnen' : 'Video – im Aufbau'; b.setAttribute('aria-label', b.title); }
+biVdMark();
 $('#biVd').addEventListener('click', e => { e.stopPropagation();
   if (!S.E) return msg('Kein Einsatz geöffnet'); if (S.E.closed) return msg('Einsatz ist beendet – keine Videos mehr');
   if (window.BI && BI._on === true) return $('#biVf').click();
-  if (window.BI && BI._on == null && navigator.onLine) { BI.vidOn(FAPP).catch(() => {}); return msg('Videospeicher wird geprüft – gleich nochmals tippen'); }
+  if (window.BI && BI._on == null && navigator.onLine) { BI.vidOn(FAPP).then(biVdMark, biVdMark); return msg('Videospeicher wird geprüft – gleich nochmals tippen'); }
   biInfo('🚧 Video – im Aufbau', 'Videos aufnehmen ist vorbereitet, aber noch nicht eingeschaltet. Dafür braucht es zuerst den Dateispeicher bei Firebase. Bis dahin bitte Fotos machen (Kamera-Knopf daneben).');
 });
 $('#biVf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) biVideo(f); });
