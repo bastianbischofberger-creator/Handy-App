@@ -15,7 +15,7 @@
   'use strict';
   const FELDER = [
     { id: 'skizze', name: 'Lageskizze', info: 'Karte mit der Lageskizze aus der Lagekarte und den Absprachepunkten (gross, links).', std: true },
-    { id: 'asue', name: 'Atemschutz', info: 'Trupps im Einsatz mit Auftrag und Zeit, Rückzug und Atemschutznotfall (ohne Namen).', std: true },
+    { id: 'asue', name: 'Atemschutz', info: 'Haus mit Stockwerken wie im Einsatzleiter: Trupps mit Druck, Funkkanal und Auftrag, Rückzug und Atemschutznotfall (ohne Namen).', std: true },
     { id: 'ap', name: 'Absprachepunkte', info: 'Die 6 FKS-Punkte mit Adresse.', std: true },
     { id: 'pend', name: 'Pendenzen', info: 'Offene Aufgaben, überfällige rot.', std: true },
     { id: 'mittel', name: 'Mittel im Einsatz', info: 'Fahrzeuge, Anzahl AdF, Partner & Externe (ohne Namen).', std: true },
@@ -92,10 +92,12 @@
       let teams = null;
       src.push(F.onSnapshot(F.query(F.collection(fs, 'einsaetze'), F.where('fw', '==', fwk), F.limit(1)), q => {
         if (teams) { teams(); teams = null; }
-        const d = q.docs[0]; S.src.teams = d ? [] : null; S.src.may = d && window.FWMayday ? FWMayday.aktiv(d.data()) : null; later();
+        const d = q.docs[0]; S.src.teams = d ? [] : null; S.src.may = d && window.FWMayday ? FWMayday.aktiv(d.data()) : null; S.src.floors = d ? d.data().floors || '' : ''; later();
         if (d) { teams = F.onSnapshot(F.collection(fs, 'einsaetze', d.id, 'teams'), qq => { S.src.teams = qq.docs.map(x => x.data()).filter(t => !t.hidden); later(); }, soft); }
       }, soft));
       src.push(() => teams && teams());
+      // Standard-Stockwerke der Atemschutzüberwachung (wie im Einsatzleiter)
+      src.push(F.onSnapshot(F.doc(fs, 'config', 'settings'), d => { S.src.floorsDef = (d.exists() && d.data().floors) || ''; later(); }, soft));
       // Einsatzbilder zum gleichen Einsatz: QR-Code zum Hochladen (nur solange in «Einsatzbilder» offen)
       src.push(F.onSnapshot(F.query(F.collection(fs, 'bi_einsaetze'), F.where('fw', '==', fwk), F.limit(1)), q => {
         const d = q.docs[0]; S.src.bi = d ? { id: d.id, offen: !!d.data().offen, closed: !!d.data().closed } : null; later();
@@ -141,7 +143,13 @@
       // Mayday (shared/fwmayday.js): Trupp-Nummer, Stockwerk, ausgelöst um – ohne Namen
       const M = S.src.may, MT = M && M.tid ? T.find(t => t.id === M.tid) : null;
       const may = M ? { t: M.t, nr: MT ? MT.nr || '' : M.nr || '', stock: MT ? MT.stock || '' : M.stock || '' } : null;
-      return { innen: inn.length, total: T.length, notfall: inn.some(t => t.inNot), ...(may ? { may } : {}), trupps: inn.map(t => ({ nr: t.nr || '', rz: t.status === 'rueckzug', auftrag: [t.auftrag, t.zusatz].filter(Boolean).join(' – '), tIn: t.tIn || null, not: !!t.inNot, ...(may && may.nr && String(may.nr) === String(t.nr) ? { may: true } : {}) })) };
+      // Haus wie im Einsatzleiter (Bastian 2026-12-25): Stockwerk, tiefster Druck, Funkkanal und Auftrag pro Trupp – nie Namen
+      const druck = t => { const ps = (t.members || []).map(m => m && m.readings && m.readings.length ? m.readings[m.readings.length - 1].p : null).filter(p => typeof p === 'number'); return ps.length ? Math.min(...ps) : null; };
+      const basis = t => ({ nr: t.nr || '', auftrag: [t.auftrag, t.zusatz].filter(Boolean).join(' – ').slice(0, 160), kanal: String(t.kanal || '').slice(0, 20), p: druck(t), ...(t.rett ? { rett: true } : {}) });
+      const floors = String(S.src.floors || S.src.floorsDef || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach').split(',').map(f => f.trim()).filter(Boolean).slice(0, 20);
+      return { innen: inn.length, total: T.length, bereit: T.filter(t => t.status === 'bereit').length, draussen: T.filter(t => t.status === 'draussen').length, floors, notfall: inn.some(t => t.inNot), ...(may ? { may } : {}),
+        trupps: inn.map(t => ({ ...basis(t), stock: t.stock || '', rz: t.status === 'rueckzug', tIn: t.tIn || null, not: !!t.inNot, ...(may && may.nr && String(may.nr) === String(t.nr) ? { may: true } : {}) })),
+        bereitL: T.filter(t => t.status === 'bereit').slice(0, 20).map(basis) };
     }
     function teilPend() {
       if (!S.src.pend) return null; const now = Date.now();

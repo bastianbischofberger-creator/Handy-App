@@ -11,7 +11,7 @@
    - Bilder / Einsatzplan (Bastian 2026-12-23: «Bilder (Auswahl), Einsatzplan (Auswahl) … nur als Vorbereitungsoptionen für den FU»):
      beim Vorbereiten ausgewählt, hier zu EINEM Bild (JPEG) gemacht und in journale/<Einsatz>/rpbild/<Folien-ID> abgelegt.
    Keine neue Firestore-Regel: alles im Einsatz-Dokument (el_einsaetze, staff) bzw. unter journale/<Einsatz> (staff). */
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const RP = window.FWRapport, EL = window.FWElw;
