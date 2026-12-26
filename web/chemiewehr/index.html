@@ -20,7 +20,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <style>
 :root{--c:#f07d00}
 .hb{font:600 13px Barlow,sans-serif;min-height:34px;padding:3px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.15);color:#fff}
@@ -114,7 +114,15 @@
 <script src="../shared/fweinsatz.js?v=1"></script>
 <script src="../einsatzleiter/felder.js?v=25"></script>
 <script src="gams.js?v=1.3.0"></script>
-<script src="merk.js?v=1.0.0"></script>
+<dialog id="dMb" class="pvd" aria-label="Merkblatt"><div class="pvbar">
+  <button type="button" class="pri" data-v="zu">Zurück zur Chemiewehr</button>
+  <span class="pvnav pg"><button type="button" data-v="prev" aria-label="Seite zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="mbP"></span><button type="button" data-v="next" aria-label="Seite vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
+  <a class="btn" id="mbW" href="../wiki/">Im Wiki</a>
+  <b id="mbT">Merkblatt</b>
+  <span class="pvnav pvz"><button type="button" data-v="zout" aria-label="kleiner">−</button><button type="button" data-v="zin" aria-label="grösser">+</button></span>
+</div><div class="pvs" id="mbR" hidden></div><div class="pvbody" id="mbB" tabindex="-1" autofocus></div></dialog>
+<script src="../shared/fwpinch.js?v=1"></script>
+<script src="merk.js?v=1.1.0"></script>
 <dialog id="dSet" style="border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:360px;background:var(--card);color:var(--ink)">
   <h2 style="font:700 20px 'Barlow Condensed',sans-serif;margin:0 0 10px">Einstellungen</h2>
   <p style="margin:0 0 10px;font-size:14px" class="mute">Anordnung gilt für dieses Gerät.</p>
