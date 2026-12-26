@@ -146,6 +146,10 @@
   // { email, id: gewählte Rolle (leer = Administrator / einzige Rolle), name: Person, die am Gerät arbeitet }
   const wahlRec = email => { try { const w = JSON.parse(localStorage.getItem(WKEY) || 'null'); return w && w.email === email ? w : null; } catch (e) { return null; } };
   const wahlGet = email => { const w = wahlRec(email); return w ? w.id || null : null; };
+  // Name pro Konto auf diesem Gerät (bleibt auch nach dem Abmelden, damit nicht bei jedem Login neu gefragt wird)
+  const NKEY = 'fw-name-merk';
+  const merkName = email => { try { return (JSON.parse(localStorage.getItem(NKEY) || '{}') || {})[email] || ''; } catch (e) { return ''; } };
+  const merkSet = (email, n) => { try { const m = JSON.parse(localStorage.getItem(NKEY) || '{}') || {}; m[email] = n; localStorage.setItem(NKEY, JSON.stringify(m)); } catch (e) {} };
   // x (Standardlogin): { fkt: gewählte Funktion, seit: seit wann dieses Gerät sie hat }
   const wahlSet = (email, id, name, x) => { try { if (email == null) localStorage.removeItem(WKEY); else localStorage.setItem(WKEY, JSON.stringify({ email, id: id || null, name: name || '', ...(x || {}), t: Date.now() })); } catch (e) {} };
   /* ---------- Funktionen (gemeinsames Standardlogin, Bastian 2026-12-26) ----------
@@ -236,7 +240,11 @@
         const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/rollen?pageSize=300`, { headers: { Authorization: 'Bearer ' + token } });
         if (r.ok) alle = ((await r.json()).documents || []).map(d => ({ id: d.name.split('/').pop(), ...obj(d.fields || {}) })).map(x => ({ id: x.id, name: x.name || '', apps: x.apps || [], rechte: x.rechte || {} }));
       } catch (e) {}
-      const z = { email, name: 'Administrator', rolle: 'Administrator', admin: true, alle, t: Date.now() }; write(z); return eff(z);
+      // Name des Administrators: aus Einstellungen › Benutzer (falls er dort steht), sonst aus dem Konto oder vom letzten Mal auf diesem Gerät
+      let person = '';
+      try { const b = await getDoc(await user.getIdToken(), 'benutzer/' + encodeURIComponent(email)); if (b && b.name) person = b.name; } catch (e) {}
+      if (!person) person = user.displayName || merkName(email) || ((raw() || {}).email === email ? (raw() || {}).person || '' : '');
+      const z = { email, name: 'Administrator', rolle: 'Administrator', admin: true, alle, person, t: Date.now() }; write(z); return eff(z);
     }
     const old = raw();
     try {
@@ -367,7 +375,7 @@
     await startKonto.A.signInWithEmailAndPassword(mainAuth, email, pw);
   }
   function apply(z) {
-    if (braucht(raw()) && !demo()) waehlen(false);
+    if (braucht(raw()) && !demo() && !still(raw())) waehlen(false);
     { const r0 = raw(); if (r0 && r0.fktLogin && !demo()) pulsStart(); }
     if (!APP || APP === 'start') return;
     if (z && !allows(z, APP)) block(z); else unblock();
@@ -375,7 +383,23 @@
 
   /* ---------- Rolle wählen (nach dem Login, bei mehreren Rollen; Administrator: «arbeiten als») ---------- */
   function rollen() { const z = raw(); return z && Array.isArray(z.alle) ? z.alle : []; }
-  function waehle(id, name) { const z = raw(); if (!z) return; wahlSet(z.email, id, name); try { sessionStorage.removeItem('fw-wahl-spaeter'); } catch (e) {} location.reload(); }
+  async function waehle(id, name) {
+    const z = raw(); if (!z) return; wahlSet(z.email, id, name); try { sessionStorage.removeItem('fw-wahl-spaeter'); } catch (e) {}
+    if (z.admin && name && name !== z.person) { merkSet(z.email, name); await Promise.race([kontoName(name), new Promise(r => setTimeout(r, 2500))]).catch(() => {}); }
+    location.reload();
+  }
+  // Getippten Namen des Administrators im Firebase-Konto speichern (displayName): dann kennt ihn jedes Gerät, ohne neue Regeln
+  function kontoName(n) {
+    return import(FBV + 'firebase-auth.js').then(A => { for (const a of authsRef) { const u = a && a.currentUser; if (echt(u) && isOwner(u.email)) return u.displayName === n ? null : A.updateProfile(u, { displayName: n }); } }).catch(() => {});
+  }
+  // Name, der zum Konto schon bekannt ist (Einstellungen › Benutzer; beim Administrator auch Konto/Gerät): dann wird nicht danach gefragt
+  const bekannt = z => z ? String((z.admin ? z.person : z.name) || '').trim().slice(0, 60) : '';
+  // Nichts zu wählen (eine Rolle, Name bekannt): still übernehmen, ohne Fenster
+  function still(z) {
+    if (!z || z.fktLogin || z.admin || !Array.isArray(z.alle) || z.alle.length !== 1) return false;
+    const n = bekannt(z); if (!n) return false;
+    wahlSet(z.email, z.alle[0].id, n); write(z); return true;
+  }
   // Nach dem Login einmal pro Gerät: 1. Rolle (nur bei mehreren), 2. Name der Person (aus den Grunddaten oder frei)
   const braucht = z => z && !z.test && z.email && Array.isArray(z.alle) && (z.fktLogin ? !(wahlRec(z.email) || {}).fkt : (z.admin || z.alle.length) && !wahlRec(z.email));
   function personen() {
@@ -397,7 +421,9 @@
     const later = () => { if (!pv) try { sessionStorage.setItem('fw-wahl-spaeter', '1'); } catch (x) {} d.remove(); };
     const PV = pv ? '<div class="pv">Vorschau – es wird nichts gespeichert</div>' : '';
     const step2 = rid => {
-      const P = personen(), vor = w.name || (z.admin ? '' : z.name || '');
+      // Name kommt aus dem Konto: nicht fragen (ausser bei «Rolle / Name wechseln»)
+      if (!pv && !force && bekannt(z)) return waehle(rid, bekannt(z));
+      const P = personen(), vor = w.name || bekannt(z);
       d.innerHTML = `<div class="b">${PV}<h2>Wer bist du?</h2><p>${esc(opts.find(o => o.id === rid) ? 'Rolle «' + opts.find(o => o.id === rid).name + '» · ' : '')}Dein Name erscheint im Journal und in den Protokollen.</p>
         <input id="fwzQ" placeholder="Vorname Name eintippen" value="${esc(vor)}" autocomplete="off">
         <div class="ls" id="fwzL"></div>
