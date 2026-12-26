@@ -138,7 +138,6 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
             <h2>Einsatz generieren</h2>
             <label>Einsatzbezeichnung<input id="eBez" placeholder="z. B. Brand EFH"></label>
             <label class="addr">Adresse<input id="eAdr" placeholder="Strasse Nr. oder Ort eintippen …" role="combobox" aria-autocomplete="list" aria-controls="eSug"><div id="eSug" role="listbox" hidden></div><p class="ok" id="eAdrOk"></p></label>
-            <label>Einsatzleiter<input id="eEl" placeholder="Name Vorname" autocomplete="name"></label>
             <p class="err" id="eErr"></p>
             <div class="bt"><button>Einsatz eröffnen</button><button type="button" class="sec" id="eCancel" hidden>Abbrechen</button></div>
           </form>
@@ -412,7 +411,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.30 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.31 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -431,7 +430,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 <script src="../shared/fwhintergrund.js?v=7"></script>
 <script>
 // Einsatzleiter: Personen aus Einstellungen › Grunddaten als Vorschläge
-if (window.FWStamm) FWStamm.vorschlaege(['#eEl']);
+// Einsatzleiter wird nicht mehr eingetippt (Bastian 2026-12-26): Name aus dem Konto bzw. Feld «Namen zu Funktionen»
 // Rollen (Einstellungen › Rollen): Kacheln ausblenden, die die Rolle des angemeldeten Kontos nicht freigibt
 (function () {
   if (!window.FWZugriff) return;
@@ -611,8 +610,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   function show(edit) {
     const e = get();
     $('eForm').hidden = !!e && !edit; $('eAct').hidden = !e || edit; $('eCancel').hidden = !(e && edit);
-    if (e && !edit) $('eInfo').innerHTML = `<b>${esc(e.bez)}</b>${esc(e.adr)}<small>Einsatzleiter: ${esc(e.el)} · eröffnet ${when(e.t)}</small>` + '<a class="offst" id="eOff" href="../einstellungen/#offline"></a>' + planHint(e) + (e.lat != null ? '<a class="rtlink" href="../route/">Route ab Depot berechnen →</a><a class="rtlink" href="../#druck">🖨 Kartendruck →</a>' : '');
-    if (edit && e) { $('eBez').value = e.bez; $('eAdr').value = e.adr; $('eEl').value = e.el; $('eAdrOk').textContent = e.lat != null ? '✓ Adresse gefunden' : ''; }
+    if (e && !edit) $('eInfo').innerHTML = `<b>${esc(e.bez)}</b>${esc(e.adr)}<small>${e.el ? 'Einsatzleiter: ' + esc(e.el) + ' · ' : ''}eröffnet ${when(e.t)}</small>` + '<a class="offst" id="eOff" href="../einstellungen/#offline"></a>' + planHint(e) + (e.lat != null ? '<a class="rtlink" href="../route/">Route ab Depot berechnen →</a><a class="rtlink" href="../#druck">🖨 Kartendruck →</a>' : '');
+    if (edit && e) { $('eBez').value = e.bez; $('eAdr').value = e.adr; $('eAdrOk').textContent = e.lat != null ? '✓ Adresse gefunden' : ''; }
     if (e) pos = e.lat != null ? { lat: e.lat, lng: e.lng } : null;
     $('eForm').querySelector('button').textContent = e && edit ? 'Speichern' : 'Einsatz eröffnen';
     showPos(); offStatus();
@@ -627,15 +626,16 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   $('eForm').addEventListener('submit', ev => {
     ev.preventDefault();
     if (!$('eSug').hidden && res.length && !pos) { pick(act >= 0 ? act : 0); return; }
-    const bez = $('eBez').value.trim(), adr = $('eAdr').value.trim(), el = $('eEl').value.trim();
-    const miss = [!bez && 'Einsatzbezeichnung', !adr && 'Adresse', !el && 'Einsatzleiter'].filter(Boolean);
+    const old0 = get(), kz = (() => { try { const z = window.FWZugriff && FWZugriff.read(); return z && !z.fktLogin && !z.test && z.name && z.name !== 'Administrator' ? z.name : ''; } catch (x) { return ''; } })();
+    const bez = $('eBez').value.trim(), adr = $('eAdr').value.trim(), el = (old0 && old0.el) || kz;
+    const miss = [!bez && 'Einsatzbezeichnung', !adr && 'Adresse'].filter(Boolean);
     $('eErr').textContent = miss.length ? 'Bitte ausfüllen: ' + miss.join(', ') : ''; if (miss.length) return;
     const old = get(); put({ bez, adr, el, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, t: old ? old.t : Date.now() }); show(false);
     if (window.FWOffline) FWOffline.check();   // Offlinemodus: Umgebung des Einsatzorts jetzt laden
   });
   $('eEdit').onclick = () => show(true);
   $('eCancel').onclick = () => show(false);
-  const reset = () => { ['eBez', 'eAdr', 'eEl'].forEach(i => $(i).value = ''); $('eAdrOk').textContent = ''; pos = null; show(false); };
+  const reset = () => { ['eBez', 'eAdr'].forEach(i => $(i).value = ''); $('eAdrOk').textContent = ''; pos = null; show(false); };
   $('eEnd').onclick = () => { if (!confirm('Einsatz nur auf diesem Gerät beenden? Journale, Mehrfachereignisse usw. bleiben offen. Für alles: «Abschliessen & archivieren».')) return; put(null); reset(); };
   // Alles zum Einsatz als ZIP + auf allen Geräten abschliessen (shared/fwarchiv.js)
   const fbCfg = () => window.ASUE_CONFIG && window.ASUE_CONFIG.firebase;
