@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.15.0';
+const VERSION = '1.15.1';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 

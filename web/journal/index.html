@@ -75,6 +75,8 @@ textarea{resize:vertical;min-height:110px;line-height:1.4}
 .e.editing{grid-template-columns:64px minmax(0,1fr)}.e.editing .act{grid-column:1/-1;justify-content:flex-end;font-size:14px;gap:6px}
 .e .act .src{margin-right:4px;display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .e .act svg{width:11px;height:11px}
+/* iPhone hochkant: Text nutzt die ganze Breite, Autor + Knöpfe auf eigener Zeile darunter */
+@media(max-width:600px){.e,li.g{grid-template-columns:60px minmax(0,1fr)}.e .act,li.g .by{grid-column:2}.e .act{justify-content:flex-end;padding-top:0}.e .act .src{margin-right:auto;white-space:normal}li.g .by{padding-top:0;white-space:normal}}
 .e textarea{min-height:80px}
 .empty{color:var(--mute);text-align:center;padding:20px 0}
 .jl{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -295,7 +297,7 @@ li.g .x{line-height:1.35;padding-top:1px}li.g .by{font-size:11px;color:var(--mut
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwfkt.js?v=3"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
-<script src="app.js?v=1.15.0&amp;fs=1"></script>
+<script src="app.js?v=1.15.1&amp;fs=1"></script>
 <script src="gesamt.js?v=1.7.5"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
