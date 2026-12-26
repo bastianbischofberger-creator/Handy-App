@@ -100,3 +100,18 @@ dialog.dup input{font:15px Barlow,sans-serif;min-height:38px;padding:6px 10px;bo
 .log li time{font-weight:700;font-variant-numeric:tabular-nums}.log li time small.d{display:block;font-weight:400;font-size:11.5px;color:var(--mute)}
 .log li small{display:block;color:var(--mute);font-size:12.5px;margin-top:1px}
 .log li.prio span{background:var(--fw-prio,#ffe600);color:var(--fw-prio-ink,#16181a);font-weight:700;border-radius:4px;padding:0 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}.log li.prio span small{color:inherit;opacity:.8;font-weight:400}
+/* Feld Absperrung */
+section[data-feld="absperr"]{display:flex;flex-direction:column}
+.abbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px;flex:none}
+.abbar button{min-height:38px;padding:4px 10px;font-size:14px}
+.abbar .pri{background:var(--red);color:#fff;border-color:var(--red)}
+.abbar span{flex:1 1 180px;font-weight:600;font-size:14px}
+.abbar i,.abl i{display:inline-block;width:16px;height:16px;border:2px dashed #D32F2F;border-radius:3px;flex:none}
+.abbar i{margin-right:2px}
+i.sperrzone{background:rgba(255,228,92,.7)}i.gefahrenzone{background:rgba(232,96,60,.7)}
+.abmap{flex:1 1 auto;min-height:180px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.abmap.zeichnen{outline:3px solid var(--red);outline-offset:-3px;cursor:crosshair}
+.abl{list-style:none;margin:6px 0 0;padding:0;flex:none;display:flex;flex-wrap:wrap;gap:4px 12px}
+.abl li{display:flex;align-items:center;gap:6px;font-size:13.5px}
+.abl li small{color:var(--mute)}
+.abl button{min-height:34px;width:34px;padding:0}
