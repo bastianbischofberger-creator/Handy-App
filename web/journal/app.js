@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.15.1';
+const VERSION = '1.16.0';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -573,5 +573,5 @@ async function boot() {
 }
 boot();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__JR = { S, VERSION, show, renderJ };
+window.__JR = { S, VERSION, show, renderJ, get fb() { return BE && BE.fb ? { ...BE.fb, user: SY.user || null } : null; } };
 })();
