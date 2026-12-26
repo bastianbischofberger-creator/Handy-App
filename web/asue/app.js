@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.24.0';
+const VERSION = '3.25.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -631,6 +631,7 @@ function openSettings() {
   for (const k of ['org', 'kanaele', 'kanalStd', 'auftraege', 'interval', 'defP0', 'rzMode', 'rzFixed', 'pfeife', 'defRate']) f.elements[k].value = st[k];
   $('#sAdmin').hidden = true; $('#bAdmin').hidden = false;
   f.elements.ton.value = LP.get('mute') ? 'aus' : 'an'; f.elements.view.value = ['mini', 'gross'].includes(LP.get('view')) ? LP.get('view') : 'kompakt'; f.elements.bau.value = LP.get('bau') === 'aus' ? 'aus' : 'an';
+  segSync();
   $('#bLogout').hidden = SY.mode !== 'cloud' || !SY.user;
   $('#sInfo').textContent = `Version ${VERSION} · ${SY.mode === 'cloud' ? 'Synchronisation über Firebase' + (SY.user ? ' · angemeldet als ' + SY.user.email : '') : 'Nur lokal (keine Firebase-Konfiguration)'}`;
   $('#dS').showModal();
@@ -1107,10 +1108,18 @@ $('#bHome').onclick = () => {
   confirmBox('Zur Startseite wechseln?', `Achtung: ${inside} Trupp(s) sind noch drin. Die Daten bleiben gespeichert, aber solange die Atemschutzüberwachung nicht offen ist, gibt es keine Alarme für Druckkontrolle und Rückzug.`, () => { location.href = '../start/'; });
 };
 $('#muteInd').onclick = () => confirmBox('Ton wieder einschalten?', 'Alarme für Druckkontrolle und Rückzug sind dann wieder hörbar.', () => { LP.set('mute', false); render(); initAudio(); beep(1); });
+/* Grosse Auswahlknöpfe statt Auswahlfeld (Ton, Ansicht, Gebäude): ein Tipp wählt, das versteckte select bleibt die Quelle. */
+function segSync() { document.querySelectorAll('#fS .seg').forEach(g => { const v = g.previousElementSibling.value; g.querySelectorAll('button').forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); }); }
+document.querySelectorAll('#fS select.segsel').forEach(sel => {
+  const g = document.createElement('div'); g.className = 'seg'; g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', sel.parentNode.querySelector('.segl').firstChild.textContent.trim());
+  for (const o of sel.options) { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = o.value; b.textContent = o.textContent; b.setAttribute('role', 'radio'); g.appendChild(b); }
+  g.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || sel.value === b.dataset.v) return; sel.value = b.dataset.v; sel.dispatchEvent(new Event('change')); segSync(); });
+  sel.after(g);
+});
 $('#fS').elements.ton.addEventListener('change', e => {
   if (e.target.value === 'an') { LP.set('mute', false); render(); initAudio(); beep(1); return; }
   e.target.value = 'an';
-  confirmBox('Ton wirklich ausschalten?', 'Alarme für fällige Druckkontrollen und den Rückzug sind dann NICHT mehr hörbar – nur noch sichtbar. Oben erscheint der Hinweis «Ton aus».', () => { LP.set('mute', true); $('#fS').elements.ton.value = 'aus'; render(); });
+  confirmBox('Ton wirklich ausschalten?', 'Alarme für fällige Druckkontrollen und den Rückzug sind dann NICHT mehr hörbar – nur noch sichtbar. Oben erscheint der Hinweis «Ton aus».', () => { LP.set('mute', true); $('#fS').elements.ton.value = 'aus'; segSync(); render(); });
 });
 let metaT = null;
 $('#meta').addEventListener('input', e => { const i = e.target.closest('[data-m]'); if (!i) return; i.classList.remove('miss'); S.meta[i.dataset.m] = i.value; clearTimeout(metaT); metaT = setTimeout(saveMeta, 700); });
