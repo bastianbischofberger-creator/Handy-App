@@ -56,7 +56,7 @@ function build() {
       <button type="button" class="take" hidden></button>
       <label>Einsatzbezeichnung<input name="bez" placeholder="z. B. Brand EFH"></label>
       <label class="addr">Adresse<input name="adr" placeholder="Strasse Nr. oder Ort eintippen …" role="combobox" aria-autocomplete="list"><div class="sug" role="listbox" hidden></div><p class="ok"></p></label>
-      <label>Einsatzleiter<input name="el" placeholder="Name Vorname" autocomplete="name"></label>
+      <input type="hidden" name="el">
       <label class="chk" hidden><input type="checkbox" name="act"><span class="chkt"></span></label>
       <p class="err"></p>
       <div class="bt"><button type="submit" class="go">Einsatz eröffnen</button><button type="button" class="sec x">Abbrechen</button></div>
@@ -93,8 +93,10 @@ function build() {
   f.addEventListener('submit', e => {
     e.preventDefault();
     if (!q('.sug').hidden && res.length && !pos) { pick(act >= 0 ? act : 0); return; }
-    const bez = I('bez').value.trim(), adr = I('adr').value.trim(), el = I('el').value.trim();
-    const miss = [!bez && 'Einsatzbezeichnung', !adr && opts.adrPflicht !== false && 'Adresse', !el && opts.elPflicht !== false && 'Einsatzleiter'].filter(Boolean);
+    // Einsatzleiter wird nicht mehr eingetippt (Bastian 2026-12-26): persönliches Login = Name aus dem Konto;
+    // Standardlogin = leer, die FU ordnet den Namen der Funktion «EL» zu (Feld «Namen zu Funktionen»)
+    const bez = I('bez').value.trim(), adr = I('adr').value.trim(), el = I('el').value.trim() || kontoEl();
+    const miss = [!bez && 'Einsatzbezeichnung', !adr && opts.adrPflicht !== false && 'Adresse'].filter(Boolean);
     q('.err').textContent = miss.length ? 'Bitte ausfüllen: ' + miss.join(', ') : ''; if (miss.length) return;
     let fw = null, t = Date.now();
     if (taken && taken.bez === bez) { fw = 'fw-' + taken.t; t = taken.t; }
@@ -113,6 +115,7 @@ function showPos() {
   else { if (pin) { map.removeLayer(pin); pin = null; } }
   setTimeout(() => map.invalidateSize(), 60);
 }
+function kontoEl() { try { const z = window.FWZugriff && FWZugriff.read(); return z && !z.fktLogin && !z.test && z.name && z.name !== 'Administrator' ? String(z.name).slice(0, 60) : ''; } catch (e) { return ''; } }
 function done(r) { if (dlg.open) dlg.close(); const f = resolver; resolver = null; if (f) f(r); }
 
 window.FWForm = {

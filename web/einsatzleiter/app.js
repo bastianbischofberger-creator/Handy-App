@@ -2,13 +2,13 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.54.0';
+const VERSION = '1.55.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
 const NAME = FU ? 'Führungsunterstützung' : 'Einsatzleiter', SUB = FU ? 'Dashboard Führungsunterstützer' : 'Übersicht für den Einsatzleiter', ZURUECK = FU ? 'Zurück zur Übersicht' : 'Zurück zum Einsatzleiter';
 if (FU) { const zb = document.querySelector('#dPv [data-v="klein"]'), zf = document.querySelector('#dBi form button'); if (zb) zb.textContent = ZURUECK; if (zf) zf.textContent = ZURUECK;
-  ['#bUeb', '#bEnd'].forEach(x => { const b = document.querySelector(x); if (b) b.remove(); });
+  ['#bEnd'].forEach(x => { const b = document.querySelector(x); if (b) b.remove(); });
   const d = document.querySelector('#dEin .ebt + .ebt'); if (d) d.remove(); const b = document.querySelector('#bEin'); if (b) b.title = 'Einsatz wechseln'; }
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -129,7 +129,7 @@ function openKey(key) {
     if (!d.metadata.fromCache && beendetWeg()) return;
     if (first) { watchOthers(); mapReset = true; fwSetzen(); ntOpen(key); }
     $('#ntTxt').readOnly = !!S.E.closed;
-    fkSet(key);
+    fkSet(key); if (first) setTimeout(elAusKonto, 1500);
     render(); drawMap(); if (first) wetter();
     { const fj = JSON.stringify(S.E.fav || {}); if (fj !== S.favJ) { S.favJ = fj; if (V.o) { delete $('#pvR').dataset.o; pvStrip(V.o); pvFavBtn(); } } }
     // Offlinemodus: Karte und Pläne rund um den Einsatzort auf dieses Gerät (nur einmal pro Einsatz)
@@ -225,7 +225,7 @@ function render() {
   $('#vNone').hidden = true; $('#vMain').hidden = false; $('#bRh').hidden = !!E.closed; renderNeu();
   // Einsatzangaben im roten Kopf: Name gross, darunter Adresse · Einsatzleiter · eröffnet
   $('#hT').textContent = E.bez + (E.closed ? ' · beendet' : ''); $('#hT').title = E.bez;
-  $('#sub').textContent = [E.adr || 'ohne Adresse', 'EL ' + (E.el || '–'), 'eröffnet ' + dt(E.t)].join(' · ');
+  $('#sub').textContent = [E.adr || 'ohne Adresse', E.el ? 'EL ' + E.el : '', 'eröffnet ' + dt(E.t)].filter(Boolean).join(' · ');
   $('#bEin').hidden = false;
   $('#dEinT').textContent = E.bez; $('#dEinS').textContent = $('#sub').textContent;
   renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderNach(); renderAp(); renderJ(); rhTick(); renderRap(); renderElwz();
@@ -310,9 +310,23 @@ const upd = patch => S.key && F.updateDoc(F.doc(fs, 'el_einsaetze', S.key), { ..
 let jMetaOk = false;
 /* Namen zu den Funktionen (Standardlogin, shared/fwfkt.js): eine Frage nach der anderen, Zuordnung im Journal-Kopf */
 let FK = null, fkInfo = { offen: 0, alle: 0, text: '' };
+// Einsatzleiter des Einsatzes setzen (aus «Namen zu Funktionen» oder dem persönlichen Konto); ein Wechsel kommt ins Journal
+function elSetzen(n, vorher) {
+  if (!S.E || !n || n === S.E.el) return;
+  const alt = vorher || S.E.el || '';
+  upd({ el: n }); S.E.el = n; render();
+  F.setDoc(F.doc(fs, 'journale', S.key), { el: n }, { merge: true }).catch(soft);
+  if (alt && alt !== n) jEntry(`Einsatzleitung: ${n} übernimmt von ${alt}`);
+}
+// Persönliches Login (nicht Standardlogin): Wer den Einsatz im Einsatzleiter öffnet und noch kein EL eingetragen ist, wird Einsatzleiter
+function elAusKonto() {
+  if (FU || !S.E || S.E.closed || S.E.el || (window.FWDemo && FWDemo.on)) return;
+  let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
+  if (z && !z.fktLogin && !z.test && z.name && z.name !== 'Administrator') elSetzen(String(z.name).slice(0, 60), '');
+}
 function fkSet(key) {
   if (!window.FWFkt || !$('#fkt')) return;
-  if (!FK) FK = FWFkt.mount($('#fkt'), { F, fs, ensure: () => jEnsure(), onChange: v => {
+  if (!FK) FK = FWFkt.mount($('#fkt'), { F, fs, ensure: () => jEnsure(), onEl: elSetzen, onChange: v => {
     fkInfo = v; const sec = document.querySelector('[data-feld="fkt"]'); if (sec) sec.classList.toggle('fktOffen', v.offen > 0);
     const n = $('#fkN'); if (n) { n.hidden = !v.offen; n.textContent = v.offen ? v.offen + ' offen' : ''; }
     if (window.FWFelder) FWFelder.mark('fkt', v.text); } });
@@ -1606,13 +1620,9 @@ function felderCloud() {
 /* ---------- Übergabe / Ende ---------- */
 $('#bEin').onclick = () => $('#dEin').showModal();
 // Knöpfe im Einsatz-Fenster: Fenster zuerst schliessen, dann wie bisher (Beenden fragt weiterhin nach)
-['#bUeb', '#bSw', '#bEnd'].forEach(id => $(id) && $(id).addEventListener('click', () => { if ($('#dEin').open) $('#dEin').close(); }, true));
-if (!FU) $('#bUeb').onclick = () => {
-  if (!S.E) return; const pzo = pzText(); const n = prompt((pzo.length ? `Offene Pendenzen:\n- ${pzo.join('\n- ')}\n\n` : '') + 'Neuer Einsatzleiter (Name):', ''); if (!n || !n.trim()) return;
-  const offen = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => i.pflicht ? '! ' + i.text : null)).filter(Boolean);
-  upd({ el: n.trim() }); jEntry(`Übergabe Einsatzleitung von ${S.E.el || '–'} an ${n.trim()}` + (offen.length ? ` · offene Pflichtpunkte: ${offen.map(x => x.slice(2)).join('; ')}` : '') + (pzo.length ? ` · offene Pendenzen: ${pzo.join('; ')}` : ''), 'text', true);
-  msg('Übergabe eingetragen');
-};
+['#bSw', '#bEnd'].forEach(id => $(id) && $(id).addEventListener('click', () => { if ($('#dEin').open) $('#dEin').close(); }, true));
+/* «Übergabe Einsatzleitung» entfernt (Bastian 2026-12-26): Den Namen des EL gibt die FU im Feld «Namen zu Funktionen» (Standardlogin),
+   bei persönlichen Logins kommt er aus dem Konto. Ein Wechsel steht mit Uhrzeit im Journal. */
 if (!FU) $('#bEnd').onclick = () => {
   if (!S.E) return;
   const pf = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => i.pflicht && !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => c.name + ': ' + i.text));

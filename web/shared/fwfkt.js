@@ -23,6 +23,7 @@
         namen: (Array.isArray(nm[id]) ? nm[id] : []).filter(e => e && e.n).map(e => ({ n: String(e.n).slice(0, 60), ab: Number(e.ab) || 0, t: Number(e.t) || 0 })) };
     });
   }
+  const istEl = x => x.id === 'el' || String(x.kurz || '').replace(/[\s.]/g, '').toUpperCase() === 'EL';
   const offen = x => { const l = x.namen[x.namen.length - 1]; return !l || (x.seit > 0 && l.ab < x.seit); };
   // «FU 1: Hans Muster» – bei Wechsel beide Namen mit Uhrzeit
   const zeile = x => x.kurz + ': ' + (x.namen.length ? x.namen.map(e => e.n + (x.namen.length > 1 ? ' (ab ' + hm(e.ab || e.t) + ')' : '')).join(', ') : '–');
@@ -96,6 +97,8 @@
       if (o.ensure) try { await o.ensure(); } catch (e) {}
       S.doc = { ...(S.doc || {}), fktNamen: { ...((S.doc && S.doc.fktNamen) || {}), [f.id]: arr } }; render();
       o.F.setDoc(ref(), { fktNamen: { [f.id]: arr } }, { merge: true }).catch(e => console.warn('fktNamen', e));
+      // Funktion «EL»: Name wird der Einsatzleiter des Einsatzes (Kopfzeile, Journal, Archiv, ELW, Teilen)
+      if (istEl(f) && o.onEl) o.onEl(neu.n, arr.length > 1 ? arr[arr.length - 2].n : '');
     }
     box.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -140,5 +143,5 @@
     return api;
   }
 
-  window.FWFkt = { liste, zeile, offen, mount };
+  window.FWFkt = { liste, zeile, offen, mount, istEl };
 })();
