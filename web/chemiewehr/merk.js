@@ -16,17 +16,19 @@ const isKat = k => KATS.includes(nrm(k));
 const isPdf = f => /pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || '');
 const isImg = f => /^image\//i.test(f.type || '');
 function msg(t) { const m = $('#msg'); if (!m) return; m.textContent = t; clearTimeout(msg.t); if (t) msg.t = setTimeout(() => m.textContent = '', 3500); }
-let F = null, fs = null, items = [];
+let F = null, fs = null, U = null, items = [], alle = [];
 const box = $('#mk');
 const darfWiki = () => { try { return !window.FWZugriff || FWZugriff.allows(FWZugriff.read(), 'wiki'); } catch (e) { return true; } };
+// Rechte der Chemiewehr (Einstellungen › Rollen › Chemiewehr › Merkblätter: Ansehen / Bearbeiten), unabhängig vom Recht auf die App Wiki
+const darfM = st => { try { return !window.FWZugriff || FWZugriff.darf('gefahrgut', 'merk:' + st); } catch (e) { return true; } };
 
 function render(state) {
-  $('#mkAdd').hidden = !darfWiki();
-  $('#mkAlle').href = '../wiki/#kat=Chemie';
+  $('#mkAdd').hidden = !darfM('bearbeiten') || !F;
+  $('#mkAlle').hidden = !darfWiki(); $('#mkAlle').href = '../wiki/#kat=Chemie';
   if (state) { box.innerHTML = `<p class="leer">${esc(state)}</p>`; $('#mkN').textContent = ''; return; }
   $('#mkN').textContent = items.length ? String(items.length) : '';
   box.innerHTML = items.map((x, i) => `<button type="button" data-i="${i}" title="${esc(x.name)}"><span class="th" data-th="${esc(x.key)}">${x.f ? (isPdf(x.f) ? 'PDF' : isImg(x.f) ? 'Bild' : 'Datei') : 'Artikel'}</span><span class="nm">${esc(x.name)}</span></button>`).join('')
-    || `<p class="leer">Noch keine Merkblätter. Im Wiki Dokumente mit der Kategorie «Chemie» ablegen – sie erscheinen dann hier als Kacheln.</p>`;
+    || `<p class="leer">Noch keine Merkblätter. ${darfM('bearbeiten') ? 'Mit «＋» ein PDF hochladen (wird im Wiki unter «Chemie» gespeichert).' : 'Dokumente mit der Kategorie «Chemie» im Wiki erscheinen hier als Kacheln.'}</p>`;
   for (const x of items) { const c = thGet(x.key); if (c) setTh(x.key, c); }
   vorschauen();
 }
@@ -64,7 +66,7 @@ async function vorschauen() {   // nacheinander, damit das iPad nicht hängt
 }
 box.addEventListener('click', e => {
   const b = e.target.closest('[data-i]'); if (!b) return; const x = items[+b.dataset.i]; if (!x) return;
-  if (!x.f) { location.href = '../wiki/#a=' + encodeURIComponent(x.a.id); return; }
+  if (!x.f) { if (darfWiki()) location.href = '../wiki/#a=' + encodeURIComponent(x.a.id); else msg('Dieser Eintrag ist ein Wiki-Artikel ohne Datei.'); return; }
   if (!isPdf(x.f) && !isImg(x.f)) return extern(x);
   mvOpen(x);
 });
@@ -104,7 +106,7 @@ function mvStrip() {
 async function mvOpen(x) {
   if (MV.io) MV.io.disconnect();
   MV.x = x; MV.doc = null; MV.img = null; MV.zoom = 1; MV.page = 1;
-  $('#mbT').textContent = x.name; $('#mbW').href = '../wiki/#a=' + encodeURIComponent(x.a.id); $('#mbP').textContent = '';
+  $('#mbT').textContent = x.name; $('#mbW').hidden = !darfWiki(); $('#mbW').textContent = window.FWPlattform && FWPlattform.wiki ? FWPlattform.wiki() : 'Wiki'; $('#mbX').hidden = !darfM('bearbeiten'); $('#mbW').href = '../wiki/#a=' + encodeURIComponent(x.a.id); $('#mbP').textContent = '';
   B.innerHTML = '<p class="mbl">Dokument wird geladen …</p>'; dl.classList.add('one');
   if (!dl.open) dl.showModal(); mvStrip();
   let bl; try { bl = await blob(x); } catch (e) { if (MV.x === x) B.innerHTML = `<p class="mbl">${navigator.onLine ? 'Dokument konnte nicht geladen werden.' : 'Dokument ist auf diesem Gerät noch nicht offline verfügbar.'}</p>`; return; }
@@ -167,22 +169,84 @@ dl.addEventListener('click', e => {
   if (a === 'prev') mvGo(MV.page - 1, true); if (a === 'next') mvGo(MV.page + 1, true);
   if (a === 'zin' || a === 'zout') mvZoomBtn(a === 'zin' ? 1.5 : 1 / 1.5);
   if (a === 'zu') dl.close();
+  if (a === 'del' && MV.x) loeschen(MV.x);
 });
 dl.addEventListener('close', () => { if (MV.io) MV.io.disconnect(); B.innerHTML = ''; if (MV.img) URL.revokeObjectURL(MV.img.src); MV.x = MV.doc = MV.img = null; });
 { let rt = 0; addEventListener('resize', () => { if (!dl.open || (!MV.doc && !MV.img)) return; clearTimeout(rt); rt = setTimeout(() => mvBuild(MV.page), 200); }); }   // iPad gedreht
 addEventListener('keydown', e => { if (!dl.open) return; if (e.key === 'ArrowRight' || e.key === 'PageDown') mvGo(MV.page + 1, true); if (e.key === 'ArrowLeft' || e.key === 'PageUp') mvGo(MV.page - 1, true); });
 
+/* ---------- Hochladen und Löschen (Bastian 2026-12-26: «PDF in der Chemiewehr hochladen, gespeichert im Wiki, in dessen Struktur»)
+   Pro Datei ein Wiki-Artikel (Kategorie «Chemie», Stichwort Chemiewehr) mit der Datei als Anhang, Teile à 700 KB in dateien/,
+   PDF-Text pro Seite in texte/ für die Wiki-Suche – genau wie web/wiki/app.js saveArticle. ---------- */
+const CHUNK = 700000, MAXF = 8 * 1024 * 1024;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const toB64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
+const TX_PAGE = 30000, TX_ALL = 800000;
+async function pdfText(blob) {   // wie im Wiki: Text pro Seite, gescannte PDF = nicht durchsuchbar
+  await pdfLib();
+  const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise, p = []; let all = 0, cut = false;
+  for (let i = 1; i <= doc.numPages; i++) {
+    let t = '';
+    if (all < TX_ALL) { const tc = await (await doc.getPage(i)).getTextContent(); t = tc.items.map(x => x.str + (x.hasEOL ? '\n' : ' ')).join('').replace(/[ \t]+/g, ' ').replace(/\n\s*/g, '\n').trim(); }
+    if (t.length > TX_PAGE) { t = t.slice(0, TX_PAGE); cut = true; } if (all + t.length > TX_ALL) { t = t.slice(0, Math.max(0, TX_ALL - all)); cut = true; }
+    all += t.length; p.push(t);
+  }
+  const n = doc.numPages; doc.destroy();
+  return { p, n, scan: p.join('').replace(/[^A-Za-zÀ-ÿ0-9]/g, '').length < 15 * Math.min(n, 3), cut };
+}
+const du = $('#dUp'), fu = du && du.querySelector('form'); let upFile = null;
+const W = () => F.collection(fs, 'wiki_artikel');
+$('#mkAdd').addEventListener('click', () => { if (F && darfM('bearbeiten')) $('#mkF').click(); });
+$('#mkF').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (f.size > MAXF) return msg(`«${f.name}» ist grösser als 8 MB.`);
+  upFile = f; fu.reset(); $('#upN').textContent = f.name + ' · ' + Math.max(1, Math.round(f.size / 1024)) + ' KB'; $('#upErr').textContent = '';
+  fu.elements.titel.value = f.name.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/_+/g, ' ').trim(); du.showModal(); fu.elements.titel.select();
+});
+fu.addEventListener('submit', async e => {
+  if (!e.submitter || e.submitter.value !== 'ok') return; e.preventDefault();
+  const titel = fu.elements.titel.value.trim().slice(0, 120), err = $('#upErr'), btn = $('#upOk');
+  if (!titel) { err.textContent = 'Titel fehlt.'; return; }
+  if (alle.some(a => nrm(a.titel) === nrm(titel))) { err.textContent = 'Im Wiki gibt es bereits einen Artikel mit diesem Titel.'; return; }
+  btn.disabled = true;
+  try {
+    const id = uid(), fid = uid(), file = upFile, now = Date.now(), b64 = await toB64(file), n = Math.ceil(b64.length / CHUNK) || 1;
+    const ent = { id: fid, name: file.name, type: file.type || 'application/octet-stream', size: file.size, n };
+    if (isPdf(ent)) { err.textContent = 'Lese den Text für die Suche …';
+      try { const r = await pdfText(file); ent.ts = r.scan ? 'scan' : 'ok'; ent.tp = r.n; if (r.cut) ent.tk = true; if (!r.scan) await F.setDoc(F.doc(W(), id, 'texte', fid), { f: fid, p: r.p }); } catch (x) { console.warn('PDF-Text', x); } }
+    for (let i = 0; i < n; i++) { err.textContent = `Lade hoch … ${i + 1}/${n}`; await F.setDoc(F.doc(W(), id, 'dateien', fid + '_' + String(i).padStart(3, '0')), { f: fid, i, d: b64.slice(i * CHUNK, (i + 1) * CHUNK) }); }
+    await F.setDoc(F.doc(W(), id), { titel, kat: 'Chemie', tags: ['Chemiewehr'], text: '', anh: [ent], upd: now, by: (U && U.email) || '', created: now });
+    try { const u = await bild(file, ent); thSet(fid + '-' + n, u); } catch (x) {}
+    du.close(); msg(`«${titel}» gespeichert (Wiki, Kategorie Chemie)`);
+  } catch (x) { err.textContent = x && x.code === 'permission-denied' ? 'Kein Zugriff zum Speichern im Wiki.' : 'Hochladen fehlgeschlagen: ' + ((x && (x.code || x.message)) || ''); }
+  btn.disabled = false;
+});
+async function loeschen(x) {
+  if (!darfM('bearbeiten') || !F) return;
+  const ganz = (x.a.anh || []).length <= 1;
+  if (!confirm(`«${x.name}» löschen? Es wird auch im Wiki gelöscht.`)) return;
+  try {
+    if (ganz) { for (const sub of ['dateien', 'versionen', 'texte']) { const q = await F.getDocs(F.collection(W(), x.a.id, sub)); await Promise.all(q.docs.map(d => F.deleteDoc(d.ref))); }
+      await F.deleteDoc(F.doc(W(), x.a.id)); }
+    else { const q = await F.getDocs(F.query(F.collection(W(), x.a.id, 'dateien'), F.where('f', '==', x.f.id))); await Promise.all(q.docs.map(d => F.deleteDoc(d.ref)));
+      await F.deleteDoc(F.doc(W(), x.a.id, 'texte', x.f.id)).catch(() => {});
+      await F.updateDoc(F.doc(W(), x.a.id), { anh: x.a.anh.filter(f => f.id !== x.f.id), upd: Date.now(), by: (U && U.email) || '' }); }
+    try { localStorage.removeItem('cw-th-' + x.key); } catch (e) {}
+    dl.close(); msg('Gelöscht');
+  } catch (e) { msg('Löschen fehlgeschlagen: ' + ((e && (e.code || e.message)) || '')); }
+}
+
 function liste(docs) {
   const out = [];
   for (const a of docs) {
     const anh = (a.anh || []).filter(f => isKat(f.kat || a.kat));
-    if (anh.length) anh.forEach(f => out.push({ key: f.id + '-' + (f.n || 0), name: f.name.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/_+/g, ' '), a, f }));
+    if (anh.length) anh.forEach(f => out.push({ key: f.id + '-' + (f.n || 0), name: (a.anh || []).length === 1 && a.titel ? a.titel : f.name.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/_+/g, ' '), a, f }));
     else if (isKat(a.kat)) out.push({ key: 'a-' + a.id, name: a.titel, a, f: null });
   }
   return out.sort((x, y) => x.name.localeCompare(y.name, 'de'));
 }
 async function boot() {
-  if (!darfWiki()) { render('Deine Rolle hat keinen Zugriff auf das Wiki.'); return; }
+  if (!darfM('sehen')) { render('Deine Rolle darf die Merkblätter nicht ansehen.'); return; }
   render('Wird geladen …');
   try {
     const [appM, Au, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
@@ -191,8 +255,8 @@ async function boot() {
     let db; try { db = (window.FWFs ? FWFs.init(Fm, app) : Fm.getFirestore(app)); } catch (e) { db = Fm.getFirestore(app); }
     Au.onAuthStateChanged(auth, u => {
       if (!u || u.isAnonymous) { render('Nicht angemeldet: Merkblätter gibt es nach dem Anmelden auf der Startseite.'); return; }
-      if (F) return; F = Fm; fs = db;
-      F.onSnapshot(F.collection(fs, 'wiki_artikel'), q => { items = liste(q.docs.map(d => ({ id: d.id, ...d.data() }))); render(); }, () => render('Merkblätter konnten nicht geladen werden.'));
+      U = u; if (F) return; F = Fm; fs = db;
+      F.onSnapshot(F.collection(fs, 'wiki_artikel'), q => { alle = q.docs.map(d => ({ id: d.id, ...d.data() })); items = liste(alle); render(); }, () => render('Merkblätter konnten nicht geladen werden.'));
     });
   } catch (e) { render(navigator.onLine ? 'Merkblätter konnten nicht geladen werden.' : 'Offline: Merkblätter brauchen beim ersten Öffnen Internet.'); }
 }

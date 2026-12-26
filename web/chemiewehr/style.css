@@ -49,3 +49,12 @@ dialog.pvd.one .pvnav.pg{display:none}
   .pvs .st{width:100%}
   dialog.pvd>.pvs[hidden]+*{grid-column:1/-1}
 }
+.pvbar .pvdel{background:rgba(0,0,0,.25)}
+.mkadd{min-height:34px;padding:3px 10px;font-size:15px}
+dialog.dup{border:1px solid var(--line);border-radius:12px;padding:14px 16px;width:min(420px,92vw);background:var(--card);color:var(--ink)}
+dialog.dup h3{margin:0 0 6px;font:700 19px "Barlow Condensed",sans-serif}
+dialog.dup label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:14px}
+dialog.dup input{font:15px Barlow,sans-serif;min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+.uperr{min-height:1.2em;margin:6px 0;font-size:13.5px;color:var(--red)}
+.upk{display:flex;justify-content:flex-end;gap:8px}
+.upk .pri{background:var(--red);color:#fff;border-color:var(--red)}

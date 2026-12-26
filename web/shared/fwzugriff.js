@@ -95,7 +95,10 @@
     { id: 'bilder', name: 'Einsatzbilder', path: 'bilder' },
     { id: 'strasse', name: 'Strassenrettung', path: 'strasse' },
     // Chemiewehr (web/chemiewehr: Kacheln Gefahrgut + GAMS-Checkliste) läuft über dasselbe Recht wie Gefahrgut (Bastian 2026-12-26)
-    { id: 'gefahrgut', name: 'Chemiewehr (Gefahrgut, GAMS-Checkliste)', path: 'gefahrgut' },
+    { id: 'gefahrgut', name: 'Chemiewehr (Gefahrgut, GAMS-Checkliste, Merkblätter)', path: 'gefahrgut', rechte: [
+      // Merkblätter werden im Wiki gespeichert (Kategorie «Chemie»), dieses Recht gilt aber auch ohne Recht auf die App Wiki (Bastian 2026-12-26)
+      { id: 'merk', name: 'Merkblätter (Bearbeiten: PDF hochladen und löschen, gespeichert im Wiki)', stufen: true, standard: 'bearbeiten' }
+    ] },
     { id: 'alarm', name: 'Alarmdisplay', path: 'alarm' },
     { id: 'aufgebot', name: 'Handy-Alarm', path: 'aufgebot', rechte: [
       { id: 'ansehen', name: 'Alarme und Rückmeldungen ansehen' },

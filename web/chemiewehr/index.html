@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=5"></script>
 <script src="../shared/fwfs.js?v=4"></script>
-<script src="../shared/fwzugriff.js?v=28" data-app="chemiewehr"></script>
+<script src="../shared/fwzugriff.js?v=29" data-app="chemiewehr"></script>
 <script src="../shared/fwschnell.js?v=18" data-app="chemiewehr" defer></script>
 <script src="../shared/fwplattform.js?v=11"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -20,7 +20,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <style>
 :root{--c:#f07d00}
 .hb{font:600 13px Barlow,sans-serif;min-height:34px;padding:3px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.15);color:#fff}
@@ -104,7 +104,7 @@
       <div class="gbar"><button type="button" id="bCopy">Protokoll kopieren</button><button type="button" id="bNeu">Neu beginnen</button><span id="stand"></span></div></div></section>
     <section class="card" data-feld="gefahrgut"><h2>Gefahrgut <a class="r" href="../gefahrgut/">Öffnen</a></h2>
       <div class="wgb gg"><a href="../gefahrgut/"><i class="tf">33<br>1203</i>Orange Tafel</a><a href="../gefahrgut/#karte"><i>◎</i>Absperrung</a><a href="../gefahrgut/#meldung"><i>✉</i>Meldung</a><a href="../gefahrgut/#setup"><i>☎</i>Kontakte</a></div></section>
-    <section class="card" data-feld="merk"><h2>Merkblätter <span class="mute" id="mkN" style="font:600 13px Barlow,sans-serif"></span><a class="r" id="mkAlle" href="../wiki/">Alle</a><a id="mkAdd" href="../wiki/#neu=&amp;kat=Chemie" title="Merkblatt im Wiki hinzufügen">＋</a></h2>
+    <section class="card" data-feld="merk"><h2>Merkblätter <span class="mute" id="mkN" style="font:600 13px Barlow,sans-serif"></span><a class="r" id="mkAlle" href="../wiki/">Alle</a><button type="button" id="mkAdd" class="mkadd" title="PDF hochladen (wird im Wiki gespeichert)" hidden>＋</button><input type="file" id="mkF" accept="application/pdf,.pdf,image/*" hidden></h2>
       <div class="wgb mk" id="mk"></div></section>
   </div>
 </main>
@@ -117,12 +117,21 @@
 <dialog id="dMb" class="pvd" aria-label="Merkblatt"><div class="pvbar">
   <button type="button" class="pri" data-v="zu">Zurück zur Chemiewehr</button>
   <span class="pvnav pg"><button type="button" data-v="prev" aria-label="Seite zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="mbP"></span><button type="button" data-v="next" aria-label="Seite vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
-  <a class="btn" id="mbW" href="../wiki/">Im Wiki</a>
+  <a class="btn" id="mbW" href="../wiki/" hidden>Wiki</a>
   <b id="mbT">Merkblatt</b>
   <span class="pvnav pvz"><button type="button" data-v="zout" aria-label="kleiner">−</button><button type="button" data-v="zin" aria-label="grösser">+</button></span>
+  <button type="button" class="pvdel" id="mbX" data-v="del" hidden>Löschen</button>
 </div><div class="pvs" id="mbR" hidden></div><div class="pvbody" id="mbB" tabindex="-1" autofocus></div></dialog>
+<dialog id="dUp" class="dup" aria-label="Merkblatt hochladen"><form method="dialog">
+  <h3>Merkblatt hochladen</h3>
+  <p class="mute" id="upN"></p>
+  <label>Titel<input name="titel" required maxlength="120" autocomplete="off"></label>
+  <p class="mute" style="font-size:13px">Wird im Wiki gespeichert, Kategorie «Chemie». Dort ist es auch in der Suche.</p>
+  <p class="uperr" id="upErr" aria-live="polite"></p>
+  <div class="upk"><button value="nein">Abbrechen</button><button value="ok" id="upOk" class="pri">Hochladen</button></div>
+</form></dialog>
 <script src="../shared/fwpinch.js?v=1"></script>
-<script src="merk.js?v=1.1.0"></script>
+<script src="merk.js?v=1.2.0"></script>
 <dialog id="dSet" style="border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:360px;background:var(--card);color:var(--ink)">
   <h2 style="font:700 20px 'Barlow Condensed',sans-serif;margin:0 0 10px">Einstellungen</h2>
   <p style="margin:0 0 10px;font-size:14px" class="mute">Anordnung gilt für dieses Gerät.</p>
