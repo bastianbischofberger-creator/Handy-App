@@ -3908,7 +3908,8 @@
     setInterval(apWatch, 15000);
 
     // ---------- Absperrung aus der Chemiewehr (Bastian 2026-12-26: «wenn man dort etwas einzeichnet, soll es auf die Lagekarte gespiegelt werden») ----------
-    // Die Chemiewehr schreibt Sperr- und Gefahrenzonen nach journale/fw<Zeit>/lage/zonen { z: { id: { typ, pts:[{la,lo}], t, del } } }.
+    // Die Chemiewehr schreibt Sperr- und Gefahrenzonen nach journale/fw<Zeit>/lage/zonen { z: { id: { typ, pts:[{la,lo}], t, del } } },
+    // die Windrichtung als z.wind { typ: 'wind', la, lo, rot (Grad, Pfeil zeigt wohin der Wind weht), t, del }.
     // Die Lagekarte übernimmt neuere Einträge als Linie «cw-<id>» in die Skizze des aktiven Einsatzes (wie die Absprachepunkte);
     // was man danach hier ändert oder löscht, bleibt so, bis die Chemiewehr diese Zone wieder ändert.
     const zSub = { key: '', off: null, last: null };
@@ -3923,8 +3924,15 @@
     function zApply(d, z, zT) {
       if (!d || !z) return false; d.lines = d.lines || []; let ch = false;
       for (const [id, e] of Object.entries(z)) {
-        if (!e || !(e.t > (zT[id] || 0)) || !['sperrzone', 'gefahrenzone'].includes(e.typ)) continue;
+        if (!e || !(e.t > (zT[id] || 0)) || !['sperrzone', 'gefahrenzone', 'wind'].includes(e.typ)) continue;
         zT[id] = e.t; ch = true;
+        if (e.typ === 'wind') {   // Windrichtung (Signatur «Windrichtung», gedreht) aus der Chemiewehr
+          d.symbols = d.symbols || []; const sid = 'cw-' + id, j = d.symbols.findIndex((x) => x.id === sid);
+          if (e.del || typeof e.la !== 'number' || typeof e.lo !== 'number') { if (j >= 0) d.symbols.splice(j, 1); continue; }
+          const sym = { id: sid, typeId: 'sig_wind', coordinate: { latitude: e.la, longitude: e.lo }, rotation: e.rot || 0, z: 18 };
+          if (j >= 0) d.symbols[j] = Object.assign(d.symbols[j], sym); else d.symbols.push(sym);
+          continue;
+        }
         const lid = 'cw-' + id, i = d.lines.findIndex((l) => l.id === lid);
         const pts = (Array.isArray(e.pts) ? e.pts : []).filter((q) => q && typeof q.la === 'number' && typeof q.lo === 'number').map((q) => ({ latitude: q.la, longitude: q.lo }));
         if (e.del || pts.length < 3) { if (i >= 0) d.lines.splice(i, 1); continue; }

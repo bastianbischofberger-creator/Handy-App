@@ -31,12 +31,13 @@
   const FU = document.documentElement.dataset.modus === 'fu';
   /* Dashboard «Chemiewehr» (web/chemiewehr, Bastian 2026-12-26 «wie Einsatzleiter / FU, als Widget»): eigene, kurze Feldliste */
   const CW = document.documentElement.dataset.modus === 'chemiewehr';
+  // Standard: drei Felder nebeneinander (je ein Drittel) auf PC und iPad quer, hochkant zwei (Bastian 2026-12-26)
   if (CW) FELDER.splice(0, FELDER.length,
-    { id: 'gams', name: 'GAMS-Checkliste', app: null, w: 3, h: 6 },
-    { id: 'gefahrgut', name: 'Gefahrgut', app: 'gefahrgut', w: 3, h: 4 },
-    { id: 'merk', name: 'Merkblätter', app: 'gefahrgut', w: 3, h: 4 },
-    { id: 'journal', name: 'Journal', app: 'journal', w: 3, h: 4 },
-    { id: 'absperr', name: 'Absperrung', app: 'gefahrgut', w: 3, h: 6 });   // Zonen gespiegelt auf die Lagekarte (Bastian 2026-12-26)   // gleiches Journal wie im Einsatzleiter (Bastian 2026-12-26)
+    { id: 'gams', name: 'GAMS-Checkliste', app: null, w: 2, h: 6 },
+    { id: 'gefahrgut', name: 'Gefahrgut', app: 'gefahrgut', w: 2, h: 3 },
+    { id: 'absperr', name: 'Absperrung', app: 'gefahrgut', w: 2, h: 6 },   // Zonen gespiegelt auf die Lagekarte
+    { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 4 },        // gleiches Journal wie im Einsatzleiter
+    { id: 'merk', name: 'Merkblätter', app: 'gefahrgut', w: 2, h: 3 });
   const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);

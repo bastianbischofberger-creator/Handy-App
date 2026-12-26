@@ -2,7 +2,7 @@
    auf der swisstopo-Karte, Meldeschema für Chemiewehr / Einsatzzentrale. Stoff zur UN-Nummer aus shared/un-liste.js (ADR 2025, Tabelle A). */
 (function () {
 'use strict';
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -116,6 +116,10 @@ $('#tabs').addEventListener('click', e => {
 
 renderK(); chips(); decode();
 // Direkt zu einem Reiter (z. B. aus dem Chemiewehr-Dashboard): gefahrgut/#karte, #meldung, #setup
+// Tafel aus dem Chemiewehr-Feld übernehmen: gefahrgut/#gn=33&un=1203&x=1
+{ const q = new URLSearchParams(location.hash.slice(1)); if (q.has('un') || q.has('gn')) {
+  $('#iGn').value = (q.get('gn') || '').replace(/\D/g, '').slice(0, 3); $('#iUn').value = (q.get('un') || '').replace(/\D/g, '').slice(0, 4);
+  X = q.get('x') === '1'; $('#bX').classList.toggle('on', X); decode(); } }
 const tabHash = () => { const h = location.hash.slice(1); const b = h && document.querySelector(`#tabs [data-t="${h}"]`); if (b) b.click(); };
 tabHash(); addEventListener('hashchange', tabHash);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
