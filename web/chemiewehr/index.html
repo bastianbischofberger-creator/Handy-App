@@ -21,7 +21,7 @@
 <link rel="icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 <style>
 :root{--c:#f07d00}
 .hb{font:600 13px Barlow,sans-serif;min-height:34px;padding:3px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.15);color:#fff}
@@ -114,8 +114,8 @@
       <div class="qj"><input id="qTxt" placeholder="Meldung eintragen …" autocomplete="off"><button type="button" id="qPrio" title="Prio-Meldung" aria-pressed="false">!</button><button type="button" class="pri" id="qAdd">Eintragen</button></div>
       <p class="mute cjh" id="cjH" hidden></p><ul class="log wgb" id="jLog"></ul></section>
     <section class="card" data-feld="absperr"><h2>Absperrung <span class="mute" id="abN" style="font:600 13px Barlow,sans-serif"></span><a class="r" href="../">Lagekarte</a></h2>
-      <div class="abbar" id="abStart"><button type="button" data-typ="sperrzone"><i class="sperrzone"></i>Sperrzone zeichnen</button><button type="button" data-typ="gefahrenzone"><i class="gefahrenzone"></i>Gefahrenzone zeichnen</button><button type="button" data-typ="wind"><svg viewBox="0 0 40 40" width="16" height="16" aria-hidden="true"><path d="M20 2L33 17H24.5V38H15.5V17H7Z" fill="currentColor"/></svg>Windrichtung</button></div>
-      <div class="abbar" id="abDraw" hidden><span id="abHint"></span><span class="abricht" id="abRicht" hidden></span><button type="button" id="abUndo">Zurück</button><button type="button" id="abX">Abbrechen</button><button type="button" class="pri" id="abOk">Fertig</button></div>
+      <div class="abbar" id="abStart"><button type="button" data-typ="sperrzone"><i class="sperrzone"></i>Sperrzone zeichnen</button><button type="button" data-typ="gefahrenzone"><i class="gefahrenzone"></i>Gefahrenzone zeichnen</button><button type="button" data-typ="wind"><svg viewBox="0 0 40 40" width="16" height="16" aria-hidden="true"><path d="M20 2L33 17H24.5V38H15.5V17H7Z" fill="currentColor"/></svg>Windrichtung</button><button type="button" data-typ="radius"><i class="radius"></i>Gefahrenradius</button></div>
+      <div class="abbar" id="abDraw" hidden><span id="abHint"></span><span class="abricht" id="abRicht" hidden></span><span class="abrad" id="abRad" hidden><span class="abradc" id="abRadC"></span><form id="abRadF"><input id="abRadM" type="number" inputmode="numeric" min="1" max="50000" step="1" placeholder="Eigener Wert" aria-label="Eigener Gefahrenradius in Metern"><b>m</b><button type="submit">Dazu</button></form></span><button type="button" id="abUndo">Zurück</button><button type="button" id="abX">Abbrechen</button><button type="button" class="pri" id="abOk">Fertig</button></div>
       <p class="mute cjh" id="abH" hidden></p>
       <div class="abmap wgb" id="abMap"></div>
       <ul class="abl" id="abL"></ul></section>
@@ -151,8 +151,8 @@
 <script src="journal.js?v=1.0.0"></script>
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="../shared/fwkarte.js?v=1"></script>
-<script src="../shared/lagetypen.js?v=3"></script>
-<script src="absperr.js?v=1.1.0"></script>
+<script src="../shared/lagetypen.js?v=4"></script>
+<script src="absperr.js?v=1.2.0"></script>
 <script src="merk.js?v=1.3.0"></script>
 <dialog id="dSet" style="border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:360px;background:var(--card);color:var(--ink)">
   <h2 style="font:700 20px 'Barlow Condensed',sans-serif;margin:0 0 10px">Einstellungen</h2>
