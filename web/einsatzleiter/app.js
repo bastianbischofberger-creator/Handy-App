@@ -2,14 +2,13 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.55.0';
+const VERSION = '1.56.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
-   eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
+   eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
 const NAME = FU ? 'Führungsunterstützung' : 'Einsatzleiter', SUB = FU ? 'Dashboard Führungsunterstützer' : 'Übersicht für den Einsatzleiter', ZURUECK = FU ? 'Zurück zur Übersicht' : 'Zurück zum Einsatzleiter';
 if (FU) { const zb = document.querySelector('#dPv [data-v="klein"]'), zf = document.querySelector('#dBi form button'); if (zb) zb.textContent = ZURUECK; if (zf) zf.textContent = ZURUECK;
-  ['#bEnd'].forEach(x => { const b = document.querySelector(x); if (b) b.remove(); });
-  const d = document.querySelector('#dEin .ebt + .ebt'); if (d) d.remove(); const b = document.querySelector('#bEin'); if (b) b.title = 'Einsatz wechseln'; }
+  /* «Einsatz beenden» können seit 2026-12-26 auch die FU (Bastian): Schritt 1 = beenden, Schritt 2 «Abschliessen & archivieren» macht danach jemand im System */ }
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -1623,8 +1622,10 @@ $('#bEin').onclick = () => $('#dEin').showModal();
 ['#bSw', '#bEnd'].forEach(id => $(id) && $(id).addEventListener('click', () => { if ($('#dEin').open) $('#dEin').close(); }, true));
 /* «Übergabe Einsatzleitung» entfernt (Bastian 2026-12-26): Den Namen des EL gibt die FU im Feld «Namen zu Funktionen» (Standardlogin),
    bei persönlichen Logins kommt er aus dem Konto. Ein Wechsel steht mit Uhrzeit im Journal. */
-if (!FU) $('#bEnd').onclick = () => {
+$('#bEnd').onclick = async () => {
   if (!S.E) return;
+  // Zuerst: alle Funktionen im Einsatz haben einen Namen (sonst nacheinander fragen, «Unbekannt» möglich)
+  if (FK && FK.vorAbschluss && !(await FK.vorAbschluss())) return;
   const pf = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => i.pflicht && !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => c.name + ': ' + i.text));
   const pz = pzText(), vm = VM ? VM.text() : [];
   if (!confirm((vm.length ? `Noch vermisst:\n- ${vm.join('\n- ')}\n\n` : '') + (pf.length ? `Noch offene Pflichtpunkte:\n- ${pf.join('\n- ')}\n\n` : '') + (pz.length ? `Noch offene Pendenzen:\n- ${pz.join('\n- ')}\n\n` : '') + 'Einsatz in der Kachel «Einsatzleiter» beenden?')) return;
