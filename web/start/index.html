@@ -412,7 +412,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.29 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.30 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -423,8 +423,8 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 <script src="../shared/fwarchiv.js?v=13"></script>
 <script src="../shared/fwmittel.js?v=7"></script>
 <script src="../shared/fwfuehrung.js?v=3"></script>
-<script src="../shared/fwzugriff.js?v=29" data-app="start"></script>
-<script src="../shared/fwschnell.js?v=18" data-app="start" defer></script>
+<script src="../shared/fwzugriff.js?v=30" data-app="start"></script>
+<script src="../shared/fwschnell.js?v=19" data-app="start" defer></script>
 <script src="../shared/fwplattform.js?v=11"></script>
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwoffline.js?v=10"></script>
@@ -444,11 +444,12 @@ if (window.FWStamm) FWStamm.vorschlaege(['#eEl']);
   for (const a of document.querySelectorAll('a.tile')) { const ok = FWZugriff.allows(z, appOf(a.getAttribute('href'))); a.hidden = !ok; if (ok) n++; }
   const el = document.getElementById('zInfo'); el.hidden = false;
   el.textContent = z.test ? `Test der Rolle «${z.rolle || '–'}» mit Beispieldaten · ${n} App${n === 1 ? '' : 's'} freigegeben` : z.admin ? `Angemeldet als ${z.email} · Administrator (alle Apps)`
+    : z.fktLogin ? (z.funktion ? `Standardlogin · Funktion «${z.funktion.kurz}»${z.funktion.name && z.funktion.name !== z.funktion.kurz ? ' (' + z.funktion.name + ')' : ''} · ${n} App${n === 1 ? '' : 's'} freigegeben` : `Standardlogin · noch keine Funktion gewählt · ${n} App${n === 1 ? '' : 's'}`)
     : z.wahl ? `Angemeldet als ${z.name || z.email} · noch keine Rolle gewählt (alle deine Rollen zusammen) · ${n} App${n === 1 ? '' : 's'}`
     : `Angemeldet als ${z.name || z.email} · Rolle «${z.rolle || '–'}»${z.adminAls ? ' (Administrator)' : ''} · ${n} App${n === 1 ? '' : 's'} freigegeben`;
   // mehrere Rollen (oder Administrator): Rolle wechseln
-  if (!z.test && z.email && FWZugriff.rollen && (FWZugriff.rollen().length || z.admin || z.adminAls)) {
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'zWahl'; b.textContent = FWZugriff.rollen().length > 1 || z.admin || z.adminAls ? 'Rolle / Name wechseln' : 'Name wechseln';
+  if (!z.test && z.email && FWZugriff.rollen && (FWZugriff.rollen().length || z.admin || z.adminAls || z.fktLogin)) {
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'zWahl'; b.textContent = z.fktLogin ? 'Funktion wechseln' : FWZugriff.rollen().length > 1 || z.admin || z.adminAls ? 'Rolle / Name wechseln' : 'Name wechseln';
     b.style.cssText = 'margin-left:8px;font:600 13px Barlow,sans-serif;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;padding:2px 10px;cursor:pointer';
     b.addEventListener('click', () => FWZugriff.waehlen(true)); el.appendChild(b);
   }
