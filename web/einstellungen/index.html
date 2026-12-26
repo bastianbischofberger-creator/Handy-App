@@ -4,7 +4,7 @@
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=5"></script>
-<script src="../shared/fwzugriff.js?v=29" data-app="einstellungen"></script>
+<script src="../shared/fwzugriff.js?v=30" data-app="einstellungen"></script>
 <script src="../shared/fwfs.js?v=4"></script>
 <script src="../shared/fwplattform.js?v=11"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -129,6 +129,10 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 .seg3 label+label span{border-left:1px solid var(--line)}
 .seg3 input:checked+span{background:var(--c);color:#fff}
 .seg3 input:focus-visible+span{outline:3px solid var(--warn);outline-offset:-3px}
+.fkrow{display:grid;grid-template-columns:minmax(70px,1fr) minmax(120px,2.2fr) 64px minmax(120px,1.8fr) 40px;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+.fkrow input,.fkrow select{margin:0;min-height:44px}.fkrow.hd{font-size:12.5px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;border-bottom:0;padding-bottom:0}
+.fkrow .fx{color:var(--red);font-size:12.5px;grid-column:1/-1;margin-top:-2px}
+@media (max-width:560px){.fkrow{grid-template-columns:1fr 1fr 56px 40px}.fkrow select{grid-column:1/4}.fkrow.hd{display:none}}
 .warnbox{border-color:var(--warn);color:var(--ink)}
 .off{opacity:.55}
 #bList li,#rList li{flex-wrap:wrap}#bList .tx,#rList .tx{flex:1 1 60%}
@@ -181,6 +185,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <div class="grp"><span class="gl">3 · Zugriffe</span><div class="gb">
       <button type="button" data-t="rollen">Rollen <small id="cR"></small></button>
       <button type="button" data-t="benutzer">Benutzer <small id="cB"></small></button>
+      <button type="button" data-t="funktionen">Funktionen <small id="cFk"></small></button>
     </div></div>
     <div class="grp"><span class="gl">4 · Apps</span><div class="gb">
       <!-- Gleiche Reihenfolge und gleiche Namen wie die Kacheln auf der Startseite -->
@@ -242,6 +247,14 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <p class="info">Jeder Benutzer meldet sich in den Apps mit seiner E-Mail und seinem Passwort an und bekommt die Apps seiner Rolle. Ein Konto kann auch für mehrere Personen sein (z. B. «Gruppenführer»).</p>
     <p class="info warnbox" id="bWarn" hidden></p>
     <ul class="lst" id="bList"></ul>
+  </section>
+  <section class="card" id="pFunktionen" hidden>
+    <div class="bar"><h2 style="margin:0;flex:1">Funktionen</h2><button type="button" id="bFkPv">Vorschau</button><button type="button" class="pri" id="bFkAdd">+ Funktion</button></div>
+    <p class="info">Für das <b>Standardlogin</b> (ein gemeinsames Konto für die iPads, unter «Benutzer» mit Häkchen «Standardlogin»): Nach dem Anmelden wählt man keine Person, sondern eine Funktion. Im Journal steht dann die Funktion, z. B. «FU 1». Die Namen ordnet die Führungsunterstützung im Einsatz zu. Was die Funktion darf, kommt von ihrer Rolle. Die <b>Stufe</b> bestimmt die Zeile im Organigramm (1 = oben).</p>
+    <p class="info warnbox" id="fkWarn" hidden></p>
+    <div id="fkList"></div>
+    <p class="err" id="fkErr"></p>
+    <div class="dbtn" style="justify-content:flex-start"><button type="button" class="pri" id="bFkSave">Funktionen speichern</button><span class="mute" id="fkStand" style="align-self:center;font-size:13.5px"></span></div>
   </section>
   <section class="card" id="pAllg" hidden>
     <h2>Plattform: Feuerwehr</h2>
@@ -479,6 +492,8 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   <label>E-Mail (zum Anmelden)<input name="bemail" type="email" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   <label id="bPwL">Passwort (mind. 8 Zeichen, gibst du der Person weiter)<input name="bpw" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>
   <div class="fld"><span style="display:block;font-weight:600;margin:6px 0 2px">Rollen <small class="mute" style="font-weight:400">(eine oder bis zu 3 – bei mehreren wählt die Person nach dem Anmelden, als welche sie arbeitet)</small></span><div id="bRollen"></div></div>
+  <label class="chk"><input type="checkbox" name="bfkt"> Standardlogin: nach dem Anmelden die Funktion wählen (EL, FU 1 …) statt eines Namens</label>
+  <p class="mute" id="bFktH" style="margin:-4px 0 6px 32px;font-size:13.5px" hidden>Gemeinsames Konto für mehrere iPads. Rollen: alle, die die Funktionen brauchen (unter «Funktionen» zugeordnet). Dieses Konto kann Rollen, Benutzer und Funktionen nie ändern, auch wenn eine Rolle «Einstellungen» hat.</p>
   <label class="chk"><input type="checkbox" name="baktiv" checked> Aktiv (abwählen = gesperrt)</label>
   <p class="err" id="bErr"></p>
   <div class="dbtn"><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok" id="bOk">Speichern</button></div>
@@ -507,8 +522,8 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwcl.js?v=2"></script>
 <script src="../shared/fwfunk.js?v=1"></script>
 <script src="../shared/fwrapport.js?v=6"></script>
-<script src="../shared/fwmayday.js?v=2"></script>
-<script type="module" src="app.js?v=1.27.0&amp;fs=1"></script>
+<script src="../shared/fwmayday.js?v=3"></script>
+<script type="module" src="app.js?v=1.28.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
