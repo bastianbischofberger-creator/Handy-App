@@ -9,7 +9,7 @@
   const AKTIV_MAX = 3 * 86400000;
   const fw = () => { try { const e = JSON.parse(localStorage.getItem('fw-einsatz')); return e && e.bez ? e : null; } catch (e) { return null; } };
   function waehle(list) {
-    const e = fw(), offen = list.filter(x => !x.closed && x.t && Date.now() - x.t < AKTIV_MAX);
+    const e = fw(), offen = list.filter(x => !x.closed && x.t && Date.now() - x.t < AKTIV_MAX && (Date.now() - x.t < 12 * 3600e3 || (x.upd && Date.now() - x.upd < 3 * 3600e3)));   // wie Einsatzleiter: nur frische offene von selbst
     // beendeter Einsatz auf dem Gerät gemerkt → der neuste laufende (Bastian 2026-12-26: «sollte doch der neuste aufleuchten»)
     if (e && e.el_id) { const m = list.find(x => x.id === e.el_id); if (m && !m.closed) return m.id; }
     if (e && e.t) { const m = list.find(x => x.t === e.t || x.fw === 'fw-' + e.t); if (m && !m.closed) return m.id; }

@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.57.0';
+const VERSION = '1.58.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -95,6 +95,7 @@ function start() {
   // ASÜ-Standard-Stockwerke
   F.onSnapshot(F.doc(fs, 'config', 'settings'), d => { S.floorsDef = (d.exists() && d.data().floors) || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach'; renderBau(); }, soft);
   const FW = fwRead();
+  S.auto = true;   // gemerkter Einsatz: nur zeigen, wenn er noch frisch ist (siehe frisch())
   if (FW && (!S.key || S.key === 'fw' + FW.t)) return openFw(FW);
   if (S.key) return openKey(S.key);
   renderNone();
@@ -126,6 +127,8 @@ function openKey(key) {
     if (!d.exists()) { if (!d.metadata.fromCache) { S.E = null; renderNone(); } return; }
     const first = !S.E || S.E._key !== key; S.E = { ...d.data(), _key: key }; S.err = ''; sync();
     if (!d.metadata.fromCache && beendetWeg()) return;
+    if (!d.metadata.fromCache && S.auto && !frisch(S.E)) { zu(); msg('Älterer Einsatz noch offen – bitte wählen'); renderNone(); return; }
+    if (!d.metadata.fromCache) S.auto = false;
     if (first) { watchOthers(); mapReset = true; fwSetzen(); ntOpen(key); }
     $('#ntTxt').readOnly = !!S.E.closed;
     fkSet(key); if (first) setTimeout(elAusKonto, 1500);
@@ -184,7 +187,12 @@ function watchOthers() {
    sonst «Kein laufender Einsatz». Läuft der geöffnete Einsatz noch und kommt ein neuer dazu, springt nichts um: oben erscheint «Neuer Einsatz … Öffnen».
    Beendete bleiben im Einsatzarchiv (nichts wird gelöscht). «Einsatz wechseln» zeigt weiter die Liste (dort kein Umspringen). */
 const NEU_MAX = 3 * 86400000;
-const neuster = () => S.list.find(e => !e.closed && e.t && e.id !== S.key && Date.now() - e.t < NEU_MAX) || null;
+/* Bastian 2026-12-26 nach dem Standardlogin: «bin in einem alten Einsatz vom 25.12 gelandet» – darum öffnet sich ein offener Einsatz nur von selbst,
+   wenn er frisch ist: eröffnet vor höchstens 12 Std. oder in den letzten 3 Std. noch bearbeitet (Feld upd). Ältere offene Einsätze
+   (z. B. nie beendet) stehen nur in der Liste «Noch offen seit …» zum Öffnen – eine lange Lage über Mitternacht verschwindet so nicht. */
+const FRISCH_T = 12 * 3600e3, FRISCH_UPD = 3 * 3600e3;
+const frisch = e => !!e && !e.closed && ((e.t && Date.now() - e.t < FRISCH_T) || (e.upd && Date.now() - e.upd < FRISCH_UPD));
+const neuster = () => S.list.find(e => e.id !== S.key && frisch(e)) || null;
 function zu() { ntOpen(null); ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF', 'ap'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.ap = null; S.key = null; LP.set('cur', null); $('#elNeu').hidden = true; }
 function beendetWeg() {
   if (!S.E || !S.E.closed || S.E._key !== S.key) return false;
@@ -203,18 +211,19 @@ function renderNeu() {
   b.innerHTML = `<span class="tx"><b>Neuer Einsatz:</b> ${esc(n.bez)}${n.adr ? ' · ' + esc(n.adr) : ''} · eröffnet ${dt(n.t)}</span><button type="button" class="pri" data-k="${esc(n.id)}">Öffnen</button>`;
   b.hidden = false;
 }
-$('#elNeu').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { zu(); openKey(b.dataset.k); } });
+$('#elNeu').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { zu(); S.auto = false; openKey(b.dataset.k); } });
 
 /* ---------- Kein Einsatz ---------- */
 function renderNone() {
   if (S.E) return; $('#elNeu').hidden = true; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#bRp').hidden = true; $('#hT').textContent = NAME; $('#sub').textContent = SUB; ['#bEin', '#wx'].forEach(x => $(x).hidden = true);
   const FW = fwRead(), lauf = S.list.filter(e => !e.closed);
-  $('#vNone h2').textContent = lauf.length ? 'Kein Einsatz geöffnet' : 'Kein laufender Einsatz';
+  $('#vNone h2').textContent = lauf.some(frisch) ? 'Kein Einsatz geöffnet' : 'Kein laufender Einsatz';
   $('#noneFw').innerHTML = FW && !S.list.some(e => e.closed && (e.id === FW.el_id || e.id === 'fw' + FW.t)) ? `<button type="button" class="pri" id="bTake">Einsatz «${esc(FW.bez)}» von der Startseite übernehmen</button>` : '';
-  const open = S.list.filter(e => !e.closed);
-  $('#noneList').innerHTML = open.length ? '<li class="sec">LAUFENDE EINSÄTZE</li>' + open.map(e => `<li><button type="button" data-k="${e.id}"><span><b>${esc(e.bez)}</b><small>${esc(e.adr || '')} · eröffnet ${dt(e.t)}</small></span></button></li>`).join('') : '';
+  const open = S.list.filter(e => !e.closed), li = e => `<li><button type="button" data-k="${e.id}"><span><b>${esc(e.bez)}</b><small>${esc(e.adr || '')} · ${frisch(e) ? 'eröffnet ' + dt(e.t) : 'noch offen seit ' + dt(e.t) + ' – öffnen und weiterführen oder unter «Einsatz» beenden'}</small></span></button></li>`;
+  const fr = open.filter(frisch), alt = open.filter(e => !frisch(e));
+  $('#noneList').innerHTML = (fr.length ? '<li class="sec">LAUFENDE EINSÄTZE</li>' + fr.map(li).join('') : '') + (alt.length ? '<li class="sec">ÄLTERE, NOCH OFFENE EINSÄTZE</li>' + alt.map(li).join('') : '');
 }
-$('#vNone').addEventListener('click', e => { if (e.target.id === 'bTake') return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
+$('#vNone').addEventListener('click', e => { S.auto = false; if (e.target.id === 'bTake') return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
 $('#bSw').onclick = () => { S.wahl = true; zu(); renderNone(); };
 
 /* ---------- Darstellung ---------- */
