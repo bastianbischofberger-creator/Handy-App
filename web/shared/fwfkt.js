@@ -88,8 +88,9 @@
       const l = L(), off = l.filter(offen);
       if (o.onChange) o.onChange({ offen: off.length, alle: l.length, text: off.length ? off.map(x => x.kurz).join(', ') + ' ohne Namen' : l.length ? 'Alle ' + l.length + ' mit Namen' : '' });
     }
-    async function speichern(n) {
-      const f = frage(); if (!f || !n || S.zu) return;
+    async function speichern(n) { const f = frage(); if (!f || S.zu) return; return speichernFuer(f, n); }
+    async function speichernFuer(f, n) {
+      if (!f || !n) return;
       const arr = f.namen.slice(), neu = { n: n.slice(0, 60), ab: f.seit || Date.now(), t: Date.now() };
       // gleiche Belegung: Name korrigieren statt anhängen
       if (arr.length && arr[arr.length - 1].ab === neu.ab) arr[arr.length - 1] = neu; else arr.push(neu);
@@ -128,6 +129,45 @@
       o.F.setDoc(ref(), { fktAktiv: upd }, { merge: true }).catch(e => console.warn('fktAktiv', e));
     }
     const iv = setInterval(pruefen, 60000);
+    // Vor «Einsatz beenden» (Bastian 2026-12-26): jede Funktion im Einsatz braucht einen Namen. Fehlt einer, fragt ein Fenster
+    // «Wer war FU 1?» – eine Frage nach der anderen, mit «Unbekannt» als Ausweg. Abbrechen = nicht beenden (→ false).
+    async function vorAbschluss() {
+      if (!S.key) return true;
+      await Promise.race([pruefen(), new Promise(r => setTimeout(r, 4000))]).catch(() => {});
+      const l = L().filter(offen); if (!l.length) return true;
+      return new Promise(res => {
+        const d = document.createElement('dialog'); d.className = 'fkd';
+        d.style.cssText = 'max-width:440px;width:calc(100% - 32px);border:0;border-radius:14px;padding:18px 18px 14px;font:16px Barlow,system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.35)';
+        let i = 0;
+        const zeig = () => {
+          const f = l[i];
+          d.innerHTML = `<form method="dialog" autocomplete="off"><div style="font-size:13px;color:#6b7178;margin-bottom:4px">Vor dem Beenden: Namen zu den Funktionen · ${i + 1} von ${l.length}</div>
+            <h2 style="margin:0 0 4px;font-size:22px">Wer war ${esc(f.kurz)}?</h2><p style="margin:0 0 10px;color:#6b7178;font-size:14px">${esc(f.name)}${f.namen.length ? ' · neue Person seit ' + hm(f.seit) : ''}</p>
+            <input data-q placeholder="Vorname Name" maxlength="60" style="width:100%;box-sizing:border-box;min-height:46px;font-size:16px;border:1px solid #bbb;border-radius:10px;padding:0 12px">
+            <div class="fks" data-vs hidden></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:flex-end">
+              <button type="button" data-x style="min-height:44px;padding:0 14px">Abbrechen</button>
+              <button type="button" data-u style="min-height:44px;padding:0 14px">Unbekannt</button>
+              <button type="button" data-ok class="pri" style="min-height:44px;padding:0 18px">OK</button></div></form>`;
+          const q = d.querySelector('[data-q]'), vs = d.querySelector('[data-vs]');
+          q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(), P = personen();
+            const hit = !t || P.some(p => p.n.toLowerCase() === t) ? [] : P.filter(p => (p.n + ' ' + p.g).toLowerCase().includes(t)).slice(0, 6);
+            vs.innerHTML = hit.map(p => `<button type="button" data-p="${esc(p.n)}">${esc(p.n)}${p.g ? `<small>${esc(p.g)}</small>` : ''}</button>`).join(''); vs.hidden = !hit.length; });
+          q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); d.querySelector('[data-ok]').click(); } });
+          setTimeout(() => q.focus(), 30);
+        };
+        const weiter = async n => { S.edit = null; S.skip.clear(); await speichernFuer(l[i], n); i++; if (i < l.length) zeig(); else { d.close(); d.remove(); res(true); } };
+        d.addEventListener('click', e => {
+          const b = e.target.closest('button'); if (!b) return; const q = d.querySelector('[data-q]');
+          if (b.dataset.p) return weiter(b.dataset.p);
+          if ('ok' in b.dataset) { const v = q.value.trim(); if (!v) { q.focus(); q.placeholder = 'Name eingeben oder «Unbekannt»'; return; } return weiter(v); }
+          if ('u' in b.dataset) return weiter('Unbekannt');
+          if ('x' in b.dataset) { d.close(); d.remove(); res(false); }
+        });
+        d.addEventListener('cancel', e => { e.preventDefault(); d.close(); d.remove(); res(false); });
+        document.body.appendChild(d); zeig(); d.showModal();
+      });
+    }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefen(); });
     const api = {
       setKey(key, start, zu) {
@@ -137,7 +177,8 @@
         if (S.key) S.unsub = o.F.onSnapshot(ref(), d => { S.doc = d.exists() ? d.data() : {}; render(); }, e => console.warn('fkt', e));
         render(); setTimeout(pruefen, 1500);
       },
-      stop() { clearInterval(iv); if (S.unsub) S.unsub(); }
+      stop() { clearInterval(iv); if (S.unsub) S.unsub(); },
+      vorAbschluss
     };
     render();
     return api;
