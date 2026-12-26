@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.46.0';
+const VERSION = '1.47.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -77,7 +77,7 @@ function start() {
   pzStart(); vmStart();
   felderCloud();
   // Vorlagen der Kachel «Checkliste»
-  F.onSnapshot(F.collection(fs, 'cl_vorlagen'), q => { const l = q.docs.map(d => ({ id: d.id, ...d.data() })); if (l.length || !q.metadata.fromCache) { S.cl = l; FWCL.writeCache(S.cl); } render(); }, e => { render(); fail(e); }); // keine eingebauten Listen mehr: Muster nur über Einstellungen › Muster / Demo
+  F.onSnapshot(F.collection(fs, 'cl_vorlagen'), q => { const l = q.docs.map(d => ({ id: d.id, ...d.data() })); if (l.length || !q.metadata.fromCache) { S.cl = l; FWCL.writeCache(S.cl); } if (!q.metadata.fromCache) FWCL.seed(F, fs, l, who()); render(); }, e => { render(); fail(e); }); // keine eingebauten Listen mehr: Muster nur über Einstellungen › Muster / Demo
   // Einsatzpläne (Ort und Stichwort) – direkt aus der Datenbank, falls auf diesem Gerät noch kein Index liegt
   F.onSnapshot(F.collection(fs, 'pl_objekte'), q => { S.plans = q.docs.map(d => { const o = d.data(); return { id: d.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, bis: o.bis || null, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: decL(o.line), trig: o.trig || '', pdf: !!o.pdf, pdfm: o.pdf || null, docs: (o.pdfs && o.pdfs.length) ? o.pdfs : (o.pdf ? [o.pdf] : []), upd: o.upd || 0 }; }); renderDocs(); drawMap(); }, soft);
   // Standard-Distanz für Pläne auf einem Punkt (App Einsatzpläne › Einstellungen)
@@ -143,8 +143,8 @@ function openKey(key) {
    Atemschutz und Bilder aus der Schnellwahl direkt diesen Einsatz */
 function fwSetzen() {
   const E = S.E; if (!E || E.closed || !E.t || !E.bez || (E.fw && E.fw !== 'fw-' + E.t)) return;
-  const FW = fwRead(); if (FW && FW.t === E.t) return;
-  try { localStorage.setItem('fw-einsatz', JSON.stringify({ bez: E.bez, adr: E.adr || '', el: E.el || '', lat: E.lat ?? null, lng: E.lng ?? null, t: E.t, quelle: 'Einsatzleiter' })); } catch (e) {}
+  const FW = fwRead(); if (FW && FW.t === E.t && FW.el_id === S.key) return;
+  try { localStorage.setItem('fw-einsatz', JSON.stringify({ bez: E.bez, adr: E.adr || '', el: E.el || '', lat: E.lat ?? null, lng: E.lng ?? null, t: E.t, quelle: 'Einsatzleiter', el_id: S.key })); } catch (e) {}
   try { window.dispatchEvent(new Event('fw-einsatz')); } catch (e) {}
 }
 /* ASÜ-Einsatz und Mehrfachereignis zum gleichen Einsatz */

@@ -42,6 +42,7 @@ const APPS = [
   { id: 'bilder', c: '#b8860b', out: 'bilder' },
   { id: 'strasse', c: '#5b3a29', out: 'strasse' },
   { id: 'gefahrgut', c: '#f07d00', out: 'gefahrgut' },
+  { id: 'chemiewehr', c: '#f07d00', out: 'chemiewehr' },
   { id: 'alarm', c: '#b3261e', out: 'alarm' },
   { id: 'elw', c: '#2b4c7e', out: 'elw' },
   { id: 'aufgebot', c: '#d9480f', out: 'aufgebot' },

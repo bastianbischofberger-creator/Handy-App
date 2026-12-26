@@ -47,7 +47,7 @@
     { id: 'checkliste', p: 'checkliste/', t: 'Checklisten', i: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 9 1.5 1.5L12 8M8 15l1.5 1.5L12 14M14 9h2.5M14 15h2.5"/>' },
     { id: 'plaene', p: 'plaene/', t: 'Pläne', i: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>' },
     { id: 'strasse', p: 'strasse/', t: 'Strassenrettung', i: '<path d="M5 16V12l2-5h10l2 5v4"/><path d="M3 16h18v3H3zM5 12h14"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/>' },
-    { id: 'gefahrgut', p: 'gefahrgut/', t: 'Gefahrgut', i: '<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4.5M12 17.5v.01"/>' },
+    { id: 'chemiewehr', p: 'chemiewehr/', t: 'Chemiewehr', i: '<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4.5M12 17.5v.01"/>' },
     { id: 'wiki', p: 'wiki/', get t() { return window.FWPlattform ? FWPlattform.wiki() : 'RTL Wiki'; }, i: '<path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1V5Z"/><path d="M12 6v14"/>' }
   ];
 
@@ -128,6 +128,23 @@ body.fwq-karte #top{top:calc(var(--fwq-h,54px) + 8px)}`;
     mapBar.appendChild(nav()); document.body.appendChild(mapBar);
     document.body.classList.add('fwq-karte');
     if (window.ResizeObserver) new ResizeObserver(karteHoehe).observe(mapBar);
+  }
+
+  /* Chemiewehr und Gefahrgut (Bastian 2026-12-26): keine Schnellwahl-Leiste. Wer vom Einsatzleiter (bzw. FU-Dashboard) kommt,
+     bekommt nur einen kleinen Knopf «‹ Einsatzleiter» zurück; von der Startseite aus (z. B. AdF) gar nichts. */
+  if (APP === 'chemiewehr' || APP === 'gefahrgut') {
+    const zurueck = () => {
+      const fu = FUM && !darf('einsatzleiter') && darf('fu'), ziel = fu ? 'fu/' : 'einsatzleiter/';
+      if (!darf(fu ? 'fu' : 'einsatzleiter')) return;
+      const h = document.querySelector('header.top'); if (!h || h.querySelector('.fwq-zur')) return;
+      const st = document.createElement('style'); st.textContent = '.fwq-zur{flex:none;font:600 13px/1 Barlow,system-ui,sans-serif;min-height:34px;padding:3px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.15);color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.fwq-zur:active{background:rgba(255,255,255,.3)}.fwq-zur:focus-visible{outline:3px solid #f2b705;outline-offset:1px}';
+      document.head.appendChild(st);
+      const a = document.createElement('a'); a.className = 'fwq-zur'; a.href = ROOT + ziel; a.textContent = '‹ ' + (fu ? 'FU' : 'Einsatzleiter');
+      const logo = h.querySelector('a.logo'); if (logo) logo.after(a); else h.prepend(a);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', zurueck); else zurueck();
+    window.addEventListener('fw-zugriff', zurueck);
+    return;
   }
 
   function start() {

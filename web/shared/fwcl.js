@@ -83,6 +83,33 @@ Patient übergeben
 Ausgelaufene Stoffe gebunden, Strasse an Polizei übergeben
 Material zurück, Einsatzrapport` }
 ];
+/* GAMS-Regel für Gefahrgut (Bastian 2026-12-26): ECHTE Checkliste, kein Muster. Wird einmal von selbst in cl_vorlagen angelegt
+   (Merker config/checklisten.gams, damit sie nach dem Löschen nicht wiederkommt); Text und Stichworte danach in der App «Checklisten».
+   Auch direkt in der Kachel «Chemiewehr» (web/chemiewehr/gams.html) – gleiche Häkchen wie im Einsatzleiter (el_einsaetze.ticks). */
+const GAMS = { id: 'cl-gams', name: 'GAMS Gefahrgut', prio: 1, trig: 'Gefahrgut*, Chemie*, Chemikalie*, Gefahrstoff*, ABC', text:
+`# G · Gefahr erkennen
+! Gefahr erkannt: Orange Tafel, Gefahrzettel, Beförderungspapiere
+Wind und Gelände beurteilt, Anfahrt mit dem Wind im Rücken
+Stoff beurteilt: fest, flüssig oder Gas, Menge, Dampf, Rauch, Geruch
+# A · Absperren
+! Abgesperrt: Abstand halten, Gefahrenbereich festgelegt
+Zutritt nur mit Schutzausrüstung
+Kanalisation und Gewässer geprüft
+# M · Menschenrettung
+! Menschenrettung nur mit passender Schutzausrüstung
+Betroffene ausserhalb des Gefahrenbereichs gesammelt, gegen den Wind
+# S · Spezialkräfte
+! Spezialkräfte alarmiert: Chemiewehr-Stützpunkt
+Polizei, Rettungsdienst und Einsatzzentrale informiert` };
+async function seed(F, fs, list, by) {
+  if ((list || []).some(c => c.id === GAMS.id) || seed.busy) return; seed.busy = true;
+  try {
+    const m = F.doc(fs, 'config', 'checklisten'), d = await F.getDoc(m);
+    if (d.exists() && d.data().gams) return;
+    await F.setDoc(F.doc(fs, 'cl_vorlagen', GAMS.id), { ...GAMS, upd: Date.now(), by: by || '' });
+    await F.setDoc(m, { gams: Date.now() }, { merge: true });
+  } catch (e) { seed.busy = false; }
+}
 /* Passende Checklisten für einen Einsatz – wichtigste (Wichtigkeit 1) und mit den meisten Treffern zuoberst */
 function match(list, e) {
   const txt = window.FWMatch ? window.FWMatch.einsatzText(e) : '';
@@ -92,5 +119,5 @@ function match(list, e) {
 const CACHE = 'fw-checklisten';
 const readCache = () => { try { const v = JSON.parse(localStorage.getItem(CACHE)); return Array.isArray(v) ? v : null; } catch (e) { return null; } };
 const writeCache = l => { try { localStorage.setItem(CACHE, JSON.stringify(l)); } catch (e) {} };
-window.FWCL = { parse, items, hash, DEFAULTS, match, readCache, writeCache };
+window.FWCL = { parse, items, hash, DEFAULTS, GAMS, seed, match, readCache, writeCache };
 })();
