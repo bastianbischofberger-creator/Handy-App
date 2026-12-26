@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.29.0';
+const VERSION = '0.30.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -314,8 +314,14 @@ function applyReply(c) {
     a.lageReko = m.lage || ''; a.bedarf = { adf: m.adf || 0, m: m.mittel || {}, fzT: fr(m.fzT), mT: fr(m.mT) }; a.dauer = m.dauer || ''; a.lageT = m.t;
     log(`Auftrag ${a.nr}: Lagebeurteilung (${who}, Handy): ${m.lage || '–'} · Benötigt: ${bedarfText(a.bedarf) || '–'}${a.dauer ? ', ca. ' + a.dauer : ''}`);
   } else if (m.typ === 'rekoEnd' && a.status === 'reko') {
-    if (m.lage != null) { a.lageReko = m.lage; a.bedarf = { adf: m.adf || 0, m: m.mittel || {}, fzT: fr(m.fzT), mT: fr(m.mT) }; a.dauer = m.dauer || ''; }
+    if (m.lage != null) { a.lageReko = m.lage; a.bedarf = { adf: m.adf || 0, m: m.mittel || {}, fzT: fr(m.fzT), mT: fr(m.mT) }; a.dauer = m.dauer || ''; a.lageT = m.t; }
     rekoFertig(a, m.t, !!m.keinEinsatz, `${who}, Handy`);
+  } else if (m.typ === 'anfordern') {
+    /* Team nach der Reko frei: fordert beim KP einen neuen Auftrag an (Bastian 2026-12-26) */
+    const ids = a.reko && (a.reko.ids || []).includes(pid) ? a.reko.ids : [pid];
+    const frei = ids.filter(i => personal().some(p => p.id === i) && resOf(i, 'p').status === 'verfuegbar' && !resOf(i, 'p').wartet);
+    frei.forEach(i => setRes(i, 'p', { wartet: { t: m.t, nr: a.nr } }));
+    log(`${who} fordert einen neuen Auftrag an (nach Auftrag ${a.nr})${frei.length > 1 ? ` – Team: ${frei.map(resName).join(', ')}` : ''}`, 'anf-' + m.id, true);
   } else if (m.typ === 'zw' && a.status === 'bew') {
     zwischen(a, { t: m.t, text: m.text || '', adf: m.adf || 0, m: m.mittel || {}, fzT: fr(m.fzT), mT: fr(m.mT), rest: m.dauer || '', von: who });
   } else if (m.typ === 'erledigt' && a.status === 'bew') {
@@ -328,9 +334,13 @@ function applyReply(c) {
 /* Reko fertig → Pendent (oder kein Einsatz) */
 function rekoFertig(a, t, kein, von) {
   release(a, a.reko ? a.reko.ids : []); if (a.reko) a.reko.tEnd = t; a.rekoDone = true;
-  if (kein) { a.status = 'abg'; a.tAbg = t; a.abschluss = 'Kein Einsatz nötig' + (a.lageReko ? ': ' + a.lageReko : ''); log(`Auftrag ${a.nr}: Reko (${von}) – kein Einsatz nötig, abgeschlossen`); }
-  else { a.status = 'pendent'; log(`Auftrag ${a.nr}: Reko abgeschlossen (${von}) → Pendent. Benötigt: ${bedarfText(a.bedarf) || '–'}${a.dauer ? ', ca. ' + a.dauer : ''}`); }
+  const dau = rekoDauer(a), lg = a.lageReko ? ` Lage: ${a.lageReko}.` : '';
+  if (kein) { a.status = 'abg'; a.tAbg = t; a.abschluss = 'Kein Einsatz nötig' + (a.lageReko ? ': ' + a.lageReko : ''); log(`Auftrag ${a.nr}: Reko (${von}${dau ? ', Reko-Zeit ' + dau : ''}) – kein Einsatz nötig, abgeschlossen.${lg}`); }
+  else { a.status = 'pendent'; log(`Auftrag ${a.nr}: Reko abgeschlossen (${von}${dau ? ', Reko-Zeit ' + dau : ''}) → Pendent.${lg} Benötigt: ${bedarfText(a.bedarf) || '–'}${a.dauer ? ', ca. ' + a.dauer : ''}`); }
 }
+/* Reko-Zeit: geschickt → fertig (Bastian 2026-12-26: «die Rekozeit wird im Auftrag notiert») */
+const minTxt = ms => { const n = Math.max(1, Math.round(ms / 60000)); return n < 60 ? n + ' Min.' : Math.floor(n / 60) + ' h ' + pad(n % 60) + ' Min.'; };
+function rekoDauer(a) { const r = a.reko; return r && r.t && r.tEnd ? minTxt(r.tEnd - r.t) : ''; }
 /* Zwischenmeldung mit Nachforderung / Restdauer */
 function zwischen(a, z) {
   a.zw = [...(a.zw || []), z];
@@ -390,7 +400,7 @@ function syncInbox() {
         rolle, fuehrung: lead === pid, fuehrungName: leadP ? pName(leadP) : '', team: [...ids].sort((x, y) => (y === lead) - (x === lead)).map(i => { const p = personal().find(x => x.id === i); return { v: p ? p.vorname : '?', n: p ? p.name : '', lead: i === lead }; }),
         mittel: rolle === 'disp' ? (a.assigned || []).filter(i => mittelAlle().some(m => m.id === i) || isDr(i)).map(resName).concat(a.extra ? [a.extra] : []) : [],
         bedarf: a.bedarf ? bedarfText(a.bedarf) : '', lageReko: a.lageReko || '', vorOrt: rolle === 'reko' ? !!(a.reko && a.reko.vorOrt) : a.sub === 'vorort',
-        lageT: rolle === 'reko' ? a.lageT || null : null, lage: rolle === 'reko' && a.lageT ? { text: a.lageReko || '', adf: (a.bedarf || {}).adf || 0, m: (a.bedarf || {}).m || {}, fzT: (a.bedarf || {}).fzT || '', mT: (a.bedarf || {}).mT || '', dauer: a.dauer || '' } : null,
+        rekoT: rolle === 'reko' && a.reko ? a.reko.t || null : null, lageT: rolle === 'reko' ? a.lageT || null : null, lage: rolle === 'reko' && a.lageT ? { text: a.lageReko || '', adf: (a.bedarf || {}).adf || 0, m: (a.bedarf || {}).m || {}, fzT: (a.bedarf || {}).fzT || '', mT: (a.bedarf || {}).mT || '', dauer: a.dauer || '' } : null,
         zwN: (a.zw || []).length, mittelList: (a.assigned || []).filter(i => mittelAlle().some(m => m.id === i)).map(i => ({ id: i, name: resName(i) })),
         gattungen: [...gattungen(), ...gattungenG()], gFz: gattungen(), gGe: gattungenG(), anh: (a.anh || []).filter(f => f.cloud).map(f => ({ id: f.id, name: f.name, type: f.type || '', size: f.size || 0 })),
         anhLokal: (a.anh || []).filter(f => !f.cloud).length, abholung: !!a.abholung, fzVorOrt: (a.assigned || []).some(i => mittelAlle().some(m => m.id === i)) };
@@ -458,7 +468,7 @@ const rankOf = id => { const p = personal().find(x => x.id === id); const c = ci
 const pickLead = ids => { const ps = ids.filter(i => personal().some(p => p.id === i)); return ps.reduce((b, i) => b == null || rankOf(i) > rankOf(b) ? i : b, null); };
 const pShort = p => `${p.name}${p.vorname ? ' ' + p.vorname[0] + '.' : ''}`;
 const resOf = (id, kind) => S.res[id] || { id, kind, status: kind === 'p' ? 'abwesend' : 'verfuegbar', auftrag: null };
-function setRes(id, kind, patch) { const r = { ...resOf(id, kind), ...patch, kind, t: Date.now() }; if (patch.status && patch.status !== 'verfuegbar') r.unterwegs = null; S.res[id] = r; BE.put(S.eid, 'res', id, r); }
+function setRes(id, kind, patch) { const r = { ...resOf(id, kind), ...patch, kind, t: Date.now() }; if (patch.status && patch.status !== 'verfuegbar') { r.unterwegs = null; r.wartet = null; } S.res[id] = r; BE.put(S.eid, 'res', id, r); }
 const freeP = () => personal().filter(p => resOf(p.id, 'p').status === 'verfuegbar');
 const freeM = () => mittelAlle().filter(m => resOf(m.id, 'm').status === 'verfuegbar');
 const resName = id => { const p = personal().find(x => x.id === id); if (p) return pShort(p); const m = mittelAlle().find(x => x.id === id) || dritte().find(x => x.id === id); return m ? m.name : '?'; };
@@ -702,6 +712,10 @@ function renderDash() {
   const ein = personal().filter(p => ['verfuegbar', 'einsatz'].includes(resOf(p.id, 'p').status)).length;
   const k = [['Offen', c('offen'), '#c8102e'], ['Reko', c('reko'), '#7a3db8'], ['Pendent', c('pendent'), '#f2b705'], ['In Bewältigung', c('bew'), '#1557c0'], ['Nacharbeiten', c('nach'), '#0f766e'], ['Abgeschlossen', c('abg'), '#8f969c'], ['AdF verfügbar', freeP().length + ' / ' + ein, '#1d7a46']];
   $('#kpis').innerHTML = k.map(([l, v, col]) => `<div class="kpi" style="--c:${col}"><span>${l}</span><b>${v}</b></div>`).join('');
+  /* Teams, die nach der Reko einen neuen Auftrag angefordert haben */
+  const wt = personal().filter(p => { const r = resOf(p.id, 'p'); return r.status === 'verfuegbar' && r.wartet; }).sort((x, y) => resOf(x.id, 'p').wartet.t - resOf(y.id, 'p').wartet.t);
+  $('#wartBox').hidden = !wt.length;
+  $('#wart').innerHTML = wt.map(p => { const w = resOf(p.id, 'p').wartet; return `<li data-p="${p.id}"><span><b>${esc(pName(p))}</b> <span style="color:var(--mute)">· Reko Auftrag ${esc(w.nr)} fertig</span></span><span class="since" data-since="${w.t}"></span><span class="acts"><button data-wa="zu" class="blue">Zuweisen</button><button data-wa="ok" class="ghost" title="Anfrage erledigt">✕</button></span></li>`; }).join('');
   const u = S.A.filter(a => a.status === 'offen' || a.status === 'pendent').sort(sortA).slice(0, 8);
   $('#urg').innerHTML = u.length ? u.map(a => `<li data-a="${a.id}" class="${blinkt(a) ? 'blink' : ''}"><span class="nr">${a.nr}</span><span class="pt">${prioTag(a)}</span><span><b>${esc(a.art)}</b> · ${esc(a.adresse)} <span class="tag s-${a.status}">${STL[a.status]}</span></span><span class="since" data-since="${a.tEin}"></span></li>`).join('')
     : '<li class="empty" style="display:block;cursor:default">Keine offenen oder pendenten Aufträge.</li>';
@@ -714,6 +728,8 @@ function renderDash() {
   $('#log').innerHTML = S.log.length ? [...S.log].reverse().map(logLi).join('') : '<li class="empty">Noch keine Einträge.</li>';
   $('#aJournal').href = '../journal/' + (S.meta.fw ? '#einsatz' : '');
 }
+$('#wart').addEventListener('click', e => { const b = e.target.closest('[data-wa]'); if (!b) return; if (!may('personal:bearbeiten')) return nope();
+  const id = b.closest('[data-p]').dataset.p; if (b.dataset.wa === 'zu') return openZu(id); setRes(id, 'p', { wartet: null }); render(); });
 $('#urg').addEventListener('click', e => { const li = e.target.closest('[data-a]'); if (li) openDetail(li.dataset.a); });
 /* Infos für den Bildschirm (Laufschrift auf dem Alarmdisplay) */
 $('#fTvInfo').addEventListener('submit', e => { e.preventDefault(); if (!may('journal:bearbeiten')) return nope(); const i = e.target.elements.t, v = i.value.trim(); if (!v || !S.eid) return;
@@ -975,7 +991,7 @@ function renderMittel() {
       einsatz: a ? `<button data-a="${a.id}" class="ghost">Auftrag ${a.nr}${a.status === 'reko' ? ' (Reko)' : ''}</button>` : '<button data-pa="in">Freigeben</button>' }[r.status]
       + (r.status === 'verfuegbar' ? '<button data-pa="zu" class="blue">Zuweisen</button>' : '');
     const ci = ciOf(p.id), det = ci ? [ci.masch && !p.gast ? 'Maschinist' : '', ci.tel ? 'Tel. ' + ci.tel : '', p.gast ? 'nicht in Stammliste' : ''].filter(Boolean).join(' · ') : '';
-    return `<li data-p="${p.id}"><span class="rg">${esc(p.rang || '')}</span><span><b style="font-weight:600">${esc(p.name)} ${esc(p.vorname)}</b> <span class="fk">${esc(p.fkt || '')}</span>${ci ? `<br><span class="fk"><span class="tag" title="per QR-Code">QR ${ci.status === 'an' ? hm(ci.t) : 'ab ' + hm(ci.t)}</span> ${esc(det)}</span>` : ''}</span><span class="acts">${r.status === 'verfuegbar' && r.unterwegs ? `<span class="tag s-rueck" title="Fährt ${esc(resName(r.unterwegs.fz))} zurück">Rückfahrt</span>` : `<span class="tag st-${r.status}">${PST[r.status]}</span>`}${b}</span></li>`;
+    return `<li data-p="${p.id}"><span class="rg">${esc(p.rang || '')}</span><span><b style="font-weight:600">${esc(p.name)} ${esc(p.vorname)}</b> <span class="fk">${esc(p.fkt || '')}</span>${ci ? `<br><span class="fk"><span class="tag" title="per QR-Code">QR ${ci.status === 'an' ? hm(ci.t) : 'ab ' + hm(ci.t)}</span> ${esc(det)}</span>` : ''}</span><span class="acts">${r.status === 'verfuegbar' && r.wartet ? `<span class="tag s-wart" title="Neuer Auftrag angefordert">Wartet seit ${hm(r.wartet.t)}</span>` : ''}${r.status === 'verfuegbar' && r.unterwegs ? `<span class="tag s-rueck" title="Fährt ${esc(resName(r.unterwegs.fz))} zurück">Rückfahrt</span>` : `<span class="tag st-${r.status}">${PST[r.status]}</span>`}${b}</span></li>`;
   }).join('') : '<li class="empty">Noch kein Personal erfasst (Einstellungen → Stammdaten).</li>';
   $('#mGrid').innerHTML = mittel().map(m => {
     const r = resOf(m.id, 'm'), a = r.auftrag && A(r.auftrag);
@@ -1043,7 +1059,7 @@ function renderDetail() {
   const a = A(S.sel); if (!a) { $('#dA').close(); return; }
   const st = subOf(a), stTxt = a.status === 'bew' ? (st === 'vorort' ? 'Vor Ort tätig' : 'Disponiert') : STL[a.status];
   const rows = [['Eingang', `${hm(a.tEin)} · ${a.quelle}`], ['Meldende Person', [a.melder, a.tel].filter(Boolean).join(' · ')], ['Beschreibung', a.text],
-    ['Reko', a.reko ? `${a.reko.wer.join(', ')} · ${hm(a.reko.t)}${a.reko.vorOrt ? ' · vor Ort ' + hm(a.reko.vorOrt) : ''}${a.reko.tEnd ? ' · fertig ' + hm(a.reko.tEnd) : ''}` : ''], ['Lagebeurteilung', a.lageReko],
+    ['Reko', a.reko ? `${a.reko.wer.join(', ')} · ${hm(a.reko.t)}${a.reko.vorOrt ? ' · vor Ort ' + hm(a.reko.vorOrt) : ''}${a.reko.tEnd ? ' · fertig ' + hm(a.reko.tEnd) : ''}` : ''], ['Reko-Zeit', rekoDauer(a)], ['Lagebeurteilung', a.lageReko],
     ['Benötigt', a.bedarf ? bedarfText(a.bedarf) + (a.dauer ? ' · ca. ' + a.dauer : '') : ''], ['Zugewiesen', a.status === 'bew' ? assignedText(a) : ''],
     ['Zwischenmeldungen', (a.zw || []).map(z => `${hm(z.t)} ${z.von || ''}: ${[z.text, bedarfText(z) ? 'Nachforderung ' + bedarfText(z) : '', z.rest ? 'Restdauer ' + z.rest : ''].filter(Boolean).join(' · ')}`).join('\n')],
     ['Material vor Ort', (a.belassen || []).length || a.belassenFrei ? [...(a.belassen || []).map(resName), a.belassenFrei].filter(Boolean).join(', ') : ''],
@@ -1151,7 +1167,7 @@ function renderPick() {
   const ps = personal().filter(p => resOf(p.id, 'p').status === 'verfuegbar' || (PK.mode === 'disp' && mine(p.id)));
   const ms = mittel().filter(m => resOf(m.id, 'm').status === 'verfuegbar' || (PK.mode === 'disp' && mine(m.id)));
   const drv = Object.values(PK.tr || {}).filter(Boolean), lead = pickLead([...PK.sel].filter(i => !drv.includes(i))) || pickLead([...PK.sel]);
-  $('#pkP').innerHTML = ps.map(p => `<button type="button" data-id="${p.id}" class="${PK.sel.has(p.id) ? 'on' : ''}">${p.id === lead ? '★ ' : ''}${esc(pName(p))}${ciOf(p.id) && ciOf(p.id).status === 'an' ? ' <span class="x">📱</span>' : ''}${(p.fkt || (ciOf(p.id) || {}).masch) ? ` <span class="x">${esc(p.fkt || 'Maschinist')}</span>` : ''}${ru(p.id, 'p')}</button>`).join('') || '<span class="hint">Niemand verfügbar. Personal unter «Personal / Fahrzeuge / Dritte» einrücken.</span>';
+  $('#pkP').innerHTML = ps.map(p => `<button type="button" data-id="${p.id}" class="${PK.sel.has(p.id) ? 'on' : ''}">${p.id === lead ? '★ ' : ''}${esc(pName(p))}${ciOf(p.id) && ciOf(p.id).status === 'an' ? ' <span class="x">📱</span>' : ''}${(p.fkt || (ciOf(p.id) || {}).masch) ? ` <span class="x">${esc(p.fkt || 'Maschinist')}</span>` : ''}${ru(p.id, 'p')}${resOf(p.id, 'p').wartet ? ' <span class="x">⏳ wartet</span>' : ''}</button>`).join('') || '<span class="hint">Niemand verfügbar. Personal unter «Personal / Fahrzeuge / Dritte» einrücken.</span>';
   $('#pkM').innerHTML = ms.map(m => `<button type="button" data-id="${m.id}" class="${PK.sel.has(m.id) ? 'on' : ''}">${esc(m.name)}${ru(m.id, 'm')}</button>`).join('') || '<span class="hint">Keine Fahrzeuge verfügbar.</span>';
   const gs = geraete().filter(m => resOf(m.id, 'm').status === 'verfuegbar' || (PK.mode === 'disp' && mine(m.id))), ngs = gs.filter(m => PK.sel.has(m.id)).length;
     $('#pkG').innerHTML = gs.map(m => `<button type="button" data-id="${m.id}" class="${PK.sel.has(m.id) ? 'on' : ''}">${esc(m.name)}${ru(m.id, 'm')}</button>`).join('') || '<span class="hint">Keine Geräte verfügbar.</span>';
@@ -1558,7 +1574,7 @@ function blattSeite(doc, a, karte, fotos, first) {
   block(2, 'Reko', leer ? '' : a.ohneReko ? 'ohne Reko' : done(reko && reko.tEnd || ['pendent', 'bew', 'nach', 'abg'].includes(a.status) && reko, a.status === 'reko'), 118, () => {
     cbs(xL, y, [['Reko schicken', !!reko], ['ohne Reko', !!a.ohneReko]]); y += 15;
     y += fld(xL, y, CW - 16, 'Reko durch', reko ? reko.wer.join(', ') : '');
-    tim(xL, y, 'Geschickt', reko && reko.t, 52); tim(xL + 170, y, 'Vor Ort', reko && reko.vorOrt, 40); tim(xL + 330, y, 'Fertig', reko && reko.tEnd, 34); y += 17;
+    tim(xL, y, 'Geschickt', reko && reko.t, 52); tim(xL + 170, y, 'Vor Ort', reko && reko.vorOrt, 40); tim(xL + 330, y, 'Fertig', reko && reko.tEnd, 34); if (rekoDauer(a)) t(xL + 425, y, 'Reko-Zeit ' + rekoDauer(a), 9.5, 1); y += 17;
     y += fld(xL, y, CW - 16, 'Lagebeurteilung', a.lageReko, 2);
     y += fld(xL, y, CW - 16, 'Benötigt', a.bedarf ? bedarfText(a.bedarf) + (a.dauer ? ' - Dauer ca. ' + a.dauer : '') : (leer || !abg ? '' : '-'), 1);
   });
