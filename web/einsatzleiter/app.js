@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.52.0';
+const VERSION = '1.53.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -83,7 +83,7 @@ function start() {
   // Standard-Distanz für Pläne auf einem Punkt (App Einsatzpläne › Einstellungen)
   F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => { if ((d.exists() || !d.metadata.fromCache) && window.FWPlattform && FWPlattform.setPlanDef(d.exists() ? d.data().radius : null)) { renderDocs(); drawMap(); } }, () => {});
   // laufende Einsätze (für «Einsatz wechseln»)
-  F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.E) renderNone(); }, fail);
+  F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); S.listOk = S.listOk || !q.metadata.fromCache; if (beendetWeg()) return; if (!S.E) { if (!S.key && !S.wahl && S.listOk && neuster()) return openKey(neuster().id); renderNone(); } renderNeu(); }, fail);
   // Grunddaten (Kachel «Einstellungen»): Fahrzeuge und Geräte
   if (window.FWStamm) FWStamm.watch(F, fs, d => { S.stamm = d; renderMittel(); renderNach(); });
   if (window.FWNach) FWNach.watch(F, fs, () => renderNach());   // Alarmstufen + Notrufzentrale (Einstellungen)
@@ -126,6 +126,7 @@ function openKey(key) {
   subs.E = F.onSnapshot(F.doc(fs, 'el_einsaetze', key), { includeMetadataChanges: true }, d => {
     if (!d.exists()) { if (!d.metadata.fromCache) { S.E = null; renderNone(); } return; }
     const first = !S.E || S.E._key !== key; S.E = { ...d.data(), _key: key }; S.err = ''; sync();
+    if (!d.metadata.fromCache && beendetWeg()) return;
     if (first) { watchOthers(); mapReset = true; fwSetzen(); ntOpen(key); }
     $('#ntTxt').readOnly = !!S.E.closed;
     fkSet(key);
@@ -179,22 +180,49 @@ function watchOthers() {
  subs.mfSet = F.onSnapshot(F.doc(fs, 'config', 'mf_settings'), d => { S.mfSet = d.exists() ? d.data() : {}; renderMittel(); }, soft);
 }
 
+/* ---------- Beendete Einsätze nicht mehr zeigen (Bastian 2026-12-26: «warum kommen beendete Einsätze noch? sollte doch der neuste aufleuchten») ----------
+   Beim Öffnen und sobald der geöffnete Einsatz beendet wird: der neuste laufende Einsatz (letzte 3 Tage) erscheint von selbst,
+   sonst «Kein laufender Einsatz». Läuft der geöffnete Einsatz noch und kommt ein neuer dazu, springt nichts um: oben erscheint «Neuer Einsatz … Öffnen».
+   Beendete bleiben im Einsatzarchiv (nichts wird gelöscht). «Einsatz wechseln» zeigt weiter die Liste (dort kein Umspringen). */
+const NEU_MAX = 3 * 86400000;
+const neuster = () => S.list.find(e => !e.closed && e.t && e.id !== S.key && Date.now() - e.t < NEU_MAX) || null;
+function zu() { ntOpen(null); ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF', 'ap'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.ap = null; S.key = null; LP.set('cur', null); $('#elNeu').hidden = true; }
+function beendetWeg() {
+  if (!S.E || !S.E.closed || S.E._key !== S.key) return false;
+  // Der beendete Einsatz ist auf diesem Gerät nicht mehr der aktive Einsatz (Lagekarte, Journal, Atemschutz … folgen ihm nicht mehr)
+  const FW = fwRead(), k = S.key;
+  if (FW && (FW.el_id === k || 'fw' + FW.t === k)) { try { localStorage.removeItem('fw-einsatz'); window.dispatchEvent(new Event('fw-einsatz')); } catch (e) {} }
+  zu(); const n = neuster();
+  if (n) { msg('Einsatz beendet – neuster laufender Einsatz geöffnet'); openKey(n.id); } else renderNone();
+  return true;
+}
+/* Neuer Einsatz, während hier ein laufender offen ist: Hinweis statt Umspringen */
+function renderNeu() {
+  const b = $('#elNeu'); if (!b) return; const n = S.E && !S.E.closed ? S.list.find(e => !e.closed && e.t > (S.E.t || 0) && e.id !== S.key && Date.now() - e.t < NEU_MAX) : null;
+  if (!n) { b.hidden = true; b.innerHTML = ''; return; }
+  if (b.dataset.k === n.id && !b.hidden) return; b.dataset.k = n.id;
+  b.innerHTML = `<span class="tx"><b>Neuer Einsatz:</b> ${esc(n.bez)}${n.adr ? ' · ' + esc(n.adr) : ''} · eröffnet ${dt(n.t)}</span><button type="button" class="pri" data-k="${esc(n.id)}">Öffnen</button>`;
+  b.hidden = false;
+}
+$('#elNeu').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { zu(); openKey(b.dataset.k); } });
+
 /* ---------- Kein Einsatz ---------- */
 function renderNone() {
-  if (S.E) return; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#bRp').hidden = true; $('#hT').textContent = NAME; $('#sub').textContent = SUB; ['#bEin', '#wx'].forEach(x => $(x).hidden = true);
-  const FW = fwRead();
-  $('#noneFw').innerHTML = FW ? `<button type="button" class="pri" id="bTake">Einsatz «${esc(FW.bez)}» von der Startseite übernehmen</button>` : '';
+  if (S.E) return; $('#elNeu').hidden = true; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#bRp').hidden = true; $('#hT').textContent = NAME; $('#sub').textContent = SUB; ['#bEin', '#wx'].forEach(x => $(x).hidden = true);
+  const FW = fwRead(), lauf = S.list.filter(e => !e.closed);
+  $('#vNone h2').textContent = lauf.length ? 'Kein Einsatz geöffnet' : 'Kein laufender Einsatz';
+  $('#noneFw').innerHTML = FW && !S.list.some(e => e.closed && (e.id === FW.el_id || e.id === 'fw' + FW.t)) ? `<button type="button" class="pri" id="bTake">Einsatz «${esc(FW.bez)}» von der Startseite übernehmen</button>` : '';
   const open = S.list.filter(e => !e.closed);
   $('#noneList').innerHTML = open.length ? '<li class="sec">LAUFENDE EINSÄTZE</li>' + open.map(e => `<li><button type="button" data-k="${e.id}"><span><b>${esc(e.bez)}</b><small>${esc(e.adr || '')} · eröffnet ${dt(e.t)}</small></span></button></li>`).join('') : '';
 }
 $('#vNone').addEventListener('click', e => { if (e.target.id === 'bTake') return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
-$('#bSw').onclick = () => { ntOpen(null); ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF', 'ap'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.ap = null; S.key = null; LP.set('cur', null); renderNone(); };
+$('#bSw').onclick = () => { S.wahl = true; zu(); renderNone(); };
 
 /* ---------- Darstellung ---------- */
 function render() {
   if (!S.E) return renderNone();
-  $('#vNone').hidden = true; $('#vMain').hidden = false; $('#bRh').hidden = false;
   const E = S.E;
+  $('#vNone').hidden = true; $('#vMain').hidden = false; $('#bRh').hidden = !!E.closed; renderNeu();
   // Einsatzangaben im roten Kopf: Name gross, darunter Adresse · Einsatzleiter · eröffnet
   $('#hT').textContent = E.bez + (E.closed ? ' · beendet' : ''); $('#hT').title = E.bez;
   $('#sub').textContent = [E.adr || 'ohne Adresse', 'EL ' + (E.el || '–'), 'eröffnet ' + dt(E.t)].join(' · ');
@@ -1590,8 +1618,8 @@ if (!FU) $('#bEnd').onclick = () => {
   const pf = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => i.pflicht && !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => c.name + ': ' + i.text));
   const pz = pzText(), vm = VM ? VM.text() : [];
   if (!confirm((vm.length ? `Noch vermisst:\n- ${vm.join('\n- ')}\n\n` : '') + (pf.length ? `Noch offene Pflichtpunkte:\n- ${pf.join('\n- ')}\n\n` : '') + (pz.length ? `Noch offene Pendenzen:\n- ${pz.join('\n- ')}\n\n` : '') + 'Einsatz in der Kachel «Einsatzleiter» beenden?')) return;
-  upd({ closed: true, end: Date.now() }); jEntry('Einsatzleiter-Übersicht beendet' + (pf.length ? ` (offen: ${pf.join('; ')})` : '') + (pz.length ? ` (offene Pendenzen: ${pz.join('; ')})` : '') + (vm.length ? ` (noch vermisst: ${vm.join('; ')})` : ''), 'auto');
-  $('#bSw').click();
+  upd({ closed: true, end: Date.now() }); S.E.closed = true; jEntry('Einsatzleiter-Übersicht beendet' + (pf.length ? ` (offen: ${pf.join('; ')})` : '') + (pz.length ? ` (offene Pendenzen: ${pz.join('; ')})` : '') + (vm.length ? ` (noch vermisst: ${vm.join('; ')})` : ''), 'auto');
+  if ($('#dEin').open) $('#dEin').close(); beendetWeg();
 };
 
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
