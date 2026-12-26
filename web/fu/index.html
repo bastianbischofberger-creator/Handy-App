@@ -153,7 +153,8 @@ main{max-width:1600px}
 .it.on{color:var(--mute);font-weight:500}.it.on .bx{background:var(--ok);border-color:var(--ok)}.it.on .tx{text-decoration:line-through}
 .it .tx{flex:1}.it .tm{flex:none;font-size:12px;color:var(--mute);white-space:nowrap;padding-top:4px;max-width:30%;overflow:hidden;text-overflow:ellipsis}
 .ck .ft{display:flex;justify-content:flex-end;padding:4px 8px 8px}.ck .ft button{min-height:34px;font-size:13.5px}
-.addcl{display:flex;gap:8px}.addcl select{margin:0}
+.addcl{display:flex;gap:8px;min-width:0;flex:1}.addcl select{margin:0;width:100%;min-width:0;font-weight:600;text-overflow:ellipsis}
+.addcl select.neu{border:2px solid var(--red);color:var(--red)}
 .log{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}
 .log li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:14.5px}
 .log li time{font-weight:700;font-variant-numeric:tabular-nums}.log li small{display:block;color:var(--mute);font-size:12.5px;margin-top:1px}
@@ -422,7 +423,7 @@ dialog.bid[open]{display:flex}
   <section id="vMain" hidden>
     <div class="wgbar" id="wgBar" hidden><span><b>Felder anordnen</b> Feld ziehen zum Verschieben · Breite und Höhe mit − / +</span><button type="button" data-a="std">Standard wiederherstellen</button><button type="button" class="pri" data-a="fertig">Fertig</button></div>
     <div class="wg" id="wg">
-        <section class="card" data-feld="checklisten"><h2>Checklisten <span class="addcl"><select id="selCl" aria-label="Checkliste hinzufügen"></select></span></h2><div class="wgb" id="cls"></div></section>
+        <section class="card" data-feld="checklisten"><h2>Checklisten <span id="clN" class="mute" style="font-size:16px;flex:none"></span><span class="addcl"><select id="selCl" aria-label="Checkliste hinzufügen"></select></span></h2><div class="wgb" id="cls"></div></section>
         <section class="card" data-feld="cllog"><h2>Journal Checklisten</h2><ul class="log wgb" id="clLog"></ul></section>
         <section class="card" data-feld="bau"><h2>Gebäude · Atemschutz <a class="btn" href="../asue/" title="Atemschutzüberwachung öffnen">Öffnen</a></h2><div class="wgb" id="bau"></div></section>
         <section class="card" data-feld="lage"><h2>Lage <a class="btn" href="../#einsatz">Lagekarte öffnen</a></h2><div id="map"></div></section>
@@ -536,7 +537,7 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwmayday.js?v=2"></script>
 <script src="../shared/fwelw.js?v=10"></script>
 <script src="../einsatzleiter/felder.js?v=27"></script>
-<script type="module" src="../einsatzleiter/app.js?v=1.47.0"></script>
+<script type="module" src="../einsatzleiter/app.js?v=1.48.0"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>

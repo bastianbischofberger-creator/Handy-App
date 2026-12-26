@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.47.0';
+const VERSION = '1.48.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -214,24 +214,44 @@ function shownCl() {
   return [...auto, ...man];
 }
 const open = new Set();
+// Immer nur EINE Checkliste sichtbar (Bastian 2026-12-26: «sehr unübersichtlich»). Das Auswahlfeld zeigt oben die Checklisten dieses
+// Einsatzes mit Stand (2/10) – Tipp = diese anzeigen und hingleiten –, darunter die übrigen zum Hinzufügen. Wahl pro Gerät und Einsatz.
+// Neu dazugekommene (z. B. Stichwort passt) bekommen «● neu», bis man sie einmal angesehen hat. Die anderen bleiben im DOM (hidden) für die Kurzansicht.
+const clSel = () => LP.get('clsel-' + S.key), clSeen = () => { try { return new Set(JSON.parse(LP.get('clseen-' + S.key) || '[]')); } catch (e) { return new Set(); } };
+const clSetSeen = set => LP.set('clseen-' + S.key, JSON.stringify([...set]));
 function renderCl() {
   const E = S.E, ticks = E.ticks || {}, list = shownCl();
+  const st = list.map(({ c }) => { const all = FWCL.items(c.text); return { id: c.id, done: all.filter(i => ticks[tkey(c.id, i.id)]).length, n: all.length }; });
+  let cur = clSel(); if (!list.some(x => x.c.id === cur)) { const f = st.find(x => x.done < x.n) || st[0]; cur = f ? f.id : ''; }
+  const seen = clSeen(); if (!LP.get('clseen-' + S.key)) { list.forEach(x => seen.add(x.c.id)); clSetSeen(seen); } // erster Blick: alles bekannt
+  if (cur && !seen.has(cur)) { seen.add(cur); clSetSeen(seen); }
   $('#cls').innerHTML = list.map(({ c, why }) => {
     const secs = FWCL.parse(c.text), all = secs.flatMap(s => s.items), done = all.filter(i => ticks[tkey(c.id, i.id)]).length, pfo = all.some(i => i.pflicht && !ticks[tkey(c.id, i.id)]);
     const isOpen = open.has(c.id) || (!open.has('x' + c.id) && done < all.length);
-    return `<details class="ck${pfo ? ' pfo' : ''}" data-c="${c.id}"${isOpen ? ' open' : ''}><summary><b>${esc(c.name)}</b><span class="why${why ? '' : ' man'}" title="${why ? 'Treffer: ' + esc(why) : 'von Hand hinzugefügt'}">${why ? esc(why) : 'manuell'}</span><small>${done}/${all.length}</small></summary>
+    return `<details class="ck${pfo ? ' pfo' : ''}" data-c="${c.id}"${isOpen ? ' open' : ''}${c.id === cur ? '' : ' hidden'}><summary><b>${esc(c.name)}</b><span class="why${why ? '' : ' man'}" title="${why ? 'Treffer: ' + esc(why) : 'von Hand hinzugefügt'}">${why ? esc(why) : 'manuell'}</span><small>${done}/${all.length}</small></summary>
       <div class="pbar"><i style="width:${all.length ? Math.round(done / all.length * 100) : 0}%"></i></div>
       ${secs.map(s => `${s.title ? `<h4>${esc(s.title)}</h4>` : ''}${s.items.map(i => { const t = ticks[tkey(c.id, i.id)];
         return `<button type="button" class="it${i.pflicht ? ' pf' : ''}${t ? ' on' : ''}" data-i="${i.id}"><span class="bx">${t ? '✓' : ''}</span><span class="tx">${esc(i.text)}</span>${t ? `<span class="tm">${hm(t.t)} ${esc(t.by || '')}</span>` : ''}</button>`; }).join('')}`).join('')}
       <div class="ft"><button type="button" data-hide="${c.id}" class="ghost">Ausblenden</button></div></details>`;
   }).join('') || (!S.cl.length ? `<p class="empty">Noch keine Checklisten angelegt. Eigene in der App <a href="../checkliste/">Checklisten</a> erstellen oder Muster einfügen unter <a href="../einstellungen/">Einstellungen › Muster / Demo</a>.</p>` : '') || `<p class="empty">Keine Checkliste passt zum Stichwort «${esc(FWMatch.einsatzText(eText()))}». Oben rechts eine Checkliste wählen oder die Alarmstufe ergänzen.</p>`;
-  const shown = new Set(list.map(x => x.c.id));
-  $('#selCl').innerHTML = '<option value="">+ Checkliste</option>' + S.cl.filter(c => !shown.has(c.id)).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  const shown = new Set(list.map(x => x.c.id)), rest = S.cl.filter(c => !shown.has(c.id)), neu = list.filter(x => !seen.has(x.c.id)).length;
+  const opt = ({ c }, i) => { const x = st[i]; return `<option value="${c.id}"${c.id === cur ? ' selected' : ''}>${seen.has(c.id) ? '' : '● neu · '}${esc(c.name)} ${x.done}/${x.n}${x.n && x.done >= x.n ? ' ✓' : ''}</option>`; };
+  $('#selCl').innerHTML = (list.length ? `<optgroup label="Checklisten im Einsatz${neu ? ` (${neu} neu)` : ''}">${list.map(opt).join('')}</optgroup>` : '<option value="" selected>+ Checkliste</option>')
+    + (rest.length ? `<optgroup label="+ Checkliste hinzufügen">${rest.map(c => `<option value="add:${c.id}">+ ${esc(c.name)}</option>`).join('')}</optgroup>` : '');
+  $('#selCl').classList.toggle('neu', !!neu);
+  $('#clN').textContent = list.length > 1 ? `(${list.length})` : '';
+  $('#selCl').setAttribute('aria-label', 'Checkliste wählen oder hinzufügen');
+}
+function clZeige(id) {
+  LP.set('clsel-' + S.key, id); open.add(id); open.delete('x' + id); renderCl();
+  const d = $(`#cls details[data-c="${id}"]`), box = $('#cls'); if (!d) return;
+  box.scrollTo ? box.scrollTo({ top: 0, behavior: 'smooth' }) : (box.scrollTop = 0); // Feld mit eigener Scrollfläche: an den Anfang der Liste
+  const card = d.closest('.card'); if (card) { const r = card.getBoundingClientRect(); if (r.top < 0 || r.top > innerHeight - 120) card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
 $('#cls').addEventListener('toggle', e => { const d = e.target.closest('details[data-c]'); if (!d) return; const id = d.dataset.c; if (d.open) { open.add(id); open.delete('x' + id); } else { open.delete(id); open.add('x' + id); } }, true);
 $('#cls').addEventListener('click', e => {
   const h = e.target.closest('[data-hide]');
-  if (h) { const id = h.dataset.hide; upd({ hidden: F.arrayUnion(id), extra: F.arrayRemove(id) }); return; }
+  if (h) { const id = h.dataset.hide; if (clSel() === id) LP.set('clsel-' + S.key, null); upd({ hidden: F.arrayUnion(id), extra: F.arrayRemove(id) }); return; }
   const b = e.target.closest('[data-i]'); if (!b || !S.E || S.E.closed) return;
   const cid = b.closest('[data-c]').dataset.c, c = S.cl.find(x => x.id === cid); if (!c) return;
   const it = FWCL.items(c.text).find(i => i.id === b.dataset.i); if (!it) return;
@@ -246,7 +266,10 @@ $('#cls').addEventListener('click', e => {
     jEntry(`☑ Checkliste ${c.name}: ${it.text}`, 'checkliste');
   }
 });
-$('#selCl').addEventListener('change', e => { const id = e.target.value; if (!id) return; upd({ extra: F.arrayUnion(id), hidden: F.arrayRemove(id) }); open.add(id); e.target.value = ''; });
+$('#selCl').addEventListener('change', e => { const v = e.target.value; if (!v) return;
+  if (v.startsWith('add:')) { const id = v.slice(4); const seen = clSeen(); seen.add(id); clSetSeen(seen); upd({ extra: F.arrayUnion(id), hidden: F.arrayRemove(id) }); clZeige(id); return; }
+  clZeige(v);
+});
 function renderClLog() {
   const t = Object.values(S.E.ticks || {}).sort((a, b) => b.t - a.t);
   $('#clLog').innerHTML = t.map(x => `<li><time>${hm(x.t)}</time><span>☑ <b>${esc(x.cl)}</b>: ${esc(x.txt)} <small>· ${esc(x.by || '')}</small></span></li>`).join('') || '<li class="empty" style="display:block">Noch nichts abgehakt.</li>';
