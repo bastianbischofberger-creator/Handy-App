@@ -236,7 +236,7 @@ function lkData(D) { try { return D.lk ? JSON.parse(D.lk.d) : null; } catch (e) 
 function renderE() {
   const D = S.D, g = S.cur, sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
   const nE = sum(D.journale, j => j.eintraege.length), nF = sum(D.bilder, b => b.fotos.length), nT = sum(D.asue, a => a.teams.length), nA = sum(D.mf, m => m.auftraege.length);
-  const lk = lkData(D), nL = lk ? (lk.symbols || []).length + (lk.lines || []).length : 0;
+  const lk = lkData(D), nL = lk ? (lk.symbols || []).length + (lk.lines || []).length + (lk.circles || []).length + (lk.measures || []).length : 0;
   const cl = D.el ? Object.values(D.el.ticks || {}).filter(Boolean).length : 0;
   const stat = (tab, k, n, label, sub) => `<button type="button" class="stat" data-go="${tab}" style="--k:${SRC[k][1]}"><b>${n}</b><span>${esc(label)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
   $('#eStats').innerHTML = [

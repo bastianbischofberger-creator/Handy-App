@@ -99,6 +99,9 @@ function axisDecor(L, map, layer, latlngs, color, k) {
 const REF_ZOOM = 17;
 const needsCasing = c => c === '#FFFFFF' || c === '#FFD600';
 const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtM = m => (m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(m < 10000 ? 2 : 1).replace('.', ',') + ' km');
+// Punkt im Abstand r (Meter) nordöstlich der Mitte: dort steht die Meter-Angabe (wie in der Lagekarte)
+const ringPoint = (c, r) => [c.latitude + (r * Math.SQRT1_2) / 111320, c.longitude + (r * Math.SQRT1_2) / (111320 * Math.cos((c.latitude * Math.PI) / 180))];
 function drawReadOnly(L, map, layer, d, opt) {
   if (!d) return;
   const z = map.getZoom(), lt = id => LINE_TYPES.find(t => t.id === id) || LINE_TYPES[0];
@@ -141,6 +144,29 @@ function drawReadOnly(L, map, layer, d, opt) {
     }
     L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html, iconSize: [box, box], iconAnchor: [box / 2, box / 2] }) }).addTo(layer);
   });
+  // Messungen (Feuerwehr, Lagekarte › Werkzeug › Distanz messen): gestrichelte Linie, Meter pro Strecke, bei mehreren Strecken Total
+  const tag = (ll, txt) => L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: '', iconSize: [0, 0], iconAnchor: [0, 0],
+    html: `<div style="position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:800 12px Arial,Helvetica,sans-serif;padding:1px 6px;border-radius:10px;background:#fff;color:#1f2a44;border:2px solid #1f2a44">${escH(txt)}</div>` }) }).addTo(layer);
+  (d.measures || []).forEach(ms => {
+    const pts = (ms && ms.points || []).filter(q => q && typeof q.latitude === 'number').map(q => [q.latitude, q.longitude]); if (pts.length < 2) return;
+    L.polyline(pts, { interactive: false, color: '#fff', weight: 7, opacity: .9 }).addTo(layer);
+    L.polyline(pts, { interactive: false, color: '#1f2a44', weight: 3.5, dashArray: '9 7' }).addTo(layer);
+    let tot = 0;
+    pts.forEach((p, i) => { L.circleMarker(p, { radius: 5, interactive: false, color: '#1f2a44', weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(layer);
+      if (i) { const dd = map.distance(pts[i - 1], p); tot += dd; tag([(p[0] + pts[i - 1][0]) / 2, (p[1] + pts[i - 1][1]) / 2], fmtM(dd)); } });
+    if (pts.length > 2) tag(pts[pts.length - 1], 'Total ' + fmtM(tot));
+  });
+  // Gefahrenradius (Feuerwehr) bzw. Radius-Kreise (Polizei): Mitte + ein oder mehrere Radien in Metern, gleich wie in der Lagekarte
+  (d.circles || []).forEach(c => {
+    if (!c || !c.coordinate || !Array.isArray(c.radii)) return;
+    const ctr = [c.coordinate.latitude, c.coordinate.longitude], rs = c.radii.filter(r => typeof r === 'number' && r > 0).sort((a, b) => a - b);
+    rs.forEach((r, i) => {
+      L.circle(ctr, { radius: r, interactive: false, color: '#D32F2F', weight: 2.5, dashArray: '8 6', fillColor: '#D32F2F', fillOpacity: i === 0 ? 0.12 : 0.06 }).addTo(layer);
+      L.marker(ringPoint(c.coordinate, r), { interactive: false, keyboard: false, icon: L.divIcon({ className: '', iconSize: [0, 0], iconAnchor: [0, 0],
+        html: `<div style="position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:800 12px Arial,Helvetica,sans-serif;padding:2px 7px;border-radius:10px;background:#D32F2F;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35)">${fmtM(r)}</div>` }) }).addTo(layer);
+    });
+    L.circleMarker(ctr, { radius: 6, interactive: false, color: '#fff', weight: 3, fillColor: '#D32F2F', fillOpacity: 1 }).addTo(layer);
+  });
   if (d.pin && d.pin.latitude != null && !(opt && opt.noPin)) {
     L.marker([d.pin.latitude, d.pin.longitude], { interactive: false, icon: L.divIcon({ className: '', html: '<div style="width:18px;height:18px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#d32f2f;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)"></div>', iconSize: [18, 18], iconAnchor: [9, 18] }) }).addTo(layer);
   }
@@ -150,6 +176,9 @@ function bounds(d) {
   const p = []; if (!d) return null;
   (d.symbols || []).forEach(s => s.coordinate && p.push([s.coordinate.latitude, s.coordinate.longitude]));
   (d.lines || []).forEach(l => (l.points || []).forEach(q => p.push([q.latitude, q.longitude])));
+  (d.measures || []).forEach(m => (m && m.points || []).forEach(q => q && p.push([q.latitude, q.longitude])));
+  (d.circles || []).forEach(c => { if (!c || !c.coordinate || !Array.isArray(c.radii) || !c.radii.length) return; const r = Math.max(...c.radii);
+    p.push(ringPoint(c.coordinate, r), ringPoint(c.coordinate, -r)); });
   if (d.pin && d.pin.latitude != null) p.push([d.pin.latitude, d.pin.longitude]);
   if (!p.length) return null;
   return [[Math.min(...p.map(x => x[0])), Math.min(...p.map(x => x[1]))], [Math.max(...p.map(x => x[0])), Math.max(...p.map(x => x[1]))]];
@@ -209,5 +238,5 @@ function addressAt(lat, lng) {
   adrCache[k] = p; p.then(v => { if (v == null) delete adrCache[k]; });   // nichts gefunden / kein Netz: später nochmals fragen
   return p;
 }
-window.LAGE_TYPEN = { drawReadOnly, axisDecor, bounds, applyAP, addressAt, AP_IDS,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
+window.LAGE_TYPEN = { drawReadOnly, fmtM, ringPoint, axisDecor, bounds, applyAP, addressAt, AP_IDS,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
 })();

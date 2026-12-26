@@ -109,6 +109,11 @@ section[data-feld="absperr"]{display:flex;flex-direction:column}
 .abbar i,.abl i{display:inline-block;width:16px;height:16px;border:2px dashed #D32F2F;border-radius:3px;flex:none}
 .abbar i{margin-right:2px}
 i.sperrzone{background:rgba(255,228,92,.7)}i.gefahrenzone{background:rgba(232,96,60,.7)}
+i.radius{border-radius:50%;background:rgba(211,47,47,.15)}
+.abbar .abrad{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:400}
+.abbar .abradc{flex:none;display:flex;flex-wrap:wrap;gap:4px}
+.abradc button{min-width:52px;font-weight:700}.abradc button.on{background:#e3f0fd;border-color:#1565C0;color:#0d47a1}
+#abRadF{display:flex;align-items:center;gap:4px}#abRadF input{width:110px;min-height:38px;padding:4px 8px;font-size:15px}
 .abmap{flex:1 1 auto;min-height:180px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
 .abmap.zeichnen{outline:3px solid var(--red);outline-offset:-3px;cursor:crosshair}
 .abl{list-style:none;margin:6px 0 0;padding:0;flex:none;display:flex;flex-wrap:wrap;gap:4px 12px}
@@ -123,3 +128,18 @@ i.sperrzone{background:rgba(255,228,92,.7)}i.gefahrenzone{background:rgba(232,96
 .cgst li b{display:block;font:700 15px/1.25 Barlow,sans-serif}.cgst li span{font-size:13px;color:var(--mute)}
 .cgst li.on{background:light-dark(#ffe9c7,#3a2a12);margin:0 -9px;padding:3px 9px}
 .cgw{margin:6px 0 0;padding:5px 8px;border-radius:5px;background:var(--red);color:#fff;font-weight:700;font-size:13.5px}
+/* Feld Gefahrgut: klein (Höhe 1–3) nur die Kurzfassung, ab Höhe 4 ausführlich */
+.cgkurz{display:flex;flex-direction:column;gap:3px}
+.cgkurz p{margin:0}
+.cgk1{font:700 19px/1.15 "Barlow Condensed",sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cgk2{font-size:14px;font-weight:600}.cgk3{font-size:12.5px;color:var(--mute)}
+.cgx{background:#111;color:#fff;border-radius:5px;padding:3px 8px;font-weight:700;font-size:13.5px}
+.cgkurz .cgw{margin:0}
+section[data-feld="gefahrgut"] .cgdet{display:none}
+section[data-feld="gefahrgut"]:is([data-h="4"],[data-h="5"],[data-h="6"]) .cgdet{display:block}
+section[data-feld="gefahrgut"]:is([data-h="4"],[data-h="5"],[data-h="6"]) .cgkurz{display:none}
+.wg>.card .cgg .ctafel input:not([type=checkbox]):not([type=radio]){font-size:34px;padding:0;min-height:0}
+.abricht{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 100%;order:1}
+.abricht button{width:40px;min-height:40px;padding:0}.abricht button.on{background:#111;color:#fff;border-color:#111}
+.abwind svg{width:44px;height:44px;color:#111;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff)}
+.abl .abwi{display:inline-grid;place-items:center;width:20px;height:20px}.abl .abwi svg{width:18px;height:18px}
