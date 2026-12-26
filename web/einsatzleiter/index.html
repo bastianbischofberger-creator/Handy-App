@@ -390,6 +390,10 @@ dialog.bid[open]{display:flex}
 /* Mayday aus der Atemschutzüberwachung: Streifen über allen Feldern (gelb-schwarz wie der Atemschutznotfall) */
 .elmay{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;margin:0 0 10px;padding:6px 12px;border-radius:12px;border:7px solid transparent;background:linear-gradient(#16181a,#16181a) padding-box,repeating-linear-gradient(-45deg,#ffe600 0 14px,#16181a 14px 28px) border-box;color:#fff;font:600 16px Barlow,sans-serif}
 .elmay[hidden]{display:none}
+.elneu{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:0 0 10px;padding:8px 12px;border-radius:12px;border:3px solid var(--red);background:var(--card);color:var(--ink);font:600 16px Barlow,sans-serif}
+.elneu[hidden]{display:none}
+.elneu .tx{flex:1 1 220px;min-width:0}
+.elneu b{color:var(--red)}
 .elmay .t{font:800 28px/1 "Barlow Condensed",sans-serif;color:#ffe600;letter-spacing:.06em}
 .elmay .tm{font:800 28px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .elmay .tx{flex:1 1 220px;min-width:0}
@@ -412,6 +416,7 @@ dialog.bid[open]{display:flex}
 </header>
 <main>
 <div class="elmay" id="elMay" hidden></div>
+<div class="elneu" id="elNeu" hidden></div>
 
   <section id="vNone" class="card" hidden>
     <h2>Kein Einsatz geöffnet</h2>
@@ -539,7 +544,7 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwmayday.js?v=3"></script>
 <script src="../shared/fwelw.js?v=12"></script>
 <script src="felder.js?v=30"></script>
-<script type="module" src="app.js?v=1.52.0"></script>
+<script type="module" src="app.js?v=1.53.0"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
