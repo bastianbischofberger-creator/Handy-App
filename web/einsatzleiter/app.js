@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.48.0';
+const VERSION = '1.49.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -1099,7 +1099,7 @@ const AP_FLD = 'ap';
 function lkDraw(pend) {
   const LT = window.LAGE_TYPEN; if (!LT) return S.lk && S.lk.dr;
   if (!S.lk && !S.ap && !pend) return null;
-  const d = JSON.parse(JSON.stringify(S.lk && S.lk.dr ? { symbols: S.lk.dr.symbols || [], lines: S.lk.dr.lines || [], pin: S.lk.dr.pin || null } : { symbols: [], lines: [] }));
+  const d = JSON.parse(JSON.stringify(S.lk && S.lk.dr ? { symbols: S.lk.dr.symbols || [], lines: S.lk.dr.lines || [], circles: S.lk.dr.circles || [], measures: S.lk.dr.measures || [], pin: S.lk.dr.pin || null } : { symbols: [], lines: [] }));
   const apT = Object.assign({}, S.lk && S.lk.apT);
   if (S.ap) LT.applyAP(d, S.ap, apT);
   if (pend) LT.applyAP(d, pend, {});
@@ -1219,7 +1219,7 @@ function apDraw() {
   if (!AE.map) return; const LT = LAGE_TYPEN; AE.lay.clearLayers();
   // übrige Skizze nur zur Orientierung (ohne die 6 Punkte)
   const d = lkDraw(AE.pend) || { symbols: [], lines: [] };
-  const rest = { symbols: d.symbols.filter(s => !LT.AP_IDS.includes(s.typeId)), lines: d.lines.filter(l => l.typeId !== 'rettungsachse'), pin: d.pin };
+  const rest = { symbols: d.symbols.filter(s => !LT.AP_IDS.includes(s.typeId)), lines: d.lines.filter(l => l.typeId !== 'rettungsachse'), circles: d.circles, measures: d.measures, pin: d.pin };
   LT.drawReadOnly(L, AE.map, AE.lay, rest, { noPin: S.E.lat != null });
   if (S.E.lat != null) L.marker([S.E.lat, S.E.lng], { interactive: false, icon: L.divIcon({ className: '', html: '<div style="width:20px;height:20px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c8102e;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)"></div>', iconSize: [20, 20], iconAnchor: [10, 20] }) }).addTo(AE.lay);
   apStand(AE.pend).forEach(r => {

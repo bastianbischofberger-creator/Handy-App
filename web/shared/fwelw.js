@@ -123,7 +123,7 @@
     /* Bausteine (für die Felder und für die Folien der Rapporte) */
     function skizze() {
       const LT = window.LAGE_TYPEN; if (!LT) return null;
-      const lk = S.src.lk, dr = JSON.parse(JSON.stringify(lk ? { symbols: lk.dr.symbols || [], lines: lk.dr.lines || [], pin: lk.dr.pin || null } : { symbols: [], lines: [] }));
+      const lk = S.src.lk, dr = JSON.parse(JSON.stringify(lk ? { symbols: lk.dr.symbols || [], lines: lk.dr.lines || [], circles: lk.dr.circles || [], measures: lk.dr.measures || [], pin: lk.dr.pin || null } : { symbols: [], lines: [] }));
       const apT = Object.assign({}, lk && lk.apT); if (S.src.ap) LT.applyAP(dr, S.src.ap, apT);
       return dr;
     }

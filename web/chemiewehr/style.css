@@ -109,6 +109,11 @@ section[data-feld="absperr"]{display:flex;flex-direction:column}
 .abbar i,.abl i{display:inline-block;width:16px;height:16px;border:2px dashed #D32F2F;border-radius:3px;flex:none}
 .abbar i{margin-right:2px}
 i.sperrzone{background:rgba(255,228,92,.7)}i.gefahrenzone{background:rgba(232,96,60,.7)}
+i.radius{border-radius:50%;background:rgba(211,47,47,.15)}
+.abbar .abrad{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:400}
+.abbar .abradc{flex:none;display:flex;flex-wrap:wrap;gap:4px}
+.abradc button{min-width:52px;font-weight:700}.abradc button.on{background:#e3f0fd;border-color:#1565C0;color:#0d47a1}
+#abRadF{display:flex;align-items:center;gap:4px}#abRadF input{width:110px;min-height:38px;padding:4px 8px;font-size:15px}
 .abmap{flex:1 1 auto;min-height:180px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
 .abmap.zeichnen{outline:3px solid var(--red);outline-offset:-3px;cursor:crosshair}
 .abl{list-style:none;margin:6px 0 0;padding:0;flex:none;display:flex;flex-wrap:wrap;gap:4px 12px}
