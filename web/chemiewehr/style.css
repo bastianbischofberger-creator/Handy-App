@@ -87,3 +87,16 @@ dialog.dup input{font:15px Barlow,sans-serif;min-height:38px;padding:6px 10px;bo
 .cgg .ctafel input{-webkit-appearance:none;appearance:none;border:0;border-radius:0;background:transparent;box-shadow:none;height:100%}
 .cgg .ctafel input{font:700 34px/1 "Barlow Condensed",sans-serif;color:#111;letter-spacing:1px}
 .wg>.card .ctafel input:not([type=checkbox]){font-size:34px;padding:0;min-height:0}
+/* Feld Journal (gleich wie im Einsatzleiter) */
+.qj{display:flex;gap:6px;margin:0 0 4px;padding-bottom:6px;border-bottom:1px solid var(--line);flex:none}
+.qj input{flex:1;margin:0;font:15px Barlow,sans-serif;min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+.qj button{flex:none}.qj button.on{background:var(--fw-prio,#ffe600);color:var(--fw-prio-ink,#16181a);border-color:var(--fw-prio,#ffe600)}
+.qj .pri{background:var(--red);color:#fff;border-color:var(--red)}
+.qj :disabled{opacity:.5}
+.cjh{font-size:13px;margin:2px 0 4px}
+.log{list-style:none;margin:0;padding:0;overflow:auto}
+.log li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:4px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.log li.empty{display:block;color:var(--mute)}
+.log li time{font-weight:700;font-variant-numeric:tabular-nums}.log li time small.d{display:block;font-weight:400;font-size:11.5px;color:var(--mute)}
+.log li small{display:block;color:var(--mute);font-size:12.5px;margin-top:1px}
+.log li.prio span{background:var(--fw-prio,#ffe600);color:var(--fw-prio-ink,#16181a);font-weight:700;border-radius:4px;padding:0 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}.log li.prio span small{color:inherit;opacity:.8;font-weight:400}
