@@ -243,11 +243,11 @@
       if (b.dataset.a === 'std' && confirm('Alle Felder wieder in die Standard-Anordnung bringen?')) { LAY = std(); save(); apply(); }
     });
     // Kleines Symbol direkt auf der Seite (Bastian 2026-12-26): öffnet «Felder anordnen» ohne Umweg über das Menü.
-    // Unten links fest (unten rechts liegen die Stift-Knöpfe der Felder); im Anordnen-Modus ausgeblendet.
-    if (!$('#wgAnord')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'wgAnord'; b.className = 'wgAnord';
-      b.title = 'Felder anordnen'; b.setAttribute('aria-label', 'Felder anordnen'); b.innerHTML = ANORD_SVG; document.body.appendChild(b);
+    // Oben rechts über den Feldern, leicht farbig (Bastian 20:37); im Anordnen-Modus ausgeblendet.
+    if (!$('#wgAnord')) { const row = document.createElement('div'); row.className = 'wgAnR'; const b = document.createElement('button'); b.type = 'button'; b.id = 'wgAnord'; b.className = 'wgAnord';
+      b.title = 'Felder anordnen'; b.setAttribute('aria-label', 'Felder anordnen'); b.innerHTML = ANORD_SVG; row.appendChild(b); wg.before(row);
       b.addEventListener('click', () => FWFelder.edit(true)); }
-    const zeig = () => { const b = $('#wgAnord'), w = $('#wg'); if (b) b.hidden = edit || !w || !w.offsetParent; };
+    const zeig = () => { const b = $('#wgAnord'), w = $('#wg'); if (b) b.parentElement.hidden = edit || !w || !w.offsetParent; };
     setInterval(zeig, 1000); addEventListener('el-felder', zeig);
     addEventListener('fw-zugriff', apply);
     apply();
@@ -264,10 +264,11 @@
 .wgz{position:absolute;right:2px;bottom:2px;width:40px;height:30px;padding:0;margin:0;border:0;background:transparent;display:grid;place-items:end;padding:0 6px 4px 0;color:var(--mute);touch-action:none;z-index:6;border-radius:10px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .wgz{cursor:pointer;opacity:.6}.wgz:hover{opacity:1;color:var(--ink)}
 .wg>.card.aend .wgz{opacity:1;color:var(--c);background:transparent;cursor:ns-resize}.wg>.card.aend .wgz svg{background:color-mix(in srgb,var(--c) 16%,var(--card,#fff));border-radius:6px;padding:2px}
-.wgAnord{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:40;width:40px;height:40px;min-height:40px !important;padding:0 !important;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line,#d8d4ce) !important;background:var(--card,#fff) !important;color:var(--mute,#5b6166) !important;box-shadow:0 2px 8px rgba(0,0,0,.18);opacity:.8;-webkit-tap-highlight-color:transparent}
-.wgAnord:hover{opacity:1;color:var(--ink,#16181a) !important}
-body.wg-edit .wgAnord,.wgAnord[hidden]{display:none !important}
-@media print{.wgAnord{display:none}}
+.wgAnR{display:flex;justify-content:flex-end;margin:-4px 0 6px}.wgAnR[hidden]{display:none !important}
+.wgAnord{width:38px;height:38px;min-height:38px !important;padding:0 !important;display:grid;place-items:center;border-radius:50%;border:2px solid #1557c0 !important;background:#e3edfb !important;color:#1557c0 !important;-webkit-tap-highlight-color:transparent}
+.wgAnord:hover{background:#cfdff7 !important}
+body.wg-edit .wgAnR{display:none !important}
+@media print{.wgAnR{display:none}}
 .wgp{position:absolute;right:42px;bottom:2px;z-index:7;display:inline-flex;align-items:center;gap:3px;height:20px;min-height:20px !important;padding:0 7px 0 5px !important;border-radius:999px;border:0 !important;background:var(--c) !important;color:#fff !important;font:700 11px/1 Barlow,sans-serif !important;animation:none !important}
 .wgp svg{width:12px;height:12px}
 .wg>.card.aend{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}
