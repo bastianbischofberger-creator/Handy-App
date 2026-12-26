@@ -3,7 +3,7 @@
    (Inhalte in vorgehen-daten.js, fest in der App → geht auch ohne Internet).
    Fahrzeug › Lage › Antrieb → Gefahren + Schritte zum Abhaken (mit Uhrzeit), Skizze bei Brand.
    Originalseiten des Hefts nur für angemeldete Konten (Firestore «sr_heft»), Euro Rescue als eingebettete Webseite. */
-const VERSION = '2.0.2';
+const VERSION = '2.1.0';
 const H = window.SR_HEFT;
 const CFG = window.SR_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -38,13 +38,34 @@ $('#tabs').addEventListener('click', e => {
    log: Wegwechsel mit Uhrzeit (fürs Protokoll). */
 const SKEY = 'sr-vorgehen';
 let st = load(SKEY, null) || { weg: {}, haken: {}, log: [] };
-const persist = () => save(SKEY, st);
+/* REGEL «Checklisten sind immer gespiegelt» (Bastian 2026-12-26): angemeldet und mit offenem Einsatz im Einsatzleiter
+   liegen Weg, Häkchen und Wegwechsel in el_einsaetze/{id}.sr = { weg, haken, log } – gleich auf allen Geräten,
+   jede Änderung auch als Eintrag im Einsatzjournal. Sonst wie bisher nur auf diesem Gerät (sr-vorgehen). */
+const LIVE = { id: null, E: null };
+const live = () => !!(LIVE.id && LIVE.E && !LIVE.E.closed && fs);
+const leer = () => ({ weg: {}, haken: {}, log: [] });
+const persist = () => { if (!live()) save(SKEY, st); };
+const srRef = () => F.doc(fs, 'el_einsaetze', LIVE.id);
+const srJ = text => FWEinsatz.journal(F, fs, LIVE.id, 'Strassenrettung: ' + text, 'Strassenrettung', user);
+function liveSet(E) {
+  LIVE.E = E;
+  if (live()) { const r = (E && E.sr) || {}; st = { weg: r.weg || {}, haken: r.haken || {}, log: Array.isArray(r.log) ? r.log : [] }; }
+  else st = load(SKEY, null) || leer();
+  liveHinweis();
+}
+const liveText = () => !fbOk ? '' : live() ? `<span class="srlive on">● Gleich auf allen Geräten</span>` : `<span class="srlive">${user ? 'Kein offener Einsatz im Einsatzleiter: nur auf diesem Gerät' : 'Nicht angemeldet: nur auf diesem Gerät'}</span>`;
+let fbOk = false;
+function liveHinweis() { fbOk = true; renderVorgehen(); }
 const fw = () => { try { const e = JSON.parse(localStorage.getItem('fw-einsatz')); return e && e.bez ? e : null; } catch (e) { return null; } };
 const byId = (list, id) => list.find(x => x.id === id);
 const wegName = w => [w.f && byId(H.fahrzeug, w.f).name, w.l && byId(H.lage, w.l).name, w.a && byId(H.antrieb, w.a).name].filter(Boolean).join(' › ');
 function setWeg(w) {
-  st.weg = w;
-  if (w.f && w.l && w.a) { const n = wegName(w); const last = st.log[st.log.length - 1]; if (!last || last.weg !== n) st.log.push({ t: Date.now(), weg: n }); }
+  st.weg = w; let neu = null;
+  if (w.f && w.l && w.a) { const n = wegName(w); const last = st.log[st.log.length - 1]; if (!last || last.weg !== n) { neu = { t: Date.now(), weg: n }; st.log.push(neu); } }
+  if (live()) {
+    F.updateDoc(srRef(), new F.FieldPath('sr', 'weg'), w, ...(neu ? [new F.FieldPath('sr', 'log'), F.arrayUnion(neu)] : []), 'upd', Date.now()).catch(() => msg('Nicht gespeichert – Verbindung prüfen'));
+    if (neu) srJ('Weg ' + neu.weg);
+  }
   persist(); renderVorgehen(); scrollTo({ top: 0 });
 }
 
@@ -69,7 +90,7 @@ function wegLeiste(w) {
 }
 function einsatzInfo() {
   const F = fw(); const n = Object.keys(st.haken).length;
-  return `<p class="info">${F ? esc(F.bez) + (F.adr ? ' · ' + esc(F.adr) : '') : 'Kein aktiver Einsatz auf der Startseite'}${n ? ` · ${n} Schritt${n > 1 ? 'e' : ''} abgehakt` : ''}</p>`;
+  return `<p class="info">${F ? esc(F.bez) + (F.adr ? ' · ' + esc(F.adr) : '') : 'Kein aktiver Einsatz auf der Startseite'}${n ? ` · ${n} Schritt${n > 1 ? 'e' : ''} abgehakt` : ''}${liveText()}</p>`;
 }
 function frage(titel, opts, hinweis = '') {
   return `<div class="card frage"><h2>${esc(titel)}</h2><div class="wahl">${opts.map(o =>
@@ -168,14 +189,27 @@ $('#t-vorgehen').addEventListener('click', e => {
   const s = t.closest('[data-k]');
   if (s) {
     const k = s.dataset.k;
-    if (st.haken[k]) { if (!confirm('Schritt zurücksetzen?')) return; delete st.haken[k]; }
-    else { const E = H.wege[`${st.weg.f}/${st.weg.l}/${st.weg.a}`]; const txt = E.schritte.find(x => typeof x === 'string' && key(x) === k); st.haken[k] = { t: Date.now(), text: plain(txt || k), weg: wegName(st.weg) }; }
+    if (st.haken[k]) {
+      if (!confirm('Schritt zurücksetzen?')) return;
+      const was = st.haken[k]; delete st.haken[k];
+      if (live()) { F.updateDoc(srRef(), new F.FieldPath('sr', 'haken', k), F.deleteField(), 'upd', Date.now()).catch(() => {}); srJ('«' + was.text + '» zurückgesetzt'); }
+    } else {
+      const E = H.wege[`${st.weg.f}/${st.weg.l}/${st.weg.a}`]; const txt = E.schritte.find(x => typeof x === 'string' && key(x) === k);
+      const v = { t: Date.now(), text: plain(txt || k), weg: wegName(st.weg), by: FWEinsatz.wer(user) };
+      st.haken[k] = v;
+      if (live()) { F.updateDoc(srRef(), new F.FieldPath('sr', 'haken', k), v, 'upd', Date.now()).catch(() => msg('Nicht gespeichert – Verbindung prüfen')); srJ('☑ ' + v.text); }
+    }
     persist(); renderVorgehen(); return;
   }
   if (t.closest('#bEuro') || t.closest('#bEuro2')) return openEuro();
   if (t.closest('#bSkizze')) { const n = H.skizze.s[st.weg.f].brand; $('#skizzeBody').innerHTML = `<div class="card skizze" style="max-width:640px;margin:0 auto">${skizzeInhalt(n)}</div>`; return openVoll('vSkizze'); }
   if (t.closest('#bHeft')) return openHeft(t.closest('#bHeft').dataset.s.split(',').map(Number));
-  if (t.closest('#bReset')) { if (!confirm('Neu beginnen? Weg und alle Häkchen werden gelöscht.')) return; st = { weg: {}, haken: {}, log: [] }; persist(); renderVorgehen(); return; }
+  if (t.closest('#bReset')) {
+    if (!confirm(live() ? 'Neu beginnen? Weg und alle Häkchen werden auf allen Geräten gelöscht.' : 'Neu beginnen? Weg und alle Häkchen werden gelöscht.')) return;
+    st = leer();
+    if (live()) { F.updateDoc(srRef(), 'sr', leer(), 'upd', Date.now()).catch(() => {}); srJ('neu begonnen'); }
+    persist(); renderVorgehen(); return;
+  }
   if (t.closest('#bCopy')) return copyProtokoll();
 });
 async function copyProtokoll() {
@@ -296,6 +330,13 @@ async function upload(file) {
 
 renderTabs();
 renderVorgehen();
+// Spiegelung: angemeldet → dem Einsatz des Einsatzleiters folgen
+fb().then(() => {
+  liveHinweis();
+  let stop = null;
+  const go = () => { if (user && !stop) stop = FWEinsatz.folge(F, fs, (id, E) => { LIVE.id = id; liveSet(E); }); };
+  go(); A.onAuthStateChanged(auth, () => { go(); liveHinweis(); });
+}).catch(() => {});
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }

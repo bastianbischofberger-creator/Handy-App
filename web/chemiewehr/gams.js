@@ -7,10 +7,10 @@
    Ohne Anmeldung oder ohne Einsatz im Einsatzleiter: Häkchen nur auf diesem Gerät (Hinweis oben). */
 (function () {
 'use strict';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
-const LKEY = 'chemiewehr.gams', CID = FWCL.GAMS.id, AKTIV_MAX = 3 * 86400000;
+const LKEY = 'chemiewehr.gams', CID = FWCL.GAMS.id;
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -19,9 +19,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 3500); }
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
 const fw = () => { try { const e = JSON.parse(localStorage.getItem('fw-einsatz')); return e && e.bez ? e : null; } catch (e) { return null; } };
-const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
-  if (z) { const rolle = z.admin ? 'Administrator' : (z.rolle || ''), name = (z.name || '').trim(), r = (name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle); if (r) return r; }
-  return S.user ? S.user.email.split('@')[0] : 'Chemiewehr'; };
+const who = () => FWEinsatz.wer(S.user) || 'Chemiewehr';
 const tkey = id => CID + '~' + id;
 
 /* ---------- Häkchen nur auf diesem Gerät (Rückfall) ---------- */
@@ -31,7 +29,7 @@ const lSave = () => { try { localStorage.setItem(LKEY, JSON.stringify(L)); } cat
 let L = lLoad();
 
 let F = null, fs = null;
-const S = { user: null, vorlage: (FWCL.readCache() || []).find(c => c.id === CID) || null, list: [], id: null, E: null, err: '', ready: false };
+const S = { user: null, vorlage: (FWCL.readCache() || []).find(c => c.id === CID) || null, id: null, E: null, err: '', ready: false };
 const vorlage = () => S.vorlage && S.vorlage.text ? S.vorlage : FWCL.GAMS;
 const live = () => !!(S.id && S.E && !S.E.closed && fs);
 const ticks = () => live() ? Object.fromEntries(Object.entries(S.E.ticks || {}).filter(([k]) => k.startsWith(CID + '~')).map(([k, v]) => [k.slice(CID.length + 1), v])) : L.ticks;
@@ -57,10 +55,7 @@ function render() {
   $('#bNeu').hidden = live();   // im Einsatz: zurücknehmen nur einzeln (wie im Einsatzleiter)
 }
 
-function jEntry(text) {
-  const now = Date.now(), id = uid();
-  F.setDoc(F.doc(fs, 'journale', S.id, 'eintraege', id), { id, t: now, text, src: 'checkliste', who: who(), dev: 'Chemiewehr', created: now }).catch(fail);
-}
+const jEntry = text => FWEinsatz.journal(F, fs, S.id, text, 'Chemiewehr', S.user);
 $('#list').addEventListener('click', ev => {
   const b = ev.target.closest('[data-i]'); if (!b) return;
   const c = vorlage(), it = FWCL.items(c.text).find(i => i.id === b.dataset.i); if (!it) return;
@@ -88,20 +83,6 @@ $('#bCopy').addEventListener('click', async () => {
 });
 const fail = e => { S.err = e && e.code === 'permission-denied' ? 'Kein Zugriff' : 'Sync-Fehler: ' + (e && (e.code || e.message)); msg(S.err); };
 
-/* ---------- Welcher Einsatz? ---------- */
-function waehle() {
-  const e = fw(), offen = S.list.filter(x => !x.closed && x.t && Date.now() - x.t < AKTIV_MAX);
-  if (e && e.el_id && S.list.some(x => x.id === e.el_id)) return e.el_id;
-  if (e && e.t) { const m = S.list.find(x => x.t === e.t || x.fw === 'fw-' + e.t); if (m) return m.id; }
-  return offen[0] ? offen[0].id : null;
-}
-let unE = null;
-function folge() {
-  const id = waehle(); if (id === S.id) return;
-  if (unE) { unE(); unE = null; }
-  S.id = id; S.E = null; render();
-  if (id) unE = F.onSnapshot(F.doc(fs, 'el_einsaetze', id), d => { S.E = d.exists() ? { id: d.id, ...d.data() } : null; render(); }, e => { fail(e); });
-}
 async function boot() {
   try {
     const [appM, Au, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
@@ -113,12 +94,11 @@ async function boot() {
       if (!S.user || F) { render(); return; }
       F = Fm; fs = db;
       F.onSnapshot(F.doc(fs, 'cl_vorlagen', CID), d => { S.vorlage = d.exists() ? { id: d.id, ...d.data() } : null; if (!d.exists() && !d.metadata.fromCache) FWCL.seed(F, fs, [], S.user.email); render(); }, () => {});
-      F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); folge(); }, fail);
+      FWEinsatz.folge(F, fs, (id, E) => { S.id = id; S.E = E; render(); });
     });
   } catch (e) { S.ready = true; render(); }
 }
-addEventListener('fw-einsatz', () => { if (fs) folge(); });
-addEventListener('storage', ev => { if (ev.key === 'fw-einsatz') { L = lLoad(); if (fs) folge(); else render(); } });
+addEventListener('storage', ev => { if (ev.key === 'fw-einsatz') { L = lLoad(); render(); } });
 render(); boot();
 window.GAMS_VERSION = VERSION;
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

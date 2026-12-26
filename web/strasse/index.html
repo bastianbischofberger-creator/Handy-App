@@ -6,6 +6,7 @@
 <script src="../shared/fwdemo.js?v=5"></script>
 <script src="../shared/fwzugriff.js?v=28" data-app="strasse"></script>
 <script src="../shared/fwfs.js?v=4"></script>
+<script src="../shared/fweinsatz.js?v=1"></script>
 <script src="../shared/fwschnell.js?v=18" data-app="strasse" defer></script>
 <script src="../shared/fwplattform.js?v=11"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -115,6 +116,7 @@ input{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:
 #msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:80;max-width:90vw}
 #msg:empty{display:none}
 @media(max-width:480px){.top h1{font-size:20px}.top h1 small{display:none}.wahl button{min-height:78px;font-size:20px}.steps button{font-size:17px}}
+.srlive{display:inline-block;margin-left:10px;font-size:12.5px;font-weight:600;color:var(--mute)}.srlive.on{color:var(--ok,#1d7a46)}
 </style>
 </head>
 <body>
@@ -147,7 +149,7 @@ input{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:
 <div id="msg"></div>
 <script src="config.js?v=1.0.0"></script>
 <script src="vorgehen-daten.js?v=2.0.2"></script>
-<script type="module" src="app.js?v=2.0.2&amp;fs=1"></script>
+<script type="module" src="app.js?v=2.1.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
