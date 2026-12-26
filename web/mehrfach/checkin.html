@@ -58,6 +58,7 @@ button.pri{background:var(--red);border-color:var(--red);color:#fff}button.ok{ba
 @media (prefers-reduced-motion:reduce){.beacon i{animation-duration:2.5s}}
 .auf .btns{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 button.blue{background:#1557c0;border-color:#1557c0;color:#fff}button.reko{background:#7a3db8;border-color:#7a3db8;color:#fff}
+.need{border:1px solid var(--line);border-radius:12px;margin:2px 0 12px;background:#fff}.need summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 14px;cursor:pointer}.need summary::-webkit-details-marker{display:none}.need summary>span{flex:1;display:flex;flex-direction:column;min-width:0}.need summary b{font-size:17px}.need summary small{color:var(--mute);font-size:14.5px;overflow-wrap:anywhere}.need summary small.on{color:var(--ink);font-weight:600}.need summary::after{content:"▾";font-size:20px;color:var(--mute);transition:transform .15s}.need[open] summary::after{transform:rotate(180deg)}.need>.chips,.need>label{margin-left:14px;margin-right:14px}.need>label{margin-bottom:14px}
 .step{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ink);border-radius:10px;padding:3px;margin:6px 0 12px}.step button{width:52px;min-height:46px;padding:0;border:0;font-size:24px}.step b{font:700 26px "Barlow Condensed",sans-serif;min-width:40px;text-align:center}
 .new{animation:pulse 1s ease-in-out 4}@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(200,16,46,.25)}}
 </style>
@@ -127,10 +128,15 @@ button.blue{background:#1557c0;border-color:#1557c0;color:#fff}button.reko{backg
     <h2 id="rmTitle"></h2>
     <div id="rmReko">
       <label><span id="rmLageL">Lagebeurteilung</span><textarea id="rmLage" rows="3" class="ta"></textarea></label>
-      <span class="mute" id="rmAdfL">Benötigte AdF</span>
-      <div class="step"><button type="button" id="rmMinus" aria-label="weniger">−</button><b id="rmAdf">0</b><button type="button" id="rmPlus" aria-label="mehr">+</button></div>
-      <span class="mute" id="rmMitL">Benötigte Mittel</span><div class="chips" id="rmMittel"></div>
-      <span class="mute" id="rmDauL">Geschätzte Dauer</span><div class="chips" id="rmDauer"></div>
+      <div class="mute" id="rmAdfL">Benötigte AdF</div>
+      <div><div class="step"><button type="button" id="rmMinus" aria-label="weniger">−</button><b id="rmAdf">0</b><button type="button" id="rmPlus" aria-label="mehr">+</button></div></div>
+      <details class="need" id="rmFzW"><summary><span><b id="rmFzL">Benötigte Fahrzeuge</b><small id="rmFzS">nichts gewählt</small></span></summary>
+        <div class="chips" id="rmFz"></div>
+        <label>Anderes Fahrzeug (Freitext)<input id="rmFzT" maxlength="200" placeholder="z. B. Hubretter, Wechselladefahrzeug"></label></details>
+      <details class="need" id="rmGeW"><summary><span><b id="rmGeL">Benötigte Mittel</b><small id="rmGeS">nichts gewählt</small></span></summary>
+        <div class="chips" id="rmGe"></div>
+        <label>Anderes Mittel (Freitext)<input id="rmGeT" maxlength="200" placeholder="z. B. 20 Sandsäcke, Ölbinder"></label></details>
+      <div class="mute" id="rmDauL">Geschätzte Dauer</div><div class="chips" id="rmDauer"></div>
     </div>
     <div id="rmErl">
       <label>Bemerkung (optional)<input id="rmText" placeholder="z. B. Baum entfernt, Strasse frei"></label>

@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.28.0';
+const VERSION = '0.29.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -311,13 +311,13 @@ function applyReply(c) {
     if (a.status === 'reko') { if (a.reko) a.reko.vorOrt = m.t; log(`Auftrag ${a.nr}: Reko vor Ort (${who}, Handy)`); }
     else if (a.status === 'bew' && a.sub !== 'vorort') { a.sub = 'vorort'; a.tVorOrt = m.t; log(`Auftrag ${a.nr}: vor Ort tätig (${who}, Handy)`); transportFrei(a, m.t); }
   } else if (m.typ === 'lage' && a.status === 'reko') {
-    a.lageReko = m.lage || ''; a.bedarf = { adf: m.adf || 0, m: m.mittel || {} }; a.dauer = m.dauer || ''; a.lageT = m.t;
+    a.lageReko = m.lage || ''; a.bedarf = { adf: m.adf || 0, m: m.mittel || {}, fzT: fr(m.fzT), mT: fr(m.mT) }; a.dauer = m.dauer || ''; a.lageT = m.t;
     log(`Auftrag ${a.nr}: Lagebeurteilung (${who}, Handy): ${m.lage || '–'} · Benötigt: ${bedarfText(a.bedarf) || '–'}${a.dauer ? ', ca. ' + a.dauer : ''}`);
   } else if (m.typ === 'rekoEnd' && a.status === 'reko') {
-    if (m.lage != null) { a.lageReko = m.lage; a.bedarf = { adf: m.adf || 0, m: m.mittel || {} }; a.dauer = m.dauer || ''; }
+    if (m.lage != null) { a.lageReko = m.lage; a.bedarf = { adf: m.adf || 0, m: m.mittel || {}, fzT: fr(m.fzT), mT: fr(m.mT) }; a.dauer = m.dauer || ''; }
     rekoFertig(a, m.t, !!m.keinEinsatz, `${who}, Handy`);
   } else if (m.typ === 'zw' && a.status === 'bew') {
-    zwischen(a, { t: m.t, text: m.text || '', adf: m.adf || 0, m: m.mittel || {}, rest: m.dauer || '', von: who });
+    zwischen(a, { t: m.t, text: m.text || '', adf: m.adf || 0, m: m.mittel || {}, fzT: fr(m.fzT), mT: fr(m.mT), rest: m.dauer || '', von: who });
   } else if (m.typ === 'erledigt' && a.status === 'bew') {
     finishA(a, { t: m.t, text: m.text || '', belassen: m.belassen || [], belassenFrei: m.belassenFrei || '', nach: !!m.nach, nachText: m.nachText || '', abholen: !!m.abholen, hid: 'ab_' + m.id, von: who + ', Handy', fid: 'fo_' + m.id });
   } else if (m.typ === 'text') { log(`Auftrag ${a.nr}: Meldung von ${who}: ${m.text}`); }
@@ -334,8 +334,8 @@ function rekoFertig(a, t, kein, von) {
 /* Zwischenmeldung mit Nachforderung / Restdauer */
 function zwischen(a, z) {
   a.zw = [...(a.zw || []), z];
-  const nach = bedarfText({ adf: z.adf, m: z.m });
-  if (nach) a.nachf = { adf: z.adf, m: z.m, t: z.t };
+  const nach = bedarfText(z);
+  if (nach) a.nachf = { adf: z.adf, m: z.m, fzT: z.fzT || '', mT: z.mT || '', t: z.t };
   log(`Auftrag ${a.nr}: Zwischenmeldung (${z.von})${z.text ? ': ' + z.text : ''}${nach ? ' · Nachforderung: ' + nach : ''}${z.rest ? ' · Restdauer ' + z.rest : ''}`);
 }
 /* Auftrag abschliessen – optional Material vor Ort belassen und/oder Nacharbeiten → Folgeauftrag */
@@ -390,9 +390,9 @@ function syncInbox() {
         rolle, fuehrung: lead === pid, fuehrungName: leadP ? pName(leadP) : '', team: [...ids].sort((x, y) => (y === lead) - (x === lead)).map(i => { const p = personal().find(x => x.id === i); return { v: p ? p.vorname : '?', n: p ? p.name : '', lead: i === lead }; }),
         mittel: rolle === 'disp' ? (a.assigned || []).filter(i => mittelAlle().some(m => m.id === i) || isDr(i)).map(resName).concat(a.extra ? [a.extra] : []) : [],
         bedarf: a.bedarf ? bedarfText(a.bedarf) : '', lageReko: a.lageReko || '', vorOrt: rolle === 'reko' ? !!(a.reko && a.reko.vorOrt) : a.sub === 'vorort',
-        lageT: rolle === 'reko' ? a.lageT || null : null, lage: rolle === 'reko' && a.lageT ? { text: a.lageReko || '', adf: (a.bedarf || {}).adf || 0, m: (a.bedarf || {}).m || {}, dauer: a.dauer || '' } : null,
+        lageT: rolle === 'reko' ? a.lageT || null : null, lage: rolle === 'reko' && a.lageT ? { text: a.lageReko || '', adf: (a.bedarf || {}).adf || 0, m: (a.bedarf || {}).m || {}, fzT: (a.bedarf || {}).fzT || '', mT: (a.bedarf || {}).mT || '', dauer: a.dauer || '' } : null,
         zwN: (a.zw || []).length, mittelList: (a.assigned || []).filter(i => mittelAlle().some(m => m.id === i)).map(i => ({ id: i, name: resName(i) })),
-        gattungen: [...gattungen(), ...gattungenG()], anh: (a.anh || []).filter(f => f.cloud).map(f => ({ id: f.id, name: f.name, type: f.type || '', size: f.size || 0 })),
+        gattungen: [...gattungen(), ...gattungenG()], gFz: gattungen(), gGe: gattungenG(), anh: (a.anh || []).filter(f => f.cloud).map(f => ({ id: f.id, name: f.name, type: f.type || '', size: f.size || 0 })),
         anhLokal: (a.anh || []).filter(f => !f.cloud).length, abholung: !!a.abholung, fzVorOrt: (a.assigned || []).some(i => mittelAlle().some(m => m.id === i)) };
     }
     const k = JSON.stringify(doc); if (inboxSent[c.id] === k) continue; inboxSent[c.id] = k;
@@ -467,7 +467,10 @@ function assignedText(a) {
   const ds = ids.filter(i => !ms.includes(i) && !ps.includes(i) && isDr(i));
   return [...ms.map(resName), ...ds.map(resName), ps.length ? ps.length + ' AdF' : '', a.extra || ''].filter(Boolean).join(' · ');
 }
-function bedarfText(b) { if (!b) return ''; const parts = []; if (b.adf) parts.push(b.adf + ' AdF'); Object.entries(b.m || {}).forEach(([g, n]) => n && parts.push((n > 1 ? n + '× ' : '') + g)); return parts.join(', '); }
+/* Bedarf: AdF, gezählte Fahrzeuge/Geräte (m) und je ein Freitext für andere Fahrzeuge (fzT) und andere Mittel (mT) */
+function bedarfText(b) { if (!b) return ''; const parts = []; if (b.adf) parts.push(b.adf + ' AdF'); Object.entries(b.m || {}).forEach(([g, n]) => n && parts.push((n > 1 ? n + '× ' : '') + g));
+  if (b.fzT) parts.push(b.fzT); if (b.mT) parts.push(b.mT); return parts.join(', '); }
+function fr(v) { return typeof v === 'string' ? v.trim().slice(0, 200) : ''; }
 function isReady(a) {
   if (a.status !== 'pendent' || !a.bedarf) return false;
   const b = a.bedarf; if (!b.adf && !Object.values(b.m || {}).some(Boolean)) return false;
@@ -1042,7 +1045,7 @@ function renderDetail() {
   const rows = [['Eingang', `${hm(a.tEin)} · ${a.quelle}`], ['Meldende Person', [a.melder, a.tel].filter(Boolean).join(' · ')], ['Beschreibung', a.text],
     ['Reko', a.reko ? `${a.reko.wer.join(', ')} · ${hm(a.reko.t)}${a.reko.vorOrt ? ' · vor Ort ' + hm(a.reko.vorOrt) : ''}${a.reko.tEnd ? ' · fertig ' + hm(a.reko.tEnd) : ''}` : ''], ['Lagebeurteilung', a.lageReko],
     ['Benötigt', a.bedarf ? bedarfText(a.bedarf) + (a.dauer ? ' · ca. ' + a.dauer : '') : ''], ['Zugewiesen', a.status === 'bew' ? assignedText(a) : ''],
-    ['Zwischenmeldungen', (a.zw || []).map(z => `${hm(z.t)} ${z.von || ''}: ${[z.text, bedarfText({ adf: z.adf, m: z.m }) ? 'Nachforderung ' + bedarfText({ adf: z.adf, m: z.m }) : '', z.rest ? 'Restdauer ' + z.rest : ''].filter(Boolean).join(' · ')}`).join('\n')],
+    ['Zwischenmeldungen', (a.zw || []).map(z => `${hm(z.t)} ${z.von || ''}: ${[z.text, bedarfText(z) ? 'Nachforderung ' + bedarfText(z) : '', z.rest ? 'Restdauer ' + z.rest : ''].filter(Boolean).join(' · ')}`).join('\n')],
     ['Material vor Ort', (a.belassen || []).length || a.belassenFrei ? [...(a.belassen || []).map(resName), a.belassenFrei].filter(Boolean).join(', ') : ''],
     ['Disponiert', a.tDisp && a.status !== 'pendent' && a.status !== 'offen' ? hm(a.tDisp) : ''], ['Vor Ort', a.tVorOrt ? hm(a.tVorOrt) : ''], ['Abgeschlossen', a.tAbg && a.status === 'abg' ? hm(a.tAbg) + (a.abschluss ? ' · ' + a.abschluss : '') : '']]
     .filter(r => r[1]);
@@ -1196,27 +1199,28 @@ $('#fPick').addEventListener('submit', e => {
 let BD = null;
 function openBed(a, mode) {
   const b = a.bedarf || { adf: 0, m: {} };
-  BD = { id: a.id, mode, adf: b.adf || 0, m: { ...(b.m || {}) }, dauer: a.dauer || '', prio: a.prio };
+  BD = { id: a.id, mode, adf: b.adf || 0, m: { ...(b.m || {}) }, fzT: b.fzT || '', mT: b.mT || '', dauer: a.dauer || '', prio: a.prio };
   $('#bdTitle').textContent = `Auftrag ${a.nr}: ${mode === 'reko' ? 'Reko abgeschlossen' : mode === 'lage' ? 'Lagebeurteilung' : mode === 'ohne' ? 'Ohne Reko nach «Pendent»' : 'Benötigte Mittel'}`;
   $('#bdLageL').firstChild.textContent = mode === 'reko' || mode === 'lage' ? 'Lagebeurteilung' : 'Bemerkung';
-  $('#fBed').elements.lage.value = a.lageReko || '';
+  $('#fBed').elements.lage.value = a.lageReko || ''; $('#fBed').elements.fzT.value = BD.fzT; $('#fBed').elements.mT.value = BD.mT;
   $('#bdNone').hidden = mode !== 'reko'; $('#bdDisp').hidden = mode === 'edit' || mode === 'lage';
   $('#bdPend').textContent = mode === 'edit' || mode === 'lage' ? 'Speichern' : 'In «Pendent» setzen';
-  $('#bdGW').open = false; renderBed(); $('#dBed').showModal();
+  $('#bdGW').open = !!BD.mT; renderBed(); $('#dBed').showModal();
 }
 function renderBed() {
   $('#adfN').textContent = BD.adf; $('#bdPH').innerHTML = prioHint(BD.prio);
   const gb = g => { const n = BD.m[g] || 0; return `<button type="button" data-g="${esc(g)}" class="${n ? 'on' : ''}">${n > 1 ? n + '× ' : ''}${esc(g)}</button>`; };
   $('#bdM').innerHTML = gattungen().map(gb).join('') || '<span class="hint">Keine Fahrzeuge erfasst.</span>';
   const gg = gattungenG(), ng = gg.reduce((s, g) => s + (BD.m[g] || 0), 0);
-  $('#bdGW').hidden = !gg.length; $('#bdGS').textContent = 'Geräte' + (ng ? ` (${ng} gewählt)` : ''); $('#bdG').innerHTML = gg.map(gb).join('');
+  $('#bdGW').hidden = false; $('#bdG').hidden = !gg.length; $('#bdGS').textContent = 'Geräte' + (ng ? ` (${ng} gewählt)` : ''); $('#bdG').innerHTML = gg.map(gb).join('');
   chipRow('#bdD', DAUER.map(d => [d, d]), BD.dauer); chipRow('#bdP', PRIOS.map(([p]) => [p, PRIO_L[p]]), BD.prio);
   const fake = { status: 'pendent', bedarf: { adf: BD.adf, m: BD.m } }, note = $('#bdNote');
-  const hasNeed = BD.adf || Object.values(BD.m).some(Boolean);
+  const hasNeed = BD.adf || Object.values(BD.m).some(Boolean) || fr($('#fBed').elements.fzT.value) || fr($('#fBed').elements.mT.value);
   note.hidden = !hasNeed || BD.mode === 'edit';
   if (!note.hidden) { const ok = isReady(fake); note.className = 'note' + (ok ? ' ok' : '');
     note.textContent = ok ? 'Die benötigten Mittel sind im Moment verfügbar – du kannst sofort disponieren.' : 'Nicht alle benötigten Mittel sind im Moment verfügbar. Der Auftrag kommt in «Pendent», bis sie frei sind.'; }
 }
+$('#fBed').elements.fzT.addEventListener('input', () => renderBed()); $('#fBed').elements.mT.addEventListener('input', () => renderBed());
 $('#adfMinus').onclick = () => { BD.adf = Math.max(0, BD.adf - 1); renderBed(); };
 $('#adfPlus').onclick = () => { BD.adf++; renderBed(); };
 for (const id of ['#bdM', '#bdG']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g, tot = mittelAlle().filter(m => (m.gattung || m.name) === g).length;
@@ -1227,7 +1231,7 @@ $('#fBed').addEventListener('submit', e => {
   const v = e.submitter && e.submitter.value; if (!v || v === 'cancel') return;
   const a = A(BD.id), now = Date.now(), lage = e.target.elements.lage.value.trim();
   Object.keys(BD.m).forEach(k => { if (!BD.m[k]) delete BD.m[k]; });
-  a.bedarf = { adf: BD.adf, m: BD.m }; a.dauer = BD.dauer; setPrio(a, BD.prio, 'KP'); a.lageReko = lage;
+  a.bedarf = { adf: BD.adf, m: BD.m, fzT: fr(e.target.elements.fzT.value), mT: fr(e.target.elements.mT.value) }; a.dauer = BD.dauer; setPrio(a, BD.prio, 'KP'); a.lageReko = lage;
   if (BD.mode === 'lage') { a.lageT = now; saveA(a); log(`Auftrag ${a.nr}: Lagebeurteilung: ${lage || '–'} · Benötigt: ${bedarfText(a.bedarf) || '–'}${a.dauer ? ', ca. ' + a.dauer : ''}`); return; }
   if (BD.mode === 'edit') { saveA(a); log(`Auftrag ${a.nr}: benötigte Mittel ${bedarfText(a.bedarf) || '–'}`); return; }
   if (BD.mode === 'reko') { a.lageT = a.lageT || now; rekoFertig(a, now, v === 'none', 'KP'); saveA(a); if (v === 'disp') setTimeout(() => openPick(a, 'disp'), 50); return; }
@@ -1572,7 +1576,7 @@ function blattSeite(doc, a, karte, fotos, first) {
     tim(xL, y, 'Vor Ort', a.tVorOrt, 52); y += 17;
     if (rows) { t(xL, y, 'Zeit', 7.5, 1, MUTE); t(xL + 50, y, 'Von', 7.5, 1, MUTE); t(xL + 150, y, 'Meldung / Nachforderung / Restdauer', 7.5, 1, MUTE); y += 11;
       for (let i = 0; i < rows; i++) { const z = zw[i];
-        if (z) { const nf = bedarfText({ adf: z.adf, m: z.m }), ls = wrap([z.text, nf ? 'Nachforderung ' + nf : '', z.rest ? 'Restdauer ' + z.rest : ''].filter(Boolean).join(' - '), CW - 166, 9);
+        if (z) { const nf = bedarfText(z), ls = wrap([z.text, nf ? 'Nachforderung ' + nf : '', z.rest ? 'Restdauer ' + z.rest : ''].filter(Boolean).join(' - '), CW - 166, 9);
           need(ls.length * 12 + 4); t(xL, y, hm(z.t), 9, 1); t(xL + 50, y, wrap(z.von || '', 96, 9)[0] || '', 9); ls.forEach((l, j) => t(xL + 150, y + j * 12, l, 9)); y += ls.length * 12 + 3; }
         else { ul(xL, y + 11, 40); ul(xL + 50, y + 11, 92); ul(xL + 150, y + 11, CW - 166); y += 15; } } }
   });
