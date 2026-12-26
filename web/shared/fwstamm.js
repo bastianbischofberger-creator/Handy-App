@@ -1,6 +1,6 @@
 /* Stammdaten (Kachel «Einstellungen») – gemeinsam für alle Apps.
    Firestore: config/stammdaten (nur angemeldete Konten, wie die übrigen config-Dokumente).
-   { init: true, org, personen: [{id, vorname, name, grad, fkt, nr}], fahrzeuge: [{id, name, typ, info}], geraete: [{id, name, typ, info}], upd, by }
+   { init: true, org, personen: [{id, vorname, name, grad, fkt, nr}], fahrzeuge: [{id, name, typ, info, fz?, bild?}], geraete: [{id, name, typ, info}], upd, by }
    Solange das Dokument nicht existiert (bzw. init fehlt), nutzen die Apps weiterhin ihre eigenen Listen. */
 (function () {
   const KEY = 'fw-stammdaten';
@@ -57,6 +57,14 @@ Oliver|Dörig|Wm|Gruppenführer|132;Karin|Signer|Sdt|Atemschutz|133;Luca|Nef|Sdt
     /* Komplettes Muster-Dokument (Demo-Modus) */
     musterDoc: org => ({ init: true, org: org || 'Feuerwehr Rheineck-Thal-Lutzenberg', personen: musterPersonen(), fahrzeuge: musterMittel('f'), geraete: musterMittel('g'), partner: S.musterPartner(), muster: true }),
     fahrzeugNamen: d => arr(d && d.fahrzeuge).map(f => f.name).filter(Boolean),
+    /* Fahrzeugdaten (Bastian 2026-12-26): fahrzeuge[].fz = { l, b, h (m), t (Gesamtgewicht t), s (Sitzplätze inkl. Fahrer), w (Wassertank l),
+       kz (Kennzeichen), fa (Führerausweis), rn (Funkrufname), j (Jahrgang), bem } – alles freiwillig.
+       Seitenbild (Hintergrund entfernt) in ad_state/fzb-<fahrzeugId> { d: data:image/png…, u, by }, damit es später auch der
+       Alarmbildschirm (TV, darf ad_state lesen) zeigen kann. fahrzeuge[].bild = Zeitpunkt des Bildes (fehlt = kein Bild). */
+    FZ_FELDER: [['l', 'Länge', ' m'], ['b', 'Breite', ' m'], ['h', 'Höhe', ' m'], ['t', 'Gewicht', ' t'], ['s', 'Sitzplätze', ''], ['w', 'Wasser', ' l'], ['kz', 'Kennzeichen', ''], ['fa', 'Führerausweis', ''], ['rn', 'Funkrufname', ''], ['j', 'Jahrgang', '']],
+    fzKurz: f => { const z = (f && f.fz) || {}; return S.FZ_FELDER.filter(([k]) => z[k] !== undefined && z[k] !== '').map(([k, t, e]) => (k === 'l' || k === 'b' || k === 'h' ? t[0] : t) + ' ' + String(z[k]).replace('.', k === 'kz' || k === 'rn' || k === 'fa' ? '.' : ',') + e).join(' · '); },
+    fzBildDoc: id => 'fzb-' + id,
+    async fzBild(F, fs, id) { try { const x = await F.getDoc(F.doc(fs, 'ad_state', 'fzb-' + id)); const d = x.exists() && x.data().d; return typeof d === 'string' && /^data:image\/(png|webp|jpeg);base64,/.test(d) ? d : ''; } catch (e) { return ''; } },
     /* Anzeige einer Person: «Grad Name Vorname» */
     label: p => [p && p.grad, p && p.name, p && p.vorname].filter(Boolean).join(' '),
     /* Vorschläge in Eingabefeldern (Ebene Grunddaten → Apps): füllt eine <datalist> mit den Personen bzw. Fahrzeugen/Geräten
