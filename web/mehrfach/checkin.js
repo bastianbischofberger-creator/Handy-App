@@ -92,11 +92,35 @@ function stopInbox() { if (unsub) { unsub(); unsub = null; } inbox = null; rende
 const navUrl = a => a.lat != null ? `../route/?nav=${(+a.lat).toFixed(6)},${(+a.lng).toFixed(6)}&n=${encodeURIComponent([a.nr, a.adresse].filter(Boolean).join(' · '))}`
   : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.adresse)}`;
 const sent = () => (MY && MY.rm && inbox && MY.rm.aid === inbox.aid) ? MY.rm : null;
+/* Reko fertig (Bastian 2026-12-26): nach der Lagebeurteilung ist die Reko abgeschlossen – keine Knöpfe «Lagebeurteilung»/«Navigation» mehr,
+   sondern «Reko abgeschlossen» und die Frage nach dem nächsten Auftrag (kommt automatisch oder «Neuen Auftrag anfordern») */
+const ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
+let RD = ls('mf-rekofertig'), LR = ls('mf-lastreko');
+const setRD = v => { RD = v; ls('mf-rekofertig', v); };
+const setLR = v => { LR = v; ls('mf-lastreko', v); };
+const minTxt = ms => { const n = Math.max(1, Math.round(ms / 60000)); return n < 60 ? n + ' Min.' : Math.floor(n / 60) + ' h ' + pad(n % 60) + ' Min.'; };
+function renderFertig(box, wartet) {
+  const r = RD, dau = r.rekoT && r.t ? minTxt(r.t - r.rekoT) : '';
+  const st = wartet ? '<p class="mute">Wird ans KP übermittelt …</p>'
+    : r.anf ? `<p class="mute" style="color:var(--ok);font-weight:600">✓ Neuer Auftrag angefordert ${hm(r.anf)} – das KP teilt dich ein.</p><p class="mute">Der neue Auftrag erscheint hier automatisch.</p>`
+    : `<p class="mute">Hast du schon einen neuen Auftrag? Er erscheint hier automatisch. Sonst beim KP anfordern.</p>`;
+  box.innerHTML = `<div class="auf reko fertig"><span class="rol">Reko-Auftrag</span> <span class="mute">· ${r.self || r.lage ? 'abgeschlossen' : 'beendet'}</span>
+    <h3>${esc(r.nr)} · ${esc(r.art)}</h3><p class="adr">${esc(r.adresse)}</p>
+    <p class="mute" style="color:var(--ok);font-weight:600">✓ ${r.self || r.lage ? 'Reko abgeschlossen' : 'Reko beendet'} ${hm(r.t)}${dau ? ' · Reko-Zeit ' + dau : ''}${r.kein ? ' · kein Einsatz nötig' : ''}</p>${st}
+    <div class="btns">${!wartet && !r.anf ? '<button type="button" class="blue" data-anf="1">Neuen Auftrag anfordern</button>' : ''}${!wartet ? '<button type="button" class="link" data-rdx="1">Ausblenden</button>' : ''}</div></div>`;
+}
 function renderAuftrag() {
-  const a = inbox && inbox.aid ? inbox : null, box = $('#auftrag');
-  $('#noAuftrag').hidden = !!a || !(MY && MY.status === 'an'); box.hidden = !a;
+  let a = inbox && inbox.aid ? inbox : null; const box = $('#auftrag'), inn = MY && MY.status === 'an';
+  if (RD && RD.eid !== PUB.eid) setRD(null); if (LR && LR.eid !== PUB.eid) setLR(null);   // anderes Ereignis
+  if (a && RD && (RD.aid !== a.aid || a.rolle !== 'reko')) setRD(null);   // neuer Auftrag → Reko-Hinweis weg
+  if (a && a.rolle === 'reko') setLR({ eid: PUB.eid, aid: a.aid, nr: a.nr, art: a.art, adresse: a.adresse, rekoT: a.rekoT || null, lage: !!a.lageT });
+  else if (a && LR) setLR(null);
+  if (!a && inbox && LR) { if (!RD || RD.aid !== LR.aid) setRD({ ...LR, t: Date.now() }); setLR(null); }   // Reko im KP beendet
+  const fertig = RD && inn && (!a || a.aid === RD.aid), wartet = fertig && !!a;
+  $('#noAuftrag').hidden = !!a || !inn || !!fertig; box.hidden = !a && !fertig;
   $('#bOut').disabled = !!a; $('#bOut').textContent = a ? 'Abmelden erst nach Abschluss des Auftrags möglich' : 'Abmelden (ich gehe)';
-  document.querySelector('#inDone .done').hidden = !!a;
+  document.querySelector('#inDone .done').hidden = !!a || !!fertig;
+  if (fertig) { renderFertig(box, wartet); if (!a) lastAid = null; return; }
   if (!a) { lastAid = null; return; }
   const reko = a.rolle === 'reko', last = sent();
   const team = (a.team || []).map(t => typeof t === 'string' ? { v: t, n: '', lead: false } : t);
@@ -109,8 +133,7 @@ function renderAuftrag() {
   let btns = '';
   if (a.fuehrung) {
     if (!vor) btns += `<button class="blue" data-rm="vorort">Vor Ort</button>`;
-    else if (reko) btns += !a.lageT ? `<button class="reko" data-rm="lage">Lagebeurteilung</button>`
-      : `<button class="reko" data-rm="rekoEnd">Reko abgeschlossen</button><button type="button" data-rm="lage">Lagebeurteilung ändern</button>`;
+    else if (reko) btns += !a.lageT ? `<button class="reko" data-rm="lage">Lagebeurteilung</button>` : `<button class="reko" data-rm="rekoEnd">Reko abgeschlossen</button>`;
     else btns += `<button class="blue" data-rm="zw">Zwischenmeldung</button><button class="ok" data-rm="erledigt">Auftrag erledigt</button>`;
   }
   btns += files.length ? `<button type="button" class="anhb" data-anh="1">📎 Anhänge (${files.length})${unseen ? `<span class="dot">${unseen} neu</span>` : ''}</button>` : `<button type="button" class="anhb" disabled>Keine Anhänge</button>`;
@@ -200,12 +223,14 @@ function renderFiles() {
 function openFiles() { if (!inbox || !(inbox.anh || []).length) return; markSeen(inbox.aid, inbox.anh.map(f => f.id)); $('#fl').hidden = false; window.scrollTo(0, 0); renderFiles(); renderAuftrag(); }
 $('#flList').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) openFile(inbox.anh[+b.dataset.f]); });
 $('#flClose').onclick = () => { $('#fl').hidden = true; };
-$('#auftrag').addEventListener('click', e => { if (e.target.closest('[data-anh]')) return openFiles(); if (e.target.closest('[data-cam]')) $('#qFoto').click(); });
+$('#auftrag').addEventListener('click', e => { if (e.target.closest('[data-anh]')) return openFiles(); if (e.target.closest('[data-cam]')) $('#qFoto').click();
+  if (e.target.closest('[data-rdx]')) { setRD(null); renderAuftrag(); }
+  const an = e.target.closest('[data-anf]'); if (an && RD) { an.disabled = true; reply({ typ: 'anfordern' }, RD.aid).then(ok => { if (ok && RD) { setRD({ ...RD, anf: Date.now() }); renderAuftrag(); toast('✓ Neuer Auftrag angefordert'); } else an.disabled = false; }); } });
 $('#auftrag').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return;
   if (b.dataset.rm === 'vorort') { const aid = inbox.aid; return reply({ typ: 'vorort' }).then(ok => { if (ok) { localVor[aid] = true; renderAuftrag(); } }); }
   openRm(b.dataset.rm); });
-async function reply(extra) {
-  const rm = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), aid: inbox.aid, t: Date.now(), ...extra };
+async function reply(extra, aid) {
+  const rm = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), aid: aid || inbox.aid, t: Date.now(), ...extra };
   try { await write('an', P.code, true, rm); renderAuftrag(); return true; } catch (e) { alert(errText(e)); return false; }
 }
 const TIT = { lage: 'Lagebeurteilung', zw: 'Zwischenmeldung', erledigt: 'Auftrag erledigt', rekoEnd: 'Reko abschliessen' };
@@ -213,16 +238,17 @@ function openRm(typ) {
   RM = { typ, adf: 0, mittel: {}, fzT: '', mT: '', dauer: '', fotos: [], bel: new Set(), nach: false, abh: typ === 'erledigt' && !inbox.fzVorOrt && !inbox.abholung };
   $('#sMain').hidden = true; $('#sRm').hidden = false; window.scrollTo(0, 0);
   $('#rmTitle').textContent = `Auftrag ${inbox.nr}: ${TIT[typ]}`;
-  $('#rmReko').hidden = !(typ === 'lage' || typ === 'zw'); $('#rmErl').hidden = typ !== 'erledigt'; $('#rmConf').hidden = typ !== 'rekoEnd'; $('#rmFotos').hidden = typ === 'rekoEnd';
-  $('#rmNone').hidden = typ !== 'rekoEnd';
+  $('#rmReko').hidden = !(typ === 'lage' || typ === 'zw'); $('#rmErl').hidden = typ !== 'erledigt'; $('#rmConf').hidden = typ !== 'rekoEnd' && typ !== 'lage'; $('#rmFotos').hidden = typ === 'rekoEnd';
+  $('#rmNone').hidden = typ !== 'rekoEnd' && typ !== 'lage';
   const zw = typ === 'zw';
   $('#rmLageL').textContent = zw ? 'Meldung' : 'Lagebeurteilung'; $('#rmAdfL').textContent = zw ? 'Nachforderung AdF' : 'Benötigte AdF';
   $('#rmFzL').textContent = zw ? 'Nachforderung Fahrzeuge' : 'Benötigte Fahrzeuge'; $('#rmGeL').textContent = zw ? 'Nachforderung Mittel' : 'Benötigte Mittel'; $('#rmDauL').textContent = zw ? 'Voraussichtliche Restdauer' : 'Geschätzte Dauer';
   $('#rmLage').value = ''; $('#rmText').value = ''; $('#rmBelFrei').value = ''; $('#rmNachT').value = ''; $('#rmErr').textContent = '';
   if (typ === 'lage' && inbox.lage) { const l = inbox.lage; $('#rmLage').value = l.text || ''; RM.adf = l.adf || 0; RM.mittel = { ...(l.m || {}) }; RM.fzT = l.fzT || ''; RM.mT = l.mT || ''; RM.dauer = l.dauer || ''; }
   $('#rmFzT').value = RM.fzT; $('#rmGeT').value = RM.mT; $('#rmFzW').open = false; $('#rmGeW').open = false;
-  $('#rmConfT').textContent = `Lage gemeldet um ${inbox.lageT ? hm(inbox.lageT) : '–'}. Ist die Reko fertig? Der Auftrag geht danach im KP nach «Pendent».`;
-  $('#rmSend').textContent = typ === 'rekoEnd' ? 'Reko abgeschlossen' : typ === 'erledigt' ? 'Auftrag erledigt' : 'Senden';
+  $('#rmConfT').textContent = typ === 'lage' ? 'Mit dem Senden ist die Reko abgeschlossen. Der Auftrag bleibt im KP offen («Pendent») und wird dort disponiert.'
+    : `Lage gemeldet um ${inbox.lageT ? hm(inbox.lageT) : '–'}. Ist die Reko fertig? Der Auftrag geht danach im KP nach «Pendent».`;
+  $('#rmSend').textContent = typ === 'rekoEnd' ? 'Reko abgeschlossen' : typ === 'lage' ? 'Senden · Reko abgeschlossen' : typ === 'erledigt' ? 'Auftrag erledigt' : 'Senden';
   renderRm(); renderThumbs();
 }
 function renderRm() {
@@ -287,14 +313,18 @@ const closeRm = () => { $('#sRm').hidden = true; showMain(); };
 $('#rmCancel').onclick = closeRm;
 async function sendRm(keinEinsatz) {
   let x;
-  if (RM.typ === 'lage') x = { typ: 'lage', lage: $('#rmLage').value.trim(), adf: RM.adf, mittel: RM.mittel, fzT: RM.fzT.trim(), mT: RM.mT.trim(), dauer: RM.dauer };
+  // Lagebeurteilung = Reko abgeschlossen (eine Meldung; das Handy schickt immer nur die letzte Meldung)
+  if (RM.typ === 'lage') x = { typ: 'rekoEnd', keinEinsatz: !!keinEinsatz, lage: $('#rmLage').value.trim(), adf: RM.adf, mittel: RM.mittel, fzT: RM.fzT.trim(), mT: RM.mT.trim(), dauer: RM.dauer };
   else if (RM.typ === 'zw') { x = { typ: 'zw', text: $('#rmLage').value.trim(), adf: RM.adf, mittel: RM.mittel, fzT: RM.fzT.trim(), mT: RM.mT.trim(), dauer: RM.dauer };
     if (!x.text && !x.adf && !Object.keys(x.mittel).length && !x.fzT && !x.mT && !x.dauer) { $('#rmErr').textContent = 'Bitte eine Meldung, Nachforderung oder Restdauer angeben.'; return; } }
   else if (RM.typ === 'rekoEnd') x = { typ: 'rekoEnd', keinEinsatz: !!keinEinsatz };
   else { x = { typ: 'erledigt', text: $('#rmText').value.trim(), belassen: [...RM.bel], belassenFrei: $('#rmBelFrei').value.trim(), nach: RM.nach, nachText: $('#rmNachT').value.trim(), abholen: !$('#rmAbhW').hidden && RM.abh };
     if (RM.nach && !x.nachText) { $('#rmErr').textContent = 'Bitte kurz beschreiben, was noch zu tun ist.'; return; } }
   if (RM.fotos.length && RM.typ !== 'rekoEnd') x.fotos = RM.fotos;
-  $('#rmSend').disabled = true; if (await reply(x)) { if (RM.typ === 'lage') inbox.lageT = inbox.lageT || Date.now(); closeRm(); toast('✓ An das KP gesendet'); } $('#rmSend').disabled = false;
+  $('#rmSend').disabled = true;
+  if (await reply(x)) { if (x.typ === 'rekoEnd') setRD({ eid: PUB.eid, aid: inbox.aid, nr: inbox.nr, art: inbox.art, adresse: inbox.adresse, rekoT: inbox.rekoT || null, t: Date.now(), self: true, kein: !!x.keinEinsatz });
+    closeRm(); renderAuftrag(); toast(x.typ === 'rekoEnd' ? '✓ Reko abgeschlossen – an das KP gesendet' : '✓ An das KP gesendet'); }
+  $('#rmSend').disabled = false;
 }
 $('#rmSend').onclick = () => sendRm(false);
 $('#rmNone').onclick = () => { if (confirm('Kein Einsatz nötig – Auftrag abschliessen?')) sendRm(true); };
@@ -315,7 +345,7 @@ $('#bIn').onclick = async () => {
 $('#bOut').onclick = async () => {
   if (!confirm('Wirklich abmelden?')) return;
   $('#bOut').disabled = true;
-  try { await write('ab', P.code || ''); showMain(); } catch (e) { $('#dErr').textContent = errText(e); }
+  try { await write('ab', P.code || ''); setRD(null); setLR(null); showMain(); } catch (e) { $('#dErr').textContent = errText(e); }
   $('#bOut').disabled = false;
 };
 boot();
