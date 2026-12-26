@@ -16,3 +16,36 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--warn);outline-offse
 #msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:2000;max-width:90vw}
 #msg:empty{display:none}
 @media(max-width:480px){.top h1 small{display:none}}
+
+/* Grosse Ansicht Merkblatt (wie Pläne im Einsatzleiter, Knöpfe links – Bastian 2026-12-25/26) */
+dialog.pvd{position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;border-radius:0;display:none;flex-direction:column;padding:0;background:#5b6166;color:#fff}
+dialog.pvd[open]{display:flex}
+dialog.pvd::backdrop{background:#000}
+.pvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--red);color:#fff;flex:none}
+.pvbar>b{flex:1 1 200px;font:600 20px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvbar .pvnav{display:flex;align-items:center;gap:4px;font-weight:600;font-size:14.5px;white-space:nowrap}
+.pvbar button,.pvbar .btn{min-height:40px;padding:4px 12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;font:600 15px Barlow,sans-serif;text-decoration:none;display:inline-flex;align-items:center}
+.pvbar button.pri{background:#fff;color:#16181a;border-color:#fff}
+.pvbar .pvz{margin-left:auto}
+dialog.pvd.one .pvnav.pg{display:none}
+@media(max-width:600px){.pvbar>b{flex-basis:100%;order:-1}}
+.pvbody{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#5b6166;padding:12px;display:block;outline:0}
+.pvin{display:flex;flex-direction:column;align-items:flex-start;gap:12px;width:max-content;min-width:100%;transform-origin:0 0}
+.pvpg{position:relative;flex:none;margin-inline:auto}.pvpg canvas,.pvpg img{display:block;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.pvpg span{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:700;padding:1px 7px;border-radius:6px}
+.mbl{color:#fff;text-align:center;margin:30px 0}
+.pvs{flex:none;display:flex;gap:8px;overflow-x:auto;padding:8px 12px;background:#3d4247;scrollbar-width:none}
+.pvs .st{flex:none;width:92px;min-height:0;padding:4px;display:flex;flex-direction:column;align-items:stretch;gap:3px;background:rgba(255,255,255,.08);border:2px solid transparent;border-radius:8px;color:#fff;font:600 12px/1.15 Barlow,sans-serif;text-align:left}
+.pvs .st.on{border-color:#fff;background:rgba(255,255,255,.22)}
+.pvs .st .thi{height:56px;border-radius:4px;background:rgba(255,255,255,.12);display:grid;place-items:center;overflow:hidden;font:700 10px Barlow,sans-serif}
+.pvs .st .thi img{max-width:100%;max-height:100%;display:block;background:#fff}
+.pvs .st>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-height:640px){.pvs{display:none}}
+@media (orientation: landscape) and (min-width: 700px) {
+  :root dialog.pvd[open]{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+  dialog.pvd>:not(.pvbar){min-height:0;grid-row:2}
+  dialog.pvd>.pvbar{grid-column:1/-1}
+  dialog.pvd>.pvs:not([hidden]){display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;width:128px;padding:10px 8px calc(10px + env(safe-area-inset-bottom))}
+  .pvs .st{width:100%}
+  dialog.pvd>.pvs[hidden]+*{grid-column:1/-1}
+}
