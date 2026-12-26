@@ -1,6 +1,6 @@
 {
-  "name": "Rapporte FW RTL",
-  "short_name": "Rapporte",
+  "name": "Absprache- und Lagerapport FW RTL",
+  "short_name": "Rapport",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -66,7 +66,7 @@
       { id: 'bearbeiten', name: 'Führungswechsel erfassen und Führungsorganisation ändern', standard: true }
     ] },
     // Rapporte (Absprache- und Lagerapport): Folien vorbereiten und von Hand auf dem ELW-Bildschirm zeigen
-    { id: 'rapport', name: 'Rapporte (Absprache- und Lagerapport)', path: 'rapport', rechte: [
+    { id: 'rapport', name: 'Absprache- und Lagerapport', path: 'rapport', rechte: [
       { id: 'vorbereiten', name: 'Rapporte planen und Folien vorbereiten', standard: true },
       { id: 'zeigen', name: 'Rapport auf dem ELW-Bildschirm zeigen, blättern und beenden', standard: true }
     ] },
