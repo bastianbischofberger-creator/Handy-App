@@ -275,6 +275,9 @@ input,select{display:block;width:100%;font:500 17px Barlow,sans-serif;min-height
 .pick button.on{background:var(--red);border-color:var(--red);color:#fff}.pick button.oth{font-weight:500;color:var(--mute)}.pick button.oth.on{color:#fff}
 select{appearance:auto}
 label select+input{margin-top:6px}
+.segf{margin-bottom:14px}.segl{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}.segl small{font-size:13px}
+.seg{display:flex;gap:8px}.seg button{flex:1 1 0;min-height:52px;font-size:17px;font-weight:500;padding:6px 8px}
+.seg button.on{border:3px solid var(--red);font-weight:800;color:var(--ink);background:var(--card)}
 .chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;font-weight:600;margin:2px 0 12px}.chk input{width:24px;min-height:24px;margin:0;accent-color:var(--rt)}
 .axe{display:inline-block;width:21px;height:16px;vertical-align:-2px;background:currentColor;-webkit-mask:url(rettung.png) center/contain no-repeat;mask:url(rettung.png) center/contain no-repeat}.axe.rt{color:var(--rt);width:28px;height:21px}
 .rtag{display:inline-flex;align-items:center;gap:3px;font-size:13px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--rt);color:#fff;white-space:nowrap}
@@ -463,11 +466,9 @@ label select+input{margin-top:6px}
 
 <dialog id="dS"><form method="dialog" id="fS">
   <h3>Einstellungen</h3>
-  <label>Ton (Alarme)<select name="ton"><option value="an">An</option><option value="aus">Aus</option></select></label>
-  <div class="g2">
-    <label>Ansicht<select name="view"><option value="mini">Mini (am meisten Trupps)</option><option value="kompakt">Kompakt</option><option value="gross">Gross</option></select></label>
-    <label>Gebäude anzeigen<select name="bau"><option value="an">An</option><option value="aus">Aus</option></select></label>
-  </div>
+  <div class="segf"><span class="segl">Ton (Alarme)</span><select name="ton" class="segsel" hidden><option value="an">An</option><option value="aus">Aus</option></select></div>
+  <div class="segf"><span class="segl">Ansicht <small>· Mini zeigt am meisten Trupps</small></span><select name="view" class="segsel" hidden><option value="mini">Mini</option><option value="kompakt">Kompakt</option><option value="gross">Gross</option></select></div>
+  <div class="segf"><span class="segl">Gebäude anzeigen</span><select name="bau" class="segsel" hidden><option value="an">An</option><option value="aus">Aus</option></select></div>
   <p class="hint" id="sInfo"></p>
   <button type="button" id="bAdmin" class="admbtn">Adminbereich öffnen</button>
   <div id="sAdmin" hidden>
@@ -617,7 +618,7 @@ label select+input{margin-top:6px}
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
-<script src="app.js?v=3.24.0&amp;fs=1"></script>
+<script src="app.js?v=3.25.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
