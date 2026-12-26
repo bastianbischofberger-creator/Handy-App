@@ -435,6 +435,7 @@ dialog.bid[open]{display:flex}
         <section class="card" data-feld="vermisst"><h2>Vermisste Personen <span id="vmN" hidden></span></h2><div id="vm" class="pzbox"></div></section>
         <section class="card" data-feld="rapporte"><h2>Rapporte <button type="button" class="btn" id="rpAdd">+ Rapport</button></h2><div class="wgb" id="rp"></div></section>
         <section class="card" data-feld="elwz"><h2>ELW-Bildschirm <a class="btn" href="../elw/" title="Link, Einsatz und Standardfelder (Kachel «Einsatzdisplay ELW»)">Einstellungen</a></h2><div class="wgb" id="elwz"></div></section>
+        <section class="card" data-feld="fkt"><h2>Namen zu Funktionen <span id="fkN" class="fkN" hidden></span></h2><div class="wgb" id="fkt"></div></section>
         <section class="card" data-feld="pendenzen"><h2>Pendenzen <span id="pzN" hidden></span></h2><div id="pz" class="pzbox"></div></section>
         <section class="card" data-feld="notizen"><h2>Notizen <span id="ntS" class="mute ntS"></span></h2>
           <textarea id="ntTxt" class="ntx" maxlength="20000" placeholder="Eigene Notizen zum Einsatz – werden nicht ins Journal eingetragen …" aria-label="Notizen (nicht im Journal)"></textarea></section>
@@ -534,10 +535,11 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwmittel.js?v=7"></script>
 <script src="../shared/fwnach.js?v=4"></script>
 <script src="../shared/fwrapport.js?v=6"></script>
+<script src="../shared/fwfkt.js?v=1"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
 <script src="../shared/fwelw.js?v=11"></script>
-<script src="../einsatzleiter/felder.js?v=29"></script>
-<script type="module" src="../einsatzleiter/app.js?v=1.49.0"></script>
+<script src="../einsatzleiter/felder.js?v=30"></script>
+<script type="module" src="../einsatzleiter/app.js?v=1.50.0"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>

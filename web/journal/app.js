@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.14.1';
+const VERSION = '1.15.0';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -186,6 +186,8 @@ function openJ(id) {
 }
 function leaveJ() { stopRec(); if (BE && BE.close) BE.close(); S.jid = null; S.meta = null; S.entries = []; LP.set('cur', null); }
 
+// Namen zu den Funktionen (Standardlogin): «FU 1: Hans Muster · FU 2: …», gepflegt im Feld der Führungsunterstützung
+const fktText = j => window.FWFkt ? FWFkt.liste(j).map(FWFkt.zeile).join(' · ') : '';
 function renderJ() {
   const j = S.meta;
   if (!j) { $('#hTitle').textContent = 'Wird geladen …'; show('vJ'); return; }
@@ -193,7 +195,7 @@ function renderJ() {
   $('#jfName').textContent = j.fu || '–';
   $('#meta').innerHTML = [
     ['Eröffnet', `${dmy(j.start)} ${hm(j.start)}`], ['Abgeschlossen', j.end && j.closed ? `${dmy(j.end)} ${hm(j.end)}` : ''],
-    ['Ort', j.ort], ['Einsatzleiter', j.el]
+    ['Ort', j.ort], ['Einsatzleiter', j.el], ['Funktionen', fktText(j)]
   ].filter(x => x[1]).map(([k, v]) => `<span>${k}: <b>${esc(v)}</b></span>`).join('');
   $('#cWho').textContent = myName() || '–';
   $('#comp').hidden = !!j.closed;
@@ -488,6 +490,7 @@ async function exportPdf() {
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor('#5b6166');
   const meta = [['Eröffnet', `${dmy(j.start)} ${hm(j.start)}`], ['Abgeschlossen', j.closed && j.end ? `${dmy(j.end)} ${hm(j.end)}` : ''], ['Einsatzort', j.ort], ['Einsatzleiter', j.el], ['Journalführer', j.fu]].filter(x => x[1]);
   meta.forEach(([k, v]) => { doc.text(clean(`${k}: ${v}`), M, y, { baseline: 'top' }); y += 14; });
+  { const ft = fktText(j); if (ft) { const fl = doc.splitTextToSize(clean('Funktionen: ' + ft), W - 2 * M - 60); doc.text(fl, M, y, { baseline: 'top' }); y += fl.length * 14; } }
   y += 8; doc.setDrawColor('#c8102e'); doc.setLineWidth(1.5); doc.line(M, y, W - M, y); y += 10;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor('#5b6166');
   doc.text('ZEIT / VON', M, y, { baseline: 'top' }); doc.text('EINTRAG', TX, y, { baseline: 'top' }); y += 16;
