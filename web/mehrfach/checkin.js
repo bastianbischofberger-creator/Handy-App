@@ -210,23 +210,33 @@ async function reply(extra) {
 }
 const TIT = { lage: 'Lagebeurteilung', zw: 'Zwischenmeldung', erledigt: 'Auftrag erledigt', rekoEnd: 'Reko abschliessen' };
 function openRm(typ) {
-  RM = { typ, adf: 0, mittel: {}, dauer: '', fotos: [], bel: new Set(), nach: false, abh: typ === 'erledigt' && !inbox.fzVorOrt && !inbox.abholung };
+  RM = { typ, adf: 0, mittel: {}, fzT: '', mT: '', dauer: '', fotos: [], bel: new Set(), nach: false, abh: typ === 'erledigt' && !inbox.fzVorOrt && !inbox.abholung };
   $('#sMain').hidden = true; $('#sRm').hidden = false; window.scrollTo(0, 0);
   $('#rmTitle').textContent = `Auftrag ${inbox.nr}: ${TIT[typ]}`;
   $('#rmReko').hidden = !(typ === 'lage' || typ === 'zw'); $('#rmErl').hidden = typ !== 'erledigt'; $('#rmConf').hidden = typ !== 'rekoEnd'; $('#rmFotos').hidden = typ === 'rekoEnd';
   $('#rmNone').hidden = typ !== 'rekoEnd';
   const zw = typ === 'zw';
   $('#rmLageL').textContent = zw ? 'Meldung' : 'Lagebeurteilung'; $('#rmAdfL').textContent = zw ? 'Nachforderung AdF' : 'Benötigte AdF';
-  $('#rmMitL').textContent = zw ? 'Nachforderung Mittel' : 'Benötigte Mittel'; $('#rmDauL').textContent = zw ? 'Voraussichtliche Restdauer' : 'Geschätzte Dauer';
+  $('#rmFzL').textContent = zw ? 'Nachforderung Fahrzeuge' : 'Benötigte Fahrzeuge'; $('#rmGeL').textContent = zw ? 'Nachforderung Mittel' : 'Benötigte Mittel'; $('#rmDauL').textContent = zw ? 'Voraussichtliche Restdauer' : 'Geschätzte Dauer';
   $('#rmLage').value = ''; $('#rmText').value = ''; $('#rmBelFrei').value = ''; $('#rmNachT').value = ''; $('#rmErr').textContent = '';
-  if (typ === 'lage' && inbox.lage) { const l = inbox.lage; $('#rmLage').value = l.text || ''; RM.adf = l.adf || 0; RM.mittel = { ...(l.m || {}) }; RM.dauer = l.dauer || ''; }
+  if (typ === 'lage' && inbox.lage) { const l = inbox.lage; $('#rmLage').value = l.text || ''; RM.adf = l.adf || 0; RM.mittel = { ...(l.m || {}) }; RM.fzT = l.fzT || ''; RM.mT = l.mT || ''; RM.dauer = l.dauer || ''; }
+  $('#rmFzT').value = RM.fzT; $('#rmGeT').value = RM.mT; $('#rmFzW').open = false; $('#rmGeW').open = false;
   $('#rmConfT').textContent = `Lage gemeldet um ${inbox.lageT ? hm(inbox.lageT) : '–'}. Ist die Reko fertig? Der Auftrag geht danach im KP nach «Pendent».`;
   $('#rmSend').textContent = typ === 'rekoEnd' ? 'Reko abgeschlossen' : typ === 'erledigt' ? 'Auftrag erledigt' : 'Senden';
   renderRm(); renderThumbs();
 }
 function renderRm() {
   $('#rmAdf').textContent = RM.adf;
-  $('#rmMittel').innerHTML = (inbox.gattungen || []).map(g => `<button type="button" data-g="${esc(g)}" class="${RM.mittel[g] ? 'on' : ''}">${RM.mittel[g] > 1 ? RM.mittel[g] + '× ' : ''}${esc(g)}</button>`).join('');
+  /* Fahrzeuge und Geräte getrennt; ältere KP-Version schickt nur «gattungen» (alles) → dann alles unter Fahrzeuge */
+  const gFz = inbox.gFz || inbox.gattungen || [], gGe = inbox.gFz ? inbox.gGe || [] : [];
+  const chip = g => `<button type="button" data-g="${esc(g)}" class="${RM.mittel[g] ? 'on' : ''}">${RM.mittel[g] > 1 ? RM.mittel[g] + '× ' : ''}${esc(g)}</button>`;
+  $('#rmFz').innerHTML = gFz.map(chip).join('') || '<span class="mute">Keine Fahrzeuge in den Grunddaten.</span>';
+  $('#rmGe').innerHTML = gGe.map(chip).join('') || '<span class="mute">Keine Geräte in den Grunddaten.</span>';
+  const sum = (list, frei, el) => { const p = list.filter(g => RM.mittel[g]).map(g => (RM.mittel[g] > 1 ? RM.mittel[g] + '× ' : '') + g); if (frei) p.push(frei);
+    el.textContent = p.length ? p.join(', ') : 'nichts gewählt'; el.classList.toggle('on', !!p.length); };
+  /* Einträge, die es in keiner Liste (mehr) gibt, bleiben gezählt und erscheinen bei den Fahrzeugen */
+  const rest = Object.keys(RM.mittel).filter(g => !gFz.includes(g) && !gGe.includes(g));
+  sum([...gFz, ...rest], RM.fzT.trim(), $('#rmFzS')); sum(gGe, RM.mT.trim(), $('#rmGeS'));
   $('#rmDauer').innerHTML = DAUER.map(d => `<button type="button" data-d="${d}" class="${RM.dauer === d ? 'on' : ''}">${d}</button>`).join('');
   const ml = inbox.mittelList || [];
   $('#rmBel').innerHTML = ml.length ? ml.map(m => `<button type="button" data-b="${esc(m.id)}" class="${RM.bel.has(m.id) ? 'on' : ''}">${esc(m.name)}</button>`).join('') : '<span class="mute">Keine Mittel zugewiesen.</span>';
@@ -241,7 +251,9 @@ $('#rmNach').addEventListener('click', e => { const b = e.target.closest('[data-
 $('#rmBelFrei').addEventListener('input', () => renderRm());
 $('#rmMinus').onclick = () => { RM.adf = Math.max(0, RM.adf - 1); renderRm(); };
 $('#rmPlus').onclick = () => { RM.adf++; renderRm(); };
-$('#rmMittel').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g, n = RM.mittel[g] || 0; RM.mittel[g] = n >= 3 ? 0 : n + 1; if (!RM.mittel[g]) delete RM.mittel[g]; renderRm(); });
+$('#rmFzT').addEventListener('input', e => { RM.fzT = e.target.value; renderRm(); });
+$('#rmGeT').addEventListener('input', e => { RM.mT = e.target.value; renderRm(); });
+for (const id of ['#rmFz', '#rmGe']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g, n = RM.mittel[g] || 0; RM.mittel[g] = n >= 3 ? 0 : n + 1; if (!RM.mittel[g]) delete RM.mittel[g]; renderRm(); });
 $('#rmDauer').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { RM.dauer = RM.dauer === b.dataset.d ? '' : b.dataset.d; renderRm(); } });
 /* Foto verkleinern (max. ~250 KB, damit bis 3 Fotos in eine Meldung passen) */
 async function shrink(f) {
@@ -275,9 +287,9 @@ const closeRm = () => { $('#sRm').hidden = true; showMain(); };
 $('#rmCancel').onclick = closeRm;
 async function sendRm(keinEinsatz) {
   let x;
-  if (RM.typ === 'lage') x = { typ: 'lage', lage: $('#rmLage').value.trim(), adf: RM.adf, mittel: RM.mittel, dauer: RM.dauer };
-  else if (RM.typ === 'zw') { x = { typ: 'zw', text: $('#rmLage').value.trim(), adf: RM.adf, mittel: RM.mittel, dauer: RM.dauer };
-    if (!x.text && !x.adf && !Object.keys(x.mittel).length && !x.dauer) { $('#rmErr').textContent = 'Bitte eine Meldung, Nachforderung oder Restdauer angeben.'; return; } }
+  if (RM.typ === 'lage') x = { typ: 'lage', lage: $('#rmLage').value.trim(), adf: RM.adf, mittel: RM.mittel, fzT: RM.fzT.trim(), mT: RM.mT.trim(), dauer: RM.dauer };
+  else if (RM.typ === 'zw') { x = { typ: 'zw', text: $('#rmLage').value.trim(), adf: RM.adf, mittel: RM.mittel, fzT: RM.fzT.trim(), mT: RM.mT.trim(), dauer: RM.dauer };
+    if (!x.text && !x.adf && !Object.keys(x.mittel).length && !x.fzT && !x.mT && !x.dauer) { $('#rmErr').textContent = 'Bitte eine Meldung, Nachforderung oder Restdauer angeben.'; return; } }
   else if (RM.typ === 'rekoEnd') x = { typ: 'rekoEnd', keinEinsatz: !!keinEinsatz };
   else { x = { typ: 'erledigt', text: $('#rmText').value.trim(), belassen: [...RM.bel], belassenFrei: $('#rmBelFrei').value.trim(), nach: RM.nach, nachText: $('#rmNachT').value.trim(), abholen: !$('#rmAbhW').hidden && RM.abh };
     if (RM.nach && !x.nachText) { $('#rmErr').textContent = 'Bitte kurz beschreiben, was noch zu tun ist.'; return; } }
