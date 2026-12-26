@@ -11,7 +11,7 @@
    - Bilder / Einsatzplan (Bastian 2026-12-23: «Bilder (Auswahl), Einsatzplan (Auswahl) … nur als Vorbereitungsoptionen für den FU»):
      beim Vorbereiten ausgewählt, hier zu EINEM Bild (JPEG) gemacht und in journale/<Einsatz>/rpbild/<Folien-ID> abgelegt.
    Keine neue Firestore-Regel: alles im Einsatz-Dokument (el_einsaetze, staff) bzw. unter journale/<Einsatz> (staff). */
-const VERSION = '1.4.1';
+const VERSION = '1.4.2';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const RP = window.FWRapport, EL = window.FWElw;
@@ -23,13 +23,13 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
-if (window.FWPlattform) $('#sub').textContent = FWPlattform.kurz() + ' · Absprache- und Lagerapport';
+if (window.FWPlattform) $('#sub').textContent = FWPlattform.kurz() + ' · Folien vorbereiten und auf dem ELW zeigen';
 RP.css();
 
 let F, fs, A, auth;
 const S = { user: null, err: '', eid: null, E: null, list: [], wahl: false, rid: null, tab: 'vor', sel: null, idx: 0, elw: null, folien: null, bilder: {} };
 const subs = {}; const unsub = k => { if (subs[k]) { try { subs[k](); } catch (e) {} delete subs[k]; } };
-const KEY = 'rapport-cur', NAME = 'Rapporte';
+const KEY = 'rapport-cur', NAME = 'Absprache- und Lagerapport';
 const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {} return z && (z.rolle || z.name) ? (z.rolle && z.name ? `${z.rolle} (${z.name})` : z.rolle || z.name) : (S.user && S.user.email) || 'unbekannt'; };
 const darf = r => { try { return !window.FWZugriff || FWZugriff.darf('rapport', r); } catch (e) { return true; } };
 const ro = () => !S.E || !!S.E.closed;
