@@ -117,7 +117,7 @@ function renderAuftrag() {
   else if (a && LR) setLR(null);
   if (!a && inbox && LR) { if (!RD || RD.aid !== LR.aid) setRD({ ...LR, t: Date.now() }); setLR(null); }   // Reko im KP beendet
   const fertig = RD && inn && (!a || a.aid === RD.aid), wartet = fertig && !!a;
-  $('#noAuftrag').hidden = !!a || !inn || !!fertig; box.hidden = !a && !fertig;
+  $('#noAuftrag').hidden = !!a || !inn || !!fertig; box.hidden = !a && !fertig; renderRr(inn, a);
   $('#bOut').disabled = !!a; $('#bOut').textContent = a ? 'Abmelden erst nach Abschluss des Auftrags möglich' : 'Abmelden (ich gehe)';
   document.querySelector('#inDone .done').hidden = !!a || !!fertig;
   if (fertig) { renderFertig(box, wartet); if (!a) lastAid = null; return; }
@@ -233,6 +233,34 @@ async function reply(extra, aid) {
   const rm = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), aid: aid || inbox.aid, t: Date.now(), ...extra };
   try { await write('an', P.code, true, rm); renderAuftrag(); return true; } catch (e) { alert(errText(e)); return false; }
 }
+/* Rückruf vom KP anfordern (Bastian 2026-12-26) – während oder nach dem Auftrag, jederzeit solange angemeldet.
+   Das Handy hat nur EIN Meldungsfeld (rm): die Anfrage hängt darum als rm.rr an der jeweils letzten Meldung (gleiche id),
+   so wird eine Meldung, die das KP noch nicht verarbeitet hat, nie überschrieben. Keine neue Firestore-Regel nötig. */
+let RR = ls('mf-rr'), RROK = null;
+const setRR = v => { RR = v; ls('mf-rr', v); };
+function withRr(rm) {
+  if (RR && RR.eid !== PUB.eid) setRR(null);
+  const rr = RR ? { id: RR.id, t: RR.t, aid: RR.aid || null, nr: RR.nr || '' } : null;
+  if (!rm && !rr) return null;
+  if (!rm) return { id: 'rr' + rr.id, typ: 'rr', aid: rr.aid, t: rr.t, rr };
+  return { ...rm, rr };
+}
+function renderRr(inn, a) {
+  const el = $('#rrBox'); if (!el) return;
+  if (RR && RR.eid !== PUB.eid) setRR(null);
+  if (RR && inbox && inbox.rrOk === RR.id) { RROK = Date.now(); setRR(null); }   // KP hat «Erledigt» gedrückt
+  el.hidden = !inn; if (!inn) return;
+  if (RROK && Date.now() - RROK > 10 * 60000) RROK = null;
+  const n = a ? a.nr : RD ? RD.nr : '';
+  el.innerHTML = RR ? `<p><b>📞 Rückruf angefordert ${hm(RR.t)}</b></p><p class="mute">Das KP ruft dich${P.tel ? ' auf ' + esc(P.tel) : ''} an.</p><button type="button" class="link" data-rr="x">Anfrage zurückziehen</button>`
+    : `${RROK ? `<p class="ok">✓ Rückruf erledigt ${hm(RROK)}</p>` : ''}<button type="button" class="blue" data-rr="1">📞 Rückruf vom KP anfordern</button><p class="mute">Das KP ruft dich auf deine Nummer${P.tel ? ' ' + esc(P.tel) : ''} an${n ? ' (Auftrag ' + esc(n) + ')' : ''}.</p>`;
+}
+$('#rrBox').addEventListener('click', async e => { const b = e.target.closest('[data-rr]'); if (!b) return;
+  const alt = RR; b.disabled = true;
+  if (b.dataset.rr === '1') { const a = inbox && inbox.aid ? inbox : null; setRR({ eid: PUB.eid, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: Date.now(), aid: a ? a.aid : RD ? RD.aid : null, nr: a ? a.nr : RD ? RD.nr : '' }); RROK = null; }
+  else setRR(null);
+  try { await write('an', P.code, true, true); toast(RR ? '✓ Rückruf angefordert' : 'Anfrage zurückgezogen'); } catch (err) { setRR(alt); alert(errText(err)); }
+  renderAuftrag(); });
 const TIT = { lage: 'Lagebeurteilung', zw: 'Zwischenmeldung', erledigt: 'Auftrag erledigt', rekoEnd: 'Reko abschliessen' };
 function openRm(typ) {
   RM = { typ, adf: 0, mittel: {}, fzT: '', mT: '', dauer: '', fotos: [], bel: new Set(), nach: false, abh: typ === 'erledigt' && !inbox.fzVorOrt && !inbox.abholung };
@@ -334,9 +362,9 @@ async function sendRm(keinEinsatz) {
 $('#rmSend').onclick = () => sendRm(false);
 $('#rmNone').onclick = () => { if (confirm('Kein Einsatz nötig – Auftrag abschliessen?')) sendRm(true); };
 async function write(status, code, keepTime, rm) {
-  const now = Date.now();
+  const now = Date.now(), keepT = !!rm; rm = withRr(rm && rm !== true ? rm : (MY && MY.rm) || null);
   const doc = { name: P.name, vorname: P.vorname, nachname: P.nachname, rang: P.rang, masch: !!P.masch, tel: P.tel,
-    status, code, t: rm && MY ? MY.t : now, tIn: status === 'an' ? (keepTime && MY && MY.tIn ? MY.tIn : now) : (MY && MY.tIn) || null, rm: rm || (MY && MY.rm) || null };
+    status, code, t: keepT && MY ? MY.t : now, tIn: status === 'an' ? (keepTime && MY && MY.tIn ? MY.tIn : now) : (MY && MY.tIn) || null, rm };
   await withTimeout(F.setDoc(F.doc(fs, 'mf_ereignisse', PUB.eid, 'checkin', uid), doc), 12000);
   MY = doc;
 }
@@ -350,7 +378,7 @@ $('#bIn').onclick = async () => {
 $('#bOut').onclick = async () => {
   if (!confirm('Wirklich abmelden?')) return;
   $('#bOut').disabled = true;
-  try { await write('ab', P.code || ''); setRD(null); setLR(null); showMain(); } catch (e) { $('#dErr').textContent = errText(e); }
+  setRR(null); try { await write('ab', P.code || ''); setRD(null); setLR(null); showMain(); } catch (e) { $('#dErr').textContent = errText(e); }
   $('#bOut').disabled = false;
 };
 boot();

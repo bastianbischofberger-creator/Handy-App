@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.30.1';
+const VERSION = '0.31.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -287,11 +287,20 @@ function processCheckins() {
     }
   }
   for (const c of Object.values(S.ci)) if (c.rm && c.rm.id) applyReply(c);
+  /* Rückruf vom Handy angefordert: einmal ins Journal (Prio), Merker in res, damit es auch ein zweites KP-Gerät nicht doppelt schreibt */
+  for (const x of rrList()) if (resOf(x.pid, 'p').rrLog !== x.rr.id) {
+    setRes(x.pid, 'p', { rrLog: x.rr.id });
+    log(`${x.c.name || 'Unbekannt'} bittet um Rückruf${x.rr.nr ? ` (Auftrag ${x.rr.nr})` : ''}${x.c.tel ? ', Tel. ' + x.c.tel : ''}`, 'rr-' + x.rr.id, true);
+  }
 }
+/* offene Rückruf-Anfragen (Bastian 2026-12-26): hängen als rm.rr an der letzten Handy-Meldung; «Erledigt» merkt sich res.rrOk */
+const rrList = () => Object.values(S.ci).filter(c => c.status === 'an' && c.rm && c.rm.rr && c.rm.rr.id && resOf(ciPid(c), 'p').rrOk !== c.rm.rr.id)
+  .map(c => ({ c, rr: c.rm.rr, pid: ciPid(c) })).sort((x, y) => (x.rr.t || 0) - (y.rr.t || 0));
 /* Rückmeldungen vom Handy (Vor Ort, Reko abgeschlossen, erledigt) */
 const rmSeen = new Set();
 function applyReply(c) {
-  const m = c.rm; if (rmSeen.has(m.id)) return; const a = A(m.aid); if (!a) return;
+  const m = c.rm; if (rmSeen.has(m.id)) return; if (m.typ === 'rr') { rmSeen.add(m.id); return; }   // nur Träger einer Rückruf-Anfrage
+  const a = A(m.aid); if (!a) return;
   if ((a.rms || []).includes(m.id)) { rmSeen.add(m.id); return; }
   rmSeen.add(m.id);
   const who = c.name || 'Unbekannt', pid = ciPid(c);
@@ -405,6 +414,7 @@ function syncInbox() {
         gattungen: [...gattungen(), ...gattungenG()], gFz: gattungen(), gGe: gattungenG(), gN: gattungN(), anh: (a.anh || []).filter(f => f.cloud).map(f => ({ id: f.id, name: f.name, type: f.type || '', size: f.size || 0 })),
         anhLokal: (a.anh || []).filter(f => !f.cloud).length, abholung: !!a.abholung, fzVorOrt: (a.assigned || []).some(i => mittelAlle().some(m => m.id === i)) };
     }
+    doc.rrOk = r.rrOk || null;   // Rückruf erledigt → Handy zeigt «✓ Rückruf erledigt»
     const k = JSON.stringify(doc); if (inboxSent[c.id] === k) continue; inboxSent[c.id] = k;
     BE.put(S.eid, 'inbox', c.id, { ...doc, t: Date.now() });
   }
@@ -719,6 +729,10 @@ function renderDash() {
   const wt = personal().filter(p => { const r = resOf(p.id, 'p'); return r.status === 'verfuegbar' && r.wartet; }).sort((x, y) => resOf(x.id, 'p').wartet.t - resOf(y.id, 'p').wartet.t);
   $('#wartBox').hidden = !wt.length;
   $('#wart').innerHTML = wt.map(p => { const w = resOf(p.id, 'p').wartet; return `<li data-p="${p.id}"><span><b>${esc(pName(p))}</b> <span style="color:var(--mute)">· Reko Auftrag ${esc(w.nr)} fertig</span></span><span class="since" data-since="${w.t}"></span><span class="acts"><button data-wa="zu" class="blue">Zuweisen</button><button data-wa="ok" class="ghost" title="Anfrage erledigt">✕</button></span></li>`; }).join('');
+  /* Rückruf angefordert (vom Handy) */
+  const rl = rrList(); $('#rrBoxKP').hidden = !rl.length;
+  $('#rrL').innerHTML = rl.map(({ c, rr, pid }) => { const p = personal().find(x => x.id === pid), tel = String(c.tel || '').trim();
+    return `<li data-p="${esc(pid)}" data-rr="${esc(rr.id)}"><span><b>${esc(p ? pName(p) : c.name || 'Unbekannt')}</b> <span style="color:var(--mute)">· ${rr.nr ? 'Auftrag ' + esc(rr.nr) + ' · ' : ''}angefordert ${hm(rr.t)}</span>${tel ? `<br><a class="rrtel" href="tel:${esc(tel.replace(/[^+0-9]/g, ''))}">📞 ${esc(tel)}</a>` : '<br><span style="color:var(--mute)">keine Nummer</span>'}</span><span class="since" data-since="${rr.t}"></span><span class="acts"><button data-rrok="1" class="blue">Erledigt</button></span></li>`; }).join('');
   const u = S.A.filter(a => a.status === 'offen' || a.status === 'pendent').sort(sortA).slice(0, 8);
   $('#urg').innerHTML = u.length ? u.map(a => `<li data-a="${a.id}" class="${blinkt(a) ? 'blink' : ''}"><span class="nr">${a.nr}</span><span class="pt">${prioTag(a)}</span><span><b>${esc(a.art)}</b> · ${esc(a.adresse)} <span class="tag s-${a.status}">${STL[a.status]}</span></span><span class="since" data-since="${a.tEin}"></span></li>`).join('')
     : '<li class="empty" style="display:block;cursor:default">Keine offenen oder pendenten Aufträge.</li>';
@@ -733,6 +747,9 @@ function renderDash() {
 }
 $('#wart').addEventListener('click', e => { const b = e.target.closest('[data-wa]'); if (!b) return; if (!may('personal:bearbeiten')) return nope();
   const id = b.closest('[data-p]').dataset.p; if (b.dataset.wa === 'zu') return openZu(id); setRes(id, 'p', { wartet: null }); render(); });
+$('#rrL').addEventListener('click', e => { const b = e.target.closest('[data-rrok]'); if (!b) return; if (!may('personal:bearbeiten')) return nope();
+  const li = b.closest('[data-p]'), x = rrList().find(y => y.pid === li.dataset.p && y.rr.id === li.dataset.rr); if (!x) return;
+  setRes(x.pid, 'p', { rrOk: x.rr.id }); log(`Rückruf an ${x.c.name || 'Unbekannt'} erledigt`); render(); syncInbox(); });
 $('#urg').addEventListener('click', e => { const li = e.target.closest('[data-a]'); if (li) openDetail(li.dataset.a); });
 /* Infos für den Bildschirm (Laufschrift auf dem Alarmdisplay) */
 $('#fTvInfo').addEventListener('submit', e => { e.preventDefault(); if (!may('journal:bearbeiten')) return nope(); const i = e.target.elements.t, v = i.value.trim(); if (!v || !S.eid) return;
@@ -994,7 +1011,7 @@ function renderMittel() {
       einsatz: a ? `<button data-a="${a.id}" class="ghost">Auftrag ${a.nr}${a.status === 'reko' ? ' (Reko)' : ''}</button>` : '<button data-pa="in">Freigeben</button>' }[r.status]
       + (r.status === 'verfuegbar' ? '<button data-pa="zu" class="blue">Zuweisen</button>' : '');
     const ci = ciOf(p.id), det = ci ? [ci.masch && !p.gast ? 'Maschinist' : '', ci.tel ? 'Tel. ' + ci.tel : '', p.gast ? 'nicht in Stammliste' : ''].filter(Boolean).join(' · ') : '';
-    return `<li data-p="${p.id}"><span class="rg">${esc(p.rang || '')}</span><span><b style="font-weight:600">${esc(p.name)} ${esc(p.vorname)}</b> <span class="fk">${esc(p.fkt || '')}</span>${ci ? `<br><span class="fk"><span class="tag" title="per QR-Code">QR ${ci.status === 'an' ? hm(ci.t) : 'ab ' + hm(ci.t)}</span> ${esc(det)}</span>` : ''}</span><span class="acts">${r.status === 'verfuegbar' && r.wartet ? `<span class="tag s-wart" title="Neuer Auftrag angefordert">Wartet seit ${hm(r.wartet.t)}</span>` : ''}${r.status === 'verfuegbar' && r.unterwegs ? `<span class="tag s-rueck" title="Fährt ${esc(resName(r.unterwegs.fz))} zurück">Rückfahrt</span>` : `<span class="tag st-${r.status}">${PST[r.status]}</span>`}${b}</span></li>`;
+    return `<li data-p="${p.id}"><span class="rg">${esc(p.rang || '')}</span><span><b style="font-weight:600">${esc(p.name)} ${esc(p.vorname)}</b> <span class="fk">${esc(p.fkt || '')}</span>${ci ? `<br><span class="fk"><span class="tag" title="per QR-Code">QR ${ci.status === 'an' ? hm(ci.t) : 'ab ' + hm(ci.t)}</span> ${esc(det)}</span>` : ''}</span><span class="acts">${rrList().some(x => x.pid === p.id) ? '<span class="tag s-rr" title="Rückruf angefordert">📞 Rückruf</span>' : ''}${r.status === 'verfuegbar' && r.wartet ? `<span class="tag s-wart" title="Neuer Auftrag angefordert">Wartet seit ${hm(r.wartet.t)}</span>` : ''}${r.status === 'verfuegbar' && r.unterwegs ? `<span class="tag s-rueck" title="Fährt ${esc(resName(r.unterwegs.fz))} zurück">Rückfahrt</span>` : `<span class="tag st-${r.status}">${PST[r.status]}</span>`}${b}</span></li>`;
   }).join('') : '<li class="empty">Noch kein Personal erfasst (Einstellungen → Stammdaten).</li>';
   $('#mGrid').innerHTML = mittel().map(m => {
     const r = resOf(m.id, 'm'), a = r.auftrag && A(r.auftrag);
