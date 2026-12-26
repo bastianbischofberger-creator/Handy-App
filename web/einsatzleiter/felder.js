@@ -21,6 +21,7 @@
     { id: 'ap', name: 'Absprachepunkte', app: 'lagekarte', w: 2, h: 3 },
     { id: 'rapporte', name: 'Rapporte', app: null, w: 2, h: 2 },
     { id: 'elwz', name: 'ELW-Bildschirm', app: 'elw', w: 2, h: 3 },   // zentrale Steuerung des Bildschirms im ELW (Bastian 2026-12-23)
+    { id: 'fkt', name: 'Namen zu Funktionen', app: null, w: 2, h: 2 },   // Standardlogin: FU gibt den Funktionen (FU 1 …) die Namen (Bastian 2026-12-26)
     { id: 'pendenzen', name: 'Pendenzen', app: null, w: 2, h: 2 },
     { id: 'notizen', name: 'Notizen', app: null, w: 2, h: 2 },
     { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 2 },
@@ -38,11 +39,11 @@
     { id: 'absperr', name: 'Absperrung', app: 'gefahrgut', w: 2, h: 6 },   // Zonen gespiegelt auf die Lagekarte
     { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 4 },        // gleiches Journal wie im Einsatzleiter
     { id: 'merk', name: 'Merkblätter', app: 'gefahrgut', w: 2, h: 3 });
-  const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
+  const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], fkt: [2, 2], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
   // Rapporte (Bastian 2026-12-23): Feld für die Führungsunterstützung; im Einsatzleiter steht der nächste Rapport im Kopf, das Feld ist dort ausgeblendet (einblendbar)
-  const STD_HIDE = CW ? [] : FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte', 'elwz'];
+  const STD_HIDE = CW ? [] : FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte', 'elwz', 'fkt'];
   const WS = [1, 2, 3, 4, 6], WN = { 1: 'Sehr schmal', 2: 'Schmal', 3: 'Halb', 4: 'Breit', 6: 'Ganz' }, HMAX = 6;
   const KEY = CW ? 'cw-felder' : FU ? 'fu-felder' : 'el-felder';
   const $ = s => document.querySelector(s);

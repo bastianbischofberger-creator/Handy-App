@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.49.0';
+const VERSION = '1.50.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -128,6 +128,7 @@ function openKey(key) {
     const first = !S.E || S.E._key !== key; S.E = { ...d.data(), _key: key }; S.err = ''; sync();
     if (first) { watchOthers(); mapReset = true; fwSetzen(); ntOpen(key); }
     $('#ntTxt').readOnly = !!S.E.closed;
+    fkSet(key);
     render(); drawMap(); if (first) wetter();
     { const fj = JSON.stringify(S.E.fav || {}); if (fj !== S.favJ) { S.favJ = fj; if (V.o) { delete $('#pvR').dataset.o; pvStrip(V.o); pvFavBtn(); } } }
     // Offlinemodus: Karte und Pläne rund um den Einsatzort auf dieses Gerät (nur einmal pro Einsatz)
@@ -279,6 +280,16 @@ const upd = patch => S.key && F.updateDoc(F.doc(fs, 'el_einsaetze', S.key), { ..
 
 /* ---------- Einsatzjournal (Gesamtjournal) ---------- */
 let jMetaOk = false;
+/* Namen zu den Funktionen (Standardlogin, shared/fwfkt.js): eine Frage nach der anderen, Zuordnung im Journal-Kopf */
+let FK = null, fkInfo = { offen: 0, alle: 0, text: '' };
+function fkSet(key) {
+  if (!window.FWFkt || !$('#fkt')) return;
+  if (!FK) FK = FWFkt.mount($('#fkt'), { F, fs, ensure: () => jEnsure(), onChange: v => {
+    fkInfo = v; const sec = document.querySelector('[data-feld="fkt"]'); if (sec) sec.classList.toggle('fktOffen', v.offen > 0);
+    const n = $('#fkN'); if (n) { n.hidden = !v.offen; n.textContent = v.offen ? v.offen + ' offen' : ''; }
+    if (window.FWFelder) FWFelder.mark('fkt', v.text); } });
+  FK.setKey(key, S.E && S.E.t, S.E && S.E.closed);
+}
 async function jEnsure() {
   if (jMetaOk || !S.E) return; jMetaOk = true;
   const ref = F.doc(fs, 'journale', S.key);
@@ -1546,6 +1557,7 @@ function kurzAll() {
   { const n = $('#pzN'), r = document.querySelector('#pz .fwpz-r:not(.ok)'); K('pendenzen', n && !n.hidden ? kz(tx(n).replace(/\D.*$/, '') || '0', tx(n).replace(/^\d+\s*/, '') + (r ? ' · ' + tx(r.querySelector('.x span')) : ''), n.classList.contains('rot')) : $('#pz') ? kz('0', 'offen · keine Pendenzen') : ''); }
   { const t = $('.ntx') ? $('.ntx').value.trim() : ''; K('notizen', t ? `<div class="kt">${esc(t.split('\n').filter(Boolean).slice(0, 2).join(' · '))}</div>` : ''); }
   K('journal', kLi($('#jLog li')));
+  K('fkt', fkInfo.alle ? kz(fkInfo.offen ? fkInfo.offen : '✓', fkInfo.text, fkInfo.offen > 0) : '');
 }
 setInterval(kurzAll, 1500); addEventListener('el-felder', () => setTimeout(kurzAll, 50));
 
