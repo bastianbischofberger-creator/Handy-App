@@ -402,7 +402,7 @@ function syncInbox() {
         bedarf: a.bedarf ? bedarfText(a.bedarf) : '', lageReko: a.lageReko || '', vorOrt: rolle === 'reko' ? !!(a.reko && a.reko.vorOrt) : a.sub === 'vorort',
         rekoT: rolle === 'reko' && a.reko ? a.reko.t || null : null, lageT: rolle === 'reko' ? a.lageT || null : null, lage: rolle === 'reko' && a.lageT ? { text: a.lageReko || '', adf: (a.bedarf || {}).adf || 0, m: (a.bedarf || {}).m || {}, fzT: (a.bedarf || {}).fzT || '', mT: (a.bedarf || {}).mT || '', dauer: a.dauer || '' } : null,
         zwN: (a.zw || []).length, mittelList: (a.assigned || []).filter(i => mittelAlle().some(m => m.id === i)).map(i => ({ id: i, name: resName(i) })),
-        gattungen: [...gattungen(), ...gattungenG()], gFz: gattungen(), gGe: gattungenG(), anh: (a.anh || []).filter(f => f.cloud).map(f => ({ id: f.id, name: f.name, type: f.type || '', size: f.size || 0 })),
+        gattungen: [...gattungen(), ...gattungenG()], gFz: gattungen(), gGe: gattungenG(), gN: gattungN(), anh: (a.anh || []).filter(f => f.cloud).map(f => ({ id: f.id, name: f.name, type: f.type || '', size: f.size || 0 })),
         anhLokal: (a.anh || []).filter(f => !f.cloud).length, abholung: !!a.abholung, fzVorOrt: (a.assigned || []).some(i => mittelAlle().some(m => m.id === i)) };
     }
     const k = JSON.stringify(doc); if (inboxSent[c.id] === k) continue; inboxSent[c.id] = k;
@@ -459,7 +459,10 @@ const dritte = () => { const L = [], ids = new Set(), add = (id, name, gruppe, i
 const isDr = id => dritte().some(d => d.id === id);
 const gattungenG = () => [...new Set(geraete().map(m => m.gattung || m.name))];
 const arten = () => String(S.settings.arten || '').split(/[,;]+/).map(s => s.trim()).filter(Boolean);
-const gattungen = () => [...new Set(mittel().map(m => m.gattung || m.name))];
+/* Fahrzeug-Gattungen ohne die Geräte (ältere Ereignisse hatten Fahrzeuge und Geräte in einer gemeinsamen Liste) */
+const gattungen = () => { const ge = new Set(gattungenG()); return [...new Set(mittel().map(m => m.gattung || m.name))].filter(g => !ge.has(g)); };
+/* Anzahl pro Gattung (so viele, wie in den Grunddaten stehen) – mehr darf nicht angefordert werden */
+const gattungN = () => mittelAlle().reduce((o, m) => { const g = m.gattung || m.name; o[g] = (o[g] || 0) + 1; return o; }, {});
 const pName = p => `${p.rang ? p.rang + ' ' : ''}${p.name} ${p.vorname}`;
 const pFull = p => `${p.name} ${p.vorname}`;
 /* Führung: höchster Rang (Of vor Uof vor Soldat), bei Gleichstand wer zuerst gewählt wurde */

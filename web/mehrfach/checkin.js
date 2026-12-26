@@ -279,7 +279,7 @@ $('#rmMinus').onclick = () => { RM.adf = Math.max(0, RM.adf - 1); renderRm(); };
 $('#rmPlus').onclick = () => { RM.adf++; renderRm(); };
 $('#rmFzT').addEventListener('input', e => { RM.fzT = e.target.value; renderRm(); });
 $('#rmGeT').addEventListener('input', e => { RM.mT = e.target.value; renderRm(); });
-for (const id of ['#rmFz', '#rmGe']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g, n = RM.mittel[g] || 0; RM.mittel[g] = n >= 3 ? 0 : n + 1; if (!RM.mittel[g]) delete RM.mittel[g]; renderRm(); });
+for (const id of ['#rmFz', '#rmGe']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g, n = RM.mittel[g] || 0; RM.mittel[g] = n >= Math.max(1, (inbox.gN || {})[g] || 1) ? 0 : n + 1; if (!RM.mittel[g]) delete RM.mittel[g]; renderRm(); });
 $('#rmDauer').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { RM.dauer = RM.dauer === b.dataset.d ? '' : b.dataset.d; renderRm(); } });
 /* Foto verkleinern (max. ~250 KB, damit bis 3 Fotos in eine Meldung passen) */
 async function shrink(f) {
