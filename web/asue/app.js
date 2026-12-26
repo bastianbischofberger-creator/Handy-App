@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.21.2';
+const VERSION = '3.24.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -33,7 +33,7 @@ let BE = null;
 
 /* ---------- Rechte der Rolle (Einstellungen › Rollen › Atemschutzüberwachung) ----------
    Bereich «trupps» mit ':sehen' / ':bearbeiten' (Bearbeiten umfasst auch Stockwerke im Gebäude, Ansehen auch das PDF),
-   dazu 'gebaeude' (Gebäudeansicht nur ansehen, auch allein z. B. für die FU), 'einsatz', 'teilen', 'einstellungen'.
+   dazu 'gebaeude' (Gebäudeansicht nur ansehen, auch allein z. B. für die FU), 'einsatz', 'einstellungen'.
    Einsätze löschen gibt es nicht mehr: nur abschliessen und archivieren.
    Ohne Anmeldung, als Administrator oder solange die Rolle noch nicht geladen ist: alles erlaubt.
    So sperrt eine fehlende oder langsame Abfrage nie eine laufende Überwachung.
@@ -41,7 +41,7 @@ let BE = null;
 const may0 = r => { try { return !window.FWZugriff || FWZugriff.darf('asue', r); } catch (e) { return true; } };
 // abgeleitete Rechte: Gebäude sieht, wer die Gebäudeansicht oder die Trupps sieht; Gebäude ändern und Export gehören zu den Trupps
 const may = r => r === 'gebaeude:sehen' ? may0('gebaeude') || may0('trupps:sehen') : r === 'gebaeude:bearbeiten' ? may0('trupps:bearbeiten') : r === 'export' ? may0('trupps:sehen') : may0(r);
-const RECHTE = ['trupps:sehen', 'trupps:bearbeiten', 'gebaeude:sehen', 'gebaeude:bearbeiten', 'einsatz', 'export', 'teilen', 'einstellungen'];
+const RECHTE = ['trupps:sehen', 'trupps:bearbeiten', 'gebaeude:sehen', 'gebaeude:bearbeiten', 'einsatz', 'export', 'einstellungen'];
 function nope(r) {
   const b = document.getElementById('banner'); if (!b) return false;
   b.textContent = 'Deine Rolle darf das nicht' + (r ? ' (' + r + ')' : '') + '.'; b.hidden = false;
@@ -156,7 +156,7 @@ async function CloudBackend(fbConfig) {
       w(F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', e.id), clone(e)));
     },
     // geteilte Lage: Fehler hier stören die normale Synchronisation nicht
-    putPublic(k, d) { return F.setDoc(F.doc(fs, 'asue_public', k), clone(d)).then(() => { SY.shareErr = ''; renderShareErr(); }, e => { SY.shareErr = e && e.code === 'permission-denied' ? 'Teilen nicht freigegeben: Firestore-Regeln (Abschnitt «Geteilte Lage») veröffentlichen.' : 'Lage konnte nicht geteilt werden.'; renderShareErr(); }); },
+    putPublic(k, d) { return F.setDoc(F.doc(fs, 'asue_public', k), clone(d)).catch(() => {}); },
     delPublic(k) { F.deleteDoc(F.doc(fs, 'asue_public', k)).catch(() => {}); },
     async delEinsatz(eid) {
       for (const sub of ['teams', 'log']) { const q = await F.getDocs(F.collection(E, eid, sub)); await Promise.all(q.docs.map(d => F.deleteDoc(d.ref))); }
@@ -266,11 +266,16 @@ const personal = () => S.stamm ? FWStamm.asuePersonal(S.stamm) : Array.isArray(S
 const pName = p => `${p.name} ${p.vorname}`;
 /* Persönlicher Atemschutz-Code (Materialverwaltung): «ASUE:<Nr>|<Name Vorname>» oder «ASUE:<Name Vorname>»; ältere Codes nur «<Nr>» */
 function persByCode(raw) { const t = String(raw || '').trim().replace(/^(ASUE|ASÜ|AdA)\s*[:;]\s*/i, '').split('|')[0].trim(); const p = t && personal().find(p => p.nr && String(p.nr).trim() === t); return p ? pName(p) : null; }
+/* VB-AS (Verantwortungsbereich Atemschutz): Führungsperson mit Atemschutz – heisst «VB-Atemschutz» statt «Trupp», eigene Farbe (violett) */
+const tn = T => (T && T.vb ? 'VB-Atemschutz ' : 'Trupp ') + (T ? T.nr : '');
 const aufText = T => [T.auftrag, T.zusatz].filter(Boolean).join(' – ');
 function syncZusatz() { const f = $('#fTeam'), v = f.elements.aufSel.value; f.elements.zusatz.hidden = !v || v === '__other'; }
 $('#fTeam').elements.aufSel.addEventListener('change', syncZusatz);
+$('#fTeam').elements.vb.addEventListener('change', e => { const f = $('#fTeam'); if (e.target.checked && f.elements.rett.checked) { f.elements.rett.checked = false; f.elements.rett.dispatchEvent(new Event('change')); } vbTitle(); });
+function vbTitle() { const f = $('#fTeam'), t = $('#tTitle'); if (!editId && !againId) t.textContent = f.elements.vb.checked ? 'Neuer VB-Atemschutz' : 'Neuer Trupp'; }
 $('#fTeam').elements.rett.addEventListener('change', e => {
-  const f = $('#fTeam'), cur = f.elements.auftrag.value.trim();
+  const f = $('#fTeam'); if (e.target.checked && f.elements.vb.checked) { f.elements.vb.checked = false; vbTitle(); }
+  const cur = f.elements.auftrag.value.trim();
   if (e.target.checked) fillSel('aufSel', 'auftrag', auftraege(), RT_AUF, 'Freitext …', '– Auftrag wählen –');
   else if (cur === RT_AUF) fillSel('aufSel', 'auftrag', auftraege(), '', 'Freitext …', '– Auftrag wählen –');
   syncZusatz();
@@ -299,9 +304,9 @@ function card(T) {
   }[T.status];
   const inNot = T.inNot && (T.status === 'innen' || T.status === 'rueckzug');
   const MY = mayIs(T) ? mayM() : null;
-  return `<article class="card${T.rett ? ' rett' : ''}${inNot ? ' innot' : ''}${MY ? ' may' : ''}" id="c-${T.id}" data-id="${T.id}">${MY ? `<div class="maybar"><span>⚠ MAYDAY</span><b data-may="${+MY.t}">${FWMayday.uhr(Date.now() - MY.t)}</b></div>` : ''}${inNot ? `<div class="innotbar">⚠ IN NOT – Rettungstrupp ${esc(T.inNot)} unterwegs</div>` : ''}
+  return `<article class="card${T.rett ? ' rett' : ''}${T.vb ? ' vb' : ''}${inNot ? ' innot' : ''}${MY ? ' may' : ''}" id="c-${T.id}" data-id="${T.id}">${MY ? `<div class="maybar"><span>⚠ MAYDAY</span><b data-may="${+MY.t}">${FWMayday.uhr(Date.now() - MY.t)}</b></div>` : ''}${inNot ? `<div class="innotbar">⚠ IN NOT – Rettungstrupp ${esc(T.inNot)} unterwegs</div>` : ''}
   <header><div class="nr">${esc(T.nr)}${window.ASUE_ICONS ? `<span class="nri">${window.ASUE_ICONS.html(aufKeys(T))}</span>` : ''}</div><div class="hd">
-    <div class="auftrag">${T.rett ? `<span class="rtag" title="Rettungstrupp">${AXE}<span>Rettungstrupp</span></span> ` : ''}${T.fuer && (T.status === 'innen' || T.status === 'rueckzug') ? `<span class="notf" title="Atemschutznotfall für ${/^\d/.test(T.fuer) ? 'Trupp ' : ''}${esc(T.fuer)}">NOTFALL ${/^\d/.test(T.fuer) ? 'T' + esc(T.fuer) : '?'}</span> ` : ''}${esc(aufText(T) || 'Kein Auftrag erfasst')}</div>
+    <div class="auftrag">${T.rett ? `<span class="rtag" title="Rettungstrupp">${AXE}<span>Rettungstrupp</span></span> ` : ''}${T.vb ? `<span class="vtag" title="VB-Atemschutz (Führungsperson mit Atemschutz)">VB<span>-Atemschutz</span></span> ` : ''}${T.fuer && (T.status === 'innen' || T.status === 'rueckzug') ? `<span class="notf" title="Atemschutznotfall für ${/^\d/.test(T.fuer) ? 'Trupp ' : ''}${esc(T.fuer)}">NOTFALL ${/^\d/.test(T.fuer) ? 'T' + esc(T.fuer) : '?'}</span> ` : ''}${esc(aufText(T) || 'Kein Auftrag erfasst')}</div>
     <div class="row">${T.stock && T.status !== 'draussen' ? `<button type="button" class="stk" data-a="stock">${esc(T.stock)}</button>` : ''}${T.by ? (mine(T) ? `<span class="own me" title="Überwacht von ${esc(ownerName(T))} (du)">${esc(ownerShort(T))}</span>` : `<button type="button" class="own" data-a="take" title="Überwacht von ${esc(ownerName(T))} – antippen, um den Trupp selbst zu übernehmen">${esc(ownerShort(T))}</button>`) : ''}<span class="kanal"><span class="fw">Funk </span>${esc(T.kanal || '–')}</span>${T.runde > 1 ? `<span class="kanal">${T.runde}. Einsatz</span>` : ''}${eqHtml(T)}<span class="st st-${T.status}">${STL[T.status]}</span><span class="lbl d">Druckkontrolle fällig</span><span class="lbl a">RÜCKZUG!</span></div></div></header>
   <table class="mt"><thead><tr><th>Name</th><th>Start</th><th>Druck</th><th>bar/Min.</th><th>RZ-Druck</th></tr></thead><tbody>${mem}</tbody></table>
   <div class="kpis"><div><span data-s="Einsatz">Im Einsatz</span><b id="k1-${T.id}">–</b></div><div><span data-s="Kontrolle">Nächste Kontrolle</span><b id="k2-${T.id}">–</b></div><div><span id="k3l-${T.id}" data-s="${T.status === 'draussen' ? 'Raus' : 'Rückzug'}">${T.status === 'draussen' ? 'Raus um' : 'Rückzug spätestens'}</span><b><i class="k3t" id="k3t-${T.id}"></i><em id="k3-${T.id}">–</em></b></div></div>
@@ -402,7 +407,7 @@ function tick() {
       if (T.status === 'innen' && now >= k.tRz) cls = 'alarm'; else if (now >= k.nextCheck) cls = 'due'; else if (T.status === 'innen' && k.tRz - now < 180000) cls = 'soon';
       const a = AL[T.id] || (AL[T.id] = {});
       const nRead = T.members.reduce((s, m) => s + m.readings.length, 0);
-      if (cls === 'alarm' && a.rz !== nRead) { a.rz = nRead; beep(3); log(`Trupp ${T.nr}: berechneter Rückzugsdruck erreicht`, `rz-${T.id}-${nRead}`); }
+      if (cls === 'alarm' && a.rz !== nRead) { a.rz = nRead; beep(3); log(`${tn(T)}: berechneter Rückzugsdruck erreicht`, `rz-${T.id}-${nRead}`); }
       if (cls === 'due' && a.check !== k.nextCheck) { a.check = k.nextCheck; beep(1); }
     } else if (T.status === 'draussen' && T.tIn) {
       T.members.forEach((m, i) => set(`p-${T.id}-${i}`, m.readings.length > 1 ? m.readings[m.readings.length - 1].p : p0t(m)));
@@ -410,8 +415,8 @@ function tick() {
     }
     if (!c) { if (cls || T.inNot || T.fuer) reRender = true; continue; } // unter «Meine» ausgeblendeter Trupp wird dringend → sofort zeigen
     const mz = mayIs(T) ? ' may' : '';
-    const nc = 'card' + (T.rett ? ' rett' : '') + (T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : '') + (cls ? ' ' + cls : '') + mz; if (c.className !== nc) c.className = nc;
-    const bd = document.getElementById('b-' + T.id); if (bd) { const bc = 'tbg ' + T.status + (T.rett ? ' rett' : '') + (T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : '') + (cls ? ' ' + cls : '') + (mz ? ' maytb' : ''); if (bd.className !== bc) bd.className = bc; }
+    const nc = 'card' + (T.rett ? ' rett' : '') + (T.vb ? ' vb' : '') + (T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : '') + (cls ? ' ' + cls : '') + mz; if (c.className !== nc) c.className = nc;
+    const bd = document.getElementById('b-' + T.id); if (bd) { const bc = 'tbg ' + T.status + (T.rett ? ' rett' : '') + (T.vb ? ' vb' : '') + (T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : '') + (cls ? ' ' + cls : '') + (mz ? ' maytb' : ''); if (bd.className !== bc) bd.className = bc; }
   }
   if (window.FWMayday) document.querySelectorAll('[data-may]').forEach(x => { x.textContent = FWMayday.uhr(now - +x.dataset.may); });
   if (reRender) render();
@@ -467,10 +472,10 @@ function openTeam(id, again) {
   const O = again && team(again); againId = O ? O.id : null;
   editId = O ? null : id || null; const f = $('#fTeam'); f.reset(); $('#tErr').textContent = '';
   const T = editId && team(editId);
-  $('#tTitle').textContent = O ? `Trupp ${O.nr}: erneuter Einsatz (${(O.runde || 1) + 1}.) – Drücke neu erfassen` : T ? 'Trupp ' + T.nr + ' bearbeiten' : 'Neuer Trupp';
-  f.elements.stock.value = (T && T.stock) || ''; f.elements.rett.checked = !!(T && T.rett); eqSel = [...((T && T.equip) || [])]; renderEq();
+  $('#tTitle').textContent = O ? `${tn(O)}: erneuter Einsatz (${(O.runde || 1) + 1}.) – Drücke neu erfassen` : T ? tn(T) + ' bearbeiten' : 'Neuer Trupp';
+  f.elements.stock.value = (T && T.stock) || ''; f.elements.rett.checked = !!(T && T.rett); f.elements.vb.checked = !!(T && T.vb); eqSel = [...((T && T.equip) || [])]; renderEq();
   if (T) { f.elements.nr.value = T.nr; f.elements.kanal.value = T.kanal || ''; f.elements.auftrag.value = T.auftrag || ''; f.elements.zusatz.value = T.zusatz || ''; T.members.forEach((m, i) => { f.elements['n' + i].value = m.name; f.elements['p' + i].value = m.full === false ? m.p0 : ''; }); }
-  else if (O) { f.elements.nr.value = O.nr; f.elements.kanal.value = O.kanal || ''; f.elements.auftrag.value = O.auftrag || ''; f.elements.zusatz.value = O.zusatz || ''; f.elements.rett.checked = !!O.rett; eqSel = [...(O.equip || [])]; renderEq(); f.elements.stock.value = ''; O.members.forEach((m, i) => { f.elements['n' + i].value = m.name; f.elements['p' + i].value = ''; }); }
+  else if (O) { f.elements.nr.value = O.nr; f.elements.kanal.value = O.kanal || ''; f.elements.auftrag.value = O.auftrag || ''; f.elements.zusatz.value = O.zusatz || ''; f.elements.rett.checked = !!O.rett; f.elements.vb.checked = !!O.vb; eqSel = [...(O.equip || [])]; renderEq(); f.elements.stock.value = ''; O.members.forEach((m, i) => { f.elements['n' + i].value = m.name; f.elements['p' + i].value = ''; }); }
   else { const max = S.teams.reduce((a, t) => Math.max(a, parseInt(t.nr) || 0), 0); f.elements.nr.value = max + 1; const last = S.teams[S.teams.length - 1]; f.elements.kanal.value = kanalStd() || presets()[0] || ''; f.elements.auftrag.value = ''; }
   for (let i = 0; i < 3; i++) { const pi = f.elements['p' + i]; pi.placeholder = O ? 'Pflicht, voll = ' + S.settings.defP0 : S.settings.defP0 + '+'; pi.parentNode.firstChild.textContent = O ? 'Anfangsdruck neu (Pflicht)' : `Anfangsdruck (leer = ${S.settings.defP0}+)`; const locked = T && T.status !== 'bereit'; f.elements['p' + i].disabled = !!locked; f.elements['n' + i].disabled = !!(locked && !T.members[i]); const qb = document.querySelector(`[data-qr="n${i}"]`); if (qb) qb.disabled = f.elements['n' + i].disabled; }
   for (let i = 0; i < 3; i++) { const inp = f.elements['n' + i], pick = personal().length > 0; inp.readOnly = pick; inp.classList.toggle('np', pick); }
@@ -496,22 +501,22 @@ $('#fTeam').addEventListener('submit', e => {
     if (dupN) { e.preventDefault(); $('#tErr').textContent = `${mem.find(m => norm(m.name) === dupN).name} ist zweimal im Trupp erfasst.`; return; }
     for (const m of mem) { const t = act.find(t => t.members.some(x => norm(x.name) === norm(m.name)));
       if (t) { e.preventDefault(); $('#tErr').textContent = `${m.name} ist bereits in Trupp ${t.nr} (${STL[t.status]}).`; return; } } }
-  const T = editId && team(editId), kanal = f.elements.kanal.value.trim(), auftrag = f.elements.auftrag.value.trim(), zusatz = f.elements.zusatz.hidden ? '' : f.elements.zusatz.value.trim(), stock = f.elements.stock.value.trim(), rett = f.elements.rett.checked;
+  const T0 = editId && team(editId), wasVb = !!(T0 && T0.vb), T = T0, kanal = f.elements.kanal.value.trim(), auftrag = f.elements.auftrag.value.trim(), zusatz = f.elements.zusatz.hidden ? '' : f.elements.zusatz.value.trim(), stock = f.elements.stock.value.trim(), rett = f.elements.rett.checked, vb = !rett && f.elements.vb.checked;
   if (T) {
-    const ch = []; if ((T.kanal || '') !== kanal) ch.push('Funk ' + (kanal || '–')); if ((T.auftrag || '') !== auftrag || (T.zusatz || '') !== zusatz) ch.push(`Auftrag geändert von «${aufText(T) || 'kein Auftrag'}» zu «${aufText({ auftrag, zusatz }) || 'kein Auftrag'}»`); if ((T.stock || '') !== stock) ch.push('Stockwerk ' + (stock || '–')); if (!!T.rett !== rett) ch.push(rett ? 'als Rettungstrupp markiert' : 'nicht mehr Rettungstrupp'); { const a = (T.equip || []).slice().sort().join(), b = eqSel.slice().sort().join(); if (a !== b) ch.push('Ausrüstung: ' + (eqSel.map(k => EQUIP.find(e => e.k === k).l).join(', ') || 'keine')); }
-    T.nr = f.elements.nr.value.trim(); T.kanal = kanal; T.auftrag = auftrag; T.zusatz = zusatz; T.stock = stock; T.rett = rett; T.equip = [...eqSel];
+    const ch = []; if ((T.kanal || '') !== kanal) ch.push('Funk ' + (kanal || '–')); if ((T.auftrag || '') !== auftrag || (T.zusatz || '') !== zusatz) ch.push(`Auftrag geändert von «${aufText(T) || 'kein Auftrag'}» zu «${aufText({ auftrag, zusatz }) || 'kein Auftrag'}»`); if ((T.stock || '') !== stock) ch.push('Stockwerk ' + (stock || '–')); if (!!T.rett !== rett) ch.push(rett ? 'als Rettungstrupp markiert' : 'nicht mehr Rettungstrupp'); if (!!T.vb !== vb) ch.push(vb ? 'als VB-Atemschutz markiert' : 'nicht mehr VB-Atemschutz'); { const a = (T.equip || []).slice().sort().join(), b = eqSel.slice().sort().join(); if (a !== b) ch.push('Ausrüstung: ' + (eqSel.map(k => EQUIP.find(e => e.k === k).l).join(', ') || 'keine')); }
+    T.nr = f.elements.nr.value.trim(); T.kanal = kanal; T.auftrag = auftrag; T.zusatz = zusatz; T.stock = stock; T.rett = rett; if (vb) T.vb = true; else delete T.vb; T.equip = [...eqSel];
     if (T.status === 'bereit') T.members = mem; else T.members.forEach((m, i) => { const n = f.elements['n' + i].value.trim(); if (n) m.name = n; });
-    saveTeam(T); if (ch.length && (T.status !== 'bereit' || !!T.rett !== !!rett || ch.some(c => c.includes('Rettungstrupp') || c.startsWith('Auftrag')))) log(`Trupp ${T.nr}: ${ch.join(', ')}`);
+    saveTeam(T); if (ch.length && (T.status !== 'bereit' || ch.some(c => c.includes('Rettungstrupp') || c.includes('VB-Atemschutz') || c.startsWith('Auftrag')))) log(`${wasVb && !vb ? 'VB-Atemschutz ' + T.nr : tn(T)}: ${ch.join(', ')}`);
   } else {
     const O = againId && team(againId);
-    const N = { id: uid(), nr: f.elements.nr.value.trim(), kanal, auftrag, zusatz, stock, rett, equip: [...eqSel], status: 'bereit', members: mem, tIn: null, tOut: null, hidden: false, by: { k: myKey(), n: who() || 'ohne Anmeldung' } };
+    const N = { id: uid(), nr: f.elements.nr.value.trim(), kanal, auftrag, zusatz, stock, rett, ...(vb ? { vb: true } : {}), equip: [...eqSel], status: 'bereit', members: mem, tIn: null, tOut: null, hidden: false, by: { k: myKey(), n: who() || 'ohne Anmeldung' } };
     if (O) { // erneuter Einsatz: alter Eintrag bleibt vollständig im Journal, nur von der Tafel
       N.runde = (O.runde || 1) + 1; O.hidden = true; saveTeam(O); saveTeam(N); againId = null;
       const af = aufText(O), an = aufText(N);
-      log(`Trupp ${N.nr} nach Retablierung erneut bereit (${N.runde}. Einsatz, Funk ${kanal || '–'}): ${mem.map(m => m.name + ' ' + p0t(m) + ' bar').join(', ')}${af !== an ? ` – Auftrag geändert von «${af || 'kein Auftrag'}» zu «${an || 'kein Auftrag'}»` : ''}`);
+      log(`${tn(N)} nach Retablierung erneut bereit (${N.runde}. Einsatz, Funk ${kanal || '–'}): ${mem.map(m => m.name + ' ' + p0t(m) + ' bar').join(', ')}${af !== an ? ` – Auftrag geändert von «${af || 'kein Auftrag'}» zu «${an || 'kein Auftrag'}»` : ''}`);
       return;
     }
-    saveTeam(N); log(`${rett ? 'Rettungstrupp' : 'Trupp'} ${N.nr} erfasst (Funk ${kanal || '–'}${N.equip.length ? ', ' + N.equip.map(k => EQUIP.find(e => e.k === k).s).join('/') : ''}): ${mem.map(m => m.name + ' ' + p0t(m) + ' bar').join(', ')}`);
+    saveTeam(N); log(`${rett ? 'Rettungstrupp ' + N.nr : tn(N)} erfasst (Funk ${kanal || '–'}${N.equip.length ? ', ' + N.equip.map(k => EQUIP.find(e => e.k === k).s).join('/') : ''}): ${mem.map(m => m.name + ' ' + p0t(m) + ' bar').join(', ')}`);
   }
 });
 
@@ -618,7 +623,7 @@ $('#fP').addEventListener('submit', e => {
   const txt = parts.length ? ': ' + parts.join(', ') + ' bar' : '';
   if (pCtx.mode === 'out') { T.status = 'draussen'; T.tOut = now; clearNot(T); }
   saveTeam(T);
-  log({ check: `Trupp ${T.nr} Druck${txt}`, arr: `Trupp ${T.nr} am Arbeitsort${txt}`, out: `Trupp ${T.nr} draussen nach ${dur(now - T.tIn)} Min.${txt}` }[pCtx.mode]);
+  log({ check: `${tn(T)} Druck${txt}`, arr: `${tn(T)} am Arbeitsort${txt}`, out: `${tn(T)} draussen nach ${dur(now - T.tIn)} Min.${txt}` }[pCtx.mode]);
 });
 
 function openSettings() {
@@ -693,7 +698,7 @@ const countOG = fl => fl.filter(f => /^\d+\. ?OG$/i.test(f)).length, countUG = f
 const isEG = f => /^(eg|erdgeschoss|parterre)$/i.test(f.replace(/\s+/g, ''));
 // Rettungstrupp behält nur seine Axt – keine Auftrags-Symbole
 const aufKeys = T => window.ASUE_ICONS && !T.rett ? window.ASUE_ICONS.keys([T.auftrag, T.zusatz].filter(Boolean).join(' ')) : [];
-function badge(T, extra) { return `<button type="button" class="tbg ${T.status}${T.rett ? ' rett' : ''}${T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : ''}${mayIs(T) ? ' maytb' : ''}" id="b-${T.id}" data-st="${esc(T.id)}" title="${T.rett ? 'Rettungstrupp' : 'Trupp'} ${esc(T.nr)}${T.stock ? ' · ' + esc(T.stock) : ''}${T.auftrag ? ' · ' + esc(T.auftrag) : ''}">${T.rett ? AXE : ''}${window.ASUE_ICONS ? window.ASUE_ICONS.html(aufKeys(T)) : ''}${esc(T.nr)}${extra ? `<small>${esc(extra)}</small>` : ''}</button>`; }
+function badge(T, extra) { return `<button type="button" class="tbg ${T.status}${T.rett ? ' rett' : ''}${T.vb ? ' vb' : ''}${T.inNot && (T.status === 'innen' || T.status === 'rueckzug') ? ' innot' : ''}${mayIs(T) ? ' maytb' : ''}" id="b-${T.id}" data-st="${esc(T.id)}" title="${T.rett ? 'Rettungstrupp ' + esc(T.nr) : esc(tn(T))}${T.stock ? ' · ' + esc(T.stock) : ''}${T.auftrag ? ' · ' + esc(T.auftrag) : ''}">${T.rett ? AXE : ''}${T.vb ? '<i class="vbi">VB</i>' : ''}${window.ASUE_ICONS ? window.ASUE_ICONS.html(aufKeys(T)) : ''}${esc(T.nr)}${extra ? `<small>${esc(extra)}</small>` : ''}</button>`; }
 function renderBau() {
   const el = $('#bau'); if (!el) return;
   const fl = floors(), vis = S.teams.filter(t => !t.hidden), inside = vis.filter(t => t.status === 'innen' || t.status === 'rueckzug');
@@ -741,7 +746,7 @@ function enter(T, stock) {
   T.status = 'innen'; T.tIn = now; T.stock = stock || ''; T.members.forEach(m => { m.readings = [{ t: now, p: m.p0 }]; m.pArr = null; });
   if (!S.meta.start) { S.meta.start = now; saveMeta(); }
   saveTeam(T);
-  log(`Trupp ${T.nr} Eingang (Funk ${T.kanal || '–'}${T.stock ? ', ' + T.stock : ''}${aufText(T) ? ', ' + aufText(T) : ''}): ${T.members.map(m => m.name + ' ' + p0t(m)).join(', ')} bar`);
+  log(`${tn(T)} Eingang (Funk ${T.kanal || '–'}${T.stock ? ', ' + T.stock : ''}${aufText(T) ? ', ' + aufText(T) : ''}): ${T.members.map(m => m.name + ' ' + p0t(m)).join(', ')} bar`);
   if (notfallFor === T.id) { notfallFor = null; notfall(T); }
 }
 function eingang(T) {
@@ -836,7 +841,7 @@ function mayTrupp(T) {
   const M = mayM(); if (!M || !T || M.tid === T.id) return;
   const alt = M.nr; M.tid = T.id; M.nr = String(T.nr || ''); M.stock = T.stock || ''; saveMeta();
   const d = mayDruck(T);
-  const text = `MAYDAY ${alt ? 'betrifft neu' : 'betrifft'} Trupp ${T.nr} (${[T.stock, T.kanal ? 'Funk ' + T.kanal : '', d ? 'tiefster Druck ≈' + d.p + ' bar' : ''].filter(Boolean).join(', ')})`;
+  const text = `MAYDAY ${alt ? 'betrifft neu' : 'betrifft'} ${tn(T)} (${[T.stock, T.kanal ? 'Funk ' + T.kanal : '', d ? 'tiefster Druck ≈' + d.p + ' bar' : ''].filter(Boolean).join(', ')})`;
   log(text, 'may-' + uid(), true); ejPrio(text); render();
 }
 function mayPanel() {
@@ -845,7 +850,7 @@ function mayPanel() {
   const rb = S.teams.filter(t => t.rett && !t.hidden && t.status === 'bereit').sort((a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true }));
   const rIn = S.teams.find(t => t.rett && t.fuer && (t.status === 'innen' || t.status === 'rueckzug') && (!M.nr || String(t.fuer) === M.nr || t.fuer === 'Unbekannt / Dritte'));
   const pick = mayIn();
-  const wer = T ? `<div class="who">Trupp ${esc(T.nr)}${T.stock ? ' · ' + esc(T.stock) : ''}${T.kanal ? ' · Funk ' + esc(T.kanal) : ''}</div>
+  const wer = T ? `<div class="who">${esc(tn(T))}${T.stock ? ' · ' + esc(T.stock) : ''}${T.kanal ? ' · Funk ' + esc(T.kanal) : ''}</div>
       <div class="inf">${aufText(T) ? `Auftrag <b>${esc(aufText(T))}</b><br>` : ''}${d ? `Tiefster Druck <b>≈${d.p} bar</b>${d.name ? ' (' + esc(d.name) + ')' : ''}<br>` : ''}${T.tIn ? `Im Einsatz seit <b>${dur(Date.now() - T.tIn)}</b>` : ''}</div>`
     : `<div class="who">Trupp noch unbekannt</div><div class="inf">Später antippen oder beim Einsetzen des Rettungstrupps wählen.</div>`;
   const chips = ok && pick.length ? `<div class="mpick"><span>${T ? 'Anderer Trupp:' : 'Welcher Trupp?'}</span>${pick.filter(t => !T || t.id !== T.id).map(t => `<button type="button" data-mt="${esc(t.id)}">${esc(t.nr)}${t.stock ? ` <small>${esc(t.stock)}</small>` : ''}</button>`).join('')}</div>` : '';
@@ -911,7 +916,7 @@ function mayEnd() {
 let stCtx = null;
 function openStock(id, mode) {
   const T = team(id); if (!T) return; stCtx = { id, mode };
-  $('#stTitle').textContent = mode === 'in' ? `Trupp ${T.nr}: Wohin geht der Trupp?` : `Trupp ${T.nr}: Stockwerk wechseln`;
+  $('#stTitle').textContent = mode === 'in' ? `${tn(T)}: Wohin geht der Trupp?` : `${tn(T)}: Stockwerk wechseln`;
   const fl = floors(), egI = fl.findIndex(isEG);
   const many = fl.length > 10; $('#stPick').classList.toggle('many', many);
   $('#stPick').innerHTML = fl.map((f, i) => `<button type="button" data-f="${esc(f)}" class="${f === T.stock ? 'on' : ''}">${esc(f)}</button>` + (!many && i === egI - 1 ? '<div class="gl"></div>' : '')).reverse().join('');
@@ -923,7 +928,7 @@ function applyStock(val) {
   const ctx = stCtx; $('#dStock').close(); if (!ctx) return; const T = team(ctx.id); if (!T) return;
   if (ctx.mode === 'in') return enter(T, val);
   if ((T.stock || '') === val) return;
-  T.stock = val; saveTeam(T); log(`Trupp ${T.nr}: Stockwerk ${val || '–'}`);
+  T.stock = val; saveTeam(T); log(`${tn(T)}: Stockwerk ${val || '–'}`);
 }
 $('#stPick').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) applyStock(b.dataset.f); });
 $('#stOk').onclick = () => applyStock($('#stOther').value.trim());
@@ -1052,43 +1057,27 @@ $('#grid').addEventListener('click', e => {
   if (a === 'in') eingang(T);
   else if (a === 'druck') openP(id, 'check');
   else if (a === 'arr') openP(id, 'arr');
-  else if (a === 'out') confirmBox('Trupp ' + T.nr + ' draussen?', 'Die Überwachung für diesen Trupp wird beendet.', () => {
-    const t = Date.now(); T.status = 'draussen'; T.tOut = t; clearNot(T); saveTeam(T); log(`Trupp ${T.nr} draussen nach ${dur(t - T.tIn)} Min.`); });
-  else if (a === 'rz') { T.status = 'rueckzug'; saveTeam(T); log(`Trupp ${T.nr} Rückzug angetreten`); }
+  else if (a === 'out') confirmBox(tn(T) + ' draussen?', 'Die Überwachung für diesen Trupp wird beendet.', () => {
+    const t = Date.now(); T.status = 'draussen'; T.tOut = t; clearNot(T); saveTeam(T); log(`${tn(T)} draussen nach ${dur(t - T.tIn)} Min.`); });
+  else if (a === 'rz') { T.status = 'rueckzug'; saveTeam(T); log(`${tn(T)} Rückzug angetreten`); }
   else if (a === 'edit') openTeam(id);
   else if (a === 'hide') { T.hidden = true; saveTeam(T); }
-  else if (a === 'take') confirmBox(`Trupp ${T.nr} übernehmen?`, `Der Trupp wird bisher von ${ownerName(T)} überwacht. Danach erscheint er unter «Meine» bei dir.`, () => {
-    const alt = ownerName(T); T.by = { k: myKey(), n: who() || 'ohne Anmeldung' }; saveTeam(T); log(`Trupp ${T.nr} übernommen von ${alt} durch ${who() || 'dieses Gerät'}`); });
+  else if (a === 'take') confirmBox(`${tn(T)} übernehmen?`, `Der Trupp wird bisher von ${ownerName(T)} überwacht. Danach erscheint er unter «Meine» bei dir.`, () => {
+    const alt = ownerName(T); T.by = { k: myKey(), n: who() || 'ohne Anmeldung' }; saveTeam(T); log(`${tn(T)} übernommen von ${alt} durch ${who() || 'dieses Gerät'}`); });
   else if (a === 'again') openTeam(null, id);
-  else if (a === 'del') confirmBox('Trupp ' + T.nr + ' entfernen?', 'Der Trupp wird gelöscht, er war noch nicht im Einsatz.', () => { BE.delTeam(S.eid, id); log(`Trupp ${T.nr} gelöscht`); });
+  else if (a === 'del') confirmBox(tn(T) + ' entfernen?', 'Der Trupp wird gelöscht, er war noch nicht im Einsatz.', () => { BE.delTeam(S.eid, id); log(`${tn(T)} gelöscht`); });
 });
 $('#grid').addEventListener('click', e => { const b = e.target.closest('[data-flt]'); if (!b) return; LP.set('filt', b.dataset.flt); render(); });
 $('#bAdd').onclick = () => need('trupps:bearbeiten', 'Trupps bearbeiten') && openTeam();
-/* Teilen: nur noch Lage per QR-Code (Gebäude mit Trupps und ihren Standorten, ohne Namen) */
-const shareUrl = k => new URL('lage.html?k=' + encodeURIComponent(k), location.href).href;
-const qrSvg = (t, c) => { const q = window.qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag(c || 7, 2); };
-$('#bExp').onclick = () => {
-  if ($('#dS').open) $('#dS').close();
-  if (!need('teilen', 'Lage teilen')) return;
-  if (!S.eid) return msg2('Zuerst einen Einsatz öffnen.');
-  if (!BE.putPublic) return msg2('Teilen per QR-Code geht nur mit Synchronisation.');
-  if (!S.meta.shareK) { S.meta.shareK = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 20); saveMeta(); log('Lage per QR-Code geteilt'); }
-  lastPub = ''; publishLage();
-  const u = shareUrl(S.meta.shareK);
-  $('#shQR').innerHTML = window.qrcode ? qrSvg(u) : '<p class="err">QR-Modul nicht geladen.</p>';
-  $('#shUrl').textContent = u; $('#dShare').showModal();
-};
-function renderShareErr() { const el = document.getElementById('shErr'); if (el) el.textContent = SY.shareErr || ''; if (SY.shareErr && !document.getElementById('dShare').open) msg2(SY.shareErr); }
 const msg2 = t => { const m = $('#banner'); m.textContent = t; m.hidden = false; setTimeout(() => m.hidden = true, 4000); };
-$('#shX').onclick = () => $('#dShare').close();
-$('#shCopy').onclick = async () => { try { await navigator.clipboard.writeText(shareUrl(S.meta.shareK)); $('#shCopy').textContent = 'Kopiert ✓'; setTimeout(() => $('#shCopy').textContent = 'Link kopieren', 2000); } catch (e) {} };
-$('#shStop').onclick = () => { if (!need('teilen', 'Lage teilen')) return; const k = S.meta.shareK; if (!k) return $('#dShare').close(); BE.delPublic(k); delete S.meta.shareK; saveMeta(); log('Teilen der Lage beendet'); $('#dShare').close(); };
-/* öffentliche Lage nachführen, solange geteilt wird */
+/* Knopf «Lage per QR-Code teilen» entfernt (Bastian 2026-12-26): Lage sehen Einsatzleiter, FU und ELW-TV direkt,
+   Aussenstehende über «Einsatzdaten teilen». Schon verschickte Links (lage.html) laufen weiter, bis der Einsatz abgeschlossen ist. */
+/* öffentliche Lage nachführen, nur noch für früher geteilte Links */
 let lastPub = '', pubT = null;
 function publishLage() {
   const k = S.meta.shareK; if (!k || !BE.putPublic || !S.eid) return;
   const d = { title: S.meta.ereignis || '', ort: S.meta.ort || '', floors: floors(), closed: !!S.meta.closed,
-    teams: S.teams.filter(t => !t.hidden && t.status !== 'draussen').map(t => ({ nr: String(t.nr || ''), stock: t.stock || '', status: t.status, rett: !!t.rett, tIn: t.tIn || null, ic: aufKeys(t), not: t.inNot || null })) };
+    teams: S.teams.filter(t => !t.hidden && t.status !== 'draussen').map(t => ({ nr: String(t.nr || ''), stock: t.stock || '', status: t.status, rett: !!t.rett, ...(t.vb ? { vb: true } : {}), ...(mayIs(t) ? { may: true } : {}), tIn: t.tIn || null, ic: aufKeys(t), not: t.inNot || null })) };
   const js = JSON.stringify(d); if (js === lastPub) return; lastPub = js;
   clearTimeout(pubT); pubT = setTimeout(() => BE.putPublic(k, { ...d, upd: Date.now() }), 400);
 }
@@ -1174,7 +1163,7 @@ function layout(R, W, pageH) {
   if (!used.length) { R.t(M + 4, y + 2, 'Kein Trupp im Einsatz erfasst.', 9.5, 0, MUTE); y += 18; }
   for (const T of [...used].sort((a, b) => a.tIn - b.tIn)) {
     const last = T.members.map(m => m.readings.length ? m.readings[m.readings.length - 1].p : m.p0);
-    const auf = wrap(R, (T.runde > 1 ? T.runde + '. Einsatz - ' : '') + (T.rett && !/rettungstrupp/i.test(T.auftrag || '') ? 'Rettungstrupp' + (T.auftrag ? ' - ' : '') : '') + (aufText(T) || (T.rett ? '' : '-')) + (eqIcons(T).length ? ' [' + eqIcons(T).map(e => e.s).join(', ') + ']' : ''), cols[2][1] - 8, 9, 0);
+    const auf = wrap(R, (T.runde > 1 ? T.runde + '. Einsatz - ' : '') + (T.vb ? 'VB-Atemschutz' + (aufText(T) ? ' - ' : '') : '') + (T.rett && !/rettungstrupp/i.test(T.auftrag || '') ? 'Rettungstrupp' + (T.auftrag ? ' - ' : '') : '') + (aufText(T) || (T.rett || T.vb ? '' : '-')) + (eqIcons(T).length ? ' [' + eqIcons(T).map(e => e.s).join(', ') + ']' : ''), cols[2][1] - 8, 9, 0);
     const rh = 13, h = Math.max(T.members.length, auf.length) * rh + 6;
     if (need(h)) head();
     const v = [clean(T.nr), clean(T.kanal || '-'), 0, wrap(R, T.stock || '-', cols[3][1] - 8, 9, 0)[0], 0, 0, 0, hm(T.tIn), T.tOut ? hm(T.tOut) : 'drin', T.tOut ? dur(T.tOut - T.tIn) : '-'];

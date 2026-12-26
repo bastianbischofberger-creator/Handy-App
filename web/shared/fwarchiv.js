@@ -160,6 +160,8 @@ function lageLink(lk) {
   const I = n => Math.round(n * 1e5), pts = [];
   (d.symbols || []).forEach(x => x.coordinate && pts.push([x.coordinate.latitude, x.coordinate.longitude]));
   (d.lines || []).forEach(x => (x.points || []).forEach(p => pts.push([p.latitude, p.longitude])));
+  (d.circles || []).forEach(x => x.coordinate && pts.push([x.coordinate.latitude, x.coordinate.longitude]));
+  (d.measures || []).forEach(x => (x.points || []).forEach(p => pts.push([p.latitude, p.longitude])));
   if (d.pin) pts.push([d.pin.latitude, d.pin.longitude]);
   if (!pts.length) return null;
   const la = pts.map(p => p[0]), lo = pts.map(p => p[1]), span = Math.max(Math.max(...la) - Math.min(...la), (Math.max(...lo) - Math.min(...lo)) * .67, .0005);
@@ -167,6 +169,8 @@ function lageLink(lk) {
   const data = { v: 1, e: 0, c: [I((Math.max(...la) + Math.min(...la)) / 2), I((Math.max(...lo) + Math.min(...lo)) / 2), z],
     s: (d.symbols || []).filter(x => x.coordinate).map(x => { const a = [x.typeId, I(x.coordinate.latitude), I(x.coordinate.longitude), Math.round(x.rotation || 0), x.scale || 1, x.z || 17]; if (x.typeId === 'text') a.push(x.text || '', x.color || '#000000'); return a; }),
     l: (d.lines || []).map(x => { const flat = []; let pa = 0, po = 0; (x.points || []).forEach(p => { const a = I(p.latitude), o = I(p.longitude); flat.push(a - pa, o - po); pa = a; po = o; }); return [x.typeId, flat, x.scale || 1, x.color || 0]; }) };
+  if ((d.circles || []).length) data.r = d.circles.filter(x => x.coordinate && Array.isArray(x.radii)).map(x => [I(x.coordinate.latitude), I(x.coordinate.longitude), x.radii]);
+  if ((d.measures || []).length) data.m = d.measures.filter(x => (x.points || []).length > 1).map(x => x.points.map(p => [I(p.latitude), I(p.longitude)]));
   if (d.pin) data.p = [I(d.pin.latitude), I(d.pin.longitude), d.pin.label || ''];
   const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return new URL('../', location.href).href + '#lage=' + b64;

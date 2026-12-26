@@ -98,7 +98,7 @@ body.fwmaybar{padding-bottom:56px !important}#fwMayBar[hidden]{display:none}#fwM
   function quittung(M) {
     const Z = window.FWZugriff, z = Z && Z.read && Z.read();
     if (!z || !W.fs || !W.key || !Z.allows(z, 'einsatzleiter') || !Z.darf('einsatzleiter', 'mayday', z)) return;
-    const F = W.mods[2], now = Date.now(), wer = (z.rolle || (z.admin ? 'Administrator' : '')) + (z.name ? ' (' + z.name + ')' : ''), id = 'may-ok-' + M.id + '-' + now.toString(36);
+    const F = W.mods[2], now = Date.now(), r0 = z.rolle || (z.admin ? 'Administrator' : ''), wer = r0 && z.name && z.name !== r0 ? r0 + ' (' + z.name + ')' : r0 || z.name || '', id = 'may-ok-' + M.id + '-' + now.toString(36);
     F.setDoc(F.doc(W.fs, 'journale', W.key.replace('-', ''), 'eintraege', id), { id, t: now, text: `Mayday ${M.nr ? 'Trupp ' + M.nr + ' ' : ''}zur Kenntnis genommen`, src: 'mayday', who: wer || 'Einsatzleiter', created: now })
       .catch(e => console.warn('Mayday-Bestätigung', e && e.code));
   }

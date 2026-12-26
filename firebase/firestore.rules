@@ -45,9 +45,10 @@ service cloud.firestore {
       let ids = rollenIds();
       return rolHas(rol(ids, 0), app, list, fb) || rolHas(rol(ids, 1), app, list, fb) || rolHas(rol(ids, 2), app, list, fb);
     }
+    // Standardlogin (benutzer.funktionen == true, gemeinsames Konto für die iPads): nie Administrator, auch wenn eine Rolle «Einstellungen» hat
     function admin() {
       let ids = rollenIds();
-      return owner() || (member() && ('einstellungen' in rol(ids, 0).get('apps', []) || 'einstellungen' in rol(ids, 1).get('apps', []) || 'einstellungen' in rol(ids, 2).get('apps', [])));
+      return owner() || (member() && get(/databases/$(database)/documents/benutzer/$(myMail())).data.get('funktionen', false) != true && ('einstellungen' in rol(ids, 0).get('apps', []) || 'einstellungen' in rol(ids, 1).get('apps', []) || 'einstellungen' in rol(ids, 2).get('apps', [])));
     }
 
     // Einzelrecht einer Rolle in einer App (Einstellungen › Rollen, Häkchen unter der App)
@@ -101,11 +102,22 @@ service cloud.firestore {
       allow list: if staff();
       // config/plaene (Standard-Distanz der Einsatzpläne): nur wer Einsatzpläne bearbeiten darf (Recht «bearbeiten»)
       // (ohne gespeicherte Häkchen gilt der Standard = erlaubt, solange die Rolle die App hat), Wert 20–500 m.
-      allow write: if (doc != 'plattform' && doc != 'plaene' && !doc.matches('hgbild-.*') && staff()) || (doc == 'plattform' && admin())
+      // config/funktionen (Einstellungen › Funktionen fürs Standardlogin): ändern nur der Administrator
+      allow write: if (doc != 'plattform' && doc != 'plaene' && doc != 'funktionen' && !doc.matches('hgbild-.*') && staff()) || ((doc == 'plattform' || doc == 'funktionen') && admin())
         || (doc.matches('hgbild-[a-z0-9]+') && admin() && (request.resource == null || (request.resource.data.d is string && request.resource.data.d.size() < 1000000
             && request.resource.data.d.matches('data:image/(jpeg|png|webp);base64,.*'))))
         || (doc == 'plaene' && (owner() || (member() && rollenHas('plaene', ['bearbeiten'], true)))
             && (request.resource == null || (request.resource.data.radius is number && request.resource.data.radius >= 20 && request.resource.data.radius <= 500)));
+    }
+    // Funktionen besetzt (Standardlogin): welches Gerät gerade «FU 1» usw. hat, mit Lebenszeichen alle 3 Minuten
+    match /fkt_belegt/{fid} {
+      allow read: if staff();
+      allow delete: if staff();
+      allow create, update: if staff() && request.resource.data.keys().hasOnly(['g', 'seit', 't', 'kurz', 'email'])
+        && request.resource.data.g is string && request.resource.data.g.size() <= 40
+        && request.resource.data.seit is int && request.resource.data.t is int
+        && request.resource.data.get('kurz', '') is string && request.resource.data.get('kurz', '').size() <= 20
+        && request.resource.data.get('email', '') == myMail();
     }
     // Geteilte Lage (QR-Code im Tableau): nur Gebäude + Trupps, ohne Namen; lesen mit Link (anonym)
     // nur einzeln abrufen (Schlüssel aus dem QR-Code), kein Auflisten

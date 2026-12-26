@@ -30,7 +30,6 @@
       { id: 'trupps', name: 'Trupps und Überwachung (Bearbeiten: inkl. Stockwerke im Gebäude und Atemschutznotfall; Ansehen: inkl. Journal als PDF)', stufen: true, standard: 'bearbeiten' },
       { id: 'gebaeude', name: 'Gebäudeansicht ansehen (auch allein, z. B. für FU)', standard: true },
       { id: 'einsatz', name: 'Einsatz eröffnen und abschliessen', standard: true },
-      { id: 'teilen', name: 'Lage per QR-Code teilen', standard: true },
       { id: 'einstellungen', name: 'Einstellungen der App ändern (Grunddaten, Personal)', standard: true } ] },
     // Rechte mit «stufen»: pro Bereich kein Zugriff / Ansehen / Bearbeiten (gespeichert als 'bereich:sehen' oder 'bereich:bearbeiten').
     // standard = was gilt, solange eine Rolle für diese App noch keine Häkchen gespeichert hat (und was bei neuen Häkchen vorgewählt ist).
@@ -146,21 +145,68 @@
   // { email, id: gewählte Rolle (leer = Administrator / einzige Rolle), name: Person, die am Gerät arbeitet }
   const wahlRec = email => { try { const w = JSON.parse(localStorage.getItem(WKEY) || 'null'); return w && w.email === email ? w : null; } catch (e) { return null; } };
   const wahlGet = email => { const w = wahlRec(email); return w ? w.id || null : null; };
-  const wahlSet = (email, id, name) => { try { if (email == null) localStorage.removeItem(WKEY); else localStorage.setItem(WKEY, JSON.stringify({ email, id: id || null, name: name || '', t: Date.now() })); } catch (e) {} };
+  // Name pro Konto auf diesem Gerät (bleibt auch nach dem Abmelden, damit nicht bei jedem Login neu gefragt wird)
+  const NKEY = 'fw-name-merk';
+  const merkName = email => { try { return (JSON.parse(localStorage.getItem(NKEY) || '{}') || {})[email] || ''; } catch (e) { return ''; } };
+  const merkSet = (email, n) => { try { const m = JSON.parse(localStorage.getItem(NKEY) || '{}') || {}; m[email] = n; localStorage.setItem(NKEY, JSON.stringify(m)); } catch (e) {} };
+  // x (Standardlogin): { fkt: gewählte Funktion, seit: seit wann dieses Gerät sie hat }
+  const wahlSet = (email, id, name, x) => { try { if (email == null) localStorage.removeItem(WKEY); else localStorage.setItem(WKEY, JSON.stringify({ email, id: id || null, name: name || '', ...(x || {}), t: Date.now() })); } catch (e) {} };
+  /* ---------- Funktionen (gemeinsames Standardlogin, Bastian 2026-12-26) ----------
+     Ein Benutzer mit «funktionen: true» (Einstellungen › Benutzer › «Standardlogin») wählt nach dem Login keinen Namen,
+     sondern eine Funktion aus config/funktionen { liste: [{ id, kurz, name, stufe, rolle }] } – angezeigt wie ein Organigramm.
+     Im Journal steht die Funktion (z. B. «FU 1»); die Namen ordnet die FU im Einsatz zu. Rechte = Rolle der Funktion.
+     Besetzt: fkt_belegt/{id} { g: Gerät, seit, t: letztes Lebenszeichen, kurz, email } – gilt, solange t jünger als 12 Minuten ist.
+     Besetzte Funktionen sind schraffiert, lassen sich aber mit Rückfrage übernehmen (iPad leer oder kaputt). Ohne Internet: alles wählbar. */
+  const FKT_START = [
+    { id: 'el', kurz: 'EL', name: 'Einsatzleiter', stufe: 1 },
+    { id: 'elstv', kurz: 'EL Stv.', name: 'Einsatzleiter Stellvertreter', stufe: 2 },
+    { id: 'fu1', kurz: 'FU 1', name: 'Führungsunterstützung 1', stufe: 3 },
+    { id: 'fu2', kurz: 'FU 2', name: 'Führungsunterstützung 2', stufe: 3 },
+    { id: 'fu3', kurz: 'FU 3', name: 'Führungsunterstützung 3', stufe: 3 },
+    { id: 'fu4', kurz: 'FU 4', name: 'Führungsunterstützung 4', stufe: 3 },
+    { id: 'asof', kurz: 'AS Of', name: 'Atemschutzoffizier', stufe: 4 },
+    { id: 'asue1', kurz: 'ASÜ 1', name: 'Atemschutzüberwacher 1', stufe: 5 },
+    { id: 'asue2', kurz: 'ASÜ 2', name: 'Atemschutzüberwacher 2', stufe: 5 }
+  ].map(f => ({ ...f, rolle: '' }));
+  const fktSauber = l => (Array.isArray(l) ? l : []).filter(f => f && f.id).map(f => ({ id: String(f.id).slice(0, 40), kurz: String(f.kurz || f.name || '').slice(0, 20), name: String(f.name || f.kurz || '').slice(0, 60), stufe: Math.max(1, Math.min(9, Number(f.stufe) || 1)), rolle: String(f.rolle || '') }));
+  const fktListe = z => (z && Array.isArray(z.fkt) && z.fkt.length ? z.fkt : FKT_START);
+  const FRISCH = 12 * 60000;
+  const geraet = () => { try { let g = localStorage.getItem('fw-geraet'); if (!g) { g = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('fw-geraet', g); } return g; } catch (e) { return 'unbekannt'; } };
   // Standard-Rechte einer App (für Rollen ohne gespeicherte Häkchen)
   const stdListe = app => { const a = APPS.find(x => x.id === app); return a && a.rechte ? a.rechte.flatMap(x => x.stufen ? (x.standard === 'bearbeiten' || x.standard === 'sehen' ? [x.id + ':' + x.standard] : []) : (x.standard === true ? [x.id] : [])) : []; };
+  // Rechte mehrerer Rollen zusammenzählen. voll = für jede App eine Liste (Gerät); sonst bleibt eine App ohne Liste, wenn keine der Rollen
+  // für sie Häkchen gespeichert hat (für die Regeln: dann gilt dort der Standard wie bei einer einzelnen Rolle)
+  function vereinen(alle, voll) {
+    const L = (alle || []).filter(Boolean), apps = [...new Set(L.flatMap(x => Array.isArray(x.apps) ? x.apps : []))].sort(), rechte = {};
+    for (const a of apps) {
+      const mit = L.filter(x => (x.apps || []).includes(a)), eig = mit.filter(x => Array.isArray(x.rechte && x.rechte[a]));
+      if (!voll && !eig.length) continue;
+      rechte[a] = [...new Set(mit.flatMap(x => Array.isArray(x.rechte && x.rechte[a]) ? x.rechte[a] : stdListe(a)))].sort();
+    }
+    return { apps, rechte };
+  }
+  // Technische Rolle fürs gemeinsame iPad-Login (Bastian 2026-12-26: Rechte nur über Rollen, Plätze = Funktionen in den Rollen):
+  // rollen/standardlogin = alles, was die Rollen der Plätze zusammen dürfen. Die Einstellungen halten sie automatisch nachgeführt;
+  // sie erscheint nirgends in Listen. Nur der Server braucht sie (er kennt den gewählten Platz nicht). Auf dem Gerät gilt die Rolle des Platzes.
+  const STD_ROLLE = 'standardlogin';
   // Aus allen Rollen der Person die wirksame machen: die gewählte – oder, solange noch keine gewählt ist, alles, was eine davon darf (sperrt nie)
   function eff(z) {
     if (!z || z.test || !Array.isArray(z.alle)) return z;
     const w = wahlRec(z.email); if (w && w.name) z = { ...z, konto: z.name, name: w.name };
     const id = wahlGet(z.email), pick = x => ({ ...z, rolle: x.name || '', rolleId: x.id, apps: Array.isArray(x.apps) ? x.apps : [], rechte: x.rechte && typeof x.rechte === 'object' ? x.rechte : {} });
     if (z.admin) { const r = id && z.alle.find(x => x.id === id); return r ? { ...pick(r), admin: false, adminAls: true } : z; }
+    const union = () => ({ ...z, wahl: true, rolle: z.alle.map(x => x.name).join(' / '), rolleId: null, ...vereinen(z.alle, true) });
+    // Standardlogin: Name = Funktion (z. B. «FU 1»), Rechte der Rolle der Funktion; ohne Rolle (noch nicht eingerichtet): alle Rollen des Logins
+    if (z.fktLogin) {
+      const f = w && w.fkt && fktListe(z).find(x => x.id === w.fkt);
+      if (!f) return { ...(z.alle.length === 1 ? pick(z.alle[0]) : z.alle.length ? union() : z), name: '', funktion: null };
+      const r = f.rolle && z.alle.find(x => x.id === f.rolle), base = r ? pick(r) : z.alle.length === 1 ? pick(z.alle[0]) : z.alle.length ? union() : z;
+      return { ...base, name: f.kurz || f.name, rolle: '', rolleName: base.rolle, wahl: false, funktion: { id: f.id, kurz: f.kurz, name: f.name } };
+    }
     if (!z.alle.length) return z;
     const r = z.alle.length === 1 ? z.alle[0] : id && z.alle.find(x => x.id === id);
     if (r) return pick(r);
-    const apps = [...new Set(z.alle.flatMap(x => Array.isArray(x.apps) ? x.apps : []))], rechte = {};
-    for (const a of apps) rechte[a] = [...new Set(z.alle.filter(x => (x.apps || []).includes(a)).flatMap(x => Array.isArray(x.rechte && x.rechte[a]) ? x.rechte[a] : stdListe(a)))];
-    return { ...z, wahl: true, rolle: z.alle.map(x => x.name).join(' / '), rolleId: null, apps, rechte };
+    return union();
   }
   const raw = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
   const read = () => demo() ? testRolle() : eff(raw());
@@ -202,9 +248,13 @@
       try {
         const token = await user.getIdToken();
         const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/rollen?pageSize=300`, { headers: { Authorization: 'Bearer ' + token } });
-        if (r.ok) alle = ((await r.json()).documents || []).map(d => ({ id: d.name.split('/').pop(), ...obj(d.fields || {}) })).map(x => ({ id: x.id, name: x.name || '', apps: x.apps || [], rechte: x.rechte || {} }));
+        if (r.ok) alle = ((await r.json()).documents || []).map(d => ({ id: d.name.split('/').pop(), ...obj(d.fields || {}) })).filter(x => !x.auto && x.id !== STD_ROLLE).map(x => ({ id: x.id, name: x.name || '', apps: x.apps || [], rechte: x.rechte || {} }));
       } catch (e) {}
-      const z = { email, name: 'Administrator', rolle: 'Administrator', admin: true, alle, t: Date.now() }; write(z); return eff(z);
+      // Name des Administrators: aus Einstellungen › Benutzer (falls er dort steht), sonst aus dem Konto oder vom letzten Mal auf diesem Gerät
+      let person = '';
+      try { const b = await getDoc(await user.getIdToken(), 'benutzer/' + encodeURIComponent(email)); if (b && b.name) person = b.name; } catch (e) {}
+      if (!person) person = user.displayName || merkName(email) || ((raw() || {}).email === email ? (raw() || {}).person || '' : '');
+      const z = { email, name: 'Administrator', rolle: 'Administrator', admin: true, alle, person, t: Date.now() }; write(z); return eff(z);
     }
     const old = raw();
     try {
@@ -213,9 +263,17 @@
       let z;
       if (!b) z = { email, name: '', rolle: '', apps: [], aktiv: false, unbekannt: true };
       else {
-        const ids = Array.isArray(b.rollen) && b.rollen.length ? b.rollen : b.rolle ? [b.rolle] : [];
+        let ids = Array.isArray(b.rollen) && b.rollen.length ? b.rollen : b.rolle ? [b.rolle] : [], fkt = null;
+        // iPad-Login: die Rollen aller Plätze laden (jeder Platz bekommt die Rechte seiner Rolle), die technische Sammelrolle nur als Notnagel
+        if (b.funktionen === true) {
+          fkt = old && old.email === email && Array.isArray(old.fkt) ? old.fkt : [];
+          try { const c = await getDoc(token, 'config/funktionen'); if (c && Array.isArray(c.liste)) fkt = fktSauber(c.liste); } catch (e) {}
+          const pl = [...new Set(fkt.map(f => f.rolle).filter(Boolean))], eig = ids.filter(x => x !== STD_ROLLE);
+          ids = [...new Set(eig.concat(pl))]; if (!ids.length && b.rollen && b.rollen.includes(STD_ROLLE)) ids = [STD_ROLLE];
+        }
         const docs = await Promise.all(ids.map(id => getDoc(token, 'rollen/' + encodeURIComponent(id)).then(r => r && { id, name: r.name || '', apps: Array.isArray(r.apps) ? r.apps : [], rechte: r.rechte && typeof r.rechte === 'object' ? r.rechte : {} }).catch(() => null)));
         z = { email, name: b.name || '', alle: docs.filter(Boolean), aktiv: b.aktiv !== false };
+        if (fkt) { z.fktLogin = true; z.fkt = fkt; }
         if (!z.alle.length) Object.assign(z, { rolle: '', apps: [], rechte: {} });
       }
       z.t = Date.now(); write(z); return eff(z);
@@ -242,7 +300,15 @@
 #fwzWahl input{width:100%;box-sizing:border-box;font:18px Barlow,sans-serif;min-height:52px;border-radius:10px;border:1px solid #555;background:#fff;color:#111;padding:0 14px;margin-top:10px}
 #fwzWahl .ls{max-height:38vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-top:8px;text-align:left}
 #fwzWahl .ls button{min-height:44px;font-size:16px;text-align:left;padding:6px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-#fwzWahl .ls button.on{border-color:#c8102e;background:#3a1218}#fwzWahl .ls small{opacity:.7;font-size:13px}`;
+#fwzWahl .ls button.on{border-color:#c8102e;background:#3a1218}#fwzWahl .ls small{opacity:.7;font-size:13px}
+#fwzWahl.fkt .b{max-width:760px}#fwzWahl .st,#fwzWahl .hw{font-size:15px}#fwzWahl .hw{background:#f2b705;color:#1a1a1a;border-radius:10px;padding:8px 12px;opacity:1}
+#fwzWahl .org{display:flex;flex-direction:column;align-items:center;gap:22px;margin-top:18px}
+#fwzWahl .orow{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;position:relative;width:100%}
+#fwzWahl .orow+.orow::before{content:"";position:absolute;left:50%;top:-22px;height:22px;border-left:2px solid #555}
+#fwzWahl .fk{flex:0 1 150px;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 10px}
+#fwzWahl .fk b{font:700 20px/1.1 "Barlow Condensed",Barlow,sans-serif}#fwzWahl .fk small{font-size:12.5px;opacity:.75;line-height:1.2}
+#fwzWahl .fk.bes{background:repeating-linear-gradient(135deg,#24282c 0 8px,#3a3f44 8px 16px);color:#9aa0a6;border-style:dashed}
+#fwzWahl .fk:disabled{opacity:.35;cursor:not-allowed}`;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function startUrl() { return new URL('../start/', me && me.src ? me.src.replace(/shared\/[^/]*$/, 'shared/') : location.href).href; }
   let authsRef = [];
@@ -252,6 +318,7 @@
     if (!document.getElementById('fwzCss')) { const s = document.createElement('style'); s.id = 'fwzCss'; s.textContent = CSS; document.head.appendChild(s); }
     if (!d) { d = document.createElement('div'); d.id = 'fwzBlock'; document.body.appendChild(d); }
     const a = APPS.find(x => x.id === APP);
+    if (z.funktion) z = { ...z, rolle: z.rolleName || z.funktion.kurz };
     const why = z.ohneDemo ? (allows(z, APP) ? `Die Rolle «${esc(z.rolle)}» darf diese App öffnen. Sie hat aber noch keine Beispieldaten, darum ist sie im Test gesperrt (sonst sähe man echte Daten).` : `Die Rolle «${esc(z.rolle || 'ohne Name')}» hat keinen Zugriff auf diese App.`)
       : z.unbekannt ? 'Dieses Konto ist noch keiner Rolle zugeteilt.'
       : z.aktiv === false ? 'Dieses Konto ist gesperrt.'
@@ -261,13 +328,15 @@
     if (z.test) d.querySelector('p[style]').textContent = 'Test der Rolle mit Beispieldaten – so sieht es diese Rolle.';
     d.querySelector('#fwzOut').onclick = z.test ? endTest : logout;
     // mehrere Rollen: hier direkt die Rolle wechseln
-    const rz = raw(); if (!z.test && rz && Array.isArray(rz.alle) && (rz.admin || rz.alle.length > 1)) {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Rolle wechseln (jetzt: ' + (z.rolle || '–') + ')';
+    const rz = raw(); if (!z.test && rz && Array.isArray(rz.alle) && (rz.admin || rz.alle.length > 1 || rz.fktLogin)) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = rz.fktLogin ? 'Funktion wechseln (jetzt: ' + (z.funktion ? z.funktion.kurz : '–') + ')' : 'Rolle wechseln (jetzt: ' + (z.rolle || '–') + ')';
       b.onclick = () => waehlen(true); d.querySelector('.bt').prepend(b); }
   }
   function unblock() { const d = document.getElementById('fwzBlock'); if (d) d.remove(); }
   // Abmelden gilt überall: alle Firebase-Anmeldungen dieses Geräts (auch die der anderen Apps) abmelden
   async function logout() {
+    const z0 = raw(), w0 = z0 && z0.fktLogin && wahlRec(z0.email);
+    if (w0 && w0.fkt) await Promise.race([freigeben(w0.fkt), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
     write(null); wahlSet(null);
     try { const [appM, A] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js')]);
       let all = authsRef; try { all = [...new Set(authsRef.concat(familie(appM, A)))]; } catch (e) {}
@@ -320,16 +389,33 @@
     await startKonto.A.signInWithEmailAndPassword(mainAuth, email, pw);
   }
   function apply(z) {
-    if (braucht(raw()) && !demo()) waehlen(false);
+    if (braucht(raw()) && !demo() && !still(raw())) waehlen(false);
+    { const r0 = raw(); if (r0 && r0.fktLogin && !demo()) pulsStart(); }
     if (!APP || APP === 'start') return;
     if (z && !allows(z, APP)) block(z); else unblock();
   }
 
   /* ---------- Rolle wählen (nach dem Login, bei mehreren Rollen; Administrator: «arbeiten als») ---------- */
   function rollen() { const z = raw(); return z && Array.isArray(z.alle) ? z.alle : []; }
-  function waehle(id, name) { const z = raw(); if (!z) return; wahlSet(z.email, id, name); try { sessionStorage.removeItem('fw-wahl-spaeter'); } catch (e) {} location.reload(); }
+  async function waehle(id, name) {
+    const z = raw(); if (!z) return; wahlSet(z.email, id, name); try { sessionStorage.removeItem('fw-wahl-spaeter'); } catch (e) {}
+    if (z.admin && name && name !== z.person) { merkSet(z.email, name); await Promise.race([kontoName(name), new Promise(r => setTimeout(r, 2500))]).catch(() => {}); }
+    location.reload();
+  }
+  // Getippten Namen des Administrators im Firebase-Konto speichern (displayName): dann kennt ihn jedes Gerät, ohne neue Regeln
+  function kontoName(n) {
+    return import(FBV + 'firebase-auth.js').then(A => { for (const a of authsRef) { const u = a && a.currentUser; if (echt(u) && isOwner(u.email)) return u.displayName === n ? null : A.updateProfile(u, { displayName: n }); } }).catch(() => {});
+  }
+  // Name, der zum Konto schon bekannt ist (Einstellungen › Benutzer; beim Administrator auch Konto/Gerät): dann wird nicht danach gefragt
+  const bekannt = z => z ? String((z.admin ? z.person : z.name) || '').trim().slice(0, 60) : '';
+  // Nichts zu wählen (eine Rolle, Name bekannt): still übernehmen, ohne Fenster
+  function still(z) {
+    if (!z || z.fktLogin || z.admin || !Array.isArray(z.alle) || z.alle.length !== 1) return false;
+    const n = bekannt(z); if (!n) return false;
+    wahlSet(z.email, z.alle[0].id, n); write(z); return true;
+  }
   // Nach dem Login einmal pro Gerät: 1. Rolle (nur bei mehreren), 2. Name der Person (aus den Grunddaten oder frei)
-  const braucht = z => z && !z.test && z.email && Array.isArray(z.alle) && (z.admin || z.alle.length) && !wahlRec(z.email);
+  const braucht = z => z && !z.test && z.email && Array.isArray(z.alle) && (z.fktLogin ? !(wahlRec(z.email) || {}).fkt : (z.admin || z.alle.length) && !wahlRec(z.email));
   function personen() {
     let d = null; try { d = JSON.parse(localStorage.getItem('fw-stammdaten') || 'null'); } catch (e) {}
     // später: Auswahl je Rolle eingrenzen (z. B. Offiziere, Unteroffiziere, FU nach Grad/Funktion)
@@ -340,6 +426,7 @@
   function waehlen(force, pv) {
     const z = pv || raw(); if (!z || !Array.isArray(z.alle) || (!pv && demo())) return;
     if (!force && !pv) { try { if (sessionStorage.getItem('fw-wahl-spaeter')) return; } catch (e) {} }
+    if (z.fktLogin || (pv && pv.fkt)) return fktWaehlen(force, '', pv);
     if (!document.body) return document.addEventListener('DOMContentLoaded', () => waehlen(force, pv), { once: true });
     if (document.getElementById('fwzWahl')) return;
     if (!document.getElementById('fwzCss')) { const s = document.createElement('style'); s.id = 'fwzCss'; s.textContent = CSS; document.head.appendChild(s); }
@@ -348,7 +435,9 @@
     const later = () => { if (!pv) try { sessionStorage.setItem('fw-wahl-spaeter', '1'); } catch (x) {} d.remove(); };
     const PV = pv ? '<div class="pv">Vorschau – es wird nichts gespeichert</div>' : '';
     const step2 = rid => {
-      const P = personen(), vor = w.name || (z.admin ? '' : z.name || '');
+      // Name kommt aus dem Konto: nicht fragen (ausser bei «Rolle / Name wechseln»)
+      if (!pv && !force && bekannt(z)) return waehle(rid, bekannt(z));
+      const P = personen(), vor = w.name || bekannt(z);
       d.innerHTML = `<div class="b">${PV}<h2>Wer bist du?</h2><p>${esc(opts.find(o => o.id === rid) ? 'Rolle «' + opts.find(o => o.id === rid).name + '» · ' : '')}Dein Name erscheint im Journal und in den Protokollen.</p>
         <input id="fwzQ" placeholder="Vorname Name eintippen" value="${esc(vor)}" autocomplete="off">
         <div class="ls" id="fwzL"></div>
@@ -377,9 +466,98 @@
     document.body.appendChild(d);
     if (opts.length > 1) step1(); else step2(opts.length ? opts[0].id : '');
   }
+  /* ---------- Funktion wählen (Standardlogin) ---------- */
+  async function token() { for (const a of authsRef) { const u = a && a.currentUser; if (echt(u)) return u.getIdToken(); } throw new Error('kein Konto'); }
+  const DOCS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/`;
+  // Nie hängen bleiben: jede Abfrage bricht nach wenigen Sekunden ab
+  async function rest(path, opt, ms) {
+    const c = new AbortController(), tm = setTimeout(() => c.abort(), ms || 4000);
+    try { const t = await token(); return await fetch(DOCS + path, { ...(opt || {}), signal: c.signal, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' } }); }
+    finally { clearTimeout(tm); }
+  }
+  // → { id: { g, seit, t, kurz } } oder null (offline / Fehler)
+  async function belegtLaden() {
+    try { const r = await rest('fkt_belegt?pageSize=100'); if (!r.ok) return null; const j = await r.json(); const m = {};
+      for (const d of j.documents || []) m[decodeURIComponent(d.name.split('/').pop())] = obj(d.fields || {}); return m; } catch (e) { return null; }
+  }
+  const fv = v => typeof v === 'number' ? { integerValue: String(Math.round(v)) } : { stringValue: String(v) };
+  const belegen = (id, rec) => rest('fkt_belegt/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ fields: Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, fv(v)])) }) }).catch(() => null);
+  // nur freigeben, wenn die Funktion noch diesem Gerät gehört
+  async function freigeben(id) {
+    try { const r = await rest('fkt_belegt/' + encodeURIComponent(id)); if (!r.ok) return; const b = obj((await r.json()).fields || {});
+      if (b.g === geraet()) await rest('fkt_belegt/' + encodeURIComponent(id), { method: 'DELETE' }); } catch (e) {}
+  }
+  const hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  // pv = Vorschau aus den Einstellungen: { fkt: [...], alle: [...] } – nichts wird gespeichert oder belegt
+  function fktWaehlen(force, hinweis, pv) {
+    const z = pv || raw(); if (!z) return;
+    if (!document.body) return document.addEventListener('DOMContentLoaded', () => fktWaehlen(force, hinweis, pv), { once: true });
+    const alt = document.getElementById('fwzWahl'); if (alt) { if (!hinweis) return; alt.remove(); }
+    if (!document.getElementById('fwzCss')) { const s = document.createElement('style'); s.id = 'fwzCss'; s.textContent = CSS; document.head.appendChild(s); }
+    const w = pv ? {} : wahlRec(z.email) || {}, mine = geraet(), d = document.createElement('div'); d.id = 'fwzWahl'; d.className = 'fkt';
+    const L = (pv ? fktSauber(pv.fkt) : fktListe(z)).slice().sort((a, b) => a.stufe - b.stufe);
+    const stufen = [...new Set(L.map(f => f.stufe))];
+    let B = pv ? {} : undefined;   // undefined = wird geprüft, null = keine Verbindung
+    const fehlt = f => f.rolle && !(z.alle || []).some(x => x.id === f.rolle);
+    const bes = f => { const b = B && B[f.id]; return b && b.g !== mine && Date.now() - (Number(b.t) || 0) < FRISCH ? b : null; };
+    const later = () => { if (!pv) try { sessionStorage.setItem('fw-wahl-spaeter', '1'); } catch (x) {} d.remove(); };
+    const PV = pv ? '<div class="pv">Vorschau – es wird nichts gespeichert</div>' : '';
+    const liste = () => {
+      const st = B === undefined ? '<p class="st">Prüfe, welche Funktionen schon besetzt sind …</p>' : B === null ? '<p class="st">Keine Verbindung: Es ist nicht sichtbar, welche Funktionen besetzt sind. Du kannst trotzdem wählen.</p>' : '';
+      d.innerHTML = `<div class="b">${PV}<h2>Welche Funktion hast du?</h2>${hinweis ? `<p class="hw">${esc(hinweis)}</p>` : ''}<p>Gilt auf diesem Gerät für alle Apps, bis du wechselst oder dich abmeldest. Im Journal steht die Funktion.</p>${st}
+        <div class="org">${stufen.map(s => `<div class="orow">${L.filter(f => f.stufe === s).map(f => { const b = bes(f), x = fehlt(f);
+          return `<button type="button" data-f="${esc(f.id)}" class="fk${b ? ' bes' : ''}${w.fkt === f.id ? ' pri' : ''}"${x ? ' disabled' : ''}><b>${esc(f.kurz || f.name)}</b><small>${x ? 'nicht freigegeben' : b ? 'besetzt seit ' + hm(Number(b.seit) || Number(b.t)) : esc(f.name)}</small></button>`; }).join('')}</div>`).join('')}</div>
+        <div class="bt"><button type="button" data-later style="background:transparent">${force || pv ? 'Abbrechen' : 'Später'}</button></div></div>`;
+    };
+    const frage = f => {
+      const b = bes(f);
+      d.innerHTML = `<div class="b">${PV}<h2>«${esc(f.kurz)}» übernehmen?</h2><p>${esc(f.kurz)} ist auf einem anderen Gerät aktiv (seit ${hm(Number(b.seit) || Number(b.t))}). Übernimmst du, wird auf dem anderen Gerät gefragt, welche Funktion es jetzt hat.</p>
+        <div class="bt"><button type="button" class="pri" data-ja="${esc(f.id)}">Übernehmen</button><button type="button" data-zur>Zurück</button></div></div>`;
+    };
+    const nehmen = async f => {
+      if (pv) { d.remove(); if (pv.done) pv.done(f.kurz); return; }
+      for (const b of d.querySelectorAll('button')) b.disabled = true;
+      const seit = Date.now(), rid = f.rolle && (z.alle || []).some(x => x.id === f.rolle) ? f.rolle : '';
+      const vorher = w.fkt && w.fkt !== f.id ? w.fkt : '';
+      wahlSet(z.email, rid, f.kurz || f.name, { fkt: f.id, seit });
+      try { sessionStorage.removeItem('fw-wahl-spaeter'); } catch (e) {}
+      await Promise.race([Promise.all([belegen(f.id, { g: mine, seit, t: seit, kurz: f.kurz || f.name, email: z.email }), vorher ? freigeben(vorher) : null]), new Promise(r => setTimeout(r, 3000))]).catch(() => {});
+      location.reload();
+    };
+    d.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if ('later' in b.dataset) return later();
+      if ('zur' in b.dataset) return liste();
+      const f = L.find(x => x.id === (b.dataset.f || b.dataset.ja)); if (!f || fehlt(f)) return;
+      if (b.dataset.f && bes(f)) return frage(f);
+      nehmen(f);
+    };
+    document.body.appendChild(d); liste();
+    if (!pv) belegtLaden().then(m => { B = m; if (d.isConnected && d.querySelector('.org')) liste(); });
+  }
+  // Lebenszeichen alle 3 Minuten: Funktion bleibt besetzt; wurde sie auf einem anderen Gerät übernommen, hier neu fragen
+  let pulsT = 0;
+  async function puls() {
+    const z = raw(); if (!z || !z.fktLogin || demo() || document.hidden) return;
+    const w = wahlRec(z.email); if (!w || !w.fkt) return;
+    let r; try { r = await rest('fkt_belegt/' + encodeURIComponent(w.fkt)); } catch (e) { return; }
+    if (r.ok) {
+      const b = obj((await r.json()).fields || {});
+      if (b.g && b.g !== geraet() && (Number(b.seit) || 0) > (w.seit || 0) && Date.now() - (Number(b.t) || 0) < FRISCH) {
+        wahlSet(z.email, null, '', {}); try { window.dispatchEvent(new Event('fw-zugriff')); } catch (e) {}
+        return fktWaehlen(true, `«${b.kurz || w.name}» wurde um ${hm(Number(b.seit))} auf einem anderen Gerät übernommen. Welche Funktion hast du jetzt?`);
+      }
+    } else if (r.status !== 404) return;
+    belegen(w.fkt, { g: geraet(), seit: w.seit || Date.now(), t: Date.now(), kurz: w.name || '', email: z.email });
+  }
+  function pulsStart() {
+    if (pulsT) return; pulsT = setInterval(puls, 3 * 60000); setTimeout(puls, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) puls(); });
+  }
   // Vorschau des Bildschirms nach dem Login mit allen Rollen (Administrator sieht ihn sonst nur in Kurzform)
-  function vorschau(alle, done) {
+  function vorschau(alle, done, fkt) {
     const l = (Array.isArray(alle) ? alle : []).map(r => ({ id: r.id, name: r.name || '', apps: r.apps || [], rechte: r.rechte || {} }));
+    if (Array.isArray(fkt)) return fktWaehlen(true, '', { email: 'vorschau', alle: l, fkt, done });
     waehlen(true, { email: 'vorschau', name: '', admin: true, alle: l, done });
   }
 
@@ -392,6 +570,7 @@
     const check = () => {
       for (const app of appM.getApps()) {
         if (seen.has(app.name)) continue; seen.add(app.name);
+        if (app.name === 'fw-konto-neu') continue;   // Einstellungen: zweite Instanz nur zum Anlegen neuer Konten, nicht das eigene Konto
         let auth; try { auth = A.getAuth(app); } catch (e) { continue; }
         authsRef.push(auth);
         if (FAMILIE.includes(app.name)) verbinden(appM, A).then(l => l.forEach(x => { if (!authsRef.includes(x)) authsRef.push(x); })).catch(() => {});
@@ -440,7 +619,7 @@
     if (x.stufen) return x.standard === 'bearbeiten' || (stufe === 'sehen' && x.standard === 'sehen');
     return x.standard === true;
   };
-  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, rollen, waehle, waehlen, vorschau, app: APP, verbinden, startKonto, anmelden };
+  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, rollen, waehle, waehlen, vorschau, FKT_START, STD_ROLLE, vereinen, fktListe: () => fktListe(raw()), geraet, belegt: () => belegtLaden(), app: APP, verbinden, startKonto, anmelden };
   if (demo()) { const z = testRolle(); if (z) { banner(z); apply(z); } return; }
   { const z = testOhneDemo(); if (z && APP && APP !== 'start') { banner(z); block({ ...z, ohneDemo: true }); return; } }
   apply(read());

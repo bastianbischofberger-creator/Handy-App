@@ -41,6 +41,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system
 @media(max-width:600px){.top{position:relative;padding-top:calc(48px + env(safe-area-inset-top))}.demo{position:absolute;top:calc(8px + env(safe-area-inset-top));right:max(4vw,16px);padding:5px 12px;font-size:14px;min-height:32px}}
 .net::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#5ee08f;vertical-align:1px}
 .net.off::before{background:var(--warn)}
+.gruss b{color:var(--red)}
+.gruss{margin:0 0 10px;font:600 24px/1.15 "Barlow Condensed",Barlow,sans-serif;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:480px){.gruss{font-size:21px}}
 main{max-width:1100px;margin:0 auto;padding:22px max(4vw,16px) calc(24px + env(safe-area-inset-bottom))}
 .grid{display:grid;grid-template-columns:1fr;gap:12px}
 @media(min-width:480px){.grid{grid-template-columns:1fr 1fr}}
@@ -129,6 +132,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 </header>
 
 <main>
+  <p class="gruss" id="gruss" hidden></p>
   <div class="demo-hint" id="demoHint" hidden><b>DEMO läuft:</b> Alle Apps auf diesem Gerät zeigen Beispielfälle aus Rheineck, Thal und Lutzenberg – nichts ist echt, nichts wird an andere Geräte gesendet. Die Fälle laufen mit der Zeit weiter. Tipp: In der Kachel «Alarmdisplay» auf «Vorschau öffnen» tippen, um den TV-Bildschirm zu sehen.</div>
   <div class="grid">
     <section class="einsatz" id="einsatz" aria-label="Einsatz">
@@ -138,7 +142,6 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
             <h2>Einsatz generieren</h2>
             <label>Einsatzbezeichnung<input id="eBez" placeholder="z. B. Brand EFH"></label>
             <label class="addr">Adresse<input id="eAdr" placeholder="Strasse Nr. oder Ort eintippen …" role="combobox" aria-autocomplete="list" aria-controls="eSug"><div id="eSug" role="listbox" hidden></div><p class="ok" id="eAdrOk"></p></label>
-            <label>Einsatzleiter<input id="eEl" placeholder="Name Vorname" autocomplete="name"></label>
             <p class="err" id="eErr"></p>
             <div class="bt"><button>Einsatz eröffnen</button><button type="button" class="sec" id="eCancel" hidden>Abbrechen</button></div>
           </form>
@@ -412,7 +415,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.29 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.33 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -420,18 +423,18 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 <script src="../asue/config.js"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwsync.js?v=5"></script>
-<script src="../shared/fwarchiv.js?v=13"></script>
+<script src="../shared/fwarchiv.js?v=14"></script>
 <script src="../shared/fwmittel.js?v=7"></script>
 <script src="../shared/fwfuehrung.js?v=3"></script>
-<script src="../shared/fwzugriff.js?v=29" data-app="start"></script>
-<script src="../shared/fwschnell.js?v=18" data-app="start" defer></script>
+<script src="../shared/fwzugriff.js?v=32" data-app="start"></script>
+<script src="../shared/fwschnell.js?v=19" data-app="start" defer></script>
 <script src="../shared/fwplattform.js?v=11"></script>
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwoffline.js?v=10"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 <script>
 // Einsatzleiter: Personen aus Einstellungen › Grunddaten als Vorschläge
-if (window.FWStamm) FWStamm.vorschlaege(['#eEl']);
+// Einsatzleiter wird nicht mehr eingetippt (Bastian 2026-12-26): Name aus dem Konto bzw. Feld «Namen zu Funktionen»
 // Rollen (Einstellungen › Rollen): Kacheln ausblenden, die die Rolle des angemeldeten Kontos nicht freigibt
 (function () {
   if (!window.FWZugriff) return;
@@ -444,11 +447,12 @@ if (window.FWStamm) FWStamm.vorschlaege(['#eEl']);
   for (const a of document.querySelectorAll('a.tile')) { const ok = FWZugriff.allows(z, appOf(a.getAttribute('href'))); a.hidden = !ok; if (ok) n++; }
   const el = document.getElementById('zInfo'); el.hidden = false;
   el.textContent = z.test ? `Test der Rolle «${z.rolle || '–'}» mit Beispieldaten · ${n} App${n === 1 ? '' : 's'} freigegeben` : z.admin ? `Angemeldet als ${z.email} · Administrator (alle Apps)`
+    : z.fktLogin ? (z.funktion ? `Standardlogin · Funktion «${z.funktion.kurz}»${z.funktion.name && z.funktion.name !== z.funktion.kurz ? ' (' + z.funktion.name + ')' : ''} · ${n} App${n === 1 ? '' : 's'} freigegeben` : `Standardlogin · noch keine Funktion gewählt · ${n} App${n === 1 ? '' : 's'}`)
     : z.wahl ? `Angemeldet als ${z.name || z.email} · noch keine Rolle gewählt (alle deine Rollen zusammen) · ${n} App${n === 1 ? '' : 's'}`
     : `Angemeldet als ${z.name || z.email} · Rolle «${z.rolle || '–'}»${z.adminAls ? ' (Administrator)' : ''} · ${n} App${n === 1 ? '' : 's'} freigegeben`;
   // mehrere Rollen (oder Administrator): Rolle wechseln
-  if (!z.test && z.email && FWZugriff.rollen && (FWZugriff.rollen().length || z.admin || z.adminAls)) {
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'zWahl'; b.textContent = FWZugriff.rollen().length > 1 || z.admin || z.adminAls ? 'Rolle / Name wechseln' : 'Name wechseln';
+  if (!z.test && z.email && FWZugriff.rollen && (FWZugriff.rollen().length || z.admin || z.adminAls || z.fktLogin)) {
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'zWahl'; b.textContent = z.fktLogin ? 'Funktion wechseln' : FWZugriff.rollen().length > 1 || z.admin || z.adminAls ? 'Rolle / Name wechseln' : 'Name wechseln';
     b.style.cssText = 'margin-left:8px;font:600 13px Barlow,sans-serif;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;padding:2px 10px;cursor:pointer';
     b.addEventListener('click', () => FWZugriff.waehlen(true)); el.appendChild(b);
   }
@@ -460,6 +464,22 @@ if (window.FWStamm) FWStamm.vorschlaege(['#eEl']);
   }
   render();
   addEventListener('fw-zugriff', render);
+  /* Begrüssung oben (Bastian 2026-12-26): Gruss nach Uhrzeit + Funktion (Standardlogin) bzw. Rolle, ausgeschrieben */
+  const gr = document.getElementById('gruss');
+  function gruss() {
+    let z = null; try { z = FWZugriff.read(); } catch (e) {}
+    if (!z || document.documentElement.classList.contains('gate')) { gr.hidden = true; return; }
+    const h = new Date().getHours(), t = h >= 4 && h < 11 ? 'Guten Morgen' : h >= 11 && h < 13 ? 'Mahlzeit' : h >= 13 && h < 17 ? 'Hallo' : 'Guten Abend';
+    const wer = z.fktLogin ? (z.funktion ? z.funktion.name || z.funktion.kurz : '') : z.admin ? 'Administrator' : z.wahl ? '' : z.rolle || '';
+    let im = false; try { im = !!JSON.parse(localStorage.getItem('fw-einsatz') || 'null'); } catch (e) {}
+    gr.textContent = t + ', du bist ' + (wer ? 'als ' : ''); if (wer) { const b = document.createElement('b'); b.textContent = wer; gr.appendChild(b); gr.append(' '); }
+    gr.append(im ? 'im Einsatz' : 'online'); gr.hidden = false;
+  }
+  gruss(); window.fwGruss = gruss;
+  addEventListener('fw-zugriff', gruss); addEventListener('fw-konto', () => setTimeout(gruss, 0));
+  addEventListener('storage', e => { if (!e.key || e.key === 'fw-zugriff' || e.key === 'fw-rolle-wahl') render(); gruss(); });
+  addEventListener('focus', gruss); document.addEventListener('visibilitychange', () => { if (!document.hidden) gruss(); });
+  setInterval(gruss, 30000);
   /* Anmeldeseite (html.gate): gilt für alle Apps (shared/fwzugriff.js › verbinden) */
   const f = document.getElementById('fLogin'), er = document.getElementById('lErr'), H = document.documentElement;
   addEventListener('fw-konto', e => { const on = !!(e.detail && e.detail.email); H.classList.toggle('gate', !on); });
@@ -610,11 +630,11 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   function show(edit) {
     const e = get();
     $('eForm').hidden = !!e && !edit; $('eAct').hidden = !e || edit; $('eCancel').hidden = !(e && edit);
-    if (e && !edit) $('eInfo').innerHTML = `<b>${esc(e.bez)}</b>${esc(e.adr)}<small>Einsatzleiter: ${esc(e.el)} · eröffnet ${when(e.t)}</small>` + '<a class="offst" id="eOff" href="../einstellungen/#offline"></a>' + planHint(e) + (e.lat != null ? '<a class="rtlink" href="../route/">Route ab Depot berechnen →</a><a class="rtlink" href="../#druck">🖨 Kartendruck →</a>' : '');
-    if (edit && e) { $('eBez').value = e.bez; $('eAdr').value = e.adr; $('eEl').value = e.el; $('eAdrOk').textContent = e.lat != null ? '✓ Adresse gefunden' : ''; }
+    if (e && !edit) $('eInfo').innerHTML = `<b>${esc(e.bez)}</b>${esc(e.adr)}<small>${e.el ? 'Einsatzleiter: ' + esc(e.el) + ' · ' : ''}eröffnet ${when(e.t)}</small>` + '<a class="offst" id="eOff" href="../einstellungen/#offline"></a>' + planHint(e) + (e.lat != null ? '<a class="rtlink" href="../route/">Route ab Depot berechnen →</a><a class="rtlink" href="../#druck">🖨 Kartendruck →</a>' : '');
+    if (edit && e) { $('eBez').value = e.bez; $('eAdr').value = e.adr; $('eAdrOk').textContent = e.lat != null ? '✓ Adresse gefunden' : ''; }
     if (e) pos = e.lat != null ? { lat: e.lat, lng: e.lng } : null;
     $('eForm').querySelector('button').textContent = e && edit ? 'Speichern' : 'Einsatz eröffnen';
-    showPos(); offStatus();
+    showPos(); offStatus(); if (window.fwGruss) fwGruss();
   }
   /* Offlinemodus (Einstellungen): Stand für diesen Einsatz, z. B. «Offline bereit ✓» */
   function offStatus() {
@@ -626,15 +646,16 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   $('eForm').addEventListener('submit', ev => {
     ev.preventDefault();
     if (!$('eSug').hidden && res.length && !pos) { pick(act >= 0 ? act : 0); return; }
-    const bez = $('eBez').value.trim(), adr = $('eAdr').value.trim(), el = $('eEl').value.trim();
-    const miss = [!bez && 'Einsatzbezeichnung', !adr && 'Adresse', !el && 'Einsatzleiter'].filter(Boolean);
+    const old0 = get(), kz = (() => { try { const z = window.FWZugriff && FWZugriff.read(); return z && !z.fktLogin && !z.test && z.name && z.name !== 'Administrator' ? z.name : ''; } catch (x) { return ''; } })();
+    const bez = $('eBez').value.trim(), adr = $('eAdr').value.trim(), el = (old0 && old0.el) || kz;
+    const miss = [!bez && 'Einsatzbezeichnung', !adr && 'Adresse'].filter(Boolean);
     $('eErr').textContent = miss.length ? 'Bitte ausfüllen: ' + miss.join(', ') : ''; if (miss.length) return;
     const old = get(); put({ bez, adr, el, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, t: old ? old.t : Date.now() }); show(false);
     if (window.FWOffline) FWOffline.check();   // Offlinemodus: Umgebung des Einsatzorts jetzt laden
   });
   $('eEdit').onclick = () => show(true);
   $('eCancel').onclick = () => show(false);
-  const reset = () => { ['eBez', 'eAdr', 'eEl'].forEach(i => $(i).value = ''); $('eAdrOk').textContent = ''; pos = null; show(false); };
+  const reset = () => { ['eBez', 'eAdr'].forEach(i => $(i).value = ''); $('eAdrOk').textContent = ''; pos = null; show(false); };
   $('eEnd').onclick = () => { if (!confirm('Einsatz nur auf diesem Gerät beenden? Journale, Mehrfachereignisse usw. bleiben offen. Für alles: «Abschliessen & archivieren».')) return; put(null); reset(); };
   // Alles zum Einsatz als ZIP + auf allen Geräten abschliessen (shared/fwarchiv.js)
   const fbCfg = () => window.ASUE_CONFIG && window.ASUE_CONFIG.firebase;

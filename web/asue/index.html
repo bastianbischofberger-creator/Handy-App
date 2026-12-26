@@ -4,9 +4,9 @@
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=5"></script>
-<script src="../shared/fwzugriff.js?v=29" data-app="asue"></script>
+<script src="../shared/fwzugriff.js?v=32" data-app="asue"></script>
 <script src="../shared/fwfs.js?v=4"></script>
-<script src="../shared/fwschnell.js?v=18" data-app="asue" defer></script>
+<script src="../shared/fwschnell.js?v=19" data-app="asue" defer></script>
 <script src="../shared/fwplattform.js?v=11"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -170,7 +170,7 @@ input,select{display:block;width:100%;font:500 17px Barlow,sans-serif;min-height
 .err{color:var(--red);font-weight:600;min-height:1.2em;margin:0}
 .elist{list-style:none;margin:0 0 6px;padding:0;max-height:55vh;overflow:auto}
 .elist li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.admbtn{width:100%;margin:4px 0 8px}.shbtn{margin:0 0 12px;display:flex;align-items:center;justify-content:center;gap:10px}.shbtn svg{width:22px;height:22px;flex:none}.admh{font:600 19px 'Barlow Condensed',sans-serif;margin:16px 0 8px;padding-top:10px;border-top:1px solid var(--line)}.admh small{font:400 13px Barlow,sans-serif;color:var(--mute);margin-left:6px}
+.admbtn{width:100%;margin:4px 0 8px}.admh{font:600 19px 'Barlow Condensed',sans-serif;margin:16px 0 8px;padding-top:10px;border-top:1px solid var(--line)}.admh small{font:400 13px Barlow,sans-serif;color:var(--mute);margin-left:6px}
 #dX{width:min(680px,96vw)}.xmeta{padding:0;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}.xexp{padding:6px 0 0}
 .req{color:var(--red);font-weight:700}input.miss{border:2px solid var(--red);background:color-mix(in srgb,var(--red) 8%,var(--field))}
 .inq{position:relative}
@@ -266,7 +266,7 @@ input,select{display:block;width:100%;font:500 17px Barlow,sans-serif;min-height
 .compact .lbl.d{font-size:0}.compact .lbl.d::after{content:"Kontrolle!";font-size:12.5px}
 
 /* Rettungstrupp */
-:root{--rt:#1557c0}
+:root{--rt:#7a2bb8}
 [hidden]{display:none !important}
 #dTeam{width:min(680px,96vw)}
 .gnr{display:grid;grid-template-columns:110px minmax(0,1fr);gap:0 12px}
@@ -284,6 +284,17 @@ label select+input{margin-top:6px}
 .tbg .axe{width:25px;height:19px}.zone.rz>.axe{color:var(--rt);width:28px;height:21px}.rtag .axe{width:22px;height:17px}
 .zone.rz{background:color-mix(in srgb,var(--rt) 14%,transparent);border:2px solid var(--rt);border-radius:10px;padding:6px 8px;color:var(--ink);font-weight:600}
 .compact .rtag span{display:none}
+/* VB-AS (Verantwortungsbereich Atemschutz) – Führungsperson mit Atemschutz, violett */
+:root{--vb:#1557c0}
+.chks{display:flex;flex-wrap:wrap;align-items:center;gap:0 28px;margin:2px 0 12px}.chks .chk{display:flex;margin:0;width:auto;flex:0 0 auto}.chk.vbc input{accent-color:var(--vb)}
+.vbi{display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;font-size:11px;letter-spacing:.02em;line-height:1;padding:3px 4px;border-radius:4px;background:var(--vb);color:#fff}
+.chk .vbi{font-size:13px;padding:4px 6px}
+.vtag{display:inline-flex;align-items:center;font-size:13px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--vb);color:#fff;white-space:nowrap}
+.card.vb{border-color:var(--vb);border-width:3px}.card.vb header{background:var(--vb);color:#fff}.card.vb header .auftrag{color:#fff}.card.vb header .kanal{background:#fff;color:var(--vb);border-color:#fff}.card.vb header .stk{background:#fff;color:var(--vb)}.card.vb .vtag{background:#fff;color:var(--vb)}.card.vb header .eqs{color:#fff}
+.card.vb.due{border-color:var(--warn)}.card.vb.alarm{border-color:var(--red)}.card.vb.alarm header{background:var(--red)}
+.tbg.vb{background:var(--vb);color:#fff;display:inline-flex;align-items:center;gap:3px}.tbg.vb.bereit{background:var(--vb);color:#fff;border:0}.tbg.vb.rueckzug{background:var(--warn);color:#1a1a1a;box-shadow:inset 0 0 0 3px var(--vb)}.tbg.vb.alarm{background:var(--red)}
+.tbg.vb .vbi{background:#fff;color:var(--vb)}
+.compact .vtag span{display:none}
 /* Kompakt v2: 9 Trupps + Gebäude auf einem iPad-Bildschirm */
 .kpis b i,.kpis b em{font-style:normal}
 .compact .board{grid-template-columns:205px minmax(0,1fr);gap:10px}
@@ -337,7 +348,6 @@ label select+input{margin-top:6px}
 .no-trupps-sehen #bau{max-width:520px;margin:0 auto;width:100%}
 .no-einsatz #bNew,.no-einsatz #bDemo,.no-einsatz #bClose,.no-einsatz #dNew,.no-einsatz [data-close]{display:none !important}
 .no-export #bPdf,.no-export .xexp{display:none !important}
-.no-teilen #bExp{display:none !important}
 .no-einstellungen #bAdmin,.no-einstellungen #sAdmin{display:none !important}
 .no-trupps-sehen.no-gebaeude-sehen main::before{content:'Deine Rolle darf in der Atemschutzüberwachung weder die Trupps noch die Gebäudeansicht sehen.';display:block;padding:40px 16px;text-align:center;font-weight:600;color:var(--mute)}
 /* ---------- Mayday (gelb-schwarz wie der Atemschutznotfall; Rot steht schon für Im Einsatz / Rückzug) ---------- */
@@ -348,10 +358,10 @@ label select+input{margin-top:6px}
 .mdgo.hold span,.mdgo.hold small{background:#ffe600;color:#16181a;border-radius:6px;padding:2px 8px;opacity:1}
 .mdgo.on{border:4px solid #ffe600;letter-spacing:.06em}.mdgo.on small{font:800 22px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:#fff}
 .board>.mdgo{position:static;margin:0 0 10px;grid-column:1/-1}
-.card.may{border:6px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,repeating-linear-gradient(-45deg,#ffe600 0 12px,#16181a 12px 24px) border-box;box-shadow:none}
+.card.innot,.card.may{border:6px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,repeating-linear-gradient(-45deg,#ffe600 0 12px,#16181a 12px 24px) border-box;box-shadow:none}
 .maybar{background:#16181a;color:#ffe600;font:800 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;display:flex;justify-content:space-between;padding:7px 12px}
 .maybar b{color:#fff;font-variant-numeric:tabular-nums}
-.tbg.maytb,.bau .tbg.maytb{outline:3px solid #ffe600;outline-offset:1px;box-shadow:0 0 0 6px #16181a;background:#16181a;color:#ffe600}
+.tbg.innot,.bau .tbg.innot,.tbg.maytb,.bau .tbg.maytb{outline:3px solid #ffe600;outline-offset:1px;box-shadow:0 0 0 6px #16181a;background:#16181a;color:#ffe600}
 .mp{grid-column:1/-1;color:#fff;border:8px solid transparent;background:linear-gradient(#16181a,#16181a) padding-box,repeating-linear-gradient(-45deg,#ffe600 0 16px,#16181a 16px 32px) border-box;border-radius:14px;padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px 22px}
 @media (max-width:760px){.mp{grid-template-columns:minmax(0,1fr)}}
 .mp h2{margin:0;font:800 38px/1 "Barlow Condensed",sans-serif;color:#ffe600;letter-spacing:.06em;display:flex;align-items:baseline;gap:14px}
@@ -428,7 +438,8 @@ label select+input{margin-top:6px}
     <label>Trupp-Nr.<input name="nr" required></label>
     <div class="fld"><span class="lab">Funkkanal</span><div class="pick" id="kChips"></div><input name="kanal" placeholder="Kanal eingeben" hidden></div>
   </div>
-  <label class="chk"><input type="checkbox" name="rett"> <i class="axe rt" aria-hidden="true"></i> Rettungstrupp (Sicherheitstrupp)</label>
+  <div class="chks"><label class="chk"><input type="checkbox" name="rett"> <i class="axe rt" aria-hidden="true"></i> Rettungstrupp (Sicherheitstrupp)</label>
+  <label class="chk vbc"><input type="checkbox" name="vb"> <i class="vbi" aria-hidden="true">VB</i> VB-Atemschutz</label></div>
   <div class="fld"><span class="lab">Ausrüstung</span><div class="pick eqpick" id="eqPick"></div></div>
   <label>Auftrag<select name="aufSel"></select><input name="auftrag" placeholder="Auftrag eingeben" hidden><input name="zusatz" placeholder="Zusatzinfo (optional), z. B. Wohnung links, Person vermisst" hidden></label>
   <div class="fld"><span class="lab">Stockwerk</span><div class="pick" id="sChips"></div><input name="stock" placeholder="Ort eingeben, z. B. Treppenhaus" hidden></div>
@@ -452,7 +463,6 @@ label select+input{margin-top:6px}
 
 <dialog id="dS"><form method="dialog" id="fS">
   <h3>Einstellungen</h3>
-  <button type="button" id="bExp" class="admbtn shbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Lage per QR-Code teilen</button>
   <label>Ton (Alarme)<select name="ton"><option value="an">An</option><option value="aus">Aus</option></select></label>
   <div class="g2">
     <label>Ansicht<select name="view"><option value="mini">Mini (am meisten Trupps)</option><option value="kompakt">Kompakt</option><option value="gross">Gross</option></select></label>
@@ -546,15 +556,6 @@ label select+input{margin-top:6px}
   <div class="dbtn"><button id="bXClose" class="pri">Schliessen</button></div>
 </div></dialog>
 
-<dialog id="dShare"><div class="dpad">
-  <h3>Lage per QR-Code teilen</h3>
-  <p class="hint" style="margin:0 0 10px">Zeigt nur das Gebäude mit den Trupps und ihren Standorten (Stockwerk, Status) – live, ohne Namen und ohne Druckwerte.</p>
-  <div id="shQR" style="text-align:center"></div>
-  <p class="err" id="shErr"></p>
-  <p class="hint" id="shUrl" style="word-break:break-all;font-size:12px;text-align:center"></p>
-  <div class="dbtn"><button id="shStop" class="ghost">Teilen beenden</button><button id="shCopy">Link kopieren</button><button id="shX" class="pri">Schliessen</button></div>
-</div></dialog>
-
 <dialog id="dNot"><div class="dpad">
   <h3 style="color:var(--red)" id="notH">Atemschutznotfall?</h3>
   <p id="notTxt"></p>
@@ -611,12 +612,12 @@ label select+input{margin-top:6px}
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
 <script src="icons.js?v=2"></script>
 <script src="../shared/fwkarte.js?v=1"></script>
-<script src="../shared/fwform.js?v=2"></script>
+<script src="../shared/fwform.js?v=3"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
-<script src="../shared/fwmayday.js?v=2"></script>
-<script src="app.js?v=3.21.2&amp;fs=1"></script>
+<script src="../shared/fwmayday.js?v=3"></script>
+<script src="app.js?v=3.24.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>

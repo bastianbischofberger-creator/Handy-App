@@ -4,8 +4,8 @@
 <script src="shared/fwappcheck.js?v=1"></script>
   <meta charset="utf-8" />
   <script src="shared/fwdemo.js?v=5"></script>
-<script src="shared/fwzugriff.js?v=29" data-app="lagekarte"></script>
-<script src="shared/fwschnell.js?v=18" data-app="lagekarte" defer></script>
+<script src="shared/fwzugriff.js?v=32" data-app="lagekarte"></script>
+<script src="shared/fwschnell.js?v=19" data-app="lagekarte" defer></script>
 <script src="shared/fwplattform.js?v=11"></script>
 <script src="shared/fwoffline.js?v=10" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -268,6 +268,10 @@
     .mapTag { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font: 800 12px -apple-system, BlinkMacSystemFont, sans-serif; padding: 2px 7px; border-radius: 10px; pointer-events: none; }
     .mapTag.r { background: #D32F2F; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
     .mapTag.m { background: #fff; color: #1f2a44; border: 2px solid #1f2a44; }
+    .rEigen { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    .rEigen input { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 10px 12px; border: 2px solid #ccc; border-radius: 10px; }
+    .rEigen span { font-weight: 700; }
+    .rEigen button { border: 0; border-radius: 12px; padding: 11px 16px; font: inherit; font-weight: 700; background: #eee; color: #222; cursor: pointer; }
     .rCenter { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #D32F2F; border: 3px solid #fff; box-shadow: 0 0 0 1px #D32F2F; }
     .rCenter.sel { width: 22px; height: 22px; margin: -11px 0 0 -11px; box-shadow: 0 0 0 4px #FFD600; }
     .mDot { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; border: 3px solid #1f2a44; }
@@ -341,10 +345,10 @@
 
   <script src="vendor/leaflet/leaflet.js"></script>
 <script src="shared/fwkarte.js?v=1"></script>
-  <script src="shared/fwform.js?v=2"></script>
+  <script src="shared/fwform.js?v=3"></script>
   <script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>
   <script src="vendor/qrcode-generator/qrcode.js"></script>
-  <script src="shared/lagetypen.js?v=3"></script>
+  <script src="shared/lagetypen.js?v=4"></script>
   <script>
   (function () {
     // ---------- Einstellungen ----------
@@ -443,12 +447,32 @@
     if (CFG.privat) {
       RUBRICS.splice(RUBRICS.findIndex((r) => r.id === 'stift'), 1);
       RUBRICS.push({ id: 'werkzeug', name: '🧰 Werkzeug', mode: () => ({ kind: 'werkzeug' }) });
+    } else {
+      // Feuerwehr (Bastian 2026-12-26): neue Rubrik «Werkzeug» wie Zonen und Fassaden, mit «Gefahrenradius» und «Distanz messen»
+      // (gleiche Werkzeuge wie in der Polizei-Version). Bei der Feuerwehr bleiben beide auf der Skizze, bis man sie löscht.
+      // «Frei zeichnen» bleibt eigene Rubrik. Den Gefahrenradius kann auch die Chemiewehr im Feld «Absperrung» setzen.
+      TOOLS.splice(TOOLS.findIndex((t) => t.id === 'stift'), 1);
+      TOOLS.find((t) => t.id === 'radius').name = 'Gefahrenradius';
+      RUBRICS.splice(RUBRICS.findIndex((r) => r.id === 'fassade') + 1, 0, { id: 'werkzeug', name: '🧰 Werkzeug', mode: () => ({ kind: 'werkzeug' }) });
     }
+    const RADIUS_NAME = CFG.privat ? 'Radius' : 'Gefahrenradius';
+    const isFwTool = (m) => !CFG.privat && (m.kind === 'radius' || m.kind === 'messen' || m.kind === 'werkzeug');
     const RADII = [25, 50, 100, 200, 300, 500, 1000];
     const RADIUS_KEY = PFX + 'radien';
     const fmtDist = (m) => (m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(m < 10000 ? 2 : 1).replace('.', ',') + ' km');
     const circlesOf = (d) => d.circles || (d.circles = []);
     const findCircle = (id) => (drawing.circles || []).find((c) => c.id === id);
+    // Feuerwehr: Messung laufend speichern (drawing.measures [{ id, points:[{latitude, longitude}] }]); Polizei misst nur, ohne Speichern
+    function messSave() {
+      if (CFG.privat || mode.kind !== 'messen') return;
+      const L2 = drawing.measures || (drawing.measures = []);
+      let ms = mode.selId && L2.find((x) => x.id === mode.selId);
+      if (!ms && mode.points.length) { ms = { id: newId(), points: [] }; L2.push(ms); mode.selId = ms.id; }
+      if (!ms) return;
+      ms.points = mode.points.map((p) => ({ latitude: p[0], longitude: p[1] }));
+      if (!ms.points.length) { drawing.measures = L2.filter((x) => x !== ms); mode.selId = null; }
+      save();
+    }
     // Punkt im Abstand r (Meter) nordöstlich der Mitte: dort steht die Meter-Angabe
     const ringPoint = (c, r) => {
       const dLat = (r * Math.SQRT1_2) / 111320;
@@ -456,7 +480,7 @@
       return [c.latitude + dLat, c.longitude + dLng];
     };
     const tagIcon = (cls, text) => L.divIcon({ className: 'symbolIcon', html: '<div class="mapTag ' + cls + '">' + esc(text) + '</div>', iconSize: [0, 0], iconAnchor: [0, 0] });
-    const rubricOf = (m) => (CFG.privat && (isTool(m) || m.kind === 'werkzeug') ? 'werkzeug' : m.kind === 'linie'
+    const rubricOf = (m) => ((CFG.privat && (isTool(m) || m.kind === 'werkzeug')) || isFwTool(m) ? 'werkzeug' : m.kind === 'linie'
       ? (m.typeId === 'fassade' ? 'fassade' : m.typeId === 'rettungsachse' ? 'symbol' : 'zone')
       : m.kind === 'signatur' ? m.group : m.kind);
     // Signaturen und Fahrzeuge teilen sich die gleiche Technik (drehbar), aber getrennte Auswahl
@@ -522,7 +546,7 @@
     const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
     const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
     const nE = (n) => (n || 0) + ((n || 0) === 1 ? ' Eintrag' : ' Einträge');
-    const countOf = (d) => d.symbols.length + d.lines.length + (d.circles || []).length + (d.pin ? 1 : 0);
+    const countOf = (d) => d.symbols.length + d.lines.length + (d.circles || []).length + (d.measures || []).length + (d.pin ? 1 : 0);
     const pad2 = (n) => String(n).padStart(2, '0');
     const fmtDT = (t) => { const d = new Date(t); return pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
     let sketches = lsGet(IDX_KEY, null);
@@ -1052,6 +1076,21 @@
         (t.closed && pts.length >= 3 ? L.polygon(pts, hitOpts) : L.polyline(pts, hitOpts)).on('click', onTap).addTo(drawLayer);
         if (t.axis) addAxisDecor(drawLayer, line.points.map((p) => L.latLng(p.latitude, p.longitude)), t, k);
       });
+      // Feuerwehr: gespeicherte Messungen (Distanz messen); die gerade bearbeitete zeigt renderDraft
+      (drawing.measures || []).forEach((ms) => {
+        if (mode.kind === 'messen' && mode.selId === ms.id) return;
+        const pts = (ms.points || []).map((q) => [q.latitude, q.longitude]); if (pts.length < 2) return;
+        const onTap = () => { if (viewOnly) return; if (mode.kind === 'ansehen' || mode.kind === 'edit' || mode.kind === 'messen') setMode({ kind: 'messen', selId: ms.id, points: pts }); };
+        L.polyline(pts, { color: '#fff', weight: 7, opacity: 0.9, interactive: false }).addTo(drawLayer);
+        L.polyline(pts, { color: '#1f2a44', weight: 3.5, dashArray: '9 7', interactive: false }).addTo(drawLayer);
+        L.polyline(pts, { opacity: 0, weight: 26, bubblingMouseEvents: false }).on('click', onTap).addTo(drawLayer);
+        let tot = 0;
+        pts.forEach((p, i) => {
+          L.marker(p, { icon: L.divIcon({ className: 'symbolIcon', html: '<div class="mDot"></div>', iconSize: [0, 0], iconAnchor: [0, 0] }), interactive: false, keyboard: false }).addTo(drawLayer);
+          if (i) { const dd = map.distance(pts[i - 1], p); tot += dd; L.marker([(p[0] + pts[i - 1][0]) / 2, (p[1] + pts[i - 1][1]) / 2], { icon: tagIcon('m', fmtDist(dd)), interactive: false, keyboard: false }).addTo(drawLayer); }
+        });
+        if (pts.length > 2) L.marker(pts[pts.length - 1], { icon: tagIcon('m', 'Total ' + fmtDist(tot)), interactive: false, keyboard: false }).addTo(drawLayer);
+      });
       (drawing.circles || []).forEach((c) => {
         const center = [c.coordinate.latitude, c.coordinate.longitude];
         const sel = mode.kind === 'radius' && mode.selId === c.id;
@@ -1240,10 +1279,11 @@
         renderDraft();
         renderUI();
       } else if (mode.kind === 'radius') {
-        if (mode.selId) { mode.selId = null; renderDrawing(); renderUI(); return; }
+        if (mode.selId) { const o = findCircle(mode.selId); if (o && !o.radii.length) { drawing.circles = drawing.circles.filter((x) => x !== o); save(); } mode.selId = null; renderDrawing(); renderUI(); return; }
         // neuer Kreis übernimmt die zuletzt gewählten Radien
         const last = (() => { try { const v = JSON.parse(localStorage.getItem(RADIUS_KEY)); return Array.isArray(v) && v.length ? v : null; } catch (e) { return null; } })();
-        const c = { id: newId(), coordinate: { latitude: ll.lat, longitude: ll.lng }, radii: last || [100] };
+        // Feuerwehr: ohne Vorgabe, man wählt die Meter selbst (Bastian: nichts erfinden)
+        const c = { id: newId(), coordinate: { latitude: ll.lat, longitude: ll.lng }, radii: CFG.privat ? last || [100] : [] };
         circlesOf(drawing).push(c);
         mode.selId = c.id;
         save();
@@ -1251,6 +1291,7 @@
         renderUI();
       } else if (mode.kind === 'messen') {
         mode.points.push([ll.lat, ll.lng]);
+        messSave();
         renderDraft();
         renderUI();
       } else if (mode.kind === 'edit') {
@@ -1319,6 +1360,9 @@
     // ---------- Oberfläche ----------
     function setMode(m) {
       if (viewOnly && m.kind !== 'ansehen') return;
+      // Messung mit nur einem Punkt nicht stehen lassen
+      if (mode && mode.kind === 'radius' && (drawing.circles || []).some((x) => !x.radii.length)) { drawing.circles = drawing.circles.filter((x) => x.radii.length); save(); }
+      if (mode && mode.kind === 'messen' && drawing.measures && drawing.measures.some((x) => x.points.length < 2)) { drawing.measures = drawing.measures.filter((x) => x.points.length > 1); save(); }
       mode = m;
       lockMap(mode.kind === 'stift');
       // ohne Verschieben würde der Browser sonst selbst wischen (zurück, scrollen)
@@ -1353,11 +1397,11 @@
         return mode.selId && findItem(mode.selId) ? 'Unten Farbe, Drehen und Grösse anpassen.' : 'Text antippen zum Ändern, oder «Neuer Text».';
       }
       if (mode.kind === 'radius') return mode.selId && findCircle(mode.selId)
-        ? 'Unten Radien wählen (mehrere möglich). Mittelpunkt ziehen zum Verschieben.'
+        ? (findCircle(mode.selId).radii.length ? 'Unten Radien wählen (mehrere möglich). Mittelpunkt ziehen zum Verschieben.' : 'Unten Meter wählen oder eigenen Wert eingeben.')
         : 'Tippe auf die Karte, wo die Mitte des Kreises hin soll.';
       if (mode.kind === 'messen') return mode.points.length < 2
         ? 'Tippe Punkt für Punkt auf die Karte. Die Distanz steht unten.'
-        : 'Weiter tippen für eine weitere Strecke. Wird nicht gespeichert.';
+        : 'Weiter tippen für eine weitere Strecke. ' + (CFG.privat ? 'Wird nicht gespeichert.' : 'Bleibt auf der Skizze, bis du sie löschst.');
       if (mode.kind === 'druck') return mode.onOrt ? 'Der rote Rahmen zeigt, was aufs ' + printOpts.paper + '-Blatt kommt. Einsatzort ist in der Mitte.'
         : 'Der rote Rahmen zeigt, was aufs ' + printOpts.paper + '-Blatt kommt. Karte verschieben und nochmals «Mitte: Kartenmitte» tippen.';
       if (mode.kind === 'werkzeug') return 'Wähle unten ein Werkzeug aus.';
@@ -1538,7 +1582,7 @@
     }
 
     function askDeleteCircle(c) {
-      dialog('Radius', 'Möchtest du diesen Kreis löschen?', [
+      dialog(RADIUS_NAME, 'Möchtest du diesen Kreis löschen?', [
         { label: 'Abbrechen' },
         { label: 'Löschen', danger: true, onClick: () => {
           drawing.circles = (drawing.circles || []).filter((x) => x.id !== c.id);
@@ -1568,7 +1612,7 @@
       }
 
       // Werkzeug: Auswahl als Kacheln, danach oben zwischen den Werkzeugen umschalten
-      if (CFG.privat && mode.kind === 'werkzeug') {
+      if ((CFG.privat || isFwTool(mode)) && mode.kind === 'werkzeug') {
         const pal = document.createElement('div');
         pal.className = 'palette';
         TOOLS.forEach((t) => {
@@ -1581,7 +1625,7 @@
         panel.appendChild(pal);
         panel.appendChild(row([button('Fertig', 'primary', () => setMode({ kind: 'ansehen' }))]));
       }
-      if (CFG.privat && isTool(mode)) {
+      if ((CFG.privat && isTool(mode)) || (isFwTool(mode) && mode.kind !== 'werkzeug')) {
         const seg = document.createElement('div');
         seg.className = 'segment tools';
         TOOLS.forEach((t) => {
@@ -1621,7 +1665,7 @@
         plusBtn.setAttribute('aria-label', 'Einfügen');
         const clearBtn = button('', 'danger icon', () => {
           if (!countOf(drawing)) return;
-          dialog('Alles löschen?', 'Alle Absprachepunkte, Signaturen, ' + (CFG.privat ? 'Fahrzeuge, Personen' : 'Fahrzeuge') + ', Zonen, Fassaden, Texte, Zeichnungen' + (CFG.privat ? ', Radius-Kreise' : '') + ' und die Adress-Nadel werden entfernt.', [
+          dialog('Alles löschen?', 'Alle Absprachepunkte, Signaturen, ' + (CFG.privat ? 'Fahrzeuge, Personen' : 'Fahrzeuge') + ', Zonen, Fassaden, Texte, Zeichnungen' + (CFG.privat ? ', Radius-Kreise' : ', Gefahrenradien, Messungen') + ' und die Adress-Nadel werden entfernt.', [
             { label: 'Abbrechen' },
             { label: 'Alles löschen', danger: true, onClick: () => { drawing = { symbols: [], lines: [] }; save(); renderDrawing(); } },
           ]);
@@ -1693,7 +1737,7 @@
             b.textContent = fmtDist(r);
             b.onclick = () => {
               const on = c.radii.includes(r);
-              if (on && c.radii.length === 1) return; // mindestens ein Radius
+              if (CFG.privat && on && c.radii.length === 1) return; // mindestens ein Radius
               c.radii = on ? c.radii.filter((x) => x !== r) : c.radii.concat(r).sort((a, b2) => a - b2);
               try { localStorage.setItem(RADIUS_KEY, JSON.stringify(c.radii)); } catch (e) {}
               save(); renderDrawing(); renderUI();
@@ -1701,6 +1745,20 @@
             chips.appendChild(b);
           });
           panel.appendChild(chips);
+          if (!CFG.privat) {   // Feuerwehr: eigener Wert in Metern (z. B. aus dem Merkblatt), kommt zu den gewählten Radien dazu
+            const f = document.createElement('form');
+            f.className = 'rEigen';
+            f.innerHTML = '<input type="number" inputmode="numeric" min="1" max="50000" step="1" placeholder="Eigener Wert" aria-label="Eigener Radius in Metern"><span>m</span><button type="submit">Dazu</button>';
+            f.onsubmit = (ev) => {
+              ev.preventDefault();
+              const v = Math.round(+f.querySelector('input').value);
+              if (!(v >= 1 && v <= 50000)) return;
+              if (!c.radii.includes(v)) c.radii = c.radii.concat(v).sort((a, b2) => a - b2);
+              try { localStorage.setItem(RADIUS_KEY, JSON.stringify(c.radii)); } catch (e) {}
+              save(); renderDrawing(); renderUI();
+            };
+            panel.appendChild(f);
+          }
         }
         const done = button('Fertig', 'primary', () => setMode({ kind: 'ansehen' }));
         panel.appendChild(row(c ? [button('Kreis löschen', 'danger', () => askDeleteCircle(c)), done] : [done]));
@@ -1714,11 +1772,20 @@
         m.className = 'measure';
         m.innerHTML = '<span>' + (pts.length < 2 ? 'Gesamt' : 'Gesamt (' + pts.length + ' Punkte)') + '</span><b>' + fmtDist(total) + '</b>';
         panel.appendChild(m);
-        panel.appendChild(row([
+        if (CFG.privat) panel.appendChild(row([
           button('Letzter Punkt weg', '', () => { pts.pop(); renderDraft(); renderUI(); }),
           button('Neu', '', () => { mode.points = []; renderDraft(); renderUI(); }),
           button('Fertig', 'primary', () => setMode({ kind: 'ansehen' })),
         ]));
+        else panel.appendChild(row([   // Feuerwehr: Messung bleibt gespeichert
+          button('Letzter Punkt weg', '', () => { pts.pop(); messSave(); renderDraft(); renderUI(); }),
+          mode.selId ? button('Löschen', 'danger', () => dialog('Distanz messen', 'Möchtest du diese Messung löschen?', [
+            { label: 'Abbrechen' },
+            { label: 'Löschen', danger: true, onClick: () => { drawing.measures = (drawing.measures || []).filter((x) => x.id !== mode.selId); save(); setMode({ kind: 'messen', points: [] }); } },
+          ])) : null,
+          button('Neue Messung', '', () => setMode({ kind: 'messen', points: [] })),
+          button('Fertig', 'primary', () => setMode({ kind: 'ansehen' })),
+        ].filter(Boolean)));
       }
 
       if (mode.kind === 'stift') {
@@ -1936,7 +2003,29 @@
         }
       });
 
-      // Radius-Kreise (Polizei Lagekarte)
+      // Messungen (Feuerwehr, Distanz messen): gestrichelte Linie mit Meter pro Strecke
+      (drawing.measures || []).forEach((ms) => {
+        const ll = (ms.points || []).map((q) => [q.latitude, q.longitude]); if (ll.length < 2) return;
+        const P = ll.map(([a, o]) => pt(a, o));
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        [['#fff', 7, []], ['#1f2a44', 3.5, [9, 7]]].forEach(([col, w, dash]) => {
+          ctx.beginPath(); P.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+          ctx.setLineDash(dash); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
+        });
+        ctx.setLineDash([]);
+        ctx.font = '800 12px -apple-system, BlinkMacSystemFont, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const tag = (x, y, txt) => { const w = ctx.measureText(txt).width + 14; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1f2a44'; ctx.lineWidth = 2;
+          ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 10, w, 20, 10); else ctx.rect(x - w / 2, y - 10, w, 20); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#1f2a44'; ctx.fillText(txt, x, y + 1); };
+        let tot = 0;
+        P.forEach((q, i) => {
+          ctx.beginPath(); ctx.arc(q.x, q.y, 5.5, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#1f2a44'; ctx.stroke();
+          if (i) { const dd = map.distance(ll[i - 1], ll[i]); tot += dd; tag((q.x + P[i - 1].x) / 2, (q.y + P[i - 1].y) / 2, fmtDist(dd)); }
+        });
+        if (P.length > 2) tag(P[P.length - 1].x, P[P.length - 1].y - 22, 'Total ' + fmtDist(tot));
+      });
+
+      // Radius-Kreise (Polizei Lagekarte) bzw. Gefahrenradius (Feuerwehr)
       (drawing.circles || []).forEach((c) => {
         const p = pt(c.coordinate.latitude, c.coordinate.longitude);
         const radii = c.radii.slice().sort((a, b) => a - b);
@@ -2213,6 +2302,7 @@
         }),
       };
       if ((drawing.circles || []).length) data.r = drawing.circles.map((x) => [toInt(x.coordinate.latitude), toInt(x.coordinate.longitude), x.radii]);
+      if ((drawing.measures || []).length) data.m = drawing.measures.filter((x) => x.points.length > 1).map((x) => x.points.map((q) => [toInt(q.latitude), toInt(q.longitude)]));
       if (drawing.pin) data.p = [toInt(drawing.pin.latitude), toInt(drawing.pin.longitude), drawing.pin.label || ''];
       const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       return location.origin + location.pathname + '#lage=' + b64;
@@ -2249,6 +2339,10 @@
         d.circles = data.r.filter((x) => Array.isArray(x) && typeof x[0] === 'number' && typeof x[1] === 'number' && Array.isArray(x[2]))
           .map((x) => ({ id: newId(), coordinate: { latitude: x[0] / 1e5, longitude: x[1] / 1e5 }, radii: x[2].filter((r) => typeof r === 'number' && r > 0 && r <= 50000).slice(0, 10) }))
           .filter((c) => c.radii.length);
+      }
+      if (Array.isArray(data.m)) {
+        d.measures = data.m.filter((x) => Array.isArray(x)).slice(0, 50).map((x) => ({ id: newId(), points: x.filter((q) => Array.isArray(q) && typeof q[0] === 'number' && typeof q[1] === 'number').slice(0, 100).map((q) => ({ latitude: q[0] / 1e5, longitude: q[1] / 1e5 })) }))
+          .filter((m) => m.points.length > 1);
       }
       if (Array.isArray(data.p) && typeof data.p[0] === 'number' && typeof data.p[1] === 'number') {
         d.pin = { latitude: data.p[0] / 1e5, longitude: data.p[1] / 1e5, label: String(data.p[2] || '').slice(0, 120) };
@@ -2846,6 +2940,7 @@
     }
     const allPoints = () => drawing.symbols.map((s) => s.coordinate)
       .concat(...drawing.lines.map((l) => l.points))
+      .concat(...(drawing.measures || []).map((m) => m.points))
       .concat(...(drawing.circles || []).map((c) => [c.coordinate].concat(c.radii.length ? [ringPoint(c.coordinate, Math.max(...c.radii)), ringPoint(c.coordinate, -Math.max(...c.radii))].map(([a, o]) => ({ latitude: a, longitude: o })) : [])))
       .concat(drawing.pin ? [drawing.pin] : [])
       .map((c) => [c.latitude, c.longitude]);
@@ -3848,7 +3943,7 @@
       clearTimeout(elSync.timer); elSync.timer = null;
       if (CFG.privat || viewOnly) return Promise.resolve();
       const x = elSkizze(); if (!x) return Promise.resolve();
-      const str = JSON.stringify({ symbols: x.d.symbols || [], lines: x.d.lines || [], pin: x.d.pin || null, apT: x.sk.apT || {}, zT: x.sk.zT || {} });
+      const str = JSON.stringify({ symbols: x.d.symbols || [], lines: x.d.lines || [], circles: x.d.circles || [], measures: x.d.measures || [], pin: x.d.pin || null, apT: x.sk.apT || {}, zT: x.sk.zT || {} });
       if (str === elSync.last) return elSync.pending || Promise.resolve();
       if (!elSync.ready) return Promise.resolve(); // Anmeldung wird noch geprüft: kommt gleich danach
       if (!elSync.user || !elSync.fs) {
@@ -3908,7 +4003,8 @@
     setInterval(apWatch, 15000);
 
     // ---------- Absperrung aus der Chemiewehr (Bastian 2026-12-26: «wenn man dort etwas einzeichnet, soll es auf die Lagekarte gespiegelt werden») ----------
-    // Die Chemiewehr schreibt Sperr- und Gefahrenzonen nach journale/fw<Zeit>/lage/zonen { z: { id: { typ, pts:[{la,lo}], t, del } } }.
+    // Die Chemiewehr schreibt Sperr- und Gefahrenzonen nach journale/fw<Zeit>/lage/zonen { z: { id: { typ, pts:[{la,lo}], t, del } } },
+    // die Windrichtung als z.wind { typ: 'wind', la, lo, rot (Grad, Pfeil zeigt wohin der Wind weht), t, del }.
     // Die Lagekarte übernimmt neuere Einträge als Linie «cw-<id>» in die Skizze des aktiven Einsatzes (wie die Absprachepunkte);
     // was man danach hier ändert oder löscht, bleibt so, bis die Chemiewehr diese Zone wieder ändert.
     const zSub = { key: '', off: null, last: null };
@@ -3923,8 +4019,23 @@
     function zApply(d, z, zT) {
       if (!d || !z) return false; d.lines = d.lines || []; let ch = false;
       for (const [id, e] of Object.entries(z)) {
-        if (!e || !(e.t > (zT[id] || 0)) || !['sperrzone', 'gefahrenzone'].includes(e.typ)) continue;
+        if (!e || !(e.t > (zT[id] || 0)) || !['sperrzone', 'gefahrenzone', 'wind', 'radius'].includes(e.typ)) continue;
         zT[id] = e.t; ch = true;
+        if (e.typ === 'radius') {   // Gefahrenradius aus der Chemiewehr: eigener Kreis «cw-<id>» oder ein Kreis der Skizze (cid)
+          d.circles = d.circles || []; const cid = typeof e.cid === 'string' && e.cid ? e.cid : 'cw-' + id, j = d.circles.findIndex((x) => x.id === cid);
+          const radii = (Array.isArray(e.radii) ? e.radii : []).filter((r) => typeof r === 'number' && r > 0 && r <= 50000).slice(0, 10);
+          if (e.del || typeof e.la !== 'number' || typeof e.lo !== 'number' || !radii.length) { if (j >= 0) d.circles.splice(j, 1); continue; }
+          const c = { id: cid, coordinate: { latitude: e.la, longitude: e.lo }, radii };
+          if (j >= 0) d.circles[j] = c; else d.circles.push(c);
+          continue;
+        }
+        if (e.typ === 'wind') {   // Windrichtung (Signatur «Windrichtung», gedreht) aus der Chemiewehr
+          d.symbols = d.symbols || []; const sid = 'cw-' + id, j = d.symbols.findIndex((x) => x.id === sid);
+          if (e.del || typeof e.la !== 'number' || typeof e.lo !== 'number') { if (j >= 0) d.symbols.splice(j, 1); continue; }
+          const sym = { id: sid, typeId: 'sig_wind', coordinate: { latitude: e.la, longitude: e.lo }, rotation: e.rot || 0, z: 18 };
+          if (j >= 0) d.symbols[j] = Object.assign(d.symbols[j], sym); else d.symbols.push(sym);
+          continue;
+        }
         const lid = 'cw-' + id, i = d.lines.findIndex((l) => l.id === lid);
         const pts = (Array.isArray(e.pts) ? e.pts : []).filter((q) => q && typeof q.la === 'number' && typeof q.lo === 'number').map((q) => ({ latitude: q.la, longitude: q.lo }));
         if (e.del || pts.length < 3) { if (i >= 0) d.lines.splice(i, 1); continue; }
@@ -3967,7 +4078,7 @@
         let u; try { u = new URL(a.href, location.href); } catch (er) { return; }
         if (u.origin !== location.origin || (u.pathname === location.pathname && u.hash)) return;
         const x = elSkizze(); if (!x || !elSync.user) return;
-        const str = JSON.stringify({ symbols: x.d.symbols || [], lines: x.d.lines || [], pin: x.d.pin || null, apT: x.sk.apT || {}, zT: x.sk.zT || {} });
+        const str = JSON.stringify({ symbols: x.d.symbols || [], lines: x.d.lines || [], circles: x.d.circles || [], measures: x.d.measures || [], pin: x.d.pin || null, apT: x.sk.apT || {}, zT: x.sk.zT || {} });
         if (str === elSync.last && !elSync.pending) return;
         e.preventDefault();
         Promise.race([elSyncPush(), new Promise((r) => setTimeout(r, 2000))]).then(() => { location.href = a.href; });

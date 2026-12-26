@@ -21,6 +21,7 @@
     { id: 'ap', name: 'Absprachepunkte', app: 'lagekarte', w: 2, h: 3 },
     { id: 'rapporte', name: 'Rapporte', app: null, w: 2, h: 2 },
     { id: 'elwz', name: 'ELW-Bildschirm', app: 'elw', w: 2, h: 3 },   // zentrale Steuerung des Bildschirms im ELW (Bastian 2026-12-23)
+    { id: 'fkt', name: 'Namen zu Funktionen', app: null, w: 2, h: 2 },   // Standardlogin: FU gibt den Funktionen (FU 1 …) die Namen (Bastian 2026-12-26)
     { id: 'pendenzen', name: 'Pendenzen', app: null, w: 2, h: 2 },
     { id: 'notizen', name: 'Notizen', app: null, w: 2, h: 2 },
     { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 2 },
@@ -31,17 +32,18 @@
   const FU = document.documentElement.dataset.modus === 'fu';
   /* Dashboard «Chemiewehr» (web/chemiewehr, Bastian 2026-12-26 «wie Einsatzleiter / FU, als Widget»): eigene, kurze Feldliste */
   const CW = document.documentElement.dataset.modus === 'chemiewehr';
+  // Standard: drei Felder nebeneinander (je ein Drittel) auf PC und iPad quer, hochkant zwei (Bastian 2026-12-26)
   if (CW) FELDER.splice(0, FELDER.length,
-    { id: 'gams', name: 'GAMS-Checkliste', app: null, w: 3, h: 6 },
-    { id: 'gefahrgut', name: 'Gefahrgut', app: 'gefahrgut', w: 3, h: 4 },
-    { id: 'merk', name: 'Merkblätter', app: 'gefahrgut', w: 3, h: 4 },
-    { id: 'journal', name: 'Journal', app: 'journal', w: 3, h: 4 },
-    { id: 'absperr', name: 'Absperrung', app: 'gefahrgut', w: 3, h: 6 });   // Zonen gespiegelt auf die Lagekarte (Bastian 2026-12-26)   // gleiches Journal wie im Einsatzleiter (Bastian 2026-12-26)
-  const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
+    { id: 'gams', name: 'GAMS-Checkliste', app: null, w: 2, h: 6 },
+    { id: 'gefahrgut', name: 'Gefahrgut', app: 'gefahrgut', w: 2, h: 3 },
+    { id: 'absperr', name: 'Absperrung', app: 'gefahrgut', w: 2, h: 6 },   // Zonen gespiegelt auf die Lagekarte
+    { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 4 },        // gleiches Journal wie im Einsatzleiter
+    { id: 'merk', name: 'Merkblätter', app: 'gefahrgut', w: 2, h: 3 });
+  const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], fkt: [2, 2], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
   // Rapporte (Bastian 2026-12-23): Feld für die Führungsunterstützung; im Einsatzleiter steht der nächste Rapport im Kopf, das Feld ist dort ausgeblendet (einblendbar)
-  const STD_HIDE = CW ? [] : FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte', 'elwz'];
+  const STD_HIDE = CW ? [] : FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte', 'elwz', 'fkt'];
   const WS = [1, 2, 3, 4, 6], WN = { 1: 'Sehr schmal', 2: 'Schmal', 3: 'Halb', 4: 'Breit', 6: 'Ganz' }, HMAX = 6;
   const KEY = CW ? 'cw-felder' : FU ? 'fu-felder' : 'el-felder';
   const $ = s => document.querySelector(s);
@@ -240,11 +242,19 @@
       if (b.dataset.a === 'fertig') FWFelder.edit(false);
       if (b.dataset.a === 'std' && confirm('Alle Felder wieder in die Standard-Anordnung bringen?')) { LAY = std(); save(); apply(); }
     });
+    // Kleines Symbol direkt auf der Seite (Bastian 2026-12-26): öffnet «Felder anordnen» ohne Umweg über das Menü.
+    // Unten links fest (unten rechts liegen die Stift-Knöpfe der Felder); im Anordnen-Modus ausgeblendet.
+    if (!$('#wgAnord')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'wgAnord'; b.className = 'wgAnord';
+      b.title = 'Felder anordnen'; b.setAttribute('aria-label', 'Felder anordnen'); b.innerHTML = ANORD_SVG; document.body.appendChild(b);
+      b.addEventListener('click', () => FWFelder.edit(true)); }
+    const zeig = () => { const b = $('#wgAnord'), w = $('#wg'); if (b) b.hidden = edit || !w || !w.offsetParent; };
+    setInterval(zeig, 1000); addEventListener('el-felder', zeig);
     addEventListener('fw-zugriff', apply);
     apply();
   }
 
   const PIN_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M15.5 2.5 21.5 8.5 19.8 9.4 16.6 12.6 17 17.5 15.5 19 11 14.5 4.5 21 3 21 3 19.5 9.5 13 5 8.5 6.5 7 11.4 7.4 14.6 4.2z"/></svg>';
+  const ANORD_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 13.5v8M13.5 17.5h8" stroke-linecap="round"/></svg>';
   const EDIT_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg>';
   const GRIP_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 9 9 20M20 15l-5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
   /* Aussehen von Griff und Nadel (hier statt in jeder index.html, gilt für Einsatzleiter und Führungsunterstützung) */
@@ -254,6 +264,10 @@
 .wgz{position:absolute;right:2px;bottom:2px;width:40px;height:30px;padding:0;margin:0;border:0;background:transparent;display:grid;place-items:end;padding:0 6px 4px 0;color:var(--mute);touch-action:none;z-index:6;border-radius:10px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .wgz{cursor:pointer;opacity:.6}.wgz:hover{opacity:1;color:var(--ink)}
 .wg>.card.aend .wgz{opacity:1;color:var(--c);background:transparent;cursor:ns-resize}.wg>.card.aend .wgz svg{background:color-mix(in srgb,var(--c) 16%,var(--card,#fff));border-radius:6px;padding:2px}
+.wgAnord{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:40;width:40px;height:40px;min-height:40px !important;padding:0 !important;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line,#d8d4ce) !important;background:var(--card,#fff) !important;color:var(--mute,#5b6166) !important;box-shadow:0 2px 8px rgba(0,0,0,.18);opacity:.8;-webkit-tap-highlight-color:transparent}
+.wgAnord:hover{opacity:1;color:var(--ink,#16181a) !important}
+body.wg-edit .wgAnord,.wgAnord[hidden]{display:none !important}
+@media print{.wgAnord{display:none}}
 .wgp{position:absolute;right:42px;bottom:2px;z-index:7;display:inline-flex;align-items:center;gap:3px;height:20px;min-height:20px !important;padding:0 7px 0 5px !important;border-radius:999px;border:0 !important;background:var(--c) !important;color:#fff !important;font:700 11px/1 Barlow,sans-serif !important;animation:none !important}
 .wgp svg{width:12px;height:12px}
 .wg>.card.aend{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}

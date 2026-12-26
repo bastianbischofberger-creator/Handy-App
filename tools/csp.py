@@ -21,6 +21,31 @@ SKIP = {'arbeitszeit', 'vendor'}
 SCRIPT = re.compile(r'<script\b([^>]*)>(.*?)</script>', re.S | re.I)
 HEAD = re.compile(r'<head\b[^>]*>', re.I)
 MARK = 'http-equiv="Content-Security-Policy"'
+SRC = re.compile(r'\bsrc\s*=\s*["\']([^"\']+)["\']', re.I)
+MODUL = re.compile(r'\btype\s*=\s*["\']module["\']', re.I)
+CSS = re.compile(r'<link\b[^>]*\brel\s*=\s*["\']stylesheet["\'][^>]*>', re.I)
+HREF = re.compile(r'\bhref\s*=\s*["\']([^"\']+)["\']', re.I)
+
+
+def vorladen(html):
+    """Vorlade-Hinweise für alle eigenen Skripte und Stile der Seite (Bastian 2026-12-26 «stottert beim Öffnen und Laden»).
+    Chrome/Edge holen Dateien, die NACH einer <meta>-Sicherheitsregel stehen, nicht mehr im Voraus, sondern eine nach der
+    anderen: ~30 Skripte × Netz-Antwortzeit = 3–6 Sek. bis die App steht. Stehen die Hinweise VOR der Regel, lädt der Browser
+    alles gleichzeitig. Nur eigene Dateien (relativ), die Regel erlaubt sie ohnehin ('self')."""
+    out, seen = [], set()
+    for attrs, _ in SCRIPT.findall(html):
+        m = SRC.search(attrs)
+        if not m or re.match(r'(?i)[a-z]+:|//', m.group(1)) or m.group(1) in seen:
+            continue
+        seen.add(m.group(1))
+        out.append(('<link rel="modulepreload" href="%s">' if MODUL.search(attrs) else '<link rel="preload" as="script" href="%s">') % m.group(1))
+    for tag in CSS.findall(html):
+        m = HREF.search(tag)
+        if not m or re.match(r'(?i)[a-z]+:|//', m.group(1)) or m.group(1) in seen:
+            continue
+        seen.add(m.group(1))
+        out.append('<link rel="preload" as="style" href="%s">' % m.group(1))
+    return ''.join('\n  ' + x for x in out)
 
 
 def policy(html):
@@ -75,7 +100,7 @@ def main(only=None):
             m = HEAD.search(html)
             if not m:
                 sys.exit('csp: kein <head> in ' + path)
-            meta = '\n  <meta http-equiv="Content-Security-Policy" content="' + policy(html) + '" />'
+            meta = vorladen(html) + '\n  <meta http-equiv="Content-Security-Policy" content="' + policy(html) + '" />'
             html = html[:m.end()] + meta + html[m.end():]
             open(path, 'w', encoding='utf-8').write(html)
             n += 1

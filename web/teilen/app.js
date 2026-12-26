@@ -148,7 +148,7 @@ function build(sh) {
   if (f.has('sperren')) d.sperren = S.src.sperren || [];
   // Lageskizze und Absprachepunkte: Skizze + Angaben des Einsatzleiters zusammen (wie im Einsatzleiter)
   if ((f.has('skizze') || f.has('ap')) && window.LAGE_TYPEN && (S.src.lk || S.src.ap)) {
-    const LT = LAGE_TYPEN, lk = S.src.lk, dr = JSON.parse(JSON.stringify(lk ? { symbols: lk.dr.symbols || [], lines: lk.dr.lines || [], pin: lk.dr.pin || null } : { symbols: [], lines: [] }));
+    const LT = LAGE_TYPEN, lk = S.src.lk, dr = JSON.parse(JSON.stringify(lk ? { symbols: lk.dr.symbols || [], lines: lk.dr.lines || [], circles: lk.dr.circles || [], measures: lk.dr.measures || [], pin: lk.dr.pin || null } : { symbols: [], lines: [] }));
     const apT = Object.assign({}, lk && lk.apT); if (S.src.ap) LT.applyAP(dr, S.src.ap, apT);
     if (f.has('skizze')) d.skizze = JSON.stringify(dr);
     if (f.has('ap')) d.ap = LT.SYMBOL_TYPES.map(t => {

@@ -2,14 +2,13 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.48.0';
+const VERSION = '1.58.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
-   eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
+   eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
 const NAME = FU ? 'Führungsunterstützung' : 'Einsatzleiter', SUB = FU ? 'Dashboard Führungsunterstützer' : 'Übersicht für den Einsatzleiter', ZURUECK = FU ? 'Zurück zur Übersicht' : 'Zurück zum Einsatzleiter';
 if (FU) { const zb = document.querySelector('#dPv [data-v="klein"]'), zf = document.querySelector('#dBi form button'); if (zb) zb.textContent = ZURUECK; if (zf) zf.textContent = ZURUECK;
-  ['#bUeb', '#bEnd'].forEach(x => { const b = document.querySelector(x); if (b) b.remove(); });
-  const d = document.querySelector('#dEin .ebt + .ebt'); if (d) d.remove(); const b = document.querySelector('#bEin'); if (b) b.title = 'Einsatz wechseln, Felder anordnen'; }
+  /* «Einsatz beenden» können seit 2026-12-26 auch die FU (Bastian): Schritt 1 = beenden, Schritt 2 «Abschliessen & archivieren» macht danach jemand im System */ }
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -83,7 +82,7 @@ function start() {
   // Standard-Distanz für Pläne auf einem Punkt (App Einsatzpläne › Einstellungen)
   F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => { if ((d.exists() || !d.metadata.fromCache) && window.FWPlattform && FWPlattform.setPlanDef(d.exists() ? d.data().radius : null)) { renderDocs(); drawMap(); } }, () => {});
   // laufende Einsätze (für «Einsatz wechseln»)
-  F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); if (!S.E) renderNone(); }, fail);
+  F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); S.listOk = S.listOk || !q.metadata.fromCache; if (beendetWeg()) return; if (!S.E) { if (!S.key && !S.wahl && S.listOk && neuster()) return openKey(neuster().id); renderNone(); } renderNeu(); }, fail);
   // Grunddaten (Kachel «Einstellungen»): Fahrzeuge und Geräte
   if (window.FWStamm) FWStamm.watch(F, fs, d => { S.stamm = d; renderMittel(); renderNach(); });
   if (window.FWNach) FWNach.watch(F, fs, () => renderNach());   // Alarmstufen + Notrufzentrale (Einstellungen)
@@ -96,6 +95,7 @@ function start() {
   // ASÜ-Standard-Stockwerke
   F.onSnapshot(F.doc(fs, 'config', 'settings'), d => { S.floorsDef = (d.exists() && d.data().floors) || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach'; renderBau(); }, soft);
   const FW = fwRead();
+  S.auto = true;   // gemerkter Einsatz: nur zeigen, wenn er noch frisch ist (siehe frisch())
   if (FW && (!S.key || S.key === 'fw' + FW.t)) return openFw(FW);
   if (S.key) return openKey(S.key);
   renderNone();
@@ -126,8 +126,12 @@ function openKey(key) {
   subs.E = F.onSnapshot(F.doc(fs, 'el_einsaetze', key), { includeMetadataChanges: true }, d => {
     if (!d.exists()) { if (!d.metadata.fromCache) { S.E = null; renderNone(); } return; }
     const first = !S.E || S.E._key !== key; S.E = { ...d.data(), _key: key }; S.err = ''; sync();
+    if (!d.metadata.fromCache && beendetWeg()) return;
+    if (!d.metadata.fromCache && S.auto && !frisch(S.E)) { zu(); msg('Älterer Einsatz noch offen – bitte wählen'); renderNone(); return; }
+    if (!d.metadata.fromCache) S.auto = false;
     if (first) { watchOthers(); mapReset = true; fwSetzen(); ntOpen(key); }
     $('#ntTxt').readOnly = !!S.E.closed;
+    fkSet(key); if (first) setTimeout(elAusKonto, 1500);
     render(); drawMap(); if (first) wetter();
     { const fj = JSON.stringify(S.E.fav || {}); if (fj !== S.favJ) { S.favJ = fj; if (V.o) { delete $('#pvR').dataset.o; pvStrip(V.o); pvFavBtn(); } } }
     // Offlinemodus: Karte und Pläne rund um den Einsatzort auf dieses Gerät (nur einmal pro Einsatz)
@@ -178,25 +182,58 @@ function watchOthers() {
  subs.mfSet = F.onSnapshot(F.doc(fs, 'config', 'mf_settings'), d => { S.mfSet = d.exists() ? d.data() : {}; renderMittel(); }, soft);
 }
 
+/* ---------- Beendete Einsätze nicht mehr zeigen (Bastian 2026-12-26: «warum kommen beendete Einsätze noch? sollte doch der neuste aufleuchten») ----------
+   Beim Öffnen und sobald der geöffnete Einsatz beendet wird: der neuste laufende Einsatz (letzte 3 Tage) erscheint von selbst,
+   sonst «Kein laufender Einsatz». Läuft der geöffnete Einsatz noch und kommt ein neuer dazu, springt nichts um: oben erscheint «Neuer Einsatz … Öffnen».
+   Beendete bleiben im Einsatzarchiv (nichts wird gelöscht). «Einsatz wechseln» zeigt weiter die Liste (dort kein Umspringen). */
+const NEU_MAX = 3 * 86400000;
+/* Bastian 2026-12-26 nach dem Standardlogin: «bin in einem alten Einsatz vom 25.12 gelandet» – darum öffnet sich ein offener Einsatz nur von selbst,
+   wenn er frisch ist: eröffnet vor höchstens 12 Std. oder in den letzten 3 Std. noch bearbeitet (Feld upd). Ältere offene Einsätze
+   (z. B. nie beendet) stehen nur in der Liste «Noch offen seit …» zum Öffnen – eine lange Lage über Mitternacht verschwindet so nicht. */
+const FRISCH_T = 12 * 3600e3, FRISCH_UPD = 3 * 3600e3;
+const frisch = e => !!e && !e.closed && ((e.t && Date.now() - e.t < FRISCH_T) || (e.upd && Date.now() - e.upd < FRISCH_UPD));
+const neuster = () => S.list.find(e => e.id !== S.key && frisch(e)) || null;
+function zu() { ntOpen(null); ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF', 'ap'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.ap = null; S.key = null; LP.set('cur', null); $('#elNeu').hidden = true; }
+function beendetWeg() {
+  if (!S.E || !S.E.closed || S.E._key !== S.key) return false;
+  // Der beendete Einsatz ist auf diesem Gerät nicht mehr der aktive Einsatz (Lagekarte, Journal, Atemschutz … folgen ihm nicht mehr)
+  const FW = fwRead(), k = S.key;
+  if (FW && (FW.el_id === k || 'fw' + FW.t === k)) { try { localStorage.removeItem('fw-einsatz'); window.dispatchEvent(new Event('fw-einsatz')); } catch (e) {} }
+  zu(); const n = neuster();
+  if (n) { msg('Einsatz beendet – neuster laufender Einsatz geöffnet'); openKey(n.id); } else renderNone();
+  return true;
+}
+/* Neuer Einsatz, während hier ein laufender offen ist: Hinweis statt Umspringen */
+function renderNeu() {
+  const b = $('#elNeu'); if (!b) return; const n = S.E && !S.E.closed ? S.list.find(e => !e.closed && e.t > (S.E.t || 0) && e.id !== S.key && Date.now() - e.t < NEU_MAX) : null;
+  if (!n) { b.hidden = true; b.innerHTML = ''; return; }
+  if (b.dataset.k === n.id && !b.hidden) return; b.dataset.k = n.id;
+  b.innerHTML = `<span class="tx"><b>Neuer Einsatz:</b> ${esc(n.bez)}${n.adr ? ' · ' + esc(n.adr) : ''} · eröffnet ${dt(n.t)}</span><button type="button" class="pri" data-k="${esc(n.id)}">Öffnen</button>`;
+  b.hidden = false;
+}
+$('#elNeu').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { zu(); S.auto = false; openKey(b.dataset.k); } });
+
 /* ---------- Kein Einsatz ---------- */
 function renderNone() {
-  if (S.E) return; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#bRp').hidden = true; $('#hT').textContent = NAME; $('#sub').textContent = SUB; ['#bEin', '#wx'].forEach(x => $(x).hidden = true);
-  const FW = fwRead();
-  $('#noneFw').innerHTML = FW ? `<button type="button" class="pri" id="bTake">Einsatz «${esc(FW.bez)}» von der Startseite übernehmen</button>` : '';
-  const open = S.list.filter(e => !e.closed);
-  $('#noneList').innerHTML = open.length ? '<li class="sec">LAUFENDE EINSÄTZE</li>' + open.map(e => `<li><button type="button" data-k="${e.id}"><span><b>${esc(e.bez)}</b><small>${esc(e.adr || '')} · eröffnet ${dt(e.t)}</small></span></button></li>`).join('') : '';
+  if (S.E) return; $('#elNeu').hidden = true; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#bRp').hidden = true; $('#hT').textContent = NAME; $('#sub').textContent = SUB; ['#bEin', '#wx'].forEach(x => $(x).hidden = true);
+  const FW = fwRead(), lauf = S.list.filter(e => !e.closed);
+  $('#vNone h2').textContent = lauf.some(frisch) ? 'Kein Einsatz geöffnet' : 'Kein laufender Einsatz';
+  $('#noneFw').innerHTML = FW && !S.list.some(e => e.closed && (e.id === FW.el_id || e.id === 'fw' + FW.t)) ? `<button type="button" class="pri" id="bTake">Einsatz «${esc(FW.bez)}» von der Startseite übernehmen</button>` : '';
+  const open = S.list.filter(e => !e.closed), li = e => `<li><button type="button" data-k="${e.id}"><span><b>${esc(e.bez)}</b><small>${esc(e.adr || '')} · ${frisch(e) ? 'eröffnet ' + dt(e.t) : 'noch offen seit ' + dt(e.t) + ' – öffnen und weiterführen oder unter «Einsatz» beenden'}</small></span></button></li>`;
+  const fr = open.filter(frisch), alt = open.filter(e => !frisch(e));
+  $('#noneList').innerHTML = (fr.length ? '<li class="sec">LAUFENDE EINSÄTZE</li>' + fr.map(li).join('') : '') + (alt.length ? '<li class="sec">ÄLTERE, NOCH OFFENE EINSÄTZE</li>' + alt.map(li).join('') : '');
 }
-$('#vNone').addEventListener('click', e => { if (e.target.id === 'bTake') return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
-$('#bSw').onclick = () => { ntOpen(null); ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF', 'ap'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.ap = null; S.key = null; LP.set('cur', null); renderNone(); };
+$('#vNone').addEventListener('click', e => { S.auto = false; if (e.target.id === 'bTake') return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
+$('#bSw').onclick = () => { S.wahl = true; zu(); renderNone(); };
 
 /* ---------- Darstellung ---------- */
 function render() {
   if (!S.E) return renderNone();
-  $('#vNone').hidden = true; $('#vMain').hidden = false; $('#bRh').hidden = false;
   const E = S.E;
+  $('#vNone').hidden = true; $('#vMain').hidden = false; $('#bRh').hidden = !!E.closed; renderNeu();
   // Einsatzangaben im roten Kopf: Name gross, darunter Adresse · Einsatzleiter · eröffnet
   $('#hT').textContent = E.bez + (E.closed ? ' · beendet' : ''); $('#hT').title = E.bez;
-  $('#sub').textContent = [E.adr || 'ohne Adresse', 'EL ' + (E.el || '–'), 'eröffnet ' + dt(E.t)].join(' · ');
+  $('#sub').textContent = [E.adr || 'ohne Adresse', E.el ? 'EL ' + E.el : '', 'eröffnet ' + dt(E.t)].filter(Boolean).join(' · ');
   $('#bEin').hidden = false;
   $('#dEinT').textContent = E.bez; $('#dEinS').textContent = $('#sub').textContent;
   renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderNach(); renderAp(); renderJ(); rhTick(); renderRap(); renderElwz();
@@ -279,6 +316,30 @@ const upd = patch => S.key && F.updateDoc(F.doc(fs, 'el_einsaetze', S.key), { ..
 
 /* ---------- Einsatzjournal (Gesamtjournal) ---------- */
 let jMetaOk = false;
+/* Namen zu den Funktionen (Standardlogin, shared/fwfkt.js): eine Frage nach der anderen, Zuordnung im Journal-Kopf */
+let FK = null, fkInfo = { offen: 0, alle: 0, text: '' };
+// Einsatzleiter des Einsatzes setzen (aus «Namen zu Funktionen» oder dem persönlichen Konto); ein Wechsel kommt ins Journal
+function elSetzen(n, vorher) {
+  if (!S.E || !n || n === S.E.el) return;
+  const alt = vorher || S.E.el || '';
+  upd({ el: n }); S.E.el = n; render();
+  F.setDoc(F.doc(fs, 'journale', S.key), { el: n }, { merge: true }).catch(soft);
+  if (alt && alt !== n) jEntry(`Einsatzleitung: ${n} übernimmt von ${alt}`);
+}
+// Persönliches Login (nicht Standardlogin): Wer den Einsatz im Einsatzleiter öffnet und noch kein EL eingetragen ist, wird Einsatzleiter
+function elAusKonto() {
+  if (FU || !S.E || S.E.closed || S.E.el || (window.FWDemo && FWDemo.on)) return;
+  let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
+  if (z && !z.fktLogin && !z.test && z.name && z.name !== 'Administrator') elSetzen(String(z.name).slice(0, 60), '');
+}
+function fkSet(key) {
+  if (!window.FWFkt || !$('#fkt')) return;
+  if (!FK) FK = FWFkt.mount($('#fkt'), { F, fs, ensure: () => jEnsure(), onEl: elSetzen, onChange: v => {
+    fkInfo = v; const sec = document.querySelector('[data-feld="fkt"]'); if (sec) sec.classList.toggle('fktOffen', v.offen > 0);
+    const n = $('#fkN'); if (n) { n.hidden = !v.offen; n.textContent = v.offen ? v.offen + ' offen' : ''; }
+    if (window.FWFelder) FWFelder.mark('fkt', v.text); } });
+  FK.setKey(key, S.E && S.E.t, S.E && S.E.closed);
+}
 async function jEnsure() {
   if (jMetaOk || !S.E) return; jMetaOk = true;
   const ref = F.doc(fs, 'journale', S.key);
@@ -355,11 +416,11 @@ const isEG = f => /^(eg|erdgeschoss|parterre)$/i.test(f.replace(/\s+/g, ''));
 function tBadge(T) {
   const ps = (T.members || []).map(m => m.readings && m.readings.length ? m.readings[m.readings.length - 1].p : null).filter(p => p != null);
   const p = ps.length ? Math.min(...ps) : null, min = T.tIn ? Math.floor((Date.now() - T.tIn) / 60000) : null;
-  const M = mayAkt(), cls = `tb ${T.status}${p != null && p < 100 ? ' low' : ''}${M && M.tid && M.tid === T.id ? ' may' : ''}`;
-  if (FU) return `<span class="${cls}">${T.rett ? '🪓 ' : ''}${esc(T.nr)}${p != null ? ` <small>${p} bar</small>` : ''}${min != null && T.status !== 'bereit' ? ` <small>${min}'</small>` : ''}</span>`;
+  const M = mayAkt(), drin = T.status === 'innen' || T.status === 'rueckzug', cls = `tb ${T.status}${T.vb ? ' vb' : ''}${T.rett ? ' rett' : ''}${p != null && p < 100 ? ' low' : ''}${drin && ((M && M.tid && M.tid === T.id) || T.inNot) ? ' may' : ''}`;
+  if (FU) return `<span class="${cls}"${T.vb ? ' title="VB-Atemschutz"' : ''}>${T.rett ? '🪓 ' : ''}${T.vb ? '<i class="vbi">VB</i>' : ''}${esc(T.nr)}${p != null ? ` <small>${p} bar</small>` : ''}${min != null && T.status !== 'bereit' ? ` <small>${min}'</small>` : ''}</span>`;
   // Einsatzleiter (Bastian 2026-12-25): statt Minuten seit Eingang den Funkkanal und, falls erfasst, den Auftrag
   const auf = [T.auftrag, T.zusatz].filter(Boolean).join(' – ');
-  return `<span class="${cls}${auf ? ' mau' : ''}"${auf ? ` title="${esc(auf)}"` : ''}><span class="l1">${T.rett ? '🪓 ' : ''}${esc(T.nr)}${p != null ? ` <small>${p} bar</small>` : ''}${T.kanal ? ` <small class="k">${esc(T.kanal)}</small>` : ''}</span>${auf ? `<span class="au">${esc(auf)}</span>` : ''}</span>`;
+  return `<span class="${cls}${auf ? ' mau' : ''}"${auf ? ` title="${esc(auf)}"` : ''}><span class="l1">${T.rett ? '🪓 ' : ''}${T.vb ? '<i class="vbi" title="VB-Atemschutz">VB</i>' : ''}${esc(T.nr)}${p != null ? ` <small>${p} bar</small>` : ''}${T.kanal ? ` <small class="k">${esc(T.kanal)}</small>` : ''}</span>${auf ? `<span class="au">${esc(auf)}</span>` : ''}</span>`;
 }
 /* Mayday aus der Atemschutzüberwachung (shared/fwmayday.js): Streifen oben, Feld gestreift, Trupp im Haus markiert */
 const mayAkt = () => window.FWMayday && S.E && S.asue ? FWMayday.aktiv(S.asue) : null;
@@ -1099,7 +1160,7 @@ const AP_FLD = 'ap';
 function lkDraw(pend) {
   const LT = window.LAGE_TYPEN; if (!LT) return S.lk && S.lk.dr;
   if (!S.lk && !S.ap && !pend) return null;
-  const d = JSON.parse(JSON.stringify(S.lk && S.lk.dr ? { symbols: S.lk.dr.symbols || [], lines: S.lk.dr.lines || [], pin: S.lk.dr.pin || null } : { symbols: [], lines: [] }));
+  const d = JSON.parse(JSON.stringify(S.lk && S.lk.dr ? { symbols: S.lk.dr.symbols || [], lines: S.lk.dr.lines || [], circles: S.lk.dr.circles || [], measures: S.lk.dr.measures || [], pin: S.lk.dr.pin || null } : { symbols: [], lines: [] }));
   const apT = Object.assign({}, S.lk && S.lk.apT);
   if (S.ap) LT.applyAP(d, S.ap, apT);
   if (pend) LT.applyAP(d, pend, {});
@@ -1219,7 +1280,7 @@ function apDraw() {
   if (!AE.map) return; const LT = LAGE_TYPEN; AE.lay.clearLayers();
   // übrige Skizze nur zur Orientierung (ohne die 6 Punkte)
   const d = lkDraw(AE.pend) || { symbols: [], lines: [] };
-  const rest = { symbols: d.symbols.filter(s => !LT.AP_IDS.includes(s.typeId)), lines: d.lines.filter(l => l.typeId !== 'rettungsachse'), pin: d.pin };
+  const rest = { symbols: d.symbols.filter(s => !LT.AP_IDS.includes(s.typeId)), lines: d.lines.filter(l => l.typeId !== 'rettungsachse'), circles: d.circles, measures: d.measures, pin: d.pin };
   LT.drawReadOnly(L, AE.map, AE.lay, rest, { noPin: S.E.lat != null });
   if (S.E.lat != null) L.marker([S.E.lat, S.E.lng], { interactive: false, icon: L.divIcon({ className: '', html: '<div style="width:20px;height:20px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c8102e;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)"></div>', iconSize: [20, 20], iconAnchor: [10, 20] }) }).addTo(AE.lay);
   apStand(AE.pend).forEach(r => {
@@ -1546,11 +1607,12 @@ function kurzAll() {
   { const n = $('#pzN'), r = document.querySelector('#pz .fwpz-r:not(.ok)'); K('pendenzen', n && !n.hidden ? kz(tx(n).replace(/\D.*$/, '') || '0', tx(n).replace(/^\d+\s*/, '') + (r ? ' · ' + tx(r.querySelector('.x span')) : ''), n.classList.contains('rot')) : $('#pz') ? kz('0', 'offen · keine Pendenzen') : ''); }
   { const t = $('.ntx') ? $('.ntx').value.trim() : ''; K('notizen', t ? `<div class="kt">${esc(t.split('\n').filter(Boolean).slice(0, 2).join(' · '))}</div>` : ''); }
   K('journal', kLi($('#jLog li')));
+  K('fkt', fkInfo.alle ? kz(fkInfo.offen ? fkInfo.offen : '✓', fkInfo.text, fkInfo.offen > 0) : '');
 }
 setInterval(kurzAll, 1500); addEventListener('el-felder', () => setTimeout(kurzAll, 50));
 
 /* ---------- Felder anordnen (felder.js) ---------- */
-$('#bFeld').onclick = () => { if ($('#dEin').open) $('#dEin').close(); FWFelder.edit(true); };
+// «Felder anordnen»: kleines Symbol unten links auf der Seite (felder.js), nicht mehr im Menü «Einsatz» (Bastian 2026-12-26)
 // Höhe des roten Kopfs: Leiste «Felder anordnen» klebt direkt darunter
 if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--el-top', ($('.top').offsetHeight + 8) + 'px')).observe($('.top'));
 // Anordnung pro Konto: config/el_felder_<E-Mail> (kommt so auf ein anderes iPad mit); ohne Zugriff bleibt sie auf dem Gerät
@@ -1566,20 +1628,45 @@ function felderCloud() {
 /* ---------- Übergabe / Ende ---------- */
 $('#bEin').onclick = () => $('#dEin').showModal();
 // Knöpfe im Einsatz-Fenster: Fenster zuerst schliessen, dann wie bisher (Beenden fragt weiterhin nach)
-['#bUeb', '#bSw', '#bEnd'].forEach(id => $(id) && $(id).addEventListener('click', () => { if ($('#dEin').open) $('#dEin').close(); }, true));
-if (!FU) $('#bUeb').onclick = () => {
-  if (!S.E) return; const pzo = pzText(); const n = prompt((pzo.length ? `Offene Pendenzen:\n- ${pzo.join('\n- ')}\n\n` : '') + 'Neuer Einsatzleiter (Name):', ''); if (!n || !n.trim()) return;
-  const offen = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => i.pflicht ? '! ' + i.text : null)).filter(Boolean);
-  upd({ el: n.trim() }); jEntry(`Übergabe Einsatzleitung von ${S.E.el || '–'} an ${n.trim()}` + (offen.length ? ` · offene Pflichtpunkte: ${offen.map(x => x.slice(2)).join('; ')}` : '') + (pzo.length ? ` · offene Pendenzen: ${pzo.join('; ')}` : ''), 'text', true);
-  msg('Übergabe eingetragen');
-};
-if (!FU) $('#bEnd').onclick = () => {
+['#bSw', '#bEnd'].forEach(id => $(id) && $(id).addEventListener('click', () => { if ($('#dEin').open) $('#dEin').close(); }, true));
+/* «Übergabe Einsatzleitung» entfernt (Bastian 2026-12-26): Den Namen des EL gibt die FU im Feld «Namen zu Funktionen» (Standardlogin),
+   bei persönlichen Logins kommt er aus dem Konto. Ein Wechsel steht mit Uhrzeit im Journal. */
+/* Rückfragen beim Beenden (Bastian 2026-12-26): Trupps im Gebäude und vermisste Personen = rote Warnung, die man eigens bestätigt;
+   offene Pflichtpunkte und Pendenzen nur zur Info. → true = beenden */
+function endeFrage({ tr, vm, pf, pz }) {
+  return new Promise(res => {
+    const d = document.createElement('dialog'); d.className = 'endeD';
+    d.style.cssText = 'max-width:520px;width:calc(100% - 32px);border:0;border-radius:14px;padding:18px;font:16px Barlow,system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.35)';
+    const rot = (id, titel, l, chk) => `<div style="border:2px solid #c8102e;border-radius:10px;padding:10px 12px;margin:0 0 10px;background:rgba(200,16,46,.07)">
+      <b style="color:#c8102e">${esc(titel)}</b><ul style="margin:4px 0 8px;padding-left:20px">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-c="${id}" style="width:22px;height:22px;accent-color:#c8102e">${esc(chk)}</label></div>`;
+    const info = (titel, l) => `<div style="border:1px solid #ccc;border-radius:10px;padding:8px 12px;margin:0 0 10px"><b>${esc(titel)}</b><ul style="margin:4px 0 0;padding-left:20px;font-size:14.5px">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+    d.innerHTML = `<h2 style="margin:0 0 6px;font-size:22px">Einsatz beenden?</h2>
+      <p style="margin:0 0 12px;color:#6b7178;font-size:14.5px">Der Einsatz gilt danach beim Einsatzleiter und bei der FU als beendet. Ganz abschliessen und herunterladen: danach «Abschliessen &amp; archivieren».</p>
+      ${tr.length ? rot('tr', `Noch ${tr.length === 1 ? '1 Trupp' : tr.length + ' Trupps'} im Gebäude`, tr, 'Geprüft – trotzdem beenden') : ''}
+      ${vm.length ? rot('vm', 'Noch vermisste Personen', vm, 'Geprüft – trotzdem beenden') : ''}
+      ${pf.length ? info('Offene Pflichtpunkte', pf) : ''}${pz.length ? info('Offene Pendenzen', pz) : ''}
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px"><button type="button" data-x style="min-height:46px;padding:0 16px">Abbrechen</button>
+      <button type="button" data-ok class="danger" style="min-height:46px;padding:0 16px">Einsatz beenden</button></div>`;
+    const ok = d.querySelector('[data-ok]'), chk = () => { ok.disabled = [...d.querySelectorAll('[data-c]')].some(c => !c.checked); ok.style.opacity = ok.disabled ? '.45' : '1'; };
+    d.addEventListener('change', chk); chk();
+    const zu = v => { d.close(); d.remove(); res(v); };
+    d.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if ('x' in b.dataset) zu(false); if ('ok' in b.dataset && !b.disabled) zu(true); });
+    d.addEventListener('cancel', e => { e.preventDefault(); zu(false); });
+    document.body.appendChild(d); d.showModal();
+  });
+}
+$('#bEnd').onclick = async () => {
   if (!S.E) return;
+  // Zuerst: alle Funktionen im Einsatz haben einen Namen (sonst nacheinander fragen, «Unbekannt» möglich)
+  if (FK && FK.vorAbschluss && !(await FK.vorAbschluss())) return;
   const pf = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => i.pflicht && !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => c.name + ': ' + i.text));
   const pz = pzText(), vm = VM ? VM.text() : [];
-  if (!confirm((vm.length ? `Noch vermisst:\n- ${vm.join('\n- ')}\n\n` : '') + (pf.length ? `Noch offene Pflichtpunkte:\n- ${pf.join('\n- ')}\n\n` : '') + (pz.length ? `Noch offene Pendenzen:\n- ${pz.join('\n- ')}\n\n` : '') + 'Einsatz in der Kachel «Einsatzleiter» beenden?')) return;
-  upd({ closed: true, end: Date.now() }); jEntry('Einsatzleiter-Übersicht beendet' + (pf.length ? ` (offen: ${pf.join('; ')})` : '') + (pz.length ? ` (offene Pendenzen: ${pz.join('; ')})` : '') + (vm.length ? ` (noch vermisst: ${vm.join('; ')})` : ''), 'auto');
-  $('#bSw').click();
+  // Trupps noch im Gebäude (auch für die FU sichtbar, die Atemschutz-Daten liest jedes Konto)
+  const tr = (S.teams || []).filter(t => !t.hidden && (t.status === 'innen' || t.status === 'rueckzug')).map(t => 'Trupp ' + t.nr);
+  if (!(await endeFrage({ tr, vm, pf, pz }))) return;
+  upd({ closed: true, end: Date.now() }); S.E.closed = true; jEntry('Einsatzleiter-Übersicht beendet' + (tr.length ? ` (noch im Gebäude: ${tr.join(', ')})` : '') + (pf.length ? ` (offen: ${pf.join('; ')})` : '') + (pz.length ? ` (offene Pendenzen: ${pz.join('; ')})` : '') + (vm.length ? ` (noch vermisst: ${vm.join('; ')})` : ''), 'auto');
+  if ($('#dEin').open) $('#dEin').close(); beendetWeg();
 };
 
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
