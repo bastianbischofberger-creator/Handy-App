@@ -21,7 +21,7 @@
 <link rel="icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=13">
 <style>
 :root{--c:#f07d00}
 .hb{font:600 13px Barlow,sans-serif;min-height:34px;padding:3px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.15);color:#fff}
@@ -107,7 +107,7 @@
       <div class="wgb cgg">
         <div class="ctafel"><div><button type="button" id="cgX" aria-pressed="false" title="X = reagiert gefährlich mit Wasser">X</button><input id="cgGn" inputmode="numeric" maxlength="3" placeholder="33" aria-label="Gefahrnummer (oben)" autocomplete="off"></div>
           <div><input id="cgUn" inputmode="numeric" maxlength="4" placeholder="1203" aria-label="UN-Nummer (unten)" autocomplete="off"></div></div>
-        <div class="cgres"><div id="cgRes"></div><button type="button" id="cgSuch" hidden>UN <span id="cgSuchN"></span> im Internet suchen</button></div></div></section>
+        <div class="cgres"><div id="cgRes"></div><button type="button" id="cgSuch" hidden>UN <span id="cgSuchN"></span> im Internet suchen</button><p class="cgstand" id="cgStand"></p></div></div></section>
     <section class="card" data-feld="merk"><h2>Merkblätter <span class="mute" id="mkN" style="font:600 13px Barlow,sans-serif"></span><button type="button" id="mkFav" class="mkfav r" hidden></button><a id="mkAlle" href="../wiki/">Alle</a><button type="button" id="mkAdd" class="mkadd" title="PDF hochladen (wird im Wiki gespeichert)" hidden>＋</button><input type="file" id="mkF" accept="application/pdf,.pdf,image/*" hidden></h2>
       <div class="wgb mk" id="mk"></div></section>
     <section class="card" data-feld="journal"><h2>Journal <a class="r" id="cjOpen" href="../journal/#einsatz">Öffnen</a></h2>
@@ -145,8 +145,8 @@
   <div class="upk"><button value="nein">Abbrechen</button><button value="ok" id="upOk" class="pri">Hochladen</button></div>
 </form></dialog>
 <script src="../shared/fwpinch.js?v=1"></script>
-<script src="../shared/fwadr.js?v=1"></script>
-<script src="gg.js?v=1.0.0"></script>
+<script src="../shared/fwadr.js?v=2"></script>
+<script src="gg.js?v=1.2.0"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="journal.js?v=1.0.0"></script>
 <script src="../vendor/leaflet/leaflet.js"></script>

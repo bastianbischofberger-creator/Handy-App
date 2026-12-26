@@ -1,5 +1,6 @@
 /* Gefahrnummer nach ADR (obere Zahl der orangen Tafel) – gemeinsam für App Gefahrgut und Chemiewehr-Feld «Gefahrgut».
-   FWADR.html(gn, un, x) = Bedeutung als HTML. Keine Stoffdatenbank. */
+   FWADR.html(gn, un, x) = Bedeutung als HTML. FWADR.stoff(un, gn) = Eintragungen der Stoffliste (shared/un-liste.js, ADR 2025 Tabelle A),
+   leer wenn die Liste nicht geladen ist oder die Nummer fehlt. */
 (function () {
 'use strict';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -46,5 +47,14 @@ function html(gn, un, X) {
   if (gn.length >= 2 && gn[1] === '0') parts.push('<p class="note">Eine 0 an zweiter Stelle bedeutet: keine Zusatzgefahr.</p>');
   return parts.join('');
 }
-window.FWADR = { DIG, SPEC, html };
+/* Eintragungen der Tabelle A zu einer UN-Nummer: [Klasse, Verpackungsgruppe, Gefahrnummer, Benennung].
+   Passt die eingegebene Gefahrnummer zu keiner Eintragung, steht ein Hinweis (Tafel nochmals ablesen). */
+function stoff(u, gn) {
+  const L = window.FWUN_LISTE, E = L && L.d[u]; if (!E) return '';
+  const pass = gn && E.some(e => e[2] === 'X' + gn || e[2] === gn), alle = [...new Set(E.map(e => e[2]).filter(Boolean))];
+  const rows = E.map(e => `<li class="${gn && (e[2] === gn || e[2] === 'X' + gn) ? 'on' : ''}"><b>${esc(e[3])}</b><span>Klasse ${esc(e[0])}${e[1] ? ' · VG ' + esc(e[1]) : ''} · Gefahrnummer ${e[2] ? esc(e[2]) : 'keine'}</span></li>`).join('');
+  const warn = gn && !pass ? `<p class="cgw">Gefahrnummer ${esc(gn)} gehört laut ADR nicht zu UN ${esc(u)}${alle.length ? ' (dort: ' + alle.map(esc).join(', ') + ')' : ''}. Tafel nochmals ablesen.</p>` : '';
+  return `<div class="cgst"><small>UN ${esc(u)} · ${E.length > 1 ? E.length + ' Eintragungen' : 'Stoff'}</small><ul>${rows}</ul>${warn}</div>`;
+}
+window.FWADR = { DIG, SPEC, html, stoff };
 })();
