@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<script src="../shared/fwdemo.js?v=5"></script>
+<script src="../shared/fwzugriff.js?v=28" data-app="chemiewehr"></script>
+<script src="../shared/fwschnell.js?v=18" data-app="chemiewehr" defer></script>
+<script src="../shared/fwplattform.js?v=11"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="../shared/nozoom.js?v=1"></script>
+<title>Chemiewehr</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chemiewehr">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1">
+<style>
+.tiles{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:480px){.tiles{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:700px){.tiles{grid-template-columns:repeat(3,1fr)}}
+a.tile{display:flex;flex-direction:column;gap:8px;background:var(--tile);color:inherit;text-decoration:none;border:3px solid var(--c);border-radius:10px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+a.tile:active{transform:scale(.98)}
+.tile .head{display:flex;align-items:center;gap:12px}
+.tile h2{font:700 21px/1.1 "Barlow Condensed",sans-serif;margin:0}
+.tile h2 small{display:block;font:500 14px Barlow,sans-serif;color:var(--mute);margin-top:2px}
+.tile p{margin:0;font-size:14px}
+.tile .go{font-weight:700;color:var(--c);margin-top:auto}
+.tile .head .appico{width:46px;height:46px;border-radius:11px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.appico{position:relative;display:block;overflow:hidden;background:var(--c)}.appico .wm{position:absolute;left:50%;top:-6%;height:118%;width:auto;max-width:none;transform:translateX(-50%);filter:grayscale(1);opacity:.28}.appico .sym{position:absolute;left:17%;top:17%;width:66%;height:66%}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="../logo.png" data-fw-logo alt="Logo"></a>
+  <h1>Chemiewehr<small data-fw-name>Feuerwehr</small></h1>
+  <div id="clock">--:--</div>
+</header>
+<main>
+  <div class="tiles">
+    <a class="tile" href="../gefahrgut/" style="--c:#f07d00">
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="../logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/gefahrgut.svg" alt=""></span>
+        <h2>Gefahrgut<small>Orange Tafel &amp; Absperrung</small></h2>
+      </div>
+      <p>Gefahrnummer entschlüsseln, Absperr- und Gefahrenbereich mit Wind auf der Karte, Meldung an die Chemiewehr.</p>
+      <span class="go">Öffnen →</span>
+    </a>
+    <a class="tile" href="gams.html" style="--c:#2e7d32">
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="../logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/checkliste.svg" alt=""></span>
+        <h2>GAMS-Checkliste<small>Gefahr · Absperren · Menschenrettung · Spezialkräfte</small></h2>
+      </div>
+      <p>Die GAMS-Regel für Gefahrgut zum Abhaken, mit Uhrzeit.</p>
+      <span class="go">Öffnen →</span>
+    </a>
+  </div>
+</main>
+<script>
+(function () {
+  const pad = n => String(n).padStart(2, '0'), c = document.getElementById('clock');
+  const t = () => { const d = new Date(); c.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); }; t(); setInterval(t, 10000);
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+<script src="../shared/fwhintergrund.js?v=7"></script>
+</body>
+</html>

@@ -22,7 +22,10 @@
     ] },
     // Dashboard Führungsunterstützung (web/fu): gleiche Felder wie der Einsatzleiter, eigene Anordnung, ohne Übergabe/Beenden
     { id: 'fu', name: 'Führungsunterstützung (Dashboard)', path: 'fu' },
-    { id: 'checkliste', name: 'Checkliste', path: 'checkliste' },
+    // Checklisten (Bastian 2026-12-26): ohne Häkchen «bearbeiten» nur ansehen und Zuordnung testen
+    { id: 'checkliste', name: 'Checkliste', path: 'checkliste', rechte: [
+      { id: 'bearbeiten', name: 'Checklisten erstellen, ändern und löschen (auch Stichworte)', standard: true }
+    ] },
     { id: 'asue', name: 'Atemschutzüberwachung', path: 'asue', rechte: [
       { id: 'trupps', name: 'Trupps und Überwachung (Bearbeiten: inkl. Stockwerke im Gebäude und Atemschutznotfall; Ansehen: inkl. Journal als PDF)', stufen: true, standard: 'bearbeiten' },
       { id: 'gebaeude', name: 'Gebäudeansicht ansehen (auch allein, z. B. für FU)', standard: true },
@@ -91,7 +94,8 @@
     { id: 'wasser', name: 'Wassertransport', path: 'wasser' },
     { id: 'bilder', name: 'Einsatzbilder', path: 'bilder' },
     { id: 'strasse', name: 'Strassenrettung', path: 'strasse' },
-    { id: 'gefahrgut', name: 'Gefahrgut', path: 'gefahrgut' },
+    // Chemiewehr (web/chemiewehr: Kacheln Gefahrgut + GAMS-Checkliste) läuft über dasselbe Recht wie Gefahrgut (Bastian 2026-12-26)
+    { id: 'gefahrgut', name: 'Chemiewehr (Gefahrgut, GAMS-Checkliste)', path: 'gefahrgut' },
     { id: 'alarm', name: 'Alarmdisplay', path: 'alarm' },
     { id: 'aufgebot', name: 'Handy-Alarm', path: 'aufgebot', rechte: [
       { id: 'ansehen', name: 'Alarme und Rückmeldungen ansehen' },
@@ -160,7 +164,8 @@
   const write = v => { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch (e) {} try { window.dispatchEvent(new Event('fw-zugriff')); } catch (e) {} };
   // Administrator, der als Rolle arbeitet: «Einstellungen» bleibt immer offen (sonst käme er nicht mehr zurück)
   const frei = app => APPS.some(a => a.id === app && a.frei);
-  const allows = (z, app) => !z || z.admin || frei(app) || (z.adminAls && app === 'einstellungen') || (z.aktiv !== false && Array.isArray(z.apps) && z.apps.includes(app));
+  const ALIAS = { chemiewehr: 'gefahrgut' };   // eigene Seite, gleiches Recht
+  const allows = (z, app) => (app = ALIAS[app] || app, !z || z.admin || frei(app) || (z.adminAls && app === 'einstellungen') || (z.aktiv !== false && Array.isArray(z.apps) && z.apps.includes(app)));
   const me = document.currentScript;
   // Navi zum Auftrag (route/?nav=…, aus der Handy-Seite des Mehrfachereignisses): für alle offen, auch ohne Recht auf «Route & Sperren»
   const APP = me && me.dataset ? (me.dataset.app === 'route' && /[?&]nav=/.test(location.search) ? '' : me.dataset.app || '') : '';

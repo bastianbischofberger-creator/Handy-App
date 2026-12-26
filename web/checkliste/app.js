@@ -1,6 +1,6 @@
 /* Checklisten – Feuerwehr RTL. Vorlagen (Firestore «cl_vorlagen», nur Konten) für die Kachel «Einsatzleiter».
    Jede Vorlage hat Auslöser (Stichworte / Alarmstufen): passt die Alarmmeldung, erscheint die Checkliste beim Einsatzleiter. */
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -53,6 +53,7 @@ function start() {
     // Muster-Checklisten gibt es nur noch in Einstellungen › Muster / Demo (keine automatischen Standardvorlagen mehr)
     S.list = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.prio || 2) - (b.prio || 2) || a.name.localeCompare(b.name, 'de'));
     S.err = ''; sync(); FWCL.writeCache(S.list); renderList(); test();
+    if (!q.metadata.fromCache && may()) FWCL.seed(F, fs, S.list, S.user.email);   // GAMS einmal als echte Checkliste anlegen
     if (!S.sel && S.list.length) select(S.list[0].id);
   }, fail);
 }
@@ -66,11 +67,20 @@ $('#list').addEventListener('click', e => { const b = e.target.closest('[data-id
 
 /* ---------- Bearbeiten ---------- */
 const f = $('#fEd');
+// Recht «bearbeiten» (Einstellungen › Rollen): ohne Recht nur ansehen und Zuordnung testen
+const may = () => { try { return !window.FWZugriff || FWZugriff.darf('checkliste', 'bearbeiten'); } catch (e) { return true; } };
+function rechte() {
+  const ok = may();
+  for (const el of f.elements) if (el.tagName !== 'BUTTON' || el.closest('#cPr')) el.disabled = !ok;
+  $('#bNew').hidden = !ok; $('#bSave').hidden = !ok; if (!ok) $('#bDel').hidden = true;
+  $('#nurSehen').hidden = ok;
+}
+addEventListener('fw-zugriff', () => { rechte(); });
 function select(id) {
   if (S.dirty && !confirm('Änderungen verwerfen?')) return;
   S.sel = id; const c = S.list.find(x => x.id === id) || { name: '', trig: '', text: '', prio: 2 };
   f.elements.name.value = c.name || ''; f.elements.trig.value = c.trig || ''; f.elements.text.value = c.text || ''; S.prio = c.prio || 2;
-  $('#bDel').hidden = !S.list.some(x => x.id === id); $('#fErr').textContent = ''; S.dirty = false;
+  $('#bDel').hidden = !may() || !S.list.some(x => x.id === id); $('#fErr').textContent = ''; S.dirty = false;
   renderPr(); preview(); renderList();
 }
 function renderPr() { document.querySelectorAll('#cPr button').forEach(b => b.classList.toggle('on', +b.dataset.p === S.prio)); }
@@ -80,9 +90,9 @@ function preview() {
   $('#pv').innerHTML = secs.map(s => `${s.title ? `<h4>${esc(s.title)}</h4>` : ''}<ul>${s.items.map(i => `<li class="${i.pflicht ? 'pf' : ''}">${esc(i.text)}</li>`).join('')}</ul>`).join('') || '<p class="mute">Noch keine Punkte.</p>';
 }
 f.addEventListener('input', () => { S.dirty = true; preview(); });
-$('#bNew').onclick = () => { if (S.dirty && !confirm('Änderungen verwerfen?')) return; S.dirty = false; select(uid()); f.elements.name.focus(); };
+$('#bNew').onclick = () => { if (!may()) return; if (S.dirty && !confirm('Änderungen verwerfen?')) return; S.dirty = false; select(uid()); f.elements.name.focus(); };
 f.addEventListener('submit', e => {
-  e.preventDefault(); if (!S.user) return msg('Bitte anmelden.');
+  e.preventDefault(); if (!S.user) return msg('Bitte anmelden.'); if (!may()) return msg('Keine Berechtigung zum Bearbeiten.');
   const name = f.elements.name.value.trim(), text = f.elements.text.value.trim();
   if (!name) { $('#fErr').textContent = 'Name fehlt.'; return; }
   if (!FWCL.items(text).length) { $('#fErr').textContent = 'Mindestens ein Punkt nötig.'; return; }
@@ -92,6 +102,7 @@ f.addEventListener('submit', e => {
   S.dirty = false; $('#fErr').textContent = ''; $('#bDel').hidden = false;
 });
 $('#bDel').onclick = () => {
+  if (!may()) return;
   const c = S.list.find(x => x.id === S.sel); if (!c || !confirm(`Checkliste «${c.name}» löschen?`)) return;
   F.deleteDoc(F.doc(C, c.id)).then(() => msg('Gelöscht'), fail); S.dirty = false; S.sel = null;
 };
@@ -107,5 +118,6 @@ $('#tTxt').addEventListener('input', test);
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 renderList(); if (S.list.length) select(S.list[0].id); else select(uid());
+rechte();
 boot();
 window.CL_VERSION = VERSION;
