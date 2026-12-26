@@ -251,11 +251,16 @@ function openRm(typ) {
   $('#rmSend').textContent = typ === 'rekoEnd' ? 'Reko abgeschlossen' : typ === 'lage' ? 'Senden · Reko abgeschlossen' : typ === 'erledigt' ? 'Auftrag erledigt' : 'Senden';
   renderRm(); renderThumbs();
 }
+/* Bedarfs-Knopf: nicht gewählt = antippen wählt 1; nur 1 vorhanden = an/aus; mehrere vorhanden = − Zahl + (bis zur Anzahl in den Grunddaten) */
+const bedChip = (g, n, max) => n && max > 1
+  ? `<span class="cnt"><button type="button" data-g="${esc(g)}" data-d="-1" aria-label="${esc(g)} weniger">−</button><b>${n}× ${esc(g)}<small>von ${max}</small></b><button type="button" data-g="${esc(g)}" data-d="1" aria-label="${esc(g)} mehr"${n >= max ? ' disabled' : ''}>+</button></span>`
+  : `<button type="button" data-g="${esc(g)}" data-d="${n ? -1 : 1}" class="${n ? 'on' : ''}">${esc(g)}${max > 1 ? `<small class="vz">${max}</small>` : ''}</button>`;
+const bedStep = (m, b, max) => { const g = b.dataset.g, n = Math.min(Math.max(0, (m[g] || 0) + (+b.dataset.d || 1)), Math.max(1, max)); if (n) m[g] = n; else delete m[g]; };
 function renderRm() {
   $('#rmAdf').textContent = RM.adf;
   /* Fahrzeuge und Geräte getrennt; ältere KP-Version schickt nur «gattungen» (alles) → dann alles unter Fahrzeuge */
   const gFz = inbox.gFz || inbox.gattungen || [], gGe = inbox.gFz ? inbox.gGe || [] : [];
-  const chip = g => `<button type="button" data-g="${esc(g)}" class="${RM.mittel[g] ? 'on' : ''}">${RM.mittel[g] > 1 ? RM.mittel[g] + '× ' : ''}${esc(g)}</button>`;
+  const chip = g => bedChip(g, RM.mittel[g] || 0, (inbox.gN || {})[g] || 1);
   $('#rmFz').innerHTML = gFz.map(chip).join('') || '<span class="mute">Keine Fahrzeuge in den Grunddaten.</span>';
   $('#rmGe').innerHTML = gGe.map(chip).join('') || '<span class="mute">Keine Geräte in den Grunddaten.</span>';
   const sum = (list, frei, el) => { const p = list.filter(g => RM.mittel[g]).map(g => (RM.mittel[g] > 1 ? RM.mittel[g] + '× ' : '') + g); if (frei) p.push(frei);
@@ -279,7 +284,7 @@ $('#rmMinus').onclick = () => { RM.adf = Math.max(0, RM.adf - 1); renderRm(); };
 $('#rmPlus').onclick = () => { RM.adf++; renderRm(); };
 $('#rmFzT').addEventListener('input', e => { RM.fzT = e.target.value; renderRm(); });
 $('#rmGeT').addEventListener('input', e => { RM.mT = e.target.value; renderRm(); });
-for (const id of ['#rmFz', '#rmGe']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g, n = RM.mittel[g] || 0; RM.mittel[g] = n >= Math.max(1, (inbox.gN || {})[g] || 1) ? 0 : n + 1; if (!RM.mittel[g]) delete RM.mittel[g]; renderRm(); });
+for (const id of ['#rmFz', '#rmGe']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; bedStep(RM.mittel, b, (inbox.gN || {})[b.dataset.g] || 1); renderRm(); });
 $('#rmDauer').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { RM.dauer = RM.dauer === b.dataset.d ? '' : b.dataset.d; renderRm(); } });
 /* Foto verkleinern (max. ~250 KB, damit bis 3 Fotos in eine Meldung passen) */
 async function shrink(f) {
