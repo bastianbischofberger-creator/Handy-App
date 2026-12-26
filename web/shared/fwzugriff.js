@@ -30,7 +30,6 @@
       { id: 'trupps', name: 'Trupps und Überwachung (Bearbeiten: inkl. Stockwerke im Gebäude und Atemschutznotfall; Ansehen: inkl. Journal als PDF)', stufen: true, standard: 'bearbeiten' },
       { id: 'gebaeude', name: 'Gebäudeansicht ansehen (auch allein, z. B. für FU)', standard: true },
       { id: 'einsatz', name: 'Einsatz eröffnen und abschliessen', standard: true },
-      { id: 'teilen', name: 'Lage per QR-Code teilen', standard: true },
       { id: 'einstellungen', name: 'Einstellungen der App ändern (Grunddaten, Personal)', standard: true } ] },
     // Rechte mit «stufen»: pro Bereich kein Zugriff / Ansehen / Bearbeiten (gespeichert als 'bereich:sehen' oder 'bereich:bearbeiten').
     // standard = was gilt, solange eine Rolle für diese App noch keine Häkchen gespeichert hat (und was bei neuen Häkchen vorgewählt ist).
