@@ -3,7 +3,7 @@
    Daten im Einsatzjournal-Dokument journale/{Journal-ID}.fuehrung (Baustein shared/fwfuehrung.js), damit Einsatzleiter,
    Journal und Rollen später daran anschliessen können. Journaleintrag beim Speichern mit «gilt ab» (Bastian 2026-12-23).
    Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), ohne aktiven Einsatz ein Hinweis (keine eigene Einsatzwahl, der Einsatzleiter gibt den Einsatz vor). */
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
