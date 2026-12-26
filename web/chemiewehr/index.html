@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="de-CH">
+<html lang="de-CH" data-modus="chemiewehr">
 <head>
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=5"></script>
+<script src="../shared/fwfs.js?v=4"></script>
 <script src="../shared/fwzugriff.js?v=28" data-app="chemiewehr"></script>
 <script src="../shared/fwschnell.js?v=18" data-app="chemiewehr" defer></script>
 <script src="../shared/fwplattform.js?v=11"></script>
@@ -19,53 +20,112 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 <style>
-.tiles{display:grid;grid-template-columns:1fr;gap:10px}
-@media(min-width:480px){.tiles{grid-template-columns:repeat(2,1fr)}}
-@media(min-width:700px){.tiles{grid-template-columns:repeat(3,1fr)}}
-a.tile{display:flex;flex-direction:column;gap:8px;background:var(--tile);color:inherit;text-decoration:none;border:3px solid var(--c);border-radius:10px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-a.tile:active{transform:scale(.98)}
-.tile .head{display:flex;align-items:center;gap:12px}
-.tile h2{font:700 21px/1.1 "Barlow Condensed",sans-serif;margin:0}
-.tile h2 small{display:block;font:500 14px Barlow,sans-serif;color:var(--mute);margin-top:2px}
-.tile p{margin:0;font-size:14px}
-.tile .go{font-weight:700;color:var(--c);margin-top:auto}
-.tile .head .appico{width:46px;height:46px;border-radius:11px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.2)}
-.appico{position:relative;display:block;overflow:hidden;background:var(--c)}.appico .wm{position:absolute;left:50%;top:-6%;height:118%;width:auto;max-width:none;transform:translateX(-50%);filter:grayscale(1);opacity:.28}.appico .sym{position:absolute;left:17%;top:17%;width:66%;height:66%}
+:root{--c:#f07d00}
+.hb{font:600 13px Barlow,sans-serif;min-height:34px;padding:3px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.15);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.card h2{font:700 18px/1.1 "Barlow Condensed",sans-serif;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}
+.card h2 a,.card h2 button{font:600 13px Barlow,sans-serif;min-height:34px;padding:3px 10px;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:8px;background:var(--field);display:inline-flex;align-items:center}
+.card h2 .r{margin-left:auto}
+/* Felder (shared mit Einsatzleiter/FU: einsatzleiter/felder.js) */
+.wg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:var(--wgr,66px);grid-auto-flow:row dense;gap:12px}
+.wg>.card{display:flex;flex-direction:column;overflow:hidden;position:relative;grid-column:span 2;grid-row:span 2}
+.wg>.card[data-w="3"]{grid-column:span 3}.wg>.card[data-w="4"]{grid-column:span 4}.wg>.card[data-w="6"]{grid-column:span 6}
+.wg>.card[data-h="2"]{grid-row:span 4}.wg>.card[data-h="3"]{grid-row:span 6}.wg>.card[data-h="4"]{grid-row:span 8}
+.wg>.card>h2.zuH{cursor:pointer;-webkit-tap-highlight-color:transparent;justify-content:flex-start}
+.wg>.card.zu{grid-row:span 1 !important;padding-top:10px;padding-bottom:10px;justify-content:center}
+.wg>.card.zu>:not(h2):not(.wgo){display:none !important}
+.wg>.card.zu>h2{margin:0;flex-wrap:nowrap;white-space:nowrap;min-width:0}.wg>.card.zu>h2>a{flex:none}
+.wg>.card>h2{flex:none}
+.wg .wgb{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+@media(max-width:1000px){.wg{grid-template-columns:repeat(2,minmax(0,1fr))}.wg>.card,.wg>.card[data-w="3"]{grid-column:span 1}.wg>.card[data-w="4"],.wg>.card[data-w="6"]{grid-column:span 2}}
+@media(max-width:600px){.wg{grid-template-columns:1fr}.wg>.card[data-w]{grid-column:span 1}}
+.wgbar{position:sticky;top:0;z-index:900;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:var(--card);border:2px solid var(--c);border-radius:12px;padding:8px 10px 8px 14px;margin-bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.wgbar span{flex:1 1 260px;color:var(--mute);font-size:14.5px}.wgbar span b{color:var(--ink);font-size:16px;margin-right:6px}
+.wgbar .pri{background:var(--red);border-color:var(--red);color:#fff}
+.wg.edit>.card{border:2px dashed var(--c);touch-action:none;user-select:none;-webkit-user-select:none}
+.wg.edit>.card.aus{opacity:.6;border-color:var(--mute)}
+.wg.edit>.card.zieh{border-style:solid;border-color:var(--warn);box-shadow:0 10px 30px rgba(0,0,0,.3);z-index:2}
+.wgo{position:absolute;inset:0;z-index:500;background:color-mix(in srgb,var(--card) 92%,transparent);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:6px 14px;padding:8px;cursor:grab;touch-action:none}
+.wgo .wgt{flex:1 0 100%;display:flex;align-items:center;justify-content:center;gap:8px;font:700 19px/1.1 "Barlow Condensed",sans-serif}
+.wgo .grip{font-size:22px;color:var(--c)}
+.wgo .wgr{display:flex;align-items:center;gap:6px;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:3px 3px 3px 10px;font-size:13.5px;font-weight:600;color:var(--mute)}
+.wgo .wgr button{min-height:40px;min-width:40px;padding:4px 10px;font-size:18px}
+.wgo .wgr button[data-a="hide"],.wgo .wgr button[data-a="show"]{font-size:14.5px}
+.wgo .wgr em{font-style:normal;color:var(--ink);min-width:44px;text-align:center}
+.wgo .wgaus{flex:1 0 100%;text-align:center;margin:0;color:var(--mute);font-weight:600}
+/* GAMS im Feld */
+.ein{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap;margin:0 0 6px;font-size:13px;color:var(--mute)}
+.ein b{color:var(--ink);font:700 16px/1.1 "Barlow Condensed",sans-serif}
+.ein .ok{color:var(--ok);font-weight:600}
+.ein .hw{flex-basis:100%;border:1px solid var(--warn);border-radius:8px;padding:3px 8px;color:var(--ink);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+#list{display:grid;grid-template-columns:1fr;gap:8px}
+#list .card{padding:6px 10px}
+#list .card.pfo{border-color:var(--red)}#list .card.fertig{border-color:var(--ok)}
+#list .card h2{gap:8px;margin:0 0 2px;font-size:16px}
+#list .card h2 .bu{flex:none;width:28px;height:28px;border-radius:7px;background:var(--ink);color:var(--card);display:grid;place-items:center;font:700 19px/1 "Barlow Condensed",sans-serif}
+#list .card.fertig h2 .bu{background:var(--ok);color:#fff}
+#list .card h2 small{margin-left:auto;font:600 12.5px Barlow,sans-serif;color:var(--mute)}
+.it{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:3px 0;min-height:40px;font:14.5px/1.25 Barlow,sans-serif;color:var(--ink)}
+.it:first-of-type{border-top:0}
+.it .bx{flex:none;width:40px;height:34px;border:2px solid var(--line);border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:17px}
+.it.pf .bx{border-color:var(--red)}.it.pf .tx{font-weight:600}
+.it.on .bx{background:var(--ok);border-color:var(--ok);color:#fff}.it.on .tx{color:var(--mute);font-weight:400}
+.it .tm{margin-left:auto;flex:none;font-size:12px;color:var(--mute);white-space:nowrap}
+.gbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:var(--mute)}
+.gbar button{min-height:34px;font-size:13px;padding:3px 10px}
+/* Gefahrgut */
+.gg{display:grid;align-content:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gg a{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+.gg a i{flex:none;font-style:normal;width:34px;height:26px;border-radius:4px;display:grid;place-items:center;font:700 12px/1 "Barlow Condensed",sans-serif}
+.gg .tf{background:var(--or);border:2px solid #111;color:#111}
+/* Merkblätter */
+.mk{display:grid;align-content:start;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.mk button{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:4px;min-height:0;border-radius:8px;text-align:left;font:600 12.5px/1.2 Barlow,sans-serif}
+.mk .th{aspect-ratio:3/4;border-radius:5px;background:#fff;border:1px solid var(--line);overflow:hidden;display:grid;place-items:center;color:var(--mute);font:700 15px "Barlow Condensed",sans-serif}
+.mk .th img{width:100%;height:100%;object-fit:cover;object-position:top}
+.mk .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:0 2px 2px}
+.mk .leer{grid-column:1/-1;color:var(--mute);font-size:14px;margin:4px 0}
 </style>
 </head>
 <body>
 <header class="top">
   <a class="logo" href="../start/" title="Zur Startseite"><img src="../logo.png" data-fw-logo alt="Logo"></a>
   <h1>Chemiewehr<small data-fw-name>Feuerwehr</small></h1>
+  <button type="button" class="hb" id="bSet" title="Einstellungen">⚙ Einstellungen</button>
   <div id="clock">--:--</div>
 </header>
 <main>
-  <div class="tiles">
-    <a class="tile" href="../gefahrgut/" style="--c:#f07d00">
-      <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="../logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/gefahrgut.svg" alt=""></span>
-        <h2>Gefahrgut<small>Orange Tafel &amp; Absperrung</small></h2>
-      </div>
-      <p>Gefahrnummer entschlüsseln, Absperr- und Gefahrenbereich mit Wind auf der Karte, Meldung an die Chemiewehr.</p>
-      <span class="go">Öffnen →</span>
-    </a>
-    <a class="tile" href="gams.html" style="--c:#2e7d32">
-      <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="../logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/checkliste.svg" alt=""></span>
-        <h2>GAMS-Checkliste<small>Gefahr · Absperren · Menschenrettung · Spezialkräfte</small></h2>
-      </div>
-      <p>Die GAMS-Regel für Gefahrgut zum Abhaken, mit Uhrzeit.</p>
-      <span class="go">Öffnen →</span>
-    </a>
+  <div class="wgbar" id="wgBar" hidden><span><b>Felder anordnen</b> Feld ziehen zum Verschieben · Breite und Höhe mit − / +</span><button type="button" data-a="std">Standard wiederherstellen</button><button type="button" class="pri" data-a="fertig">Fertig</button></div>
+  <div class="wg" id="wg">
+    <section class="card" data-feld="gams"><h2>GAMS-Checkliste <a class="r" href="gams.html" title="Gross öffnen">Öffnen</a></h2>
+      <div class="wgb"><div class="ein" id="ein"></div><div id="list"></div>
+      <div class="gbar"><button type="button" id="bCopy">Protokoll kopieren</button><button type="button" id="bNeu">Neu beginnen</button><span id="stand"></span></div></div></section>
+    <section class="card" data-feld="gefahrgut"><h2>Gefahrgut <a class="r" href="../gefahrgut/">Öffnen</a></h2>
+      <div class="wgb gg"><a href="../gefahrgut/"><i class="tf">33<br>1203</i>Orange Tafel</a><a href="../gefahrgut/#karte"><i>◎</i>Absperrung</a><a href="../gefahrgut/#meldung"><i>✉</i>Meldung</a><a href="../gefahrgut/#setup"><i>☎</i>Kontakte</a></div></section>
+    <section class="card" data-feld="merk"><h2>Merkblätter <span class="mute" id="mkN" style="font:600 13px Barlow,sans-serif"></span><a class="r" id="mkAlle" href="../wiki/">Alle</a><a id="mkAdd" href="../wiki/#neu=&amp;kat=Chemie" title="Merkblatt im Wiki hinzufügen">＋</a></h2>
+      <div class="wgb mk" id="mk"></div></section>
   </div>
 </main>
+<div id="msg"></div>
+<script src="config.js?v=1"></script>
+<script src="../shared/fwcl.js?v=2"></script>
+<script src="../shared/fweinsatz.js?v=1"></script>
+<script src="../einsatzleiter/felder.js?v=25"></script>
+<script src="gams.js?v=1.3.0"></script>
+<script src="merk.js?v=1.0.0"></script>
+<dialog id="dSet" style="border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:360px;background:var(--card);color:var(--ink)">
+  <h2 style="font:700 20px 'Barlow Condensed',sans-serif;margin:0 0 10px">Einstellungen</h2>
+  <p style="margin:0 0 10px;font-size:14px" class="mute">Anordnung gilt für dieses Gerät.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="bAnord">Felder anordnen</button><button type="button" id="bSetZu">Schliessen</button></div>
+</dialog>
 <script>
 (function () {
-  const pad = n => String(n).padStart(2, '0'), c = document.getElementById('clock');
-  const t = () => { const d = new Date(); c.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); }; t(); setInterval(t, 10000);
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const d = document.getElementById('dSet');
+  document.getElementById('bSet').addEventListener('click', () => d.showModal());
+  document.getElementById('bSetZu').addEventListener('click', () => d.close());
+  document.getElementById('bAnord').addEventListener('click', () => { d.close(); if (window.FWFelder) FWFelder.edit(true); });
 })();
 </script>
 <script src="../shared/fwhintergrund.js?v=7"></script>

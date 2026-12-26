@@ -29,13 +29,19 @@
   /* Dashboard «Führungsunterstützung» (web/fu, gleiches Programm): eigene Anordnung. Standard (Bastian 2026-12-23):
      Journal, Lage, Pendenzen, Mittel, Alarmstufe sichtbar; die anderen Felder sind ausgeblendet und lassen sich unter «Felder anordnen» einblenden. */
   const FU = document.documentElement.dataset.modus === 'fu';
+  /* Dashboard «Chemiewehr» (web/chemiewehr, Bastian 2026-12-26 «wie Einsatzleiter / FU, als Widget»): eigene, kurze Feldliste */
+  const CW = document.documentElement.dataset.modus === 'chemiewehr';
+  if (CW) FELDER.splice(0, FELDER.length,
+    { id: 'gams', name: 'GAMS-Checkliste', app: null, w: 3, h: 6 },
+    { id: 'gefahrgut', name: 'Gefahrgut', app: 'gefahrgut', w: 3, h: 2 },
+    { id: 'merk', name: 'Merkblätter', app: 'wiki', w: 3, h: 4 });
   const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
   // Rapporte (Bastian 2026-12-23): Feld für die Führungsunterstützung; im Einsatzleiter steht der nächste Rapport im Kopf, das Feld ist dort ausgeblendet (einblendbar)
-  const STD_HIDE = FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte', 'elwz'];
+  const STD_HIDE = CW ? [] : FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte', 'elwz'];
   const WS = [1, 2, 3, 4, 6], WN = { 1: 'Sehr schmal', 2: 'Schmal', 3: 'Halb', 4: 'Breit', 6: 'Ganz' }, HMAX = 6;
-  const KEY = FU ? 'fu-felder' : 'el-felder';
+  const KEY = CW ? 'cw-felder' : FU ? 'fu-felder' : 'el-felder';
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const std = () => ({ order: [...STD_ORDER], w: {}, h: {}, hide: [...STD_HIDE], zu: [], pin: [], t: 0 });

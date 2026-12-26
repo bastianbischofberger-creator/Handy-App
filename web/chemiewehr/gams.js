@@ -7,7 +7,7 @@
    Ohne Anmeldung oder ohne Einsatz im Einsatzleiter: Häkchen nur auf diesem Gerät (Hinweis oben). */
 (function () {
 'use strict';
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const LKEY = 'chemiewehr.gams', CID = FWCL.GAMS.id;

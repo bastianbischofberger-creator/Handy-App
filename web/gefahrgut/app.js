@@ -2,7 +2,7 @@
    auf der swisstopo-Karte, Meldeschema für Chemiewehr / Einsatzzentrale. Keine Stoffdatenbank (Lizenz noch offen). */
 (function () {
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -154,6 +154,9 @@ $('#tabs').addEventListener('click', e => {
 });
 
 renderK(); chips(); decode();
+// Direkt zu einem Reiter (z. B. aus dem Chemiewehr-Dashboard): gefahrgut/#karte, #meldung, #setup
+const tabHash = () => { const h = location.hash.slice(1); const b = h && document.querySelector(`#tabs [data-t="${h}"]`); if (b) b.click(); };
+tabHash(); addEventListener('hashchange', tabHash);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
