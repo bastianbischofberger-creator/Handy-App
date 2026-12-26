@@ -7,7 +7,7 @@
    Ohne Anmeldung oder ohne Einsatz im Einsatzleiter: Häkchen nur auf diesem Gerät (Hinweis oben). */
 (function () {
 'use strict';
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const LKEY = 'chemiewehr.gams', CID = FWCL.GAMS.id;
@@ -76,11 +76,6 @@ $('#list').addEventListener('click', ev => {
   lSave(); render();
 });
 $('#bNeu').addEventListener('click', () => { if (!Object.keys(L.ticks).length) return msg('Die Liste ist schon leer.'); if (!confirm('Alle Häkchen löschen und neu beginnen?')) return; L = { ein: einKey(), ticks: {} }; lSave(); render(); msg('Neu begonnen'); });
-$('#bCopy').addEventListener('click', async () => {
-  const c = vorlage(), T = ticks(), E = live() ? S.E : fw(), out = [`GAMS-Checkliste ${hm(Date.now())}` + (E ? ` · ${E.bez}` : '')];
-  for (const s of FWCL.parse(c.text)) { out.push('', s.title); for (const i of s.items) out.push(`${T[i.id] ? '☑ ' + hm(tt(T[i.id])) : '☐      '} ${i.text}`); }
-  try { await navigator.clipboard.writeText(out.join('\n')); msg('Protokoll kopiert'); } catch (x) { msg('Kopieren nicht möglich'); }
-});
 const fail = e => { S.err = e && e.code === 'permission-denied' ? 'Kein Zugriff' : 'Sync-Fehler: ' + (e && (e.code || e.message)); msg(S.err); };
 
 async function boot() {
