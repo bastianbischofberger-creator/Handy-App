@@ -88,7 +88,8 @@ function watchInbox() {
   unsub = F.onSnapshot(F.doc(fs, 'mf_ereignisse', PUB.eid, 'inbox', uid), d => { inbox = d.exists() ? d.data() : null; renderAuftrag(); }, () => {});
 }
 function stopInbox() { if (unsub) { unsub(); unsub = null; } inbox = null; renderAuftrag(); }
-const navUrl = a => a.lat != null ? (/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? `https://maps.apple.com/?daddr=${a.lat},${a.lng}` : `https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`)
+// Eigenes Navi der Plattform (Route mit Sperren/Bahnübergängen, Bastian 2026-12-26); ohne Koordinaten Kartensuche als Notlösung
+const navUrl = a => a.lat != null ? `../route/?nav=${(+a.lat).toFixed(6)},${(+a.lng).toFixed(6)}&n=${encodeURIComponent([a.nr, a.adresse].filter(Boolean).join(' · '))}`
   : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.adresse)}`;
 const sent = () => (MY && MY.rm && inbox && MY.rm.aid === inbox.aid) ? MY.rm : null;
 function renderAuftrag() {
@@ -114,7 +115,7 @@ function renderAuftrag() {
   }
   btns += files.length ? `<button type="button" class="anhb" data-anh="1">📎 Anhänge (${files.length})${unseen ? `<span class="dot">${unseen} neu</span>` : ''}</button>` : `<button type="button" class="anhb" disabled>Keine Anhänge</button>`;
   if (a.fuehrung && vor) btns += `<button type="button" data-cam="1">📷 Foto machen</button>`;
-  btns += `<a class="abtn" href="${navUrl(a)}" target="_blank" rel="noopener">Navigation öffnen</a>`;
+  btns += a.lat != null ? `<a class="abtn" href="${navUrl(a)}">Navigation öffnen</a>` : `<a class="abtn" href="${navUrl(a)}" target="_blank" rel="noopener">Navigation öffnen</a>`;
   const drg = a.dringend ? (a.sosi ? `<div class="sosibar"><span class="beacon"><i></i></span><span>Fahrt mit Sondersignal<small>Dringlicher Einsatz</small></span><span class="beacon"><i></i></span></div>` : '<div class="drgbar">Dringlicher Einsatz</div>') : '';
   box.innerHTML = `<div class="auf ${reko ? 'reko' : ''}${a.dringend ? ' drg' : ''}${lastAid !== a.aid ? ' new' : ''}">${drg}<span class="rol">${reko ? 'Reko-Auftrag' : 'Einsatzauftrag'}</span>${vor ? ' <span class="mute">· vor Ort</span>' : ''}
     <h3>${a.nr} · ${esc(a.art)}</h3><p class="adr">${esc(a.adresse)}</p><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
