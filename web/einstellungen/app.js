@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.29.0';
+const VERSION = '1.30.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -242,8 +242,68 @@ function render() {
   const hit = x => !q || norm(Object.values(x).join(' ')).includes(q);
   const rows = l.filter(hit).map(x => S.tab === 'personen'
     ? `<li><span class="gr">${esc(x.grad || '')}</span><span class="tx"><b>${esc(x.name)} ${esc(x.vorname)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.fkt || x.nr ? `<small>${esc([x.fkt, x.nr ? 'Atemschutz-Nr. ' + x.nr : ''].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`
+    : S.tab === 'fahrzeuge'
+    ? `<li>${x.bild ? `<img class="fzt" data-fzt="${esc(x.id)}" alt="">` : ''}<span class="tx"><b>${esc(x.name)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.typ || x.info || x.fz ? `<small>${esc([x.typ, x.info].filter(Boolean).join(' · '))}</small>` : ''}${x.fz && FWStamm.fzKurz(x) ? `<small>${esc(FWStamm.fzKurz(x))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`
     : `<li><span class="tx"><b>${esc(x.name)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.typ || x.info || x.mail ? `<small>${esc([x.typ, x.info, x.mail ? '✉ ' + x.mail : ''].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`);
   $('#list').innerHTML = rows.join('') || `<li class="empty" style="justify-content:center">${l.length ? 'Nichts gefunden.' : `Noch keine ${T.t}. Mit «+ Hinzufügen» erfassen.`}</li>`;
+  if (S.tab === 'fahrzeuge') for (const im of document.querySelectorAll('#list [data-fzt]')) fzBildHolen(im.dataset.fzt, (l.find(y => y.id === im.dataset.fzt) || {}).bild).then(d => { if (d) im.src = d; else im.remove(); });
+}
+/* ---------- Fahrzeuge: Seitenbild (ad_state/fzb-<id>) ---------- */
+S.fzImg = {};
+async function fzBildHolen(id, u) {
+  const c = S.fzImg[id]; if (c && c.u === u) return c.d;
+  if (!fs || !S.user) return '';
+  const d = await FWStamm.fzBild(F, fs, id); S.fzImg[id] = { u, d }; return d;
+}
+const FZB_MAX = 900000;
+/* Bild einlesen: leere (durchsichtige) Ränder abschneiden, verkleinern, als PNG (behält den durchsichtigen Hintergrund) */
+async function fzBildLesen(file) {
+  const url = URL.createObjectURL(file), img = new Image();
+  try { await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; }); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  const W = img.naturalWidth, H = img.naturalHeight; if (!W || !H) throw new Error('leer');
+  const k0 = Math.min(1, 2400 / Math.max(W, H)), w0 = Math.round(W * k0), h0 = Math.round(H * k0);
+  const c0 = document.createElement('canvas'); c0.width = w0; c0.height = h0; const g0 = c0.getContext('2d'); g0.drawImage(img, 0, 0, w0, h0);
+  const px = g0.getImageData(0, 0, w0, h0).data;
+  let x1 = w0, y1 = h0, x2 = -1, y2 = -1, durch = 0;
+  for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) { const a = px[(y * w0 + x) * 4 + 3]; if (a < 250) durch++; if (a > 12) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; } }
+  if (x2 < 0) throw new Error('leer');
+  const tw = x2 - x1 + 1, th = y2 - y1 + 1, frei = durch > w0 * h0 * 0.02;
+  for (const M of [1400, 1100, 900, 700, 500]) {
+    const k = Math.min(1, M / tw, (M * 0.5) / th), w = Math.max(1, Math.round(tw * k)), h = Math.max(1, Math.round(th * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c0, x1, y1, tw, th, 0, 0, w, h);
+    const d = c.toDataURL('image/png'); if (d.length <= FZB_MAX) return { d, frei };
+  }
+  throw new Error('gross');
+}
+function fzPrev() {
+  const E = S.edit || {}, d = E.bildNeu !== undefined ? E.bildNeu : E.bildAlt, box = $('#fzPrev');
+  box.innerHTML = d ? `<img alt="Seitenbild" src="${d}">` : `<span>${E.bildLaedt ? 'Bild wird geladen …' : 'Noch kein Bild'}</span>`;
+  $('#fzDel').disabled = $('#fzFlip').disabled = !d;
+}
+$('#fzFile').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0]; e.target.value = ''; if (!file || !S.edit) return;
+  const el = $('#edErr'); el.style.color = ''; el.textContent = 'Bild wird vorbereitet …';
+  try {
+    const r = await fzBildLesen(file); S.edit.bildNeu = r.d; fzPrev();
+    el.textContent = r.frei ? '' : 'Hinweis: Das Bild hat noch einen Hintergrund. Es wird trotzdem übernommen – besser ist ein PNG mit entferntem Hintergrund.';
+    if (!r.frei) el.style.color = 'var(--old)';
+  } catch (x) { el.textContent = x && x.message === 'gross' ? 'Das Bild ist zu gross. Bitte ein kleineres Bild wählen.' : 'Dieses Bild lässt sich nicht öffnen (PNG, WebP oder JPG wählen).'; }
+});
+$('#fzDel').onclick = () => { if (!S.edit) return; S.edit.bildNeu = ''; fzPrev(); };
+$('#fzFlip').onclick = async () => {
+  const E = S.edit, d = E && (E.bildNeu !== undefined ? E.bildNeu : E.bildAlt); if (!d) return;
+  const img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = d; }).catch(() => {});
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; if (!c.width) return;
+  const g = c.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(img, 0, 0);
+  E.bildNeu = c.toDataURL('image/png'); fzPrev();
+};
+const FZN = ['l', 'b', 'h', 't'], FZI = ['s', 'w', 'j'], FZT = ['kz', 'fa', 'rn', 'bem'];
+function fzLesen(f) {
+  const z = {}, bad = [];
+  for (const k of FZN) { const v = f['fz_' + k].value.trim(); if (!v) continue; const n = parseFloat(v.replace(',', '.')); if (!isFinite(n) || n <= 0 || n > 100) bad.push(k); else z[k] = Math.round(n * 100) / 100; }
+  for (const k of FZI) { const v = f['fz_' + k].value.trim(); if (!v) continue; const n = parseInt(v, 10); if (!/^\d+$/.test(v) || (k === 's' && n > 99) || (k === 'j' && (n < 1900 || n > 2100))) bad.push(k); else z[k] = n; }
+  for (const k of FZT) { const v = f['fz_' + k].value.trim(); if (v) z[k] = v.slice(0, k === 'bem' ? 500 : 40); }
+  return { z, bad };
 }
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; S.tab = b.dataset.t; S.q = ''; $('#q').value = ''; try { localStorage.setItem('es-tab', S.tab); } catch (x) {} render(); });
 $('#q').addEventListener('input', e => { S.q = e.target.value; render(); });
@@ -702,6 +762,12 @@ function openEd(id) {
   $('#edMailL').hidden = !X; $('#edHelp').textContent = X ? 'Mit Mailadresse ist sie beim «Einsatzdaten teilen» › «Per Mail» schon eingesetzt.' : '«Typ» fasst Gleiches zusammen, z. B. Wassersauger 1 und 2 → Wassersauger.';
   f.elements.typ.placeholder = X ? 'z. B. Nachbarwehr' : 'z. B. Tanklöschfahrzeug'; f.elements.mname.placeholder = X ? 'z. B. Feuerwehr Rorschach' : 'z. B. TLF';
   if (X) { let dl = $('#dlGr'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'dlGr'; dl.innerHTML = FWStamm.GRUPPEN.map(g => `<option value="${esc(g)}">`).join(''); document.body.appendChild(dl); } f.elements.typ.setAttribute('list', 'dlGr'); if (!x) f.elements.typ.value = 'Nachbarwehr'; } else f.elements.typ.removeAttribute('list');
+  const FZ = S.tab === 'fahrzeuge'; $('#edFz').hidden = !FZ;
+  if (FZ) {
+    const z = (x && x.fz) || {}; for (const k of [...FZN, ...FZI, ...FZT]) f.elements['fz_' + k].value = z[k] !== undefined ? String(z[k]) : '';
+    S.edit.bildAlt = ''; S.edit.bildLaedt = !!(x && x.bild); fzPrev();
+    if (x && x.bild) fzBildHolen(x.id, x.bild).then(d => { if (!S.edit || S.edit.id !== x.id) return; S.edit.bildAlt = d; S.edit.bildLaedt = false; fzPrev(); });
+  }
   $('#dEd').showModal(); setTimeout(() => (P ? f.elements.vorname : f.elements.mname).focus(), 50);
 }
 $('#bAdd').onclick = () => openEd(null);
@@ -709,7 +775,7 @@ $('#list').addEventListener('click', e => {
   const ed = e.target.closest('[data-e]'), dl = e.target.closest('[data-d]');
   if (ed) openEd(ed.dataset.e);
   if (dl) { const x = (S.d[S.tab] || []).find(y => y.id === dl.dataset.d); if (!x) return; const tab = S.tab;
-    confirmBox(TAB[tab].one + ' löschen?', `«${S.tab === 'personen' ? x.name + ' ' + x.vorname : x.name}» wird in allen Apps entfernt.`, () => save({ ...S.d, [tab]: S.d[tab].filter(y => y.id !== x.id) }, 'Gelöscht')); }
+    confirmBox(TAB[tab].one + ' löschen?', `«${S.tab === 'personen' ? x.name + ' ' + x.vorname : x.name}» wird in allen Apps entfernt.`, () => { save({ ...S.d, [tab]: S.d[tab].filter(y => y.id !== x.id) }, 'Gelöscht'); if (tab === 'fahrzeuge' && x.bild && fs) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(x.id))).catch(() => {}); }); }
 });
 $('#fEd').addEventListener('submit', e => {
   if (!e.submitter || e.submitter.value !== 'ok') return;
@@ -722,13 +788,31 @@ $('#fEd').addEventListener('submit', e => {
   } else {
     o = { name: f.mname.value.trim(), typ: f.typ.value.trim(), info: f.info.value.trim() };
     if (!o.name) { e.preventDefault(); $('#edErr').textContent = 'Bitte einen Namen eingeben.'; return; }
+    if (E.tab === 'fahrzeuge') {
+      const r = fzLesen(f); if (r.bad.length) { e.preventDefault(); const N = { l: 'Länge', b: 'Breite', h: 'Höhe', t: 'Gesamtgewicht', s: 'Sitzplätze', w: 'Wassertank', j: 'Jahrgang' }; $('#edErr').style.color = ''; $('#edErr').textContent = 'Bitte prüfen: ' + r.bad.map(k => N[k]).join(', ') + ' (nur Zahlen, z. B. 3.3).'; return; }
+      o.fz = r.z;
+    }
     if (E.tab === 'partner') { o.mail = f.mail.value.trim(); if (o.mail && !(window.FWTeilen ? FWTeilen.mailOk(o.mail) : /@/.test(o.mail))) { e.preventDefault(); $('#edErr').textContent = 'Die Mailadresse stimmt nicht (z. B. name@feuerwehr.ch).'; return; } }
   }
-  if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o, { muster: false }); else l.push({ id: uid(P ? 'p' : 'm'), ...o });
   if (!fs || !S.user) { e.preventDefault(); $('#edErr').textContent = 'Bitte zuerst anmelden.'; return; }
   if (!S.srv) { e.preventDefault(); $('#edErr').textContent = 'Bitte kurz warten, die Grunddaten werden noch vom Server geladen.'; return; }
+  if (E.tab === 'fahrzeuge' && E.bildNeu !== undefined) return fzSpeichern(e, E, l, o);
+  if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o, { muster: false }); else l.push({ id: uid(P ? 'p' : 'm'), ...o });
   save({ ...S.d, [E.tab]: l }, 'Gespeichert');
 });
+/* Fahrzeug mit neuem / entferntem Seitenbild: zuerst das Bild (ad_state/fzb-<id>), dann die Grunddaten mit bild = Zeitpunkt */
+async function fzSpeichern(e, E, l, o) {
+  e.preventDefault(); const el = $('#edErr'), id = E.id || uid('m'), u = Date.now(); el.style.color = ''; el.textContent = 'Speichert …'; $('#edOk').disabled = true;
+  try {
+    if (E.bildNeu) await F.setDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(id)), { d: E.bildNeu, u, by: S.user.email });
+    else if (E.id) await F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(id)));
+  } catch (x) { $('#edOk').disabled = false; el.textContent = 'Bild nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  $('#edOk').disabled = false;
+  if (E.bildNeu) { o.bild = u; S.fzImg[id] = { u, d: E.bildNeu }; } else { delete S.fzImg[id]; }
+  const alt = l.find(y => y.id === id);
+  if (alt) { Object.assign(alt, o, { muster: false }); if (!E.bildNeu) delete alt.bild; } else l.push({ id, ...o });
+  $('#dEd').close(); save({ ...S.d, fahrzeuge: l }, 'Gespeichert');
+}
 /* ---------- Musterdaten ---------- */
 function musterEinfuegen(tab, bleiben) {
   if (!fs || !S.user) return msg('Bitte zuerst anmelden.');

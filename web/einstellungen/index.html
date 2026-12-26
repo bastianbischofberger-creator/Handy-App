@@ -105,6 +105,14 @@ li.hgaus .hgv,li.hgaus .hgt b{opacity:.45}
 .info{font-size:14px;color:var(--mute);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px}
 .info b{color:var(--ink)}
 dialog{width:min(620px,96vw)}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}
+@media(max-width:520px){.row3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fzb{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.fzv{flex:1 1 260px;height:120px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;overflow:hidden;
+  background:#fff conic-gradient(#e9e7e4 25%,#fff 0 50%,#e9e7e4 0 75%,#fff 0) 0 0/16px 16px}
+.fzv img{max-width:100%;max-height:112px;display:block}.fzv span{color:var(--mute);font-size:14px;background:var(--card);padding:2px 8px;border-radius:6px}
+.fzbk{display:flex;flex-direction:column;gap:6px}
+.lst .fzt{flex:none;width:96px;height:40px;object-fit:contain}
 .apps{margin:4px 0 8px}
 .grp{font:700 12.5px Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:14px 0 6px}
 .arow{border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--field)}
@@ -458,6 +466,29 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <label id="edMailL">Mailadresse (freiwillig)<input name="mail" type="email" inputmode="email" placeholder="z. B. kommando@feuerwehr-xy.ch" autocomplete="off"></label>
     <p class="help" id="edHelp">«Typ» fasst Gleiches zusammen, z. B. Wassersauger 1 und 2 → Wassersauger.</p>
   </div>
+  <div id="edFz" hidden>
+    <div class="sec" style="margin-top:10px">SEITENBILD</div>
+    <div class="fzb"><div id="fzPrev" class="fzv"><span>Noch kein Bild</span></div>
+      <div class="fzbk"><label class="btn" for="fzFile">Bild wählen …</label><input type="file" id="fzFile" accept="image/png,image/webp,image/*" hidden><button type="button" id="fzFlip">⇋ Spiegeln</button><button type="button" id="fzDel" class="danger">Bild entfernen</button></div></div>
+    <p class="help" id="fzHelp">Foto von der Seite mit schon entferntem Hintergrund (PNG oder WebP mit durchsichtigem Hintergrund). Leere Ränder werden automatisch abgeschnitten. Mit «Spiegeln» schauen alle Fahrzeuge in die gleiche Richtung.</p>
+    <div class="sec" style="margin-top:10px">FAHRZEUGDATEN (ALLES FREIWILLIG)</div>
+    <div class="row3">
+      <label>Länge (m)<input name="fz_l" inputmode="decimal" placeholder="z. B. 8.2"></label>
+      <label>Breite (m)<input name="fz_b" inputmode="decimal" placeholder="z. B. 2.5"></label>
+      <label>Höhe (m)<input name="fz_h" inputmode="decimal" placeholder="z. B. 3.3"></label>
+      <label>Gesamtgewicht (t)<input name="fz_t" inputmode="decimal" placeholder="z. B. 16"></label>
+      <label>Sitzplätze inkl. Fahrer<input name="fz_s" inputmode="numeric" placeholder="z. B. 9"></label>
+      <label>Wassertank (Liter)<input name="fz_w" inputmode="numeric" placeholder="z. B. 2400"></label>
+    </div>
+    <div class="row">
+      <label>Kennzeichen<input name="fz_kz" maxlength="20" placeholder="z. B. SG 12345"></label>
+      <label>Führerausweis<input name="fz_fa" maxlength="20" list="dlFa" placeholder="z. B. C1"></label>
+      <label>Funkrufname<input name="fz_rn" maxlength="40" placeholder="z. B. Florian Rheintal 1"></label>
+      <label>Jahrgang<input name="fz_j" inputmode="numeric" maxlength="4" placeholder="z. B. 2018"></label>
+    </div>
+    <label>Bemerkungen<textarea name="fz_bem" rows="2" maxlength="500" placeholder="z. B. Durchfahrt unter 3.5 m nicht möglich, Seilwinde 5 t"></textarea></label>
+    <datalist id="dlFa"><option value="B"><option value="BE"><option value="C1"><option value="C1E"><option value="C"><option value="CE"><option value="D1"><option value="D"><option value="118 (Feuerwehr)"></datalist>
+  </div>
   <p class="err" id="edErr"></p>
   <div class="dbtn"><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok" id="edOk">Speichern</button></div>
 </form></dialog>
@@ -513,7 +544,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="config.js?v=1"></script>
 <script src="../shared/fwsync.js?v=5"></script>
 <script src="../shared/fwui.js?v=1"></script>
-<script src="../shared/fwstamm.js?v=7"></script>
+<script src="../shared/fwstamm.js?v=8"></script>
 <script src="../shared/fwmusterplaene.js?v=7"></script>
 <script src="../shared/fwmusterwiki.js?v=1"></script>
 <script src="../shared/fwoffline.js?v=10"></script>
@@ -524,7 +555,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwfunk.js?v=1"></script>
 <script src="../shared/fwrapport.js?v=8"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
-<script type="module" src="app.js?v=1.29.0&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.30.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
