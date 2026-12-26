@@ -33,8 +33,8 @@
   const CW = document.documentElement.dataset.modus === 'chemiewehr';
   if (CW) FELDER.splice(0, FELDER.length,
     { id: 'gams', name: 'GAMS-Checkliste', app: null, w: 3, h: 6 },
-    { id: 'gefahrgut', name: 'Gefahrgut', app: 'gefahrgut', w: 3, h: 2 },
-    { id: 'merk', name: 'Merkblätter', app: 'wiki', w: 3, h: 4 });
+    { id: 'gefahrgut', name: 'Gefahrgut', app: 'gefahrgut', w: 3, h: 4 },
+    { id: 'merk', name: 'Merkblätter', app: 'gefahrgut', w: 3, h: 4 });
   const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);

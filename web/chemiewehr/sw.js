@@ -1,8 +1,8 @@
 /* Service Worker: macht die App offline verfügbar.
    Nach jedem Update der App-Dateien hier die Versionsnummer erhöhen. */
 importScripts('../shared/fwoffline-sw.js'); // Offlinemodus: Kartenkacheln aus dem Gerät
-const CACHE = 'cw-1.5.0';
-const SHELL = ['../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwcl.js', './', './index.html', './gams.html', './gams.js', './config.js', '../shared/fwfs.js', '../shared/fweinsatz.js', './style.css', './merk.js', '../einsatzleiter/felder.js', '../shared/fwpinch.js', '../logo.png', '../shared/symbole/gefahrgut.svg', '../shared/symbole/checkliste.svg', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CACHE = 'cw-1.6.0';
+const SHELL = ['../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwcl.js', './', './index.html', './gams.html', './gams.js', './config.js', '../shared/fwfs.js', '../shared/fweinsatz.js', './style.css', './merk.js', './gg.js', '../shared/fwadr.js', '../einsatzleiter/felder.js', '../shared/fwpinch.js', '../logo.png', '../shared/symbole/gefahrgut.svg', '../shared/symbole/checkliste.svg', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const EXTRA = [];
 const FBMODS = [FB + 'firebase-app.js', FB + 'firebase-auth.js', FB + 'firebase-firestore.js'];

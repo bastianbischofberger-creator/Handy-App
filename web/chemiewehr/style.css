@@ -67,3 +67,23 @@ dialog.dup input{font:15px Barlow,sans-serif;min-height:38px;padding:6px 10px;bo
 .pvs .st.fav{border-color:#ffd23f}.pvs .st.fav.on{border-color:#fff;box-shadow:0 0 0 2px #ffd23f}
 .pvs .stfil{flex:none;min-height:40px;padding:6px 8px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:2px solid #ffd23f;border-radius:8px;color:#fff;font:700 12.5px/1.15 Barlow,sans-serif;text-align:left}
 .pvs .stfil.on{background:#ffd23f;color:#16181a}.pvs .stfil.on svg path{stroke:#16181a;fill:#16181a}
+/* Feld Gefahrgut: orange Tafel zum Eingeben (wie App Gefahrgut, kleiner) */
+.cgg{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-start;align-content:start}
+.ctafel{flex:none;width:170px;background:var(--or);border:4px solid #111;border-radius:5px;display:grid;grid-template-rows:1fr 1fr;aspect-ratio:4/3}
+.ctafel>div{display:flex;align-items:center;justify-content:center;gap:4px;min-height:0}
+.ctafel>div+div{border-top:4px solid #111}
+.ctafel input{width:100%;background:transparent;border:0;text-align:center;font:700 32px/1 "Barlow Condensed",sans-serif;color:#111;min-height:0;padding:0;margin:0;letter-spacing:1px}
+.ctafel input::placeholder{color:rgba(0,0,0,.3)}
+.ctafel input:focus{outline:3px solid #111;outline-offset:-3px}
+.ctafel button{flex:none;min-height:34px;padding:2px 8px;font:700 18px "Barlow Condensed",sans-serif;background:rgba(255,255,255,.35);border-color:#111;color:#111}
+.ctafel button.on{background:#111;color:var(--or)}
+.cgres{flex:1 1 200px;font-size:14px}
+.cgres h3{margin:0 0 4px;font:700 17px/1.2 "Barlow Condensed",sans-serif}
+.cgres ul{margin:2px 0 6px;padding-left:18px}.cgres li{margin:1px 0}
+.cgres p{margin:0 0 6px}.cgres .note{color:var(--mute);font-size:13px}
+.cgres .xwarn{background:#111;color:#fff;border-radius:6px;padding:6px 10px;font-weight:700;margin-bottom:6px;font-size:13.5px}
+.cgg .ctafel{grid-template-rows:repeat(2,minmax(0,1fr))}
+.cgg .ctafel>div{height:100%}
+.cgg .ctafel input{-webkit-appearance:none;appearance:none;border:0;border-radius:0;background:transparent;box-shadow:none;height:100%}
+.cgg .ctafel input{font:700 34px/1 "Barlow Condensed",sans-serif;color:#111;letter-spacing:1px}
+.wg>.card .ctafel input:not([type=checkbox]){font-size:34px;padding:0;min-height:0}
