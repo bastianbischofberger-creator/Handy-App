@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.56.0';
+const VERSION = '1.57.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -1622,14 +1622,41 @@ $('#bEin').onclick = () => $('#dEin').showModal();
 ['#bSw', '#bEnd'].forEach(id => $(id) && $(id).addEventListener('click', () => { if ($('#dEin').open) $('#dEin').close(); }, true));
 /* «Übergabe Einsatzleitung» entfernt (Bastian 2026-12-26): Den Namen des EL gibt die FU im Feld «Namen zu Funktionen» (Standardlogin),
    bei persönlichen Logins kommt er aus dem Konto. Ein Wechsel steht mit Uhrzeit im Journal. */
+/* Rückfragen beim Beenden (Bastian 2026-12-26): Trupps im Gebäude und vermisste Personen = rote Warnung, die man eigens bestätigt;
+   offene Pflichtpunkte und Pendenzen nur zur Info. → true = beenden */
+function endeFrage({ tr, vm, pf, pz }) {
+  return new Promise(res => {
+    const d = document.createElement('dialog'); d.className = 'endeD';
+    d.style.cssText = 'max-width:520px;width:calc(100% - 32px);border:0;border-radius:14px;padding:18px;font:16px Barlow,system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.35)';
+    const rot = (id, titel, l, chk) => `<div style="border:2px solid #c8102e;border-radius:10px;padding:10px 12px;margin:0 0 10px;background:rgba(200,16,46,.07)">
+      <b style="color:#c8102e">${esc(titel)}</b><ul style="margin:4px 0 8px;padding-left:20px">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-c="${id}" style="width:22px;height:22px;accent-color:#c8102e">${esc(chk)}</label></div>`;
+    const info = (titel, l) => `<div style="border:1px solid #ccc;border-radius:10px;padding:8px 12px;margin:0 0 10px"><b>${esc(titel)}</b><ul style="margin:4px 0 0;padding-left:20px;font-size:14.5px">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+    d.innerHTML = `<h2 style="margin:0 0 6px;font-size:22px">Einsatz beenden?</h2>
+      <p style="margin:0 0 12px;color:#6b7178;font-size:14.5px">Der Einsatz gilt danach beim Einsatzleiter und bei der FU als beendet. Ganz abschliessen und herunterladen: danach «Abschliessen &amp; archivieren».</p>
+      ${tr.length ? rot('tr', `Noch ${tr.length === 1 ? '1 Trupp' : tr.length + ' Trupps'} im Gebäude`, tr, 'Geprüft – trotzdem beenden') : ''}
+      ${vm.length ? rot('vm', 'Noch vermisste Personen', vm, 'Geprüft – trotzdem beenden') : ''}
+      ${pf.length ? info('Offene Pflichtpunkte', pf) : ''}${pz.length ? info('Offene Pendenzen', pz) : ''}
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px"><button type="button" data-x style="min-height:46px;padding:0 16px">Abbrechen</button>
+      <button type="button" data-ok class="danger" style="min-height:46px;padding:0 16px">Einsatz beenden</button></div>`;
+    const ok = d.querySelector('[data-ok]'), chk = () => { ok.disabled = [...d.querySelectorAll('[data-c]')].some(c => !c.checked); ok.style.opacity = ok.disabled ? '.45' : '1'; };
+    d.addEventListener('change', chk); chk();
+    const zu = v => { d.close(); d.remove(); res(v); };
+    d.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if ('x' in b.dataset) zu(false); if ('ok' in b.dataset && !b.disabled) zu(true); });
+    d.addEventListener('cancel', e => { e.preventDefault(); zu(false); });
+    document.body.appendChild(d); d.showModal();
+  });
+}
 $('#bEnd').onclick = async () => {
   if (!S.E) return;
   // Zuerst: alle Funktionen im Einsatz haben einen Namen (sonst nacheinander fragen, «Unbekannt» möglich)
   if (FK && FK.vorAbschluss && !(await FK.vorAbschluss())) return;
   const pf = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => i.pflicht && !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => c.name + ': ' + i.text));
   const pz = pzText(), vm = VM ? VM.text() : [];
-  if (!confirm((vm.length ? `Noch vermisst:\n- ${vm.join('\n- ')}\n\n` : '') + (pf.length ? `Noch offene Pflichtpunkte:\n- ${pf.join('\n- ')}\n\n` : '') + (pz.length ? `Noch offene Pendenzen:\n- ${pz.join('\n- ')}\n\n` : '') + 'Einsatz in der Kachel «Einsatzleiter» beenden?')) return;
-  upd({ closed: true, end: Date.now() }); S.E.closed = true; jEntry('Einsatzleiter-Übersicht beendet' + (pf.length ? ` (offen: ${pf.join('; ')})` : '') + (pz.length ? ` (offene Pendenzen: ${pz.join('; ')})` : '') + (vm.length ? ` (noch vermisst: ${vm.join('; ')})` : ''), 'auto');
+  // Trupps noch im Gebäude (auch für die FU sichtbar, die Atemschutz-Daten liest jedes Konto)
+  const tr = (S.teams || []).filter(t => !t.hidden && (t.status === 'innen' || t.status === 'rueckzug')).map(t => 'Trupp ' + t.nr);
+  if (!(await endeFrage({ tr, vm, pf, pz }))) return;
+  upd({ closed: true, end: Date.now() }); S.E.closed = true; jEntry('Einsatzleiter-Übersicht beendet' + (tr.length ? ` (noch im Gebäude: ${tr.join(', ')})` : '') + (pf.length ? ` (offen: ${pf.join('; ')})` : '') + (pz.length ? ` (offene Pendenzen: ${pz.join('; ')})` : '') + (vm.length ? ` (noch vermisst: ${vm.join('; ')})` : ''), 'auto');
   if ($('#dEin').open) $('#dEin').close(); beendetWeg();
 };
 
