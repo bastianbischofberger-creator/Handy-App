@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.25.0';
+const VERSION = '3.26.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -25,6 +25,8 @@ const LP = (() => {
   let o = {}; try { o = JSON.parse(localStorage.getItem('asue-prefs')) || {}; } catch (e) {}
   return { get: k => o[k], set: (k, v) => { o[k] = v; try { localStorage.setItem('asue-prefs', JSON.stringify(o)); } catch (e) {} } };
 })();
+/* Ton ist bei jedem Öffnen der App wieder AN (Bastian 2026-12-26: «Ton standard an»): ein vergessenes «Aus» geht nie in den nächsten Einsatz mit. */
+if (LP.get('mute')) LP.set('mute', false);
 
 const DEF = { interval: 10, rzMode: 'half', rzFixed: 150, reserve: 50, pfeife: 55, defRate: 8, defP0: 300, kanaele: '3, 4, 6, 8, 12', personal: [{v:'Hans',n:'Meier',r:'Kpl',nr:'101'},{v:'Lukas',n:'Keller',r:'Sdt',nr:'102'},{v:'Sandra',n:'Huber',r:'Gfr',nr:'103'},{v:'Marco',n:'Graf',r:'Wm',nr:'104'},{v:'Reto',n:'Brunner',r:'Sdt',nr:'105'},{v:'Nadine',n:'Frei',r:'Lt',nr:'106'},{v:'Daniel',n:'Lenz',r:'Gfr',nr:'107'},{v:'Patrick',n:'Koch',r:'Fw',nr:'108'},{v:'Simon',n:'Weber',r:'Sdt',nr:'109'},{v:'Michael',n:'Schmid',r:'Oblt',nr:'110'}].map(p => ({ id: 'm' + p.nr, vorname: p.v, name: p.n, rang: p.r, nr: p.nr, muster: true })), kanalStd: '6', auftraege: 'Absuchen, Brandbekämpfung, Rettung', floors: 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach', org: CFG.feuerwehr || 'Feuerwehr Rheineck-Thal-Lutzenberg' };
 const S = { settings: { ...DEF }, eid: null, meta: {}, teams: [], log: [], list: [] };
@@ -630,7 +632,7 @@ function openSettings() {
   const f = $('#fS'), st = S.settings;
   for (const k of ['org', 'kanaele', 'kanalStd', 'auftraege', 'interval', 'defP0', 'rzMode', 'rzFixed', 'pfeife', 'defRate']) f.elements[k].value = st[k];
   $('#sAdmin').hidden = true; $('#bAdmin').hidden = false;
-  f.elements.ton.value = LP.get('mute') ? 'aus' : 'an'; f.elements.view.value = ['mini', 'gross'].includes(LP.get('view')) ? LP.get('view') : 'kompakt'; f.elements.bau.value = LP.get('bau') === 'aus' ? 'aus' : 'an';
+  f.elements.ton.value = LP.get('mute') ? 'aus' : 'an'; f.elements.bau.value = LP.get('bau') === 'aus' ? 'aus' : 'an';
   segSync();
   $('#bLogout').hidden = SY.mode !== 'cloud' || !SY.user;
   $('#sInfo').textContent = `Version ${VERSION} · ${SY.mode === 'cloud' ? 'Synchronisation über Firebase' + (SY.user ? ' · angemeldet als ' + SY.user.email : '') : 'Nur lokal (keine Firebase-Konfiguration)'}`;
@@ -1084,7 +1086,7 @@ function publishLage() {
 }
 $('#bXClose').onclick = () => $('#dX').close();
 $('#bView').onclick = () => { const o = ['kompakt', 'mini', 'gross'], v = LP.get('view') || 'kompakt'; LP.set('view', o[(o.indexOf(v) + 1) % 3]); render(); };
-for (const k of ['view', 'bau']) $('#fS').elements[k].addEventListener('change', e => { LP.set(k, e.target.value); render(); });
+for (const k of ['bau']) $('#fS').elements[k].addEventListener('change', e => { LP.set(k, e.target.value); render(); });
 $('#bSet').onclick = openSettings;
 // Schnelleintrag ins Journal (Überwacher oder wer gerade am Gerät ist); Text bleibt beim Neuzeichnen erhalten, da ausserhalb von #log
 // Mikrofon (Diktat) vor «!» – wie in allen Journal-Feldern
