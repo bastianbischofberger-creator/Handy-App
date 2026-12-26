@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.31.0';
+const VERSION = '1.32.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -1044,8 +1044,12 @@ function openRolle(id) {
         return `<label><input type="checkbox" data-r="${esc(a.id)}" value="${esc(x.id)}"${(list ? list.includes(x.id) : x.standard !== false) ? ' checked' : ''}> ${esc(x.name)}</label>`; }).join('')}</div>` : ''}
     </div>`;
   const FL = fkListe().slice().sort((x, y) => (x.stufe || 1) - (y.stufe || 1));
-  $('#rFkt').innerHTML = FL.map(f => { const bei = f.rolle && rolle(f.rolle), mein = r && f.rolle === r.id;
-    return `<label><input type="checkbox" data-fk="${esc(f.id)}"${mein ? ' checked' : ''}><span>${esc(f.kurz)}${bei && !mein ? `<small>jetzt bei ${esc(bei.name)}</small>` : ''}</span></label>`; }).join('') || '<span class="mute">Keine Funktionen.</span>';
+  // Vorschlag (Bastian 2026-12-26 «probieren wir»): Funktionen ohne Rolle, deren Name zur Rolle passt, sind schon angekreuzt –
+  // z. B. FU 1–4 bei «Führungsunterstützung», EL und EL Stv. bei «Einsatzleiter». Gespeichert wird erst mit «Speichern».
+  const passt = f => r && norm(r.name) && norm(f.name).replace(/[0-9]+$/, '').replace(/stellvertreterin$|stellvertreter$/, '') === norm(r.name);
+  const vor = FL.filter(f => !(f.rolle && rolle(f.rolle)) && passt(f));
+  $('#rFkt').innerHTML = (vor.length ? `<p class="vorschl">Vorschlag angekreuzt, bitte prüfen und speichern: ${esc(vor.map(f => f.kurz).join(', '))}</p>` : '') + FL.map(f => { const bei = f.rolle && rolle(f.rolle), mein = r && f.rolle === r.id, v = vor.includes(f);
+    return `<label${v ? ' class="vs"' : ''}><input type="checkbox" data-fk="${esc(f.id)}"${mein || v ? ' checked' : ''}><span>${esc(f.kurz)}${bei && !mein ? `<small>jetzt bei ${esc(bei.name)}</small>` : v ? '<small>Vorschlag</small>' : ''}</span></label>`; }).join('') || '<span class="mute">Keine Funktionen.</span>';
   $('#rApps').innerHTML = gruppiert().map(([t, l]) => `<div class="grp">${esc(t)}</div>${l.map(row).join('')}`).join('');
   for (const x of $('#rApps').querySelectorAll('.arow')) zus(x);
   $('#dR').showModal();
