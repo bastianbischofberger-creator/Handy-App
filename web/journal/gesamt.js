@@ -37,20 +37,25 @@ async function collect() {
     if (x.updated > x.created + 60000) out.push({ t: x.updated, src: 'lage', text: `Lageskizze «${x.name}» zuletzt geändert (${x.n} Einträge)` });
   }
   // synchronisierte Daten (ASÜ und Mehrfachereignisse laufen über Firebase)
-  try { out.push(...await cloud(key)); } catch (e) { note = cloudMsg(e); }
+  try { const c = await cloud(key); out.push(...c); if (c.fehler) note = cloudMsg(c.fehler); } catch (e) { note = cloudMsg(e); }
   const seen = new Set(); // Notfall steht im ASÜ-Protokoll und im Journal: nur einmal zeigen
   rows = out.filter(r => r.t && r.text).filter(r => { const k = r.prio ? 'prio' + Math.round(r.t / 5000) + r.text : r.src + r.t + r.text; if (seen.has(k)) return false; seen.add(k); return true; });
 }
-const cloudMsg = e => e && e.message === 'login' ? 'Einträge von anderen Geräten fehlen: Dieses Gerät ist nicht angemeldet. Einmal in der Atemschutzüberwachung oder den Mehrfachereignissen anmelden, dann erscheinen sie hier.'
-  : e && e.message === 'nofb' ? '' : !navigator.onLine ? 'Offline – es werden nur die Daten dieses Geräts angezeigt.' : 'Einträge von anderen Geräten konnten nicht geladen werden.';
+const cloudMsg = e => e && e.message === 'login' ? 'Einträge von anderen Geräten fehlen: Dieses Gerät ist nicht angemeldet. Einmal auf der Startseite anmelden, dann erscheinen sie hier.'
+  : e && e.message === 'nofb' ? '' : !navigator.onLine ? 'Offline – es werden nur die Daten dieses Geräts angezeigt.'
+  : 'Einträge von anderen Geräten konnten nicht geladen werden' + (e && e.message === 'timeout' ? ' (keine Antwort vom Server). Bitte «Aktualisieren» tippen.' : e && e.code === 'permission-denied' ? ' (kein Zugriff für dieses Konto).' : e && (e.code || e.message) ? ` (${e.code || e.message}).` : '.');
+/* Gleiche Datenbank-Verbindung wie das Journal selbst (Firebase-App «journal», Hänger-Schutz fwfs.js, App Check).
+   Früher startete das Gesamtjournal eine zweite Verbindung ([DEFAULT]) – die kam auf dem iPad oft nicht zum Laufen
+   (Bastian 2026-12-26: «Einträge von anderen Geräten konnten nicht geladen werden», obwohl das Journal synchronisiert war). */
 let FB = null;
 async function cloud(key) {
   const C = window.JR_CONFIG || {}, cfg = C.firebase || C.firebaseSync;
   if (!cfg || !cfg.apiKey) throw new Error('nofb');
-  if (!FB) {
+  const own = J.fb;
+  if (own && own.F && own.fs) FB = own;
+  else if (!FB) {
     const B = 'https://www.gstatic.com/firebasejs/10.12.2/';
     const [appM, A, F] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]));
-    // gleiche App wie ASÜ/Mehrfachereignisse → gleiche Anmeldung auf diesem Gerät
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(cfg);
     const auth = A.getAuth(app);
     const user = await new Promise(r => { const u = A.onAuthStateChanged(auth, x => { u(); r(x); }); });
@@ -58,15 +63,19 @@ async function cloud(key) {
   }
   if (!FB.user || FB.user.isAnonymous) throw new Error('login');
   const { F, fs } = FB, out = [];
-  const grab = async (coll, src) => {
+  // alles gleichzeitig laden (früher eins nach dem anderen → auf dem iPad über der Zeitgrenze)
+  const sub = async (coll, d, s2, map) => { const l = await F.getDocs(F.collection(fs, coll, d.id, s2)); l.docs.forEach(x => out.push(map(x.data()))); };
+  const grab = async (coll, s2, map) => {
     const q = await F.getDocs(F.query(F.collection(fs, coll), F.where('fw', '==', key)));
-    for (const d of q.docs) { const l = await F.getDocs(F.collection(fs, coll, d.id, 'log')); l.docs.forEach(x => { const v = x.data(); out.push({ t: v.t, src, text: v.text, by: v.dev, prio: !!v.prio }); }); }
+    await Promise.all(q.docs.map(d => sub(coll, d, s2, map)));
   };
-  const fotos = async () => {
-    const q = await F.getDocs(F.query(F.collection(fs, 'bi_einsaetze'), F.where('fw', '==', key)));
-    for (const d of q.docs) { const l = await F.getDocs(F.collection(fs, 'bi_einsaetze', d.id, 'fotos')); l.docs.forEach(x => { const v = x.data(); out.push({ t: v.t, src: 'bild', text: `Foto «${v.name}»${v.src === 'qr' ? ' (per QR)' : ''}`, by: v.by }); }); }
-  };
-  await Promise.race([Promise.all([grab('einsaetze', 'asue'), grab('mf_ereignisse', 'mf'), fotos()]), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 10000))]);
+  const log = src => v => ({ t: v.t, src, text: v.text, by: v.dev, prio: !!v.prio });
+  const foto = v => ({ t: v.t, src: 'bild', text: `Foto «${v.name}»${v.src === 'qr' ? ' (per QR)' : ''}`, by: v.by });
+  const teile = [grab('einsaetze', 'log', log('asue')), grab('mf_ereignisse', 'log', log('mf')), grab('bi_einsaetze', 'fotos', foto)];
+  // Ein Teil mit Fehler blockiert die anderen nicht; Meldung nur, wenn wirklich etwas fehlt
+  const res = await Promise.race([Promise.allSettled(teile), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 25000))]);
+  const bad = res.find(x => x.status === 'rejected');
+  if (bad) { try { console.warn('Gesamtjournal', bad.reason); } catch (e) {} out.fehler = bad.reason; }
   return out;
 }
 
