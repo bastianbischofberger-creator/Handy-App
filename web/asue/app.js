@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.22.0';
+const VERSION = '3.22.1';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -306,7 +306,7 @@ function card(T) {
   const MY = mayIs(T) ? mayM() : null;
   return `<article class="card${T.rett ? ' rett' : ''}${T.vb ? ' vb' : ''}${inNot ? ' innot' : ''}${MY ? ' may' : ''}" id="c-${T.id}" data-id="${T.id}">${MY ? `<div class="maybar"><span>⚠ MAYDAY</span><b data-may="${+MY.t}">${FWMayday.uhr(Date.now() - MY.t)}</b></div>` : ''}${inNot ? `<div class="innotbar">⚠ IN NOT – Rettungstrupp ${esc(T.inNot)} unterwegs</div>` : ''}
   <header><div class="nr">${esc(T.nr)}${window.ASUE_ICONS ? `<span class="nri">${window.ASUE_ICONS.html(aufKeys(T))}</span>` : ''}</div><div class="hd">
-    <div class="auftrag">${T.rett ? `<span class="rtag" title="Rettungstrupp">${AXE}<span>Rettungstrupp</span></span> ` : ''}${T.vb ? `<span class="vtag" title="VB-AS · Verantwortungsbereich Atemschutz (Führungsperson mit Atemschutz)">VB<span>-Atemschutz</span></span> ` : ''}${T.fuer && (T.status === 'innen' || T.status === 'rueckzug') ? `<span class="notf" title="Atemschutznotfall für ${/^\d/.test(T.fuer) ? 'Trupp ' : ''}${esc(T.fuer)}">NOTFALL ${/^\d/.test(T.fuer) ? 'T' + esc(T.fuer) : '?'}</span> ` : ''}${esc(aufText(T) || 'Kein Auftrag erfasst')}</div>
+    <div class="auftrag">${T.rett ? `<span class="rtag" title="Rettungstrupp">${AXE}<span>Rettungstrupp</span></span> ` : ''}${T.vb ? `<span class="vtag" title="VB-Atemschutz (Führungsperson mit Atemschutz)">VB<span>-Atemschutz</span></span> ` : ''}${T.fuer && (T.status === 'innen' || T.status === 'rueckzug') ? `<span class="notf" title="Atemschutznotfall für ${/^\d/.test(T.fuer) ? 'Trupp ' : ''}${esc(T.fuer)}">NOTFALL ${/^\d/.test(T.fuer) ? 'T' + esc(T.fuer) : '?'}</span> ` : ''}${esc(aufText(T) || 'Kein Auftrag erfasst')}</div>
     <div class="row">${T.stock && T.status !== 'draussen' ? `<button type="button" class="stk" data-a="stock">${esc(T.stock)}</button>` : ''}${T.by ? (mine(T) ? `<span class="own me" title="Überwacht von ${esc(ownerName(T))} (du)">${esc(ownerShort(T))}</span>` : `<button type="button" class="own" data-a="take" title="Überwacht von ${esc(ownerName(T))} – antippen, um den Trupp selbst zu übernehmen">${esc(ownerShort(T))}</button>`) : ''}<span class="kanal"><span class="fw">Funk </span>${esc(T.kanal || '–')}</span>${T.runde > 1 ? `<span class="kanal">${T.runde}. Einsatz</span>` : ''}${eqHtml(T)}<span class="st st-${T.status}">${STL[T.status]}</span><span class="lbl d">Druckkontrolle fällig</span><span class="lbl a">RÜCKZUG!</span></div></div></header>
   <table class="mt"><thead><tr><th>Name</th><th>Start</th><th>Druck</th><th>bar/Min.</th><th>RZ-Druck</th></tr></thead><tbody>${mem}</tbody></table>
   <div class="kpis"><div><span data-s="Einsatz">Im Einsatz</span><b id="k1-${T.id}">–</b></div><div><span data-s="Kontrolle">Nächste Kontrolle</span><b id="k2-${T.id}">–</b></div><div><span id="k3l-${T.id}" data-s="${T.status === 'draussen' ? 'Raus' : 'Rückzug'}">${T.status === 'draussen' ? 'Raus um' : 'Rückzug spätestens'}</span><b><i class="k3t" id="k3t-${T.id}"></i><em id="k3-${T.id}">–</em></b></div></div>

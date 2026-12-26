@@ -286,7 +286,7 @@ label select+input{margin-top:6px}
 .compact .rtag span{display:none}
 /* VB-AS (Verantwortungsbereich Atemschutz) – Führungsperson mit Atemschutz, violett */
 :root{--vb:#7a2bb8}
-.chks{display:flex;flex-wrap:wrap;gap:0 22px}.chk.vbc input{accent-color:var(--vb)}
+.chks{display:flex;flex-wrap:wrap;align-items:center;gap:0 28px;margin:2px 0 12px}.chks .chk{display:flex;margin:0;width:auto;flex:0 0 auto}.chk.vbc input{accent-color:var(--vb)}
 .vbi{display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;font-size:11px;letter-spacing:.02em;line-height:1;padding:3px 4px;border-radius:4px;background:var(--vb);color:#fff}
 .chk .vbi{font-size:13px;padding:4px 6px}
 .vtag{display:inline-flex;align-items:center;font-size:13px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--vb);color:#fff;white-space:nowrap}
@@ -440,7 +440,7 @@ label select+input{margin-top:6px}
     <div class="fld"><span class="lab">Funkkanal</span><div class="pick" id="kChips"></div><input name="kanal" placeholder="Kanal eingeben" hidden></div>
   </div>
   <div class="chks"><label class="chk"><input type="checkbox" name="rett"> <i class="axe rt" aria-hidden="true"></i> Rettungstrupp (Sicherheitstrupp)</label>
-  <label class="chk vbc"><input type="checkbox" name="vb"> <i class="vbi" aria-hidden="true">VB</i> VB-AS (Verantwortungsbereich-AS)</label></div>
+  <label class="chk vbc"><input type="checkbox" name="vb"> <i class="vbi" aria-hidden="true">VB</i> VB-Atemschutz</label></div>
   <div class="fld"><span class="lab">Ausrüstung</span><div class="pick eqpick" id="eqPick"></div></div>
   <label>Auftrag<select name="aufSel"></select><input name="auftrag" placeholder="Auftrag eingeben" hidden><input name="zusatz" placeholder="Zusatzinfo (optional), z. B. Wohnung links, Person vermisst" hidden></label>
   <div class="fld"><span class="lab">Stockwerk</span><div class="pick" id="sChips"></div><input name="stock" placeholder="Ort eingeben, z. B. Treppenhaus" hidden></div>
@@ -628,7 +628,7 @@ label select+input{margin-top:6px}
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
-<script src="app.js?v=3.22.0&amp;fs=1"></script>
+<script src="app.js?v=3.22.1&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
