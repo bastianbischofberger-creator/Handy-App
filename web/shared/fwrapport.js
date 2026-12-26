@@ -256,7 +256,7 @@
 .fwt{display:inline-flex;flex-direction:column;align-items:flex-start;max-width:100%;min-width:0;border-radius:.3em;padding:.12em .4em;background:#2c5f8f;color:#fff;font-weight:700;line-height:1.15}
 .fwt .l1{display:inline-flex;align-items:baseline;gap:.35em;white-space:nowrap}.fwt .l1 b{font-size:1.05em}.fwt small{font-size:.8em;font-weight:600;opacity:.92}.fwt small.k{border-left:.08em solid rgba(255,255,255,.55);padding-left:.35em}
 .fwt .au{font-size:.72em;font-weight:500;opacity:.95;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fwt.bereit{background:#26313d}.fwt.low{background:#b45309}.fwt.rz{background:#f2b705;color:#111;animation:fwtB 1s steps(2) infinite}.fwt.rz small.k{border-color:rgba(0,0,0,.4)}
+.fwt.vb{background:#7a2bb8}.fwt.bereit{background:#26313d}.fwt.bereit.vb{background:#7a2bb8}.fwt .vbi{font-style:normal;font-weight:800;font-size:.7em;padding:.1em .25em;border-radius:.2em;background:#fff;color:#7a2bb8;align-self:center}.fwt.low{background:#b45309}.fwt.rz{background:#f2b705;color:#111;animation:fwtB 1s steps(2) infinite}.fwt.rz small.k{border-color:rgba(0,0,0,.4)}
 .fwt.nf{background:#c8102e;color:#fff;outline:.15em solid #fff}.fwt.may{background:#16181a;color:#ffe600;outline:.18em solid #ffe600}
 .fwt .lab{font-size:.8em;font-weight:800;letter-spacing:.04em}
 @keyframes fwtB{50%{opacity:.55}}
@@ -268,8 +268,8 @@
     const e = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const nr = (a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true });
     const chip = (t, ber) => { const lab = t.may ? 'MAYDAY' : t.not ? 'NOTFALL' : t.rz ? 'RÜCKZUG' : '';
-      const c = t.may ? ' may' : t.not ? ' nf' : t.rz ? ' rz' : ber ? ' bereit' : t.p != null && t.p < 100 ? ' low' : '';
-      return `<span class="fwt${c}"><span class="l1"><b>${t.rett ? '🪓 ' : ''}${e(t.nr)}</b>${t.p != null ? `<small>${e(t.p)} bar</small>` : ''}${t.kanal ? `<small class="k">${e(t.kanal)}</small>` : ''}${lab ? `<span class="lab">${lab}</span>` : ''}</span>${t.auftrag ? `<span class="au">${e(t.auftrag)}</span>` : ''}</span>`; };
+      const c = (t.may ? ' may' : t.not ? ' nf' : t.rz ? ' rz' : ber ? ' bereit' : t.p != null && t.p < 100 ? ' low' : '') + (t.vb ? ' vb' : '');
+      return `<span class="fwt${c}"><span class="l1">${t.vb ? '<i class="vbi">VB</i>' : ''}<b>${t.rett ? '🪓 ' : ''}${e(t.nr)}</b>${t.p != null ? `<small>${e(t.p)} bar</small>` : ''}${t.kanal ? `<small class="k">${e(t.kanal)}</small>` : ''}${lab ? `<span class="lab">${lab}</span>` : ''}</span>${t.auftrag ? `<span class="au">${e(t.auftrag)}</span>` : ''}</span>`; };
     const fl = A.floors.map(String), T = (A.trupps || []).slice().sort(nr), egI = fl.findIndex(f => /^(eg|erdgeschoss|parterre)$/i.test(f.replace(/\s+/g, '')));
     const hasDach = /^dach/i.test(fl[fl.length - 1] || '');
     let h = '<div class="fwbau">' + (hasDach ? '' : '<div class="ro"></div>');

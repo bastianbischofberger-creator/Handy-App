@@ -145,7 +145,7 @@
       const may = M ? { t: M.t, nr: MT ? MT.nr || '' : M.nr || '', stock: MT ? MT.stock || '' : M.stock || '' } : null;
       // Haus wie im Einsatzleiter (Bastian 2026-12-25): Stockwerk, tiefster Druck, Funkkanal und Auftrag pro Trupp – nie Namen
       const druck = t => { const ps = (t.members || []).map(m => m && m.readings && m.readings.length ? m.readings[m.readings.length - 1].p : null).filter(p => typeof p === 'number'); return ps.length ? Math.min(...ps) : null; };
-      const basis = t => ({ nr: t.nr || '', auftrag: [t.auftrag, t.zusatz].filter(Boolean).join(' – ').slice(0, 160), kanal: String(t.kanal || '').slice(0, 20), p: druck(t), ...(t.rett ? { rett: true } : {}) });
+      const basis = t => ({ nr: t.nr || '', auftrag: [t.auftrag, t.zusatz].filter(Boolean).join(' – ').slice(0, 160), kanal: String(t.kanal || '').slice(0, 20), p: druck(t), ...(t.rett ? { rett: true } : {}), ...(t.vb ? { vb: true } : {}) });
       const floors = String(S.src.floors || S.src.floorsDef || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach').split(',').map(f => f.trim()).filter(Boolean).slice(0, 20);
       return { innen: inn.length, total: T.length, bereit: T.filter(t => t.status === 'bereit').length, draussen: T.filter(t => t.status === 'draussen').length, floors, notfall: inn.some(t => t.inNot), ...(may ? { may } : {}),
         trupps: inn.map(t => ({ ...basis(t), stock: t.stock || '', rz: t.status === 'rueckzug', tIn: t.tIn || null, not: !!t.inNot, ...(may && may.nr && String(may.nr) === String(t.nr) ? { may: true } : {}) })),

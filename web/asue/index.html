@@ -284,6 +284,17 @@ label select+input{margin-top:6px}
 .tbg .axe{width:25px;height:19px}.zone.rz>.axe{color:var(--rt);width:28px;height:21px}.rtag .axe{width:22px;height:17px}
 .zone.rz{background:color-mix(in srgb,var(--rt) 14%,transparent);border:2px solid var(--rt);border-radius:10px;padding:6px 8px;color:var(--ink);font-weight:600}
 .compact .rtag span{display:none}
+/* VB-AS (Verantwortungsbereich Atemschutz) – Führungsperson mit Atemschutz, violett */
+:root{--vb:#7a2bb8}
+.chks{display:flex;flex-wrap:wrap;gap:0 22px}.chk.vbc input{accent-color:var(--vb)}
+.vbi{display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;font-size:11px;letter-spacing:.02em;line-height:1;padding:3px 4px;border-radius:4px;background:var(--vb);color:#fff}
+.chk .vbi{font-size:13px;padding:4px 6px}
+.vtag{display:inline-flex;align-items:center;font-size:13px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--vb);color:#fff;white-space:nowrap}
+.card.vb{border-color:var(--vb);border-width:3px}.card.vb header{background:var(--vb);color:#fff}.card.vb header .auftrag{color:#fff}.card.vb header .kanal{background:#fff;color:var(--vb);border-color:#fff}.card.vb header .stk{background:#fff;color:var(--vb)}.card.vb .vtag{background:#fff;color:var(--vb)}.card.vb header .eqs{color:#fff}
+.card.vb.due{border-color:var(--warn)}.card.vb.alarm{border-color:var(--red)}.card.vb.alarm header{background:var(--red)}
+.tbg.vb{background:var(--vb);color:#fff;display:inline-flex;align-items:center;gap:3px}.tbg.vb.bereit{background:var(--vb);color:#fff;border:0}.tbg.vb.rueckzug{background:var(--warn);color:#1a1a1a;box-shadow:inset 0 0 0 3px var(--vb)}.tbg.vb.alarm{background:var(--red)}
+.tbg.vb .vbi{background:#fff;color:var(--vb)}
+.compact .vtag span{display:none}
 /* Kompakt v2: 9 Trupps + Gebäude auf einem iPad-Bildschirm */
 .kpis b i,.kpis b em{font-style:normal}
 .compact .board{grid-template-columns:205px minmax(0,1fr);gap:10px}
@@ -428,7 +439,8 @@ label select+input{margin-top:6px}
     <label>Trupp-Nr.<input name="nr" required></label>
     <div class="fld"><span class="lab">Funkkanal</span><div class="pick" id="kChips"></div><input name="kanal" placeholder="Kanal eingeben" hidden></div>
   </div>
-  <label class="chk"><input type="checkbox" name="rett"> <i class="axe rt" aria-hidden="true"></i> Rettungstrupp (Sicherheitstrupp)</label>
+  <div class="chks"><label class="chk"><input type="checkbox" name="rett"> <i class="axe rt" aria-hidden="true"></i> Rettungstrupp (Sicherheitstrupp)</label>
+  <label class="chk vbc"><input type="checkbox" name="vb"> <i class="vbi" aria-hidden="true">VB</i> VB-AS (Verantwortungsbereich-AS)</label></div>
   <div class="fld"><span class="lab">Ausrüstung</span><div class="pick eqpick" id="eqPick"></div></div>
   <label>Auftrag<select name="aufSel"></select><input name="auftrag" placeholder="Auftrag eingeben" hidden><input name="zusatz" placeholder="Zusatzinfo (optional), z. B. Wohnung links, Person vermisst" hidden></label>
   <div class="fld"><span class="lab">Stockwerk</span><div class="pick" id="sChips"></div><input name="stock" placeholder="Ort eingeben, z. B. Treppenhaus" hidden></div>
@@ -616,7 +628,7 @@ label select+input{margin-top:6px}
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
-<script src="app.js?v=3.21.2&amp;fs=1"></script>
+<script src="app.js?v=3.22.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
