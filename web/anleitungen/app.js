@@ -10,7 +10,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nrm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const L = (window.ANLEITUNGEN || []).filter(a => a && a.id && Array.isArray(a.schritte));
-const bild = (a, i) => a.schritte[i].foto ? `bilder/${encodeURIComponent(a.id)}-${i + 1}.jpg` : '';
+const bild = (a, i) => a.schritte[i].foto ? `bilder/${encodeURIComponent(a.id)}-${i + 1}.jpg${window.ANLEITUNGEN_BILDER ? '?v=' + encodeURIComponent(window.ANLEITUNGEN_BILDER) : ''}` : '';
 // Symbol der Anleitung (SVG-Pfade aus inhalt.js, eigener Inhalt aus dem Repo) auf farbigem Grund
 const ico = (a, cls) => `<span class="ico ${cls || ''}" style="--ac:${esc(a.farbe || '#1f5f8b')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${/^[\s<>a-zA-Z0-9=".,\- \/]*$/.test(a.svg || '') ? a.svg : ''}</svg></span>`;
 const sicher = u => /^(\.\.\/|\.\/|[a-z0-9_-]+\/|https:\/\/)/i.test(u || '') && !/^javascript:/i.test(u) ? u : '../start/';
