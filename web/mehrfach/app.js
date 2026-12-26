@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.31.0';
+const VERSION = '0.31.1';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -1722,3 +1722,6 @@ boot();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 window.__MF = { S, A, go, journalSync, JS, setBE: b => { BE = b; }, SY, put: (c, id, o) => BE.put(S.eid, c, id, o), openPick, renderPick, transportFrei, openAbg, resOf, personal, mittel, freeM, saveA, render, imDepot, pk: () => PK };
 })();
+
+/* Grad beim Personal: grosse Knöpfe statt Auswahlfeld (Bastian 2026-12-26), das versteckte #spR bleibt die Quelle. */
+{ const g = document.getElementById('spRSeg'); if (g) g.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; document.getElementById('spR').value = b.dataset.v; g.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }); }); }

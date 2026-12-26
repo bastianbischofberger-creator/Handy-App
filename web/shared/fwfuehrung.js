@@ -134,6 +134,9 @@
 .fwfo-ed label{display:block;font-size:14px;font-weight:600;color:var(--mute,#5b6166);margin:0 0 10px}
 .fwfo-ed .box label:last-child,.fwfo-ed .fwfo-a label:last-of-type{margin-bottom:0}
 .fwfo-ed .row{display:flex;gap:6px;align-items:flex-end;margin-bottom:8px}.fwfo-ed .row label{flex:1;margin:0}
+.fwfo-ed .fwfo-segl{font-size:14px;font-weight:600;color:var(--mute,#5b6166);margin:0 0 6px}
+.fwfo-seg{display:flex;gap:8px}.fwfo-seg button{flex:1 1 0;min-height:52px;font-size:17px;font-weight:500;padding:6px 8px}
+.fwfo-seg button.on{border:3px solid var(--red,#c8102e);font-weight:800;color:var(--ink,#16181a);background:var(--card,#fff)}
 .fwfo-ed .x{flex:none;width:46px;min-height:46px;padding:0;font-size:20px;color:var(--red,#c8102e)}
 .fwfo-ed .add{align-self:flex-start;min-height:40px;font-size:15px}
 .fwfo-ed .fwfo-a{gap:0;padding:12px 14px}
@@ -206,7 +209,7 @@
         <label style="flex:0 0 150px;margin:0">${e.neu ? 'Gilt ab' : 'Änderung gilt ab'}<input type="time" data-k="giltAb" value="${esc(e.giltAb)}" aria-label="Gilt ab (Uhrzeit)"></label></div>
       <section><h3>GESAMTEINSATZLEITUNG</h3><div class="g"><div class="box">
         <label>Gesamteinsatzleiter${inp('gel', e.gel, 'Name', 'Gesamteinsatzleiter', P)}</label>
-        <label>Organisation<select data-k="gelOrg" aria-label="Organisation des Gesamteinsatzleiters">${[...new Set(['Polizei', 'Feuerwehr', e.gelOrg].filter(Boolean))].map(o => `<option${o === e.gelOrg ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label></div></div></section>
+        <div class="fwfo-segl">Organisation</div><div class="fwfo-seg" role="radiogroup" aria-label="Organisation des Gesamteinsatzleiters">${[...new Set(['Polizei', 'Feuerwehr', e.gelOrg].filter(Boolean))].map(o => `<button type="button" role="radio" data-org="${esc(o)}" aria-checked="${o === e.gelOrg}"${o === e.gelOrg ? ' class="on"' : ''}>${esc(o)}</button>`).join('')}</div></div></div></section>
       <section><h3>BEREICHSLEITER</h3><div class="g">
         <div class="box fw"><label>Bereichsleiter Feuerwehr${inp('bl', e.bl, 'Name', 'Bereichsleiter Feuerwehr', P)}</label>
           <label>Stellvertretung${inp('blStv', e.blStv, 'Name', 'Stellvertretung Bereichsleiter Feuerwehr', P)}</label></div>
@@ -232,6 +235,7 @@
     if (k === 'stv') a.stv[+i.dataset.j] = i.value; else a[k] = i.value;
   }
   function onClick(ev) {
+    { const g = ev.target.closest('[data-org]'); if (g && ed) { ed.gelOrg = g.dataset.org; g.parentNode.querySelectorAll('[data-org]').forEach(b => { const on = b === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); return; } }   // grosse Knöpfe statt Auswahlfeld (Bastian 2026-12-26)
     const b = ev.target.closest('[data-fo]'); if (!b || !O) return;
     const act = b.dataset.fo, f = clean(O.get());
     if (act === 'pdf') { const x = f.fassungen.find(y => y.nr === +b.dataset.nr); if (x && O.pdf) O.pdf(x); return; }
