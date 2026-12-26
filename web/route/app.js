@@ -2,7 +2,11 @@
    Route ab Depot(s) zum Einsatzort. Berücksichtigt zeitlich begrenzte Strassensperren (mit optionaler Umleitung)
    und die Vorgabe «Bahnübergänge meiden». Routing: Valhalla (valhalla1.openstreetmap.de, FOSSGIS),
    Bahnübergänge: OpenStreetMap über die Overpass-API. Gemeinsame Daten: Firestore config/routing. */
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
+// Navi zum Auftrag: route/?nav=lat,lng&n=Bezeichnung – nur die Navigation, ab eigenem Standort, ohne Anmeldung (Handy-Seite Mehrfachereignis)
+const NAVQ = (() => { const q = new URLSearchParams(location.search), m = (q.get('nav') || '').match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
+  return m ? { lat: +m[1], lng: +m[2], label: (q.get('n') || 'Einsatzort').slice(0, 120) } : null; })();
+if (NAVQ) document.body.classList.add('navmode');
 const CFG = window.RT_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const VALHALLA = 'https://valhalla1.openstreetmap.de/route';
@@ -75,8 +79,24 @@ async function boot() {
     auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
     try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); } catch (e) { fs = F.getFirestore(app); }
     ref = F.doc(fs, 'config', 'routing');
-  } catch (e) { $('#sync').textContent = 'Keine Verbindung'; msg('Beim ersten Öffnen braucht es Internet.'); return; }
+  } catch (e) { if (NAVQ) { NVM.sp = 'ohne'; return nvReady(); } $('#sync').textContent = 'Keine Verbindung'; msg('Beim ersten Öffnen braucht es Internet.'); return; }
+  if (NAVQ) return nvBoot(appM);
   A.onAuthStateChanged(auth, u => { S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync(); if (S.user) start(); });
+}
+// Navi-Modus: mit Konto die gemeinsamen Sperren lesen; sonst über die anonyme Anmeldung der Handy-Seite (gleicher App-Name → gleiche Anmeldung)
+async function nvBoot(appM) {
+  const withT = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+  let u = null; try { await withT(auth.authStateReady(), 5000); u = auth.currentUser; } catch (e) {}
+  let db = fs;
+  if (!u || u.isAnonymous) try {
+    const app2 = appM.getApps().find(x => x.name === 'mf-checkin') || appM.initializeApp(CFG.firebase, 'mf-checkin'), au2 = A.getAuth(app2);
+    await A.setPersistence(au2, A.browserLocalPersistence).catch(() => {});
+    await withT(au2.authStateReady(), 5000); if (!au2.currentUser) await withT(A.signInAnonymously(au2), 10000);
+    db = F.getFirestore(app2);
+  } catch (e) { NVM.sp = 'ohne'; return nvReady(); }
+  try { const d = await withT(F.getDoc(F.doc(db, 'config', 'routing')), 8000); applyD(d); NVM.sp = 'ok'; }
+  catch (e) { NVM.sp = 'ohne'; }
+  nvReady();
 }
 $('#fLogin').addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target; $('#lErr').textContent = '';
@@ -86,11 +106,11 @@ $('#fLogin').addEventListener('submit', async e => {
 let started = false;
 function start() {
   if (started) return; started = true;
-  F.onSnapshot(ref, d => {
-    const v = d.exists() ? d.data() : {};
-    D = { depots: v.depots || [], sperren: (v.sperren || []).map(s => ({ ...s, pts: decL(s.pts), uml: decL(s.uml) })), bahn: { meiden: v.bahn ? v.bahn.meiden !== false : true, list: (v.bahn && v.bahn.list) || [] } };
-    S.err = ''; sync(); renderAll();
-  }, fail);
+  F.onSnapshot(ref, d => { applyD(d); S.err = ''; sync(); renderAll(); }, fail);
+}
+function applyD(d) {
+  const v = d.exists() ? d.data() : {};
+  D = { depots: v.depots || [], sperren: (v.sperren || []).map(s => ({ ...s, pts: decL(s.pts), uml: decL(s.uml) })), bahn: { meiden: v.bahn ? v.bahn.meiden !== false : true, list: (v.bahn && v.bahn.list) || [] } };
 }
 // Firestore kennt keine verschachtelten Listen → Punkte als {la, lo} speichern
 const encL = a => a ? a.map(p => ({ la: p[0], lo: p[1] })) : null;
@@ -355,6 +375,7 @@ function navStop() {
   [NV.me, NV.line, NV.done].forEach(l => l && l.remove()); NV.me = NV.line = NV.done = null;
   document.body.classList.remove('nav'); ['navTop', 'navBot', 'navWarn'].forEach(i => $('#' + i).hidden = true);
   setTimeout(() => { map.invalidateSize(); drawRoutes(); }, 60);
+  if (NAVQ) nvShow();
 }
 function navPos(p) {
   if (!NV.on) return; const r = NV.r, me = [p.coords.latitude, p.coords.longitude]; NV.pos = me;
@@ -396,9 +417,45 @@ $('#tabs').addEventListener('click', e => {
 });
 setInterval(() => { renderSperren(); drawBase(); }, 60000); // Sperren werden zur richtigen Zeit aktiv bzw. verschwinden
 
-fwZiel(true); renderAll(); boot();
+/* ---------- Navi zum Auftrag (?nav=…) ---------- */
+const NVM = { sp: null, gps: null, gpsErr: '', r: null, err: '', busy: false };
+const nvBack = () => { if (history.length > 1) history.back(); else { try { window.close(); } catch (e) {} setTimeout(() => { location.href = '../mehrfach/checkin.html'; }, 300); } };
+const nvExtern = () => /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? `https://maps.apple.com/?daddr=${NAVQ.lat},${NAVQ.lng}&dirflg=d` : `https://www.google.com/maps/dir/?api=1&destination=${NAVQ.lat},${NAVQ.lng}&travelmode=driving`;
+function nvShow() {
+  const c = $('#nvCard'), r = NVM.r;
+  const st = NVM.err ? `<div class="errl">${esc(NVM.err)}</div>` : r ? `<p class="nvsum"><b>${Math.round(r.min)} Min</b> · ${r.km.toFixed(1)} km</p>`
+    : `<p class="mute">${NVM.gps ? 'Route wird berechnet …' : NVM.gpsErr ? '' : 'Eigener Standort wird gesucht …'}</p>`;
+  const notes = [NVM.gpsErr && `<div class="errl">${esc(NVM.gpsErr)}</div>`, r && r.used.length && `<div class="small okl">Über Umleitung: ${esc(r.used.join(', '))}</div>`,
+    ...(r ? r.warn : []).map(w => `<div class="warnl">${esc(w)}</div>`),
+    NVM.sp === 'ohne' && r && '<p class="small mute" style="margin:0">Strassensperren und Bahnübergänge konnten nicht geladen werden – Route ohne diese Vorgaben.</p>'].filter(Boolean).join('');
+  c.innerHTML = `<span class="mute small">Navigation zum Auftrag</span><h2>${esc(NAVQ.label)}</h2>${st}${notes}
+    <button type="button" class="pri big" id="nvGo" ${r ? '' : 'disabled'}>▶ Navigation starten</button>
+    <div class="btns"><button type="button" id="nvBack">Zurück zum Auftrag</button><a class="btn" id="nvExt" href="${nvExtern()}" target="_blank" rel="noopener">Andere Karten-App</a></div>`;
+  c.hidden = false;
+  $('#nvGo').onclick = () => { c.hidden = true; navStart(NVM.r); };
+  $('#nvBack').onclick = nvBack;
+}
+function nvReady() { if (NVM.sp == null) NVM.sp = 'ohne'; nvRoute(); }
+async function nvRoute() {
+  if (!NVM.gps || NVM.sp == null || NVM.busy || NVM.r) return nvShow();
+  NVM.busy = true; NVM.err = ''; nvShow();
+  try { NVM.r = await routeFrom({ lat: NVM.gps[0], lng: NVM.gps[1], name: 'Standort' }); routes = [NVM.r]; selR = 0; drawRoutes(); drawBase(); }
+  catch (e) { NVM.err = !navigator.onLine ? 'Kein Internet – Route kann nicht berechnet werden. «Andere Karten-App» benutzen.' : e.code === 442 || /No path/i.test(e.message || '') ? 'Kein Weg gefunden. «Andere Karten-App» benutzen.' : 'Route konnte nicht berechnet werden. «Andere Karten-App» benutzen.'; }
+  NVM.busy = false; nvShow();
+}
+function nvInit() {
+  ziel = { lat: NAVQ.lat, lng: NAVQ.lng, label: NAVQ.label }; map.setView([ziel.lat, ziel.lng], 15); drawBase(); nvShow();
+  setTimeout(() => map.invalidateSize(), 60);
+  if (!navigator.geolocation) { NVM.gpsErr = 'Dieses Gerät liefert keinen Standort. «Andere Karten-App» benutzen.'; return nvShow(); }
+  navigator.geolocation.getCurrentPosition(p => { NVM.gps = [p.coords.latitude, p.coords.longitude]; nvRoute(); },
+    e => { NVM.gpsErr = e.code === 1 ? 'Standort nicht erlaubt. In den Einstellungen freigeben oder «Andere Karten-App» benutzen.' : 'Kein GPS-Empfang. Nochmals versuchen oder «Andere Karten-App» benutzen.'; nvShow(); },
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
+}
+
+if (NAVQ) nvInit(); else fwZiel(true);
+renderAll(); boot();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 window.RT_VERSION = VERSION;
-window.RT_TEST = { navStart, navStop };  // nur für automatische Tests
+window.RT_TEST = { navStart, navStop, NVM };  // nur für automatische Tests

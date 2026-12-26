@@ -162,7 +162,8 @@
   const frei = app => APPS.some(a => a.id === app && a.frei);
   const allows = (z, app) => !z || z.admin || frei(app) || (z.adminAls && app === 'einstellungen') || (z.aktiv !== false && Array.isArray(z.apps) && z.apps.includes(app));
   const me = document.currentScript;
-  const APP = me && me.dataset ? me.dataset.app || '' : '';
+  // Navi zum Auftrag (route/?nav=…, aus der Handy-Seite des Mehrfachereignisses): für alle offen, auch ohne Recht auf «Route & Sperren»
+  const APP = me && me.dataset ? (me.dataset.app === 'route' && /[?&]nav=/.test(location.search) ? '' : me.dataset.app || '') : '';
 
   /* Firestore-REST: Felder in einfache Werte umwandeln */
   function val(v) {
