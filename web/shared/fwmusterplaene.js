@@ -7,17 +7,17 @@
 const base = new URL('./', document.currentScript ? document.currentScript.src : location.href).href;
 const L = [
   { id: 'muster-mfh-rheineck', name: 'MUSTER Mehrfamilienhaus Hauptstrasse 12', typ: 'Wohnen', adr: 'Hauptstrasse 12, 9424 Rheineck', lat: 47.46695, lng: 9.59135, radius: 60, geo: 'punkt',
-    tags: ['Schlüsseldepot', 'Photovoltaik', 'Personen nachts'], bem: '12 Wohnungen, Treppenhaus Mitte, Photovoltaik auf dem Dach (DC-Leitungen Ostseite). Hauptschalter im Keller links.',
+    tags: ['Schlüsselhülse', 'Tiefgarage', 'Photovoltaik', 'Personen nachts'], bem: '12 Wohnungen, Treppenhaus Mitte, Photovoltaik auf dem Dach (DC-Leitungen Ostseite). Hauptschalter im Keller links.',
     zufahrt: 'Zufahrt über Hauptstrasse, Aufstellfläche ADL vor dem Haus', wasser: 'Hydrant H-112 vor Hauptstrasse 10', kontakt: 'Hauswart (Muster) 071 000 00 01' },
   // Echte Adresse, Inhalt frei erfunden. Geozone = Grundstück Nr. 1272 Thal (amtliche Vermessung, geo.admin.ch, vereinfacht auf ~0.5 m).
   { id: 'muster-wiesental-thal', formate: true, name: 'MUSTER Wiesentalstrasse 10 Thal (Grundstück)', typ: 'Anderes', adr: 'Wiesentalstrasse 10, 9425 Thal', lat: 47.478515, lng: 9.576502, radius: 0, geo: 'flaeche',
     line: [[47.478492, 9.575718], [47.478699, 9.575887], [47.478763, 9.575797], [47.478765, 9.576218], [47.478732, 9.576245], [47.478705, 9.576294], [47.478416, 9.577339], [47.478415, 9.577308], [47.478403, 9.57729], [47.477999, 9.577062], [47.478276, 9.576364]],
     tags: [], bem: 'Testplan: Geozone = Grundstück Nr. 1272 (amtliche Vermessung). Alle übrigen Angaben frei erfunden.',
     zufahrt: 'Wiesentalstrasse (Muster)', wasser: 'Muster - keine Angabe', kontakt: 'Muster - keine Angabe' },
-  { id: 'muster-altersheim-thal', formate: true, name: 'MUSTER Alters- und Pflegeheim Thal', typ: 'Heim', adr: 'Dorfstrasse 30, 9425 Thal', lat: 47.4669, lng: 9.5675, radius: 100, geo: 'punkt',
-    tags: ['BMA', 'Schlüsseldepot', 'Aufzug', 'Personen nachts', 'RWA'], bem: '45 Bewohner, nachts 3 Pflegende. Brandabschnitte pro Stockwerk, horizontale Evakuierung.',
+  { id: 'muster-altersheim-thal', formate: true, name: 'MUSTER Alters- und Pflegeheim Thal', typ: 'Heim / Spital', adr: 'Dorfstrasse 30, 9425 Thal', lat: 47.4669, lng: 9.5675, radius: 100, geo: 'punkt',
+    tags: ['BMA', 'Schlüsselhülse', 'Photovoltaik', 'Aufzug', 'Personen nachts', 'RWA'], bem: '45 Bewohner, nachts 3 Pflegende. Brandabschnitte pro Stockwerk, horizontale Evakuierung.',
     zufahrt: 'Feuerwehrzufahrt Nordseite, BMA-Tableau beim Haupteingang', wasser: 'Hydranten H-301 und H-302', kontakt: 'Heimleitung (Muster) 071 000 00 02' },
-  { id: 'muster-lager-buriet', name: 'MUSTER Gewerbe- und Lagerhalle Buriet', typ: 'Gewerbe', adr: 'Buriet, 9425 Thal', lat: 47.4730, lng: 9.5605, radius: 150, geo: 'punkt',
+  { id: 'muster-lager-buriet', name: 'MUSTER Gewerbe- und Lagerhalle Buriet', typ: 'Gewerbe / Industrie', adr: 'Buriet, 9425 Thal', lat: 47.4730, lng: 9.5605, radius: 150, geo: 'punkt',
     tags: ['BMA', 'Sprinkler', 'Gefahrstoffe', 'RWA'], bem: 'Lager mit Farben und Lösungsmitteln (Raum 3). Sprinklerzentrale Westseite.',
     zufahrt: 'Tor 1 (Süd), Umfahrung möglich', wasser: 'Löschwasserbecken 300 m³ Westseite', kontakt: 'Betrieb (Muster) 071 000 00 03' },
   { id: 'muster-schule-lutzenberg', name: 'MUSTER Schulhaus Haufen', typ: 'Schule', adr: 'Haufen, 9426 Lutzenberg', lat: 47.4620, lng: 9.5790, radius: 120, geo: 'punkt',
@@ -34,7 +34,7 @@ const L = [
   { id: 'muster-restaurant-staad', name: 'MUSTER Restaurant am See Staad', typ: 'Halle / Versammlung', adr: 'Seestrasse, 9422 Staad', lat: 47.4806, lng: 9.5452, radius: 70, geo: 'punkt',
     tags: ['Gas', 'Personen nachts'], bem: 'Bis 120 Gäste, Terrasse seeseitig. Gastank 2 t hinter der Küche (Ostseite). Fettabscheider im Keller.',
     zufahrt: 'Zufahrt Seestrasse, Aufstellfläche Parkplatz Süd', wasser: 'Hydrant beim Parkplatz (Muster), Saugstelle See', kontakt: 'Wirt (Muster) 071 000 00 11' },
-  { id: 'muster-hafen-altenrhein', name: 'MUSTER Bootshafen Altenrhein', typ: 'Anderes', adr: 'Hafen, 9423 Altenrhein', lat: 47.4888, lng: 9.5585, radius: 150, geo: 'punkt',
+  { id: 'muster-hafen-altenrhein', name: 'MUSTER Bootshafen Altenrhein', typ: 'Gewässer', adr: 'Hafen, 9423 Altenrhein', lat: 47.4888, lng: 9.5585, radius: 150, geo: 'punkt',
     tags: ['Gefahrstoffe', 'Hydrant'], bem: 'Rund 200 Liegeplätze, Tankstelle für Boote am Steg 1 (Benzin/Diesel). Ölwehrmaterial im Container beim Hafenmeister.',
     zufahrt: 'Zufahrt über Hafenstrasse, Slipanlage für Feuerwehrboot', wasser: 'Saugstelle Hafenbecken', kontakt: 'Hafenmeister (Muster) 071 000 00 12' },
   { id: 'muster-flugfeld-altenrhein', name: 'MUSTER Flugfeld Altenrhein', typ: 'Anderes', adr: 'Flugplatz, 9423 Altenrhein', lat: 47.4852, lng: 9.5612, radius: 400, geo: 'punkt',
@@ -47,7 +47,7 @@ const L = [
     tags: ['BMA', 'Schlüsseldepot', 'RWA'], bem: 'Bei Anlässen bis 600 Personen. 4 Notausgänge, Bühne mit Vorhang. Notstrom für Fluchtwege.',
     zufahrt: 'Zufahrt über Schulstrasse, Pausenplatz befahrbar', wasser: 'Hydrant (Muster) beim Haupteingang', kontakt: 'Hauswart (Muster) 071 000 00 15' },
   { id: 'muster-einkauf-thal', name: 'MUSTER Einkaufsmarkt Thal', typ: 'Gewerbe / Industrie', adr: 'Hauptstrasse, 9425 Thal', lat: 47.4683, lng: 9.5612, radius: 80, geo: 'punkt',
-    tags: ['BMA', 'Sprinkler', 'Photovoltaik'], bem: 'Verkaufsfläche 1500 m², Kühlanlage mit Ammoniak im Technikraum (Dach). Photovoltaik auf dem ganzen Dach.',
+    tags: ['BMA', 'Sprinkler', 'Photovoltaik', 'Tiefgarage'], bem: 'Verkaufsfläche 1500 m², Kühlanlage mit Ammoniak im Technikraum (Dach). Photovoltaik auf dem ganzen Dach.',
     zufahrt: 'Anlieferung Rückseite, Kundenparkplatz vorne', wasser: 'Hydrant (Muster) Einfahrt Parkplatz', kontakt: 'Filialleitung (Muster) 071 000 00 16' },
   { id: 'muster-kirche-rheineck', name: 'MUSTER Kirche Rheineck', typ: 'Halle / Versammlung', adr: 'Kirchplatz, 9424 Rheineck', lat: 47.4669, lng: 9.5890, radius: 60, geo: 'punkt',
     tags: ['Schlüsseldepot'], bem: 'Holzdachstuhl, Turm nur über enge Treppe. Kulturgüter: Orgel und Altarbilder (Schutzhüllen in der Sakristei).',
@@ -56,7 +56,7 @@ const L = [
     line: [[47.4678, 9.5888], [47.4682, 9.5935], [47.4661, 9.5946], [47.4655, 9.5897]],
     tags: ['Personen nachts', 'Hydrant'], bem: 'Dichte Bebauung mit Brandmauern nur teilweise, Laubengänge. Früh Riegelstellungen zu den Nachbarhäusern aufbauen.',
     zufahrt: 'Hauptstrasse, Gassen für TLF teils zu schmal', wasser: 'Hydranten (Muster) Hauptstrasse', kontakt: 'Gemeinde (Muster) 071 000 00 18' },
-  { id: 'muster-alter-rhein', name: 'MUSTER Wasserrettung Alter Rhein', typ: 'Anderes', adr: 'Alter Rhein, Rheineck – Altenrhein', lat: 47.4780, lng: 9.5840, radius: 80, geo: 'linie',
+  { id: 'muster-alter-rhein', name: 'MUSTER Wasserrettung Alter Rhein', typ: 'Gewässer', adr: 'Alter Rhein, Rheineck – Altenrhein', lat: 47.4780, lng: 9.5840, radius: 80, geo: 'linie',
     line: [[47.4672, 9.5968], [47.4712, 9.5925], [47.4755, 9.5875], [47.4800, 9.5815], [47.4845, 9.5745], [47.4885, 9.5680]],
     tags: ['Hydrant'], bem: 'Zugänge zum Ufer bei den Brücken und beim Zollamt. Grenzgewässer: Absprache mit Feuerwehr auf der österreichischen Seite.',
     zufahrt: 'Uferweg Rheineck, Einwasserungsstelle beim Hafen Altenrhein', wasser: 'Saugstellen Alter Rhein', kontakt: 'Seerettungsdienst (Muster) 071 000 00 19' },
@@ -67,36 +67,36 @@ const L = [
     tags: ['BMA', 'Schlüsseldepot', 'Aufzug', 'Personen nachts'], bem: '35 Zimmer auf 4 Geschossen, Gäste ortsunkundig. Gästeliste an der Rezeption. Holzbau-Anbau Westseite.',
     zufahrt: 'Zufahrt Hauptstrasse, Aufstellfläche ADL Parkplatz', wasser: 'Hydrant (Muster) Strasse vor dem Hotel', kontakt: 'Rezeption (Muster) 071 000 00 21' },
   /* Autobahn A1 (Lage nach dem Verlauf der A1, Kilometer gerundet) */
-  { id: 'muster-a1-anschluss-rheineck', name: 'MUSTER A1 Anschluss Rheineck', typ: 'Anderes', adr: 'A1 Anschluss Rheineck (85), ca. km 399', lat: 47.4793, lng: 9.5710, radius: 250, geo: 'punkt',
+  { id: 'muster-a1-anschluss-rheineck', name: 'MUSTER A1 Anschluss Rheineck', typ: 'Autobahn / Strasse', adr: 'A1 Anschluss Rheineck (85), ca. km 399', lat: 47.4793, lng: 9.5710, radius: 250, geo: 'punkt',
     tags: [], bem: 'Ein- und Ausfahrten beider Richtungen. Absperrung Rampe durch Polizei. Bei Unfall in den Rampen: Zufahrt entgegen Fahrtrichtung nur nach Freigabe.',
     zufahrt: 'Über Hauptstrasse Rheineck auf die Rampen', wasser: 'Hydranten (Muster) Hauptstrasse beim Kreisel', kontakt: 'Kantonspolizei / Strassenunterhalt (Muster) 071 000 00 31' },
-  { id: 'muster-a1-meggenhus-rheineck', name: 'MUSTER A1 Meggenhus – Rheineck (beide Richtungen)', typ: 'Anderes', adr: 'A1 km 389–399, Ri St. Margrethen und Ri St. Gallen', lat: 47.4747, lng: 9.5300, radius: 60, geo: 'linie',
+  { id: 'muster-a1-meggenhus-rheineck', name: 'MUSTER A1 Meggenhus – Rheineck (beide Richtungen)', typ: 'Autobahn / Strasse', adr: 'A1 km 389–399, Ri St. Margrethen und Ri St. Gallen', lat: 47.4747, lng: 9.5300, radius: 60, geo: 'linie',
     line: [[47.46892,9.444],[47.47008,9.448],[47.46996,9.452],[47.46877,9.456],[47.46674,9.46],[47.46594,9.464],[47.46589,9.468],[47.46646,9.472],[47.46664,9.476],[47.46627,9.48],[47.46529,9.484],[47.46507,9.488],[47.46565,9.492],[47.46728,9.496],[47.46821,9.5],[47.46932,9.504],[47.47023,9.508],[47.47104,9.512],[47.47236,9.516],[47.47368,9.52],[47.4745,9.524],[47.47498,9.528],[47.47556,9.532],[47.47574,9.536],[47.47514,9.54],[47.47444,9.544],[47.47443,9.548],[47.47502,9.552],[47.4766,9.556],[47.47709,9.56],[47.47745,9.564],[47.47814,9.568],[47.47926,9.571]],
     tags: [], bem: 'Abschnitt mit Pannenstreifen. Nächste Mittelstreifen-Überfahrten (Muster) bei Thal und Buchen. Eigensicherung: Fahrzeuge schräg vor die Unfallstelle.',
     zufahrt: 'Ri St. Margrethen ab Anschluss Rorschach, Ri St. Gallen ab Anschluss Rheineck', wasser: 'Kein Hydrant auf der Autobahn: TLF-Wasser, Pendelverkehr', kontakt: 'Kantonspolizei Verkehr (Muster) 071 000 00 32' },
-  { id: 'muster-a1-rheineck-stmargrethen', name: 'MUSTER A1 Rheineck – St. Margrethen (beide Richtungen)', typ: 'Anderes', adr: 'A1 km 399–407, Ri St. Margrethen und Ri St. Gallen', lat: 47.4625, lng: 9.5960, radius: 60, geo: 'linie',
+  { id: 'muster-a1-rheineck-stmargrethen', name: 'MUSTER A1 Rheineck – St. Margrethen (beide Richtungen)', typ: 'Autobahn / Strasse', adr: 'A1 km 399–407, Ri St. Margrethen und Ri St. Gallen', lat: 47.4625, lng: 9.5960, radius: 60, geo: 'linie',
     line: [[47.47926,9.571],[47.48039,9.576],[47.48003,9.58],[47.4783,9.584],[47.47069,9.588],[47.46627,9.592],[47.46248,9.596],[47.46132,9.6],[47.46113,9.604],[47.46113,9.608],[47.46072,9.612],[47.45969,9.616],[47.45769,9.62],[47.45665,9.624],[47.45628,9.628],[47.45581,9.64],[47.45552,9.644],[47.45469,9.648],[47.4530,9.6515]],
     tags: [], bem: 'Abschnitt bis Grenze. Ab km 405 Absprache mit Feuerwehr St. Margrethen (Muster). Lärmschutzwände: Zugang nur über Notausgänge.',
     zufahrt: 'Ri St. Margrethen ab Anschluss Rheineck, Ri St. Gallen ab Anschluss St. Margrethen', wasser: 'TLF-Wasser, Hydranten (Muster) an den Notausgängen', kontakt: 'Kantonspolizei Verkehr (Muster) 071 000 00 33' },
-  { id: 'muster-a1-bruecke-rheineck', name: 'MUSTER A1 Brücke Rheineck', typ: 'Anderes', adr: 'A1 Brücke Rheineck, ca. km 400', lat: 47.4790, lng: 9.5831, radius: 120, geo: 'punkt',
+  { id: 'muster-a1-bruecke-rheineck', name: 'MUSTER A1 Brücke Rheineck', typ: 'Autobahn / Strasse', adr: 'A1 Brücke Rheineck, ca. km 400', lat: 47.4790, lng: 9.5831, radius: 120, geo: 'punkt',
     tags: [], bem: 'Brücke ohne Zugang von unten für Fahrzeuge. Auslaufende Stoffe können in den Bach / Alter Rhein gelangen: Ölsperre bereitstellen.',
     zufahrt: 'Nur von der Autobahn her, Ri St. Margrethen', wasser: 'TLF-Wasser', kontakt: 'Kantonspolizei Verkehr (Muster) 071 000 00 34' },
-  { id: 'muster-a1-meggenhus', name: 'MUSTER A1 Verzweigung Meggenhus', typ: 'Anderes', adr: 'A1 Verzweigung Meggenhus (84), ca. km 389', lat: 47.4695, lng: 9.4455, radius: 300, geo: 'punkt',
+  { id: 'muster-a1-meggenhus', name: 'MUSTER A1 Verzweigung Meggenhus', typ: 'Autobahn / Strasse', adr: 'A1 Verzweigung Meggenhus (84), ca. km 389', lat: 47.4695, lng: 9.4455, radius: 300, geo: 'punkt',
     tags: [], bem: 'Verzweigung mit Zubringer Rorschach (A1.1). Mehrere Ebenen: genaue Fahrbahn und Richtung beim Alarm nachfragen.',
     zufahrt: 'Über Anschluss Rorschach oder St. Gallen-Neudorf', wasser: 'TLF-Wasser, Hydranten (Muster) Meggenhus', kontakt: 'Kantonspolizei Verkehr (Muster) 071 000 00 35' },
-  { id: 'muster-a1-neudorf-meggenhus', name: 'MUSTER A1 St. Gallen-Neudorf – Meggenhus', typ: 'Anderes', adr: 'A1 km 385–389, Ri St. Margrethen und Ri St. Gallen', lat: 47.4541, lng: 9.4280, radius: 60, geo: 'linie',
+  { id: 'muster-a1-neudorf-meggenhus', name: 'MUSTER A1 St. Gallen-Neudorf – Meggenhus', typ: 'Autobahn / Strasse', adr: 'A1 km 385–389, Ri St. Margrethen und Ri St. Gallen', lat: 47.4541, lng: 9.4280, radius: 60, geo: 'linie',
     line: [[47.44040,9.4142],[47.44119,9.416],[47.44722,9.42],[47.45082,9.424],[47.45408,9.428],[47.45687,9.432],[47.46037,9.436],[47.46613,9.44],[47.46892,9.444]],
     tags: [], bem: 'Steigung Richtung St. Gallen. Brücken über die Steinach (Muster). Zufahrt vom Gebiet der Feuerwehr Rheineck-Thal-Lutzenberg nur über Meggenhus.',
     zufahrt: 'Ri St. Gallen ab Verzweigung Meggenhus, Ri St. Margrethen ab Anschluss Neudorf', wasser: 'TLF-Wasser', kontakt: 'Kantonspolizei Verkehr (Muster) 071 000 00 36' },
-  { id: 'muster-a1-stephanshorntunnel', name: 'MUSTER A1 Stephanshorntunnel', typ: 'Anderes', adr: 'A1 Stephanshorntunnel St. Gallen, ca. km 384', lat: 47.4364, lng: 9.4000, radius: 60, geo: 'linie',
+  { id: 'muster-a1-stephanshorntunnel', name: 'MUSTER A1 Stephanshorntunnel', typ: 'Autobahn / Strasse', adr: 'A1 Stephanshorntunnel St. Gallen, ca. km 384', lat: 47.4364, lng: 9.4000, radius: 60, geo: 'linie',
     line: [[47.4337, 9.3912], [47.4352, 9.3960], [47.4359, 9.3980], [47.4375, 9.4030], [47.4390, 9.4089]],
     tags: ['RWA'], bem: 'Tunnel mit Lüftung und Notausgängen (Muster). Tunnelleitzentrale schliesst Röhre. Einsatz nur mit Atemschutz, Wind beachten.',
     zufahrt: 'Portale West (St. Fiden) und Ost (Neudorf)', wasser: 'Tunnel-Hydranten (Muster) alle 150 m', kontakt: 'Tunnelleitzentrale (Muster) 071 000 00 37', trig: 'Stephanshorntunnel' },
-  { id: 'muster-a1-rosenbergtunnel', name: 'MUSTER A1 Rosenbergtunnel', typ: 'Anderes', adr: 'A1 Rosenbergtunnel St. Gallen, ca. km 382', lat: 47.4322, lng: 9.3770, radius: 60, geo: 'linie',
+  { id: 'muster-a1-rosenbergtunnel', name: 'MUSTER A1 Rosenbergtunnel', typ: 'Autobahn / Strasse', adr: 'A1 Rosenbergtunnel St. Gallen, ca. km 382', lat: 47.4322, lng: 9.3770, radius: 60, geo: 'linie',
     line: [[47.4308, 9.3665], [47.4312, 9.3720], [47.4308, 9.3760], [47.4319, 9.3800], [47.4326, 9.3840], [47.4333, 9.3874]],
     tags: ['RWA'], bem: 'Zwei Röhren unter der Stadt St. Gallen. Erstes Aufgebot durch Berufsfeuerwehr (Muster), wir als Verstärkung.',
     zufahrt: 'Portale Kreuzbleiche (West) und St. Fiden (Ost)', wasser: 'Tunnel-Hydranten (Muster)', kontakt: 'Tunnelleitzentrale (Muster) 071 000 00 38', trig: 'Rosenbergtunnel' },
-  { id: 'muster-a1-anschluss-stmargrethen', name: 'MUSTER A1 Anschluss St. Margrethen', typ: 'Anderes', adr: 'A1 Anschluss St. Margrethen (86), ca. km 407', lat: 47.4530, lng: 9.6515, radius: 250, geo: 'punkt',
+  { id: 'muster-a1-anschluss-stmargrethen', name: 'MUSTER A1 Anschluss St. Margrethen', typ: 'Autobahn / Strasse', adr: 'A1 Anschluss St. Margrethen (86), ca. km 407', lat: 47.4530, lng: 9.6515, radius: 250, geo: 'punkt',
     tags: [], bem: 'Ende der A1, Übergang zur A13 und zur Grenze Österreich. Viel Lastwagenverkehr (Zoll): auf Gefahrgut-Tafeln achten.',
     zufahrt: 'Über Anschluss St. Margrethen', wasser: 'Hydranten (Muster) beim Zollhof', kontakt: 'Kantonspolizei Verkehr (Muster) 071 000 00 39' }
 ];
@@ -155,7 +155,7 @@ async function pdfB64(o) {
   if (o.geo === 'linie') { // Strecke: Band mit Fahrtrichtungen statt Gebäude
     d.setFillColor('#9aa1a7'); d.rect(X + 20, Y + 70, SW - 40, 46, 'F'); d.setDrawColor('#ffffff'); d.setLineDashPattern([10, 8], 0); d.line(X + 24, Y + 93, X + SW - 24, Y + 93); d.setLineDashPattern([], 0); d.setDrawColor('#16181a');
     T(X + 28, Y + 74, '<- ' + (/A1/.test(o.name) ? 'Ri St. Gallen' : 'Richtung 1'), 9, 1, '#ffffff'); T(X + SW - 150, Y + 100, (/A1/.test(o.name) ? 'Ri St. Margrethen' : 'Richtung 2') + ' ->', 9, 1, '#ffffff');
-    T(X + 28, Y + 130, o.typ === 'Anderes' ? o.name.replace(/^MUSTER\s+/, '') : o.typ, 11, 1);
+    T(X + 28, Y + 130, o.name.replace(/^MUSTER\s+/, ''), 11, 1);
   } else { d.setFillColor('#e9e2d4'); d.setLineWidth(2); d.rect(X + SW * .25, Y + 50, SW * .5, SH * .45, 'FD'); T(X + SW * .25 + 8, Y + 58, o.typ, 11, 1); }
   if (o.geo !== 'linie') { d.setFillColor('#1557c0'); d.circle(X + 40, Y + SH - 90, 7, 'F'); T(X + 52, Y + SH - 96, 'Hydrant', 9); }
   if (o.tags.includes('Schlüsseldepot')) { d.setFillColor('#f2b705'); d.rect(X + SW * .25 - 10, Y + 50 + SH * .45 - 20, 14, 14, 'F'); T(X + SW * .25 + 8, Y + 50 + SH * .45 - 18, 'SD', 9, 1); }

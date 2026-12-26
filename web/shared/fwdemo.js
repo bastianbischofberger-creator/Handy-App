@@ -225,7 +225,7 @@ function boot() {
   if (ready) return ready;
   ready = (async () => {
     if (!window.FWCL) await loadScript(base + 'fwcl.js?v=1');
-    if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=6');
+    if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=7');
     if (!window.FWMusterWiki) await loadScript(base + 'fwmusterwiki.js?v=1').catch(() => {});
     if (!window.FWStamm) await loadScript(base + 'fwstamm.js?v=3').catch(() => {});
     await loadScript(base + 'fwdemo-szenario.js?v=9');
