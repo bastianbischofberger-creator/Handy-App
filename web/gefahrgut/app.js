@@ -1,8 +1,8 @@
 /* Gefahrgut – Feuerwehr RTL. Orange Tafel entschlüsseln (Gefahrnummer nach ADR), Absperr- und Gefahrenbereich mit Wind
-   auf der swisstopo-Karte, Meldeschema für Chemiewehr / Einsatzzentrale. Keine Stoffdatenbank (Lizenz noch offen). */
+   auf der swisstopo-Karte, Meldeschema für Chemiewehr / Einsatzzentrale. Stoff zur UN-Nummer aus shared/un-liste.js (ADR 2025, Tabelle A). */
 (function () {
 'use strict';
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -15,9 +15,10 @@ const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval
 
 /* ---------- Gefahrnummer (ADR): Bedeutungen in shared/fwadr.js (gleich im Chemiewehr-Feld) ---------- */
 let X = false;
-function decode() {
-  const r = $('#res'), h = FWADR.html($('#iGn').value, $('#iUn').value, X);
-  r.innerHTML = h || '<p class="mute">Gefahrnummer eingeben – die Bedeutung erscheint hier.</p>';
+function decode() {   // Bedeutung der Gefahrnummer + Stoff aus der ADR-Liste (shared/un-liste.js, Bastian 2026-12-26)
+  const r = $('#res'), gn = $('#iGn').value.replace(/\D/g, ''), un = $('#iUn').value.replace(/\D/g, ''), h = FWADR.html(gn, un, X);
+  const st = un.length === 4 ? (FWADR.stoff(un, gn) || (window.FWUN_LISTE ? '<div class="cgst leer"><small>UN ' + un + '</small>Nicht in der Stoffliste (ADR).</div>' : '')) : '';
+  r.innerHTML = (st + h) || '<p class="mute">Gefahrnummer und UN-Nummer eingeben – Bedeutung und Stoff erscheinen hier.</p>';
 }
 $('#iGn').addEventListener('input', decode); $('#iUn').addEventListener('input', decode);
 $('#bX').onclick = () => { X = !X; $('#bX').classList.toggle('on', X); decode(); };

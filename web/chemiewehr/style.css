@@ -115,3 +115,11 @@ i.sperrzone{background:rgba(255,228,92,.7)}i.gefahrenzone{background:rgba(232,96
 .abl li{display:flex;align-items:center;gap:6px;font-size:13.5px}
 .abl li small{color:var(--mute)}
 .abl button{min-height:34px;width:34px;padding:0}
+.cgst{border:2px solid #111;border-radius:6px;padding:5px 9px;margin:0 0 8px;background:light-dark(#fff8ef,#2a2118)}
+.cgst small{display:block;color:var(--mute);font-size:12px;font-weight:600}.cgst b{font:700 17px/1.2 Barlow,sans-serif}
+.cgst.leer{border-style:dashed;color:var(--mute);font-size:14px}
+.cgstand{margin:6px 0 0;color:var(--mute);font-size:12px}
+.cgst ul{list-style:none;margin:2px 0 0;padding:0}.cgst li{padding:3px 0;border-top:1px solid var(--line)}.cgst li:first-child{border-top:0}
+.cgst li b{display:block;font:700 15px/1.25 Barlow,sans-serif}.cgst li span{font-size:13px;color:var(--mute)}
+.cgst li.on{background:light-dark(#ffe9c7,#3a2a12);margin:0 -9px;padding:3px 9px}
+.cgw{margin:6px 0 0;padding:5px 8px;border-radius:5px;background:var(--red);color:#fff;font-weight:700;font-size:13.5px}
