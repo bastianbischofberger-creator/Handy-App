@@ -174,17 +174,28 @@
   const geraet = () => { try { let g = localStorage.getItem('fw-geraet'); if (!g) { g = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('fw-geraet', g); } return g; } catch (e) { return 'unbekannt'; } };
   // Standard-Rechte einer App (für Rollen ohne gespeicherte Häkchen)
   const stdListe = app => { const a = APPS.find(x => x.id === app); return a && a.rechte ? a.rechte.flatMap(x => x.stufen ? (x.standard === 'bearbeiten' || x.standard === 'sehen' ? [x.id + ':' + x.standard] : []) : (x.standard === true ? [x.id] : [])) : []; };
+  // Rechte mehrerer Rollen zusammenzählen. voll = für jede App eine Liste (Gerät); sonst bleibt eine App ohne Liste, wenn keine der Rollen
+  // für sie Häkchen gespeichert hat (für die Regeln: dann gilt dort der Standard wie bei einer einzelnen Rolle)
+  function vereinen(alle, voll) {
+    const L = (alle || []).filter(Boolean), apps = [...new Set(L.flatMap(x => Array.isArray(x.apps) ? x.apps : []))].sort(), rechte = {};
+    for (const a of apps) {
+      const mit = L.filter(x => (x.apps || []).includes(a)), eig = mit.filter(x => Array.isArray(x.rechte && x.rechte[a]));
+      if (!voll && !eig.length) continue;
+      rechte[a] = [...new Set(mit.flatMap(x => Array.isArray(x.rechte && x.rechte[a]) ? x.rechte[a] : stdListe(a)))].sort();
+    }
+    return { apps, rechte };
+  }
+  // Technische Rolle fürs gemeinsame iPad-Login (Bastian 2026-12-26: Rechte nur über Rollen, Plätze = Funktionen in den Rollen):
+  // rollen/standardlogin = alles, was die Rollen der Plätze zusammen dürfen. Die Einstellungen halten sie automatisch nachgeführt;
+  // sie erscheint nirgends in Listen. Nur der Server braucht sie (er kennt den gewählten Platz nicht). Auf dem Gerät gilt die Rolle des Platzes.
+  const STD_ROLLE = 'standardlogin';
   // Aus allen Rollen der Person die wirksame machen: die gewählte – oder, solange noch keine gewählt ist, alles, was eine davon darf (sperrt nie)
   function eff(z) {
     if (!z || z.test || !Array.isArray(z.alle)) return z;
     const w = wahlRec(z.email); if (w && w.name) z = { ...z, konto: z.name, name: w.name };
     const id = wahlGet(z.email), pick = x => ({ ...z, rolle: x.name || '', rolleId: x.id, apps: Array.isArray(x.apps) ? x.apps : [], rechte: x.rechte && typeof x.rechte === 'object' ? x.rechte : {} });
     if (z.admin) { const r = id && z.alle.find(x => x.id === id); return r ? { ...pick(r), admin: false, adminAls: true } : z; }
-    const union = () => {
-      const apps = [...new Set(z.alle.flatMap(x => Array.isArray(x.apps) ? x.apps : []))], rechte = {};
-      for (const a of apps) rechte[a] = [...new Set(z.alle.filter(x => (x.apps || []).includes(a)).flatMap(x => Array.isArray(x.rechte && x.rechte[a]) ? x.rechte[a] : stdListe(a)))];
-      return { ...z, wahl: true, rolle: z.alle.map(x => x.name).join(' / '), rolleId: null, apps, rechte };
-    };
+    const union = () => ({ ...z, wahl: true, rolle: z.alle.map(x => x.name).join(' / '), rolleId: null, ...vereinen(z.alle, true) });
     // Standardlogin: Name = Funktion (z. B. «FU 1»), Rechte der Rolle der Funktion; ohne Rolle (noch nicht eingerichtet): alle Rollen des Logins
     if (z.fktLogin) {
       const f = w && w.fkt && fktListe(z).find(x => x.id === w.fkt);
@@ -237,7 +248,7 @@
       try {
         const token = await user.getIdToken();
         const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/rollen?pageSize=300`, { headers: { Authorization: 'Bearer ' + token } });
-        if (r.ok) alle = ((await r.json()).documents || []).map(d => ({ id: d.name.split('/').pop(), ...obj(d.fields || {}) })).map(x => ({ id: x.id, name: x.name || '', apps: x.apps || [], rechte: x.rechte || {} }));
+        if (r.ok) alle = ((await r.json()).documents || []).map(d => ({ id: d.name.split('/').pop(), ...obj(d.fields || {}) })).filter(x => !x.auto && x.id !== STD_ROLLE).map(x => ({ id: x.id, name: x.name || '', apps: x.apps || [], rechte: x.rechte || {} }));
       } catch (e) {}
       // Name des Administrators: aus Einstellungen › Benutzer (falls er dort steht), sonst aus dem Konto oder vom letzten Mal auf diesem Gerät
       let person = '';
@@ -252,13 +263,17 @@
       let z;
       if (!b) z = { email, name: '', rolle: '', apps: [], aktiv: false, unbekannt: true };
       else {
-        const ids = Array.isArray(b.rollen) && b.rollen.length ? b.rollen : b.rolle ? [b.rolle] : [];
+        let ids = Array.isArray(b.rollen) && b.rollen.length ? b.rollen : b.rolle ? [b.rolle] : [], fkt = null;
+        // iPad-Login: die Rollen aller Plätze laden (jeder Platz bekommt die Rechte seiner Rolle), die technische Sammelrolle nur als Notnagel
+        if (b.funktionen === true) {
+          fkt = old && old.email === email && Array.isArray(old.fkt) ? old.fkt : [];
+          try { const c = await getDoc(token, 'config/funktionen'); if (c && Array.isArray(c.liste)) fkt = fktSauber(c.liste); } catch (e) {}
+          const pl = [...new Set(fkt.map(f => f.rolle).filter(Boolean))], eig = ids.filter(x => x !== STD_ROLLE);
+          ids = [...new Set(eig.concat(pl))]; if (!ids.length && b.rollen && b.rollen.includes(STD_ROLLE)) ids = [STD_ROLLE];
+        }
         const docs = await Promise.all(ids.map(id => getDoc(token, 'rollen/' + encodeURIComponent(id)).then(r => r && { id, name: r.name || '', apps: Array.isArray(r.apps) ? r.apps : [], rechte: r.rechte && typeof r.rechte === 'object' ? r.rechte : {} }).catch(() => null)));
         z = { email, name: b.name || '', alle: docs.filter(Boolean), aktiv: b.aktiv !== false };
-        if (b.funktionen === true) {
-          z.fktLogin = true; z.fkt = old && old.email === email && Array.isArray(old.fkt) ? old.fkt : [];
-          try { const c = await getDoc(token, 'config/funktionen'); if (c && Array.isArray(c.liste)) z.fkt = fktSauber(c.liste); } catch (e) {}
-        }
+        if (fkt) { z.fktLogin = true; z.fkt = fkt; }
         if (!z.alle.length) Object.assign(z, { rolle: '', apps: [], rechte: {} });
       }
       z.t = Date.now(); write(z); return eff(z);
@@ -555,6 +570,7 @@
     const check = () => {
       for (const app of appM.getApps()) {
         if (seen.has(app.name)) continue; seen.add(app.name);
+        if (app.name === 'fw-konto-neu') continue;   // Einstellungen: zweite Instanz nur zum Anlegen neuer Konten, nicht das eigene Konto
         let auth; try { auth = A.getAuth(app); } catch (e) { continue; }
         authsRef.push(auth);
         if (FAMILIE.includes(app.name)) verbinden(appM, A).then(l => l.forEach(x => { if (!authsRef.includes(x)) authsRef.push(x); })).catch(() => {});
@@ -603,7 +619,7 @@
     if (x.stufen) return x.standard === 'bearbeiten' || (stufe === 'sehen' && x.standard === 'sehen');
     return x.standard === true;
   };
-  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, rollen, waehle, waehlen, vorschau, FKT_START, fktListe: () => fktListe(raw()), geraet, belegt: () => belegtLaden(), app: APP, verbinden, startKonto, anmelden };
+  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, rollen, waehle, waehlen, vorschau, FKT_START, STD_ROLLE, vereinen, fktListe: () => fktListe(raw()), geraet, belegt: () => belegtLaden(), app: APP, verbinden, startKonto, anmelden };
   if (demo()) { const z = testRolle(); if (z) { banner(z); apply(z); } return; }
   { const z = testOhneDemo(); if (z && APP && APP !== 'start') { banner(z); block({ ...z, ohneDemo: true }); return; } }
   apply(read());
