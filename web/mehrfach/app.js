@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.30.0';
+const VERSION = '0.30.1';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -1226,9 +1226,14 @@ function openBed(a, mode) {
   $('#bdPend').textContent = mode === 'edit' || mode === 'lage' ? 'Speichern' : 'In «Pendent» setzen';
   $('#bdGW').open = !!BD.mT; renderBed(); $('#dBed').showModal();
 }
+/* Bedarfs-Knopf: nicht gewählt = antippen wählt 1; nur 1 vorhanden = an/aus; mehrere vorhanden = − Zahl + (bis zur Anzahl in den Grunddaten) */
+const bedChip = (g, n, max) => n && max > 1
+  ? `<span class="cnt"><button type="button" data-g="${esc(g)}" data-d="-1" aria-label="${esc(g)} weniger">−</button><b>${n}× ${esc(g)}<small>von ${max}</small></b><button type="button" data-g="${esc(g)}" data-d="1" aria-label="${esc(g)} mehr"${n >= max ? ' disabled' : ''}>+</button></span>`
+  : `<button type="button" data-g="${esc(g)}" data-d="${n ? -1 : 1}" class="${n ? 'on' : ''}">${esc(g)}${max > 1 ? `<small class="vz">${max}</small>` : ''}</button>`;
+const bedStep = (m, b, max) => { const g = b.dataset.g, n = Math.min(Math.max(0, (m[g] || 0) + (+b.dataset.d || 1)), Math.max(1, max)); if (n) m[g] = n; else delete m[g]; };
 function renderBed() {
   $('#adfN').textContent = BD.adf; $('#bdPH').innerHTML = prioHint(BD.prio);
-  const gb = g => { const n = BD.m[g] || 0; return `<button type="button" data-g="${esc(g)}" class="${n ? 'on' : ''}">${n > 1 ? n + '× ' : ''}${esc(g)}</button>`; };
+  const gN = gattungN(), gb = g => bedChip(g, BD.m[g] || 0, gN[g] || 1);
   $('#bdM').innerHTML = gattungen().map(gb).join('') || '<span class="hint">Keine Fahrzeuge erfasst.</span>';
   const gg = gattungenG(), ng = gg.reduce((s, g) => s + (BD.m[g] || 0), 0);
   $('#bdGW').hidden = false; $('#bdG').hidden = !gg.length; $('#bdGS').textContent = 'Geräte' + (ng ? ` (${ng} gewählt)` : ''); $('#bdG').innerHTML = gg.map(gb).join('');
@@ -1242,8 +1247,7 @@ function renderBed() {
 $('#fBed').elements.fzT.addEventListener('input', () => renderBed()); $('#fBed').elements.mT.addEventListener('input', () => renderBed());
 $('#adfMinus').onclick = () => { BD.adf = Math.max(0, BD.adf - 1); renderBed(); };
 $('#adfPlus').onclick = () => { BD.adf++; renderBed(); };
-for (const id of ['#bdM', '#bdG']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = b.dataset.g, tot = mittelAlle().filter(m => (m.gattung || m.name) === g).length;
-  const n = BD.m[g] || 0; BD.m[g] = n >= Math.max(1, tot) ? 0 : n + 1; renderBed(); });
+for (const id of ['#bdM', '#bdG']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; bedStep(BD.m, b, gattungN()[b.dataset.g] || 1); renderBed(); });
 $('#bdD').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { BD.dauer = BD.dauer === b.dataset.v ? '' : b.dataset.v; renderBed(); } });
 $('#bdP').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { BD.prio = BD.prio === b.dataset.v ? null : b.dataset.v; renderBed(); } });
 $('#fBed').addEventListener('submit', e => {
