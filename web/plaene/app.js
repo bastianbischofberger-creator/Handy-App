@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.14.0';
+const VERSION = '1.15.0';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -21,7 +21,7 @@ const ptsOf = o => decL(o.line);
 /* Mehrere PDF pro Plan (Bastian 2026-12-22): o.pdfs = [{ id, titel, name, size, n, t, v }], o.pdf = erstes PDF (für ältere Apps). Alte Pläne: nur o.pdf. */
 const docsOf = o => (o && o.pdfs && o.pdfs.length) ? o.pdfs : (o && o.pdf ? [Object.assign({ id: 'd0', titel: 'Plan' }, o.pdf)] : []);
 const center = pts => { const n = pts.length; return n ? [pts.reduce((s, p) => s + p[0], 0) / n, pts.reduce((s, p) => s + p[1], 0) / n] : null; };
-const TAGS = ['BMA', 'Schlüsseldepot', 'Sprinkler', 'Gefahrstoffe', 'Photovoltaik', 'Gas', 'Personen nachts', 'Hydrant', 'Aufzug', 'RWA'];
+const TAGS = ['BMA', 'Schlüsselhülse', 'Schlüsseldepot', 'Tiefgarage', 'Sprinkler', 'Gefahrstoffe', 'Photovoltaik', 'Gas', 'Personen nachts', 'Hydrant', 'Aufzug', 'RWA'];
 const TILE = 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg';
 /* Distanz für den automatischen Hinweis: Plan auf einem Punkt ohne eigenen Radius → Standard-Distanz (⚙ Einstellungen, Firestore config/plaene).
    Gleiche Regel in allen Apps: shared/fwplattform.js › planR. */
@@ -124,6 +124,116 @@ let map = null, pins = null;
 const HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const tip = (l, t, op) => HOVER ? l.bindTooltip(t, op) : l;
 const metersPerPx = () => map ? 156543.03 * Math.cos(map.getCenter().lat * Math.PI / 180) / Math.pow(2, map.getZoom()) : 1;
+/* ---- Markierungen auf der Karte (Bastian 2026-12-26, Variante C) ----
+   Symbol + Farbe pro Art (Typ), nahe Pläne werden bis Zoom 15 zu einer Zahl zusammengefasst,
+   ab Zoom 16 (oder ausgewählt) Namensschild mit den Merkmal-Symbolen. Linien dünn, Bahn schwarz-weiss.
+   «Legende · Filter»: ist ein Merkmal gewählt, sieht man auch von weit weg nur diese Pläne mit Symbol. */
+const SV = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const ARTEN = [
+  ['wohnen', 'Wohnen', '#d9480f', '<path d="M12 3.5 2.5 11.5h2.8V20h5v-5.2h3.4V20h5v-8.5h2.8z"/>'],
+  ['heim', 'Heim / Spital', '#c2255c', '<path d="M9.6 3.5h4.8v6.1h6.1v4.8h-6.1v6.1H9.6v-6.1H3.5V9.6h6.1z"/>'],
+  ['schule', 'Schule', '#1864ab', '<path d="M12 3.5 1.5 9 12 14.5 20 10.3V16h2V9zM5.5 13.2v3.6c0 1.6 2.9 3.4 6.5 3.4s6.5-1.8 6.5-3.4v-3.6L12 16.6z"/>'],
+  ['gewerbe', 'Gewerbe / Industrie', '#6741d9', '<path d="M2.5 21V11l5 3v-3l5 3v-3l5 3V3.5h4V21z"/>'],
+  ['halle', 'Halle / Versammlung', '#0b7285', '<circle cx="8" cy="7.5" r="3.2"/><circle cx="16.3" cy="7.5" r="3.2"/><path d="M1.8 20.5c0-4.2 2.6-7.3 6.2-7.3s6.2 3.1 6.2 7.3zM13 13.7c1-.4 2.1-.5 3.3-.5 3.6 0 6.1 3.1 6.1 7.3h-6.6c0-2.8-1-5.2-2.8-6.8z"/>'],
+  ['hotel', 'Hotel', '#9c36b5', '<path d="M2 5.5h2.4V13h6.8V8h7.6a3.3 3.3 0 0 1 3.3 3.3v9.2h-2.4v-3H4.4v3H2z"/><circle cx="7.6" cy="10.2" r="2.3"/>'],
+  ['tg', 'Tiefgarage', '#343a40', '<path fill-rule="evenodd" d="M4.5 11.5l1.7-4.7a2 2 0 0 1 1.9-1.3h7.8a2 2 0 0 1 1.9 1.3l1.7 4.7v7h-2.6v-2H7.1v2H4.5zm2.6-.3h9.8l-1.1-3.4H8.2zM7.8 12.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zm8.4 0a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z"/>'],
+  ['land', 'Landwirtschaft', '#5c940d', '<path fill-rule="evenodd" d="M12 2.8 2.8 9v12h18.4V9zM8.6 14.6h6.8V21H8.6z"/>'],
+  ['bahn', 'Bahn', '#212529', '<path fill-rule="evenodd" d="M7.2 2.8h9.6a3.2 3.2 0 0 1 3.2 3.2v9a3.2 3.2 0 0 1-2 3l2 3.2h-2.5l-1.8-2.9H8.3l-1.8 2.9H4l2-3.2a3.2 3.2 0 0 1-2-3V6a3.2 3.2 0 0 1 3.2-3.2zM6.4 6.6v4.6h11.2V6.6zM8 13.4a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zm8 0a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z"/>'],
+  ['strasse', 'Autobahn / Strasse', '#00843d', '<path d="M3 7.2h18v2.6H3zM9.3 11.4h2l-.6 9.6H5.6zM12.7 11.4h2l3.7 9.6h-5.1zM5.5 9.8h2.3v2.4H5.5zM16.2 9.8h2.3v2.4h-2.3z"/>'],
+  ['wasser', 'Gewässer', '#1971c2', '<path d="M2 9.2c2.5-2.2 4.6-2.2 7 0s4.5 2.2 7 0 4.4-2.2 6 0M2 15.6c2.5-2.2 4.6-2.2 7 0s4.5 2.2 7 0 4.4-2.2 6 0" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>'],
+  ['anderes', 'Anderes', '#6c757d', '<circle cx="12" cy="12" r="4.6"/>']
+].map(([id, n, c, p]) => ({ id, n, c, svg: SV(p) }));
+const ARTI = Object.fromEntries(ARTEN.map(a => [a.id, a]));
+function artOf(o) {
+  const t = String(o.typ || '').toLowerCase(), n = String(o.name || '');
+  if (/^wohn/.test(t)) return 'wohnen'; if (/^heim|spital/.test(t)) return 'heim'; if (/^schul/.test(t)) return 'schule';
+  if (/^gewerbe|industrie/.test(t)) return 'gewerbe'; if (/^halle|versamml/.test(t)) return 'halle'; if (/^hotel/.test(t)) return 'hotel';
+  if (/tiefgarage/.test(t)) return 'tg'; if (/landw/.test(t)) return 'land'; if (/^bahn/.test(t)) return 'bahn';
+  if (/autobahn|strasse/.test(t)) return 'strasse'; if (/gewässer|wasser/.test(t)) return 'wasser';
+  if (!t || t === 'anderes') { if (/\bA\d+\b|Autobahn|tunnel/i.test(n)) return 'strasse'; if (/Rhein\b|Hafen|See\b|Bach\b/i.test(n)) return 'wasser'; }  // ältere Pläne mit «Anderes»
+  return 'anderes';
+}
+// Merkmale mit eigenem Symbol (Bastian: Schlüsselhülse, BMA, Tiefgarage, Photovoltaik)
+const MK = [
+  { id: 'bma', n: 'BMA', t: ['BMA'], cls: 'mk-bma', h: '<span>BMA</span>' },
+  { id: 'key', n: 'Schlüsselhülse', t: ['Schlüsselhülse', 'Schlüsseldepot'], cls: 'mk-key', h: SV('<circle cx="7.5" cy="12" r="4.3" fill="none" stroke="currentColor" stroke-width="2.8"/><path d="M11.4 10.6h10.1v2.8h-1.8v3.2h-2.8v-3.2h-1.6v2.4h-2.8v-2.4h-1.1z" fill="currentColor"/>') },
+  { id: 'tg', n: 'Tiefgarage', t: ['Tiefgarage'], typ: /tiefgarage/i, cls: 'mk-tg', h: '<span>P</span>' },
+  { id: 'pv', n: 'Photovoltaik', t: ['Photovoltaik'], cls: 'mk-pv', h: SV('<path d="M2.5 17.5 5.5 7h13l3 10.5z" fill="currentColor"/><path d="M4.3 12.3h15.4M9.8 7l-1.3 10.5M14.2 7l1.3 10.5" stroke="#fab005" stroke-width="1.4"/><path d="M11 17.5h2V21h-2z" fill="currentColor"/>') }
+];
+const mkOf = o => MK.filter(m => (o.tags || []).some(t => m.t.includes(t)) || (m.typ && m.typ.test(o.typ || '')));
+const mkHtml = m => `<span class="mk ${m.cls}" title="${m.n}">${m.h}</span>`;
+/* EIN Symbol pro Objekt (Bastian 2026-12-26): beim Erfassen wählbar (Feld sym); «auto» = BMA vor Schlüsselhülse vor Tiefgarage vor Photovoltaik,
+   ohne diese Merkmale das Symbol der Art. Ist in der Legende ein Merkmal gefiltert, zeigt das Objekt dieses. */
+const symOf = o => { const mk = mkOf(o);
+  if (MF.mk.size) { const f = mk.find(m => MF.mk.has(m.id)); if (f) return f; }
+  if (o.sym === 'art') return null; const w = MK.find(m => m.id === o.sym); return w || mk[0] || null; };
+const kurz = s => String(s || '').replace(/^MUSTER\s+/, '');
+const MF = { art: new Set(), mk: new Set(), auf: false };   // Filter der Legende
+const passt = o => (!MF.art.size || MF.art.has(artOf(o))) && (!MF.mk.size || mkOf(o).some(m => MF.mk.has(m.id)));
+let leg = null;
+function renderLeg(l) {
+  if (!leg) {
+    const C = L.Control.extend({ onAdd: () => { const d = L.DomUtil.create('div', 'pleg'); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+      d.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.lg === 'auf') MF.auf = !MF.auf; else if (b.dataset.lg === 'reset') { MF.art.clear(); MF.mk.clear(); }
+        else { const set = b.dataset.mk ? MF.mk : MF.art, id = b.dataset.mk || b.dataset.art; set.has(id) ? set.delete(id) : set.add(id); }
+        renderMap(); }); return d; } });
+    new C({ position: 'bottomleft' }).addTo(map); leg = map._controlCorners.bottomleft.lastChild;
+  }
+  const n = MF.art.size + MF.mk.size, cnt = {}, mc = {};
+  l.forEach(o => { const a = artOf(o); cnt[a] = (cnt[a] || 0) + 1; mkOf(o).forEach(m => { mc[m.id] = (mc[m.id] || 0) + 1; }); });
+  const kopf = `<div class="lgk"><button type="button" data-lg="auf" class="tg" aria-expanded="${MF.auf}">${MF.auf ? 'Legende schliessen' : 'Legende · Filter'}${n ? ` <b>${n}</b>` : ''}</button>${n ? '<button type="button" data-lg="reset" class="tg">Alle zeigen</button>' : ''}</div>`;
+  leg.className = 'pleg' + (MF.auf ? ' auf' : '');
+  leg.innerHTML = kopf + (MF.auf ? `<div class="lgr">${MK.filter(m => mc[m.id] || MF.mk.has(m.id)).map(m => `<button type="button" data-mk="${m.id}" class="${MF.mk.has(m.id) ? 'on' : ''}">${mkHtml(m)}${esc(m.n)} <span class="n">${mc[m.id] || 0}</span></button>`).join('')}</div>
+    <div class="lgr">${ARTEN.filter(a => cnt[a.id] || MF.art.has(a.id)).map(a => `<button type="button" data-art="${a.id}" class="${MF.art.has(a.id) ? 'on' : ''}"><span class="d" style="background:${a.c}">${a.svg}</span>${esc(a.n)} <span class="n">${cnt[a.id] || 0}</span></button>`).join('')}</div>` : '');
+}
+function planLinie(o, a, P, z, sel) {
+  const fern = z < 15, op = fern ? .55 : .9, w = fern ? 2 : 3.5, on = () => select(o.id, true);
+  if (sel) L.polyline(P, { color: '#44546a', weight: Math.max(8, 2 * RAD(o) / metersPerPx()), opacity: .15, interactive: false }).addTo(pins);
+  if (a.id === 'bahn') {
+    tip(L.polyline(P, { color: '#212529', weight: (sel ? w + 2 : w) + 2, opacity: op, bubblingMouseEvents: false }), esc(o.name)).on('click', on).addTo(pins);
+    L.polyline(P, { color: '#fff', weight: Math.max(1.5, w - 1.5), opacity: op, dashArray: '7 7', interactive: false }).addTo(pins); return;
+  }
+  L.polyline(P, { color: '#fff', weight: w + 3, opacity: op * .8, interactive: false }).addTo(pins);
+  tip(L.polyline(P, { color: a.c, weight: sel ? w + 2 : w, opacity: op, bubblingMouseEvents: false }), esc(o.name)).on('click', on).addTo(pins);
+}
+function planPins(l0) {
+  renderLeg(l0);
+  const z = map.getZoom(), W = map.getSize().x, l = l0.filter(passt), items = [];
+  for (const o of l) {
+    const sel = o.id === S.sel, a = ARTI[artOf(o)], g = o.geo || 'punkt', P = ptsOf(o);
+    if (g === 'linie' && P.length > 1) planLinie(o, a, P, z, sel);
+    else if (g === 'flaeche' && P.length > 2) tip(L.polygon(P, { color: a.c, weight: 2.5, dashArray: '6 4', fillOpacity: sel ? .22 : .07, bubblingMouseEvents: false }), esc(o.name)).on('click', () => select(o.id, true)).addTo(pins);
+    else if (sel) L.circle([o.lat, o.lng], { radius: RAD(o), color: '#44546a', weight: 2, fillOpacity: .12, interactive: false }).addTo(pins);
+    items.push({ o, a, sel, p: map.latLngToLayerPoint([o.lat, o.lng]) });
+  }
+  // weit weg: nahe Pläne zu einer Zahl zusammenfassen (nicht, wenn ein Merkmal gefiltert ist)
+  let gruppen = items.map(i => [i]);
+  // nah (oder mit Merkmal-Filter) nur Pläne am selben Objekt (wenige Pixel auseinander) zusammen
+  const R = z < 16 && !MF.mk.size ? 40 : 12;
+  gruppen = [];
+  for (const it of items) { const g = !it.sel && gruppen.find(g => !g[0].sel && g[0].p.distanceTo(it.p) < R); if (g) g.push(it); else gruppen.push([it]); }
+  for (const g of gruppen) {
+    if (g.length > 1) {
+      const lat = g.reduce((s, i) => s + i.o.lat, 0) / g.length, lng = g.reduce((s, i) => s + i.o.lng, 0) / g.length;
+      const ring = g.map((i, k) => `${i.a.c} ${k / g.length * 360}deg ${(k + 1) / g.length * 360}deg`).join(',');
+      tip(L.marker([lat, lng], { icon: L.divIcon({ className: '', html: `<div class="pcl" style="background:conic-gradient(${ring})"><b>${g.length}</b></div>`, iconSize: [38, 38], iconAnchor: [19, 19] }), bubblingMouseEvents: false, keyboard: false }),
+        g.map(i => esc(i.o.name)).join('<br>'), { direction: 'top', offset: [0, -18] })
+        .on('click', () => { const b = L.latLngBounds(g.map(i => [i.o.lat, i.o.lng]));
+          if (z >= 17 || map.getBoundsZoom(b.pad(.5)) <= z) select(g[0].o.id, true); else map.fitBounds(b.pad(.5), { maxZoom: 18 }); }).addTo(pins);
+      continue;
+    }
+    const { o, a, sel } = g[0], mk = mkOf(o), sy = symOf(o), s = sel ? 38 : 30;
+    let extra = '';
+    if (z >= 16 || sel) {
+      const x = map.latLngToContainerPoint([o.lat, o.lng]).x, links = x > W * .55;   // Schild auf die Seite mit mehr Platz, damit es am Rand nicht abgeschnitten wird
+      extra = `<div class="plab ${links ? 'li' : 're'}" style="--o:${s + 4}px;max-width:${Math.max(120, Math.round((links ? x : W - x) - s / 2 - 12))}px;border-color:${a.c}"><span class="nm">${esc(kurz(o.name))}</span>${mk.map(mkHtml).join('')}</div>`;
+    }
+    tip(L.marker([o.lat, o.lng], { zIndexOffset: sel ? 1000 : 0, keyboard: false, icon: L.divIcon({ className: '', html: `<div class="pp${sel ? ' sel' : ''}${sy ? ' ms ' + sy.cls : ''}" style="--c:${a.c}">${sy ? sy.h : a.svg}${isOld(o) ? '<span class="old" title="überprüfen">!</span>' : ''}${extra}</div>`, iconSize: [s, s], iconAnchor: [s / 2, s / 2] }), bubblingMouseEvents: false }),
+      esc(o.name), { direction: 'top', offset: [0, -s / 2] })
+      .on('click', () => select(o.id, true)).addTo(pins);
+  }
+}
 function renderMap() {
   if (!window.L) return;
   if (!map) {
@@ -135,16 +245,7 @@ function renderMap() {
     map.on('click', () => { if (S.sel) select(null); });   // Tipp neben die Pläne: Auswahl weg, Karte wieder gross
   }
   pins.clearLayers();
-  const l = filtered().filter(o => o.lat != null);
-  for (const o of l) {
-    const sel = o.id === S.sel;
-    const g = o.geo || 'punkt', P = ptsOf(o);
-    if (g === 'linie' && P.length > 1) { tip(L.polyline(P, { color: sel ? '#44546a' : '#c8102e', weight: sel ? 7 : 5, opacity: .85, bubblingMouseEvents: false }), esc(o.name)).on('click', () => select(o.id, true)).addTo(pins);
-      if (sel) L.polyline(P, { color: '#44546a', weight: Math.max(8, 2 * RAD(o) / metersPerPx()), opacity: .15, interactive: false }).addTo(pins); }
-    else if (g === 'flaeche' && P.length > 2) tip(L.polygon(P, { color: sel ? '#44546a' : '#c8102e', weight: 3, fillOpacity: sel ? .25 : .12, bubblingMouseEvents: false }), esc(o.name)).on('click', () => select(o.id, true)).addTo(pins);
-    else if (sel) L.circle([o.lat, o.lng], { radius: RAD(o), color: '#44546a', weight: 2, fillOpacity: .12, interactive: false }).addTo(pins);
-    tip(L.circleMarker([o.lat, o.lng], { radius: sel ? 11 : 8, color: '#fff', weight: 3, fillColor: sel ? '#44546a' : (isOld(o) ? '#8a5a00' : '#c8102e'), fillOpacity: 1, bubblingMouseEvents: false }), esc(o.name), { direction: 'top', offset: [0, -8] }).on('click', () => select(o.id, true)).addTo(pins);
-  }
+  planPins(filtered().filter(o => o.lat != null));
 }
 function renderDet() {
   const o = S.list.find(x => x.id === S.sel), d = $('#det'), D = docsOf(o);
@@ -419,7 +520,9 @@ let fkat = [];
 function renderKatF() { const F2 = kats().filter(k => k.art === 'frei'); $('#katFL').hidden = !F2.length;
   $('#cKF').innerHTML = F2.map(k => `<button type="button" data-kf="${esc(k.id)}" class="${fkat.includes(k.id) ? 'on' : ''}">${esc(k.name)}</button>`).join(''); }
 $('#cKF').addEventListener('click', e => { const b = e.target.closest('[data-kf]'); if (!b) return; const k = b.dataset.kf; fkat = fkat.includes(k) ? fkat.filter(x => x !== k) : [...fkat, k]; renderKatF(); });
-$('#cT').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; const t = b.dataset.t; ftags = ftags.includes(t) ? ftags.filter(x => x !== t) : [...ftags, t]; renderTags(); });
+$('#cT').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; const t = b.dataset.t; ftags = ftags.includes(t) ? ftags.filter(x => x !== t) : [...ftags, t];
+  if (t === 'BMA' && ftags.includes('BMA') && !ftags.includes('Schlüsselhülse')) ftags.push('Schlüsselhülse');   // BMA hat in der Regel eine Schlüsselhülse (abwählbar)
+  renderTags(); });
 function drawF() {
   if (!fmap) return;
   const r = +f.elements.radius.value; $('#rV').textContent = r + ' m';
@@ -455,7 +558,7 @@ function openForm(o) {
   ftags = o ? [...(o.tags || [])] : []; fkat = o ? [...(o.kat || [])] : (S.k && (kats().find(k => k.id === S.k) || {}).art === 'frei' ? [S.k] : []); renderTags();
   fpos = o && o.lat != null ? { lat: o.lat, lng: o.lng } : null;
   fline = o ? ptsOf(o) : []; setGeo(o && o.geo ? o.geo : 'punkt', true);
-  if (o) { for (const k of ['name', 'typ', 'adr', 'stand', 'pruef', 'bem', 'trig']) if (o[k] != null) f.elements[k].value = o[k]; f.elements.radius.value = RAD(o); f.elements.rStd.checked = !eigen(o); stdF(); }
+  if (o) { for (const k of ['name', 'typ', 'adr', 'stand', 'pruef', 'bem', 'trig', 'sym']) if (o[k] != null) f.elements[k].value = o[k]; f.elements.radius.value = RAD(o); f.elements.rStd.checked = !eigen(o); stdF(); }
   f.elements.tmp.checked = !!(o && o.bis); f.elements.bis.value = o && o.bis ? isoTag(o.bis) : '';
   f.elements.tmp.disabled = !!(o && o.bis && !may('bearbeiten')); tmpF(); // nur mit «bearbeiten» wird aus einem temporären ein fester Plan
   $('#dF').showModal();
@@ -525,7 +628,7 @@ f.addEventListener('submit', async e => {
   const id = edit ? edit.id : uid(), now = Date.now();
   const data = { name: v('name'), typ: v('typ'), adr: v('adr'), gemeinde: (v('adr').match(/\d{4}\s+([^,]+)$/) || [])[1] || '', lat: repr.lat, lng: repr.lng, radius: +f.elements.radius.value, geo: fgeo,
     ...(fgeo === 'punkt' ? { rEigen: !f.elements.rStd.checked } : {}), line: fgeo === 'punkt' ? [] : encL(fline),
-    stand: v('stand'), pruef: v('pruef'), tags: ftags, kat: fkat.filter(id => kats().some(k => k.id === id && k.art === 'frei')), bem: v('bem'), trig: v('trig'), upd: now, by: S.user.email, test: true, created: edit ? (edit.created || now) : now,
+    stand: v('stand'), pruef: v('pruef'), sym: v('sym'), tags: ftags, kat: fkat.filter(id => kats().some(k => k.id === id && k.art === 'frei')), bem: v('bem'), trig: v('trig'), upd: now, by: S.user.email, test: true, created: edit ? (edit.created || now) : now,
     bis, erst: edit ? (edit.erst || null) : String(S.user.email || '').toLowerCase() };
   $('#bSave').disabled = true;
   try {

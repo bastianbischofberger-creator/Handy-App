@@ -63,6 +63,29 @@ textarea{min-height:70px;resize:vertical}
 .li-t .old{color:var(--old);font-weight:700}
 .typ{font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--field);border:1px solid var(--line)}
 #map{height:min(52vh,460px);border-radius:12px;border:1px solid var(--line)}
+/* Kartenmarkierungen (1.15.0): Symbol pro Art, Merkmal-Symbol, Zahl, Namensschild, Legende */
+.pp{position:relative;width:30px;height:30px;border-radius:50%;background:var(--c);border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);display:grid;place-items:center;box-sizing:border-box}
+.pp>svg{width:18px;height:18px;fill:#fff}.pp.sel{width:38px;height:38px;box-shadow:0 0 0 3px #16181a,0 2px 6px rgba(0,0,0,.5)}.pp.sel>svg{width:23px;height:23px}
+.pp.ms{border:3px solid var(--c);box-shadow:0 0 0 1.5px #fff,0 1px 5px rgba(0,0,0,.5)}.pp.ms.sel{box-shadow:0 0 0 1.5px #fff,0 0 0 4.5px #16181a,0 2px 6px rgba(0,0,0,.5)}
+.pp.ms>svg{width:19px;height:19px;fill:none}.pp.ms>span{font:900 15px/1 Arial,Helvetica,sans-serif}.pp.mk-bma>span{font-size:9.5px;letter-spacing:-.02em}.pp.sel.mk-bma>span{font-size:12px}.pp.sel>span{font-size:19px}
+.pp .old{position:absolute;right:-6px;top:-6px;width:14px;height:14px;border-radius:50%;background:#f59f00;border:2px solid #fff;font:900 9px/1 Arial,sans-serif;color:#16181a;display:grid;place-items:center}
+.pcl{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;box-shadow:0 1px 5px rgba(0,0,0,.5)}
+.pcl b{width:28px;height:28px;border-radius:50%;background:#fff;display:grid;place-items:center;font:800 15px/1 'Barlow Condensed',system-ui,sans-serif;color:#16181a}
+.mk{display:inline-grid;place-items:center;flex:none;height:17px;min-width:17px;box-sizing:border-box;border-radius:50%;font:900 11px/1 Arial,Helvetica,sans-serif}
+.mk svg{width:13px;height:13px}
+.mk-key{background:#ffd43b;color:#16181a}.mk-bma{background:#e03131;color:#fff}.mk.mk-bma{border-radius:4px;padding:0 3px;font-size:8.5px}
+.mk-tg{background:#1c5fb4;color:#fff}.mk.mk-tg{border-radius:4px;font-size:12px}.mk-pv{background:#fab005;color:#1b2a4a}
+.plab{position:absolute;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:4px;white-space:nowrap;background:rgba(255,255,255,.95);border:1.5px solid;border-radius:7px;padding:3px 6px;font:700 12.5px/1.15 system-ui,-apple-system,sans-serif;color:#16181a;box-shadow:0 1px 3px rgba(0,0,0,.25);box-sizing:border-box}
+.plab.re{left:var(--o)}.plab.li{right:var(--o)}.plab .nm{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pleg{background:rgba(255,255,255,.97);border-radius:10px;box-shadow:0 1px 5px rgba(0,0,0,.3);font:600 13px/1.1 system-ui,-apple-system,sans-serif;color:#16181a;max-width:min(calc(100vw - 60px),600px)}
+.pleg.auf{padding:6px;margin-bottom:22px!important}
+.pleg .lgk{display:flex;gap:6px}.pleg .lgr{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.pleg button{display:flex;align-items:center;gap:6px;border:1.5px solid #dee2e6;background:#fff;border-radius:999px;padding:3px 10px 3px 3px;min-height:34px;font:inherit;color:inherit}
+.pleg button.on{border-color:#16181a;background:#f1f3f5;box-shadow:inset 0 0 0 1px #16181a}
+.pleg .tg{padding:3px 12px;font-weight:800}.pleg .tg b{background:#16181a;color:#fff;border-radius:999px;padding:1px 7px;font-size:12px}
+.pleg .mk{height:24px;min-width:24px}.pleg .mk svg{width:17px;height:17px}.pleg .mk.mk-bma{font-size:10px;padding:0 4px}.pleg .mk.mk-tg{font-size:16px}
+.pleg .d{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none}.pleg .d svg{width:15px;height:15px;fill:#fff}.pleg .n{color:#6c757d;font-weight:700}
+@media (max-width:600px){.pleg .lgr{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.pleg .lgr button{flex:none}}
 .det{margin-top:14px;display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
 .det .info{flex:1 1 260px}.det .info b{font:700 24px/1.1 "Barlow Condensed",sans-serif;display:block}
 .det .acts{display:flex;flex-direction:column;gap:8px;min-width:180px}
@@ -248,7 +271,7 @@ input[type=range]:disabled{opacity:.45}
       <div class="sec">1 · OBJEKT</div>
       <div class="row">
         <label>Objektname<input name="name" required autocomplete="off"></label>
-        <label>Typ<select name="typ"><option>Schule</option><option>Heim / Spital</option><option>Gewerbe / Industrie</option><option>Halle / Versammlung</option><option>Hotel</option><option>Wohnen</option><option>Tiefgarage</option><option>Landwirtschaft</option><option>Anderes</option></select></label>
+        <label>Typ<select name="typ"><option>Schule</option><option>Heim / Spital</option><option>Gewerbe / Industrie</option><option>Halle / Versammlung</option><option>Hotel</option><option>Wohnen</option><option>Tiefgarage</option><option>Landwirtschaft</option><option>Bahn</option><option>Autobahn / Strasse</option><option>Gewässer</option><option>Anderes</option></select></label>
       </div>
       <div class="addr"><label>Adresse bzw. Bezeichnung<input name="adr" autocomplete="off" placeholder="Strasse Nr., Ort – oder z. B. A1 km 12–18, Ri St. Gallen"></label><div class="sug" id="sug" hidden></div></div>
       <div class="sec">2 · PLAN</div>
@@ -264,6 +287,7 @@ input[type=range]:disabled{opacity:.45}
       <p class="mute" id="tmpInfo" style="font-size:14px;margin:-4px 0 12px" hidden>Danach erscheint der Plan bei keinem Einsatz mehr. Er bleibt gespeichert, bis ihn jemand löscht.</p>
       <div class="sec">3 · WICHTIGES AUF EINEN BLICK</div>
       <div class="chips" id="cT" style="margin-bottom:12px"></div>
+      <label>Symbol auf der Karte<select name="sym"><option value="">Automatisch: BMA, sonst Schlüsselhülse, Tiefgarage, Photovoltaik, sonst Symbol der Art</option><option value="art">Immer Symbol der Art (Typ)</option><option value="bma">BMA</option><option value="key">Schlüsselhülse</option><option value="tg">Tiefgarage</option><option value="pv">Photovoltaik</option></select></label>
       <div id="katFL" hidden><div class="sec">KATEGORIEN</div><div class="chips" id="cKF" style="margin-bottom:12px"></div></div>
       <label>Auch zeigen bei Stichwort / Alarmstufe (optional, mit Komma trennen)<input name="trig" placeholder="z. B. Autobahn, A13, Tunnel, B2" autocomplete="off"></label>
       <label>Bemerkung<textarea name="bem" placeholder="z. B. Zufahrt über …, Schlüsseldepot beim Haupteingang"></textarea></label>
@@ -322,9 +346,9 @@ input[type=range]:disabled{opacity:.45}
 <script src="../shared/fwsync.js?v=5"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwpinch.js?v=1"></script>
-<script src="../shared/fwmusterplaene.js?v=6"></script>
+<script src="../shared/fwmusterplaene.js?v=7"></script>
 <script src="../shared/fwoffline.js?v=9"></script>
-<script type="module" src="app.js?v=1.14.0&amp;fs=1&amp;wk=1"></script>
+<script type="module" src="app.js?v=1.15.0&amp;fs=1&amp;wk=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
