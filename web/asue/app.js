@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.23.0';
+const VERSION = '3.24.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -33,7 +33,7 @@ let BE = null;
 
 /* ---------- Rechte der Rolle (Einstellungen › Rollen › Atemschutzüberwachung) ----------
    Bereich «trupps» mit ':sehen' / ':bearbeiten' (Bearbeiten umfasst auch Stockwerke im Gebäude, Ansehen auch das PDF),
-   dazu 'gebaeude' (Gebäudeansicht nur ansehen, auch allein z. B. für die FU), 'einsatz', 'teilen', 'einstellungen'.
+   dazu 'gebaeude' (Gebäudeansicht nur ansehen, auch allein z. B. für die FU), 'einsatz', 'einstellungen'.
    Einsätze löschen gibt es nicht mehr: nur abschliessen und archivieren.
    Ohne Anmeldung, als Administrator oder solange die Rolle noch nicht geladen ist: alles erlaubt.
    So sperrt eine fehlende oder langsame Abfrage nie eine laufende Überwachung.
@@ -41,7 +41,7 @@ let BE = null;
 const may0 = r => { try { return !window.FWZugriff || FWZugriff.darf('asue', r); } catch (e) { return true; } };
 // abgeleitete Rechte: Gebäude sieht, wer die Gebäudeansicht oder die Trupps sieht; Gebäude ändern und Export gehören zu den Trupps
 const may = r => r === 'gebaeude:sehen' ? may0('gebaeude') || may0('trupps:sehen') : r === 'gebaeude:bearbeiten' ? may0('trupps:bearbeiten') : r === 'export' ? may0('trupps:sehen') : may0(r);
-const RECHTE = ['trupps:sehen', 'trupps:bearbeiten', 'gebaeude:sehen', 'gebaeude:bearbeiten', 'einsatz', 'export', 'teilen', 'einstellungen'];
+const RECHTE = ['trupps:sehen', 'trupps:bearbeiten', 'gebaeude:sehen', 'gebaeude:bearbeiten', 'einsatz', 'export', 'einstellungen'];
 function nope(r) {
   const b = document.getElementById('banner'); if (!b) return false;
   b.textContent = 'Deine Rolle darf das nicht' + (r ? ' (' + r + ')' : '') + '.'; b.hidden = false;
@@ -156,7 +156,7 @@ async function CloudBackend(fbConfig) {
       w(F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', e.id), clone(e)));
     },
     // geteilte Lage: Fehler hier stören die normale Synchronisation nicht
-    putPublic(k, d) { return F.setDoc(F.doc(fs, 'asue_public', k), clone(d)).then(() => { SY.shareErr = ''; renderShareErr(); }, e => { SY.shareErr = e && e.code === 'permission-denied' ? 'Teilen nicht freigegeben: Firestore-Regeln (Abschnitt «Geteilte Lage») veröffentlichen.' : 'Lage konnte nicht geteilt werden.'; renderShareErr(); }); },
+    putPublic(k, d) { return F.setDoc(F.doc(fs, 'asue_public', k), clone(d)).catch(() => {}); },
     delPublic(k) { F.deleteDoc(F.doc(fs, 'asue_public', k)).catch(() => {}); },
     async delEinsatz(eid) {
       for (const sub of ['teams', 'log']) { const q = await F.getDocs(F.collection(E, eid, sub)); await Promise.all(q.docs.map(d => F.deleteDoc(d.ref))); }
@@ -1069,26 +1069,10 @@ $('#grid').addEventListener('click', e => {
 });
 $('#grid').addEventListener('click', e => { const b = e.target.closest('[data-flt]'); if (!b) return; LP.set('filt', b.dataset.flt); render(); });
 $('#bAdd').onclick = () => need('trupps:bearbeiten', 'Trupps bearbeiten') && openTeam();
-/* Teilen: nur noch Lage per QR-Code (Gebäude mit Trupps und ihren Standorten, ohne Namen) */
-const shareUrl = k => new URL('lage.html?k=' + encodeURIComponent(k), location.href).href;
-const qrSvg = (t, c) => { const q = window.qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag(c || 7, 2); };
-$('#bExp').onclick = () => {
-  if ($('#dS').open) $('#dS').close();
-  if (!need('teilen', 'Lage teilen')) return;
-  if (!S.eid) return msg2('Zuerst einen Einsatz öffnen.');
-  if (!BE.putPublic) return msg2('Teilen per QR-Code geht nur mit Synchronisation.');
-  if (!S.meta.shareK) { S.meta.shareK = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 20); saveMeta(); log('Lage per QR-Code geteilt'); }
-  lastPub = ''; publishLage();
-  const u = shareUrl(S.meta.shareK);
-  $('#shQR').innerHTML = window.qrcode ? qrSvg(u) : '<p class="err">QR-Modul nicht geladen.</p>';
-  $('#shUrl').textContent = u; $('#dShare').showModal();
-};
-function renderShareErr() { const el = document.getElementById('shErr'); if (el) el.textContent = SY.shareErr || ''; if (SY.shareErr && !document.getElementById('dShare').open) msg2(SY.shareErr); }
 const msg2 = t => { const m = $('#banner'); m.textContent = t; m.hidden = false; setTimeout(() => m.hidden = true, 4000); };
-$('#shX').onclick = () => $('#dShare').close();
-$('#shCopy').onclick = async () => { try { await navigator.clipboard.writeText(shareUrl(S.meta.shareK)); $('#shCopy').textContent = 'Kopiert ✓'; setTimeout(() => $('#shCopy').textContent = 'Link kopieren', 2000); } catch (e) {} };
-$('#shStop').onclick = () => { if (!need('teilen', 'Lage teilen')) return; const k = S.meta.shareK; if (!k) return $('#dShare').close(); BE.delPublic(k); delete S.meta.shareK; saveMeta(); log('Teilen der Lage beendet'); $('#dShare').close(); };
-/* öffentliche Lage nachführen, solange geteilt wird */
+/* Knopf «Lage per QR-Code teilen» entfernt (Bastian 2026-12-26): Lage sehen Einsatzleiter, FU und ELW-TV direkt,
+   Aussenstehende über «Einsatzdaten teilen». Schon verschickte Links (lage.html) laufen weiter, bis der Einsatz abgeschlossen ist. */
+/* öffentliche Lage nachführen, nur noch für früher geteilte Links */
 let lastPub = '', pubT = null;
 function publishLage() {
   const k = S.meta.shareK; if (!k || !BE.putPublic || !S.eid) return;
