@@ -38,12 +38,14 @@ self.addEventListener('fetch', (e) => {
       const hit0 = await c.match(r);
       if (hit0) { e.waitUntil(fetch(r, { cache: 'no-cache' }).then(res => { if (res && res.ok) return c.put(r, res); }).catch(() => {})); return hit0; }
     }
-    try {
-      const res = await timeout(fetch(r, { cache: 'no-cache' }), 5000);
-      if (res && res.ok) { c.put(r, res.clone()); return res; }
-      if (res) return res;
-    } catch (err) {}
+    // Liegt schon etwas im Gerät, höchstens 2 Sek. (Seite) bzw. 1,5 Sek. (Dateien) aufs Netz warten, sonst das Gespeicherte zeigen;
+    // die neue Version kommt im Hintergrund nach (langsames Netz am Arbeits-PC: Seite blieb grau, Bastian 2026-12-26)
     const hit = await c.match(r, { ignoreSearch: true });
+    const net = fetch(r, { cache: 'no-cache' }).then(res => { if (res && res.ok) c.put(r, res.clone()); return res; });
+    try {
+      const res = await timeout(net, hit ? (r.mode === 'navigate' ? 2000 : 1500) : 5000);
+      if (res && (res.ok || !hit)) return res;
+    } catch (err) { e.waitUntil(net.catch(() => {})); }
     if (hit) return hit;
     if (r.mode === 'navigate') return (await c.match('./index.html', { ignoreSearch: true })) || (await c.match('./')) || Response.error();
     return Response.error();
