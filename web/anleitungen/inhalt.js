@@ -37,7 +37,7 @@ window.ANLEITUNGEN = [
         foto: { url: 'einsatzleiter/', mark: 'nav.fwq' } },
       { titel: 'Feld zu- und aufklappen', text: 'Den **Titel** eines Feldes antippen: Das Feld klappt zu, nur die Titelzeile bleibt. Nochmals antippen = wieder auf.\n\nSo bleibt die Seite übersichtlich, auch auf dem iPad hoch.',
         foto: { url: 'einsatzleiter/', mark: 'section[data-feld="checklisten"] > h2' } },
-      { titel: 'Grösse und Platz ändern', text: 'Unten rechts in jedem Feld ist ein kleiner **Stift**. Antippen = Ändern ein:\n\n- am Knopf ziehen = Höhe ändern\n- am Titel ziehen = Feld verschieben\n\nNochmals antippen = fertig. Alle Felder auf einmal anordnen oder ausblenden: kleines blaues **Symbol mit vier Kästchen oben rechts** über den Feldern (Felder anordnen).',
+      { titel: 'Grösse und Platz ändern', text: 'Unten rechts in jedem Feld ist ein kleiner **Stift**. Antippen = Ändern ein:\n\n- am Knopf ziehen = Höhe ändern\n- am Titel ziehen = Feld verschieben\n\nNochmals antippen = fertig. Alle Felder auf einmal anordnen oder ausblenden: kleines blaues **Symbol mit vier Kästchen oben rechts** im roten Kopf, am Ende der Schnellwahl (Felder anordnen).',
         foto: { url: 'einsatzleiter/', mark: 'section[data-feld="checklisten"] > .wgz' } },
       { titel: 'Menü «Einsatz»', text: 'Oben im Kopf **Einsatz ▾** antippen:\n\n- **Übergabe Einsatzleitung**: neuer Einsatzleiter übernimmt\n- **Einsatz wechseln**: anderen laufenden Einsatz zeigen\n- **Einsatz beenden …**',
         foto: { url: 'einsatzleiter/', vor: [{ klick: '#bEin' }], mark: '#bUeb' } },

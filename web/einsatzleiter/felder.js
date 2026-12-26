@@ -243,11 +243,17 @@
       if (b.dataset.a === 'std' && confirm('Alle Felder wieder in die Standard-Anordnung bringen?')) { LAY = std(); save(); apply(); }
     });
     // Kleines Symbol direkt auf der Seite (Bastian 2026-12-26): öffnet «Felder anordnen» ohne Umweg über das Menü.
-    // Oben rechts über den Feldern, leicht farbig (Bastian 20:37); im Anordnen-Modus ausgeblendet.
-    if (!$('#wgAnord')) { const row = document.createElement('div'); row.className = 'wgAnR'; const b = document.createElement('button'); b.type = 'button'; b.id = 'wgAnord'; b.className = 'wgAnord';
-      b.title = 'Felder anordnen'; b.setAttribute('aria-label', 'Felder anordnen'); b.innerHTML = ANORD_SVG; row.appendChild(b); wg.before(row);
+    // Leicht farbig (Bastian 20:37), im roten Kopf ganz rechts in der Zeile der Schnellwahl (Bastian 20:59: keine Lücke über den Feldern);
+    // die Schnellwahl lässt rechts Platz, damit der Knopf auch bei voller Leiste (iPad hoch/quer) sichtbar bleibt. Im Anordnen-Modus ausgeblendet.
+    let anB = $('#wgAnord'); if (!anB) { const b = anB = document.createElement('button'); b.type = 'button'; b.id = 'wgAnord'; b.className = 'wgAnord';
+      b.title = 'Felder anordnen'; b.setAttribute('aria-label', 'Felder anordnen'); b.innerHTML = ANORD_SVG;
       b.addEventListener('click', () => FWFelder.edit(true)); }
-    const zeig = () => { const b = $('#wgAnord'), w = $('#wg'); if (b) b.parentElement.hidden = edit || !w || !w.offsetParent; };
+    const zeig = () => { const b = anB, w = $('#wg');
+      const kopf = $('.top') || document.querySelector('header'), q = kopf && kopf.querySelector(':scope > .fwq.zeile');
+      if (kopf && b.parentElement !== kopf) kopf.appendChild(b);
+      b.classList.toggle('inq', !!q); document.body.classList.toggle('wg-anq', !!q);
+      b.hidden = edit || !w || !w.offsetParent; };
+    zeig();
     setInterval(zeig, 1000); addEventListener('el-felder', zeig);
     addEventListener('fw-zugriff', apply);
     apply();
@@ -264,11 +270,11 @@
 .wgz{position:absolute;right:2px;bottom:2px;width:40px;height:30px;padding:0;margin:0;border:0;background:transparent;display:grid;place-items:end;padding:0 6px 4px 0;color:var(--mute);touch-action:none;z-index:6;border-radius:10px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .wgz{cursor:pointer;opacity:.6}.wgz:hover{opacity:1;color:var(--ink)}
 .wg>.card.aend .wgz{opacity:1;color:var(--c);background:transparent;cursor:ns-resize}.wg>.card.aend .wgz svg{background:color-mix(in srgb,var(--c) 16%,var(--card,#fff));border-radius:6px;padding:2px}
-.wgAnR{display:flex;justify-content:flex-end;margin:-4px 0 6px}.wgAnR[hidden]{display:none !important}
-.wgAnord{width:38px;height:38px;min-height:38px !important;padding:0 !important;display:grid;place-items:center;border-radius:50%;border:2px solid #1557c0 !important;background:#e3edfb !important;color:#1557c0 !important;-webkit-tap-highlight-color:transparent}
-.wgAnord:hover{background:#cfdff7 !important}
-body.wg-edit .wgAnR{display:none !important}
-@media print{.wgAnR{display:none}}
+.wgAnord{flex:none;width:38px;height:38px;min-height:38px !important;padding:0 !important;display:grid;place-items:center;border-radius:50%;border:2px solid #1557c0 !important;background:#e3edfb !important;color:#1557c0 !important;-webkit-tap-highlight-color:transparent;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.wgAnord:hover{background:#cfdff7 !important}.wgAnord[hidden]{display:none !important}
+.wgAnord.inq{position:absolute;right:var(--fwq-p,14px);bottom:7px;margin:0}
+body.wg-anq:has(#wgAnord:not([hidden])) .fwq.zeile{flex:0 1 calc(100% - 46px + var(--fwq-p)) !important;margin-right:46px !important;padding-right:max(0px,calc(100% - 1156px)) !important}
+@media print{.wgAnord{display:none !important}}
 .wgp{position:absolute;right:42px;bottom:2px;z-index:7;display:inline-flex;align-items:center;gap:3px;height:20px;min-height:20px !important;padding:0 7px 0 5px !important;border-radius:999px;border:0 !important;background:var(--c) !important;color:#fff !important;font:700 11px/1 Barlow,sans-serif !important;animation:none !important}
 .wgp svg{width:12px;height:12px}
 .wg>.card.aend{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}
@@ -308,6 +314,8 @@ body.wg-edit .wgAnR{display:none !important}
 .wg .bau{gap:0}
 .wg .bau .fl{border:2px solid var(--mute);border-top-width:0;border-radius:0}
 .wg .bau .roof+.fl,.wg .bau .dach+.fl{border-top-width:2px}
+.wg .wgb.leaflet-container{overflow:hidden}
+.wg .bau:has(> .dach),.wg .bau:has(> .ground){padding-left:6px;padding-right:6px}
 .wg .bau .ground{margin:0 -4px;height:5px;border-radius:2px}
 .wg .bau .roof{height:26px;margin:0 2px;background:var(--mute);opacity:.55;clip-path:polygon(50% 0,100% 100%,0 100%)}
 .wg .bau .dach{position:relative;min-height:56px;margin:0 -6px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:24px 6% 5px;gap:2px}
