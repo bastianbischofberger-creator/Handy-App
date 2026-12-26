@@ -69,10 +69,13 @@ async function foto(browser, base, a, s, nr) {
   const marks = [].concat(f.mark || []);
   for (const m of marks) {
     await p.evaluate(sel => {
-      const e = document.querySelector(sel); if (!e) return;
+      // erstes sichtbares Element (manche Apps haben dasselbe Element versteckt doppelt)
+      const e = [...document.querySelectorAll(sel)].find(x => x.getBoundingClientRect().width > 0); if (!e) return;
       // Element in einem offenen <dialog> (oberste Ebene): Markierung in den Dialog legen, sonst liegt sie darunter
       const dlg = e.closest('dialog[open]'), r = e.getBoundingClientRect(), d = document.createElement('div'); d.className = 'fwmark';
-      const o = dlg ? dlg.getBoundingClientRect() : { left: -scrollX, top: -scrollY }, sl = dlg ? dlg.scrollLeft : 0, st = dlg ? dlg.scrollTop : 0;
+      const o = dlg ? dlg.getBoundingClientRect() : { left: 0, top: 0 }, sl = dlg ? dlg.scrollLeft : 0, st = dlg ? dlg.scrollTop : 0;
+      // ausserhalb von Dialogen fest am Bildschirm (sonst liegt die Markierung bei festen Kopfleisten/Leisten daneben)
+      if (!dlg) d.style.position = 'fixed';
       Object.assign(d.style, { left: (r.left - o.left + sl - 7) + 'px', top: (r.top - o.top + st - 7) + 'px', width: (r.width + 14) + 'px', height: (r.height + 14) + 'px' });
       if (dlg && getComputedStyle(dlg).position === 'static') dlg.style.position = 'relative';
       (dlg || document.body).appendChild(d);
