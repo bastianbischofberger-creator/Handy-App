@@ -10,7 +10,7 @@ const CSS = `
 .fws::backdrop{background:rgba(0,0,0,.55)}
 .fws h3{font:600 26px/1.1 "Barlow Condensed",Barlow,sans-serif;margin:0 0 10px}
 .fws .res{font-size:20px;font-weight:700;margin:4px 0 12px}.fws .res.ok{color:#1d7a46}.fws .res.err{color:#c8102e}
-.fws dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0 0 12px}.fws dt{opacity:.7}.fws dd{margin:0;font-weight:600}
+.fws dl{display:grid;grid-template-columns:minmax(0,max-content) minmax(6em,1fr);gap:6px 14px;margin:0 0 12px}.fws dt{opacity:.7;min-width:0;overflow-wrap:anywhere}.fws dd{margin:0;font-weight:600;min-width:0;overflow-wrap:anywhere}
 .fws .bt{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .fws button{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid #d8d4ce;background:#f7f6f4;color:#16181a;cursor:pointer}
 .fws button.pri{background:#c8102e;border-color:#c8102e;color:#fff}`;
