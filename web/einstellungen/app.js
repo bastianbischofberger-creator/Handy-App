@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.26.1';
+const VERSION = '1.26.2';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -1034,7 +1034,13 @@ $('#fB').addEventListener('submit', async e => {
     let info = 'Benutzer gespeichert';
     if (!S.bedit) {
       const r = await createAccount(email, pw);
-      info = r === 'vorhanden' ? 'Konto gab es schon – es gilt das bisherige Passwort. Rolle zugeteilt.' : 'Konto erstellt. E-Mail und Passwort der Person weitergeben.';
+      info = 'Konto erstellt. E-Mail und Passwort der Person weitergeben.';
+      // Konto gab es schon: es könnte auch jemand Fremdes mit dieser E-Mail vorab angelegt haben (Sicherheitsprüfung 2026-12-26).
+      // Darum geht an die echte Adresse eine Mail zum Passwort-Setzen; mit dem neuen Passwort ist ein fremdes Passwort ungültig.
+      if (r === 'vorhanden') {
+        info = 'Konto gab es schon. Zur Sicherheit bekommt die Person jetzt eine E-Mail zum Passwort-Setzen – bitte damit ein neues Passwort setzen lassen.';
+        try { await A.sendPasswordResetEmail(auth, email); } catch (x) { info = 'Konto gab es schon. Bitte der Person über «Passwort-Mail» ein neues Passwort setzen lassen.'; }
+      }
     }
     const old = S.benutzer.find(b => b.id === id) || {};
     const { id: _i, ...keep } = old;
