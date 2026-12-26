@@ -9,7 +9,7 @@ const FU = document.documentElement.dataset.modus === 'fu';
 const NAME = FU ? 'Führungsunterstützung' : 'Einsatzleiter', SUB = FU ? 'Dashboard Führungsunterstützer' : 'Übersicht für den Einsatzleiter', ZURUECK = FU ? 'Zurück zur Übersicht' : 'Zurück zum Einsatzleiter';
 if (FU) { const zb = document.querySelector('#dPv [data-v="klein"]'), zf = document.querySelector('#dBi form button'); if (zb) zb.textContent = ZURUECK; if (zf) zf.textContent = ZURUECK;
   ['#bUeb', '#bEnd'].forEach(x => { const b = document.querySelector(x); if (b) b.remove(); });
-  const d = document.querySelector('#dEin .ebt + .ebt'); if (d) d.remove(); const b = document.querySelector('#bEin'); if (b) b.title = 'Einsatz wechseln, Felder anordnen'; }
+  const d = document.querySelector('#dEin .ebt + .ebt'); if (d) d.remove(); const b = document.querySelector('#bEin'); if (b) b.title = 'Einsatz wechseln'; }
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -1590,7 +1590,7 @@ function kurzAll() {
 setInterval(kurzAll, 1500); addEventListener('el-felder', () => setTimeout(kurzAll, 50));
 
 /* ---------- Felder anordnen (felder.js) ---------- */
-$('#bFeld').onclick = () => { if ($('#dEin').open) $('#dEin').close(); FWFelder.edit(true); };
+// «Felder anordnen»: kleines Symbol unten links auf der Seite (felder.js), nicht mehr im Menü «Einsatz» (Bastian 2026-12-26)
 // Höhe des roten Kopfs: Leiste «Felder anordnen» klebt direkt darunter
 if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--el-top', ($('.top').offsetHeight + 8) + 'px')).observe($('.top'));
 // Anordnung pro Konto: config/el_felder_<E-Mail> (kommt so auf ein anderes iPad mit); ohne Zugriff bleibt sie auf dem Gerät

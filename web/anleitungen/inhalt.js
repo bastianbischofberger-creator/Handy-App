@@ -37,9 +37,9 @@ window.ANLEITUNGEN = [
         foto: { url: 'einsatzleiter/', mark: 'nav.fwq' } },
       { titel: 'Feld zu- und aufklappen', text: 'Den **Titel** eines Feldes antippen: Das Feld klappt zu, nur die Titelzeile bleibt. Nochmals antippen = wieder auf.\n\nSo bleibt die Seite übersichtlich, auch auf dem iPad hoch.',
         foto: { url: 'einsatzleiter/', mark: 'section[data-feld="checklisten"] > h2' } },
-      { titel: 'Grösse und Platz ändern', text: 'Unten rechts in jedem Feld ist ein kleiner **Stift**. Antippen = Ändern ein:\n\n- am Knopf ziehen = Höhe ändern\n- am Titel ziehen = Feld verschieben\n\nNochmals antippen = fertig. Alle Felder auf einmal anordnen oder ausblenden: Menü **Einsatz ▾ › Felder anordnen**.',
+      { titel: 'Grösse und Platz ändern', text: 'Unten rechts in jedem Feld ist ein kleiner **Stift**. Antippen = Ändern ein:\n\n- am Knopf ziehen = Höhe ändern\n- am Titel ziehen = Feld verschieben\n\nNochmals antippen = fertig. Alle Felder auf einmal anordnen oder ausblenden: kleines **Symbol mit vier Kästchen unten links** auf der Seite (Felder anordnen).',
         foto: { url: 'einsatzleiter/', mark: 'section[data-feld="checklisten"] > .wgz' } },
-      { titel: 'Menü «Einsatz»', text: 'Oben im Kopf **Einsatz ▾** antippen:\n\n- **Übergabe Einsatzleitung**: neuer Einsatzleiter übernimmt\n- **Einsatz wechseln**: anderen laufenden Einsatz zeigen\n- **Felder anordnen**\n- **Einsatz beenden …**',
+      { titel: 'Menü «Einsatz»', text: 'Oben im Kopf **Einsatz ▾** antippen:\n\n- **Übergabe Einsatzleitung**: neuer Einsatzleiter übernimmt\n- **Einsatz wechseln**: anderen laufenden Einsatz zeigen\n- **Einsatz beenden …**',
         foto: { url: 'einsatzleiter/', vor: [{ klick: '#bEin' }], mark: '#bUeb' } },
       { titel: 'Journal-Eintrag', text: 'Im Feld **Journal** direkt einen Eintrag schreiben und **Eintragen** antippen. Wichtige Meldungen vorher mit **!** als Prio-Meldung markieren: Sie erscheinen überall farbig und fett.\n\n**Öffnen** führt in das ganze Einsatzjournal.',
         foto: { url: 'einsatzleiter/', vor: [{ scroll: 'section[data-feld="journal"]' }], mark: 'section[data-feld="journal"]' } }
