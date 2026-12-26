@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.51.0';
+const VERSION = '1.52.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; Übergabe EL und Einsatz beenden bleiben beim Einsatzleiter. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -366,7 +366,7 @@ const isEG = f => /^(eg|erdgeschoss|parterre)$/i.test(f.replace(/\s+/g, ''));
 function tBadge(T) {
   const ps = (T.members || []).map(m => m.readings && m.readings.length ? m.readings[m.readings.length - 1].p : null).filter(p => p != null);
   const p = ps.length ? Math.min(...ps) : null, min = T.tIn ? Math.floor((Date.now() - T.tIn) / 60000) : null;
-  const M = mayAkt(), cls = `tb ${T.status}${T.vb ? ' vb' : ''}${p != null && p < 100 ? ' low' : ''}${M && M.tid && M.tid === T.id ? ' may' : ''}`;
+  const M = mayAkt(), drin = T.status === 'innen' || T.status === 'rueckzug', cls = `tb ${T.status}${T.vb ? ' vb' : ''}${T.rett ? ' rett' : ''}${p != null && p < 100 ? ' low' : ''}${drin && ((M && M.tid && M.tid === T.id) || T.inNot) ? ' may' : ''}`;
   if (FU) return `<span class="${cls}"${T.vb ? ' title="VB-Atemschutz"' : ''}>${T.rett ? '🪓 ' : ''}${T.vb ? '<i class="vbi">VB</i>' : ''}${esc(T.nr)}${p != null ? ` <small>${p} bar</small>` : ''}${min != null && T.status !== 'bereit' ? ` <small>${min}'</small>` : ''}</span>`;
   // Einsatzleiter (Bastian 2026-12-25): statt Minuten seit Eingang den Funkkanal und, falls erfasst, den Auftrag
   const auf = [T.auftrag, T.zusatz].filter(Boolean).join(' – ');

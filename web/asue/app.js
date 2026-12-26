@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.22.1';
+const VERSION = '3.23.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -1093,7 +1093,7 @@ let lastPub = '', pubT = null;
 function publishLage() {
   const k = S.meta.shareK; if (!k || !BE.putPublic || !S.eid) return;
   const d = { title: S.meta.ereignis || '', ort: S.meta.ort || '', floors: floors(), closed: !!S.meta.closed,
-    teams: S.teams.filter(t => !t.hidden && t.status !== 'draussen').map(t => ({ nr: String(t.nr || ''), stock: t.stock || '', status: t.status, rett: !!t.rett, ...(t.vb ? { vb: true } : {}), tIn: t.tIn || null, ic: aufKeys(t), not: t.inNot || null })) };
+    teams: S.teams.filter(t => !t.hidden && t.status !== 'draussen').map(t => ({ nr: String(t.nr || ''), stock: t.stock || '', status: t.status, rett: !!t.rett, ...(t.vb ? { vb: true } : {}), ...(mayIs(t) ? { may: true } : {}), tIn: t.tIn || null, ic: aufKeys(t), not: t.inNot || null })) };
   const js = JSON.stringify(d); if (js === lastPub) return; lastPub = js;
   clearTimeout(pubT); pubT = setTimeout(() => BE.putPublic(k, { ...d, upd: Date.now() }), 400);
 }
