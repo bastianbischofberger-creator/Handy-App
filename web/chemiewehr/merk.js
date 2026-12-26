@@ -17,6 +17,27 @@ const isPdf = f => /pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || '');
 const isImg = f => /^image\//i.test(f.type || '');
 function msg(t) { const m = $('#msg'); if (!m) return; m.textContent = t; clearTimeout(msg.t); if (t) msg.t = setTimeout(() => m.textContent = '', 3500); }
 let F = null, fs = null, U = null, items = [], alle = [];
+/* Favoriten (Bastian 2026-12-26 «Favoriten markieren nicht vergessen»), gleich wie die Pläne im Einsatz:
+   Stern NUR für den laufenden Einsatz, auf allen Geräten gleich (el_einsaetze/{id}.cwfav {Datei: Zeit}).
+   Ohne laufenden Einsatz gilt der Stern nur auf diesem Gerät (localStorage cw-fav). «Nur Favoriten» pro Gerät (cw-favnur). */
+const EIN = { id: null, E: null };
+const fk = x => x.f ? x.f.id : 'a-' + x.a.id;
+const favLokal = () => { try { return JSON.parse(localStorage.getItem('cw-fav') || '{}') || {}; } catch (e) { return {}; } };
+const favMap = () => EIN.id ? ((EIN.E && EIN.E.cwfav) || {}) : favLokal();
+const isFav = x => !!favMap()[fk(x)];
+const favN = () => items.filter(isFav).length;
+const favNur = () => { try { return localStorage.getItem('cw-favnur') === '1' && favN() > 0; } catch (e) { return false; } };
+const STAR = on => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill="${on ? '#ffd23f' : 'none'}" stroke="${on ? '#e0a800' : 'currentColor'}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const sichtbar = () => { const L = [...items].sort((a, b) => (isFav(b) - isFav(a)) || a.name.localeCompare(b.name, 'de')); return favNur() ? L.filter(isFav) : L; };
+function favSet(x) {
+  const k = fk(x), on = !isFav(x);
+  if (EIN.id && F) {
+    EIN.E = { ...(EIN.E || {}), cwfav: { ...((EIN.E && EIN.E.cwfav) || {}) } }; if (on) EIN.E.cwfav[k] = Date.now(); else delete EIN.E.cwfav[k];
+    F.updateDoc(F.doc(fs, 'el_einsaetze', EIN.id), new F.FieldPath('cwfav', k), on ? Date.now() : F.deleteField()).catch(() => msg('Stern nicht gespeichert – Verbindung prüfen'));
+  } else { const m = favLokal(); if (on) m[k] = Date.now(); else delete m[k]; try { localStorage.setItem('cw-favnur', localStorage.getItem('cw-favnur') || ''); localStorage.setItem('cw-fav', JSON.stringify(m)); } catch (e) {} }
+  render(); if (dl.open) { mvStrip(); mvFavBtn(); }
+}
+const favNurSet = () => { try { localStorage.setItem('cw-favnur', favNur() ? '' : '1'); } catch (e) {} render(); if (dl.open) mvStrip(); };
 const box = $('#mk');
 const darfWiki = () => { try { return !window.FWZugriff || FWZugriff.allows(FWZugriff.read(), 'wiki'); } catch (e) { return true; } };
 // Rechte der Chemiewehr (Einstellungen › Rollen › Chemiewehr › Merkblätter: Ansehen / Bearbeiten), unabhängig vom Recht auf die App Wiki
@@ -27,7 +48,9 @@ function render(state) {
   $('#mkAlle').hidden = !darfWiki(); $('#mkAlle').href = '../wiki/#kat=Chemie';
   if (state) { box.innerHTML = `<p class="leer">${esc(state)}</p>`; $('#mkN').textContent = ''; return; }
   $('#mkN').textContent = items.length ? String(items.length) : '';
-  box.innerHTML = items.map((x, i) => `<button type="button" data-i="${i}" title="${esc(x.name)}"><span class="th" data-th="${esc(x.key)}">${x.f ? (isPdf(x.f) ? 'PDF' : isImg(x.f) ? 'Bild' : 'Datei') : 'Artikel'}</span><span class="nm">${esc(x.name)}</span></button>`).join('')
+  const nf = favN(), nur = favNur(), fb = $('#mkFav'); fb.hidden = !nf; fb.classList.toggle('on', nur); fb.setAttribute('aria-pressed', String(nur));
+  fb.innerHTML = STAR(true) + (nur ? `Alle (${items.length})` : `Favoriten (${nf})`);
+  box.innerHTML = sichtbar().map(x => `<button type="button" data-k="${esc(x.key)}" class="${isFav(x) ? 'fav' : ''}" title="${esc(x.name)}"><span class="th" data-th="${esc(x.key)}">${x.f ? (isPdf(x.f) ? 'PDF' : isImg(x.f) ? 'Bild' : 'Datei') : 'Artikel'}</span><span class="mkst" role="button" tabindex="0" data-fav="${esc(x.key)}" aria-label="${isFav(x) ? 'Stern entfernen' : 'Als Favorit markieren'}">${STAR(isFav(x))}</span><span class="nm">${esc(x.name)}</span></button>`).join('')
     || `<p class="leer">Noch keine Merkblätter. ${darfM('bearbeiten') ? 'Mit «＋» ein PDF hochladen (wird im Wiki unter «Chemie» gespeichert).' : 'Dokumente mit der Kategorie «Chemie» im Wiki erscheinen hier als Kacheln.'}</p>`;
   for (const x of items) { const c = thGet(x.key); if (c) setTh(x.key, c); }
   vorschauen();
@@ -64,8 +87,10 @@ async function vorschauen() {   // nacheinander, damit das iPad nicht hängt
   try { for (const x of items) { if (!x.f || thGet(x.key) || !(isPdf(x.f) || isImg(x.f))) continue; try { const u = await bild(await datei(x.a, x.f), x.f); thSet(x.key, u); setTh(x.key, u); } catch (e) {} } }
   finally { busy = false; }
 }
+$('#mkFav').addEventListener('click', favNurSet);
 box.addEventListener('click', e => {
-  const b = e.target.closest('[data-i]'); if (!b) return; const x = items[+b.dataset.i]; if (!x) return;
+  const st = e.target.closest('[data-fav]'); if (st) { e.stopPropagation(); const x = items.find(y => y.key === st.dataset.fav); if (x) favSet(x); return; }
+  const b = e.target.closest('[data-k]'); if (!b) return; const x = items.find(y => y.key === b.dataset.k); if (!x) return;
   if (!x.f) { if (darfWiki()) location.href = '../wiki/#a=' + encodeURIComponent(x.a.id); else msg('Dieser Eintrag ist ein Wiki-Artikel ohne Datei.'); return; }
   if (!isPdf(x.f) && !isImg(x.f)) return extern(x);
   mvOpen(x);
@@ -99,16 +124,18 @@ async function pageTo(doc, n, cv, wCss, hCss, z) {
   tmp.width = tmp.height = 0;
 }
 function mvStrip() {
-  const st = $('#mbR'), L = items.filter(zeigbar); st.hidden = L.length < 2; if (L.length < 2) return;
-  st.innerHTML = L.map(x => { const t = thGet(x.key); return `<button type="button" class="st${x === MV.x ? ' on' : ''}" data-k="${esc(x.key)}" title="${esc(x.name)}"><span class="thi">${t ? `<img alt="" src="${t}">` : (isPdf(x.f) ? 'PDF' : 'Bild')}</span><span>${esc(x.name)}</span></button>`; }).join('');
+  const st = $('#mbR'), L = sichtbar().filter(zeigbar), nf = favN(), nur = favNur(); st.hidden = L.length < 2 && !nf; if (st.hidden) return;
+  st.innerHTML = (nf ? `<button type="button" class="stfil${nur ? ' on' : ''}" data-fil aria-pressed="${nur}">${STAR(true)}<span>${nur ? `Alle zeigen (${items.filter(zeigbar).length})` : `Nur Favoriten (${nf})`}</span></button>` : '')
+    + L.map(x => { const t = thGet(x.key); return `<button type="button" class="st${x === MV.x ? ' on' : ''}${isFav(x) ? ' fav' : ''}" data-k="${esc(x.key)}" title="${esc(x.name)}"><span class="thi">${t ? `<img alt="" src="${t}">` : (isPdf(x.f) ? 'PDF' : 'Bild')}</span><span>${esc(x.name)}</span></button>`; }).join('');
   const c = st.querySelector('.st.on'); if (c) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
+function mvFavBtn() { const b = $('#mbS'), on = MV.x && isFav(MV.x); b.innerHTML = STAR(on); b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', String(!!on)); b.setAttribute('aria-label', on ? 'Stern entfernen' : 'Als Favorit markieren (nur für diesen Einsatz)'); }
 async function mvOpen(x) {
   if (MV.io) MV.io.disconnect();
   MV.x = x; MV.doc = null; MV.img = null; MV.zoom = 1; MV.page = 1;
   $('#mbT').textContent = x.name; $('#mbW').hidden = !darfWiki(); $('#mbW').textContent = window.FWPlattform && FWPlattform.wiki ? FWPlattform.wiki() : 'Wiki'; $('#mbX').hidden = !darfM('bearbeiten'); $('#mbW').href = '../wiki/#a=' + encodeURIComponent(x.a.id); $('#mbP').textContent = '';
   B.innerHTML = '<p class="mbl">Dokument wird geladen …</p>'; dl.classList.add('one');
-  if (!dl.open) dl.showModal(); mvStrip();
+  if (!dl.open) dl.showModal(); mvStrip(); mvFavBtn();
   let bl; try { bl = await blob(x); } catch (e) { if (MV.x === x) B.innerHTML = `<p class="mbl">${navigator.onLine ? 'Dokument konnte nicht geladen werden.' : 'Dokument ist auf diesem Gerät noch nicht offline verfügbar.'}</p>`; return; }
   if (MV.x !== x) return;
   try {
@@ -164,12 +191,14 @@ B.addEventListener('scroll', () => {
   B.addEventListener('touchend', e => { if (!one || e.touches.length || MV.zoom > 1 || !MV.doc) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
     if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) mvGo(MV.page + (dx < 0 ? 1 : -1), true); }, { passive: true }); }
 dl.addEventListener('click', e => {
+  if (e.target.closest('[data-fil]')) return favNurSet();
   const k = e.target.closest('[data-k]'); if (k) { const x = items.find(y => y.key === k.dataset.k); if (x && x !== MV.x) mvOpen(x); return; }
   const b = e.target.closest('[data-v]'); if (!b) return; const a = b.dataset.v;
   if (a === 'prev') mvGo(MV.page - 1, true); if (a === 'next') mvGo(MV.page + 1, true);
   if (a === 'zin' || a === 'zout') mvZoomBtn(a === 'zin' ? 1.5 : 1 / 1.5);
   if (a === 'zu') dl.close();
   if (a === 'del' && MV.x) loeschen(MV.x);
+  if (a === 'fav' && MV.x) favSet(MV.x);
 });
 dl.addEventListener('close', () => { if (MV.io) MV.io.disconnect(); B.innerHTML = ''; if (MV.img) URL.revokeObjectURL(MV.img.src); MV.x = MV.doc = MV.img = null; });
 { let rt = 0; addEventListener('resize', () => { if (!dl.open || (!MV.doc && !MV.img)) return; clearTimeout(rt); rt = setTimeout(() => mvBuild(MV.page), 200); }); }   // iPad gedreht
@@ -256,6 +285,7 @@ async function boot() {
     Au.onAuthStateChanged(auth, u => {
       if (!u || u.isAnonymous) { render('Nicht angemeldet: Merkblätter gibt es nach dem Anmelden auf der Startseite.'); return; }
       U = u; if (F) return; F = Fm; fs = db;
+      if (window.FWEinsatz) FWEinsatz.folge(F, fs, (id, E) => { EIN.id = id; EIN.E = E; render(); if (dl.open) { mvStrip(); mvFavBtn(); } });
       F.onSnapshot(F.collection(fs, 'wiki_artikel'), q => { alle = q.docs.map(d => ({ id: d.id, ...d.data() })); items = liste(alle); render(); }, () => render('Merkblätter konnten nicht geladen werden.'));
     });
   } catch (e) { render(navigator.onLine ? 'Merkblätter konnten nicht geladen werden.' : 'Offline: Merkblätter brauchen beim ersten Öffnen Internet.'); }

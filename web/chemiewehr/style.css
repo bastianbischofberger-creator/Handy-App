@@ -58,3 +58,12 @@ dialog.dup input{font:15px Barlow,sans-serif;min-height:38px;padding:6px 10px;bo
 .uperr{min-height:1.2em;margin:6px 0;font-size:13.5px;color:var(--red)}
 .upk{display:flex;justify-content:flex-end;gap:8px}
 .upk .pri{background:var(--red);color:#fff;border-color:var(--red)}
+/* Favoriten-Stern (wie Pläne im Einsatz) */
+.mk button{position:relative}.mk button.fav .th{border-color:#e0a800;box-shadow:0 0 0 1px #e0a800}
+.mk .mkst{position:absolute;top:4px;right:4px;width:34px;height:34px;display:grid;place-items:center;border-radius:0 5px 0 8px;background:rgba(22,24,26,.55);color:#fff;cursor:pointer}
+.mk button.fav .mkst{background:rgba(22,24,26,.72)}
+.mkfav{min-height:34px;padding:3px 10px;font-size:13px;border-color:#e0a800;gap:4px}.mkfav.on{background:#ffd23f;color:#16181a}
+.pvbar .pvfav{width:44px;padding:0;display:grid;place-items:center;flex:none}.pvbar .pvfav.on{background:rgba(0,0,0,.25);border-color:#ffd23f}
+.pvs .st.fav{border-color:#ffd23f}.pvs .st.fav.on{border-color:#fff;box-shadow:0 0 0 2px #ffd23f}
+.pvs .stfil{flex:none;min-height:40px;padding:6px 8px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:2px solid #ffd23f;border-radius:8px;color:#fff;font:700 12.5px/1.15 Barlow,sans-serif;text-align:left}
+.pvs .stfil.on{background:#ffd23f;color:#16181a}.pvs .stfil.on svg path{stroke:#16181a;fill:#16181a}
