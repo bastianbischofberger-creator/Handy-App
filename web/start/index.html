@@ -41,7 +41,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system
 @media(max-width:600px){.top{position:relative;padding-top:calc(48px + env(safe-area-inset-top))}.demo{position:absolute;top:calc(8px + env(safe-area-inset-top));right:max(4vw,16px);padding:5px 12px;font-size:14px;min-height:32px}}
 .net::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#5ee08f;vertical-align:1px}
 .net.off::before{background:var(--warn)}
-.gruss{margin:0 0 10px;font:700 24px/1.15 "Barlow Condensed",Barlow,sans-serif;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gruss b{color:var(--red)}
+.gruss{margin:0 0 10px;font:600 24px/1.15 "Barlow Condensed",Barlow,sans-serif;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:480px){.gruss{font-size:21px}}
 main{max-width:1100px;margin:0 auto;padding:22px max(4vw,16px) calc(24px + env(safe-area-inset-bottom))}
 .grid{display:grid;grid-template-columns:1fr;gap:12px}
@@ -414,7 +415,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.32 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.33 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -470,11 +471,13 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
     if (!z || document.documentElement.classList.contains('gate')) { gr.hidden = true; return; }
     const h = new Date().getHours(), t = h >= 4 && h < 11 ? 'Guten Morgen' : h >= 11 && h < 13 ? 'Mahlzeit' : h >= 13 && h < 17 ? 'Hallo' : 'Guten Abend';
     const wer = z.fktLogin ? (z.funktion ? z.funktion.name || z.funktion.kurz : '') : z.admin ? 'Administrator' : z.wahl ? '' : z.rolle || '';
-    gr.textContent = wer ? t + ' ' + wer : t; gr.hidden = false;
+    let im = false; try { im = !!JSON.parse(localStorage.getItem('fw-einsatz') || 'null'); } catch (e) {}
+    gr.textContent = t + ', du bist ' + (wer ? 'als ' : ''); if (wer) { const b = document.createElement('b'); b.textContent = wer; gr.appendChild(b); gr.append(' '); }
+    gr.append(im ? 'im Einsatz' : 'online'); gr.hidden = false;
   }
-  gruss();
+  gruss(); window.fwGruss = gruss;
   addEventListener('fw-zugriff', gruss); addEventListener('fw-konto', () => setTimeout(gruss, 0));
-  addEventListener('storage', e => { if (!e.key || e.key === 'fw-zugriff' || e.key === 'fw-rolle-wahl') { render(); gruss(); } });
+  addEventListener('storage', e => { if (!e.key || e.key === 'fw-zugriff' || e.key === 'fw-rolle-wahl') render(); gruss(); });
   addEventListener('focus', gruss); document.addEventListener('visibilitychange', () => { if (!document.hidden) gruss(); });
   setInterval(gruss, 30000);
   /* Anmeldeseite (html.gate): gilt für alle Apps (shared/fwzugriff.js › verbinden) */
@@ -631,7 +634,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     if (edit && e) { $('eBez').value = e.bez; $('eAdr').value = e.adr; $('eAdrOk').textContent = e.lat != null ? '✓ Adresse gefunden' : ''; }
     if (e) pos = e.lat != null ? { lat: e.lat, lng: e.lng } : null;
     $('eForm').querySelector('button').textContent = e && edit ? 'Speichern' : 'Einsatz eröffnen';
-    showPos(); offStatus();
+    showPos(); offStatus(); if (window.fwGruss) fwGruss();
   }
   /* Offlinemodus (Einstellungen): Stand für diesen Einsatz, z. B. «Offline bereit ✓» */
   function offStatus() {
