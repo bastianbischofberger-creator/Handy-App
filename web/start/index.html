@@ -97,6 +97,17 @@ a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .einsatz #eAct{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.45)}
 .einsatz .act .wo{display:block;font-size:13px;font-weight:700;margin-top:6px;opacity:.95}
 .einsatz .pin.klein{width:18px;height:18px;border-width:2px;background:#16181a}
+.ausl{border:2px solid #fff;background:#fff;color:var(--red);cursor:pointer;font:700 15px/1 Barlow,sans-serif;padding:7px 14px;border-radius:20px;white-space:nowrap;min-height:36px}
+@media(max-width:600px){.ausl span{display:none}}
+.adlg{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;margin:auto;padding:16px 18px}
+.adlg::backdrop{background:rgba(0,0,0,.55)}
+.adlg .art{display:flex;gap:8px;margin-bottom:12px}.adlg .art button{flex:1 1 0}
+.adlg .art button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;padding:6px 8px;background:rgba(0,0,0,.18);color:#fff;border:2px solid rgba(255,255,255,.6);font:700 19px/1.05 "Barlow Condensed",sans-serif}
+.adlg .art button small{font:500 12.5px/1.2 Barlow,sans-serif;opacity:.9;text-align:center}
+.adlg .art button.on{background:#fff;color:var(--red);border-color:#fff}.adlg .art button[data-art=uebung].on{color:#1557c0}.adlg .art button[data-art=demo].on{color:#16181a}
+.adlg .amap{height:200px;min-height:0;margin-bottom:10px}.adlg #aMap{position:absolute;inset:0}
+.adlg .ahint{margin:0 0 10px;font-size:14px;font-weight:600;background:rgba(0,0,0,.2);border-radius:8px;padding:8px 10px}
+.einsatz #eUl .ueb,.einsatz .act .ueb{font:700 12px Barlow,sans-serif;border-radius:999px;padding:2px 8px;background:#1557c0;color:#fff;white-space:nowrap}.einsatz .act .ueb{display:inline-block;font-size:14px;margin-bottom:4px}
 .einsatz .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--red);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
 .tile .head{display:flex;align-items:center;gap:10px}
 .tile .head .appico{width:46px;height:46px;border-radius:11px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.2)}
@@ -139,7 +150,8 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 <header class="top">
   <img src="logo.png" data-fw-logo alt="Feuerwehr RTL">
   <h1><span data-fw-kurz>FW RTL</span> Einsatz<small data-fw-name>Feuerwehr Rheineck-Thal-Lutzenberg</small></h1>
-  <button type="button" id="demoBtn" class="demo" data-fw-muster title="Demo mit Beispielfällen starten (nur auf diesem Gerät)">Demo</button>
+  <button type="button" id="auslBtn" class="ausl" title="Einsatz, Übung oder Demo auslösen">＋ <span>Einsatz </span>auslösen</button>
+  <button type="button" id="demoBtn" class="demo" hidden title="Demo beenden">DEMO beenden</button>
   <div id="clock">--:--</div>
   <button type="button" id="net" class="net" title="Antippen: alle Apps synchronisieren">Online</button>
 </header>
@@ -152,17 +164,10 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
       <div class="cols">
         <div>
           <div id="eList">
-            <div class="ehd"><h2>Offene Einsätze</h2><button type="button" class="sec" id="eNew" title="Einsatz von Hand eröffnen (bis die neue Alarmauslösung da ist)">＋ Neuer Einsatz</button></div>
+            <div class="ehd"><h2>Offene Einsätze</h2></div>
             <ul id="eUl" aria-label="Offene Einsätze, neuester zuoberst"></ul>
             <p class="eleer" id="eLeer">Zurzeit keine offenen Einsätze.</p>
           </div>
-          <form id="eForm" autocomplete="off" hidden>
-            <h2 id="eFormT">Neuer Einsatz</h2>
-            <label>Einsatzbezeichnung<input id="eBez" placeholder="z. B. Brand EFH"></label>
-            <label class="addr">Adresse<input id="eAdr" placeholder="Strasse Nr. oder Ort eintippen …" role="combobox" aria-autocomplete="list" aria-controls="eSug"><div id="eSug" role="listbox" hidden></div><p class="ok" id="eAdrOk"></p></label>
-            <p class="err" id="eErr"></p>
-            <div class="bt"><button>Einsatz eröffnen</button><button type="button" class="sec" id="eCancel">Abbrechen</button></div>
-          </form>
           <div id="eAct" hidden>
             <div class="act" id="eInfo"></div>
             <div class="bt" id="eBtHier" style="margin-top:12px"><button type="button" id="eEdit">Bearbeiten</button><button type="button" id="eArch" title="Alles zum Einsatz als ZIP herunterladen und auf allen Geräten abschliessen">Abschliessen &amp; archivieren</button><button type="button" class="sec" id="eEnd" title="Beendet den Einsatz nur auf diesem Gerät">Nur hier beenden</button></div>
@@ -427,6 +432,25 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
     </a>
   </div>
 
+  <dialog class="einsatz adlg" id="aDlg" aria-labelledby="eFormT">
+  <form id="eForm" autocomplete="off">
+    <h2 id="eFormT">Einsatz auslösen</h2>
+    <div class="art" id="aArt" role="radiogroup" aria-label="Art">
+      <button type="button" role="radio" data-art="einsatz">Einsatz<small>Ernstfall</small></button>
+      <button type="button" role="radio" data-art="uebung">Übung<small>Feuerwehr übt 1:1, alle Geräte</small></button>
+      <button type="button" role="radio" data-art="demo">Demo<small>Vorführen, nur dieses Gerät</small></button>
+    </div>
+    <div id="aFelder">
+      <label>Einsatzbezeichnung<input id="eBez" placeholder="z. B. Brand EFH"></label>
+      <label class="addr">Adresse<input id="eAdr" placeholder="Strasse Nr. oder Ort eintippen …" role="combobox" aria-autocomplete="list" aria-controls="eSug"><div id="eSug" role="listbox" hidden></div><p class="ok" id="eAdrOk"></p></label>
+      <div class="mapbox amap"><div id="aMap"></div></div>
+      <p class="ahint" id="aUebTxt" hidden>Die Übung läuft auf allen Geräten wie ein echter Einsatz. Überall steht «ÜBUNG» davor, und sie kommt nie ins Einsatzarchiv.</p>
+    </div>
+    <p class="ahint" id="aDemoTxt" hidden>Das Demo zeigt auf <b>diesem Gerät</b> Beispielfälle zum Vorführen. Nichts geht an den Server oder an andere Geräte.</p>
+    <p class="err" id="eErr"></p>
+    <div class="bt"><button id="aGo">Einsatz auslösen</button><button type="button" class="sec" id="eCancel">Abbrechen</button></div>
+  </form>
+</dialog>
   <div class="hint" id="installHint">
     <b>Als App installieren:</b> iPhone/iPad: in Safari «Teilen» → «Zum Home-Bildschirm».
     Android: Chrome-Menü ⋮ → «App installieren». Die einzelnen Apps zuerst einmal mit Internet öffnen,
@@ -434,7 +458,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.35 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.36 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -531,7 +555,7 @@ net.addEventListener('click', () => { if (window.FWDemo && FWDemo.on) return ale
 
 // Demo-Modus (shared/fwdemo.js): starten bzw. beenden
 { const b = document.getElementById('demoBtn'), on = !!(window.FWDemo && FWDemo.on);
-  if (on) { b.removeAttribute('data-fw-muster'); b.textContent = 'DEMO beenden'; b.classList.add('on'); b.title = 'Demo beenden – Beispieldaten löschen, echte Daten wieder anzeigen'; document.getElementById('demoHint').hidden = false; }
+  if (on) { b.hidden = false; b.textContent = 'DEMO beenden'; b.classList.add('on'); b.title = 'Demo beenden – Beispieldaten löschen, echte Daten wieder anzeigen'; document.getElementById('demoHint').hidden = false; }
   b.onclick = () => { if (!window.FWDemo) return; on ? FWDemo.askStop() : FWDemo.askStart(); }; }
 
 // Installations-Hinweis ausblenden, wenn bereits als App geöffnet
@@ -558,7 +582,6 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     map = L.map('eMap', { zoomControl: true, attributionControl: true }).setView((window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]), window.FWPlattform ? FWPlattform.zoom(14) : 14);
     if (window.FWKarte) FWKarte.wisch(map);   // iPad: ein Finger scrollt die Seite
     // Standort auch direkt auf der Karte setzen (z. B. Autobahn ohne Adresse)
-    map.on('click', ev => { if ($('eForm').hidden) return; pos = { lat: ev.latlng.lat, lng: ev.latlng.lng }; $('eAdrOk').textContent = '✓ Standort auf Karte gesetzt'; res = []; sug(); showPos(); });
     // Kartenart: Landeskarte oder Luftbild. Umschalter oben rechts auf der Karte; das Gerät merkt sich die Wahl,
     // sonst gilt der Standard der Feuerwehr (Einstellungen › Plattform › Kartenart Startseite).
     const kl = L.control({ position: 'topright' });
@@ -587,7 +610,22 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     if (kLayer) map.removeLayer(kLayer);
     kLayer = L.tileLayer(KARTEN[k][0], { maxZoom: 19, maxNativeZoom: KARTEN[k][1], attribution: '© swisstopo' }).addTo(map);
   }
+  /* Karte im Fenster «Einsatz auslösen»: Standort zeigen oder direkt antippen (z. B. Autobahn ohne Adresse) */
+  let fmap = null, fpin = null;
+  function formPos(fly) {
+    if (!window.L) return;
+    if (!fmap) {
+      fmap = L.map('aMap', { zoomControl: true, attributionControl: true }).setView((window.FWPlattform ? FWPlattform.home([47.4655, 9.5905]) : [47.4655, 9.5905]), window.FWPlattform ? FWPlattform.zoom(14) : 14);
+      L.tileLayer(KARTEN[karteArt()][0], { maxZoom: 19, maxNativeZoom: KARTEN[karteArt()][1], attribution: '© swisstopo' }).addTo(fmap);
+      fmap.on('click', ev => { pos = { lat: ev.latlng.lat, lng: ev.latlng.lng }; $('eAdrOk').textContent = '✓ Standort auf Karte gesetzt'; res = []; sug(); formPos(false); });
+    }
+    if (pos) { if (fpin) fpin.setLatLng([pos.lat, pos.lng]); else fpin = L.marker([pos.lat, pos.lng], { icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(fmap);
+      if (fly !== false) fmap.setView([pos.lat, pos.lng], 17); }
+    else if (fpin) { fmap.removeLayer(fpin); fpin = null; }
+    setTimeout(() => fmap.invalidateSize(), 60);
+  }
   function showPos(fly) {
+    if (mode !== 'list') return formPos(fly);
     // Karte erst nach dem Aufbau der Seite (Kartenstücke sollen Symbole und Skripte nicht ausbremsen)
     if (!map && document.readyState !== 'complete') { $('eMapEmpty').hidden = !!pos; if (!showPos.w) { showPos.w = 1; addEventListener('load', () => setTimeout(showPos, 0)); } return; }
     initMap(); $('eMapEmpty').hidden = !!pos; if (!map) return;
@@ -652,44 +690,47 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   const ALT = 72 * 3600e3;
   let remote = [], absch = {}, sel = null, mode = 'list', viewKey = null, FS = null;
   const locKey = e => e.el_id || 'fw' + e.t;
+  // Übung (Bastian 2026-12-27): Feuerwehr übt 1:1 auf allen Geräten; «ÜBUNG – » steht vor dem Namen, damit es jede App zeigt; nie ins Einsatzarchiv
+  const UEB = /^ÜBUNG\b/i, UEBV = 'ÜBUNG – ', ohneUeb = b => String(b || '').replace(/^ÜBUNG\s*[–-]?\s*/i, '');
+  let art = 'einsatz';
   const hm = t => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
   const dm = t => { const d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.'; };
   function items() {
     const now = Date.now(), loc = get();
     const out = remote.filter(x => x.t && !x.closed && !absch['k' + x.t] && now - Math.max(x.t, x.upd || 0) < ALT)
-      .map(x => ({ key: x.id, bez: x.bez || 'Einsatz ohne Namen', adr: x.adr || '', el: x.el || '', lat: x.lat ?? null, lng: x.lng ?? null, t: x.t, hier: false }));
+      .map(x => ({ key: x.id, bez: x.bez || 'Einsatz ohne Namen', adr: x.adr || '', el: x.el || '', lat: x.lat ?? null, lng: x.lng ?? null, t: x.t, hier: false, uebung: !!x.uebung || UEB.test(x.bez || '') }));
     if (loc) {
       const k = locKey(loc), m = out.find(x => x.key === k || x.t === loc.t);
-      const it = { key: k, bez: loc.bez, adr: loc.adr || '', el: loc.el || '', lat: loc.lat ?? null, lng: loc.lng ?? null, t: loc.t, hier: true };
+      const it = { key: k, bez: loc.bez, adr: loc.adr || '', el: loc.el || '', lat: loc.lat ?? null, lng: loc.lng ?? null, t: loc.t, hier: true, uebung: !!loc.uebung || UEB.test(loc.bez || '') };
       if (m) Object.assign(m, it, { key: m.key }); else out.push(it);
     }
     return out.sort((a, b) => b.t - a.t);
   }
   function show(edit) {
     if (edit === true) mode = 'edit'; else if (edit === 'new') mode = 'new'; else mode = 'list';
-    const e = get(), liste = items(), form = mode !== 'list';
-    $('eList').hidden = form; $('eForm').hidden = !form; $('eAct').hidden = true;
-    $('eFormT').textContent = mode === 'edit' ? 'Einsatz bearbeiten' : 'Neuer Einsatz';
-    $('eForm').querySelector('button').textContent = mode === 'edit' ? 'Speichern' : 'Einsatz eröffnen';
+    const e = get(), liste = items(), form = mode !== 'list', D = $('aDlg');
     if (form) {
-      $('eErr').textContent = '';
-      if (mode === 'edit' && e) { $('eBez').value = e.bez; $('eAdr').value = e.adr; $('eAdrOk').textContent = e.lat != null ? '✓ Adresse gefunden' : ''; pos = e.lat != null ? { lat: e.lat, lng: e.lng } : null; }
-      if (mode === 'new') { ['eBez', 'eAdr'].forEach(i => $(i).value = ''); $('eAdrOk').textContent = ''; pos = null; }
-      viewKey = null; $('eMapEmpty').textContent = 'Adresse wählen oder Standort auf der Karte antippen';
-      drawPins([]); showPos(true); if (window.fwGruss) fwGruss(); return;
+      $('eErr').textContent = ''; $('aArt').hidden = mode === 'edit';
+      $('eFormT').textContent = mode === 'edit' ? 'Einsatz bearbeiten' : 'Einsatz auslösen';
+      if (mode === 'edit' && e) { art = e.uebung || UEB.test(e.bez) ? 'uebung' : 'einsatz'; $('eBez').value = ohneUeb(e.bez); $('eAdr').value = e.adr; $('eAdrOk').textContent = e.lat != null ? '✓ Adresse gefunden' : ''; pos = e.lat != null ? { lat: e.lat, lng: e.lng } : null; }
+      if (mode === 'new') { art = 'einsatz'; ['eBez', 'eAdr'].forEach(i => $(i).value = ''); $('eAdrOk').textContent = ''; pos = null; }
+      artZeigen(); if (!D.open) D.showModal(); formPos(true); return;
     }
+    if (D.open) D.close();
+    $('eAct').hidden = true;
     if (!liste.some(x => x.key === sel)) sel = (liste.find(x => x.hier) || liste[0] || {}).key || null;
     $('eLeer').hidden = !!liste.length;
     $('eUl').innerHTML = liste.map(x => `<li><button type="button" data-k="${esc(x.key)}" class="${x.key === sel ? 'sel' : ''}" aria-pressed="${x.key === sel}">
-      <span class="zt">${hm(x.t)}<small>${dm(x.t)}</small></span><span class="tx"><b>${esc(x.bez)}</b><small>${esc(x.adr || 'ohne Adresse')}</small></span>
+      <span class="zt">${hm(x.t)}<small>${dm(x.t)}</small></span><span class="tx"><b>${x.uebung ? '<span class="ueb">ÜBUNG</span> ' : ''}${esc(x.uebung ? ohneUeb(x.bez) : x.bez)}</b><small>${esc(x.adr || 'ohne Adresse')}</small></span>
       ${x.hier ? '<span class="hier" title="Aktiver Einsatz auf diesem Gerät">dieses Gerät</span>' : Date.now() - x.t < 3600e3 ? '<span class="neu">neu</span>' : ''}</button></li>`).join('');
     const x = liste.find(i => i.key === sel);
     if (x) {
       $('eAct').hidden = false;
-      $('eInfo').innerHTML = `<b>${esc(x.bez)}</b>${esc(x.adr)}<small>${x.el ? 'Einsatzleiter: ' + esc(x.el) + ' · ' : ''}eröffnet ${when(x.t)}</small>`
+      $('eInfo').innerHTML = (x.uebung ? '<span class="ueb">ÜBUNG · kommt nicht ins Einsatzarchiv</span>' : '') + `<b>${esc(x.uebung ? ohneUeb(x.bez) : x.bez)}</b>${esc(x.adr)}<small>${x.el ? 'Einsatzleiter: ' + esc(x.el) + ' · ' : ''}eröffnet ${when(x.t)}</small>`
         + (x.hier ? '<a class="offst" id="eOff" href="../einstellungen/#offline"></a>' : '<span class="wo">Läuft auf einem anderen Gerät – hier noch nicht übernommen.</span>')
         + planHint(x) + (x.hier && x.lat != null ? '<a class="rtlink" href="../route/">Route ab Depot berechnen →</a>' : '');
       $('eBtHier').hidden = !x.hier; $('eBtAnders').hidden = x.hier;
+      if (!(window.FWDemo && FWDemo.on)) { $('eArch').textContent = x.uebung ? 'Übung beenden' : 'Abschliessen & archivieren'; $('eArch').title = x.uebung ? 'Übung auf allen Geräten beenden (kommt nicht ins Einsatzarchiv)' : 'Alles zum Einsatz als ZIP herunterladen und auf allen Geräten abschliessen'; }
     }
     pos = x && x.lat != null ? { lat: x.lat, lng: x.lng } : null;
     $('eMapEmpty').textContent = x ? 'Kein Standort zu diesem Einsatz' : 'Keine offenen Einsätze';
@@ -707,12 +748,22 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
       .on('click', () => { sel = i.key; show(false); }).addTo(pins);
   }
   $('eUl').addEventListener('click', ev => { const b = ev.target.closest('[data-k]'); if (!b) return; sel = b.dataset.k; show(false); });
-  $('eNew').onclick = () => show('new');
+  $('auslBtn').onclick = () => show('new');
+  /* Art wählen: Einsatz · Übung · Demo */
+  function artZeigen() {
+    const dOn = !!(window.FWDemo && FWDemo.on);
+    for (const b of $('aArt').querySelectorAll('[data-art]')) { const on = b.dataset.art === art; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); if (b.dataset.art === 'demo') b.hidden = dOn; }
+    $('aFelder').hidden = art === 'demo'; $('aDemoTxt').hidden = art !== 'demo'; $('aUebTxt').hidden = art !== 'uebung'; $('eErr').textContent = '';
+    $('aGo').textContent = mode === 'edit' ? 'Speichern' : art === 'demo' ? 'Demo starten' : art === 'uebung' ? 'Übung auslösen' : 'Einsatz auslösen';
+    if (art !== 'demo' && fmap) setTimeout(() => fmap.invalidateSize(), 30);
+  }
+  $('aArt').addEventListener('click', ev => { const b = ev.target.closest('[data-art]'); if (!b) return; art = b.dataset.art; artZeigen(); if (art !== 'demo') formPos(true); });
+  $('aDlg').addEventListener('close', () => { if (mode !== 'list') show(false); });
   // Einsatz eines anderen Geräts hier übernehmen (wie «Einsatz von der Startseite übernehmen» im Einsatzleiter, nur umgekehrt)
   $('eTake').onclick = () => {
     const x = items().find(i => i.key === sel); if (!x || x.hier) return;
     const e = get(); if (e && !confirm(`Auf diesem Gerät läuft «${e.bez}». Stattdessen «${x.bez}» übernehmen? «${e.bez}» bleibt auf den anderen Geräten offen.`)) return;
-    put({ bez: x.bez, adr: x.adr, el: x.el, lat: x.lat, lng: x.lng, t: x.t, quelle: 'Startseite', el_id: x.key });
+    put({ bez: x.bez, adr: x.adr, el: x.el, lat: x.lat, lng: x.lng, t: x.t, quelle: 'Startseite', el_id: x.key, ...(x.uebung ? { uebung: true } : {}) });
     try { dispatchEvent(new Event('fw-einsatz')); } catch (z) {}
     show(false); if (window.FWOffline) FWOffline.check();
   };
@@ -740,7 +791,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     const basis = { bez: e.bez, adr: e.adr || '', el: e.el || '', lat: e.lat ?? null, lng: e.lng ?? null };
     F.getDoc(ref).then(d => {
       if (d.exists()) { if (!nurNeu && !d.data().closed) return F.updateDoc(ref, { ...basis, upd: Date.now() }); return; }
-      return F.setDoc(ref, { ...basis, t: e.t, fw: 'fw-' + e.t, stufe: '', closed: false, ticks: {}, extra: [], hidden: [], created: Date.now(), by: 'Startseite' }, { merge: true });
+      return F.setDoc(ref, { ...basis, ...(e.uebung ? { uebung: true } : {}), t: e.t, fw: 'fw-' + e.t, stufe: '', closed: false, ticks: {}, extra: [], hidden: [], created: Date.now(), by: 'Startseite' }, { merge: true });
     }).catch(() => {});
   }
   addEventListener('fw-konto', () => setTimeout(fbStart, 0));
@@ -755,14 +806,15 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   window.addEventListener('fw-offline', offStatus);
   $('eForm').addEventListener('submit', ev => {
     ev.preventDefault();
+    if (art === 'demo' && mode === 'new') { show(false); if (window.FWDemo) FWDemo.askStart(); return; }
     if (!$('eSug').hidden && res.length && !pos) { pick(act >= 0 ? act : 0); return; }
     const old0 = get(), kz = (() => { try { const z = window.FWZugriff && FWZugriff.read(); return z && !z.fktLogin && !z.test && z.name && z.name !== 'Administrator' ? z.name : ''; } catch (x) { return ''; } })();
-    const bez = $('eBez').value.trim(), adr = $('eAdr').value.trim(), el = (old0 && old0.el) || kz;
+    const bez0 = ohneUeb($('eBez').value.trim()), bez = bez0 && art === 'uebung' ? UEBV + bez0 : bez0, adr = $('eAdr').value.trim(), el = (old0 && old0.el) || kz;
     const miss = [!bez && 'Einsatzbezeichnung', !adr && 'Adresse'].filter(Boolean);
     $('eErr').textContent = miss.length ? 'Bitte ausfüllen: ' + miss.join(', ') : ''; if (miss.length) return;
     const old = get(), neu = mode === 'new' || !old, alt = neu ? null : old;
-    if (neu && old && !confirm(`Auf diesem Gerät läuft «${old.bez}». Neuen Einsatz eröffnen? «${old.bez}» bleibt auf den anderen Geräten offen.`)) return;
-    const E = { bez, adr, el: neu ? kz : el, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, t: alt ? alt.t : Date.now() }; if (alt && alt.el_id) { E.el_id = alt.el_id; E.quelle = alt.quelle; }
+    if (neu && old && !confirm(`Auf diesem Gerät läuft «${old.bez}». ${art === 'uebung' ? 'Neue Übung' : 'Neuen Einsatz'} auslösen? «${old.bez}» bleibt auf den anderen Geräten offen.`)) return;
+    const E = { bez, adr, el: neu ? kz : el, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, t: alt ? alt.t : Date.now() }; if (art === 'uebung') E.uebung = true; if (alt && alt.el_id) { E.el_id = alt.el_id; E.quelle = alt.quelle; }
     put(E); sel = locKey(E); show(false); elSchreiben(E, false);
     try { dispatchEvent(new Event('fw-einsatz')); } catch (z) {}
     if (window.FWOffline) FWOffline.check();   // Offlinemodus: Umgebung des Einsatzorts jetzt laden

@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.36.0';
+const VERSION = '1.37.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -92,7 +92,7 @@ function start() {
     if (!d.exists() && d.metadata.fromCache) return;
     const v = d.exists() ? d.data().rh : null; S.rhStd = RH_W.includes(v) ? v : 10; S.rhSrv = true; if (!S.rhDirty) S.rhSel = S.rhStd; renderRh();
     const fj = k => { try { const j = d.exists() ? d.data()[k] : null; return typeof j === 'string' ? JSON.parse(j) : null; } catch (e) { return null; } };
-    S.flSrv = { el: fj('felder'), fu: fj('felderFu') }; if (!S.flDirty) S.flE = null; if (S.tab === 'el') renderFl();
+    S.flSrv = { el: fj('felder'), fu: fj('felderFu'), cw: fj('felderCw') }; if (!S.flDirty) S.flE = null; if (S.tab === 'el') renderFl();
   }, e => console.warn('config/einsatzleiter', e));
   // Atemschutzüberwachung: Mayday-Checkliste (config/settings Feld «mayday», shared/fwmayday.js)
   F.onSnapshot(F.doc(fs, 'config', 'settings'), d => {
@@ -649,9 +649,9 @@ function flStart(m) { const D = window.FWFelderDef, g = D.grund(m), o = S.flSrv 
   return { order, w, h, hide: (o.hide || []).filter(x => g.order.includes(x)), zu: (o.zu || []).filter(x => g.order.includes(x)) }; }
 function renderFl() {
   const D = window.FWFelderDef, box = $('#flList'); if (!D || !box) return;
-  if (!S.flE) { S.flE = { el: flStart('el'), fu: flStart('fu') }; S.flDirty = false; }
+  if (!S.flE) { S.flE = { el: flStart('el'), fu: flStart('fu'), cw: flStart('cw') }; S.flDirty = false; }
   const E = S.flE[S.flM], nm = id => (D.felder.find(f => f.id === id) || {}).name || id, dis = S.user ? '' : ' disabled';
-  $('#flWahl').innerHTML = [['el', 'Einsatzleiter'], ['fu', 'FU-Dashboard']].map(([k, t]) => `<button type="button" role="radio" aria-checked="${S.flM === k}" data-flm="${k}" class="${S.flM === k ? 'on' : ''}">${t}</button>`).join('');
+  $('#flWahl').innerHTML = [['el', 'Einsatzleiter'], ['fu', 'FU-Dashboard'], ['cw', 'Chemiewehr']].map(([k, t]) => `<button type="button" role="radio" aria-checked="${S.flM === k}" data-flm="${k}" class="${S.flM === k ? 'on' : ''}">${t}</button>`).join('');
   box.innerHTML = E.order.map((id, i) => { const aus = E.hide.includes(id), zu = E.zu.includes(id);
     return `<li data-fl="${esc(id)}" class="${aus ? 'aus' : ''}"><span class="nr">${i + 1}</span><b>${esc(nm(id))}</b>
       <span class="bt"><button type="button" data-fa="up" aria-label="nach oben"${i ? dis : ' disabled'}>▲</button><button type="button" data-fa="dn" aria-label="nach unten"${i < E.order.length - 1 ? dis : ' disabled'}>▼</button></span>
@@ -681,10 +681,10 @@ $('#bFlSave').addEventListener('click', async () => {
   const m = S.flM, E = S.flE[m], alt = S.flSrv && S.flSrv[m], alle = $('#flAlle').checked;
   const o = { order: E.order, w: E.w, h: E.h, hide: E.hide, zu: E.zu, reset: alle ? Date.now() : (alt && +alt.reset) || 0 };
   el.textContent = 'Speichert …';
-  try { await F.setDoc(F.doc(fs, 'config', 'einsatzleiter'), { [m === 'fu' ? 'felderFu' : 'felder']: JSON.stringify(o), upd: Date.now(), by: S.user.email }, { merge: true }); }
+  try { await F.setDoc(F.doc(fs, 'config', 'einsatzleiter'), { [m === 'fu' ? 'felderFu' : m === 'cw' ? 'felderCw' : 'felder']: JSON.stringify(o), upd: Date.now(), by: S.user.email }, { merge: true }); }
   catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
   S.flDirty = false; $('#flAlle').checked = false;
-  el.textContent = `✓ Gespeichert: Standard für ${m === 'fu' ? 'das FU-Dashboard' : 'den Einsatzleiter'}${alle ? ', auch auf Geräten mit eigener Anordnung' : ''}`; el.style.color = 'var(--ok)'; msg('Gespeichert');
+  el.textContent = `✓ Gespeichert: Standard für ${m === 'fu' ? 'das FU-Dashboard' : m === 'cw' ? 'die Chemiewehr' : 'den Einsatzleiter'}${alle ? ', auch auf Geräten mit eigener Anordnung' : ''}`; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 /* Rapporte: Standard-Folien pro Rapportart (Firestore config/rapport { vorlagen: { absprache|lage|schluss: { folien: [{ typ, titel, text }] } } }).
    Bastian 2026-12-23: «Wo kann ich die Standardpositionen und deren Titel als Grundeinstellung tätigen?» Gelesen von der App «Rapporte». */
