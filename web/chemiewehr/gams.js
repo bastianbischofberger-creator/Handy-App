@@ -7,7 +7,7 @@
    Ohne Anmeldung oder ohne Einsatz im Einsatzleiter: Häkchen nur auf diesem Gerät (Hinweis oben). */
 (function () {
 'use strict';
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const LKEY = 'chemiewehr.gams', CID = FWCL.GAMS.id;
@@ -76,7 +76,7 @@ $('#list').addEventListener('click', ev => {
   lSave(); render();
 });
 $('#bNeu').addEventListener('click', () => { if (!Object.keys(L.ticks).length) return msg('Die Liste ist schon leer.'); if (!confirm('Alle Häkchen löschen und neu beginnen?')) return; L = { ein: einKey(), ticks: {} }; lSave(); render(); msg('Neu begonnen'); });
-const fail = e => { S.err = e && e.code === 'permission-denied' ? 'Kein Zugriff' : 'Sync-Fehler: ' + (e && (e.code || e.message)); msg(S.err); };
+const fail = e => { S.err = e && e.code === 'permission-denied' ? 'Kein Zugriff' : 'Sync-Fehler: ' + (e && (e.code || e.message)); msg(S.err); if (window.FWSyncKopf) FWSyncKopf.fehler(e); };
 
 async function boot() {
   try {
@@ -84,6 +84,7 @@ async function boot() {
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     const auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
     let db; try { db = (window.FWFs ? FWFs.init(Fm, app) : Fm.initializeFirestore(app, { localCache: Fm.persistentLocalCache({ tabManager: Fm.persistentMultipleTabManager() }) })); } catch (e) { db = Fm.getFirestore(app); }
+    if (window.FWSyncKopf) FWSyncKopf.verbinde({ F: Fm, fs: db, Au, auth });   // Sync-Status oben rechts
     Au.onAuthStateChanged(auth, u => {
       S.user = u && !u.isAnonymous ? u : null; S.ready = true;
       if (!S.user || F) { render(); return; }
@@ -91,7 +92,7 @@ async function boot() {
       F.onSnapshot(F.doc(fs, 'cl_vorlagen', CID), d => { S.vorlage = d.exists() ? { id: d.id, ...d.data() } : null; if (!d.exists() && !d.metadata.fromCache) FWCL.seed(F, fs, [], S.user.email); render(); }, () => {});
       FWEinsatz.folge(F, fs, (id, E) => { S.id = id; S.E = E; render(); });
     });
-  } catch (e) { S.ready = true; render(); }
+  } catch (e) { S.ready = true; render(); if (window.FWSyncKopf) FWSyncKopf.kaputt(); }
 }
 addEventListener('storage', ev => { if (ev.key === 'fw-einsatz') { L = lLoad(); render(); } });
 render(); boot();
