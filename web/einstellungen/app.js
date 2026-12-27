@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.35.0';
+const VERSION = '1.36.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -111,7 +111,7 @@ function start() {
     : 'Rollen/Benutzer: Sync-Fehler ' + (e && (e.code || e.message)); render(); };
   // rollen/standardlogin (auto) = technische Sammelrolle fürs iPad-Login: nie in Listen zeigen, wird automatisch nachgeführt (stdSync)
   F.onSnapshot(F.collection(fs, 'rollen'), q => { const all = q.docs.map(x => ({ id: x.id, ...x.data() }));
-    S.stdRolle = all.find(x => x.id === STD) || null; S.rollen = all.filter(x => x.id !== STD && !x.auto).sort((a, b) => cmp(a.name || '', b.name || '')); S.zErr = ''; if (!q.metadata.fromCache) S.rolOk = true; render(); stdSync(); }, zFail);
+    S.autoR = all.filter(istAuto); S.rollen = all.filter(x => !istAuto(x)).sort((a, b) => cmp(a.name || '', b.name || '')); S.zErr = ''; if (!q.metadata.fromCache) S.rolOk = true; render(); stdSync(); }, zFail);
   // Musterpläne (App Einsatzpläne): nur Einträge mit muster == true
   F.onSnapshot(F.query(F.collection(fs, 'pl_objekte'), F.where('muster', '==', true)), q => { S.plMuster = q.docs.map(x => x.id); render(); }, e => console.warn('pl_objekte', e));
   // Checklisten (App Checklisten, cl_vorlagen): alle Vorlagen, Muster = muster == true
@@ -1033,21 +1033,50 @@ const rollenVon = b => Array.isArray(b.rollen) && b.rollen.length ? b.rollen : b
 function warn(el) { el.hidden = !S.zErr; el.textContent = S.zErr; }
 function renderRollen() {
   warn($('#rWarn'));
-  const n = id => S.benutzer.filter(b => b.funktionen !== true && rollenVon(b).includes(id)).length, P = fkListe();
-  const plz = id => { const l = P.filter(f => f.rolle === id); return l.length ? ' · gilt für ' + l.map(f => `<span class="plz">${esc(f.kurz || '?')}</span>`).join('') : ''; };
+  const n = id => S.benutzer.filter(b => b.funktionen !== true && rollenVon(b).includes(id)).length, P = S.benutzer.filter(b => b.funktionen === true).flatMap(fkVon);
+  const plz = id => { const l = [...new Set(P.filter(f => f.rolle === id).map(f => f.kurz || '?'))]; return l.length ? ' · gilt für ' + l.map(k => `<span class="plz">${esc(k)}</span>`).join('') : ''; };
   const rows = S.rollen.map(r => { const a = Array.isArray(r.apps) ? r.apps : [];
     return `<li><span class="tx"><b>${esc(r.name || 'Ohne Name')}</b><small>${a.length === ZA.length ? 'Alle Apps' : a.length ? esc(a.map(x => { const A2 = ZA.find(z => z.id === x), rr = r.rechte && r.rechte[x]; return appName(x) + (A2 && A2.rechte && A2.rechte.length ? ` (${vollZahl(A2, Array.isArray(rr) ? rr : null)}/${A2.rechte.length} Rechte)` : ''); }).join(', ')) : 'Keine App freigegeben'} · ${n(r.id)} ${n(r.id) === 1 ? 'Person' : 'Personen'}${plz(r.id)}</small></span><button type="button" data-rt="${esc(r.id)}" title="Apps so ausprobieren, wie diese Rolle sie sieht – mit Beispieldaten">Testen</button><button type="button" data-re="${esc(r.id)}">Bearbeiten</button><button type="button" class="danger" data-rd="${esc(r.id)}" aria-label="Löschen">✕</button></li>`; });
   $('#rList').innerHTML = rows.join('') || '<li class="empty" style="justify-content:center">Noch keine Rollen. Mit «+ Neue Rolle» anlegen, z. B. «Gruppenführer» oder «Atemschutz».</li>';
-  renderFunktionen();
 }
+// Drei Arten von Logins (Bastian 2026-12-27): zuerst die Art wählen, dann nur diese Logins sehen
+const LART = {
+  person: { t: 'Persönliche Logins', neu: '+ Persönliches Login', info: 'Ein Konto für eine Person. Nach dem Anmelden ist man gleich drin, im Journal steht ihr Name.' },
+  funktion: { t: 'Funktionslogins', neu: '+ Funktionslogin', info: 'Ein Konto für eine Aufgabe, nicht für eine Person, z. B. «Materialwart». Nach dem Anmelden ist man gleich drin, im Journal steht der Name des Logins.' },
+  gemeinschaft: { t: 'Gemeinschaftslogins', neu: '+ Gemeinschaftslogin', info: 'Ein gemeinsames Konto für mehrere Geräte, z. B. die iPads im Einsatz. Nach dem Anmelden wählt man eine Funktion, im Journal steht die Funktion. Jede Funktion hat ihre Rolle.' }
+};
+const artVon = b => b.funktionen === true ? 'gemeinschaft' : b.art === 'funktion' ? 'funktion' : 'person';
 function renderBenutzer() {
   warn($('#bWarn'));
-  const own = (window.FWZugriff ? FWZugriff.OWNER : []).map(e => `<li><span class="tx"><b>${esc(e)}</b><small>Administrator · immer alle Apps (kann nicht gesperrt werden)</small></span></li>`);
-  const rows = S.benutzer.map(b => { const rs = rollenVon(b).map(rolle).filter(Boolean), r = rs.length ? { name: rs.map(x => x.name).join('», «') } : null;
-    const art = b.funktionen === true ? '<b>Gemeinschaftslogin</b> (Funktion wählen)' : r ? (rs.length > 1 ? 'Rollen «' : 'Rolle «') + esc(r.name) + '»' : '<span style="color:var(--red)">keine Rolle</span>';
-    return `<li class="${b.aktiv === false ? 'off' : ''}"><span class="tx"><b>${esc(b.name || b.id)}</b><small>${esc(b.id)} · ${art}${b.aktiv === false ? ' · <b>gesperrt</b>' : ''}</small></span><button type="button" data-bp="${esc(b.id)}" title="Schickt eine E-Mail zum Passwort neu setzen">Passwort-Mail</button><button type="button" data-be="${esc(b.id)}">Bearbeiten</button><button type="button" class="danger" data-bd="${esc(b.id)}" aria-label="Löschen">✕</button></li>`; });
-  $('#bList').innerHTML = own.join('') + (rows.join('') || '<li class="empty" style="justify-content:center">Noch keine weiteren Konten. Mit «+ Neues Konto» ein Gemeinschaftslogin oder eine Person erfassen.</li>');
+  const la = S.lart = LART[S.lart] ? S.lart : 'person', L = S.benutzer.filter(b => artVon(b) === la);
+  for (const b of document.querySelectorAll('#lArt [data-la]')) { b.classList.toggle('on', b.dataset.la === la); b.querySelector('small').textContent = S.benutzer.filter(x => artVon(x) === b.dataset.la).length || ''; }
+  $('#laInfo').textContent = LART[la].info; $('#bBAdd').textContent = LART[la].neu;
+  const knoepfe = b => `<button type="button" data-bp="${esc(b.id)}" title="Schickt eine E-Mail zum Passwort neu setzen">Passwort-Mail</button><button type="button" data-be="${esc(b.id)}">Bearbeiten</button><button type="button" class="danger" data-bd="${esc(b.id)}" aria-label="Löschen">✕</button>`;
+  const gesp = b => b.aktiv === false ? ' · <b>gesperrt</b>' : '';
+  if (la === 'gemeinschaft') {
+    const opt = v => `<option value="">Rolle wählen …</option>` + S.rollen.map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name || 'Ohne Name')}</option>`).join('');
+    $('#bList').innerHTML = L.map(b => { const F2 = fkVon(b).map((f, i) => [f, i]).sort((x, y) => (x[0].stufe || 1) - (y[0].stufe || 1) || x[1] - y[1]), ohne = F2.filter(([f]) => !(f.rolle && rolle(f.rolle))).length;
+      return `<li class="glk${b.aktiv === false ? ' off' : ''}"><div class="glh"><span class="tx"><b>${esc(b.name || b.id)}</b><small>${esc(b.id)} · ${F2.length} Funktion${F2.length === 1 ? '' : 'en'}${ohne ? ` · <span style="color:var(--red)">${ohne} ohne Rolle</span>` : ''}${gesp(b)}</small></span><button type="button" data-bv="${esc(b.id)}">Vorschau</button>${knoepfe(b)}</div>
+        ${F2.map(([f, i]) => { const ok = f.rolle && rolle(f.rolle); return `<div class="glf"><b>${esc(f.kurz || '?')}</b><span>${esc(f.name || '')}</span><select data-gl="${esc(b.id)}" data-i="${i}" class="${ok ? '' : 'leer'}" aria-label="Rolle von ${esc(f.kurz)}">${opt(ok ? f.rolle : '')}</select></div>`; }).join('') || '<p class="mute" style="margin:6px 0 0">Noch keine Funktionen. Unter «Bearbeiten» hinzufügen.</p>'}</li>`; }).join('')
+      || '<li class="empty" style="justify-content:center">Noch kein Gemeinschaftslogin. Mit «+ Gemeinschaftslogin» anlegen, z. B. «iPads im Einsatz».</li>';
+    return;
+  }
+  const own = la === 'person' ? (window.FWZugriff ? FWZugriff.OWNER : []).map(e => `<li><span class="tx"><b>${esc(e)}</b><small>Administrator · immer alle Apps (kann nicht gesperrt werden)</small></span></li>`) : [];
+  const rows = L.map(b => { const rs = rollenVon(b).map(rolle).filter(Boolean);
+    const r = rs.length ? (rs.length > 1 ? 'Rollen «' : 'Rolle «') + esc(rs.map(x => x.name).join('», «')) + '»' : '<span style="color:var(--red)">keine Rolle</span>';
+    return `<li class="${b.aktiv === false ? 'off' : ''}"><span class="tx"><b>${esc(b.name || b.id)}</b><small>${esc(b.id)} · ${r}${gesp(b)}</small></span>${knoepfe(b)}</li>`; });
+  $('#bList').innerHTML = own.join('') + (rows.join('') || `<li class="empty" style="justify-content:center">Noch keine ${esc(LART[la].t)}. Mit «${esc(LART[la].neu)}» anlegen.</li>`);
 }
+$('#lArt').addEventListener('click', e => { const b = e.target.closest('[data-la]'); if (b) { S.lart = b.dataset.la; renderBenutzer(); } });
+// Rolle einer Funktion im Gemeinschaftslogin: sofort speichern
+$('#bList').addEventListener('change', async e => {
+  const sel = e.target.closest('select[data-gl]'); if (!sel || !need()) return;
+  const b = S.benutzer.find(x => x.id === sel.dataset.gl); if (!b) return;
+  const L = fkVon(b).map(x => ({ ...x })), f = L[+sel.dataset.i]; if (!f) return;
+  f.rolle = sel.value; sel.blur();
+  try { await F.setDoc(F.doc(fs, 'benutzer', b.id), { fkt: fkSauber(L), upd: Date.now(), by: S.user.email }, { merge: true }); msg(f.rolle ? `${f.kurz} hat jetzt die Rolle «${rolle(f.rolle).name}»` : `${f.kurz} hat keine Rolle mehr`); }
+  catch (x) { fail(x); }
+});
 const need = () => { if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return false; } return true; };
 // Rolle bearbeiten
 // Gruppen für die Übersicht (Apps, die hier fehlen, erscheinen unter «Weitere Apps»)
@@ -1093,13 +1122,6 @@ function openRolle(id) {
           return `<div class="stufe"><span>${esc(x.name)}</span><div class="seg3">${[['', 'Kein'], ['sehen', 'Ansehen'], ['bearbeiten', 'Bearbeiten']].map(([k, l]) => `<label><input type="radio" name="${nm}" data-rs="${esc(a.id)}" data-id="${esc(x.id)}" value="${k}"${v === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></div>`; }
         return `<label><input type="checkbox" data-r="${esc(a.id)}" value="${esc(x.id)}"${(list ? list.includes(x.id) : x.standard !== false) ? ' checked' : ''}> ${esc(x.name)}</label>`; }).join('')}</div>` : ''}
     </div>`;
-  const FL = fkListe().slice().sort((x, y) => (x.stufe || 1) - (y.stufe || 1));
-  // Vorschlag (Bastian 2026-12-26 «probieren wir»): Funktionen ohne Rolle, deren Name zur Rolle passt, sind schon angekreuzt –
-  // z. B. FU 1–4 bei «Führungsunterstützung», EL und EL Stv. bei «Einsatzleiter». Gespeichert wird erst mit «Speichern».
-  const passt = f => r && norm(r.name) && norm(f.name).replace(/[0-9]+$/, '').replace(/stellvertreterin$|stellvertreter$/, '') === norm(r.name);
-  const vor = FL.filter(f => !(f.rolle && rolle(f.rolle)) && passt(f));
-  $('#rFkt').innerHTML = (vor.length ? `<p class="vorschl">Vorschlag angekreuzt, bitte prüfen und speichern: ${esc(vor.map(f => f.kurz).join(', '))}</p>` : '') + FL.map(f => { const bei = f.rolle && rolle(f.rolle), mein = r && f.rolle === r.id, v = vor.includes(f);
-    return `<label${v ? ' class="vs"' : ''}><input type="checkbox" data-fk="${esc(f.id)}"${mein || v ? ' checked' : ''}><span>${esc(f.kurz)}${bei && !mein ? `<small>jetzt bei ${esc(bei.name)}</small>` : v ? '<small>Vorschlag</small>' : ''}</span></label>`; }).join('') || '<span class="mute">Keine Funktionen.</span>';
   $('#rApps').innerHTML = gruppiert().map(([t, l]) => `<div class="grp">${esc(t)}</div>${l.map(row).join('')}`).join('');
   for (const x of $('#rApps').querySelectorAll('.arow')) zus(x);
   $('#dR').showModal();
@@ -1129,10 +1151,7 @@ $('#fR').addEventListener('submit', e => {
   // rechte: pro App die angehakten Einzelrechte (nur für Apps, die eine Rechte-Liste haben)
   const rechte = {};
   for (const x of apps) { const A2 = ZA.find(z => z.id === x); if (A2 && A2.rechte && A2.rechte.length) rechte[x] = [...[...$('#rApps').querySelectorAll(`input[data-r="${x}"]:checked`)].map(c => c.value), ...[...$('#rApps').querySelectorAll(`input[data-rs="${x}"]:checked`)].filter(c => c.value).map(c => c.dataset.id + ':' + c.value)]; }
-  // angekreuzte Funktionen gehören zu dieser Rolle (eine Funktion hat genau eine Rolle: von einer anderen wird sie hierher verschoben)
-  const an = new Set([...$('#rFkt').querySelectorAll('input[data-fk]:checked')].map(c => c.dataset.fk)), FL = fkListe();
-  let fkNeu = false; for (const f of FL) { const v = an.has(f.id) ? id : f.rolle === id ? '' : f.rolle; if (v !== f.rolle) { f.rolle = v; fkNeu = true; } }
-  F.setDoc(F.doc(fs, 'rollen', id), { name, apps, rechte, upd: Date.now(), by: S.user.email }).then(() => { if (fkNeu) S.rollen = S.rollen.some(x => x.id === id) ? S.rollen : S.rollen.concat({ id, name, apps, rechte }); return fkNeu ? fkSpeichern(FL) : true; }).then(() => msg('Rolle gespeichert'), e2 => { S.zErr = ''; fail(e2); });
+  F.setDoc(F.doc(fs, 'rollen', id), { name, apps, rechte, upd: Date.now(), by: S.user.email }).then(() => msg('Rolle gespeichert'), e2 => { S.zErr = ''; fail(e2); });
 });
 $('#rList').addEventListener('click', e => {
   const ed = e.target.closest('[data-re]'), dl = e.target.closest('[data-rd]'), ts = e.target.closest('[data-rt]');
@@ -1142,20 +1161,31 @@ $('#rList').addEventListener('click', e => {
   if (dl) { const r = rolle(dl.dataset.rd); if (!r || !need()) return;
     const n = S.benutzer.filter(b => rollenVon(b).includes(r.id)).length;
     if (n) return msg(`Die Rolle hat noch ${n} Benutzer. Zuerst diesen eine andere Rolle geben.`);
-    const pl = fkListe().filter(f => f.rolle === r.id);
+    const pl = [...new Set(S.benutzer.filter(b => b.funktionen === true).flatMap(fkVon).filter(f => f.rolle === r.id))];
     confirmBox('Rolle löschen?', `«${r.name}» wird gelöscht.` + (pl.length ? ` Die Funktionen ${pl.map(f => f.kurz).join(', ')} haben danach keine Rolle, bis du ihnen eine andere gibst.` : ''), () => F.deleteDoc(F.doc(fs, 'rollen', r.id)).then(() => msg('Gelöscht'), fail)); }
 });
 // Konto bearbeiten (Bastian 2026-12-26: zuerst «iPad der Feuerwehr» oder «Eine Person»; Sperren nur beim Bearbeiten)
+// Funktionen eines Gemeinschaftslogins im Fenster bearbeiten (Kürzel, Name, Zeile im Organigramm); die Rolle wählt man in der Liste
 function bArt(v) {
-  const ipad = v === 'ipad';
-  $('#bIpadH').hidden = !ipad; $('#bRolleF').hidden = ipad; $('#bNameL').textContent = ipad ? 'Name (z. B. «iPad ELW 1»)' : 'Name (Vorname Name)';
+  S.bart = v; const g = v === 'gemeinschaft';
+  $('#bIpadH').hidden = !g; $('#bRolleF').hidden = g; $('#bFkF').hidden = !g;
+  $('#bNameL').textContent = g ? 'Name (z. B. «iPads im Einsatz»)' : v === 'funktion' ? 'Name des Logins (z. B. «Materialwart», steht im Journal)' : 'Name (Vorname Name)';
 }
+function bFkZeichnen() {
+  $('#bFk').innerHTML = S.bfk.length ? `<div class="fkrow hd"><span>Kürzel</span><span>Ausgeschrieben</span><span>Zeile</span><span></span></div>` + S.bfk.map((f, i) => `<div class="fkrow" data-i="${i}">
+    <input data-k="kurz" value="${esc(f.kurz)}" maxlength="20" placeholder="FU 1" aria-label="Kürzel"><input data-k="name" value="${esc(f.name)}" maxlength="60" placeholder="z. B. Führungsunterstützung 1" aria-label="Ausgeschrieben">
+    <input data-k="stufe" type="number" min="1" max="9" value="${esc(f.stufe || 1)}" aria-label="Zeile im Organigramm"><button type="button" class="danger" data-fx="${i}" aria-label="Funktion entfernen">✕</button></div>`).join('') : '<p class="mute" style="margin:0">Noch keine Funktionen.</p>';
+}
+$('#bFk').addEventListener('input', e => { const k = e.target.dataset.k, row = e.target.closest('[data-i]'); if (!k || !row) return; const f = S.bfk[+row.dataset.i]; if (f) f[k] = k === 'stufe' ? Math.max(1, Math.min(9, parseInt(e.target.value, 10) || 1)) : e.target.value; });
+$('#bFk').addEventListener('click', e => { const b = e.target.closest('[data-fx]'); if (b) { S.bfk.splice(+b.dataset.fx, 1); bFkZeichnen(); } });
+$('#bFkPlus').onclick = () => { S.bfk.push({ id: uid('f'), kurz: '', name: '', stufe: Math.max(1, ...S.bfk.map(f => f.stufe || 1)), rolle: '' }); bFkZeichnen(); const l = $('#bFk').querySelectorAll('input[data-k=kurz]'); if (l.length) l[l.length - 1].focus(); };
 function openBenutzer(id) {
   if (!need()) return;
   const b = id ? S.benutzer.find(x => x.id === id) : null, f = $('#fB'); f.reset(); S.bedit = b ? b.id : null; $('#bErr').textContent = '';
-  $('#bTitle').textContent = b ? 'Konto bearbeiten' : 'Neues Konto';
-  const ipad = !!(b && b.funktionen === true), mine = b ? rollenVon(b).filter(rolle) : [], mehr = !ipad && mine.length > 1;
-  for (const x of f.querySelectorAll('input[name=bart]')) x.checked = x.value === (ipad ? 'ipad' : 'person');
+  const art = b ? artVon(b) : S.lart || 'person', ipad = art === 'gemeinschaft', mine = b ? rollenVon(b).filter(rolle) : [], mehr = !ipad && mine.length > 1;
+  $('#bTitle').textContent = (b ? '' : 'Neues ') + { person: 'Persönliches Login', funktion: 'Funktionslogin', gemeinschaft: 'Gemeinschaftslogin' }[art] + (b ? ' bearbeiten' : '');
+  // neues Gemeinschaftslogin: beim ersten die bekannte Startliste (EL, FU 1 …), sonst leer
+  S.bfk = (b ? fkVon(b) : S.benutzer.some(x => x.funktionen === true) ? [] : fkListe()).map(x => ({ ...x })); bFkZeichnen();
   $('#bMehr').hidden = !mehr; $('#bMehr').textContent = mehr ? `Hat heute ${mine.length} Rollen: «${mine.map(x => rolle(x).name).join('», «')}». Das bleibt so, bis du hier eine Rolle wählst.` : '';
   $('#bRollen').innerHTML = S.rollen.length ? S.rollen.map(r => `<label class="chk"><input type="radio" name="brolle" value="${esc(r.id)}"${!mehr && !ipad && (mine[0] === r.id || (!b && S.rollen.length === 1)) ? ' checked' : ''}> ${esc(r.name)}</label>`).join('')
     : '<p class="mute" style="margin:0">Noch keine Rollen. Zuerst unter «Rollen» eine anlegen.</p>';
@@ -1164,9 +1194,8 @@ function openBenutzer(id) {
   const zu = !!(b && b.aktiv === false);
   $('#bSperr').hidden = !b; $('#bSperr').textContent = zu ? 'Wieder freigeben' : 'Konto sperren';
   $('#bGesp').hidden = !zu; $('#bGesp').textContent = zu ? 'Dieses Konto ist gesperrt: Es kann keine App öffnen.' : '';
-  bArt(ipad ? 'ipad' : 'person'); $('#dB').showModal();
+  bArt(art); $('#dB').showModal();
 }
-$('#fB').addEventListener('change', e => { if (e.target.name === 'bart') bArt(e.target.value); });
 $('#bSperr').onclick = () => {
   const b = S.benutzer.find(x => x.id === S.bedit); if (!b || !need()) return;
   const sperren = b.aktiv !== false, go = () => F.setDoc(F.doc(fs, 'benutzer', b.id), { aktiv: !sperren, upd: Date.now(), by: S.user.email }, { merge: true }).then(() => msg(sperren ? 'Konto gesperrt' : 'Konto wieder freigegeben'), fail);
@@ -1189,7 +1218,7 @@ $('#fB').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target.elements, err = t => { $('#bErr').textContent = t; };
   const name = f.bname.value.trim(), email = String(f.bemail.value).trim().toLowerCase(), pw = f.bpw.value;
-  const funktionen = (e.target.querySelector('input[name=bart]:checked') || {}).value === 'ipad', sel = e.target.querySelector('#bRollen input[name=brolle]:checked');
+  const art = S.bart || 'person', funktionen = art === 'gemeinschaft', sel = e.target.querySelector('#bRollen input[name=brolle]:checked');
   const altB = S.bedit ? S.benutzer.find(b => b.id === S.bedit) || {} : {}, aktiv = altB.aktiv !== false;
   let rids;
   if (!S.bedit) {
@@ -1198,12 +1227,14 @@ $('#fB').addEventListener('submit', async e => {
     if (S.benutzer.some(b => b.id === email)) return err('Diesen Benutzer gibt es schon.');
     if (pw.length < 8) return err('Das Passwort braucht mindestens 8 Zeichen.');
   }
-  if (!name) return err(funktionen ? 'Bitte einen Namen eingeben, z. B. «iPad ELW 1».' : 'Bitte Vorname und Name eingeben.');
+  if (!name) return err(funktionen ? 'Bitte einen Namen eingeben, z. B. «iPads im Einsatz».' : art === 'funktion' ? 'Bitte einen Namen eingeben, z. B. «Materialwart».' : 'Bitte Vorname und Name eingeben.');
+  let fkt = null;
   if (funktionen) {
-    // iPad: Rechte aus den Rollen der Plätze (Sammelrolle rollen/standardlogin, wird automatisch nachgeführt)
-    if (!stdRollen().length) return err('Zuerst unter «Rollen» den Funktionen (EL, FU 1 …) eine Rolle geben.');
-    if (!S.stdRolle) await stdSyncJetzt();
-    rids = [STD];
+    // Gemeinschaftslogin: eigene Funktionen (benutzer.fkt); Rechte über die Sammelrolle gl_… (stdSync, aus den Rollen der Funktionen)
+    fkt = fkSauber(S.bfk);
+    if (fkt.some(x => !x.kurz)) return err('Jede Funktion braucht ein Kürzel (z. B. «FU 1»).');
+    if (new Set(fkt.map(x => norm(x.kurz))).size !== fkt.length) return err('Zwei Funktionen haben dasselbe Kürzel.');
+    rids = [glKey(S.bedit || email)];
   } else if (sel && rolle(sel.value)) rids = [sel.value];
   else if (S.bedit && altB.funktionen !== true && rollenVon(altB).filter(rolle).length > 1) rids = rollenVon(altB).filter(rolle);   // bisherige mehreren Rollen bleiben
   else return err('Bitte eine Rolle wählen.');
@@ -1213,7 +1244,7 @@ $('#fB').addEventListener('submit', async e => {
     let info = 'Benutzer gespeichert';
     if (!S.bedit) {
       const r = await createAccount(email, pw);
-      info = funktionen ? 'Konto erstellt. Auf den iPads mit dieser E-Mail und dem Passwort anmelden.' : 'Konto erstellt. E-Mail und Passwort der Person weitergeben.';
+      info = funktionen ? 'Gemeinschaftslogin erstellt. Auf den Geräten mit dieser E-Mail und dem Passwort anmelden. Jetzt in der Liste jeder Funktion eine Rolle geben.' : art === 'funktion' ? 'Funktionslogin erstellt. E-Mail und Passwort weitergeben.' : 'Konto erstellt. E-Mail und Passwort der Person weitergeben.';
       // Konto gab es schon: es könnte auch jemand Fremdes mit dieser E-Mail vorab angelegt haben (Sicherheitsprüfung 2026-12-26).
       // Darum geht an die echte Adresse eine Mail zum Passwort-Setzen; mit dem neuen Passwort ist ein fremdes Passwort ungültig.
       if (r === 'vorhanden') {
@@ -1223,15 +1254,16 @@ $('#fB').addEventListener('submit', async e => {
     }
     const old = S.benutzer.find(b => b.id === id) || {};
     const { id: _i, ...keep } = old;
-    await F.setDoc(F.doc(fs, 'benutzer', id), { ...keep, name, email: id, rolle: rid, rollen: rids, aktiv, funktionen, upd: Date.now(), by: S.user.email, t: old.t || Date.now() });
+    await F.setDoc(F.doc(fs, 'benutzer', id), { ...keep, name, email: id, rolle: rid, rollen: rids, aktiv, funktionen, art, ...(fkt ? { fkt } : {}), upd: Date.now(), by: S.user.email, t: old.t || Date.now() });
     $('#dB').close(); msg(info);
   } catch (x) {
     err(x.code === 'auth/weak-password' ? 'Das Passwort ist zu schwach.' : x.code === 'auth/invalid-email' ? 'Die E-Mail ist ungültig.' : x.code === 'auth/operation-not-allowed' ? 'In Firebase ist die Anmeldung mit E-Mail/Passwort ausgeschaltet.' : x.code === 'permission-denied' ? 'Kein Zugriff – sind die neuen Firebase-Regeln veröffentlicht?' : 'Fehler: ' + (x.code || x.message));
   } finally { ok.disabled = false; }
 });
 $('#bList').addEventListener('click', e => {
-  const ed = e.target.closest('[data-be]'), dl = e.target.closest('[data-bd]'), pw = e.target.closest('[data-bp]');
+  const ed = e.target.closest('[data-be]'), dl = e.target.closest('[data-bd]'), pw = e.target.closest('[data-bp]'), pv = e.target.closest('[data-bv]');
   if (ed) openBenutzer(ed.dataset.be);
+  if (pv) { const b = S.benutzer.find(x => x.id === pv.dataset.bv); if (b && window.FWZugriff && FWZugriff.vorschau) FWZugriff.vorschau(S.rollen, n => msg(`Vorschau beendet – gewählt wäre «${n}». Nichts gespeichert.`), fkVon(b)); }
   if (pw && need()) { if (window.FWDemo && FWDemo.on) return msg('Im Demo wird keine E-Mail verschickt.');
     A.sendPasswordResetEmail(auth, pw.dataset.bp).then(() => msg('E-Mail zum Passwort setzen an ' + pw.dataset.bp + ' geschickt.'), x => msg('Fehler: ' + (x.code || x.message))); }
   if (dl) { const b = S.benutzer.find(x => x.id === dl.dataset.bd); if (!b || !need()) return;
@@ -1240,75 +1272,34 @@ $('#bList').addEventListener('click', e => {
 /* ---------- Funktionen fürs Gemeinschaftslogin (config/funktionen) ---------- */
 // Gespeicherte Liste, sonst die Startliste (Bastians neun Funktionen); S.fkE = Entwurf, solange nicht gespeichert
 const fkListe = () => S.fkE || (S.fkSrv && Array.isArray(S.fkSrv.liste) ? S.fkSrv.liste : (window.FWZugriff && FWZugriff.FKT_START) || []).map(x => ({ ...x }));
-function fkHinweise(L) {
-  const out = [], ohne = L.filter(f => !f.rolle || !rolle(f.rolle));
-  if (ohne.length) out.push(`${ohne.length === L.length ? 'Noch keine Funktion hat eine Rolle' : ohne.length === 1 ? 'Diese Funktion hat noch keine Rolle' : 'Diese Funktionen haben noch keine Rolle'}: ${ohne.map(f => f.kurz || '?').join(', ')}. Bei der passenden Rolle «Bearbeiten» und die Funktion ankreuzen.`);
-  if (!S.benutzer.some(b => b.funktionen === true)) out.push('Noch kein Gemeinschaftslogin: unter «Benutzer» › «+ Neues Konto» › «Gemeinschaftslogin».');
-  return out;
-}
-// Bastian 2026-12-26: nur EINE Liste (Rollen). Funktionen stehen bei der Rolle; anlegen / umbenennen im Fenster «Funktionen».
-function renderFunktionen() {
-  const L = fkListe(), I = L.map((f, i) => [f, i]).sort((x, y) => (x[0].stufe || 1) - (y[0].stufe || 1) || x[1] - y[1]);
-  $('#fkList').innerHTML = I.length ? `<ul class="lst fkl">${I.map(([f, i]) => { const r = f.rolle && rolle(f.rolle);
-    return `<li data-i="${i}"><span class="tx"><b>${esc(f.kurz || '?')}</b><small>${esc(f.name || '')} · ${r ? 'Rolle «' + esc(r.name) + '»' : '<span style="color:var(--red)">noch keine Rolle</span>'}</small></span><button type="button" data-fe="${i}">Bearbeiten</button></li>`; }).join('')}</ul>`
-    : '<p class="mute">Noch keine Funktionen. Mit «+ Funktion» anlegen.</p>';
-  const h = fkHinweise(L), w = $('#fkWarn'); w.hidden = !h.length; w.innerHTML = h.map(esc).join('<br>');
-}
-$('#bFkVerw').onclick = () => { renderFunktionen(); $('#dFkL').showModal(); };
-// ganze Liste speichern (auch beim ersten Mal die Startliste)
-function fkSpeichern(L0, ok) {
-  if (!need()) return Promise.resolve(false);
-  const L = L0.map(f => ({ id: f.id || uid('f'), kurz: String(f.kurz || '').trim().slice(0, 20), name: String(f.name || '').trim().slice(0, 60), stufe: Math.max(1, Math.min(9, Number(f.stufe) || 1)), rolle: f.rolle && rolle(f.rolle) ? f.rolle : '' }));
-  for (const f of L) if (!f.name) f.name = f.kurz;
-  S.fkE = L; renderFunktionen();
-  return F.setDoc(F.doc(fs, 'config', 'funktionen'), { liste: L, upd: Date.now(), by: S.user.email }).then(() => { S.fkE = null; if (ok) msg(ok); return true; },
-    e2 => { S.fkE = null; renderFunktionen(); msg(e2.code === 'permission-denied' ? 'Kein Zugriff zum Speichern.' : 'Fehler: ' + (e2.code || e2.message)); return false; });
-}
-// Funktion bearbeiten / neu (Fenster)
-function openFk(i) {
-  if (!need()) return;
-  const L = fkListe(), f = i == null ? null : L[i], fm = $('#fFk'); fm.reset(); S.fkI = f ? i : null; $('#fkErr').textContent = '';
-  $('#fkTitle').textContent = f ? 'Funktion bearbeiten' : 'Neue Funktion';
-  fm.elements.fkurz.value = f ? f.kurz || '' : ''; fm.elements.fname.value = f ? f.name || '' : '';
-  fm.elements.fstufe.value = f ? f.stufe || 1 : Math.max(1, ...L.map(x => x.stufe || 1));
-  $('#fkDel').hidden = !f; $('#dFk').showModal();
-}
-$('#fkList').addEventListener('click', e => { const b = e.target.closest('[data-fe]'); if (b) openFk(+b.dataset.fe); });
-$('#bFkAdd').onclick = () => openFk(null);
-$('#fFk').addEventListener('submit', async e => {
-  if (!e.submitter || e.submitter.value !== 'ok') return;
-  e.preventDefault();
-  const fm = e.target.elements, kurz = fm.fkurz.value.trim(), L = fkListe();
-  if (!kurz) { $('#fkErr').textContent = 'Bitte ein Kürzel eingeben, z. B. «FU 1».'; return; }
-  if (L.some((x, j) => j !== S.fkI && norm(x.kurz) === norm(kurz))) { $('#fkErr').textContent = 'Dieses Kürzel gibt es schon.'; return; }
-  const v = { kurz, name: fm.fname.value.trim() || kurz, stufe: Math.max(1, Math.min(9, parseInt(fm.fstufe.value, 10) || 1)) };
-  if (S.fkI == null) L.push({ id: uid('f'), rolle: '', ...v }); else Object.assign(L[S.fkI], v);
-  $('#dFk').close(); fkSpeichern(L, 'Funktion gespeichert');
-});
-$('#fkDel').onclick = () => {
-  const L = fkListe(), f = L[S.fkI]; if (!f) return; $('#dFk').close();
-  confirmBox('Funktion löschen?', `«${f.kurz}» erscheint danach nicht mehr bei der Auswahl im Gemeinschaftslogin.`, () => { L.splice(L.indexOf(f), 1); fkSpeichern(L, 'Funktion gelöscht'); });
-};
-$('#bFkPv').onclick = () => { if (window.FWZugriff && FWZugriff.vorschau) FWZugriff.vorschau(S.rollen, n => msg(`Vorschau beendet – gewählt wäre «${n}». Nichts gespeichert.`), fkListe()); };
+const fkSauber = L => (L || []).map(f => ({ id: f.id || uid('f'), kurz: String(f.kurz || '').trim().slice(0, 20), name: String(f.name || '').trim().slice(0, 60) || String(f.kurz || '').trim().slice(0, 20), stufe: Math.max(1, Math.min(9, Number(f.stufe) || 1)), rolle: f.rolle && rolle(f.rolle) ? f.rolle : '' }));
+// Funktionen eines Gemeinschaftslogins: eigene Liste (benutzer.fkt), bei älteren Konten die gemeinsame Liste config/funktionen
+const fkVon = b => Array.isArray(b.fkt) ? b.fkt : fkListe();
 /* ---------- Sammelrolle fürs iPad-Login (rollen/standardlogin) ----------
    Der Server kennt den gewählten Platz nicht. Darum bekommt das iPad-Konto eine technische Rolle mit allem, was die Rollen
    der Plätze zusammen dürfen (so reichen die bestehenden Firebase-Regeln). Auf dem iPad gilt die Rolle des gewählten Platzes.
    Läuft automatisch, wenn Rollen, Plätze oder Konten sich ändern; ältere iPad-Konten mit angekreuzten Rollen werden umgestellt. */
-const stdRollen = () => [...new Set((S.fkSrv && Array.isArray(S.fkSrv.liste) ? S.fkSrv.liste : []).map(f => f.rolle))].map(rolle).filter(Boolean);
+// Pro Gemeinschaftslogin eine technische Sammelrolle rollen/gl_<E-Mail> (auto). Alte rollen/standardlogin bleibt liegen, wird nicht mehr gebraucht.
+const glKey = email => 'gl_' + String(email || '').toLowerCase().replace(/[^a-z0-9]/g, '_').slice(0, 100);
+const istAuto = x => x.auto === true || x.id === STD || String(x.id).startsWith('gl_');
 const sortiert = o => JSON.stringify(Object.keys(o || {}).sort().map(k => [k, [...(o[k] || [])].sort()]));
 function stdSync() { clearTimeout(stdSync.t); stdSync.t = setTimeout(stdSyncJetzt, 1200); }
 async function stdSyncJetzt() {
   if (!fs || !S.user || !S.rolOk || !S.fkOk || !S.benOk || (window.FWDemo && FWDemo.on) || !window.FWZugriff || !FWZugriff.vereinen) return;
-  const rs = stdRollen(); if (!rs.length) return;   // noch kein Platz mit Rolle: iPad-Konten bleiben, wie sie sind
-  const u = FWZugriff.vereinen(rs, false), a = S.stdRolle;
   try {
-    if (!a || JSON.stringify([...(a.apps || [])].sort()) !== JSON.stringify(u.apps) || sortiert(a.rechte) !== sortiert(u.rechte)) {
-      const v = { name: 'Gemeinschaftslogin (automatisch aus den Funktionen)', auto: true, apps: u.apps, rechte: u.rechte, upd: Date.now(), by: S.user.email };
-      await F.setDoc(F.doc(fs, 'rollen', STD), v); S.stdRolle = { id: STD, ...v };
+    for (const b of S.benutzer.filter(x => x.funktionen === true)) {
+      const L = fkVon(b), key = glKey(b.id), patch = {};
+      if (!Array.isArray(b.fkt)) patch.fkt = fkSauber(L);   // älteres Konto: gemeinsame Liste ins eigene Login übernehmen (gleiche Kürzel und Rollen)
+      const rs = [...new Set(L.map(f => f.rolle))].map(rolle).filter(Boolean);
+      if (rs.length) {
+        const u = FWZugriff.vereinen(rs, false), a = (S.autoR || []).find(x => x.id === key);
+        if (!a || JSON.stringify([...(a.apps || [])].sort()) !== JSON.stringify(u.apps) || sortiert(a.rechte) !== sortiert(u.rechte))
+          await F.setDoc(F.doc(fs, 'rollen', key), { name: 'Gemeinschaftslogin ' + (b.name || b.id) + ' (automatisch aus den Funktionen)', auto: true, apps: u.apps, rechte: u.rechte, upd: Date.now(), by: S.user.email });
+        if (!(Array.isArray(b.rollen) && b.rollen.length === 1 && b.rollen[0] === key)) Object.assign(patch, { rollen: [key], rolle: key });
+      }
+      if (Object.keys(patch).length) await F.setDoc(F.doc(fs, 'benutzer', b.id), { ...patch, upd: Date.now(), by: S.user.email }, { merge: true });
     }
-    for (const b of S.benutzer) if (b.funktionen === true && !(Array.isArray(b.rollen) && b.rollen.length === 1 && b.rollen[0] === STD))
-      await F.setDoc(F.doc(fs, 'benutzer', b.id), { rollen: [STD], rolle: STD, upd: Date.now(), by: S.user.email }, { merge: true });
-  } catch (e) { console.warn('iPad-Konto', e); }
+  } catch (e) { console.warn('Gemeinschaftslogin', e); }
 }
 /* ---------- Alarmstufen (config/alarmstufen) ---------- */
 function renderAlarm() {
