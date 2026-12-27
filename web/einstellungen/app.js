@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.38.0';
+const VERSION = '1.39.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -200,7 +200,7 @@ function render() {
   $('#cP').textContent = d.personen.length; $('#cF').textContent = d.fahrzeuge.length; $('#cG').textContent = d.geraete.length; $('#cX').textContent = (d.partner || []).length;
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === S.tab);
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
-  $('#pAllg').hidden = S.tab !== 'allg'; $('#pHg').hidden = S.tab !== 'hg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
+  $('#pAllg').hidden = S.tab !== 'allg'; $('#pStart').hidden = S.tab !== 'start'; $('#pHg').hidden = S.tab !== 'hg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
   $('#pWorte').hidden = S.tab !== 'worte'; if (window.FWDiktat) $('#cW').textContent = FWDiktat.parseList(FWDiktat.words()).length || '';
   $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pEL').hidden = S.tab !== 'el'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
   $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
@@ -220,6 +220,7 @@ function render() {
   if (S.tab === 'el') { renderFl(); return renderRh(); }
   if (S.tab === 'rapport') return renderRap();
   if (S.tab === 'asue') return renderMd();
+  if (S.tab === 'start') return renderKs();
   if (S.tab === 'hg') { renderHg(); renderBild(); return; }
   if (S.tab === 'allg') {
     const f = $('#fOrg'), P = S.pf || {};
@@ -343,6 +344,7 @@ fOrg.addEventListener('submit', async e => {
   if (S.pf && typeof S.pf.muster === 'boolean') v.muster = S.pf.muster; // Schalter «Muster-Knöpfe» (Muster / Demo) behalten
   if (S.pf && S.pf.prio) v.prio = S.pf.prio; // Farbe der Prio-Meldungen behalten
   if (S.pf && S.pf.startkarte && S.pf.startkarte !== 'karte') v.startkarte = S.pf.startkarte; // Kartenart der Startseite behalten
+  if (S.pf && S.pf.kacheln) v.kacheln = S.pf.kacheln; // Gruppen der Startseite behalten (Plattform › Startseite)
   if (S.pf && S.pf.hg) v.hg = S.pf.hg; // Hintergründe behalten (Plattform › Hintergründe)
   if (S.pf && S.pf.wiederStd) v.wiederStd = S.pf.wiederStd; // Frist «Einsatz wieder eröffnen» behalten
   if (S.bild) { v.anmeldebild = S.bild; v.bildUpd = S.bildUpd || Date.now(); } // Hintergrund der Anmeldeseite behalten
@@ -472,6 +474,61 @@ $('#fBild').addEventListener('submit', async e => {
   FWPlattform.write(neu); S.pf = FWPlattform.get(); renderBild();
   el.textContent = b ? '✓ Gespeichert: die Anmeldeseite zeigt jetzt dieses Bild (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)' : '✓ Gespeichert: die Anmeldeseite ist wieder rot'; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
+/* Startseite (Plattform › Startseite): welche App in welcher Gruppe (gross / Einsatz / Verwaltung) und in welcher Reihenfolge.
+   Feld «kacheln» in config/plattform (JSON-Text { gross: [ids], einsatz: [ids], verwaltung: [ids] }), Auswertung in shared/fwplattform.js kacheln().
+   Die Apps (Name, Symbol, Farbe, Standardgruppe) liest diese Seite direkt aus der Startseite, damit neue Kacheln von selbst hier erscheinen. */
+const KS_GR = [{ k: 'gross', l: 'Wichtigste (gross)', b: 'Gross' }, { k: 'einsatz', l: 'Einsatz', b: 'Einsatz' }, { k: 'verwaltung', l: 'Verwaltung', b: 'Verwaltung' }];
+async function ksLaden() {
+  if (S.ksApps) return S.ksApps;
+  const r = await fetch('../start/index.html', { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const doc = new DOMParser().parseFromString(await r.text(), 'text/html'), apps = {}, std = {};
+  const idOf = h => { h = h.replace(/^\.\.\//, ''); return h === '#druck' ? 'kartendruck' : h.replace(/[#/].*$/, '') || 'lagekarte'; };
+  const box = { gross: '#gGross', einsatz: '#gEinsatz', verwaltung: '#gVerwaltung' };
+  for (const g in box) std[g] = [...doc.querySelectorAll(box[g] + ' > a.tile')].map(a => {
+    const id = idOf(a.getAttribute('href') || ''), h = a.querySelector('h2'), sym = a.querySelector('img.sym');
+    const hc = h && h.cloneNode(true); if (hc) for (const x of hc.querySelectorAll('small, .tag')) x.remove();
+    const w = hc && hc.querySelector('[data-fw-wiki]'); if (w && window.FWPlattform) w.textContent = FWPlattform.wiki();
+    const n = hc ? hc.textContent.replace(/\u00ad/g, '').replace(/\s+/g, ' ').trim() : id;
+    apps[id] = { n: n || id, sym: sym ? sym.getAttribute('src') : '', c: (/--c:\s*(#[0-9a-f]{3,8})/i.exec(a.getAttribute('style') || '') || [])[1] || '#5b6166' };
+    return id;
+  });
+  if (!std.gross.length) throw new Error('keine Kacheln gefunden');
+  return (S.ksApps = { apps, std });
+}
+const ksSrv = () => { try { return JSON.parse((S.pf && S.pf.kacheln) || 'null'); } catch (e) { return null; } };
+function ksAkt() { const A = S.ksApps; return S.ksE || FWPlattform.kacheln(A.std, ksSrv()); }
+async function renderKs() {
+  const box = $('#ksList'); $('#ksSave').disabled = $('#ksStd').disabled = !S.user;
+  if (!S.ksApps) { try { await ksLaden(); } catch (x) { box.innerHTML = '<p class="err">Die Apps der Startseite lassen sich gerade nicht laden. Bitte Internet prüfen und die Seite neu öffnen.</p>'; return; } }
+  const A = S.ksApps, o = ksAkt(), dis = S.user ? '' : ' disabled';
+  box.innerHTML = KS_GR.map(g => `<div class="ksg"><div class="sec">${esc(g.l.toUpperCase())} · ${o[g.k].length}</div><ul class="lst ksl" data-g="${g.k}">`
+    + (o[g.k].length ? o[g.k].map((id, i) => { const a = A.apps[id];
+      return `<li data-id="${esc(id)}"><span class="ki" style="--kc:${esc(a.c)}">${a.sym ? `<img src="${esc(a.sym)}" alt="">` : ''}</span><span class="kn">${esc(a.n)}</span>`
+        + `<span class="kp"><button type="button" data-a="auf" aria-label="${esc(a.n)} nach oben"${i ? dis : ' disabled'}>▲</button><button type="button" data-a="ab" aria-label="${esc(a.n)} nach unten"${i < o[g.k].length - 1 ? dis : ' disabled'}>▼</button></span>`
+        + `<span class="kw" role="radiogroup" aria-label="Gruppe von ${esc(a.n)}">${KS_GR.map(x => `<button type="button" role="radio" data-zu="${x.k}" aria-checked="${x.k === g.k}" class="${x.k === g.k ? 'on' : ''}"${dis}>${x.b}</button>`).join('')}</span></li>`; }).join('')
+      : '<li class="mute">Keine App in dieser Gruppe – die Gruppe ist auf der Startseite ausgeblendet.</li>') + '</ul></div>').join('');
+}
+$('#ksList').addEventListener('click', e => {
+  const b = e.target.closest('button'), li = b && b.closest('li[data-id]'); if (!li || b.disabled) return;
+  const o = S.ksE = JSON.parse(JSON.stringify(ksAkt())), id = li.dataset.id, g = li.closest('ul').dataset.g, l = o[g], i = l.indexOf(id);
+  if (b.dataset.a === 'auf' && i > 0) [l[i - 1], l[i]] = [l[i], l[i - 1]];
+  else if (b.dataset.a === 'ab' && i < l.length - 1) [l[i + 1], l[i]] = [l[i], l[i + 1]];
+  else if (b.dataset.zu && b.dataset.zu !== g) { l.splice(i, 1); o[b.dataset.zu].push(id); }
+  else return;
+  $('#ksErr').textContent = 'Noch nicht gespeichert.'; $('#ksErr').style.color = ''; renderKs();
+});
+async function ksSpeichern(o, okText) {
+  const el = $('#ksErr'); el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Nicht gespeichert: bitte zuerst anmelden.'; return; }
+  if (!S.pfSrv) { el.textContent = 'Bitte kurz warten, die Daten werden noch geladen …'; return; }
+  const kacheln = JSON.stringify(o); el.textContent = 'Speichert …';
+  try { await F.setDoc(DP, { kacheln, upd: Date.now(), by: S.user.email }, { merge: true }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), kacheln }); S.pf = FWPlattform.get(); S.ksE = null; renderKs();
+  el.textContent = okText; el.style.color = 'var(--ok)'; msg('Gespeichert');
+}
+$('#ksSave').onclick = () => { if (S.ksApps) ksSpeichern(ksAkt(), '✓ Gespeichert (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)'); };
+$('#ksStd').onclick = () => { if (S.ksApps) ksSpeichern({}, '✓ Standard wiederhergestellt'); };
 /* Hintergründe (Plattform › Hintergründe): Feld «hg» in config/plattform (JSON-Text, Aufbau siehe shared/fwhintergrund.js einstellungen()).
    Motive ein/aus und eigener Zeitraum; eigene Bilder als config/hgbild-<id> { d: data:-URL, u } (öffentlich lesbar, nur Administrator).
    Bastian 24.12.: «Ja mach das in den Einstellungen … Wichtiger wäre, dass die Hintergründe auch bei den Apps kommen», auch eigene Bilder hochladen. */

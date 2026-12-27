@@ -46,6 +46,8 @@
     if (num(v.upd)) o.upd = v.upd;
     // Hintergründe (Einstellungen › Plattform › Hintergründe): JSON-Text, siehe shared/fwhintergrund.js einstellungen()
     if (typeof v.hg === 'string' && v.hg.length <= 20000) { try { const h = JSON.parse(v.hg); if (h && typeof h === 'object' && !Array.isArray(h)) o.hg = v.hg; } catch (e) {} }
+    // Startseite: welche App in welcher Gruppe steht (Einstellungen › Plattform › Startseite), JSON-Text { gross: [ids], einsatz: [ids], verwaltung: [ids] }
+    if (typeof v.kacheln === 'string' && v.kacheln.length <= 6000) { try { const k = JSON.parse(v.kacheln); if (k && typeof k === 'object' && !Array.isArray(k)) o.kacheln = v.kacheln; } catch (e) {} }
     if (num(v.bildUpd) && v.bildUpd > 0) o.bildUpd = v.bildUpd; // Stand des Hintergrundbilds der Anmeldeseite (das Bild selbst: siehe anmeldebild())
     return o;
   };
@@ -113,7 +115,7 @@
     return null;
   }
   const DOC = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/config/plattform`;
-  const FELDER = ['name', 'kurz', 'wiki', 'logo', 'lat', 'lng', 'ort', 'zoom', 'muster', 'prio', 'startkarte', 'upd', 'bildUpd', 'hg', 'wiederStd'];
+  const FELDER = ['name', 'kurz', 'wiki', 'logo', 'lat', 'lng', 'ort', 'zoom', 'muster', 'prio', 'startkarte', 'upd', 'bildUpd', 'hg', 'wiederStd', 'kacheln'];
   async function refresh(force) {
     if (window.FWDemo && window.FWDemo.on) return;
     let t = 0; try { t = +localStorage.getItem(KEY + '-t') || 0; } catch (e) {}
@@ -181,8 +183,20 @@
     return planEigen(o) && o.radius > 0 ? o.radius : planDef();
   }
 
+  /* Kacheln der Startseite in Gruppen (Bastian 2026-12-27). std = Standard aus der Startseite { gross: [ids], einsatz: [ids], verwaltung: [ids] }.
+     Gibt die Gruppen nach der Zuordnung der Feuerwehr zurück. Apps ohne Zuordnung (z. B. neue) bleiben in ihrer Standardgruppe, hinten angehängt.
+     Unbekannte ids (gelöschte Apps) fallen weg. kacheln(cfg) mit eigenem cfg-Objekt (z. B. Entwurf in den Einstellungen). */
+  const GRUPPEN = ['gross', 'einsatz', 'verwaltung'];
+  function kacheln(std, cfg) {
+    if (cfg === undefined) { try { cfg = own.kacheln ? JSON.parse(own.kacheln) : null; } catch (e) { cfg = null; } }
+    const alle = new Set(GRUPPEN.flatMap(g => std[g] || [])), da = new Set(), out = {};
+    for (const g of GRUPPEN) out[g] = (cfg && Array.isArray(cfg[g]) ? cfg[g] : []).filter(id => typeof id === 'string' && alle.has(id) && !da.has(id) && da.add(id));
+    for (const g of GRUPPEN) for (const id of std[g] || []) if (!da.has(id)) { out[g].push(id); da.add(id); }
+    return out;
+  }
+
   window.FWPlattform = {
-    KEY, DEF,
+    KEY, DEF, GRUPPEN, kacheln,
     get,
     name: () => get().name,
     kurz: () => get().kurz,
