@@ -41,16 +41,30 @@ function stats(p) {
 }
 const fits = (p, e) => e.pos >= 1 && e.pos <= p.adf && slots(p).some(s => s.a === e.slot);
 
+/* ---------- Offener Einsatz dieses Geräts (Bastian 2026-12-27: «Ein Einsatz ist ja offen, also sollte direkt dieser gezogen werden») ----------
+   Der Einsatzleiter / die Startseite gibt den Einsatz vor (fw-einsatz). Zentral geschlossene oder archivierte Einsätze zählen nicht. */
+function einsatz() {
+  let e = null; try { e = JSON.parse(localStorage.getItem('fw-einsatz')); } catch (x) {}
+  if (!e || !e.bez || !e.t) return null;
+  let abs = {}; try { abs = JSON.parse(localStorage.getItem('fw-abschluss') || '{}') || {}; } catch (x) {}
+  if (abs['k' + e.t] || abs['a' + e.t]) return null;
+  return e;
+}
+const brandwacheName = bez => /^(ÜBUNG\s*[–-]\s*)?brandwache\b/i.test(bez) ? bez : 'Brandwache – ' + bez;
+addEventListener('storage', ev => { if ((ev.key === 'fw-einsatz' || ev.key === 'fw-abschluss') && !$('#vDash').hidden) renderDash(); });
+
 /* ---------- Dashboard ---------- */
 function renderDash() {
   const list = Object.entries(DB.plaene).sort((a, b) => b[1].start - a[1].start);
   const now = Date.now();
-  $('#dash').innerHTML = `<button class="tile new" id="bNew"><b>+ Neue Brandwache</b><span class="mute">Startzeit, Schichtlänge, Anzahl AdF und Endzeit festlegen</span></button>` +
+  const E = einsatz();
+  $('#dash').innerHTML = `<button class="tile new" id="bNew"><b>+ Neue Brandwache</b>${E ? `<span class="ein">Für den offenen Einsatz «${esc(E.bez)}»</span>` : ''}<span class="mute">Startzeit, Schichtlänge, Anzahl AdF und Endzeit festlegen</span></button>` +
     list.map(([id, p]) => {
       const s = stats(p), past = p.end < now, pc = s.tot ? Math.round(s.n / s.tot * 100) : 0;
       return `<button class="tile${past ? ' past' : ''}" data-id="${id}">
         <h3>${esc(p.title)}${p.published && p.offen ? '<span class="badge">QR offen</span>' : ''}${past ? '<span class="badge g">vorbei</span>' : p.start <= now ? '<span class="badge ok">läuft</span>' : ''}</h3>
         <span class="d">${dm(p.start)} ${hm(p.start)} – ${dayKey(p.start) === dayKey(p.end) ? '' : dm(p.end) + ' '}${hm(p.end)}${p.ort ? ' · ' + esc(p.ort) : ''}</span>
+        ${p.einsatz ? `<span class="d">Einsatz: <b style="color:var(--ink)">${esc(p.einsatz.bez)}</b></span>` : ''}
         <span class="d">${s.sl.length} Schichten à ${dur(p.len)} · ${p.adf} AdF</span>
         <span class="bar"><i style="width:${pc}%"></i></span>
         <span class="d"><b style="color:var(--ink)">${s.n} / ${s.tot}</b> besetzt${s.n < s.tot ? ` · <b style="color:var(--red)">${s.tot - s.n} offen</b>` : ' · komplett'}</span>
@@ -64,7 +78,7 @@ $('#dash').addEventListener('click', e => {
 
 /* ---------- Formular ---------- */
 const LENS = [60, 120, 180, 240, 360, 480, 720];
-let fLen = 180, fLenOther = false, editId = null;
+let fLen = 180, fLenOther = false, editId = null, fEinsatz = null;
 const toLocal = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const fromLocal = v => v ? new Date(v).getTime() : NaN;
 function renderLenChips() {
@@ -89,7 +103,8 @@ $('#fStart').addEventListener('change', () => { // Endzeit mitschieben, wenn sie
 
 function readForm() {
   return { title: $('#fName').value.trim(), ort: $('#fOrt').value.trim(), ver: $('#fVer').value.trim(), note: $('#fNote').value.trim(),
-    start: fromLocal($('#fStart').value), end: fromLocal($('#fEnd').value), len: fLen, adf: Math.round(+$('#fAdf').value) || 0 };
+    start: fromLocal($('#fStart').value), end: fromLocal($('#fEnd').value), len: fLen, adf: Math.round(+$('#fAdf').value) || 0,
+    einsatz: fEinsatz ? { t: fEinsatz.t, bez: fEinsatz.bez, ...(fEinsatz.el_id ? { el_id: fEinsatz.el_id } : {}) } : null };
 }
 function check(f) {
   if (!f.start || isNaN(f.start)) return 'Startzeit fehlt.';
@@ -114,11 +129,24 @@ function openForm(id) {
   $('#fTitle').textContent = p ? 'Brandwache bearbeiten' : 'Neue Brandwache';
   $('#bFSave').textContent = p ? 'Speichern' : 'Plan erstellen';
   const nextHour = Math.ceil(Date.now() / 3600000) * 3600000;
-  $('#fName').value = p ? p.title : ''; $('#fOrt').value = p ? p.ort : ''; $('#fVer').value = p ? p.ver : ''; $('#fNote').value = p ? p.note : '';
+  // Neue Brandwache: offenen Einsatz direkt übernehmen (änderbar); Bearbeiten: Verknüpfung des Plans behalten
+  const E = p ? null : einsatz(); fEinsatz = p ? (p.einsatz || null) : E;
+  $('#fName').value = p ? p.title : E ? brandwacheName(E.bez) : ''; $('#fOrt').value = p ? p.ort : E ? (E.adr || '') : '';
+  $('#fVer').value = p ? p.ver : E ? (E.el || '') : ''; $('#fNote').value = p ? p.note : '';
+  renderEin();
   $('#fStart').value = toLocal(p ? p.start : nextHour); $('#fEnd').value = toLocal(p ? p.end : nextHour + 12 * 3600000);
   fLen = p ? p.len : 180; fLenOther = !LENS.includes(fLen); $('#fAdf').value = p ? p.adf : 2; $('#fErr').textContent = '';
   renderLenChips(); preview(); show('vForm'); if (!p) setTimeout(() => $('#fName').focus(), 50);
 }
+function renderEin() { $('#fEin').hidden = !fEinsatz; $('#fEinBez').textContent = fEinsatz ? '«' + fEinsatz.bez + '»' : ''; }
+$('#bEinWeg').onclick = () => {
+  // Felder nur leeren, wenn sie noch die übernommenen Werte zeigen
+  const E = fEinsatz; fEinsatz = null; renderEin(); if (!E || !E.t || editId) return;
+  if ($('#fName').value === brandwacheName(E.bez)) $('#fName').value = '';
+  if ($('#fOrt').value === (E.adr || '')) $('#fOrt').value = '';
+  if ($('#fVer').value === (E.el || '')) $('#fVer').value = '';
+  $('#fName').focus();
+};
 $('#bFCancel').onclick = () => editId ? go('plan', editId) : go('dash');
 $('#bFSave').onclick = () => {
   const f = readForm(); const err = !f.title ? 'Bezeichnung fehlt.' : check(f);
@@ -143,7 +171,7 @@ function renderPlan() {
   $('#pTitle').textContent = p.title;
   $('#pMeta').innerHTML = [
     `<span><b>${dm(p.start)} ${hm(p.start)}</b> bis <b>${dayKey(p.start) === dayKey(p.end) ? '' : dm(p.end) + ' '}${hm(p.end)}</b></span>`,
-    p.ort && `<span>Ort: <b>${esc(p.ort)}</b></span>`, p.ver && `<span>Verantwortlich: <b>${esc(p.ver)}</b></span>`,
+    p.ort && `<span>Ort: <b>${esc(p.ort)}</b></span>`, p.ver && `<span>Verantwortlich: <b>${esc(p.ver)}</b></span>`, p.einsatz && `<span>Einsatz: <b>${esc(p.einsatz.bez)}</b></span>`,
     p.note && `<span style="flex-basis:100%">Hinweis: <b>${esc(p.note)}</b></span>`].filter(Boolean).join('');
   $('#pStats').innerHTML = [['Schichten', `${s.sl.length} × ${dur(p.len)}`], ['AdF pro Schicht', p.adf], ['Besetzt', `${s.n} / ${s.tot}`],
     ['Noch offen', s.tot - s.n], ['Personen', s.pers], ['Personenstunden', (Math.round(s.min / 6) / 10).toString().replace('.0', '')]]
@@ -211,7 +239,7 @@ $('#fAs').addEventListener('submit', e => {
 
 /* ---------- Teilen als Text ---------- */
 function planText(p) {
-  const L = [`BRANDWACHE: ${p.title}`, p.ort && `Ort: ${p.ort}`, `${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)}`, p.ver && `Verantwortlich: ${p.ver}`, p.note && `Hinweis: ${p.note}`].filter(Boolean);
+  const L = [`BRANDWACHE: ${p.title}`, p.einsatz && `Einsatz: ${p.einsatz.bez}`, p.ort && `Ort: ${p.ort}`, `${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)}`, p.ver && `Verantwortlich: ${p.ver}`, p.note && `Hinweis: ${p.note}`].filter(Boolean);
   L.push('');
   let lastDay = null;
   for (const s of slots(p)) {
@@ -247,7 +275,7 @@ $('#bPrint').onclick = () => {
     .qr{text-align:center;font-size:11px}.qr svg{width:90px;height:90px}tr{page-break-inside:avoid}</style></head><body>
     <header><img src="${new URL('logo.png', location.href).href}" alt=""><div><h1>Brandwache: ${esc(p.title)}</h1>
     <p>${dm(p.start)} ${dmy(p.start)} ${hm(p.start)} – ${dmy(p.end)} ${hm(p.end)} · ${s.sl.length} Schichten à ${dur(p.len)} · ${p.adf} AdF</p>
-    ${p.ort ? `<p>Ort: <b>${esc(p.ort)}</b></p>` : ''}${p.ver ? `<p>Verantwortlich: <b>${esc(p.ver)}</b></p>` : ''}${p.note ? `<p>Hinweis: ${esc(p.note)}</p>` : ''}</div>${qr}</header>
+    ${p.einsatz ? `<p>Einsatz: <b>${esc(p.einsatz.bez)}</b></p>` : ''}${p.ort ? `<p>Ort: <b>${esc(p.ort)}</b></p>` : ''}${p.ver ? `<p>Verantwortlich: <b>${esc(p.ver)}</b></p>` : ''}${p.note ? `<p>Hinweis: ${esc(p.note)}</p>` : ''}</div>${qr}</header>
     <table><thead><tr><th>Zeit</th>${Array.from({ length: p.adf }, (_, i) => `<th>AdF ${i + 1}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
     <p style="margin-top:8px;color:#666;font-size:10px">${esc(CFG.feuerwehr || '')} · Stand ${dmy(Date.now())} ${hm(Date.now())} · Besetzt ${s.n}/${s.tot}</p>
     </body></html>`);
