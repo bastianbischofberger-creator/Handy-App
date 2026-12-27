@@ -45,6 +45,11 @@ h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:12px}
 input,select,textarea{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px}
 textarea{resize:vertical;min-height:70px}
+/* iPad Safari: Datum/Zeit-Felder sonst breiter als ihre Spalte (überlappen sich, Bastian 2026-12-27) */
+input[type=datetime-local]{-webkit-appearance:none;appearance:none;max-width:100%;text-align:left}
+input[type=datetime-local]::-webkit-date-and-time-value{text-align:left}
+.einbox{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--field);border:2px solid var(--red);border-radius:8px;padding:8px 12px;margin:0 0 14px}
+.einbox div{flex:1 1 220px}.einbox b{color:var(--red)}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 12px}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .mute{color:var(--mute)}
@@ -52,18 +57,19 @@ textarea{resize:vertical;min-height:70px}
 .dash{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:14px}
 @media(min-width:640px){.dash{grid-template-columns:1fr 1fr}}
 .tile{display:flex;flex-direction:column;gap:8px;text-align:left;align-items:stretch;justify-content:flex-start;background:var(--card);border:3px solid var(--or);border-radius:12px;padding:16px;min-height:150px;font-weight:400;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.tile.new{border-top-color:var(--red);border-style:dashed;border-top-style:solid;align-items:center;justify-content:center;text-align:center}
+.tile.new{border:3px dashed var(--red);align-items:center;justify-content:center;text-align:center}
+.tile.new .ein{font-size:14px;font-weight:600;color:var(--red)}
 .tile.new b{font:700 26px "Barlow Condensed",sans-serif}
 .tile h3{font:700 23px/1.1 "Barlow Condensed",sans-serif;margin:0}
 .tile .d{color:var(--mute);font-size:15px}
 .tile .bar{height:8px;border-radius:4px;background:var(--field);border:1px solid var(--line);overflow:hidden}
 .tile .bar i{display:block;height:100%;background:var(--ok)}
-.tile.past{opacity:.7;border-top-color:var(--mute)}
+.tile.past{opacity:.7;border-color:var(--mute)}
 .badge{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:1px 7px;margin-left:6px;vertical-align:2px;background:var(--or);color:#fff;text-transform:uppercase;letter-spacing:.03em}
 .badge.g{background:var(--mute)}.badge.ok{background:var(--ok)}
 /* Formular */
 .prev{background:var(--field);border:2px solid var(--or);border-radius:8px;padding:10px 14px;margin:0 0 14px;font-weight:600}
-.prev.bad{border-left-color:var(--red);color:var(--red)}
+.prev.bad{border-color:var(--red);color:var(--red)}
 .step{display:flex;align-items:center;gap:6px;margin-top:4px}
 .step button{width:52px;font-size:22px;padding:0}.step input{text-align:center;font:700 22px "Barlow Condensed",sans-serif;margin:0}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
@@ -77,7 +83,7 @@ textarea{resize:vertical;min-height:70px}
 .stat{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .stat small{display:block;font-size:13px;color:var(--mute);font-weight:600}.stat b{font:700 28px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .qrbox{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--field);border:2px solid var(--ok);border-radius:10px;padding:10px 14px;margin-bottom:14px}
-.qrbox div{flex:1 1 220px}.qrbox.off{border-left-color:var(--mute)}
+.qrbox div{flex:1 1 220px}.qrbox.off{border-color:var(--mute)}
 .day{font:700 18px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:16px 0 6px}
 .day:first-child{margin-top:0}
 .slot{display:grid;grid-template-columns:110px 1fr;gap:8px 14px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -122,6 +128,7 @@ dialog h2{margin-bottom:6px}
   <!-- Neu / Bearbeiten -->
   <section id="vForm" class="card" hidden>
     <h2 id="fTitle">Neue Brandwache</h2>
+    <div class="einbox" id="fEin" hidden><div>Für den offenen Einsatz <b id="fEinBez"></b><br><span class="mute">Bezeichnung, Ort und Verantwortlich sind übernommen und können geändert werden.</span></div><button type="button" class="ghost" id="bEinWeg">Ohne Einsatz planen</button></div>
     <div class="row">
       <label>Bezeichnung *<input id="fName" placeholder="z. B. Brandwache Scheune Buriet"></label>
       <label>Ort / Objekt<input id="fOrt" placeholder="Adresse"></label>
@@ -210,7 +217,7 @@ dialog h2{margin-bottom:6px}
 <script src="../shared/fwsync.js?v=6"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=7"></script>
-<script src="app.js?v=1.0.5"></script>
+<script src="app.js?v=1.1.1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
