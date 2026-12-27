@@ -91,6 +91,9 @@ async function boot() {
       F = Fm; fs = db;
       F.onSnapshot(F.doc(fs, 'cl_vorlagen', CID), d => { S.vorlage = d.exists() ? { id: d.id, ...d.data() } : null; if (!d.exists() && !d.metadata.fromCache) FWCL.seed(F, fs, [], S.user.email); render(); }, () => {});
       FWEinsatz.folge(F, fs, (id, E) => { S.id = id; S.E = E; render(); });
+      // Standard-Anordnung der Felder (Einstellungen › Apps › Einsatzleiter › Felder › Chemiewehr, Bastian 2026-12-27)
+      F.onSnapshot(F.doc(fs, 'config', 'einsatzleiter'), d => { if (!d.exists() && d.metadata.fromCache) return; if (!window.FWFelder || !FWFelder.org) return;
+        let o = null; try { const j = d.exists() ? d.data().felderCw : null; o = typeof j === 'string' ? JSON.parse(j) : null; } catch (e) {} FWFelder.org(o); }, () => {});
     });
   } catch (e) { S.ready = true; render(); if (window.FWSyncKopf) FWSyncKopf.kaputt(); }
 }
