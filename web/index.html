@@ -3913,7 +3913,7 @@
         const app = appM.getApps().find((x) => x.name === '[DEFAULT]') || appM.initializeApp(LK_FB);
         elSync.F = Fm;
         // Gerätespeicher wie in den anderen Apps: eine Änderung geht auch dann noch raus, wenn man die Lagekarte sofort verlässt
-        try { elSync.fs = Fm.initializeFirestore(app, { localCache: Fm.persistentLocalCache({ tabManager: Fm.persistentMultipleTabManager() }) }); } catch (e) { elSync.fs = Fm.getFirestore(app); }
+        try { elSync.fs = Fm.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(Fm) : Fm.persistentLocalCache({ tabManager: navigator.onLine !== false && Fm.persistentSingleTabManager ? Fm.persistentSingleTabManager({}) : Fm.persistentMultipleTabManager() })) }); } catch (e) { elSync.fs = Fm.getFirestore(app); }
         Au.onAuthStateChanged(Au.getAuth(app), (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; apWatch(); zWatch(); elSyncPush(); });
       } catch (e) { elSync.ready = true; elSync.offline = true; elSyncPush(); }
     }

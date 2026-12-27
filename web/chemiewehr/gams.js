@@ -83,7 +83,7 @@ async function boot() {
     const [appM, Au, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     const auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
-    let db; try { db = (window.FWFs ? FWFs.init(Fm, app) : Fm.initializeFirestore(app, { localCache: Fm.persistentLocalCache({ tabManager: Fm.persistentMultipleTabManager() }) })); } catch (e) { db = Fm.getFirestore(app); }
+    let db; try { db = (window.FWFs ? FWFs.init(Fm, app) : Fm.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(Fm) : Fm.persistentLocalCache({ tabManager: navigator.onLine !== false && Fm.persistentSingleTabManager ? Fm.persistentSingleTabManager({}) : Fm.persistentMultipleTabManager() })) })); } catch (e) { db = Fm.getFirestore(app); }
     if (window.FWSyncKopf) FWSyncKopf.verbinde({ F: Fm, fs: db, Au, auth });   // Sync-Status oben rechts
     Au.onAuthStateChanged(auth, u => {
       S.user = u && !u.isAnonymous ? u : null; S.ready = true;

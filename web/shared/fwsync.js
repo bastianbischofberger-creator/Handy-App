@@ -79,7 +79,7 @@ async function runAll(cfg) {
       const auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
       const user = await new Promise(r => { const u = Au.onAuthStateChanged(auth, x => { u(); r(x); }); });
       if (!user || user.isAnonymous) { rows[i].t = 'nicht angemeldet'; show(); return; }
-      let fs; try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); }
+      let fs; try { fs = F.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(F) : F.persistentLocalCache({ tabManager: navigator.onLine !== false && F.persistentSingleTabManager ? F.persistentSingleTabManager({}) : F.persistentMultipleTabManager() })) }); } catch (e) { fs = F.getFirestore(app); }
       await F.disableNetwork(fs); await F.enableNetwork(fs);
       await Promise.race([F.waitForPendingWrites(fs), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 12000))]);
       if (name === '[DEFAULT]') { // Index der Einsatzpläne für den Hinweis auf der Startseite auffrischen
