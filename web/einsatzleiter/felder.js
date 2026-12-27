@@ -41,7 +41,8 @@
     { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 4 },        // gleiches Journal wie im Einsatzleiter
     { id: 'merk', name: 'Merkblätter', app: 'gefahrgut', w: 2, h: 3 }];
   if (CW) FELDER.splice(0, FELDER.length, ...CW_FELDER.map(f => ({ ...f })));
-  const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], fkt: [2, 2], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
+  // Journal ganz oben über die ganze Breite, Höhe 2 = die letzten drei Einträge (Bastian 2026-12-27)
+  const FU_STD = { journal: [6, 2], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], fkt: [2, 2], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
   // Rapporte (Bastian 2026-12-23): Feld für die Führungsunterstützung; im Einsatzleiter steht der nächste Rapport im Kopf, das Feld ist dort ausgeblendet (einblendbar)
@@ -301,6 +302,10 @@
 .wgz{cursor:pointer;opacity:.6}.wgz:hover{opacity:1;color:var(--ink)}
 .wg>.card.aend .wgz{opacity:1;color:var(--c);background:transparent;cursor:ns-resize}.wg>.card.aend .wgz svg{background:color-mix(in srgb,var(--c) 16%,var(--card,#fff));border-radius:6px;padding:2px}
 .wgAnord{flex:none;width:38px;height:38px;min-height:38px !important;padding:0 !important;display:grid;place-items:center;border-radius:50%;border:2px solid #1557c0 !important;background:#e3edfb !important;color:#1557c0 !important;-webkit-tap-highlight-color:transparent;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+/* Journal ganz breit (Bastian 2026-12-27): Name rechts auf der gleichen Zeile, so passen bei Höhe 2 die letzten drei Einträge */
+.wg>.card[data-feld="journal"][data-w="6"] .log li{padding-top:5px;padding-bottom:5px}
+.wg>.card[data-feld="journal"][data-w="6"] .log li>span{display:flex;gap:12px;align-items:baseline}
+.wg>.card[data-feld="journal"][data-w="6"] .log li>span>small{display:inline;margin:0 0 0 auto;white-space:nowrap;flex:none}
 .wgAnord:hover{background:#cfdff7 !important}.wgAnord[hidden]{display:none !important}
 .wgAnord.inq{position:absolute;right:var(--fwq-p,14px);bottom:7px;margin:0}
 body.wg-anq:has(#wgAnord:not([hidden])) .fwq.zeile{flex:0 1 calc(100% - 46px + var(--fwq-p)) !important;margin-right:46px !important;padding-right:max(0px,calc(100% - 1156px)) !important}
