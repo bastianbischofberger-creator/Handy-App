@@ -3,7 +3,7 @@
 <head>
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
-<script src="../shared/fwdemo.js?v=5"></script>
+<script src="../shared/fwdemo.js?v=6"></script>
 <script>
 /* Anmeldeseite: vor dem Anmelden nur Logo, E-Mail und Passwort. Wer auf diesem Gerät schon angemeldet war (oder das Demo läuft), sieht sofort alles – auch ohne Netz. */
 (function () { let z = null; try { z = JSON.parse(localStorage.getItem('fw-zugriff') || 'null'); } catch (e) {}
@@ -173,7 +173,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 
 <main>
   <p class="gruss" id="gruss" hidden></p>
-  <div class="demo-hint" id="demoHint" hidden><b>DEMO läuft:</b> Alle Apps auf diesem Gerät zeigen Beispielfälle aus Rheineck, Thal und Lutzenberg – nichts ist echt, nichts wird an andere Geräte gesendet. Die Fälle laufen mit der Zeit weiter. Tipp: In der Kachel «Alarmdisplay» auf «Vorschau öffnen» tippen, um den TV-Bildschirm zu sehen.</div>
+  <div class="demo-hint" id="demoHint" hidden><b>DEMO läuft</b><span id="demoOrt"></span>: Alle Apps zeigen Beispielfälle – nichts ist echt. Die Demo läuft auf allen angemeldeten Geräten ohne offenen Einsatz, Eingaben bleiben auf dem jeweiligen Gerät. Ein echter Einsatz oder Alarm beendet sie überall. Die Fälle laufen mit der Zeit weiter. Tipp: In der Kachel «Alarmdisplay» auf «Vorschau öffnen» tippen, um den TV-Bildschirm zu sehen.</div>
   <div class="grid" id="gGross">
     <section class="einsatz" id="einsatz" aria-label="Einsatz">
       <div class="cols">
@@ -459,7 +459,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
     <div class="art" id="aArt" role="radiogroup" aria-label="Art">
       <button type="button" role="radio" data-art="einsatz">Einsatz<small>Ernstfall</small></button>
       <button type="button" role="radio" data-art="uebung">Übung<small>Feuerwehr übt 1:1, alle Geräte</small></button>
-      <button type="button" role="radio" data-art="demo">Demo<small>Vorführen, nur dieses Gerät</small></button>
+      <button type="button" role="radio" data-art="demo">Demo<small>Vorführen, alle Geräte</small></button>
     </div>
     <div id="aFelder">
       <label>Einsatzbezeichnung<input id="eBez" placeholder="z. B. Brand EFH"></label>
@@ -467,7 +467,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
       <div class="mapbox amap"><div id="aMap"></div></div>
       <p class="ahint" id="aUebTxt" hidden>Die Übung läuft auf allen Geräten wie ein echter Einsatz. Überall steht «ÜBUNG» davor, und sie kommt nie ins Einsatzarchiv.</p>
     </div>
-    <p class="ahint" id="aDemoTxt" hidden>Das Demo zeigt auf <b>diesem Gerät</b> Beispielfälle zum Vorführen. Nichts geht an den Server oder an andere Geräte.</p>
+    <p class="ahint" id="aDemoTxt" hidden>Die Demo startet auf <b>allen angemeldeten Geräten</b> ohne offenen Einsatz. Der Ort wird zufällig gewählt: ein Musterplan oder einer eurer echten Einsatzpläne. Ein echter Einsatz oder Alarm beendet sie sofort überall.</p>
     <p class="err" id="eErr"></p>
     <div class="bt"><button id="aGo">Einsatz auslösen</button><button type="button" class="sec" id="eCancel">Abbrechen</button></div>
   </form>
@@ -479,7 +479,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.45 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.46 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>

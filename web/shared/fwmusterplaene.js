@@ -217,14 +217,37 @@ const AL = {
   'muster-a1-rosenbergtunnel': ['Verkehrsunfall Rosenbergtunnel', 'Stufe 2', 'Unfall in der Röhre Fahrtrichtung Zürich, Verstärkung angefordert', 'vu'],
   'muster-a1-anschluss-stmargrethen': ['Verkehrsunfall A1 mit Gefahrgut', 'Stufe 2', 'Tanklastwagen umgekippt in der Ausfahrt St. Margrethen', 'chemie']
 };
+/* Echter Einsatzplan als Demo-Ort (Startseite «Demo», Ort zufällig): nur Name, Adresse, Lage und Merkmale werden übernommen,
+   der Plan selbst bleibt unverändert. Stichwort passend zum Objekt. */
+const R = [];
+function addReal(p) {
+  if (!p || !p.id || typeof p.lat !== 'number' || typeof p.lng !== 'number') return;
+  const o = { id: String(p.id), name: String(p.name || 'Einsatzplan'), typ: String(p.typ || ''), adr: String(p.adr || ''), lat: p.lat, lng: p.lng, radius: +p.radius || 50,
+    geo: p.geo === 'linie' ? 'linie' : 'punkt', line: Array.isArray(p.line) ? p.line.filter(x => x && typeof x.la === 'number').map(x => [x.la, x.lo]) : [], tags: Array.isArray(p.tags) ? p.tags.map(String) : [],
+    trig: String(p.trig || ''), stand: String(p.stand || ''), pdf: !!p.pdf, echt: true };
+  const i = R.findIndex(x => x.id === o.id); if (i >= 0) R[i] = o; else R.push(o);
+}
+function alarmReal(o) {
+  const tx = (o.typ + ' ' + o.name).toLowerCase(), t = o.tags;
+  const a = /autobahn|strasse|tunnel|a1\b/.test(tx) ? ['Verkehrsunfall', 'Stufe 1', 'Auffahrunfall, eine Person eingeklemmt (Demo)', 'vu']
+    : /chemie|gefahr/.test(tx) || t.includes('Gefahrstoffe') ? ['Chemieunfall ' + o.name, 'Stufe 2', 'Stoff ausgelaufen, stechender Geruch (Demo)', 'chemie']
+    : t.includes('BMA') ? ['BMA ' + o.name, 'Stufe 1', 'Brandmeldeanlage ausgelöst (Demo)', 'bma']
+    : /bahn|gleis/.test(tx) ? ['Personenunfall Bahn', 'Stufe 1', 'Person im Gleisbereich (Demo)', 'tech']
+    : /hafen|see|rhein|wasser/.test(tx) ? ['Ölspur auf dem Wasser', 'Stufe 1', 'Treibstoff ausgelaufen (Demo)', 'wasser']
+    : ['Brand ' + (o.typ || o.name), 'Stufe 2', 'Rauch aus dem Gebäude gemeldet (Demo)', 'brand'];
+  const P = o.geo === 'linie' && o.line.length > 1 ? o.line[Math.floor(o.line.length / 2)] : [o.lat, o.lng];
+  return { id: o.id, plan: o.name, stw: a[0], stufe: a[1], bem: a[2], art: a[3], adr: o.adr, lat: P[0], lng: P[1], echt: true };
+}
 function alarm(id) {
+  const r = R.find(x => x.id === id); if (r) return alarmReal(r);
   const o = L.find(x => x.id === id); if (!o) return null;
   const a = AL[id] || ['Einsatz ' + o.typ, 'Stufe 1', 'Demo-Alarm', 'brand'];
   const P = o.geo === 'linie' && o.line && o.line.length > 1 ? o.line[Math.floor(o.line.length / 2)] : [o.lat, o.lng];
   return { id, plan: o.name, stw: a[0], stufe: a[1], bem: a[2], art: a[3], adr: o.adr, lat: P[0], lng: P[1] };
 }
 /* Index für den Hinweis «Einsatzplan vorhanden» (gleiches Format wie die App «Einsatzpläne») */
-const index = () => L.map(o => ({ id: o.id, name: o.name, adr: o.adr, lat: o.lat, lng: o.lng, radius: o.radius, stand: STAND, tags: o.tags, geo: o.geo, pts: o.line || [], trig: o.trig || '', pdf: true }));
-const hits = id => { const o = L.find(x => x.id === id); return o ? [{ name: o.name, tags: o.tags.slice(0, 4) }] : []; };
-window.FWMuster = { list: L, saveAll, index, hits, alarm };
+const index = () => L.map(o => ({ id: o.id, name: o.name, adr: o.adr, lat: o.lat, lng: o.lng, radius: o.radius, stand: STAND, tags: o.tags, geo: o.geo, pts: o.line || [], trig: o.trig || '', pdf: true }))
+  .concat(R.map(o => ({ id: o.id, name: o.name, adr: o.adr, lat: o.lat, lng: o.lng, radius: o.radius, stand: o.stand, tags: o.tags, geo: o.geo, pts: o.line, trig: o.trig, pdf: o.pdf })));
+const hits = id => { const o = R.find(x => x.id === id) || L.find(x => x.id === id); return o ? [{ name: o.name, tags: o.tags.slice(0, 4) }] : []; };
+window.FWMuster = { list: L, saveAll, index, hits, alarm, addReal };
 })();
