@@ -8,6 +8,8 @@
 <script src="shared/fwschnell.js?v=20" data-app="lagekarte" defer></script>
 <script src="shared/fwplattform.js?v=13"></script>
 <script src="shared/fwoffline.js?v=10" defer></script>
+<script src="shared/fwsync.js?v=6"></script>
+<script src="shared/fwsynckopf.js?v=4"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Lagekarte</title>
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -3914,8 +3916,11 @@
         elSync.F = Fm;
         // Gerätespeicher wie in den anderen Apps: eine Änderung geht auch dann noch raus, wenn man die Lagekarte sofort verlässt
         try { elSync.fs = Fm.initializeFirestore(app, { localCache: Fm.persistentLocalCache({ tabManager: Fm.persistentMultipleTabManager() }) }); } catch (e) { elSync.fs = Fm.getFirestore(app); }
-        Au.onAuthStateChanged(Au.getAuth(app), (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; apWatch(); zWatch(); elSyncPush(); });
-      } catch (e) { elSync.ready = true; elSync.offline = true; elSyncPush(); }
+        const auth = Au.getAuth(app);
+        // Sync-Status + Kreispfeil im roten Kopf wie in allen Apps (Bastian 2026-12-27); nur Feuerwehr, nie Privat/Polizei
+        if (window.FWSyncKopf) FWSyncKopf.verbinde({ F: Fm, fs: elSync.fs, Au, auth, lokal: () => fwRead() ? '' : 'Nur auf diesem Gerät' });   // ohne Einsatz geht keine Skizze an den Server
+        Au.onAuthStateChanged(auth, (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; apWatch(); zWatch(); elSyncPush(); });
+      } catch (e) { elSync.ready = true; elSync.offline = true; elSyncPush(); if (window.FWSyncKopf) FWSyncKopf.kaputt(); }
     }
     // Hinweis oben links (gleiches Feld wie die Adresse); jede Art nur einmal, bis das Senden wieder klappt
     function elWarn(kind, main, sub) {
@@ -3949,10 +3954,11 @@
       elSync.last = str; // sofort merken: die nächste Änderung wartet nicht auf die Antwort des Servers
       const p = elSync.F.setDoc(elSync.F.doc(elSync.fs, 'lk_skizzen', 'fw' + x.FW.t),
         { d: str, t: Date.now(), name: x.sk.name || '', n: countOf(x.d), by: (elSync.user.email || '').split('@')[0], apT: x.sk.apT || {}, zT: x.sk.zT || {} })
-        .then(() => { if (elSync.warned) { elSync.warned = ''; } })
+        .then(() => { if (elSync.warned) { elSync.warned = ''; if (window.FWSyncKopf) FWSyncKopf.fehler(null); } })
         .catch((e) => {
           if (elSync.last === str) elSync.last = ''; // beim nächsten Mal nochmals versuchen
           const recht = e && /permission/i.test(e.code || e.message || '');
+          if (window.FWSyncKopf) FWSyncKopf.fehler(recht ? { code: 'permission-denied' } : e);
           elWarn(recht ? 'recht' : 'fehler', 'Lageskizze nicht an den Einsatzleiter gesendet',
             recht ? 'Keine Berechtigung für dieses Konto' : 'Fehler beim Senden – neuer Versuch bei der nächsten Änderung');
         });
