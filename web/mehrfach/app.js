@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.31.1';
+const VERSION = '0.31.2';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -1366,6 +1366,7 @@ $('#eBar').addEventListener('click', e => { const b = e.target.closest('[data-eb
   if (k === 'close') return closeE();
   if (k === 'neu') { NEU.asked = false; NEU.sel = []; NEU.pick = new Set(); go('start'); setTimeout(askNeu, 50); return; }
   if (k === 'reopen') { if (!may('eroeffnen')) return nope();
+    { const sp = window.FWStatus && FWStatus.sperre(S.meta && S.meta.fw); if (sp) { banner(sp); return; } }   // zentral geschlossen/archiviert (shared/fwstatus.js)
     confirmBox('Ereignis wieder öffnen?', 'Das Ereignis läuft danach wieder: Code und QR-Code gelten wieder, der Bildschirm im Depot zeigt es an.', () => {
       S.meta.closed = false; S.meta.end = null; saveMeta(); log('Ereignis wieder geöffnet'); document.body.classList.remove('eclosed'); applyRechte(); publish(); publishAD(); render(); }); }
 });

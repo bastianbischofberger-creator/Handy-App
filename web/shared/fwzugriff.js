@@ -127,7 +127,9 @@
       { id: 'mittel', name: 'Mittelübersicht ansehen (was im Einsatz war)', standard: true },
       { id: 'fuehrung', name: 'Führungsorganisation ansehen (Organigramm)', standard: true },
       { id: 'download', name: 'Herunterladen (Downloadcenter und ZIP)', standard: true },
-      { id: 'abschliessen', name: 'Einsätze abschliessen (Journal und Mehrfachereignis nur mit deren Recht)', standard: true }
+      // Regel Offen → Geschlossen → Archiviert (Bastian 2026-12-27, shared/fwstatus.js)
+      { id: 'abschliessen', name: 'Einsatz schliessen und wieder eröffnen (zentral für alle Apps; wieder eröffnen während der Frist aus Einstellungen › Plattform)', standard: true },
+      { id: 'archivieren', name: 'Einsatz archivieren (endgültig ablegen) und auch nach Ablauf der Frist noch wieder eröffnen, z. B. Kommandant', standard: false }
     ] },
     { id: 'einstellungen', name: 'Einstellungen (inkl. Rollen & Benutzer)', path: 'einstellungen' }
   ];
