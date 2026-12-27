@@ -3,7 +3,7 @@
    Journale, Mehrfachereignisse, Atemschutzüberwachung, Einsatzbilder, Teilen-Freigaben, Alarmdisplay.
    → eine ZIP-Datei (Gesamtjournal, jedes Journal, Ereignisrapport, Journal der Atemschutzüberwachung als PDF, alle Fotos und Anhänge)
    → auf Wunsch alles abschliessen, auf allen Geräten (Firestore), TV zurück auf Ruheanzeige.
-   Aufruf: FWArchiv.open(firebaseConfig, onClosed)   ·   FWArchiv.checkClosed(firebaseConfig, onClosedElsewhere) */
+   Aufruf: FWArchiv.open(firebaseConfig, onClosed[, { bez, adr, t, uebung }])  (ohne 3. Angabe: Einsatz dieses Geräts)   ·   FWArchiv.checkClosed(firebaseConfig, onClosedElsewhere) */
 (function () {
 'use strict';
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -327,7 +327,7 @@ async function run(close) {
   if (close) {   // Schliessen braucht keine ZIP-Datei mehr (herunterladen geht jederzeit im Einsatzarchiv)
     stat('Schliesse auf allen Geräten …'); let err = 0;
     try { err = await closeAll(D, E); } catch (e) { err = 1; }
-    if (!err) try { localStorage.removeItem(KEY); } catch (e) {}
+    if (!err) try { const h = fwGet(); if (h && h.t === E.t) localStorage.removeItem(KEY); } catch (e) {}
     stat(err ? `${err} Teil(e) konnten nicht geschlossen werden – bitte Internet prüfen und nochmals.` : '✓ Einsatz überall geschlossen. Herunterladen, wieder eröffnen und archivieren: im Einsatzarchiv.', err ? 'err' : 'ok');
     if (!err && ctx.onClosed) try { ctx.onClosed(); } catch (e) {}
     busy = false; btns(true); if (!err) dlg.querySelector('[data-a=all]').disabled = true; return;
@@ -345,8 +345,9 @@ async function run(close) {
   } catch (e) { stat('Fehler: ' + (e && e.message || e), 'err'); }
   busy = false; btns(true);
 }
-async function open(cfg, onClosed) {
-  ui(); const E = fwGet(); ctx = { E, D: null, onClosed };
+// E (wahlweise): ein anderer Einsatz als der dieses Geräts, z. B. aus der Liste der Startseite: { bez, adr, t, uebung }
+async function open(cfg, onClosed, E0) {
+  ui(); const E = E0 && E0.t ? E0 : fwGet(); ctx = { E, D: null, onClosed };
   dlg.querySelector('.sub').textContent = E ? `${E.bez} · ${E.adr || ''} · eröffnet ${dt(E.t)}` : '';
   dlg.querySelector('ul').innerHTML = ''; btns(false); dlg.showModal();
   if (!E) { stat('Kein aktiver Einsatz auf diesem Gerät.', 'err'); return; }
