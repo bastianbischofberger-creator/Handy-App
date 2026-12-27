@@ -84,7 +84,8 @@ async function loadList() {
     if (!m) { keep.push(g); continue; }
     ['journale', 'asue', 'mf', 'bilder', 'shares'].forEach(k => m[k].push(...g[k])); if (!m.el) m.el = g.el; if (!m.lk) m.lk = g.lk;
   }
-  gs = keep.map(meta);
+  // Übungen (Startseite «Einsatz auslösen › Übung», Bastian 2026-12-27) kommen nie ins Einsatzarchiv
+  gs = keep.map(meta).filter(g => !(g.el && g.el.uebung) && !/^ÜBUNG\b/i.test(g.bez || ''));
   S.groups = gs.sort((a, b) => b.t0 - a.t0);
   $('#bReload').disabled = false; renderList();
 }
