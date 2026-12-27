@@ -112,6 +112,7 @@ a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .adlg .art button.on{background:#fff;color:var(--red);border-color:#fff}.adlg .art button[data-art=uebung].on{color:#1557c0}.adlg .art button[data-art=demo].on{color:#16181a}
 .adlg .amap{height:200px;min-height:0;margin-bottom:10px}.adlg #aMap{position:absolute;inset:0}
 .adlg .ahint{margin:0 0 10px;font-size:14px;font-weight:600;background:rgba(0,0,0,.2);border-radius:8px;padding:8px 10px}
+.einsatz #eUl .ein{font:700 12px Barlow,sans-serif;border-radius:999px;padding:2px 8px;background:#c8102e;color:#fff;white-space:nowrap;box-shadow:0 0 0 1.5px #fff}
 .einsatz #eUl .ueb,.einsatz .act .ueb{font:700 12px Barlow,sans-serif;border-radius:999px;padding:2px 8px;background:#1557c0;color:#fff;white-space:nowrap}.einsatz .act .ueb{display:inline-block;font-size:14px;margin-bottom:4px}
 .einsatz .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--red);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
 .tile .head{display:flex;align-items:center;gap:10px}
@@ -462,7 +463,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.38 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.39 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -726,7 +727,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     if (!liste.some(x => x.key === sel)) sel = (liste.find(x => x.hier) || liste[0] || {}).key || null;
     $('eLeer').hidden = !!liste.length;
     $('eUl').innerHTML = liste.map(x => `<li><button type="button" data-k="${esc(x.key)}" class="${x.key === sel ? 'sel' : ''}" aria-pressed="${x.key === sel}">
-      <span class="zt">${hm(x.t)}<small>${dm(x.t)}</small></span><span class="tx"><b>${x.uebung ? '<span class="ueb">ÜBUNG</span> ' : ''}${esc(x.uebung ? ohneUeb(x.bez) : x.bez)}</b><small>${esc(x.adr || 'ohne Adresse')}</small></span>
+      <span class="zt">${hm(x.t)}<small>${dm(x.t)}</small></span><span class="tx"><b>${x.uebung ? '<span class="ueb">ÜBUNG</span> ' : '<span class="ein">EINSATZ</span> '}${esc(x.uebung ? ohneUeb(x.bez) : x.bez)}</b><small>${esc(x.adr || 'ohne Adresse')}</small></span>
       ${x.hier ? '<span class="hier" title="Dieser Einsatz ist auf diesem Gerät gewählt">Hier aktiv</span>' : Date.now() - x.t < 3600e3 ? '<span class="neu">neu</span>' : ''}</button></li>`).join('');
     const x = liste.find(i => i.key === sel);
     if (x) {
