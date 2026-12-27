@@ -174,7 +174,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 <main>
   <p class="gruss" id="gruss" hidden></p>
   <div class="demo-hint" id="demoHint" hidden><b>DEMO läuft:</b> Alle Apps auf diesem Gerät zeigen Beispielfälle aus Rheineck, Thal und Lutzenberg – nichts ist echt, nichts wird an andere Geräte gesendet. Die Fälle laufen mit der Zeit weiter. Tipp: In der Kachel «Alarmdisplay» auf «Vorschau öffnen» tippen, um den TV-Bildschirm zu sehen.</div>
-  <div class="grid">
+  <div class="grid" id="gGross">
     <section class="einsatz" id="einsatz" aria-label="Einsatz">
       <div class="cols">
         <div>
@@ -243,7 +243,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 
   <section class="gruppe" aria-labelledby="g2T">
   <h2 class="grp" id="g2T">Einsatz</h2>
-  <div class="grid klein">
+  <div class="grid klein" id="gEinsatz">
     <a class="tile" href="../schicht/" style="--c:#d96c00">
       <div class="head">
         <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/schicht.svg" alt=""></span>
@@ -369,7 +369,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 
   <section class="gruppe" aria-labelledby="g3T">
   <h2 class="grp" id="g3T">Verwaltung</h2>
-  <div class="grid klein">
+  <div class="grid klein" id="gVerwaltung">
     <a class="tile" href="../schaden/" style="--c:#0f7b8a">
       <div class="head">
         <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/schaden.svg" alt=""></span>
@@ -479,7 +479,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.44 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.45 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -493,7 +493,22 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 <script src="../shared/fwfuehrung.js?v=4"></script>
 <script src="../shared/fwzugriff.js?v=37" data-app="start"></script>
 <script src="../shared/fwschnell.js?v=20" data-app="start" defer></script>
-<script src="../shared/fwplattform.js?v=12"></script>
+<script src="../shared/fwplattform.js?v=13"></script>
+<script>
+/* Kacheln in Gruppen (Einstellungen › Plattform › Startseite, config/plattform.kacheln). Die Reihenfolge hier im HTML ist der Standard. */
+(function () {
+  const G = { gross: document.getElementById('gGross'), einsatz: document.getElementById('gEinsatz'), verwaltung: document.getElementById('gVerwaltung') };
+  const idOf = a => { const h = a.getAttribute('href').replace(/^\.\.\//, ''); return h === '#druck' ? 'kartendruck' : h.replace(/[#/].*$/, '') || 'lagekarte'; };
+  const T = {}, std = {};
+  for (const g in G) std[g] = [...G[g].querySelectorAll(':scope > a.tile')].map(a => { const id = idOf(a); T[id] = a; a.dataset.k = id; return id; });
+  function ordnen() {
+    if (!window.FWPlattform || !FWPlattform.kacheln) return;
+    const o = FWPlattform.kacheln(std);
+    for (const g in G) for (const id of o[g]) G[g].appendChild(T[id]);
+  }
+  ordnen(); addEventListener('fwplattform', ordnen);
+})();
+</script>
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwoffline.js?v=10"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
