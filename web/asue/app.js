@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.26.0';
+const VERSION = '3.26.1';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -1277,7 +1277,7 @@ function showBoard() { document.body.classList.remove('dashmode'); scrollTo(0, 0
 function renderDash() {
   const FW = fwRead(), fwKey = FW && 'fw-' + FW.t;
   const run = S.list.filter(e => !e.closed).sort((a, b) => (b.fw === fwKey) - (a.fw === fwKey) || (b.start || b.created) - (a.start || a.created));
-  const done = S.list.filter(e => e.closed);
+  const done = S.list.filter(e => e.closed && !(window.FWStatus && FWStatus.verborgen(e.fw)));   // archivierte nur mit Recht; laufende nie ausblenden
   const inside = S.teams.filter(t => t.status === 'innen' || t.status === 'rueckzug').length;
   $('#dRun').innerHTML = run.length ? run.map(e => `<div class="rc${fwKey && e.fw === fwKey ? ' fwe' : ''}" data-open="${esc(e.id)}">
       <small>Laufender Einsatz${fwKey && e.fw === fwKey ? ' · aktiver Einsatz' : ''}</small><b>${esc(e.ereignis || 'Ohne Bezeichnung')}</b>

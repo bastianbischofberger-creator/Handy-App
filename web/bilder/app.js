@@ -72,7 +72,7 @@ $('#aHome').onclick = e => { if (!$('#vE').hidden && !fwRead()) { e.preventDefau
 function renderDash() {
   const FW = fwRead(), key = FW && 'fw-' + FW.t;
   const run = S.list.filter(e => !e.closed).sort((a, b) => (b.fw === key) - (a.fw === key) || b.created - a.created);
-  const done = S.list.filter(e => e.closed);
+  const done = S.list.filter(e => e.closed && !(window.FWStatus && FWStatus.verborgen(e.fw)));   // archivierte nur mit Recht
   $('#dRun').innerHTML = run.length ? run.map(e => `<div class="rc${key && e.fw === key ? ' fwe' : ''}" data-open="${esc(e.id)}">
       <small>Laufender Einsatz${key && e.fw === key ? ' · aktiver Einsatz' : ''}${e.offen ? ' · QR-Hochladen offen' : ''}</small><b>${esc(e.title)}</b>
       <div class="info">${[e.ort && esc(e.ort), e.el && 'EL ' + esc(e.el), 'seit ' + dmy(e.created) + ' ' + hm(e.created)].filter(Boolean).join(' · ')}</div>

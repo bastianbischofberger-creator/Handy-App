@@ -55,6 +55,12 @@
     return null;
   }
 
+  // Archivierte Einsätze in den Listen der Apps ausblenden, wenn die Rolle sie nicht sehen darf (Recht Einsatzarchiv «archiv_sehen»
+  // oder «archivieren», Bastian 2026-12-27). Nur archivierte, nie offene oder geschlossene. Liest die Kopie auf dem Gerät.
+  const siehtArch = () => darf('archiv_sehen') || darf('archivieren');
+  function verborgen(key) { if (!/^fw-\d+$/.test(key || '') || siehtArch()) return false; return info(cache(), key).z === 'arch'; }
+  // Liste filtern: fwOf(x) liefert den Schlüssel «fw-<Zeit>» eines Eintrags
+  const sichtbar = (list, fwOf) => (list || []).filter(x => !verborgen(fwOf ? fwOf(x) : x && x.fw));
   // Autor wie im Journal: Rolle (Name)
   function wer(user) {
     let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
@@ -138,5 +144,5 @@
   }
 
   window.FWStatus = { info, kannWieder, sperre, merke, cache, wer, wiederEroeffnen, archivieren, aufraeumen, fristStd, UEB_STD, id,
-    darfSchliessen, darfArchivieren: () => darf('archivieren') };
+    darfSchliessen, siehtArch, verborgen, sichtbar, darfArchivieren: () => darf('archivieren') };
 })();
