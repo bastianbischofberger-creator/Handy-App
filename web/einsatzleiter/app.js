@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.60.0';
+const VERSION = '1.61.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -98,13 +98,14 @@ function start() {
   F.onSnapshot(F.doc(fs, 'config', 'settings'), d => { S.floorsDef = (d.exists() && d.data().floors) || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach'; renderBau(); }, soft);
   const FW = fwRead();
   S.auto = true;   // gemerkter Einsatz: nur zeigen, wenn er noch frisch ist (siehe frisch())
-  if (FW && (!S.key || S.key === 'fw' + FW.t)) return openFw(FW);
+  // Der Einsatz, der auf der Startseite dieses Geräts gewählt ist, geht immer direkt auf – auch wenn er älter als 12 Std. ist (Bastian 2026-12-27)
+  if (FW) return openFw(FW);
   if (S.key) return openKey(S.key);
   renderNone();
 }
 /* Einsatz von der Startseite (gleiches Gerät) übernehmen – einmalig anlegen */
 async function openFw(FW) {
-  const key = 'fw' + FW.t, ref = F.doc(fs, 'el_einsaetze', key);
+  const key = FW.el_id || 'fw' + FW.t, ref = F.doc(fs, 'el_einsaetze', key);
   let exists = false; try { exists = (await F.getDoc(ref)).exists(); } catch (e) { exists = false; }
   if (!exists) F.setDoc(ref, { bez: FW.bez, adr: FW.adr || '', el: FW.el || '', lat: FW.lat ?? null, lng: FW.lng ?? null, t: FW.t, fw: 'fw-' + FW.t, stufe: '', closed: false, ticks: {}, extra: [], hidden: [], rh: { int: rhDef(), last: Date.now() }, created: Date.now(), by: S.user.email }, { merge: true }).catch(fail);
   openKey(key);
@@ -129,7 +130,7 @@ function openKey(key) {
     if (!d.exists()) { if (!d.metadata.fromCache) { S.E = null; renderNone(); } return; }
     const first = !S.E || S.E._key !== key; S.E = { ...d.data(), _key: key }; S.err = ''; sync();
     if (!d.metadata.fromCache && beendetWeg()) return;
-    if (!d.metadata.fromCache && S.auto && !frisch(S.E)) { zu(); msg('Älterer Einsatz noch offen – bitte wählen'); renderNone(); return; }
+    if (!d.metadata.fromCache && S.auto && !frisch(S.E) && !istFw(key)) { zu(); msg('Älterer Einsatz noch offen – bitte wählen'); renderNone(); return; }
     if (!d.metadata.fromCache) S.auto = false;
     if (first) { watchOthers(); mapReset = true; fwSetzen(); ntOpen(key); }
     $('#ntTxt').readOnly = !!S.E.closed;
@@ -194,6 +195,7 @@ const NEU_MAX = 3 * 86400000;
    (z. B. nie beendet) stehen nur in der Liste «Noch offen seit …» zum Öffnen – eine lange Lage über Mitternacht verschwindet so nicht. */
 const FRISCH_T = 12 * 3600e3, FRISCH_UPD = 3 * 3600e3;
 const frisch = e => !!e && !e.closed && ((e.t && Date.now() - e.t < FRISCH_T) || (e.upd && Date.now() - e.upd < FRISCH_UPD));
+const istFw = k => { const FW = fwRead(); return !!FW && (FW.el_id === k || 'fw' + FW.t === k); };
 const neuster = () => S.list.find(e => e.id !== S.key && frisch(e)) || null;
 function zu() { ntOpen(null); ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF', 'ap'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.ap = null; S.key = null; LP.set('cur', null); $('#elNeu').hidden = true; }
 function beendetWeg() {
@@ -218,14 +220,17 @@ $('#elNeu').addEventListener('click', e => { const b = e.target.closest('[data-k
 /* ---------- Kein Einsatz ---------- */
 function renderNone() {
   if (S.E) return; $('#elNeu').hidden = true; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#bRp').hidden = true; $('#hT').textContent = NAME; $('#sub').textContent = SUB; ['#bEin', '#wx'].forEach(x => $(x).hidden = true);
-  const FW = fwRead(), lauf = S.list.filter(e => !e.closed);
-  $('#vNone h2').textContent = lauf.some(frisch) ? 'Kein Einsatz geöffnet' : 'Kein laufender Einsatz';
-  $('#noneFw').innerHTML = FW && !S.list.some(e => e.closed && (e.id === FW.el_id || e.id === 'fw' + FW.t)) ? `<button type="button" class="pri" id="bTake">Einsatz «${esc(FW.bez)}» von der Startseite übernehmen</button>` : '';
-  const open = S.list.filter(e => !e.closed), li = e => `<li><button type="button" data-k="${e.id}"><span><b>${esc(e.bez)}</b><small>${esc(e.adr || '')} · ${frisch(e) ? 'eröffnet ' + dt(e.t) : 'noch offen seit ' + dt(e.t) + ' – öffnen und weiterführen oder unter «Einsatz» beenden'}</small></span></button></li>`;
-  const fr = open.filter(frisch), alt = open.filter(e => !frisch(e));
-  $('#noneList').innerHTML = (fr.length ? '<li class="sec">LAUFENDE EINSÄTZE</li>' + fr.map(li).join('') : '') + (alt.length ? '<li class="sec">ÄLTERE, NOCH OFFENE EINSÄTZE</li>' + alt.map(li).join('') : '');
+  /* Gleiche Liste wie auf der Startseite (Bastian 2026-12-27: «verwirrend»): nur «Offene Einsätze», neuester zuoberst, antippen = öffnen */
+  const FW = fwRead(), p2 = n => String(n).padStart(2, '0'), hm = t => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }, dm = t => { const d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.'; };
+  const UEB = /^ÜBUNG\s*[–-]?\s*/i, open = S.list.filter(e => !e.closed && e.t).map(e => ({ ...e, hier: istFw(e.id) }));
+  if (FW && FW.t && !open.some(e => e.hier) && !S.list.some(e => e.closed && istFw(e.id))) open.push({ id: '', bez: FW.bez, adr: FW.adr, t: FW.t, uebung: FW.uebung, hier: true });
+  open.sort((a, b) => b.t - a.t);
+  $('#vNone h2').textContent = 'Offene Einsätze';
+  $('#noneFw').innerHTML = open.length ? '' : '<p class="mute" style="margin:6px 0 0">Zurzeit keine offenen Einsätze.</p>';
+  $('#noneList').innerHTML = open.map(e => { const ueb = e.uebung || UEB.test(e.bez || '');
+    return `<li><button type="button" ${e.hier ? 'data-fw="1"' : `data-k="${esc(e.id)}"`}><span class="nlzt"><b>${hm(e.t)}</b><small>${dm(e.t)}</small></span><span class="nltx"><b>${ueb ? '<i class="nueb">ÜBUNG</i> ' : ''}${esc(ueb ? String(e.bez || '').replace(UEB, '') : e.bez)}</b><small>${esc(e.adr || 'ohne Adresse')}</small></span>${e.hier ? '<i class="nhier">dieses Gerät</i>' : ''}</button></li>`; }).join('');
 }
-$('#vNone').addEventListener('click', e => { S.auto = false; if (e.target.id === 'bTake') return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
+$('#vNone').addEventListener('click', e => { S.auto = false; if (e.target.closest('[data-fw]') && fwRead()) return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
 $('#bSw').onclick = () => { S.wahl = true; zu(); renderNone(); };
 
 /* ---------- Darstellung ---------- */
