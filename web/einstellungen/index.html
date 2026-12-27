@@ -250,15 +250,15 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   </section>
   <section class="card" id="pRollen" hidden>
     <div class="bar"><h2 style="margin:0;flex:1">Rollen</h2><button type="button" class="pri" id="bRAdd">+ Neue Rolle</button></div>
-    <p class="info">Eine Rolle legt fest, welche Apps und Rechte jemand hat. Unter «Bearbeiten» kreuzt du auch an, für welche Funktionen auf dem iPad (EL, FU 1 …) sie gilt. <b>Du als Administrator hast immer alle Apps.</b></p>
+    <p class="info">Eine Rolle legt fest, welche Apps und Rechte jemand hat. Unter «Bearbeiten» kreuzt du auch an, für welche Funktionen im Standardlogin (EL, FU 1 …) sie gilt. <b>Du als Administrator hast immer alle Apps.</b></p>
     <p class="info warnbox" id="rWarn" hidden></p>
     <p class="info warnbox" id="fkWarn" hidden></p>
     <ul class="lst" id="rList"></ul>
-    <div class="bar" style="margin-top:10px"><button type="button" id="bFkVerw">Funktionen anlegen oder umbenennen</button><button type="button" id="bFkPv">Vorschau iPad</button></div>
+    <div class="bar" style="margin-top:10px"><button type="button" id="bFkVerw">Funktionen anlegen oder umbenennen</button><button type="button" id="bFkPv">Vorschau Standardlogin</button></div>
   </section>
   <section class="card" id="pBenutzer" hidden>
     <div class="bar"><h2 style="margin:0;flex:1">Benutzer</h2><button type="button" class="pri" id="bBAdd">+ Neues Konto</button></div>
-    <p class="info">Zwei Arten von Konten: <b>iPad der Feuerwehr</b> (ein gemeinsames Konto, nach dem Anmelden wählt man eine Funktion wie «FU 2») und <b>eine Person</b> (mit Name und einer Rolle). Sperren und wieder freigeben geht über «Bearbeiten».</p>
+    <p class="info">Zwei Arten von Konten: <b>Standardlogin</b> (ein gemeinsames Konto, z. B. für die iPads; nach dem Anmelden wählt man eine Funktion wie «FU 2») und <b>eine Person</b> (mit Name und einer Rolle). Sperren und wieder freigeben geht über «Bearbeiten».</p>
     <p class="info warnbox" id="bWarn" hidden></p>
     <ul class="lst" id="bList"></ul>
   </section>
@@ -510,7 +510,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <dialog id="dR"><form id="fR" method="dialog" autocomplete="off">
   <h2 id="rTitle">Rolle</h2>
   <label>Name der Rolle<input name="rname" placeholder="z. B. Gruppenführer, Atemschutz, Kommando"></label>
-  <div class="sec">GILT FÜR DIE FUNKTIONEN AUF DEM IPAD</div>
+  <div class="sec">GILT FÜR DIESE FUNKTIONEN IM STANDARDLOGIN</div>
   <div id="rFkt" class="rfkt"></div>
   <div class="sec">FREIGEGEBENE APPS <button type="button" class="mini" id="rAll">Alle</button> <button type="button" class="mini" id="rNone">Keine</button></div>
   <div class="apps" id="rApps"></div>
@@ -520,11 +520,11 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <dialog id="dB"><form id="fB" method="dialog" autocomplete="off">
   <h2 id="bTitle">Konto</h2>
   <div class="fld" id="bArtF"><span style="display:block;font-weight:600;margin:6px 0 6px">Für wen ist das Konto?</span>
-    <div class="seg3 bart"><label><input type="radio" name="bart" value="ipad"><span>iPad der Feuerwehr</span></label><label><input type="radio" name="bart" value="person" checked><span>Eine Person</span></label></div></div>
+    <div class="seg3 bart"><label><input type="radio" name="bart" value="ipad"><span>Standardlogin</span></label><label><input type="radio" name="bart" value="person" checked><span>Eine Person</span></label></div></div>
   <label><span id="bNameL">Name (Vorname Name)</span><input name="bname"></label>
   <label>E-Mail (zum Anmelden)<input name="bemail" type="email" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   <label id="bPwL">Passwort (mind. 8 Zeichen)<input name="bpw" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>
-  <p class="mute" id="bIpadH" style="margin:2px 0 8px;font-size:14px" hidden>Nach dem Anmelden wählt man auf dem iPad eine Funktion (EL, FU 1 …). Die Rechte kommen von der Rolle der Funktion, hier gibt es nichts anzukreuzen.</p>
+  <p class="mute" id="bIpadH" style="margin:2px 0 8px;font-size:14px" hidden>Gemeinsames Konto, z. B. für die iPads. Nach dem Anmelden wählt man eine Funktion (EL, FU 1 …). Die Rechte kommen von der Rolle der Funktion, hier gibt es nichts anzukreuzen.</p>
   <div class="fld" id="bRolleF"><span style="display:block;font-weight:600;margin:6px 0 2px">Rolle</span><p class="mute" id="bMehr" style="margin:0 0 6px;font-size:13.5px" hidden></p><div id="bRollen"></div></div>
   <p class="mute" id="bGesp" style="margin:8px 0 0;font-size:14px" hidden></p>
   <p class="err" id="bErr"></p>
@@ -569,7 +569,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwfunk.js?v=1"></script>
 <script src="../shared/fwrapport.js?v=8"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
-<script type="module" src="app.js?v=1.32.1&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.33.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
