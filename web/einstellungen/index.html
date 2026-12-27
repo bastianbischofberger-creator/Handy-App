@@ -4,9 +4,9 @@
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=5"></script>
-<script src="../shared/fwzugriff.js?v=34" data-app="einstellungen"></script>
+<script src="../shared/fwzugriff.js?v=35" data-app="einstellungen"></script>
 <script src="../shared/fwfs.js?v=4"></script>
-<script src="../shared/fwplattform.js?v=11"></script>
+<script src="../shared/fwplattform.js?v=12"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Einstellungen</title>
@@ -308,6 +308,13 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <p class="err" id="karteErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bKarte">Kartenart speichern</button></div>
     </form>
+    <form id="fFrist" autocomplete="off" style="margin-top:18px">
+      <div class="sec">EINSATZ WIEDER ERÖFFNEN</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">So lange nach dem Schliessen kann ein Einsatz im Einsatzarchiv wieder eröffnet werden (Recht «Einsatz schliessen und wieder eröffnen»). Danach nur noch durch wer archivieren darf (z. B. Kommandant). Archivierte Einsätze lassen sich nie mehr öffnen. Übungen werden immer 24 Std. nach dem Beenden automatisch gelöscht.</p>
+      <label style="display:flex;gap:8px;align-items:center;margin:0 0 10px;font-weight:600">Wieder eröffnen während <input name="std" type="number" min="1" max="720" step="1" inputmode="numeric" style="width:90px"> Stunden <small class="mute">(Standard 24)</small></label>
+      <p class="err" id="fristErr"></p>
+      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bFrist">Frist speichern</button></div>
+    </form>
     <form id="fPrio" autocomplete="off" style="margin-top:18px">
       <div class="sec">PRIO-MELDUNGEN: FARBE</div>
       <p class="mute" style="margin:0 0 8px;font-size:14.5px">So werden Prio-Meldungen («!») in allen Apps, auf dem Einsatzdisplay und in allen PDFs hinterlegt. Gilt für die ganze Feuerwehr. Die Schrift wird automatisch schwarz oder weiss, damit sie gut lesbar bleibt.</p>
@@ -580,7 +587,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwrapport.js?v=8"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
 <script src="../einsatzleiter/felder.js?v=36" data-def="1"></script>
-<script type="module" src="app.js?v=1.37.0&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.38.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>

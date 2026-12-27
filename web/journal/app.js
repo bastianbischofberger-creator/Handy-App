@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.16.0';
+const VERSION = '1.16.1';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -306,7 +306,8 @@ $('#bJournals').onclick = () => { if (fwRead()) return renderJ(); stopRec(); ren
 $('#bClose').onclick = () => {
   if (!may('abschliessen')) return nope();
   const j = S.meta; if (!j) return;
-  if (j.closed) { if (!confirm('Journal wieder öffnen, um weiterzuschreiben?')) return; BE.putMeta(S.jid, { closed: false, end: null }); return; }
+  if (j.closed) { const sp = window.FWStatus && FWStatus.sperre(j.fw || (/^fw\d+$/.test(S.jid || '') ? 'fw-' + S.jid.slice(2) : '')); if (sp) return alert(sp);   // zentral geschlossen/archiviert (shared/fwstatus.js)
+    if (!confirm('Journal wieder öffnen, um weiterzuschreiben?')) return; BE.putMeta(S.jid, { closed: false, end: null }); return; }
   if (!confirm(`Journal «${j.title}» abschliessen? Es bleibt gespeichert und kann als PDF exportiert werden. Danach kann niemand mehr Einträge hinzufügen.`)) return;
   stopRec(); BE.putMeta(S.jid, { closed: true, end: Date.now(), closedBy: myName() });
 };

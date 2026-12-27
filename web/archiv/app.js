@@ -2,8 +2,9 @@
    Sammelt alles, was zu einem Einsatz eingegangen ist (Journale, Atemschutz, Mehrfachereignisse, Einsatzbilder,
    Lageskizze, Einsatzleiter), gruppiert nach dem Einsatz-Schlüssel «fw-<Zeit>» der Startseite.
    Dashboard pro Einsatz + Downloadcenter (alles oder Auswahl als ZIP, einzelne Dateien direkt).
-   Nur lesen – nichts wird verändert. Nur mit Konto (staff). PDF/ZIP-Bausteine: shared/fwarchiv.js. */
-const VERSION = '1.4.0';
+   Zustand Offen → Geschlossen → Archiviert (shared/fwstatus.js): hier wieder eröffnen und archivieren, mit Rechten.
+   Übungen: 24 Std. nach dem Beenden automatisch gelöscht. Nur mit Konto (staff). PDF/ZIP-Bausteine: shared/fwarchiv.js. */
+const VERSION = '1.5.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -15,8 +16,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
-$('#ver').textContent = 'Einsatzarchiv v' + VERSION + ' · nur lesen, es wird nichts verändert';
-const A = window.FWArchiv;
+$('#ver').textContent = 'Einsatzarchiv v' + VERSION;
+const A = window.FWArchiv, ST = window.FWStatus;
 // Rechte der Rolle (Einstellungen › Rollen › Einsatzarchiv): was man sehen und herunterladen darf. Gilt nur in dieser App.
 const darf = (app, r) => !window.FWZugriff || FWZugriff.darf(app, r);
 const SEE = { journale: 'journal', asue: 'asue', mf: 'mf', bilder: 'bilder', lk: 'lage', el: 'el', mittel: 'mittel', fuehrung: 'fuehrung' };
@@ -52,7 +53,7 @@ async function boot() {
   let first = true;
   Au.onAuthStateChanged(auth, u => {
     S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync();
-    if (S.user) { A.setFB({ F, fs, user: S.user }); if (first) { first = false; loadList().then(route); } }
+    if (S.user) { A.setFB({ F, fs, user: S.user }); if (first) { first = false; loadList().then(route).then(aufr); } }
   });
 }
 $('#fLogin').addEventListener('submit', async e => {
@@ -73,7 +74,7 @@ async function loadList() {
   try {
     const res = await Promise.all(COLL.map(([c]) => F.getDocs(F.collection(fs, c)).then(q => q.docs.map(d => ({ id: d.id, ...d.data() }))).catch(e => { if (c === 'journale') throw e; return []; })));
     COLL.forEach(([c, k], i) => res[i].forEach(d => { const key = keyOf(c, d); if (!key) return; const g = get(key); if (k === 'el' || k === 'lk') g[k] = d; else g[k].push(d); }));
-    try { const a = await F.getDoc(F.doc(fs, 'config', 'fw_abschluss')); S.abschluss = a.exists() ? a.data() : {}; } catch (e) { S.abschluss = {}; }
+    try { const a = await F.getDoc(F.doc(fs, 'config', 'fw_abschluss')); S.abschluss = a.exists() ? a.data() : {}; ST.merke(S.abschluss); } catch (e) { S.abschluss = {}; }
   } catch (e) { fail(e); $('#bReload').disabled = false; $('#list').innerHTML = '<li class="empty">Einsätze konnten nicht geladen werden.</li>'; return; }
   let gs = [...G.values()].filter(g => g.journale.length || g.asue.length || g.mf.length || g.bilder.length || g.el || g.lk).map(meta);
   // Teile ohne Verbindung zur Startseite, aber mit gleichem Namen innerhalb von 24 Std., gehören zum selben Einsatz
@@ -84,12 +85,14 @@ async function loadList() {
     if (!m) { keep.push(g); continue; }
     ['journale', 'asue', 'mf', 'bilder', 'shares'].forEach(k => m[k].push(...g[k])); if (!m.el) m.el = g.el; if (!m.lk) m.lk = g.lk;
   }
-  // Übungen (Startseite «Einsatz auslösen › Übung», Bastian 2026-12-27) kommen nie ins Einsatzarchiv
-  gs = keep.map(meta).filter(g => !(g.el && g.el.uebung) && !/^ÜBUNG\b/i.test(g.bez || ''));
+  // Übungen (Startseite «Einsatz auslösen › Übung») stehen in einer eigenen Liste und werden 24 Std. nach dem Beenden gelöscht (Bastian 2026-12-27)
+  gs = keep.map(meta);
   S.groups = gs.sort((a, b) => b.t0 - a.t0);
   $('#bReload').disabled = false; renderList();
 }
 const ALT = 72 * 3600e3;
+// Übungen 24 Std. nach dem Beenden löschen (nur eindeutig markierte, siehe shared/fwstatus.js)
+async function aufr() { try { const r = await ST.aufraeumen(F, fs); if (r && r.n) { msg(r.n === 1 ? '1 Übung automatisch gelöscht' : r.n + ' Übungen automatisch gelöscht'); await loadList(); route(); } } catch (e) {} }
 // Teile eines Einsatzes mit Zustand (offen/geschlossen)
 function parts(g) {
   const P = [], now = Date.now();
@@ -115,34 +118,44 @@ function meta(g) {
   g.parts = parts(g);
   const core = g.parts.filter(p => p.core), base = core.length ? core : g.parts;
   const last = Math.max(g.t0, ...g.parts.map(p => p.t || 0), (g.lk && g.lk.t) || 0, (el && el.upd) || 0);
-  const mark = t && S.abschluss['k' + t];
-  g.status = mark || base.every(p => !p.open) ? 'abg' : Date.now() - last > ALT ? 'alt' : 'lauf';
-  g.closedAt = mark || (g.status === 'abg' ? Math.max(...base.map(p => p.end || 0), 0) || 1 : 0);
+  const mark = S.abschluss['k' + ST.id(g.key)];
+  g.ueb = !!(el && el.uebung === true) || S.abschluss['u' + ST.id(g.key)] === true;   // nur die Markierung zählt, nie der Name
+  const zu = !!mark || base.every(p => !p.open);
+  g.closedAt = mark || (zu ? Math.max(...base.map(p => p.end || 0), 0) || 1 : 0); g.markZu = !!mark;
+  g.I = ST.info(S.abschluss, g.key, zu ? g.closedAt : 0);
+  // Zustand: 'arch' archiviert · 'abg' geschlossen (wartet auf Archivierung) · 'alt' nie geschlossen, 3 Tage still · 'lauf' offen
+  g.status = g.I.z === 'arch' ? 'arch' : zu ? 'abg' : Date.now() - last > ALT ? 'alt' : 'lauf';
   g.closed = g.status !== 'lauf';
   g.offen = g.parts.filter(p => p.open);
   g.E = { bez: g.bez, adr: g.adr, el: g.el_, t: g.t0 };
   return g;
 }
-const tag = g => g.status === 'abg' ? '<span class="st off">abgeschlossen</span>' : g.status === 'alt' ? '<span class="st alt" title="Seit 3 Tagen keine Aktivität, aber nie abgeschlossen">nicht abgeschlossen</span>' : '<span class="st on">laufend</span>';
+const tag = g => (g.ueb ? '<span class="st ueb">Übung</span>' : '') + (g.status === 'arch' ? '<span class="st off">archiviert</span>' : g.status === 'abg' ? '<span class="st zu">geschlossen</span>' : g.status === 'alt' ? '<span class="st alt" title="Seit 3 Tagen keine Aktivität, aber nie geschlossen">nie geschlossen</span>' : '<span class="st on">laufend</span>');
+const loeschAm = g => g.closedAt > 1 ? g.closedAt + ST.UEB_STD * 3600e3 : 0;
 const chips = g => Object.entries(SRC).filter(([k]) => sieht(k) && (k !== 'shares' || mayDl())).filter(([k]) => Array.isArray(g[k]) ? g[k].length : g[k]).map(([k, [n, c]]) => `<i style="--k:${c}">${esc(n)}${Array.isArray(g[k]) && g[k].length > 1 ? ' ' + g[k].length : ''}</i>`).join('');
 
 /* ---------- Liste ---------- */
 function renderList() {
-  const all = S.groups, lauf = all.filter(g => !g.closed), abg = all.filter(g => g.closed);
-  const yr = new Date().getFullYear(), thisYear = all.filter(g => new Date(g.t0).getFullYear() === yr).length;
-  $('#lStats').innerHTML = [['Laufend', lauf.length, '#f2b705'], ['Archiv', abg.length, '#4e5d6c'], ['Einsätze ' + yr, thisYear, '#c8102e'], ['Total im Archiv', all.length, '#16181a']]
+  const all = S.groups, echt = all.filter(g => !g.ueb), lauf = all.filter(g => !g.closed), ueb = all.filter(g => g.ueb && g.closed),
+    wart = echt.filter(g => g.status === 'abg' || g.status === 'alt'), abg = echt.filter(g => g.status === 'arch');
+  const yr = new Date().getFullYear(), thisYear = echt.filter(g => new Date(g.t0).getFullYear() === yr).length;
+  $('#lStats').innerHTML = [['Laufend', lauf.length, '#f2b705'], ['Wartet auf Archivierung', wart.length, '#c8102e'], ['Archiviert', abg.length, '#4e5d6c'], ['Einsätze ' + yr, thisYear, '#16181a']]
     .map(([l, n, c]) => `<div class="stat" style="--k:${c}"><b>${n}</b><span>${esc(l)}</span></div>`).join('');
   const q = norm(S.q);
-  const hit = g => (!q || norm([g.bez, g.adr, g.el_, dmy(g.t0)].join(' ')).includes(q)) && (S.f === 'alle' || (S.f === 'lauf') === !g.closed);
+  const hit = g => !q || norm([g.bez, g.adr, g.el_, dmy(g.t0)].join(' ')).includes(q);
+  const zeig = k => S.f === 'alle' || S.f === k;
+  const kopf = (t, info) => `<li class="empty" style="display:block;text-align:left;padding:14px 2px 4px"><h3 style="margin:0">${t}</h3>${info ? `<p class="mute" style="margin:2px 0 0;font-size:14.5px">${info}</p>` : ''}</li>`;
   const li = g => `<li><input type="checkbox" data-sel="${esc(g.key)}"${S.sel.has(g.key) ? ' checked' : ''} aria-label="Auswählen">
     <div class="dt"><b>${pad(new Date(g.t0).getDate())}.${pad(new Date(g.t0).getMonth() + 1)}.</b>${new Date(g.t0).getFullYear()} · ${hm(g.t0)}</div>
     <div class="tx" data-open="${esc(g.key)}"><b>${esc(g.bez)}</b>${tag(g)}
-      <small>${esc([g.adr, g.el_ ? 'EL ' + g.el_ : ''].filter(Boolean).join(' · ') || '–')}</small><div class="src">${chips(g)}</div></div>
+      <small>${esc([g.adr, g.el_ ? 'EL ' + g.el_ : '', g.ueb && g.closed && loeschAm(g) ? 'wird gelöscht ab ' + dt(loeschAm(g)) : ''].filter(Boolean).join(' · ') || '–')}</small><div class="src">${chips(g)}</div></div>
     <button type="button" data-open="${esc(g.key)}">Öffnen →</button></li>`;
-  const L = lauf.filter(hit), Z = abg.filter(hit);
+  const L = zeig('lauf') ? lauf.filter(hit) : [], W = zeig('zu') ? wart.filter(hit) : [], U = zeig('ueb') ? ueb.filter(hit) : [], Z = zeig('arch') ? abg.filter(hit) : [];
   let h = '';
-  if (L.length) h += `<li class="empty" style="text-align:left;padding:12px 2px 4px"><h3 style="margin:0">Laufende Einsätze</h3></li>` + L.map(li).join('');
-  if (Z.length) { h += `<li class="empty" style="text-align:left;padding:14px 2px 4px"><h3 style="margin:0">Archiv – abgeschlossene Einsätze</h3></li>`;
+  if (L.length) h += kopf('Laufende Einsätze') + L.map(li).join('');
+  if (W.length) h += kopf('Geschlossen – wartet auf Archivierung', `Wieder eröffnen während ${ST.fristStd()} Std. nach dem Schliessen, danach nur noch wer archivieren darf.`) + W.map(li).join('');
+  if (U.length) h += kopf('Übungen und Tests', `Übungen werden ${ST.UEB_STD} Std. nach dem Beenden automatisch gelöscht. Das geschieht, sobald danach jemand mit Konto die Startseite oder das Einsatzarchiv öffnet.`) + U.map(li).join('');
+  if (Z.length) { h += kopf('Archiv – archivierte Einsätze', 'Endgültig abgelegt, nicht mehr änderbar.');
     let y = null; for (const g of Z) { const gy = new Date(g.t0).getFullYear(); if (gy !== y) { y = gy; h += `<li style="border:0;padding:8px 2px 0"><b class="mute">${gy}</b></li>`; } h += li(g); } }
   $('#list').innerHTML = h || `<li class="empty">${all.length ? 'Nichts gefunden.' : 'Noch keine Einsätze gespeichert.'}</li>`;
   renderSel();
@@ -198,7 +211,8 @@ $('#bBack').onclick = () => { if (history.length > 1 && /#e=/.test(location.hash
 async function openE(g) {
   S.cur = g; S.D = null; S.files = []; S.dsel.clear();
   applyRechte(); $('#eTitle').innerHTML = esc(g.bez) + ' ' + tag(g); renderOpen(g);
-  const kv = [['Adresse', g.adr], ['Einsatzleiter', g.el_], ['Eröffnet', dt(g.t0)], ['Abgeschlossen', g.status === 'abg' ? (g.closedAt > 1 ? dt(g.closedAt) : 'ja') : g.status === 'alt' ? 'nein (seit 3 Tagen keine Aktivität)' : 'noch nicht'], ['Alarmstufe', sieht('el') && g.el && g.el.stufe]].filter(x => x[1]);
+  const kv = [['Adresse', g.adr], ['Einsatzleiter', g.el_], ['Eröffnet', dt(g.t0)], ['Geschlossen', g.closed && g.status !== 'alt' ? (g.closedAt > 1 ? dt(g.closedAt) : 'ja') + (g.I.zuVon ? ' · ' + g.I.zuVon : '') : g.status === 'alt' ? 'nein (seit 3 Tagen keine Aktivität)' : 'noch nicht'],
+    ['Archiviert', g.I.arch ? dt(g.I.arch) + (g.I.archVon ? ' · ' + g.I.archVon : '') : ''], ['Wieder eröffnet', g.I.w ? dt(g.I.w) + (g.I.wVon ? ' · ' + g.I.wVon : '') : ''], ['Alarmstufe', sieht('el') && g.el && g.el.stufe]].filter(x => x[1]);
   $('#eKv').innerHTML = kv.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   ['#eStats', '#eLast', '#eTl', '#eGal', '#dList'].forEach(s => $(s).innerHTML = '');
   $('#eStats').innerHTML = '<div class="empty">Daten werden geladen …</div>';
@@ -286,39 +300,64 @@ $('#eGal').addEventListener('click', async e => {
 });
 $('#lb').addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (e.target === $('#lb') || (a && a.dataset.a === 'x')) $('#lb').close(); else if (a && a.dataset.a === 'dl' && lbFile) one(lbFile); });
 
-/* ---------- Einsatz abschliessen (alle Teile auf allen Geräten) ---------- */
-const NEED = { journale: ['journal', 'abschliessen', 'Journal abschliessen'], mf: ['mehrfach', 'eroeffnen', 'Mehrfachereignis eröffnen und abschliessen'] };
-const blocked = p => NEED[p.k] && !darf(NEED[p.k][0], NEED[p.k][1]);
+/* ---------- Zustand: schliessen, wieder eröffnen, archivieren (shared/fwstatus.js) ---------- */
+// Geschlossen wird zentral für den ganzen Einsatz (alle Teile, alle Geräte) mit dem Recht «Einsatz schliessen und wieder eröffnen».
+const blocked = () => !ST.darfSchliessen();
 function renderOpen(g) {
-  const box = $('#eOpen'), o = g.offen || [];
-  box.hidden = !o.length && g.status === 'abg';
-  if (box.hidden) return;
-  const mayArch = darf('archiv', 'abschliessen'), can = o.filter(p => !blocked(p));
-  const why = g.status === 'abg' ? 'Der Einsatz gilt als abgeschlossen, diese Teile sind aber noch offen:'
-    : g.status === 'alt' ? 'Seit 3 Tagen keine Aktivität, aber nie abgeschlossen. Noch offen:' : 'Der Einsatz läuft, weil diese Teile noch offen sind:';
-  box.innerHTML = `<h2>${g.status === 'lauf' ? 'Noch offen' : 'Noch nicht ganz abgeschlossen'}</h2><p class="mute" style="margin:-4px 0 8px">${o.length ? why : 'Alle Teile sind geschlossen.'}</p>
-    <ul class="open">${o.map(p => `<li><i style="--k:${SRC[p.k][1]}"></i>${esc(p.name)}${blocked(p) ? `<small>Deine Rolle darf das nicht abschliessen (Recht «${esc(NEED[p.k][2])}»).</small>` : ''}</li>`).join('')}</ul>
-    ${mayArch && (can.length || g.status !== 'abg') ? `<button type="button" class="pri" id="bClose" style="background:var(--red);border-color:var(--red)">Einsatz abschliessen</button>` : !mayArch ? '<p class="mute" style="margin:8px 0 0">Deine Rolle darf im Archiv keine Einsätze abschliessen.</p>' : ''}
-    <p class="prog" id="cProg" style="margin:8px 0 0;min-height:0"></p>`;
+  const box = $('#eOpen'), o = g.offen || [], I = g.I; box.hidden = false;
+  const knopf = (id, t, rot) => `<button type="button" class="pri" id="${id}"${rot ? ' style="background:var(--red);border-color:var(--red)"' : ''}>${t}</button>`;
+  let h = '';
+  if (g.status === 'lauf' || g.status === 'alt') {
+    h = `<h2>${g.status === 'lauf' ? 'Offen' : 'Nie geschlossen'}</h2><p class="mute" style="margin:-4px 0 8px">${g.status === 'alt' ? 'Seit 3 Tagen keine Aktivität, aber nie geschlossen. Noch offen:' : 'Der Einsatz läuft, weil diese Teile noch offen sind:'}</p>
+      <ul class="open">${o.map(p => `<li><i style="--k:${SRC[p.k][1]}"></i>${esc(p.name)}</li>`).join('')}</ul>
+      ${ST.darfSchliessen() ? knopf('bClose', g.ueb ? 'Übung beenden' : 'Einsatz schliessen', 1) : '<p class="mute" style="margin:8px 0 0">Deine Rolle darf Einsätze nicht schliessen (Recht «Einsatz schliessen und wieder eröffnen»).</p>'}`;
+  } else if (g.status === 'abg') {
+    const W = ST.kannWieder(I), noch = o.length ? `<p class="mute" style="margin:8px 0 4px">Diese Teile sind noch offen:</p><ul class="open">${o.map(p => `<li><i style="--k:${SRC[p.k][1]}"></i>${esc(p.name)}</li>`).join('')}</ul>` : '';
+    h = g.ueb
+      ? `<h2>Übung beendet</h2><p style="margin:0 0 6px">Beendet ${g.closedAt > 1 ? dt(g.closedAt) : ''}${I.zuVon ? ' von ' + esc(I.zuVon) : ''}. <b>Wird ab ${esc(dt(loeschAm(g)))} automatisch gelöscht</b>, sobald jemand mit Konto die Startseite oder das Einsatzarchiv öffnet.</p>`
+      : `<h2>Geschlossen – wartet auf Archivierung</h2><p style="margin:0 0 6px">Geschlossen ${g.closedAt > 1 ? dt(g.closedAt) : ''}${I.zuVon ? ' von ' + esc(I.zuVon) : ''}. In allen Apps nur noch ansehen.
+        ${I.frist ? (Date.now() < I.frist ? `Wieder eröffnen möglich bis <b>${esc(dt(I.frist))}</b>.` : `Die Frist zum Wiedereröffnen (${ST.fristStd()} Std.) ist abgelaufen: nur noch wer archivieren darf.`) : ''}</p>`;
+    h += noch + `<div class="bt" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${W.ok ? knopf('bWieder', g.ueb ? 'Übung wieder eröffnen' : 'Wieder eröffnen') : ''}
+      ${!g.ueb && ST.darfArchivieren() ? knopf('bArch', 'Archivieren', 1) : ''}${o.length && ST.darfSchliessen() ? knopf('bClose', 'Rest auch schliessen') : ''}</div>
+      ${!W.ok && W.warum ? `<p class="mute" style="margin:8px 0 0">${esc(W.warum)}</p>` : ''}${!g.ueb && !ST.darfArchivieren() ? '<p class="mute" style="margin:6px 0 0">Archivieren darf nur, wer das Recht «Einsatz archivieren» hat (z. B. Kommandant).</p>' : ''}`;
+  } else {
+    h = `<h2>Archiviert</h2><p style="margin:0">Endgültig abgelegt ${esc(dt(I.arch))}${I.archVon ? ' von ' + esc(I.archVon) : ''}. Nicht mehr änderbar und nicht mehr wieder zu eröffnen. Ansehen und herunterladen geht weiterhin.</p>`;
+  }
+  box.innerHTML = h + '<p class="prog" id="cProg" style="margin:8px 0 0;min-height:0"></p>';
 }
 $('#eOpen').addEventListener('click', async e => {
-  if (!e.target.closest('#bClose') || S.busy) return;
+  const b = e.target.closest('#bClose, #bWieder, #bArch'); if (!b || S.busy) return;
   const g = S.cur; if (!g) return;
-  const can = (g.offen || []).filter(p => !blocked(p)), skip = (g.offen || []).filter(blocked);
-  if (!confirm(`Einsatz «${g.bez}» abschliessen?\n\n` + (can.length ? `Auf allen Geräten wird geschlossen:\n- ${can.map(p => p.name).join('\n- ')}\n\n` : '') +
-    (skip.length ? `Bleibt offen (fehlendes Recht):\n- ${skip.map(p => p.name).join('\n- ')}\n\n` : '') + 'Die Daten bleiben gespeichert. Journale und Ereignisse lassen sich in ihrer App wieder öffnen.')) return;
   const p = $('#cProg'), st = (t, c) => { p.textContent = t; p.className = 'prog' + (c ? ' ' + c : ''); };
-  S.busy = true; $('#bClose').disabled = true; st('Wird abgeschlossen …');
+  let job, ok;
+  if (b.id === 'bClose') {
+    if (!confirm(`${g.ueb ? 'Übung' : 'Einsatz'} «${g.bez}» schliessen?\n\nAuf allen Geräten wird geschlossen:\n- ${(g.offen || []).map(p => p.name).join('\n- ') || 'alle Teile'}\n\nDie Daten bleiben gespeichert. ` +
+      (g.ueb ? `Übungen werden ${ST.UEB_STD} Std. danach automatisch gelöscht.` : `Wieder eröffnen geht ${ST.fristStd()} Std. lang hier im Einsatzarchiv.`))) return;
+    ok = '✓ Geschlossen';
+    job = async () => {
+      let adMf = null; try { const d = await F.getDoc(F.doc(fs, 'ad_state', 'mf')); adMf = d.exists() ? d.data() : null; } catch (x) {}
+      const D = { key: g.key, journale: g.journale, mf: g.mf, asue: g.asue, bilder: g.bilder, el: g.el, shares: g.shares, alarm: null, adMf };
+      const err = await A.closeAll(D, g.E, { src: 'Einsatzarchiv' });
+      // Einsätze ohne Startseiten-Schlüssel: Merker selbst setzen, damit Frist und Archivierung gelten
+      if (!err && !/^fw-\d+$/.test(g.key)) await F.setDoc(F.doc(fs, 'config', 'fw_abschluss'), { ['k' + g.key]: Date.now(), ['kv' + g.key]: ST.wer(S.user) }, { merge: true });
+      try { const a = JSON.parse(localStorage.getItem('fw-einsatz')); if (a && 'fw-' + a.t === g.key) localStorage.removeItem('fw-einsatz'); } catch (x) {}
+      return err;
+    };
+  } else if (b.id === 'bWieder') {
+    if (!ST.kannWieder(g.I).ok) return;
+    if (!confirm(`«${g.bez}» wieder eröffnen?\n\nJournale, Atemschutz, Mehrfachereignisse, Einsatzleiter und Bilder sind danach in allen Apps wieder offen. Das steht mit deinem Namen im Journal. Teilen-Links und die TV-Anzeige bleiben aus.`)) return;
+    ok = '✓ Wieder eröffnet'; job = () => ST.wiederEroeffnen(F, fs, S.user, g, 'Einsatzarchiv');
+  } else {
+    if (!ST.darfArchivieren() || g.ueb) return;
+    if (!confirm(`«${g.bez}» archivieren?\n\nDer Einsatz wird endgültig abgelegt. Danach kann ihn niemand mehr ändern oder wieder eröffnen. Ansehen und herunterladen geht weiterhin.`)) return;
+    ok = '✓ Archiviert'; job = () => ST.archivieren(F, fs, S.user, g);
+  }
+  S.busy = true; b.disabled = true; st('Wird gespeichert …');
   try {
-    let adMf = null; try { const d = await F.getDoc(F.doc(fs, 'ad_state', 'mf')); adMf = d.exists() ? d.data() : null; } catch (x) {}
-    const D = { key: g.key, journale: g.journale, mf: g.mf, asue: g.asue, bilder: g.bilder, el: g.el, shares: g.shares, alarm: null, adMf };
-    const err = await A.closeAll(D, g.E, { src: 'Einsatzarchiv', partial: skip.length > 0 });
-    // ist es der aktive Einsatz auf diesem Gerät: auch hier beenden (wie «Abschliessen & archivieren» auf der Startseite)
-    try { const a = JSON.parse(localStorage.getItem('fw-einsatz')); if (a && 'fw-' + a.t === g.key) localStorage.removeItem('fw-einsatz'); } catch (x) {}
-    S.busy = false;
-    if (err) { st(`${err} Teil(e) konnten nicht geschlossen werden (Internet oder Rechte prüfen).`, 'err'); $('#bClose').disabled = false; return; }
-    msg('✓ Einsatz abgeschlossen'); await loadList(); route();
-  } catch (x) { S.busy = false; st('Fehler: ' + (x && (x.code || x.message) || x), 'err'); $('#bClose').disabled = false; }
+    const err = await job(); S.busy = false;
+    if (err) { st(`${err} Teil(e) konnten nicht gespeichert werden (Internet oder Rechte prüfen).`, 'err'); b.disabled = false; return; }
+    msg(ok); await loadList(); route();
+  } catch (x) { S.busy = false; st('Fehler: ' + (x && (x.code || x.message) || x), 'err'); b.disabled = false; }
 });
 
 /* ---------- Downloadcenter ---------- */

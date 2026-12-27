@@ -253,27 +253,30 @@ async function deliver(blob, name) {
 /* ---------- Abschliessen (auf allen Geräten) ---------- */
 // Rechte der Rolle (Einstellungen › Rollen): Journal «abschliessen», Mehrfachereignisse «eröffnen und abschliessen»
 const darf = (app, r) => !window.FWZugriff || window.FWZugriff.darf(app, r);
-const canClose = () => ({ journal: darf('journal', 'abschliessen'), mf: darf('mehrfach', 'eroeffnen') });
+// Seit 2026-12-27 wird zentral geschlossen (shared/fwstatus.js): wer das Recht «Einsatz schliessen und wieder eröffnen» hat
+// (Einsatzarchiv › abschliessen), schliesst alle Teile in allen Apps. Ohne fwstatus.js gelten die Rechte der einzelnen Apps wie früher.
+const canClose = () => window.FWStatus ? (o => ({ journal: o, mf: o }))(FWStatus.darfSchliessen()) : ({ journal: darf('journal', 'abschliessen'), mf: darf('mehrfach', 'eroeffnen') });
 // opt.src: wer schliesst ('Startseite' | 'Einsatzarchiv'); opt.can: { journal, mf } = Rechte der Rolle (ohne Angabe: erlaubt).
 // Teile, die die Rolle nicht schliessen darf, bleiben offen. Einsätze ohne Startseiten-Schlüssel («x-…») und opt.partial (Teile bleiben wegen Rechten offen) bekommen keinen Merker.
 async function closeAll(D, E, opt) {
   opt = opt || {}; const src = opt.src || 'Startseite', can = { ...canClose(), ...(opt.can || {}) };
-  const { F, fs, user } = FB, now = Date.now(), by = src + (user && user.email ? ' (' + user.email + ')' : ''), ops = [];
+  const { F, fs, user } = FB, now = Date.now(), wer = window.FWStatus ? FWStatus.wer(user) : '', by = wer ? wer + ', ' + src : src + (user && user.email ? ' (' + user.email + ')' : ''), ops = [];
+  const ueb = !!(D.el && D.el.uebung === true);
   const uid = () => now.toString(36) + Math.random().toString(36).slice(2, 8);
   if (can.journal) D.journale.filter(j => !j.closed).forEach(j => { ops.push(F.setDoc(F.doc(fs, 'journale', j.id), { closed: true, end: now, closedBy: by }, { merge: true }));
-    const jx = 'abschluss-' + uid(); ops.push(F.setDoc(F.doc(fs, 'journale', j.id, 'eintraege', jx), { id: jx, t: now, text: `Einsatz abgeschlossen und archiviert (${src})`, src: 'auto', who: src, created: now })); });
+    const jx = 'abschluss-' + uid(); ops.push(F.setDoc(F.doc(fs, 'journale', j.id, 'eintraege', jx), { id: jx, t: now, text: ueb ? `Übung geschlossen (${by}). Sie wird ${window.FWStatus ? FWStatus.UEB_STD : 24} Std. danach automatisch gelöscht.` : `Einsatz geschlossen (${by}). Wieder eröffnen im Einsatzarchiv.`, src: 'auto', who: wer || src, created: now })); });
   if (can.mf) D.mf.filter(e => !e.closed).forEach(e => { ops.push(F.setDoc(F.doc(fs, 'mf_ereignisse', e.id), { closed: true, end: now }, { merge: true }));
-    ops.push(F.setDoc(F.doc(fs, 'mf_ereignisse', e.id, 'log', 'abschluss-' + uid()), { t: now, text: `Ereignis abgeschlossen (${src}: Einsatz abschliessen)`, dev: src }));
+    ops.push(F.setDoc(F.doc(fs, 'mf_ereignisse', e.id, 'log', 'abschluss-' + uid()), { t: now, text: `Ereignis geschlossen (Einsatz zentral geschlossen: ${by})`, dev: src }));
     ops.push((async () => { const p = await F.getDoc(F.doc(fs, 'mf_public', 'aktuell')); if (p.exists() && p.data().eid === e.id) await F.setDoc(F.doc(fs, 'mf_public', 'aktuell'), { eid: null, t: now }); })()); });
   if (can.mf && D.adMf && D.adMf.aktiv && D.mf.some(e => e.id === D.adMf.eid)) ops.push(F.setDoc(F.doc(fs, 'ad_state', 'mf'), { aktiv: false, eid: D.adMf.eid, t: now }));
   D.asue.filter(e => !e.closed).forEach(e => { ops.push(F.setDoc(F.doc(fs, 'einsaetze', e.id), { closed: true, end: now }, { merge: true }));
-    ops.push(F.setDoc(F.doc(fs, 'einsaetze', e.id, 'log', 'abschluss-' + uid()), { t: now, text: `Einsatz abgeschlossen (${src})`, dev: src })); });
+    ops.push(F.setDoc(F.doc(fs, 'einsaetze', e.id, 'log', 'abschluss-' + uid()), { t: now, text: `Einsatz geschlossen (zentral: ${by})`, dev: src })); });
   D.bilder.filter(e => !e.closed || e.offen).forEach(e => ops.push(F.setDoc(F.doc(fs, 'bi_einsaetze', e.id), { closed: true, offen: false, namen: [], end: now }, { merge: true })));
   if (D.el && !D.el.closed) ops.push(F.setDoc(F.doc(fs, 'el_einsaetze', D.el.id), { closed: true, end: now }, { merge: true }));
   (D.shares || []).filter(s => s.aktiv).forEach(s => ops.push(F.setDoc(F.doc(fs, 'sh_freigaben', s.id), { aktiv: false, endGrund: 'Einsatz abgeschlossen', upd: now }, { merge: true })));
   if (D.alarm && D.alarm.aktiv) ops.push(F.setDoc(F.doc(fs, 'ad_state', 'current'), { aktiv: false, ende: now }, { merge: true }));
   // Merker für die Startseiten der anderen Geräte: dort wird der Einsatz beim nächsten Öffnen ebenfalls beendet
-  if (/^fw-\d+$/.test(D.key) && !opt.partial) ops.push(F.setDoc(F.doc(fs, 'config', 'fw_abschluss'), { [D.key.replace('fw-', 'k')]: now, last: D.key, t: now, bez: E.bez || '' }, { merge: true }));
+  if (/^fw-\d+$/.test(D.key) && !opt.partial) ops.push(F.setDoc(F.doc(fs, 'config', 'fw_abschluss'), { [D.key.replace('fw-', 'k')]: now, [D.key.replace('fw-', 'kv')]: by, ...(ueb ? { [D.key.replace('fw-', 'u')]: true } : {}), last: D.key, t: now, bez: E.bez || '' }, { merge: true }));
   const r = await Promise.allSettled(ops);
   r.filter(x => x.status === 'rejected').forEach(x => console.warn('Abschliessen', x.reason));
   return r.filter(x => x.status === 'rejected').length;
@@ -297,8 +300,8 @@ function ui() {
   if (dlg) return;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   dlg = document.createElement('dialog'); dlg.className = 'fwa';
-  dlg.innerHTML = `<h3>Einsatz abschliessen &amp; archivieren</h3><p class="sub"></p><ul></ul><p class="note">«Abschliessen» schliesst alles oben Aufgeführte auf <b>allen Geräten</b>: Journale, Mehrfachereignisse, Atemschutz, Einsatzbilder (QR-Hochladen), Teilen-Links und die Anzeige auf dem TV. Die Daten bleiben gespeichert.</p><p class="st"></p>
-    <div class="bt"><button type="button" data-a="x">Abbrechen</button><button type="button" data-a="zip">Nur ZIP herunterladen</button><button type="button" class="pri" data-a="all">Abschliessen &amp; ZIP</button></div>`;
+  dlg.innerHTML = `<h3>Einsatz schliessen</h3><p class="sub"></p><ul></ul><p class="note">«Einsatz schliessen» schliesst alles oben Aufgeführte auf <b>allen Geräten</b>: Journale, Mehrfachereignisse, Atemschutz, Einsatzbilder (QR-Hochladen), Teilen-Links und die Anzeige auf dem TV. Danach nur noch ansehen. Die Daten bleiben gespeichert. <span data-frist></span></p><p class="st"></p>
+    <div class="bt"><button type="button" data-a="x">Abbrechen</button><button type="button" data-a="zip">Nur ZIP herunterladen</button><button type="button" class="pri" data-a="all">Einsatz schliessen</button></div>`;
   document.body.appendChild(dlg);
   dlg.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || busy) return; if (b.dataset.a === 'x') dlg.close(); else run(b.dataset.a === 'all'); });
   dlg.addEventListener('cancel', e => { if (busy) e.preventDefault(); });
@@ -319,8 +322,16 @@ function renderList(D) {
 }
 async function run(close) {
   const { D, E } = ctx; if (!D) return;
-  if (close && !confirm(`Einsatz «${E.bez}» wirklich auf allen Geräten abschliessen?`)) return;
+  if (close && !confirm(`Einsatz «${E.bez}» wirklich auf allen Geräten schliessen?`)) return;
   busy = true; btns(false);
+  if (close) {   // Schliessen braucht keine ZIP-Datei mehr (herunterladen geht jederzeit im Einsatzarchiv)
+    stat('Schliesse auf allen Geräten …'); let err = 0;
+    try { err = await closeAll(D, E); } catch (e) { err = 1; }
+    if (!err) try { localStorage.removeItem(KEY); } catch (e) {}
+    stat(err ? `${err} Teil(e) konnten nicht geschlossen werden – bitte Internet prüfen und nochmals.` : '✓ Einsatz überall geschlossen. Herunterladen, wieder eröffnen und archivieren: im Einsatzarchiv.', err ? 'err' : 'ok');
+    if (!err && ctx.onClosed) try { ctx.onClosed(); } catch (e) {}
+    busy = false; btns(true); if (!err) dlg.querySelector('[data-a=all]').disabled = true; return;
+  }
   try {
     // beim Abschliessen steht im Archiv schon das Ende (jetzt)
     let DZ = D; if (close) { const now = Date.now(); DZ = JSON.parse(JSON.stringify(D)); [...DZ.journale, ...DZ.mf, ...DZ.asue].forEach(x => { if (!x.closed) { x.closed = true; x.end = now; } }); }
@@ -341,7 +352,10 @@ async function open(cfg, onClosed) {
   if (!E) { stat('Kein aktiver Einsatz auf diesem Gerät.', 'err'); return; }
   if (!navigator.onLine) { stat('Kein Internet – Archivieren braucht eine Verbindung.', 'err'); return; }
   busy = true; stat('Daten werden gesammelt …');
-  try { ctx.D = await collect(cfg, 'fw-' + E.t, t => stat('Daten werden gesammelt: ' + t)); renderList(ctx.D); stat(''); busy = false; btns(true); }
+  const ueb = !!E.uebung; dlg.querySelector('h3').textContent = ueb ? 'Übung beenden' : 'Einsatz schliessen'; dlg.querySelector('[data-a=all]').textContent = ueb ? 'Übung beenden' : 'Einsatz schliessen';
+  dlg.querySelector('[data-frist]').textContent = !window.FWStatus ? '' : ueb ? `Übungen kommen ins Einsatzarchiv und werden ${FWStatus.UEB_STD} Std. nach dem Beenden automatisch gelöscht.` : `Wieder eröffnen geht im Einsatzarchiv während ${FWStatus.fristStd()} Std., danach nur noch durch die Person, die archivieren darf.`;
+  try { ctx.D = await collect(cfg, 'fw-' + E.t, t => stat('Daten werden gesammelt: ' + t)); renderList(ctx.D); stat(''); busy = false; btns(true);
+    if (window.FWStatus && !FWStatus.darfSchliessen()) { dlg.querySelector('[data-a=all]').disabled = true; stat('Deine Rolle darf Einsätze nicht schliessen (Recht «Einsatz schliessen und wieder eröffnen»). Nur ZIP ist möglich.', 'err'); } }
   catch (e) { busy = false;
     stat(e && e.message === 'login' ? 'Dieses Gerät ist nicht angemeldet. Einmal in der Atemschutzüberwachung, im Journal oder in den Mehrfachereignissen mit dem Konto anmelden.' : e && e.code === 'permission-denied' ? 'Kein Zugriff (Konto nicht freigegeben).' : 'Daten konnten nicht geladen werden: ' + (e && (e.code || e.message)), 'err'); }
 }

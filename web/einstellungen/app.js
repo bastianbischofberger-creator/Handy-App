@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.37.0';
+const VERSION = '1.38.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -232,7 +232,7 @@ function render() {
     const lg = S.logoNeu !== undefined ? S.logoNeu : S.logo; $('#logoPrev').src = lg || 'logo.png'; $('#bLogoDel').disabled = !lg;
     const upd = S.pfUpd || d.upd, by = S.pfUpd ? S.pfBy : d.by;
     $('#meta').textContent = `Version ${VERSION}` + (upd ? ` · zuletzt geändert ${dt(upd)}${by ? ' von ' + by : ''}` : '') + (S.user ? ` · angemeldet als ${S.user.email}` : '');
-    renderPrio(); renderKarte(); renderBild();
+    renderPrio(); renderKarte(); renderBild(); renderFrist();
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
@@ -344,6 +344,7 @@ fOrg.addEventListener('submit', async e => {
   if (S.pf && S.pf.prio) v.prio = S.pf.prio; // Farbe der Prio-Meldungen behalten
   if (S.pf && S.pf.startkarte && S.pf.startkarte !== 'karte') v.startkarte = S.pf.startkarte; // Kartenart der Startseite behalten
   if (S.pf && S.pf.hg) v.hg = S.pf.hg; // Hintergründe behalten (Plattform › Hintergründe)
+  if (S.pf && S.pf.wiederStd) v.wiederStd = S.pf.wiederStd; // Frist «Einsatz wieder eröffnen» behalten
   if (S.bild) { v.anmeldebild = S.bild; v.bildUpd = S.bildUpd || Date.now(); } // Hintergrund der Anmeldeseite behalten
   if (JSON.stringify(v).length > 900000) { orgStatus('Nicht gespeichert: das Logo ist zu gross. Bitte ein kleineres Bild wählen.'); return; }
   orgStatus('Speichert …', true);
@@ -408,6 +409,24 @@ $('#fKarte').addEventListener('submit', async e => {
   catch (y) { el.textContent = 'Nicht gespeichert: ' + (y && y.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (y && (y.code || y.message)) + '. Bitte Internet prüfen.'); return; }
   FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), startkarte: k }); S.pf = FWPlattform.get(); S.karteNeu = null; renderKarte();
   el.textContent = `✓ Gespeichert: die Startseite zeigt zuerst «${x ? x.l : k}» (Geräte, auf denen schon von Hand umgeschaltet wurde, behalten ihre Wahl)`; el.style.color = 'var(--ok)'; msg('Gespeichert');
+});
+/* Frist zum Wiedereröffnen geschlossener Einsätze (config/plattform { wiederStd }, Standard 24, shared/fwstatus.js). Nur der Administrator. */
+function renderFrist() {
+  const f = $('#fFrist'); if (!f) return;
+  if (document.activeElement !== f.elements.std) f.elements.std.value = (S.pf && S.pf.wiederStd) || 24;
+  f.elements.std.disabled = !S.user; $('#bFrist').disabled = !S.user;
+}
+$('#fFrist').addEventListener('submit', async e => {
+  e.preventDefault(); const el = $('#fristErr'); el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Nicht gespeichert: bitte zuerst anmelden.'; return; }
+  if (!S.pfSrv) { el.textContent = 'Bitte kurz warten, die Daten werden noch geladen …'; return; }
+  const n = Math.round(+e.target.elements.std.value);
+  if (!(n >= 1 && n <= 720)) { el.textContent = 'Bitte eine Zahl von 1 bis 720 Stunden eingeben.'; return; }
+  el.textContent = 'Speichert …';
+  try { await F.setDoc(DP, { wiederStd: n, upd: Date.now(), by: S.user.email }, { merge: true }); }
+  catch (y) { el.textContent = 'Nicht gespeichert: ' + (y && y.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (y && (y.code || y.message)) + '. Bitte Internet prüfen.'); return; }
+  FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), wiederStd: n }); S.pf = FWPlattform.get(); renderFrist();
+  el.textContent = `✓ Gespeichert: geschlossene Einsätze lassen sich ${n} Std. lang wieder eröffnen`; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 /* Hintergrund der Anmeldeseite (config/plattform { anmeldebild: data:-URL (JPEG), bildUpd }). Öffentlich sichtbar. Nur der Administrator.
    Wird beim Wählen verkleinert (längste Seite höchstens 1920 px, JPEG), damit die Anmeldeseite schnell bleibt. */

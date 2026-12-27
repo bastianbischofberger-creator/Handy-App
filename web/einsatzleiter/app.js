@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.61.1';
+const VERSION = '1.62.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -82,7 +82,7 @@ function start() {
   // Standard-Distanz für Pläne auf einem Punkt (App Einsatzpläne › Einstellungen)
   F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => { if ((d.exists() || !d.metadata.fromCache) && window.FWPlattform && FWPlattform.setPlanDef(d.exists() ? d.data().radius : null)) { renderDocs(); drawMap(); } }, () => {});
   // über «Abschliessen & archivieren» abgeschlossene Einsätze (Merker der Startseite) nicht mehr als offen zeigen – gleiche Regel wie Startseite und Einsatzarchiv
-  F.onSnapshot(F.doc(fs, 'config', 'fw_abschluss'), d => { S.absch = d.exists() ? d.data() : {}; if (!S.E) renderNone(); }, soft);
+  F.onSnapshot(F.doc(fs, 'config', 'fw_abschluss'), d => { S.absch = d.exists() ? d.data() : {}; if (window.FWStatus) FWStatus.merke(S.absch); if (!S.E) renderNone(); }, soft);
   // laufende Einsätze (für «Einsatz wechseln»)
   F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); S.listOk = S.listOk || !q.metadata.fromCache; if (beendetWeg()) return; if (!S.E) { if (!S.key && !S.wahl && S.listOk && neuster()) return openKey(neuster().id); renderNone(); } renderNeu(); }, fail);
   // Grunddaten (Kachel «Einstellungen»): Fahrzeuge und Geräte
@@ -1651,7 +1651,7 @@ function endeFrage({ tr, vm, pf, pz }) {
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-c="${id}" style="width:22px;height:22px;accent-color:#c8102e">${esc(chk)}</label></div>`;
     const info = (titel, l) => `<div style="border:1px solid #ccc;border-radius:10px;padding:8px 12px;margin:0 0 10px"><b>${esc(titel)}</b><ul style="margin:4px 0 0;padding-left:20px;font-size:14.5px">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
     d.innerHTML = `<h2 style="margin:0 0 6px;font-size:22px">Einsatz beenden?</h2>
-      <p style="margin:0 0 12px;color:#6b7178;font-size:14.5px">Der Einsatz gilt danach beim Einsatzleiter und bei der FU als beendet. Ganz abschliessen und herunterladen: danach «Abschliessen &amp; archivieren».</p>
+      <p style="margin:0 0 12px;color:#6b7178;font-size:14.5px">${zentral() ? `Der Einsatz wird in <b>allen Apps auf allen Geräten</b> geschlossen (Journal, Atemschutz, Mehrfachereignis, Bilder, Teilen-Links, TV). Danach nur noch ansehen. Wieder eröffnen im Einsatzarchiv während ${FWStatus.fristStd()} Std.` : 'Der Einsatz gilt danach beim Einsatzleiter und bei der FU als beendet. Die anderen Apps schliesst, wer das Recht «Einsatz schliessen» hat (Startseite oder Einsatzarchiv).'}</p>
       ${tr.length ? rot('tr', `Noch ${tr.length === 1 ? '1 Trupp' : tr.length + ' Trupps'} im Gebäude`, tr, 'Geprüft – trotzdem beenden') : ''}
       ${vm.length ? rot('vm', 'Noch vermisste Personen', vm, 'Geprüft – trotzdem beenden') : ''}
       ${pf.length ? info('Offene Pflichtpunkte', pf) : ''}${pz.length ? info('Offene Pendenzen', pz) : ''}
@@ -1665,6 +1665,18 @@ function endeFrage({ tr, vm, pf, pz }) {
     document.body.appendChild(d); d.showModal();
   });
 }
+// Zentral schliessen (shared/fwstatus.js, Bastian 2026-12-27): mit dem Recht «Einsatz schliessen und wieder eröffnen» schliesst «Einsatz beenden» alle Apps
+const fwKeyOf = () => S.E && /^fw-\d+$/.test(S.E.fw || '') ? S.E.fw : /^fw\d+$/.test(S.key || '') ? 'fw-' + S.key.slice(2) : '';
+const zentral = () => !!(window.FWArchiv && window.FWStatus && fwKeyOf() && FWStatus.darfSchliessen() && !(window.FWDemo && FWDemo.on));
+async function zentralSchliessen() {
+  const key = fwKeyOf(); if (!zentral()) return;
+  try {
+    FWArchiv.setFB({ F, fs, user: S.user });
+    const D = await FWArchiv.collect(null, key, () => {}); D.el = { ...S.E, id: S.key, closed: false };
+    const err = await FWArchiv.closeAll(D, { bez: S.E.bez || '' }, { src: S.modus === 'fu' || document.documentElement.dataset.modus === 'fu' ? 'FU' : 'Einsatzleiter' });
+    msg(err ? `${err} Teil(e) konnten nicht geschlossen werden – im Einsatzarchiv nochmals schliessen.` : '✓ Einsatz in allen Apps geschlossen');
+  } catch (e) { msg('Andere Apps nicht geschlossen (' + (e && (e.code || e.message)) + ') – im Einsatzarchiv nochmals schliessen.'); }
+}
 $('#bEnd').onclick = async () => {
   if (!S.E) return;
   // Zuerst: alle Funktionen im Einsatz haben einen Namen (sonst nacheinander fragen, «Unbekannt» möglich)
@@ -1675,7 +1687,9 @@ $('#bEnd').onclick = async () => {
   const tr = (S.teams || []).filter(t => !t.hidden && (t.status === 'innen' || t.status === 'rueckzug')).map(t => 'Trupp ' + t.nr);
   if (!(await endeFrage({ tr, vm, pf, pz }))) return;
   upd({ closed: true, end: Date.now() }); S.E.closed = true; jEntry('Einsatzleiter-Übersicht beendet' + (tr.length ? ` (noch im Gebäude: ${tr.join(', ')})` : '') + (pf.length ? ` (offen: ${pf.join('; ')})` : '') + (pz.length ? ` (offene Pendenzen: ${pz.join('; ')})` : '') + (vm.length ? ` (noch vermisst: ${vm.join('; ')})` : ''), 'auto');
-  if ($('#dEin').open) $('#dEin').close(); beendetWeg();
+  if ($('#dEin').open) $('#dEin').close();
+  if (zentral()) await zentralSchliessen();
+  beendetWeg();
 };
 
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
