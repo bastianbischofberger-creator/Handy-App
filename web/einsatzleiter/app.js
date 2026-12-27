@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.63.1';
+const VERSION = '1.64.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -257,7 +257,7 @@ function render() {
   $('#sub').textContent = [E.adr || 'ohne Adresse', E.el ? 'EL ' + E.el : '', 'eröffnet ' + dt(E.t)].filter(Boolean).join(' · ');
   $('#bEin').hidden = false;
   $('#dEinT').textContent = E.bez; $('#dEinS').textContent = $('#sub').textContent;
-  renderCl(); renderClLog(); renderBau(); renderDocs(); renderMittel(); renderNach(); renderAp(); renderJ(); rhTick(); renderRap(); renderElwz();
+  renderCl(); renderBau(); renderDocs(); renderMittel(); renderNach(); renderAp(); renderJ(); rhTick(); renderRap(); renderElwz();
   if (PZ) PZ.open(S.key, { closed: !!E.closed });
   if (VM) VM.open(S.key, { closed: !!E.closed });
 }
@@ -328,10 +328,6 @@ $('#selCl').addEventListener('change', e => { const v = e.target.value; if (!v) 
   if (v.startsWith('add:')) { const id = v.slice(4); const seen = clSeen(); seen.add(id); clSetSeen(seen); upd({ extra: F.arrayUnion(id), hidden: F.arrayRemove(id) }); clZeige(id); return; }
   clZeige(v);
 });
-function renderClLog() {
-  const t = Object.values(S.E.ticks || {}).sort((a, b) => b.t - a.t);
-  $('#clLog').innerHTML = t.map(x => `<li><time>${hm(x.t)}</time><span>☑ <b>${esc(x.cl)}</b>: ${esc(x.txt)} <small>· ${esc(x.by || '')}</small></span></li>`).join('') || '<li class="empty" style="display:block">Noch nichts abgehakt.</li>';
-}
 const upd = patch => S.key && F.updateDoc(F.doc(fs, 'el_einsaetze', S.key), { ...patch, upd: Date.now() }).catch(fail);
 // Feld «Stichwort» im Kopf entfernt (Bastian 2026-12-23: «raus nehmen»). Ein schon gespeicherter Wert (el_einsaetze.stufe) bleibt und wirkt weiter (Checklisten, Pläne).
 
@@ -1608,7 +1604,6 @@ function kurzAll() {
   // Checklisten: Liste, erledigt/gesamt; offene Pflichtpunkte rot
   const cks = [...document.querySelectorAll('#cls details.ck')];
   K('checklisten', cks.length ? `<div class="kc">${cks.slice(0, 4).map(d => `<span class="${d.classList.contains('pfo') ? 'r' : ''}">${esc(tx(d.querySelector('summary b')))} ${esc(tx(d.querySelector('summary small')))}</span>`).join('')}</div>${cks.some(d => d.classList.contains('pfo')) ? kz('!', 'Pflichtpunkte offen', true) : ''}` : '');
-  K('cllog', kLi($('#clLog li')));
   // Atemschutz: Zahlen + tiefster Druck
   { const v = S.teams.filter(t => !t.hidden && (t.status === 'innen' || t.status === 'rueckzug')); let lo = null;
     v.forEach(T => (T.members || []).forEach(m => { const r = m.readings && m.readings[m.readings.length - 1]; if (r && r.p != null && (!lo || r.p < lo.p)) lo = { p: r.p, nr: T.nr }; }));
