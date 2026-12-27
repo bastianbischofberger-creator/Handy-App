@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.33.0';
+const VERSION = '1.34.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -994,9 +994,9 @@ function renderBenutzer() {
   warn($('#bWarn'));
   const own = (window.FWZugriff ? FWZugriff.OWNER : []).map(e => `<li><span class="tx"><b>${esc(e)}</b><small>Administrator · immer alle Apps (kann nicht gesperrt werden)</small></span></li>`);
   const rows = S.benutzer.map(b => { const rs = rollenVon(b).map(rolle).filter(Boolean), r = rs.length ? { name: rs.map(x => x.name).join('», «') } : null;
-    const art = b.funktionen === true ? '<b>Standardlogin</b> (Funktion wählen)' : r ? (rs.length > 1 ? 'Rollen «' : 'Rolle «') + esc(r.name) + '»' : '<span style="color:var(--red)">keine Rolle</span>';
+    const art = b.funktionen === true ? '<b>Gemeinschaftslogin</b> (Funktion wählen)' : r ? (rs.length > 1 ? 'Rollen «' : 'Rolle «') + esc(r.name) + '»' : '<span style="color:var(--red)">keine Rolle</span>';
     return `<li class="${b.aktiv === false ? 'off' : ''}"><span class="tx"><b>${esc(b.name || b.id)}</b><small>${esc(b.id)} · ${art}${b.aktiv === false ? ' · <b>gesperrt</b>' : ''}</small></span><button type="button" data-bp="${esc(b.id)}" title="Schickt eine E-Mail zum Passwort neu setzen">Passwort-Mail</button><button type="button" data-be="${esc(b.id)}">Bearbeiten</button><button type="button" class="danger" data-bd="${esc(b.id)}" aria-label="Löschen">✕</button></li>`; });
-  $('#bList').innerHTML = own.join('') + (rows.join('') || '<li class="empty" style="justify-content:center">Noch keine weiteren Konten. Mit «+ Neues Konto» ein Standardlogin oder eine Person erfassen.</li>');
+  $('#bList').innerHTML = own.join('') + (rows.join('') || '<li class="empty" style="justify-content:center">Noch keine weiteren Konten. Mit «+ Neues Konto» ein Gemeinschaftslogin oder eine Person erfassen.</li>');
 }
 const need = () => { if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return false; } return true; };
 // Rolle bearbeiten
@@ -1187,13 +1187,13 @@ $('#bList').addEventListener('click', e => {
   if (dl) { const b = S.benutzer.find(x => x.id === dl.dataset.bd); if (!b || !need()) return;
     confirmBox('Benutzer löschen?', `«${b.name || b.id}» kann danach keine App mehr öffnen. (Das Konto selbst bleibt in Firebase und kann später wieder eine Rolle bekommen.)`, () => F.deleteDoc(F.doc(fs, 'benutzer', b.id)).then(() => msg('Gelöscht'), fail)); }
 });
-/* ---------- Funktionen fürs Standardlogin (config/funktionen) ---------- */
+/* ---------- Funktionen fürs Gemeinschaftslogin (config/funktionen) ---------- */
 // Gespeicherte Liste, sonst die Startliste (Bastians neun Funktionen); S.fkE = Entwurf, solange nicht gespeichert
 const fkListe = () => S.fkE || (S.fkSrv && Array.isArray(S.fkSrv.liste) ? S.fkSrv.liste : (window.FWZugriff && FWZugriff.FKT_START) || []).map(x => ({ ...x }));
 function fkHinweise(L) {
   const out = [], ohne = L.filter(f => !f.rolle || !rolle(f.rolle));
   if (ohne.length) out.push(`${ohne.length === L.length ? 'Noch keine Funktion hat eine Rolle' : ohne.length === 1 ? 'Diese Funktion hat noch keine Rolle' : 'Diese Funktionen haben noch keine Rolle'}: ${ohne.map(f => f.kurz || '?').join(', ')}. Bei der passenden Rolle «Bearbeiten» und die Funktion ankreuzen.`);
-  if (!S.benutzer.some(b => b.funktionen === true)) out.push('Noch kein Standardlogin: unter «Benutzer» › «+ Neues Konto» › «Standardlogin».');
+  if (!S.benutzer.some(b => b.funktionen === true)) out.push('Noch kein Gemeinschaftslogin: unter «Benutzer» › «+ Neues Konto» › «Gemeinschaftslogin».');
   return out;
 }
 // Bastian 2026-12-26: nur EINE Liste (Rollen). Funktionen stehen bei der Rolle; anlegen / umbenennen im Fenster «Funktionen».
@@ -1237,7 +1237,7 @@ $('#fFk').addEventListener('submit', async e => {
 });
 $('#fkDel').onclick = () => {
   const L = fkListe(), f = L[S.fkI]; if (!f) return; $('#dFk').close();
-  confirmBox('Funktion löschen?', `«${f.kurz}» erscheint danach nicht mehr bei der Auswahl im Standardlogin.`, () => { L.splice(L.indexOf(f), 1); fkSpeichern(L, 'Funktion gelöscht'); });
+  confirmBox('Funktion löschen?', `«${f.kurz}» erscheint danach nicht mehr bei der Auswahl im Gemeinschaftslogin.`, () => { L.splice(L.indexOf(f), 1); fkSpeichern(L, 'Funktion gelöscht'); });
 };
 $('#bFkPv').onclick = () => { if (window.FWZugriff && FWZugriff.vorschau) FWZugriff.vorschau(S.rollen, n => msg(`Vorschau beendet – gewählt wäre «${n}». Nichts gespeichert.`), fkListe()); };
 /* ---------- Sammelrolle fürs iPad-Login (rollen/standardlogin) ----------
@@ -1253,7 +1253,7 @@ async function stdSyncJetzt() {
   const u = FWZugriff.vereinen(rs, false), a = S.stdRolle;
   try {
     if (!a || JSON.stringify([...(a.apps || [])].sort()) !== JSON.stringify(u.apps) || sortiert(a.rechte) !== sortiert(u.rechte)) {
-      const v = { name: 'Standardlogin (automatisch aus den Funktionen)', auto: true, apps: u.apps, rechte: u.rechte, upd: Date.now(), by: S.user.email };
+      const v = { name: 'Gemeinschaftslogin (automatisch aus den Funktionen)', auto: true, apps: u.apps, rechte: u.rechte, upd: Date.now(), by: S.user.email };
       await F.setDoc(F.doc(fs, 'rollen', STD), v); S.stdRolle = { id: STD, ...v };
     }
     for (const b of S.benutzer) if (b.funktionen === true && !(Array.isArray(b.rollen) && b.rollen.length === 1 && b.rollen[0] === STD))

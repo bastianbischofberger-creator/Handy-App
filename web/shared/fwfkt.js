@@ -64,7 +64,7 @@
       if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return renderVorschlag();
       const l = L(), f = S.zu ? null : frage(), nOff = l.filter(offen).length;
       if (!S.key) { box.innerHTML = '<p class="mute">Kein Einsatz offen.</p>'; return melde(); }
-      if (!l.length) { box.innerHTML = '<p class="mute">Noch keine Funktion im Einsatz. Hier erscheinen die Funktionen der iPads mit Standardlogin (z. B. «FU 1»), damit du ihnen die Namen geben kannst.</p>'; return melde(); }
+      if (!l.length) { box.innerHTML = '<p class="mute">Noch keine Funktion im Einsatz. Hier erscheinen die Funktionen der iPads mit Gemeinschaftslogin (z. B. «FU 1»), damit du ihnen die Namen geben kannst.</p>'; return melde(); }
       let h = '';
       if (f) {
         const neu = f.namen.length && offen(f);
