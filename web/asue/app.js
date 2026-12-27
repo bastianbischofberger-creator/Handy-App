@@ -99,7 +99,7 @@ async function CloudBackend(fbConfig) {
   const auth = A.getAuth(app);
   await A.setPersistence(auth, A.indexedDBLocalPersistence).catch(() => {});
   let fs;
-  try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); }
+  try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(F) : F.persistentLocalCache({ tabManager: navigator.onLine !== false && F.persistentSingleTabManager ? F.persistentSingleTabManager({}) : F.persistentMultipleTabManager() })) })); }
   catch (e) { fs = F.getFirestore(app); }
   if (window.FWDiktat) FWDiktat.connect(F, fs);
   const E = F.collection(fs, 'einsaetze');

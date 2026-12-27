@@ -3915,7 +3915,7 @@
         const app = appM.getApps().find((x) => x.name === '[DEFAULT]') || appM.initializeApp(LK_FB);
         elSync.F = Fm;
         // Gerätespeicher wie in den anderen Apps: eine Änderung geht auch dann noch raus, wenn man die Lagekarte sofort verlässt
-        try { elSync.fs = Fm.initializeFirestore(app, { localCache: Fm.persistentLocalCache({ tabManager: Fm.persistentMultipleTabManager() }) }); } catch (e) { elSync.fs = Fm.getFirestore(app); }
+        try { elSync.fs = Fm.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(Fm) : Fm.persistentLocalCache({ tabManager: navigator.onLine !== false && Fm.persistentSingleTabManager ? Fm.persistentSingleTabManager({}) : Fm.persistentMultipleTabManager() })) }); } catch (e) { elSync.fs = Fm.getFirestore(app); }
         const auth = Au.getAuth(app);
         // Sync-Status + Kreispfeil im roten Kopf wie in allen Apps (Bastian 2026-12-27); nur Feuerwehr, nie Privat/Polizei
         if (window.FWSyncKopf) FWSyncKopf.verbinde({ F: Fm, fs: elSync.fs, Au, auth, lokal: () => fwRead() ? '' : 'Nur auf diesem Gerät' });   // ohne Einsatz geht keine Skizze an den Server
