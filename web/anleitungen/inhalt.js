@@ -7,7 +7,7 @@
    Neue Anleitung: Block kopieren, eigene id (klein, ohne Leerzeichen), Fotos erzeugen.
    WICHTIG: Wird eine App geändert (Knopf, Name, Ablauf), hier die Anleitung gleich mit nachführen und die Fotos erneuern.
    Die Texte benutzen genau die Wörter der Apps (Knopf- und Feldnamen im Code nachschauen). */
-window.ANLEITUNGEN_BILDER = '2026-12-26';   // Stand der Fotos (nach neuen Fotos erhöhen, damit die Geräte sie neu laden)
+window.ANLEITUNGEN_BILDER = '2026-12-27';   // Stand der Fotos (nach neuen Fotos erhöhen, damit die Geräte sie neu laden)
 // Lagekarte: Hinweisfenster beim Start wegklicken
 // Startseite im Demo: Knöpfe wie im echten Einsatz zeigen (im Demo steht dort nur «Demo beenden»)
 const ST_ECHT = { js: 'document.getElementById("eArch").hidden=false;document.getElementById("eEnd").textContent="Nur hier beenden"' };
@@ -208,7 +208,7 @@ window.ANLEITUNGEN = [
         foto: { url: 'einstellungen/', vor: [{ klick: '[data-t="allg"]' }] } },
       { titel: 'Grunddaten', text: 'Hier stehen die Listen, die alle Apps benutzen:\n\n- **Personen**: Name, Grad, Funktion (keine Telefonnummern)\n- **Fahrzeuge**: mit Fahrzeugdaten (Masse, Gewicht, Sitzplätze) und Seitenbild\n- **Geräte**, **Partner & Externe**\n- **Wörter fürs Mikrofon**: Fachbegriffe fürs Diktat\n\n**+ Hinzufügen**, **Bearbeiten** oder **✕** zum Entfernen.',
         foto: { url: 'einstellungen/', vor: [{ klick: '[data-t="personen"]' }] } },
-      { titel: 'Rollen und Benutzer', text: '**Rollen**: Eine Rolle legt fest, welche Apps und Rechte jemand hat (Häkchen pro App). Unter **Bearbeiten** kreuzt man an, für welche **Funktionen** auf dem iPad (EL, FU 1 …) die Rolle gilt. Eine Funktion hat genau eine Rolle. Funktionen anlegen oder umbenennen im Fenster **Funktionen**.\n\n**Benutzer**: Konto anlegen als **iPad der Feuerwehr** (Standardlogin mit Funktionswahl) oder als **Eine Person** (eine Rolle). Ein Konto kann man sperren und wieder freigeben.',
+      { titel: 'Rollen und Benutzer', text: '**Rollen**: Eine Rolle legt fest, welche Apps und Rechte jemand hat (Häkchen pro App). Unter **Bearbeiten** kreuzt man an, für welche **Funktionen** auf dem iPad (EL, FU 1 …) die Rolle gilt. Funktionen ohne Rolle, deren Name zur Rolle passt, sind schon als **Vorschlag** angekreuzt: prüfen und mit **Speichern** übernehmen. Eine Funktion hat genau eine Rolle. Funktionen anlegen oder umbenennen im Fenster **Funktionen**.\n\n**Benutzer**: Konto anlegen als **iPad der Feuerwehr** (Standardlogin mit Funktionswahl) oder als **Eine Person** (eine Rolle). Ein Konto kann man sperren und wieder freigeben.',
         tipp: 'Rollen legt nur der Administrator an. Als Administrator hat man immer alle Apps.',
         foto: { url: 'einstellungen/', vor: [{ klick: '[data-t="rollen"]' }] } },
       { titel: 'Apps, Muster und Offlinemodus', text: '**Apps**: z. B. Führungsrhythmus beim Einsatzleiter, Mayday-Checkliste bei der Atemschutzüberwachung, Alarmstufen, Standard-Distanz der Einsatzpläne.\n\n**Muster / Demo**: Beispiel-Checklisten und -Pläne, und hier startet man den **Demo-Modus**.\n\n**Offlinemodus**: welche Teile dieses Gerät für den Fall ohne Internet speichert.' }
