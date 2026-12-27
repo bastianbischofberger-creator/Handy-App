@@ -301,7 +301,7 @@ function ui() {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   dlg = document.createElement('dialog'); dlg.className = 'fwa';
   dlg.innerHTML = `<h3>Einsatz schliessen</h3><p class="sub"></p><ul></ul><p class="note">«Einsatz schliessen» schliesst alles oben Aufgeführte auf <b>allen Geräten</b>: Journale, Mehrfachereignisse, Atemschutz, Einsatzbilder (QR-Hochladen), Teilen-Links und die Anzeige auf dem TV. Danach nur noch ansehen. Die Daten bleiben gespeichert. <span data-frist></span></p><p class="st"></p>
-    <div class="bt"><button type="button" data-a="x">Abbrechen</button><button type="button" data-a="zip">Nur ZIP herunterladen</button><button type="button" class="pri" data-a="all">Einsatz schliessen</button></div>`;
+    <div class="bt"><button type="button" data-a="x">Abbrechen</button><button type="button" class="pri" data-a="all">Einsatz schliessen</button></div>`;
   document.body.appendChild(dlg);
   dlg.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || busy) return; if (b.dataset.a === 'x') dlg.close(); else run(b.dataset.a === 'all'); });
   dlg.addEventListener('cancel', e => { if (busy) e.preventDefault(); });
@@ -356,7 +356,7 @@ async function open(cfg, onClosed, E0) {
   const ueb = !!E.uebung; dlg.querySelector('h3').textContent = ueb ? 'Übung beenden' : 'Einsatz schliessen'; dlg.querySelector('[data-a=all]').textContent = ueb ? 'Übung beenden' : 'Einsatz schliessen';
   dlg.querySelector('[data-frist]').textContent = !window.FWStatus ? '' : ueb ? `Übungen kommen ins Einsatzarchiv und werden ${FWStatus.UEB_STD} Std. nach dem Beenden automatisch gelöscht.` : `Wieder eröffnen geht im Einsatzarchiv während ${FWStatus.fristStd()} Std., danach nur noch durch die Person, die archivieren darf.`;
   try { ctx.D = await collect(cfg, 'fw-' + E.t, t => stat('Daten werden gesammelt: ' + t)); renderList(ctx.D); stat(''); busy = false; btns(true);
-    if (window.FWStatus && !FWStatus.darfSchliessen()) { dlg.querySelector('[data-a=all]').disabled = true; stat('Deine Rolle darf Einsätze nicht schliessen (Recht «Einsatz schliessen und wieder eröffnen»). Nur ZIP ist möglich.', 'err'); } }
+    if (window.FWStatus && !FWStatus.darfSchliessen()) { dlg.querySelector('[data-a=all]').disabled = true; stat('Deine Rolle darf Einsätze nicht schliessen (Recht «Einsatz schliessen und wieder eröffnen»). ', 'err'); } }
   catch (e) { busy = false;
     stat(e && e.message === 'login' ? 'Dieses Gerät ist nicht angemeldet. Einmal in der Atemschutzüberwachung, im Journal oder in den Mehrfachereignissen mit dem Konto anmelden.' : e && e.code === 'permission-denied' ? 'Kein Zugriff (Konto nicht freigegeben).' : 'Daten konnten nicht geladen werden: ' + (e && (e.code || e.message)), 'err'); }
 }
