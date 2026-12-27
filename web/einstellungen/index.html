@@ -6,7 +6,7 @@
 <script src="../shared/fwdemo.js?v=5"></script>
 <script src="../shared/fwzugriff.js?v=36" data-app="einstellungen"></script>
 <script src="../shared/fwfs.js?v=4"></script>
-<script src="../shared/fwplattform.js?v=12"></script>
+<script src="../shared/fwplattform.js?v=13"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Einstellungen</title>
@@ -101,6 +101,12 @@ dialog form{padding:18px}
 .appico{position:relative;display:block;overflow:hidden;background:var(--c)}.appico .wm{position:absolute;left:50%;top:-6%;height:118%;width:auto;max-width:none;transform:translateX(-50%);filter:grayscale(1);opacity:.28}.appico .sym{position:absolute;left:17%;top:17%;width:66%;height:66%}
 .apph h2{margin:0;flex:1 1 140px}
 .tabs button small{font-weight:500;opacity:.8;margin-left:2px}
+.ksg{margin-top:14px}.ksg .sec{margin-bottom:4px}
+.ksl li{min-height:52px;gap:8px}.ksl .ki{position:relative;flex:none;width:36px;height:36px;border-radius:9px;background:var(--kc)}.ksl .ki img{position:absolute;left:17%;top:17%;width:66%;height:66%}
+.ksl .kn{flex:1;font-weight:700;font-size:16.5px;min-width:0}
+.ksl .kp{display:flex;gap:4px;flex:none}.ksl .kp button{min-width:44px;font-size:16px}
+.ksl .kw{display:flex;flex:none;border:1px solid var(--line);border-radius:9px;overflow:hidden}.ksl .kw button{border:0;border-radius:0;min-height:40px;padding:4px 10px;font-size:14px;background:transparent}.ksl .kw button.on{background:var(--c);color:#fff}
+@media(max-width:640px){.ksl li{flex-wrap:wrap}.ksl .kn{flex-basis:calc(100% - 140px)}.ksl .kw{width:100%}.ksl .kw button{flex:1}}
 .lst{list-style:none;margin:0;padding:0}
 .lst li{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 2px;min-height:56px}
 .lst li:last-child{border-bottom:0}
@@ -205,6 +211,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   <nav class="tabs" id="tabs" aria-label="Bereiche">
     <div class="grp"><span class="gl">1 · Plattform</span><div class="gb">
       <button type="button" data-t="allg">Feuerwehr</button>
+      <button type="button" data-t="start">Startseite</button>
       <button type="button" data-t="hg">Hintergründe</button>
     </div></div>
     <div class="grp"><span class="gl">2 · Grunddaten</span><div class="gb">
@@ -324,6 +331,13 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bPrio">Farbe speichern</button></div>
     </form>
     <p class="mute" id="meta" style="margin:16px 0 0;font-size:13px"></p>
+  </section>
+  <section class="card" id="pStart" hidden>
+    <h2>Plattform: Startseite</h2>
+    <p class="info">Hier legst du fest, welche App auf der Startseite wo steht: oben gross bei den wichtigsten, klein in der Gruppe «Einsatz» oder klein in der Gruppe «Verwaltung». Mit ▲ ▼ änderst du die Reihenfolge in der Gruppe. Gilt für die ganze Feuerwehr und alle Geräte. Jeder sieht weiterhin nur die Apps, die seine Rolle erlaubt. Neue Apps erscheinen von selbst in ihrer Standardgruppe.</p>
+    <div id="ksList"><p class="mute">Apps werden geladen …</p></div>
+    <p class="err" id="ksErr"></p>
+    <div class="dbtn" style="justify-content:flex-start"><button type="button" class="pri" id="ksSave">Startseite speichern</button><button type="button" id="ksStd">Standard wiederherstellen</button><a class="btn" href="../start/" target="_blank" rel="noopener">Startseite ansehen ›</a></div>
   </section>
   <section class="card" id="pHg" hidden>
     <h2>Plattform: Hintergründe</h2>
@@ -587,7 +601,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwrapport.js?v=8"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
 <script src="../einsatzleiter/felder.js?v=38" data-def="1"></script>
-<script type="module" src="app.js?v=1.38.0&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.39.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>
