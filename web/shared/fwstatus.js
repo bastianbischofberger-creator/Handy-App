@@ -20,6 +20,10 @@
   const UEB_STD = 24;            // Übungen: so viele Stunden nach dem Schliessen gelöscht (Bastian 2026-12-27)
   const id = key => /^fw-\d+$/.test(key || '') ? key.slice(3) : String(key || '');
   const darf = (r) => !window.FWZugriff || window.FWZugriff.darf('archiv', r);
+  // Schliessen (und innerhalb der Frist wieder eröffnen) darf, wer eines dieser Rechte hat – unabhängig davon, ob die Rolle das Einsatzarchiv hat:
+  // Einsatzarchiv «abschliessen»/«archivieren», Einsatzleiter «schliessen», Führungsunterstützung «schliessen»
+  const darfIn = (app, r) => !window.FWZugriff || window.FWZugriff.darf(app, r);
+  const darfSchliessen = () => darf('abschliessen') || darf('archivieren') || darfIn('einsatzleiter', 'schliessen') || darfIn('fu', 'schliessen');
   const fristStd = () => { try { const p = window.FWPlattform && FWPlattform.get(); const n = p && +p.wiederStd; return n >= 1 && n <= 720 ? n : 24; } catch (e) { return 24; } };
 
   function merke(abs) { try { localStorage.setItem(CACHE, JSON.stringify(abs || {})); } catch (e) {} }
@@ -37,7 +41,7 @@
     if (I.z === 'arch') return { ok: false, warum: 'Der Einsatz ist archiviert und kann nicht mehr wieder eröffnet werden.' };
     if (I.z !== 'zu') return { ok: false, warum: '' };
     const inFrist = Date.now() < I.frist;
-    if (inFrist && (darf('abschliessen') || darf('archivieren'))) return { ok: true, inFrist };
+    if (inFrist && darfSchliessen()) return { ok: true, inFrist };
     if (!inFrist && darf('archivieren')) return { ok: true, inFrist };
     return { ok: false, inFrist, warum: inFrist ? 'Deine Rolle darf keine Einsätze wieder eröffnen (Recht «Einsatz schliessen und wieder eröffnen»).'
       : `Die Frist von ${fristStd()} Std. ist abgelaufen. Wieder eröffnen kann jetzt nur noch, wer Einsätze archivieren darf (z. B. der Kommandant).` };
@@ -134,5 +138,5 @@
   }
 
   window.FWStatus = { info, kannWieder, sperre, merke, cache, wer, wiederEroeffnen, archivieren, aufraeumen, fristStd, UEB_STD, id,
-    darfSchliessen: () => darf('abschliessen') || darf('archivieren'), darfArchivieren: () => darf('archivieren') };
+    darfSchliessen, darfArchivieren: () => darf('archivieren') };
 })();

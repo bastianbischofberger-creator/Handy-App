@@ -18,10 +18,14 @@
   const APPS = [
     { id: 'einsatzleiter', name: 'Einsatzleiter', path: 'einsatzleiter', rechte: [
       // Bastian 2026-12-25: Einsatzleiter und Stellvertretung bestätigen einen Mayday mit Eintrag ins Journal (shared/fwmayday.js)
-      { id: 'mayday', name: 'Mayday bestätigen mit Eintrag ins Journal (Einsatzleiter / Stellvertretung)', standard: true }
+      { id: 'mayday', name: 'Mayday bestätigen mit Eintrag ins Journal (Einsatzleiter / Stellvertretung)', standard: true },
+      // Regel Offen → Geschlossen → Archiviert (shared/fwstatus.js): ohne dieses Recht kein «Einsatz beenden»
+      { id: 'schliessen', name: 'Einsatz beenden = zentral schliessen in allen Apps auf allen Geräten', standard: true }
     ] },
     // Dashboard Führungsunterstützung (web/fu): gleiche Felder wie der Einsatzleiter, eigene Anordnung, ohne Übergabe/Beenden
-    { id: 'fu', name: 'Führungsunterstützung (Dashboard)', path: 'fu' },
+    { id: 'fu', name: 'Führungsunterstützung (Dashboard)', path: 'fu', rechte: [
+      { id: 'schliessen', name: 'Einsatz beenden = zentral schliessen in allen Apps auf allen Geräten', standard: true }
+    ] },
     // Checklisten (Bastian 2026-12-26): ohne Häkchen «bearbeiten» nur ansehen und Zuordnung testen
     { id: 'checkliste', name: 'Checkliste', path: 'checkliste', rechte: [
       { id: 'bearbeiten', name: 'Checklisten erstellen, ändern und löschen (auch Stichworte)', standard: true }
