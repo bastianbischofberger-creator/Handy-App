@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.64.0';
+const VERSION = '1.64.1';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -201,7 +201,8 @@ const NEU_MAX = 3 * 86400000;
 const FRISCH_T = 12 * 3600e3, FRISCH_UPD = 3 * 3600e3;
 const frisch = e => !!e && !e.closed && ((e.t && Date.now() - e.t < FRISCH_T) || (e.upd && Date.now() - e.upd < FRISCH_UPD));
 /* Offene Einsätze – gleiche Regel wie Startseite: nicht geschlossen, nicht über das Archiv geschlossen, Aktivität in den letzten 3 Tagen */
-const offenL = () => S.list.filter(e => !e.closed && e.t && !(S.absch || {})['k' + e.t] && Date.now() - Math.max(e.t, e.upd || 0) < 72 * 3600e3);
+// Übung «Nur dieses Gerät» (Startseite): nur auf dem Gerät, das sie ausgelöst hat
+const offenL = () => S.list.filter(e => !e.closed && e.t && !(S.absch || {})['k' + e.t] && Date.now() - Math.max(e.t, e.upd || 0) < 72 * 3600e3 && !(e.nurHier && !istFw(e.id)));
 /* Gerät ohne aktiven Einsatz und genau EIN Einsatz offen → direkt öffnen (wird damit hier aktiv). Mehrere → Liste, Antippen öffnet.
    (Bastian 2026-12-27: «Den Einsatz sollte es direkt öffnen»). Nicht nach «Einsatz wechseln» und nicht, solange die Daten nur aus dem Gerätespeicher kommen. */
 function einzigAuf() {
