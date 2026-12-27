@@ -249,6 +249,7 @@ details.sec:not([open])>summary{border-bottom:0}
 /* Dialoge */
 dialog{border:0;border-radius:14px;padding:0;width:min(720px,96vw);max-height:92vh;background:#fff;color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .nlist{max-height:52vh;overflow:auto;margin:8px 0}.nlist li{padding:0}.nchk{display:flex;gap:12px;align-items:flex-start;padding:10px 4px;cursor:pointer;width:100%;font-weight:400}.nchk input{width:24px;height:24px;margin-top:2px;flex:none}.ntx{flex:1}.ntx strong{font-size:17px;font-weight:600;color:var(--ink)}.ntx small{display:block;font-size:14px;color:var(--mute);margin-top:3px}.ntx .tag{margin-left:6px}
+.nrow{display:flex;align-items:center;gap:8px}.nrow .nchk{flex:1}.abhier{flex:none;min-height:40px;white-space:nowrap}
 .ueb{background:#eef4ff;border:1px solid #b9cdf3;border-radius:10px;padding:10px 12px;margin:6px 0 8px;font-size:15px}.ueb ul{margin:4px 0 6px;padding-left:18px}.ueb button{min-height:36px}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 dialog .dp{padding:18px 20px}
@@ -279,7 +280,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 @media(max-width:600px){.urg li{grid-template-columns:32px minmax(0,1fr) auto;row-gap:4px}.urg li .pt{grid-column:2/4;grid-row:2}.urg li>span:nth-child(3){grid-column:2;grid-row:1}.urg li .since{grid-column:3;grid-row:1}.tiles{grid-template-columns:minmax(0,1fr)}.g2{grid-template-columns:minmax(0,1fr)}.sform{grid-template-columns:1fr 1fr}#clock{font-size:28px}.top .dur{display:none}}
 .top .sync{color:#fff;margin-left:auto}
 /* Rechte der Rolle (Einstellungen › Rollen): Bereiche Ansehen/Bearbeiten */
-.no-eroeffnen #fStart,.no-eroeffnen #bCloseE,.no-eroeffnen #bDemo,.no-rapport #bExp,.no-journal-sehen #bExpJ,
+.no-eroeffnen #fStart,.no-eroeffnen #bMfStart,.no-eroeffnen #bCloseE,.no-eroeffnen #bDemo,.no-rapport #bExp,.no-journal-sehen #bExpJ,
 .no-erfassung-sehen [data-go=erfassen],.no-erfassung-bearbeiten #bNewA,.no-erfassung-bearbeiten #dABody [data-act=edit],.no-erfassung-bearbeiten #fErf [type=submit],
 .no-bewaeltigung-sehen [data-go=lage],.no-bewaeltigung-sehen [data-go=karte],.no-bewaeltigung-bearbeiten #dABody .acts2 [data-act]:not([data-act=disp]),.no-bewaeltigung-bearbeiten #dABody .prow,
 .no-personal-sehen [data-go=mittel],.no-personal-bearbeiten #dABody [data-act=disp],.no-personal-bearbeiten #bAllIn,.no-personal-bearbeiten #pList [data-pa],.no-personal-bearbeiten #mGrid [data-ma],
@@ -318,7 +319,12 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
   <!-- 0 Start -->
   <section class="view" id="vStart">
     <div class="startwrap">
-      <form class="startcard" id="fStart" autocomplete="off">
+      <div class="startcard" id="mfStartCard">
+        <div class="hd"><img src="logo.png" data-fw-logo alt="Logo Feuerwehr"><div><h2>Mehrfachereignis</h2><span class="hint">Startet nur, wenn du es hier startest.</span></div></div>
+        <p style="margin:0 0 14px">Beim Start fragt die App, ab welchem bereits offenen Einsatz übernommen wird. Danach kommt jeder neue Einsatz automatisch als Auftrag dazu, bis das Ereignis abgeschlossen wird.</p>
+        <button type="button" class="pri" id="bMfStart" style="width:100%;min-height:58px;font-size:19px">＋ Mehrfachereignis starten</button>
+      </div>
+      <form class="startcard" id="fStart" autocomplete="off" hidden>
         <div class="hd"><img src="logo.png" data-fw-logo alt="Logo Feuerwehr"><div><h2>Ereignis eröffnen</h2><span class="hint" id="startOrg"></span></div></div>
         <label>Bezeichnung<input name="name" required></label>
         <div class="g2"><label>Datum<input name="datum"></label><label>Beginn<input name="beginn"></label></div>
@@ -326,9 +332,9 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
         <div class="g2"><label>Führungsunterstützung (optional)<input name="fu" placeholder="Name"></label><label>Standort KP (optional)<input name="kp" placeholder="z. B. Depot Rheineck"></label></div>
         <label>Lage / Bemerkung (optional)<input name="lage" placeholder="z. B. Sturm, Starkregen seit 14 Uhr"></label>
         <div class="ueb" id="startUeb" hidden></div>
-        <button type="button" class="ghost" id="bNeuAlarme" style="width:100%;margin:4px 0 8px">Erhaltene Einsätze (letzte 12 Std.) übernehmen …</button>
+        <button type="button" class="ghost" id="bNeuAlarme" style="width:100%;margin:4px 0 8px">Übernommene Einsätze ändern …</button>
         <p class="err" id="startErr"></p>
-        <button class="pri" style="width:100%;min-height:54px;font-size:18px">Ereignis eröffnen</button>
+        <div class="g2" style="grid-template-columns:auto 1fr"><button type="button" class="ghost" id="bStartAbbr" style="min-height:54px">Abbrechen</button><button class="pri" style="width:100%;min-height:54px;font-size:18px">Ereignis eröffnen</button></div>
       </form>
       <div class="startlist">
         <h3>Laufendes oder früheres Ereignis öffnen</h3>
@@ -588,7 +594,7 @@ dialog h3{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 12px}
 <script src="../shared/fwdiktat.js?v=3"></script>
 <script src="../shared/fwmittel.js?v=7"></script>
 <script src="../shared/fwstatus.js?v=2"></script>
-<script src="app.js?v=0.31.2&amp;fs=1&amp;wk=1"></script>
+<script src="app.js?v=0.32.0&amp;fs=1&amp;wk=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>

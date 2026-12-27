@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.31.2';
+const VERSION = '0.32.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -149,6 +149,26 @@ async function CloudBackend(fbConfig) {
         if (v && v.t && v.t >= seit) out.push({ ...v, id: 'ad:' + v.t, src: 'Alarmdisplay' }); } catch (e) {}
       return out;
     },
+    /* Offene Einsätze der Startseite / des Einsatzleiters (el_einsaetze, gleiche Regel wie «Offene Einsätze»:
+       nicht geschlossen, nicht zentral geschlossen in config/fw_abschluss, Aktivität in den letzten 3 Tagen) */
+    async einsaetze() {
+      const [q, a] = await Promise.all([F.getDocs(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(30))),
+        F.getDoc(F.doc(fs, 'config', 'fw_abschluss')).catch(() => null)]);
+      return elRoh(q.docs.map(d => ({ id: d.id, ...d.data() })), a && a.exists() ? a.data() : {});
+    },
+    /* Laufendes Ereignis: neue Alarme + neue offene Einsätze laufend beobachten (automatische Übernahme) */
+    watchEingang(seit, cb) {
+      let al = [], el = [], ad = null, ab = {}; const out = () => cb([...al, ...elRoh(el, ab), ...(ad ? [ad] : [])]);
+      const u = [
+        F.onSnapshot(F.query(F.collection(fs, 'al_alarme'), F.where('t', '>=', seit), F.orderBy('t', 'desc'), F.limit(30)), q => { al = q.docs.map(d => ({ ...d.data(), id: 'al:' + d.id, src: 'Handy-Alarm' })); out(); }, () => {}),
+        F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(30)), q => { el = q.docs.map(d => ({ id: d.id, ...d.data() })); out(); }, () => {}),
+        F.onSnapshot(F.doc(fs, 'config', 'fw_abschluss'), d => { ab = d.exists() ? d.data() : {}; out(); }, () => {}),
+        F.onSnapshot(F.doc(fs, 'ad_state', 'current'), d => { const v = d.exists() ? d.data() : null; ad = v && v.t && v.t >= seit ? { ...v, id: 'ad:' + v.t, src: 'Alarmdisplay' } : null; out(); }, () => {})
+      ];
+      return () => u.forEach(f => f());
+    },
+    /* übernommenen Einsatz im Einsatz-Dokument vermerken (andere Geräte übernehmen ihn dann nicht nochmals) */
+    markEl(docId, o) { F.setDoc(F.doc(fs, 'el_einsaetze', docId), { mf: o }, { merge: true }).catch(() => {}); },
     async endADAlarm(ts) {
       try { const d = await F.getDoc(F.doc(fs, 'ad_state', 'current')); const v = d.exists() ? d.data() : null;
         if (!v || !v.aktiv || !ts.includes(v.t)) return false;
@@ -218,15 +238,16 @@ async function openFile(f) {
 function openE(id) {
   S.eid = id; LP.set('eid', id);
   BE.open(id, st => {
+    if (S.eid !== id) return;   // inzwischen anderes/kein Ereignis gewählt («＋ Mehrfachereignis starten»)
     /* Ereignis gibt es nicht (mehr), z. B. alte Kennung aus einem Test ohne Synchronisation → zurück zum Start */
     if (st.missing && S.eid === id) { S.eid = null; LP.set('eid', null); S.meta = {}; S.A = []; S.res = {}; S.ci = {}; S.log = []; go('start'); return; }
     /* beim App-Start nicht in einem abgeschlossenen Ereignis landen → Startfrage */
-    if (S.bootId === id && st.meta && st.meta.created) { S.bootId = null; if (st.meta.closed) { S.eid = null; LP.set('eid', null); S.meta = {}; S.A = []; S.res = {}; S.ci = {}; S.log = []; go('start'); setTimeout(askNeu, 300); return; } }
+    if (S.bootId === id && st.meta && st.meta.created) { S.bootId = null; if (st.meta.closed) { S.eid = null; LP.set('eid', null); S.meta = {}; S.A = []; S.res = {}; S.ci = {}; S.log = []; go('start'); return; } }
     S.meta = st.meta || {}; S.A = st.auftraege || [];
     document.body.classList.toggle('eclosed', !!S.meta.closed); applyRechte(); S.res = {}; (st.res || []).forEach(r => S.res[r.id] = r);
     S.ci = {}; (st.checkin || []).forEach(c => S.ci[c.id] = c); S.log = st.log || [];
     if (S.meta.created && !S.meta.closed && !S.meta.code) { S.meta.code = newCode(); saveMeta(); }
-    processCheckins(); render(); publish(); publishAD(); journalSync(); syncInbox(); exWatch(); });
+    processCheckins(); render(); publish(); publishAD(); journalSync(); syncInbox(); exWatch(); autoWatch(); if (AUTO.roh.length) { clearTimeout(AUTO.tm); AUTO.tm = setTimeout(autoUeb, 1500); } });
 }
 /* Tätigkeiten ins Einsatzjournal (App «Journal») übernehmen – auch nachträglich für ältere Einträge.
    Verknüpft mit der Startseite → Journal dieses Einsatzes, sonst eigenes Journal für das Ereignis. */
@@ -602,7 +623,9 @@ function renderStart() {
   const f = $('#fStart');
   if (!f.dataset.init) { const n = Date.now(); f.elements.name.value = 'Mehrfachereignis ' + dmy(n); f.elements.datum.value = dmy(n); f.elements.beginn.value = hm(n); f.dataset.init = '1';
     // Einsatz von der Startseite übernehmen (wird für das Gesamtjournal verknüpft)
-    const FW = fwRead(); if (FW && !S.list.some(e => e.fw === 'fw-' + FW.t)) { f.elements.name.value = FW.bez; f.elements.el.value = FW.el || ''; } }
+    const FW = fwRead(); if (FW && !S.list.some(e => e.fw === 'fw-' + FW.t) && !fwIstAuftrag()) { f.elements.name.value = FW.bez; f.elements.el.value = FW.el || ''; } }
+  // Formular erst nach «＋ Mehrfachereignis starten» und der Frage nach den offenen Einsätzen (Bastian 2026-12-27)
+  f.hidden = !NEU.form; $('#mfStartCard').hidden = NEU.form;
   const dl = $('#elNamen'), nm = personal().map(pName).join('|'); if (dl.dataset.k !== nm) { dl.dataset.k = nm; dl.innerHTML = personal().map(p => `<option value="${esc(pName(p))}">`).join(''); }
   renderUeb();
   $('#eList').innerHTML = S.list.length ? S.list.map(e => `<li><div><b>${esc(e.name || 'Ohne Bezeichnung')}</b><span>${e.el ? 'EL: ' + esc(e.el) + ' · ' : ''}${dt(e.start || e.created)}${e.n != null ? ' · ' + e.n + ' Aufträge' : ''}</span></div>
@@ -621,29 +644,37 @@ $('#fStart').addEventListener('submit', async e => {
   if (!el) { $('#startErr').textContent = 'Bitte den Einsatzleiter eintragen.'; return; }
   // Gibt es noch keinen aktiven Einsatz: gemeinsames Fenster wie auf der Startseite (Adresse sauber erfassen) → aktiver Einsatz für alle Apps
   let R = null;
-  if (!fwRead() && window.FWForm) {
-    R = await window.FWForm.open({ app: 'Mehrfachereignisse', title: 'Ereignis als Einsatz erfassen', ok: 'Ereignis eröffnen', prefill: { bez: f.elements.name.value.trim(), el } });
+  if ((!fwRead() || fwIstAuftrag()) && window.FWForm) {
+    R = await window.FWForm.open({ app: 'Mehrfachereignisse', title: 'Ereignis als Einsatz erfassen', ok: 'Ereignis eröffnen', noTake: fwIstAuftrag(), prefill: { bez: f.elements.name.value.trim(), el } });
     if (!R) return;
     f.elements.name.value = R.bez; f.elements.el.value = el = R.el;
   }
   const meta = { created: Date.now(), start: parseStart(f.elements.datum.value, f.elements.beginn.value), end: null, closed: false,
     name: f.elements.name.value.trim() || 'Mehrfachereignis ' + dmy(Date.now()), el, code: newCode(), fu: f.elements.fu.value.trim(), kp: f.elements.kp.value.trim(), lage: f.elements.lage.value.trim() };
   if (R) { if (R.fw) meta.fw = R.fw; meta.ort = R.adr; if (R.lat != null) { meta.lat = R.lat; meta.lng = R.lng; } }
-  else { const FW = fwRead(); if (FW && meta.name === FW.bez) { meta.fw = 'fw-' + FW.t; meta.ort = FW.adr || ''; } }
+  else { const FW = fwRead(); if (FW && meta.name === FW.bez && !fwIstAuftrag()) { meta.fw = 'fw-' + FW.t; meta.ort = FW.adr || ''; } }
   const ueb = NEU.sel.slice(); if (ueb.length) meta.alarme = ueb.flatMap(x => x.ids);
-  const id = BE.create(meta); openE(id);
+  // ab hier alles Neue automatisch übernehmen, bis das Ereignis abgeschlossen wird
+  meta.auto = true; meta.ab = ueb.length ? Math.min(...ueb.map(x => x.t)) : meta.created; if (NEU.ign.length) meta.ignor = NEU.ign.slice();
+  if (UEBRE.test(meta.name)) meta.uebung = true;
+  S.A = []; const id = BE.create(meta); openE(id);
   log(`Ereignis eröffnet: ${meta.name}, Einsatzleiter ${el}${meta.kp ? ', KP ' + meta.kp : ''}${meta.lage ? ' – ' + meta.lage : ''}`);
-  uebernehmen(ueb); NEU.sel = [];
+  S.meta = meta; uebernehmen(ueb); NEU.sel = []; NEU.ign = []; NEU.form = false;
+  log(ueb.length ? `${ueb.length === 1 ? '1 Einsatz' : ueb.length + ' Einsätze'} übernommen; neue Einsätze ab ${hm(meta.ab)} kommen automatisch dazu` : 'Neue Einsätze kommen automatisch als Aufträge dazu');
   // Alarm, der noch auf dem TV im Depot steht und ins Ereignis übernommen wurde → beenden, damit der TV auf das Mehrfachereignis umstellt
-  const adT = ueb.flatMap(x => x.ids).filter(i => i.startsWith('ad:')).map(i => +i.slice(3));
-  if (adT.length && BE.endADAlarm) BE.endADAlarm(adT).then(ok => { if (ok) log('Alarm auf dem Bildschirm im Depot beendet (ins Ereignis übernommen)'); });
+  endAD(ueb.flatMap(x => x.ids));
   f.reset(); delete f.dataset.init; $('#startErr').textContent = ''; go('dash');
 });
 
-/* ---------- Beim Öffnen: «Neues Mehrfachereignis eröffnen?» → erhaltene Einsätze übernehmen → Angaben ---------- */
+/* ---------- Ereignis starten – nur von Hand (Bastian 2026-12-27) ----------
+   Kein automatisches Fenster mehr beim Öffnen der App. Erst «＋ Mehrfachereignis starten» → läuft schon eines? →
+   «Ab welchem Einsatz übernehmen?» (offene Einsätze + Alarme der letzten 12 Std., ältester zuoberst; «Ab hier» hakt
+   diesen und alle späteren an) → Angaben → eröffnen. Danach kommt jeder neue Einsatz von selbst als Auftrag dazu,
+   bis das Ereignis geschlossen wird (siehe «automatisch übernehmen» weiter unten). Nichts wird doppelt übernommen. */
 const H12 = 12 * 3600000;
-const NEU = { asked: false, list: [], sel: [], pick: new Set() };
+const NEU = { asked: false, list: [], sel: [], ign: [], pick: new Set(), form: false };
 const dNeu = () => $('#dNeu');
+const UEBRE = /^ÜBUNG\b/i;
 function neuShow(html) { $('#neuBody').innerHTML = html; if (!dNeu().open) dNeu().showModal(); }
 function askNeu() {
   if (NEU.asked || S.eid || S.view !== 'start' || !may('eroeffnen')) return;
@@ -652,71 +683,141 @@ function askNeu() {
   if (lauf.length) {
     neuShow(`<h3>Es läuft bereits ein Ereignis</h3><p>Damit nicht aus Versehen zwei Ereignisse laufen: Möchtest du das laufende öffnen?</p>
       <ul class="elist">${lauf.slice(0, 3).map(e => `<li><div><b>${esc(e.name || 'Ohne Bezeichnung')}</b><span>${e.el ? 'EL: ' + esc(e.el) + ' · ' : ''}seit ${dt(e.start || e.created)}</span></div><button class="pri" type="button" data-neu-open="${esc(e.id)}">Öffnen</button></li>`).join('')}</ul>
-      <div class="dbtn"><button type="button" data-neu="nein">Nein</button><button type="button" data-neu="ja">Trotzdem neues eröffnen</button></div>`);
-  } else {
-    neuShow(`<h3>Neues Mehrfachereignis eröffnen?</h3><p>Mit dem Eröffnen startet auch das Journal.</p>
-      <div class="dbtn"><button type="button" data-neu="nein">Nein</button><button class="pri" type="button" data-neu="ja">Ja, eröffnen</button></div>`);
-  }
+      <div class="dbtn"><button type="button" data-neu="nein">Abbrechen</button><button type="button" data-neu="ja">Trotzdem neues starten</button></div>`);
+  } else neuStep2();
 }
-/* gleicher Alarm aus Handy-Alarm und Alarmdisplay nur einmal zeigen */
+/* el_einsaetze → gleiche Form wie Alarme */
+function elRoh(L, ab) {
+  const now = Date.now(); ab = ab || {};
+  return L.filter(x => x.t && !x.closed && !ab['k' + x.t] && now - Math.max(x.t, x.upd || 0) < 72 * 3600e3)
+    .map(x => ({ id: 'el:' + x.id, src: 'Offener Einsatz', t: x.t, stw: x.bez || 'Einsatz', adr: x.adr || '', bem: '', lat: x.lat ?? null, lng: x.lng ?? null,
+      uebung: !!x.uebung || UEBRE.test(x.bez || ''), mf: x.mf && x.mf.eid ? x.mf : null }));
+}
+/* gleicher Einsatz aus Handy-Alarm, Alarmdisplay und «Offene Einsätze» nur einmal zeigen */
 function alarmListe(roh) {
   const out = [], norm = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim();
   for (const a of roh.sort((x, y) => (x.src === 'Handy-Alarm' ? 0 : 1) - (y.src === 'Handy-Alarm' ? 0 : 1))) {
-    const d = out.find(o => Math.abs((o.t || 0) - (a.t || 0)) < 600000 && !!o.test === !!a.test && (norm(o.stw) === norm(a.stw) || (a.adr && norm(o.adr) === norm(a.adr))));
-    if (d) { d.ids.push(a.id); d.srcs.push(a.src); if (!d.adr && a.adr) d.adr = a.adr; if (d.lat == null && a.lat != null) { d.lat = a.lat; d.lng = a.lng; } if (!d.bem && a.bem) d.bem = a.bem; continue; }
-    out.push({ id: a.id, ids: [a.id], srcs: [a.src], t: a.t, test: !!a.test, stw: a.stw || '', adr: a.adr || '', bem: a.bem || '', lat: a.lat ?? null, lng: a.lng ?? null });
+    const d = out.find(o => Math.abs((o.t || 0) - (a.t || 0)) < 600000 && !!o.test === !!a.test && !!o.uebung === !!a.uebung && (norm(o.stw) === norm(a.stw) || (a.adr && norm(o.adr) === norm(a.adr))));
+    if (d) { d.ids.push(a.id); d.srcs.push(a.src); if (!d.adr && a.adr) d.adr = a.adr; if (d.lat == null && a.lat != null) { d.lat = a.lat; d.lng = a.lng; } if (!d.bem && a.bem) d.bem = a.bem; if (!d.mf && a.mf) d.mf = a.mf; continue; }
+    out.push({ id: a.id, ids: [a.id], srcs: [a.src], t: a.t, test: !!a.test, uebung: !!a.uebung, stw: a.stw || '', adr: a.adr || '', bem: a.bem || '', lat: a.lat ?? null, lng: a.lng ?? null, mf: a.mf || null });
   }
-  return out.sort((x, y) => y.t - x.t);
+  return out.sort((x, y) => x.t - y.t);   // ältester zuerst («ab dem ersten Einsatz»)
 }
-const schonIn = a => S.list.find(e => (e.alarme || []).some(i => a.ids.includes(i)));
+const schonIn = a => S.list.find(e => e.id !== S.eid && ((e.alarme || []).some(i => a.ids.includes(i)) || (a.mf && a.mf.eid === e.id)));
 async function neuStep2() {
-  neuShow('<h3>Bereits erhaltene Einsätze übernehmen?</h3><p class="hint">Suche Alarme der letzten 12 Stunden …</p>');
-  let roh = []; try { roh = await BE.alarme(Date.now() - H12); } catch (e) {}
-  NEU.list = alarmListe(roh);
-  if (!NEU.pick.size && !NEU.sel.length) NEU.list.forEach(a => { if (!a.test && !schonIn(a)) NEU.pick.add(a.id); });
-  if (NEU.sel.length) NEU.pick = new Set(NEU.sel.map(a => a.id));
+  neuShow('<h3>Ab welchem Einsatz übernehmen?</h3><p class="hint">Suche offene Einsätze und Alarme …</p>');
+  let roh = [];
+  await Promise.all([
+    (async () => { try { if (BE.alarme) roh.push(...await BE.alarme(Date.now() - H12)); } catch (e) {} })(),
+    (async () => { try { if (BE.einsaetze) roh.push(...await BE.einsaetze()); } catch (e) {} })()]);
+  const FW = fwRead();
+  NEU.list = alarmListe(roh).map(a => ({ ...a, hier: !!(FW && a.ids.includes('el:' + (FW.el_id || 'fw' + FW.t))) }));
+  NEU.pick = new Set(NEU.sel.map(a => a.id));
   renderNeu2();
+}
+function abHier(id) {
+  const x = NEU.list.find(a => a.id === id); if (!x) return;
+  NEU.pick = new Set(NEU.list.filter(a => a.t >= x.t && !a.test && a.uebung === x.uebung && !schonIn(a)).map(a => a.id));
+  if (x.test) NEU.pick.add(x.id);
 }
 function renderNeu2() {
   const L = NEU.list;
   const li = L.map(a => { const sch = schonIn(a);
-    return `<li><label class="nchk"><input type="checkbox" data-neu-pick="${esc(a.id)}"${NEU.pick.has(a.id) ? ' checked' : ''}>
-      <span class="ntx"><strong>${hm(a.t)} · ${esc(a.stw || 'Alarm')}</strong>${a.test ? ' <span class="tag p3">Test</span>' : ''}${sch ? ` <span class="tag s-abg">schon in «${esc(sch.name || 'Ereignis')}»</span>` : ''}
-      <small>${esc(a.adr || (a.lat != null ? 'Kartenpunkt ohne Adresse' : 'ohne Adresse'))}${a.lat != null ? ' · auf der Karte' : ''} · ${dmy(a.t)} · ${esc([...new Set(a.srcs)].join(' + '))}</small></span></label></li>`; }).join('');
+    return `<li class="nrow"><label class="nchk"><input type="checkbox" data-neu-pick="${esc(a.id)}"${NEU.pick.has(a.id) ? ' checked' : ''}>
+      <span class="ntx"><strong>${hm(a.t)} · ${esc(a.stw || 'Alarm')}</strong>${a.test ? ' <span class="tag p3">Test</span>' : ''}${a.uebung ? ' <span class="tag s-bew">Übung</span>' : ''}${a.hier ? ' <span class="tag s-offen">Hier aktiv</span>' : ''}${sch ? ` <span class="tag s-abg">schon in «${esc(sch.name || 'Ereignis')}»</span>` : ''}
+      <small>${esc(a.adr || (a.lat != null ? 'Kartenpunkt ohne Adresse' : 'ohne Adresse'))} · ${dmy(a.t)} · ${esc([...new Set(a.srcs)].join(' + '))}</small></span></label>
+      ${sch ? '' : `<button type="button" class="ghost abhier" data-neu-ab="${esc(a.id)}">Ab hier</button>`}</li>`; }).join('');
   const n = L.filter(a => NEU.pick.has(a.id)).length;
-  neuShow(`<h3>Bereits erhaltene Einsätze übernehmen?</h3>
-    ${L.length ? `<p>Alarme der letzten 12 Stunden. Angehakte Einsätze werden als Aufträge ins neue Ereignis übernommen.</p><ul class="elist nlist">${li}</ul>`
-      : '<p>In den letzten 12 Stunden sind keine Alarme eingegangen' + (SY.mode === 'cloud' ? '' : ' (ohne Synchronisation sieht die App keine Alarme)') + '.</p>'}
-    <div class="dbtn"><button type="button" data-neu="zurueck">Zurück</button>${L.length ? '<button type="button" data-neu="keine">Keine übernehmen</button>' : ''}<button class="pri" type="button" data-neu="weiter">${n ? n + ' übernehmen, weiter' : 'Weiter'}</button></div>`);
+  neuShow(`<h3>Ab welchem Einsatz übernehmen?</h3>
+    ${L.length ? `<p>${L.length === 1 ? 'Dieser Einsatz ist' : 'Diese ' + L.length + ' Einsätze sind'} schon offen oder eingegangen (ältester zuoberst). Tippe <b>«Ab hier»</b> beim ersten Einsatz, der ins Ereignis gehört: Er und alle späteren werden als Aufträge übernommen. Einzelne Haken kannst du danach noch ändern.</p>
+      <ul class="elist nlist">${li}</ul>`
+      : '<p>Es sind keine offenen Einsätze und in den letzten 12 Stunden keine Alarme vorhanden' + (SY.mode === 'cloud' ? '' : ' (ohne Synchronisation sieht die App keine Einsätze)') + '.</p>'}
+    <p class="hint" style="margin:6px 0 0">Neue Einsätze kommen nach dem Start automatisch als Aufträge dazu, bis das Ereignis abgeschlossen wird.</p>
+    <div class="dbtn"><button type="button" data-neu="nein">Abbrechen</button>${L.length ? `<button type="button" data-neu="keine">${n ? 'Keine übernehmen' : 'Keine, nur neue'}</button>` : ''}<button class="pri" type="button" data-neu="weiter">${n ? n + ' übernehmen, weiter' : 'Weiter'}</button></div>`);
 }
 function neuStep3(keine) {
   NEU.sel = keine ? [] : NEU.list.filter(a => NEU.pick.has(a.id));
-  dNeu().close(); renderUeb();
-  const f = $('#fStart'); setTimeout(() => (f.elements.el.value ? f.elements.name : f.elements.el).focus(), 50);
+  // gezeigt, aber nicht gewählt → später auch nicht automatisch übernehmen
+  NEU.ign = NEU.list.filter(a => !NEU.sel.includes(a) && !schonIn(a)).flatMap(a => a.ids);
+  dNeu().close(); NEU.form = true;
+  const f = $('#fStart'), FW = fwRead();
+  // Aktiver Einsatz dieses Geräts wird selbst ein Auftrag → nicht als Name des Ereignisses vorschlagen
+  if (FW && fwIstAuftrag() && f.elements.name.value === FW.bez) f.elements.name.value = 'Mehrfachereignis ' + dmy(Date.now());
+  renderStart();
+  setTimeout(() => (f.elements.el.value ? f.elements.name : f.elements.el).focus(), 50);
 }
+const fwIstAuftrag = () => { const FW = fwRead(); return !!FW && NEU.sel.some(a => a.ids.includes('el:' + (FW.el_id || 'fw' + FW.t))); };
 function renderUeb() {
   const b = $('#startUeb'), L = NEU.sel; b.hidden = !L.length;
   b.innerHTML = L.length ? `<b>${L.length === 1 ? '1 Einsatz wird' : L.length + ' Einsätze werden'} als Auftrag übernommen</b><ul>${L.map(a => `<li>${hm(a.t)} · ${esc(a.stw || 'Alarm')} · ${esc(a.adr || 'ohne Adresse')}</li>`).join('')}</ul><button type="button" class="ghost" data-neu="aendern">Auswahl ändern</button>` : '';
 }
 dNeu().addEventListener('click', e => {
   const o = e.target.closest('[data-neu-open]'); if (o) { dNeu().close(); openE(o.dataset.neuOpen); go('dash'); return; }
+  const ab = e.target.closest('[data-neu-ab]'); if (ab) { e.preventDefault(); abHier(ab.dataset.neuAb); renderNeu2(); return; }
   const b = e.target.closest('[data-neu]'); if (!b) return; const k = b.dataset.neu;
-  if (k === 'nein') dNeu().close(); else if (k === 'ja') neuStep2(); else if (k === 'zurueck') { NEU.asked = false; dNeu().close(); askNeu(); }
+  if (k === 'nein') dNeu().close(); else if (k === 'ja') neuStep2();
   else if (k === 'keine') neuStep3(true); else if (k === 'weiter') neuStep3(false);
 });
 dNeu().addEventListener('change', e => { const c = e.target.closest('[data-neu-pick]'); if (!c) return; c.checked ? NEU.pick.add(c.dataset.neuPick) : NEU.pick.delete(c.dataset.neuPick); renderNeu2(); });
 $('#startUeb').addEventListener('click', e => { if (e.target.closest('[data-neu="aendern"]')) neuStep2(); });
 $('#bNeuAlarme').addEventListener('click', () => { if (!may('eroeffnen')) return nope(); neuStep2(); });
-/* angehakte Alarme als Aufträge ins frisch eröffnete Ereignis */
-function uebernehmen(L) {
+/* Start nur von Hand */
+function neuStart() { if (!may('eroeffnen')) return nope();
+  if (S.eid) { S.eid = null; LP.set('eid', null); S.meta = {}; S.A = []; S.res = {}; S.ci = {}; S.log = []; document.body.classList.remove('eclosed'); autoWatch(); applyRechte(); }
+  NEU.asked = false; NEU.sel = []; NEU.ign = []; NEU.pick = new Set(); NEU.form = false; go('start'); askNeu(); }
+$('#bMfStart').addEventListener('click', neuStart);
+$('#bStartAbbr').addEventListener('click', () => { NEU.form = false; NEU.sel = []; NEU.ign = []; const f = $('#fStart'); f.reset(); delete f.dataset.init; $('#startErr').textContent = ''; renderStart(); });
+/* ein Einsatz → ein Auftrag; gleiche Kennung auf allen Geräten, damit nichts doppelt entsteht */
+const auftragId = x => 'al-' + jHash(x.ids.slice().sort()[0]);
+function auftragAus(x, nr) {
   const ar = arten(), lc = s => String(s || '').toLowerCase();
+  const art = ar.find(a => lc(a) === lc(x.stw)) || x.stw || 'Alarm';
+  const adresse = x.adr || (x.lat != null ? `Kartenpunkt ${(+x.lat).toFixed(5)}, ${(+x.lng).toFixed(5)}` : 'ohne Adresse');
+  return { id: auftragId(x), nr, tEin: x.t || Date.now(), quelle: 'Alarm', art, adresse, lat: x.lat, lng: x.lng, melder: '', tel: '', text: [x.bem, x.test ? 'Test-Alarm' : ''].filter(Boolean).join(' · '), anh: [],
+    prio: null, sosi: false, status: 'offen', sub: null, assigned: [], alarm: x.ids };
+}
+const elDocs = x => x.ids.filter(i => i.startsWith('el:')).map(i => i.slice(3));
+function markEls(x) { if (BE.markEl) elDocs(x).forEach(d => BE.markEl(d, { eid: S.eid, name: S.meta.name || '', t: Date.now() })); }
+function endAD(ids) {
+  const adT = ids.filter(i => i.startsWith('ad:')).map(i => +i.slice(3));
+  if (adT.length && BE.endADAlarm) BE.endADAlarm(adT).then(ok => { if (ok) log('Alarm auf dem Bildschirm im Depot beendet (ins Ereignis übernommen)'); });
+}
+/* angehakte Einsätze als Aufträge ins frisch eröffnete Ereignis */
+function uebernehmen(L) {
   [...L].sort((x, y) => x.t - y.t).forEach((x, i) => {
-    const art = ar.find(a => lc(a) === lc(x.stw)) || x.stw || 'Alarm';
-    const adresse = x.adr || (x.lat != null ? `Kartenpunkt ${(+x.lat).toFixed(5)}, ${(+x.lng).toFixed(5)}` : 'ohne Adresse');
-    const a = { id: uid(), nr: i + 1, tEin: x.t || Date.now(), quelle: 'Alarm', art, adresse, lat: x.lat, lng: x.lng, melder: '', tel: '', text: [x.bem, x.test ? 'Test-Alarm' : ''].filter(Boolean).join(' · '), anh: [],
-      prio: null, sosi: false, status: 'offen', sub: null, assigned: [], alarm: x.ids };
-    saveA(a); log(`Auftrag ${a.nr} übernommen aus Alarm ${hm(a.tEin)} (${[...new Set(x.srcs)].join(' + ')}): ${a.art} · ${a.adresse}`);
+    const a = auftragAus(x, i + 1); S.A.push(a); saveA(a); markEls(x);
+    log(`Auftrag ${a.nr} übernommen aus ${[...new Set(x.srcs)].join(' + ')} ${hm(a.tEin)}: ${a.art} · ${a.adresse}`);
   });
+}
+/* ---------- Laufendes Ereignis: neue Einsätze automatisch übernehmen, bis es abgeschlossen wird ----------
+   Nur für Ereignisse, die so gestartet wurden (meta.auto). Übernommen wird, was ab meta.ab eingeht, kein Test-Alarm,
+   Übung nur in ein Übungs-Ereignis (und umgekehrt), nicht der eigene Einsatz (meta.fw), nichts, was schon in einem
+   Auftrag, in meta.alarme, in meta.ignor (beim Start abgewählt) oder in einem anderen Ereignis steckt. */
+const AUTO = { eid: null, off: null, roh: [], t: 0, tm: 0 };
+const mfUebung = () => !!S.meta.uebung || UEBRE.test(S.meta.name || '');
+function autoWatch() {
+  const on = SY.mode === 'cloud' && BE.watchEingang && S.eid && S.meta.created && !S.meta.closed && S.meta.auto;
+  if (!on) { if (AUTO.off) AUTO.off(); AUTO.off = null; AUTO.eid = null; return; }
+  if (AUTO.eid === S.eid) return;
+  if (AUTO.off) AUTO.off();
+  AUTO.eid = S.eid; AUTO.t = Date.now(); AUTO.roh = [];
+  AUTO.off = BE.watchEingang(S.meta.ab || S.meta.created, roh => { AUTO.roh = roh; clearTimeout(AUTO.tm); AUTO.tm = setTimeout(autoUeb, 1500); });
+}
+function autoNeu() {
+  const seit = S.meta.ab || S.meta.created, ueb = mfUebung();
+  const taken = new Set([...(S.meta.alarme || []), ...(S.meta.ignor || []), ...S.A.flatMap(a => a.alarm || [])]);
+  const own = S.meta.fw ? 'el:fw' + String(S.meta.fw).replace('fw-', '') : '';
+  return alarmListe(AUTO.roh.slice()).filter(a => a.t >= seit && !a.test && a.uebung === ueb && !a.ids.includes(own) && !a.mf
+    && !a.ids.some(i => taken.has(i)) && !S.A.some(x => x.id === auftragId(a)) && !schonIn(a));
+}
+function autoUeb() {
+  if (!S.eid || AUTO.eid !== S.eid || !S.meta.auto || S.meta.closed || !may('erfassung:bearbeiten')) return;
+  if (Date.now() - AUTO.t < 4000) { AUTO.tm = setTimeout(autoUeb, 4000); return; }   // zuerst den Stand vom Server abwarten
+  const neu = autoNeu(); if (!neu.length) return;
+  const ids = [];
+  neu.forEach(x => { const a = auftragAus(x, nextNr()); S.A.push(a); saveA(a); ids.push(...x.ids); markEls(x);
+    log(`Auftrag ${a.nr} automatisch übernommen aus ${[...new Set(x.srcs)].join(' + ')} ${hm(a.tEin)}: ${a.art} · ${a.adresse}`); });
+  S.meta.alarme = [...new Set([...(S.meta.alarme || []), ...ids])]; saveMeta(); endAD(ids); render();
 }
 
 /* ---------- 1 Dashboard ---------- */
@@ -1364,7 +1465,7 @@ $('#fS').addEventListener('submit', e => {
 $('#bSwitch').onclick = () => { $('#dS').close(); go('start'); };
 $('#eBar').addEventListener('click', e => { const b = e.target.closest('[data-eb]'); if (!b) return; const k = b.dataset.eb;
   if (k === 'close') return closeE();
-  if (k === 'neu') { NEU.asked = false; NEU.sel = []; NEU.pick = new Set(); go('start'); setTimeout(askNeu, 50); return; }
+  if (k === 'neu') { neuStart(); return; }
   if (k === 'reopen') { if (!may('eroeffnen')) return nope();
     { const sp = window.FWStatus && FWStatus.sperre(S.meta && S.meta.fw); if (sp) { banner(sp); return; } }   // zentral geschlossen/archiviert (shared/fwstatus.js)
     confirmBox('Ereignis wieder öffnen?', 'Das Ereignis läuft danach wieder: Code und QR-Code gelten wieder, der Bildschirm im Depot zeigt es an.', () => {
@@ -1700,7 +1801,7 @@ function start() {
   if (muDemo) setTimeout(() => demo(), 1500);
   BE.watchSettings(s => { S.raw = s || {}; mergeSettings(); processCheckins(); render(); publish(); });
   BE.watchStamm(d => { S.stamm = d; mergeSettings(); processCheckins(); render(); publish(); });
-  BE.watchList(l => { S.list = l; if (S.view === 'start') renderStart(); if (!NEU.asked) setTimeout(askNeu, SY.mode === 'cloud' ? 1500 : 300); });
+  BE.watchList(l => { S.list = l; if (S.view === 'start') renderStart(); });   // kein automatisches Startfenster mehr (Bastian 2026-12-27)
   const last = LP.get('eid');
   if (last && (!BE.has || BE.has(last))) { S.bootId = last; openE(last); go(LP.get('view') || 'dash'); } else go('start');
 }

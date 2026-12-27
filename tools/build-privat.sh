@@ -57,6 +57,8 @@ if len(src) == _n: raise SystemExit('build-privat: fwappcheck-Zeile nicht gefund
 # Offlinemodus der Feuerwehr (shared/fwoffline.js); die Polizei hat ihre eigenen Offline-Karten (privat/offline.js)
 _n = len(src); src = re.sub(r'<script src="shared/fwoffline\.js(\?v=[^"]*)?" defer></script>\n', '', src)
 if len(src) == _n: raise SystemExit('build-privat: fwoffline-Zeile nicht gefunden')
+# Sync-Status im Kopf (fwsync/fwsynckopf) nur Feuerwehr: die Polizei Lagekarte synchronisiert nicht
+src = re.sub(r'<script src="shared/fwsync(kopf)?\.js(\?v=[^"]*)?"></script>\n', '', src)
 # Schnellwahl-Leiste des Einsatzleiters gehört ebenfalls nur zur Feuerwehr
 src = re.sub(r'<script src="shared/fwschnell\.js(\?v=[^"]*)?" data-app="lagekarte" defer></script>\n', '', src)
 # Plattform der Feuerwehr (Name, Logo, Startort aus den Einstellungen) gilt nicht für die Polizei Lagekarte

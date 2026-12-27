@@ -143,7 +143,7 @@ window.ANLEITUNGEN = [
     kurz: 'Viele Aufträge gleichzeitig (Unwetter): erfassen, Reko, disponieren, Personal und Fahrzeuge, Handy der Trupps.',
     schritte: [
       { titel: 'Das Dashboard', text: 'Oben die Zähler: **Offen**, **Reko**, **Pendent**, **In Bewältigung**, **Nacharbeiten**, **Abgeschlossen** und **AdF verfügbar**.\n\nDarunter drei grosse Kacheln: **Auftragserfassung**, **Ereignisbewältigung** und **Personal / Fahrzeuge / Dritte**. Unten die **Dringenden Aufträge**.\n\nRechts: **Anmeldung im Depot** (Code und QR-Code), **Infos für den Bildschirm** (Laufschrift im Depot) und das **Journal**.',
-        tipp: 'Ein neues Ereignis eröffnet man auf der ersten Seite mit «Ereignis eröffnen». Alarme der letzten 12 Stunden lassen sich dabei übernehmen.',
+        tipp: 'Ein Mehrfachereignis startet nur von Hand mit «＋ Mehrfachereignis starten». Danach fragt die App, ab welchem offenen Einsatz übernommen wird («Ab hier»). Jeder neue Einsatz kommt danach automatisch als Auftrag dazu, bis das Ereignis abgeschlossen wird.',
         foto: { url: 'mehrfach/' } },
       { titel: 'Auftrag erfassen', text: 'Kachel **Auftragserfassung** (oder **+ Auftrag**) antippen:\n\n- **Eingang über**: Anruf, E-Mail, Alarm oder Andere\n- **Art des Auftrags**, z. B. Baum / Äste, Wasser im Gebäude\n- **Einsatz** oder **Dringlicher Einsatz**\n- **Adresse**, **Meldende Person**, **Telefon für Rückfragen**, **Beschreibung**\n- Anhänge: **Datei / PDF** oder **Foto aufnehmen**\n\nDann **Speichern**, **Speichern & drucken** oder **Speichern & nächster Auftrag**.',
         foto: { url: 'mehrfach/', vor: [{ klick: 'button.tile[data-go="erfassen"]' }] } },
