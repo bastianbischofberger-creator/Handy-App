@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.32.1';
+const VERSION = '1.35.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -91,6 +91,8 @@ function start() {
   F.onSnapshot(F.doc(fs, 'config', 'einsatzleiter'), d => {
     if (!d.exists() && d.metadata.fromCache) return;
     const v = d.exists() ? d.data().rh : null; S.rhStd = RH_W.includes(v) ? v : 10; S.rhSrv = true; if (!S.rhDirty) S.rhSel = S.rhStd; renderRh();
+    const fj = k => { try { const j = d.exists() ? d.data()[k] : null; return typeof j === 'string' ? JSON.parse(j) : null; } catch (e) { return null; } };
+    S.flSrv = { el: fj('felder'), fu: fj('felderFu') }; if (!S.flDirty) S.flE = null; if (S.tab === 'el') renderFl();
   }, e => console.warn('config/einsatzleiter', e));
   // Atemschutzüberwachung: Mayday-Checkliste (config/settings Feld «mayday», shared/fwmayday.js)
   F.onSnapshot(F.doc(fs, 'config', 'settings'), d => {
@@ -215,7 +217,7 @@ function render() {
   if (S.tab === 'plaene') return renderPlanR();
   if (S.tab === 'teilen') return renderTeilen();
   if (S.tab === 'wiki') return renderWiki();
-  if (S.tab === 'el') return renderRh();
+  if (S.tab === 'el') { renderFl(); return renderRh(); }
   if (S.tab === 'rapport') return renderRap();
   if (S.tab === 'asue') return renderMd();
   if (S.tab === 'hg') { renderHg(); renderBild(); return; }
@@ -636,6 +638,54 @@ $('#fRh').addEventListener('submit', async e => {
   S.rhDirty = false; S.rhStd = n; renderRh();
   el.textContent = `✓ Gespeichert: neue Einsätze starten mit ${n ? n + ' Min.' : 'Führungsrhythmus aus'}`; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
+/* Felder: Standard der Feuerwehr (Bastian 2026-12-27 «die Anordnung der Widgets (Standard) festlegen und welche geöffnet sind, welche geschlossen»).
+   Firestore config/einsatzleiter «felder» (Einsatzleiter) und «felderFu» (FU-Dashboard), je JSON { order, w, h, hide, zu, reset }.
+   Gelesen von einsatzleiter/felder.js: gilt für alle, die nie selbst umgeordnet haben; mit «reset» auch für die anderen. */
+S.flM = 'el';
+function flStart(m) { const D = window.FWFelderDef, g = D.grund(m), o = S.flSrv && S.flSrv[m];
+  if (!o || !Array.isArray(o.order)) return g;
+  const order = o.order.filter((x, i, a) => g.order.includes(x) && a.indexOf(x) === i); g.order.forEach(x => { if (!order.includes(x)) order.push(x); });
+  const w = {}, h = {}; for (const x of g.order) { w[x] = D.WS.includes(o.w && o.w[x]) ? o.w[x] : g.w[x]; h[x] = o.h && o.h[x] >= 1 && o.h[x] <= D.HMAX ? o.h[x] : g.h[x]; }
+  return { order, w, h, hide: (o.hide || []).filter(x => g.order.includes(x)), zu: (o.zu || []).filter(x => g.order.includes(x)) }; }
+function renderFl() {
+  const D = window.FWFelderDef, box = $('#flList'); if (!D || !box) return;
+  if (!S.flE) { S.flE = { el: flStart('el'), fu: flStart('fu') }; S.flDirty = false; }
+  const E = S.flE[S.flM], nm = id => (D.felder.find(f => f.id === id) || {}).name || id, dis = S.user ? '' : ' disabled';
+  $('#flWahl').innerHTML = [['el', 'Einsatzleiter'], ['fu', 'FU-Dashboard']].map(([k, t]) => `<button type="button" role="radio" aria-checked="${S.flM === k}" data-flm="${k}" class="${S.flM === k ? 'on' : ''}">${t}</button>`).join('');
+  box.innerHTML = E.order.map((id, i) => { const aus = E.hide.includes(id), zu = E.zu.includes(id);
+    return `<li data-fl="${esc(id)}" class="${aus ? 'aus' : ''}"><span class="nr">${i + 1}</span><b>${esc(nm(id))}</b>
+      <span class="bt"><button type="button" data-fa="up" aria-label="nach oben"${i ? dis : ' disabled'}>▲</button><button type="button" data-fa="dn" aria-label="nach unten"${i < E.order.length - 1 ? dis : ' disabled'}>▼</button></span>
+      <span class="op"><label><input type="checkbox" data-fa="vis"${aus ? '' : ' checked'}${dis}> Sichtbar</label>
+        <label><input type="checkbox" data-fa="auf"${zu ? '' : ' checked'}${aus || !S.user ? ' disabled' : ''}> Offen</label>
+        <label>Breite<select data-fa="w"${aus || !S.user ? ' disabled' : ''}>${D.WS.map(v => `<option value="${v}"${E.w[id] === v ? ' selected' : ''}>${D.WN[v]}</option>`).join('')}</select></label>
+        <label>Höhe<select data-fa="h"${aus || !S.user ? ' disabled' : ''}>${Array.from({ length: D.HMAX }, (_, k) => `<option value="${k + 1}"${E.h[id] === k + 1 ? ' selected' : ''}>${k + 1}</option>`).join('')}</select></label></span></li>`; }).join('');
+  // Vorschau wie auf dem iPad quer (6 Spalten), ausgeblendete fehlen, zugeklappte nur als Titelzeile
+  $('#flVor').innerHTML = E.order.filter(id => !E.hide.includes(id)).map(id => { const zu = E.zu.includes(id), h = E.h[id] * 2;
+    return `<span class="${zu ? 'zu' : ''}" style="grid-column:span ${E.w[id]};grid-row:span ${zu ? 1 : h}">${esc(nm(id))}</span>`; }).join('');
+  $('#bFlSave').disabled = !S.user; $('#bFlGrund').disabled = !S.user; $('#flAlle').disabled = !S.user;
+}
+$('#flWahl').addEventListener('click', e => { const b = e.target.closest('[data-flm]'); if (!b) return; S.flM = b.dataset.flm; renderFl(); });
+$('#flList').addEventListener('click', e => { const b = e.target.closest('button[data-fa]'); if (!b) return; const id = b.closest('[data-fl]').dataset.fl, E = S.flE[S.flM], i = E.order.indexOf(id), j = b.dataset.fa === 'up' ? i - 1 : i + 1;
+  if (j < 0 || j >= E.order.length) return; E.order.splice(i, 1); E.order.splice(j, 0, id); S.flDirty = true; $('#flErr').textContent = ''; renderFl();
+  const nb = $(`#flList [data-fl="${CSS.escape(id)}"] [data-fa="${b.dataset.fa}"]`); if (nb && !nb.disabled) nb.focus(); });
+$('#flList').addEventListener('change', e => { const c = e.target.closest('[data-fa]'); if (!c) return; const id = c.closest('[data-fl]').dataset.fl, E = S.flE[S.flM], a = c.dataset.fa;
+  if (a === 'vis') E.hide = c.checked ? E.hide.filter(x => x !== id) : [...E.hide, id];
+  if (a === 'auf') E.zu = c.checked ? E.zu.filter(x => x !== id) : [...E.zu, id];
+  if (a === 'w') E.w[id] = +c.value; if (a === 'h') E.h[id] = +c.value;
+  S.flDirty = true; $('#flErr').textContent = ''; renderFl(); });
+$('#bFlGrund').addEventListener('click', () => { S.flE[S.flM] = window.FWFelderDef.grund(S.flM); S.flDirty = true; renderFl();
+  const el = $('#flErr'); el.style.color = ''; el.textContent = 'Eingebaute Anordnung geladen. Mit «Standard speichern» übernehmen.'; });
+$('#bFlSave').addEventListener('click', async () => {
+  const el = $('#flErr'); el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Bitte zuerst anmelden.'; return; }
+  const m = S.flM, E = S.flE[m], alt = S.flSrv && S.flSrv[m], alle = $('#flAlle').checked;
+  const o = { order: E.order, w: E.w, h: E.h, hide: E.hide, zu: E.zu, reset: alle ? Date.now() : (alt && +alt.reset) || 0 };
+  el.textContent = 'Speichert …';
+  try { await F.setDoc(F.doc(fs, 'config', 'einsatzleiter'), { [m === 'fu' ? 'felderFu' : 'felder']: JSON.stringify(o), upd: Date.now(), by: S.user.email }, { merge: true }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  S.flDirty = false; $('#flAlle').checked = false;
+  el.textContent = `✓ Gespeichert: Standard für ${m === 'fu' ? 'das FU-Dashboard' : 'den Einsatzleiter'}${alle ? ', auch auf Geräten mit eigener Anordnung' : ''}`; el.style.color = 'var(--ok)'; msg('Gespeichert');
+});
 /* Rapporte: Standard-Folien pro Rapportart (Firestore config/rapport { vorlagen: { absprache|lage|schluss: { folien: [{ typ, titel, text }] } } }).
    Bastian 2026-12-23: «Wo kann ich die Standardpositionen und deren Titel als Grundeinstellung tätigen?» Gelesen von der App «Rapporte». */
 S.rpArt = 'absprache';
@@ -994,9 +1044,9 @@ function renderBenutzer() {
   warn($('#bWarn'));
   const own = (window.FWZugriff ? FWZugriff.OWNER : []).map(e => `<li><span class="tx"><b>${esc(e)}</b><small>Administrator · immer alle Apps (kann nicht gesperrt werden)</small></span></li>`);
   const rows = S.benutzer.map(b => { const rs = rollenVon(b).map(rolle).filter(Boolean), r = rs.length ? { name: rs.map(x => x.name).join('», «') } : null;
-    const art = b.funktionen === true ? '<b>iPad der Feuerwehr</b> (Funktion wählen)' : r ? (rs.length > 1 ? 'Rollen «' : 'Rolle «') + esc(r.name) + '»' : '<span style="color:var(--red)">keine Rolle</span>';
+    const art = b.funktionen === true ? '<b>Gemeinschaftslogin</b> (Funktion wählen)' : r ? (rs.length > 1 ? 'Rollen «' : 'Rolle «') + esc(r.name) + '»' : '<span style="color:var(--red)">keine Rolle</span>';
     return `<li class="${b.aktiv === false ? 'off' : ''}"><span class="tx"><b>${esc(b.name || b.id)}</b><small>${esc(b.id)} · ${art}${b.aktiv === false ? ' · <b>gesperrt</b>' : ''}</small></span><button type="button" data-bp="${esc(b.id)}" title="Schickt eine E-Mail zum Passwort neu setzen">Passwort-Mail</button><button type="button" data-be="${esc(b.id)}">Bearbeiten</button><button type="button" class="danger" data-bd="${esc(b.id)}" aria-label="Löschen">✕</button></li>`; });
-  $('#bList').innerHTML = own.join('') + (rows.join('') || '<li class="empty" style="justify-content:center">Noch keine weiteren Konten. Mit «+ Neues Konto» ein iPad der Feuerwehr oder eine Person erfassen.</li>');
+  $('#bList').innerHTML = own.join('') + (rows.join('') || '<li class="empty" style="justify-content:center">Noch keine weiteren Konten. Mit «+ Neues Konto» ein Gemeinschaftslogin oder eine Person erfassen.</li>');
 }
 const need = () => { if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return false; } return true; };
 // Rolle bearbeiten
@@ -1187,13 +1237,13 @@ $('#bList').addEventListener('click', e => {
   if (dl) { const b = S.benutzer.find(x => x.id === dl.dataset.bd); if (!b || !need()) return;
     confirmBox('Benutzer löschen?', `«${b.name || b.id}» kann danach keine App mehr öffnen. (Das Konto selbst bleibt in Firebase und kann später wieder eine Rolle bekommen.)`, () => F.deleteDoc(F.doc(fs, 'benutzer', b.id)).then(() => msg('Gelöscht'), fail)); }
 });
-/* ---------- Funktionen fürs Standardlogin (config/funktionen) ---------- */
+/* ---------- Funktionen fürs Gemeinschaftslogin (config/funktionen) ---------- */
 // Gespeicherte Liste, sonst die Startliste (Bastians neun Funktionen); S.fkE = Entwurf, solange nicht gespeichert
 const fkListe = () => S.fkE || (S.fkSrv && Array.isArray(S.fkSrv.liste) ? S.fkSrv.liste : (window.FWZugriff && FWZugriff.FKT_START) || []).map(x => ({ ...x }));
 function fkHinweise(L) {
   const out = [], ohne = L.filter(f => !f.rolle || !rolle(f.rolle));
   if (ohne.length) out.push(`${ohne.length === L.length ? 'Noch keine Funktion hat eine Rolle' : ohne.length === 1 ? 'Diese Funktion hat noch keine Rolle' : 'Diese Funktionen haben noch keine Rolle'}: ${ohne.map(f => f.kurz || '?').join(', ')}. Bei der passenden Rolle «Bearbeiten» und die Funktion ankreuzen.`);
-  if (!S.benutzer.some(b => b.funktionen === true)) out.push('Noch kein iPad-Konto: unter «Benutzer» › «+ Neues Konto» › «iPad der Feuerwehr».');
+  if (!S.benutzer.some(b => b.funktionen === true)) out.push('Noch kein Gemeinschaftslogin: unter «Benutzer» › «+ Neues Konto» › «Gemeinschaftslogin».');
   return out;
 }
 // Bastian 2026-12-26: nur EINE Liste (Rollen). Funktionen stehen bei der Rolle; anlegen / umbenennen im Fenster «Funktionen».
@@ -1237,7 +1287,7 @@ $('#fFk').addEventListener('submit', async e => {
 });
 $('#fkDel').onclick = () => {
   const L = fkListe(), f = L[S.fkI]; if (!f) return; $('#dFk').close();
-  confirmBox('Funktion löschen?', `«${f.kurz}» erscheint danach nicht mehr bei der Auswahl auf dem iPad.`, () => { L.splice(L.indexOf(f), 1); fkSpeichern(L, 'Funktion gelöscht'); });
+  confirmBox('Funktion löschen?', `«${f.kurz}» erscheint danach nicht mehr bei der Auswahl im Gemeinschaftslogin.`, () => { L.splice(L.indexOf(f), 1); fkSpeichern(L, 'Funktion gelöscht'); });
 };
 $('#bFkPv').onclick = () => { if (window.FWZugriff && FWZugriff.vorschau) FWZugriff.vorschau(S.rollen, n => msg(`Vorschau beendet – gewählt wäre «${n}». Nichts gespeichert.`), fkListe()); };
 /* ---------- Sammelrolle fürs iPad-Login (rollen/standardlogin) ----------
@@ -1253,7 +1303,7 @@ async function stdSyncJetzt() {
   const u = FWZugriff.vereinen(rs, false), a = S.stdRolle;
   try {
     if (!a || JSON.stringify([...(a.apps || [])].sort()) !== JSON.stringify(u.apps) || sortiert(a.rechte) !== sortiert(u.rechte)) {
-      const v = { name: 'iPad-Konto (automatisch aus den Funktionen)', auto: true, apps: u.apps, rechte: u.rechte, upd: Date.now(), by: S.user.email };
+      const v = { name: 'Gemeinschaftslogin (automatisch aus den Funktionen)', auto: true, apps: u.apps, rechte: u.rechte, upd: Date.now(), by: S.user.email };
       await F.setDoc(F.doc(fs, 'rollen', STD), v); S.stdRolle = { id: STD, ...v };
     }
     for (const b of S.benutzer) if (b.funktionen === true && !(Array.isArray(b.rollen) && b.rollen.length === 1 && b.rollen[0] === STD))

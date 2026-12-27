@@ -515,7 +515,6 @@
     let viewOnly = false; // geteilte Lage «Nur ansehen»: nichts ändern, nichts speichern
     // Kachel «Kartendruck» auf der Startseite (Link …/#druck): nur Karte mit Einsatzort, nichts speichern
     let printOnly = false;
-    let printAuto = false; // PDF wurde beim Öffnen automatisch erstellt
 
     function load() {
       try {
@@ -3372,10 +3371,8 @@
       if (FW && FW.lat != null) {
         drawing.pin = { latitude: FW.lat, longitude: FW.lng, label: FW.adr || '' };
         map.setView([FW.lat, FW.lng], 17, { animate: false });
+        // Einsatz mit Adresse: Rahmen zeigen, PDF erst auf «PDF erstellen» (Bastian 2026-12-27)
         startPrint();
-        // Einsatz mit Adresse: PDF gleich erstellen (zuletzt gewähltes Format und Massstab)
-        printAuto = true;
-        setTimeout(makePrintPdf, 400);
       } else {
         // Rahmen schon zeigen, darüber die Adresssuche (Adresse des Einsatzes schon eingetragen)
         startPrint();
@@ -3729,11 +3726,9 @@
       const mb = (file.size / 1e6).toFixed(1).replace('.', ',');
       document.getElementById('shareImg').src = previewUrl;
       const p = printOpts.paper;
-      document.getElementById('shareNote').textContent = (printAuto ? 'Automatisch vorbereitet für den Einsatz (' + p + ' ' + (printOpts.quer ? 'quer' : 'hoch') + ', 1:' + printOpts.scale + ', ' + PRINT_ART[printOpts.art] + '). Ändern: «Schliessen». ' : '')
-        + p + '-PDF (' + mb + ' MB). '
+      document.getElementById('shareNote').textContent = p + '-PDF (' + mb + ' MB). '
         + (p === 'A1' ? 'Zum Drucken an einen Plotter oder Copy-Shop schicken' : 'Auf ' + p + '-Papier drucken') + ' und «Tatsächliche Grösse / 100 %» wählen, damit der Massstab stimmt.'
         + (missing ? ' Achtung: ' + missing + ' Kartenstücke fehlen (grau).' : '');
-      printAuto = false;
       const btns = document.getElementById('shareButtons');
       btns.innerHTML = '';
       btns.classList.remove('wrap');
