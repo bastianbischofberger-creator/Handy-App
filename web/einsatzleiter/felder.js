@@ -24,8 +24,8 @@
     { id: 'fkt', name: 'Namen zu Funktionen', app: null, w: 2, h: 2 },   // Standardlogin: FU gibt den Funktionen (FU 1 …) die Namen (Bastian 2026-12-26)
     { id: 'pendenzen', name: 'Pendenzen', app: null, w: 2, h: 2 },
     { id: 'notizen', name: 'Notizen', app: null, w: 2, h: 2 },
-    { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 2 },
-    { id: 'cllog', name: 'Journal Checklisten', app: 'checkliste', w: 2, h: 1 }
+    { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 2 }
+    // «Journal Checklisten» entfernt (Bastian 2026-12-27): jedes Häkchen steht mit Zeit im Journal und in der Checkliste selbst
   ];
   const BASIS = FELDER.map(f => ({ ...f }));   // eingebaute Grössen (für Einstellungen › Einsatzleiter › Felder)
   /* Dashboard «Führungsunterstützung» (web/fu, gleiches Programm): eigene Anordnung. Standard (Bastian 2026-12-23):
