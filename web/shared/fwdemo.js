@@ -1,5 +1,14 @@
-/* Demo-Modus für alle FW-RTL-Apps (Startseite → Knopf «Demo»).
-   - Läuft NUR auf diesem Gerät. Nichts geht an den Server (Firebase) oder an andere Geräte.
+/* Demo-Modus für alle FW-RTL-Apps (Startseite → «Einsatz auslösen › Demo», Einstellungen › Muster / Demo).
+   - Start und Ende gelten für ALLE angemeldeten Geräte (Bastian 2026-12-27): Firestore config/demo
+     { on, id, t0, bis, plan, real } sagt, welche Demo läuft. Jedes Gerät spielt dieselben Beispielfälle
+     (gleicher Ort, gleicher Zeitablauf ab t0) aber in seinem EIGENEN Speicher. Eingaben im Demo bleiben auf dem Gerät.
+   - Ort zufällig: einer der Musterpläne oder einer der echten Einsatzpläne (nur gelesen, nie verändert; die Kopie liegt im Demo-Speicher).
+   - Ein echter Einsatz hat immer Vorrang: Ein Gerät mit offenem Einsatz oder Übung wechselt nie von selbst ins Demo.
+     Kommt ein neuer echter Einsatz (el_einsaetze) oder Alarm (ad_state/current), endet die Demo auf allen Geräten.
+     Nach 4 Std. endet sie von selbst. Alarmdisplay-TV und Handy-Alarm machen nie mit.
+   - Übung (Bastian 2026-12-27 «gilt auch bei einer Übung»): Gerät in einer Übung wechselt bei einem neuen echten Einsatz
+     zu diesem Einsatz. Die Übung bleibt offen (schliessen wie gewohnt von Hand).
+   - Die Demo-Daten gehen nie an den Server: nur config/demo (wer, wann, wo) wird geschrieben.
    - Eigener Speicher: alle Einträge im localStorage bekommen im Demo den Vorsatz «demo:»,
      die echten Daten (aktiver Einsatz, Einstellungen, Zwischenspeicher) bleiben unberührt.
    - Statt Firebase bekommen die Apps eine Nachbildung im Speicher (FWDemo.modules()),
@@ -13,7 +22,9 @@ let LS = null; try { LS = window.localStorage; } catch (e) {}
 const rget = k => { try { return RAW.get.call(LS, k); } catch (e) { return null; } };
 const rset = (k, v) => { try { RAW.set.call(LS, k, v); return true; } catch (e) { return false; } };
 const rrem = k => { try { RAW.rem.call(LS, k); } catch (e) {} };
-const K = { on: 'fw-demo', db: 'fw-demo-db', lock: 'fw-demo-lock' }, NS = 'demo:';
+const K = { on: 'fw-demo', db: 'fw-demo-db', lock: 'fw-demo-lock', skip: 'fw-demo-skip', note: 'fw-demo-note', ueb: 'fw-demo-uebwechsel' }, NS = 'demo:';
+const KEEP = [K.skip, K.note, K.ueb];          // bleiben beim Beenden stehen
+const DAUER = 4 * 3600e3;                       // vergessene Demo endet von selbst
 let cfg = null; try { cfg = JSON.parse(rget(K.on)); } catch (e) {}
 const ON = !!(cfg && cfg.t0) && !(window.LAGE_CFG && window.LAGE_CFG.privat);   // Polizei-Lagekarte nie im Demo
 const here = document.currentScript ? document.currentScript.src : location.href;
@@ -29,10 +40,12 @@ if (ON && LS) {
 
 /* ---------- Start / Ende ---------- */
 function start(opt) {
-  stopClean();
-  const t0 = Date.now();
-  // opt.plan: Demo-Einsatz bei diesem Musterplan (Einstellungen › Muster / Demo)
-  rset(K.on, JSON.stringify({ t0, id: Math.random().toString(36).slice(2, 8), ...(opt && typeof opt.plan === 'string' ? { plan: opt.plan } : {}) }));
+  opt = opt || {}; stopClean();
+  const t0 = +opt.t0 || Date.now();
+  // opt.plan: Demo-Einsatz bei diesem Plan (Musterplan-Id oder Id eines echten Plans, dann mit opt.real)
+  // opt.grp: gilt für alle Geräte (config/demo), opt.id: Kennung dieser Demo
+  rset(K.on, JSON.stringify({ t0, id: String(opt.id || Math.random().toString(36).slice(2, 8)), bis: +opt.bis || t0 + DAUER, joined: Date.now(),
+    ...(typeof opt.plan === 'string' && opt.plan ? { plan: opt.plan } : {}), ...(opt.real && typeof opt.real === 'object' ? { real: opt.real } : {}), ...(opt.grp ? { grp: true } : {}) }));
   // ein paar Geräte-Einstellungen vorbelegen, damit keine Fragen kommen
   const pre = { 'journal-prefs': JSON.stringify({ name: 'Demo-Journalführer' }), 'asue-prefs': JSON.stringify({ dev: 'Atemschutzüberwacher' }), 'mf-prefs': JSON.stringify({ eid: 'demo-mf', view: 'dash', dev: 'Demo-KP' }) };
   for (const [k, v] of Object.entries(pre)) rset(NS + k, v);
@@ -40,7 +53,7 @@ function start(opt) {
 function stopClean() {
   if (!LS) return;
   const del = [];
-  try { for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (k && (k.startsWith(NS) || k.startsWith('fw-demo'))) del.push(k); } } catch (e) {}
+  try { for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (k && (k.startsWith(NS) || k.startsWith('fw-demo')) && !KEEP.includes(k)) del.push(k); } } catch (e) {}
   del.forEach(rrem);
 }
 function stop() { stopClean(); }
@@ -225,9 +238,10 @@ function boot() {
   if (ready) return ready;
   ready = (async () => {
     if (!window.FWCL) await loadScript(base + 'fwcl.js?v=1');
-    if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=7');
+    if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=8');
     if (!window.FWMusterWiki) await loadScript(base + 'fwmusterwiki.js?v=1').catch(() => {});
     if (!window.FWStamm) await loadScript(base + 'fwstamm.js?v=3').catch(() => {});
+    if (cfg.real && window.FWMuster && FWMuster.addReal) { FWMuster.addReal(cfg.real); planMin(cfg.real); }
     await loadScript(base + 'fwdemo-szenario.js?v=9');
     if (window.FWDemoSzenario) { steps = window.FWDemoSzenario.build(cfg.t0, { base, plan: cfg.plan || '' }).sort((a, b) => a.at - b.at); runDue(); setInterval(runDue, 5000); }
   })();
@@ -246,39 +260,256 @@ const CSS = `
 #fwDemoDlg button{font:600 16px Barlow,sans-serif;min-height:46px;padding:8px 16px;border-radius:8px;border:1px solid #d8d4ce;background:#f7f6f4;color:#16181a;cursor:pointer}
 #fwDemoDlg button.pri{background:#c8102e;border-color:#c8102e;color:#fff}
 @media print{#fwDemoFrame,#fwDemoBtn{display:none}}`;
-function dialog(title, html, okText, onOk) {
+const CSS2 = `
+#fwDemoToast{position:fixed;z-index:2147483647;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));max-width:min(560px,92vw);background:#16181a;color:#fff;border:3px solid #f2b705;border-radius:12px;padding:12px 16px;font:600 16px/1.35 Barlow,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4);display:flex;gap:12px;align-items:center}
+#fwDemoToast button{flex:none;min-height:40px;border:0;border-radius:8px;background:#f2b705;color:#16181a;font:700 15px Barlow,sans-serif;padding:6px 14px;cursor:pointer}
+#fwDemoDlg button:disabled{opacity:.55;cursor:default}
+#fwDemoDlg .st{margin-top:10px;font-weight:600}`;
+let css2 = false;
+const addCss2 = () => { if (css2) return; css2 = true; const st = document.createElement('style'); st.textContent = (ON ? '' : CSS) + CSS2; document.head.appendChild(st); };   // ohne Demo: auch die Fenster-Stile
+/* Fenster mit Knöpfen: btns = [{ t: Text, pri: true, run: async (setStatus) => {…} }] (Abbrechen kommt dazu) */
+function dialog(title, html, btns) {
+  addCss2();
   let d = document.getElementById('fwDemoDlg');
   if (!d) { d = document.createElement('dialog'); d.id = 'fwDemoDlg'; document.body.appendChild(d); }
-  d.innerHTML = `<h3>${title}</h3><div>${html}</div><div class="bt"><button type="button" data-x>Abbrechen</button><button type="button" class="pri" data-ok>${okText}</button></div>`;
-  d.querySelector('[data-x]').onclick = () => d.close();
-  d.querySelector('[data-ok]').onclick = () => { d.close(); onOk(); };
-  d.onclick = e => { if (e.target === d) d.close(); };
-  if (d.showModal) d.showModal(); else if (confirm(title)) onOk();
+  d.innerHTML = `<h3>${title}</h3><div>${html}</div><div class="st" data-st></div><div class="bt"><button type="button" data-x>Abbrechen</button>${btns.map((b, i) => `<button type="button" data-i="${i}"${b.pri ? ' class="pri"' : ''}>${b.t}</button>`).join('')}</div>`;
+  let busy = false;
+  const st = d.querySelector('[data-st]'), all = () => d.querySelectorAll('button');
+  d.querySelector('[data-x]').onclick = () => { if (!busy) d.close(); };
+  d.querySelectorAll('[data-i]').forEach(el => el.onclick = async () => {
+    busy = true; all().forEach(x => x.disabled = true);
+    try { await btns[+el.dataset.i].run(t => { st.textContent = t; }); } catch (e) { console.warn('Demo', e); }
+    busy = false; all().forEach(x => x.disabled = false); if (d.open) d.close();
+  });
+  d.onclick = e => { if (e.target === d && !busy) d.close(); };
+  d.oncancel = e => { if (busy) e.preventDefault(); };
+  if (d.showModal) d.showModal(); else if (confirm(title)) btns[btns.length - 1].run(() => {});
 }
-function askStop() {
-  dialog('Demo beenden?', 'Alle Beispieldaten werden auf diesem Gerät gelöscht. Danach sind wieder deine echten Daten zu sehen – sie wurden im Demo nicht verändert.', 'Demo beenden', () => {
-    stop(); const st = new URL('../start/', base).href; if (/\/start\/?$/.test(location.pathname.replace(/index\.html$/, ''))) location.reload(); else location.href = st;
+function toast(text) {
+  const go = () => {
+    addCss2(); let t = document.getElementById('fwDemoToast'); if (t) t.remove();
+    t = document.createElement('div'); t.id = 'fwDemoToast'; t.setAttribute('role', 'status');
+    const sp = document.createElement('span'); sp.textContent = text; const b = document.createElement('button'); b.type = 'button'; b.textContent = 'OK'; b.onclick = () => t.remove();
+    t.append(sp, b); document.body.appendChild(t); setTimeout(() => t.remove(), 20000);
+  };
+  if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
+}
+const toStart = () => { const st = new URL('../start/', base).href; if (/\/start\/?$/.test(location.pathname.replace(/index\.html$/, ''))) location.reload(); else location.href = st; };
+// Demo auf diesem Gerät beenden; text erscheint danach als Hinweis
+function endeHier(text, skip) {
+  const id = cfg && cfg.id; stop();
+  if (skip && id) rset(K.skip, id);
+  if (text) rset(K.note, text);
+  toStart();
+}
+
+/* ---------- 5. Verbindung zu den echten Daten: welche Demo läuft auf allen Geräten, kommt ein echter Einsatz? ---------- */
+// Eigene Firebase-App «fwdemo-w» (stört die Datenbank der Seite nicht), Anmeldung von der Seite übernommen und auf dem Gerät gemerkt
+const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const FB_CFG = { apiKey: 'AIzaSyAUV3mBtsPkXjf4by7VXVARBoCIZffsjHw', authDomain: 'asue-e0f21.firebaseapp.com', projectId: 'asue-e0f21', storageBucket: 'asue-e0f21.firebasestorage.app', messagingSenderId: '699558716705', appId: '1:699558716705:web:71049c0b29ef0d4b160a60' };
+const FAM = ['[DEFAULT]', 'journal', 'mehrfach', 'schicht'];
+const NOJOIN = /\/(alarm\/anzeige|aufgebot\/handy)\.html$/.test(location.pathname);   // TV und Handy-Alarm: nie ins Demo
+const UEB = /^ÜBUNG\b/i, ALT = 72 * 3600e3;
+const W = { F: null, fs: null, user: null, wait: [] };
+const jget = k => { try { return JSON.parse(rget(k)); } catch (e) { return null; } };
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('Zeitüberschreitung')), ms))]);
+function verbunden(ms) {
+  if (W.user) return Promise.resolve(W);
+  return new Promise(ok => { const f = () => ok(W.user ? W : null); W.wait.push(f); setTimeout(f, ms); });
+}
+// Einsatz dieses Geräts (echte Daten, nicht im Demo-Speicher)
+function geraetEinsatz() {
+  const e = jget('fw-einsatz'); if (!e || !e.t || Date.now() - e.t > ALT) return null;
+  const abs = jget('fw-abschluss') || {}; if (abs['k' + e.t] || e.closed) return null;
+  return e;
+}
+const istUebung = e => !!(e && (e.uebung || UEB.test(e.bez || '')));
+function echteOffen(docs) {
+  const abs = jget('fw-abschluss') || {};
+  return docs.filter(x => x.t && !x.closed && !x.uebung && !x.demo && !UEB.test(x.bez || '') && !/^DEMO\b/.test(x.bez || '') && !abs['k' + x.t] && Date.now() - x.t < ALT);
+}
+function onDemoDoc(d) {
+  const live = !!(d && d.on && d.id && d.t0 && Date.now() < (+d.bis || d.t0 + DAUER));
+  if (ON) {
+    if (!cfg.grp) return;                                  // ohne Verbindung gestartet: gilt nur hier
+    if (live && d.id === cfg.id) return;
+    if (live) { beitreten(d); return; }                         // neue Demo auf einem anderen Gerät gestartet
+    endeHier(d && d.grund === 'einsatz' ? `Echter Einsatz «${d.bez || ''}»: Die Demo wurde auf allen Geräten beendet.` : d && d.grund === 'alarm' ? `Echter Alarm «${d.bez || ''}»: Die Demo wurde auf allen Geräten beendet.` : 'Die Demo wurde auf allen Geräten beendet.');
+    return;
+  }
+  if (!live || NOJOIN || rget(K.skip) === d.id) return;
+  if (geraetEinsatz()) return;                             // echter Einsatz oder Übung auf diesem Gerät: nie ins Demo
+  if (d.t0 && Date.now() - (+d.start || d.t0) > DAUER) return;
+  beitreten(d);
+}
+function beitreten(d) {
+  start({ t0: d.t0, id: d.id, bis: d.bis, plan: d.plan || '', real: d.real || null, grp: true });
+  rset(K.note, 'Die Demo wurde auf einem anderen Gerät gestartet. Beenden oben mit «DEMO beenden».');
+  toStart();
+}
+async function endeAlle(grund, bez) {
+  if (W.fs && cfg) { try { await withTimeout(W.F.setDoc(W.F.doc(W.fs, 'config', 'demo'), { on: false, id: cfg.id, ende: Date.now(), grund, bez: String(bez || '').slice(0, 120), by: (W.user && W.user.email) || '' }), 5000); return true; } catch (e) { console.warn('Demo beenden', e); } }
+  return false;
+}
+let vorrang = false;
+function onEinsaetze(docs) {
+  const neu = echteOffen(docs);
+  if (ON) {
+    const e = neu.find(x => x.t > cfg.t0);
+    if (!e || vorrang) return; vorrang = true;
+    endeAlle('einsatz', e.bez).then(() => endeHier(`Echter Einsatz «${e.bez || 'ohne Namen'}»: Die Demo wurde auf allen Geräten beendet.`));
+    return;
+  }
+  // Übung auf diesem Gerät + neuer echter Einsatz → zum Einsatz wechseln (die Übung bleibt offen)
+  const g = geraetEinsatz(); if (!istUebung(g) || NOJOIN) return;
+  const e = neu.filter(x => x.t > g.t).sort((a, b) => b.t - a.t)[0];
+  if (!e || rget(K.ueb) === e.id) return;
+  rset(K.ueb, e.id);
+  try { localStorage.setItem('fw-einsatz', JSON.stringify({ bez: e.bez || 'Einsatz ohne Namen', adr: e.adr || '', el: e.el || '', lat: e.lat ?? null, lng: e.lng ?? null, t: e.t, quelle: 'Startseite', el_id: e.id })); } catch (x) {}
+  rset(K.note, `Echter Einsatz «${e.bez || 'ohne Namen'}»: Dieses Gerät ist von der Übung zum Einsatz gewechselt. Die Übung ist noch offen.`);
+  setTimeout(() => location.reload(), 300);
+}
+function onAlarm(a) {
+  if (!ON || vorrang || !a || !a.aktiv || a.test || !a.t || a.t <= cfg.t0 || Date.now() > (+a.bis || a.t + 30 * 60000)) return;
+  vorrang = true;
+  endeAlle('alarm', a.stw).then(() => endeHier(`Echter Alarm «${a.stw || ''}»: Die Demo wurde auf allen Geräten beendet.`));
+}
+/* Echten Plan (nur lesen) in den Demo-Speicher kopieren, PDF nur solange der Gerätespeicher reicht */
+const PDF_MAX = 800000;           // Zeichen (≈ 0,6 MB PDF) – der Demo-Speicher liegt im Browser (localStorage, etwa 5 MB)
+function planMin(r) {
+  const p = 'pl_objekte/' + r.id; if (db().d[p]) return;
+  put(p, { name: r.name || 'Einsatzplan', typ: r.typ || '', adr: r.adr || '', gemeinde: '', lat: r.lat, lng: r.lng, radius: r.radius || 50, geo: r.geo || 'punkt', line: r.line || [],
+    stand: r.stand || '', tags: r.tags || [], bem: '', trig: r.trig || '', upd: Date.now(), by: 'Demo', created: Date.now(), pdf: null, pdfs: [], demoKopie: 1 });
+}
+let kopiert = false;
+async function planKopie() {
+  if (kopiert || !ON || !cfg.real || !W.fs) return; kopiert = true;
+  const id = cfg.real.id, p = 'pl_objekte/' + id, cur = db().d[p];
+  if (cur && cur.demoKopie === 2) return;
+  try {
+    const F = W.F, s = await withTimeout(F.getDoc(F.doc(W.fs, 'pl_objekte', id)), 15000); if (!s.exists()) return;
+    const d = s.data(), docs = (Array.isArray(d.pdfs) && d.pdfs.length ? d.pdfs : d.pdf ? [d.pdf] : []).filter(x => x && x.v != null);
+    let ch = []; if (docs.length) { const q = await withTimeout(F.getDocs(F.collection(W.fs, 'pl_objekte', id, 'chunks')), 30000); ch = q.docs.map(x => ({ id: x.id, d: x.data() })); }
+    let sum = 0; const ok = [];
+    for (const m of docs) {
+      const teile = ch.filter(c => c.d && c.d.v === m.v && typeof c.d.d === 'string').sort((a, b) => a.id < b.id ? -1 : 1), n = teile.reduce((s2, c) => s2 + c.d.d.length, 0);
+      if (!teile.length || sum + n > PDF_MAX) continue;
+      sum += n; ok.push(m); teile.forEach(c => put(p + '/chunks/' + c.id, { d: c.d.d, v: c.d.v }));
+    }
+    put(p, { ...d, pdf: ok[0] || null, pdfs: ok, demoKopie: 2 });
+    flush();
+    if (!rget(K.db) || JSON.parse(rget(K.db)).d[p].demoKopie !== 2) throw new Error('Speicher voll');
+    if (window.FWMuster && FWMuster.addReal) FWMuster.addReal({ ...cfg.real, pdf: ok.length > 0 });
+  } catch (e) {
+    console.warn('Demo: echter Plan', e); if (!/Speicher/.test(e && e.message)) kopiert = false;   // ohne Verbindung: später nochmals
+    // Speicher voll o. Ä.: ohne PDF weiter
+    Object.keys(db().d).filter(k => k.startsWith(p + '/chunks/')).forEach(k => put(k, null)); flush();
+  }
+}
+async function waechter() {
+  if (window.LAGE_CFG && LAGE_CFG.privat) return;
+  let appM, Au, F;
+  try { [appM, Au, F] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]); } catch (e) { return; }
+  const app = appM.getApps().find(a => a.name === 'fwdemo-w') || appM.initializeApp(FB_CFG, 'fwdemo-w');
+  const auth = Au.getAuth(app), fs = F.getFirestore(app); W.F = F; W.fs = fs;
+  // Anmeldung der Seite übernehmen (gleiches Konto wie Startseite/Apps), Abmelden ebenso
+  let t0 = Date.now(), src = null;
+  const such = () => {
+    src = appM.getApps().find(a => FAM.includes(a.name));
+    if (src) {
+      Au.onAuthStateChanged(Au.getAuth(src), u => {
+        if (u && !u.isAnonymous) { if (!auth.currentUser || auth.currentUser.uid !== u.uid) Au.updateCurrentUser(auth, u).catch(() => {}); }
+        else if (!u && auth.currentUser) Au.signOut(auth).catch(() => {});
+      });
+    } else if (Date.now() - t0 < 60000) setTimeout(such, 1500);
+  };
+  such();
+  let subs = [];
+  Au.onAuthStateChanged(auth, u => {
+    subs.forEach(f => f()); subs = [];
+    W.user = u && !u.isAnonymous ? u : null;
+    if (!W.user) return;
+    W.wait.splice(0).forEach(f => f());
+    const err = e => console.warn('Demo-Verbindung', e && e.code);
+    subs.push(F.onSnapshot(F.doc(fs, 'config', 'demo'), s => { if (!s.metadata.fromCache) onDemoDoc(s.exists() ? s.data() : null); }, err));
+    subs.push(F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(5)), s => { if (!s.metadata.fromCache) onEinsaetze(s.docs.map(x => ({ id: x.id, ...x.data() }))); }, err));
+    if (ON) subs.push(F.onSnapshot(F.doc(fs, 'ad_state', 'current'), s => { if (!s.metadata.fromCache && s.exists()) onAlarm(s.data()); }, err));
+    if (ON && cfg.real) (ready || Promise.resolve()).then(planKopie);
   });
 }
+
+/* ---------- 6. Starten (zufälliger Ort, alle Geräte) und Beenden ---------- */
+// Ort zufällig: Musterpläne + echte Einsatzpläne (ohne Muster/Test/befristete)
+async function zufall() {
+  if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=8');
+  const pool = (window.FWMuster ? FWMuster.list : []).map(o => ({ plan: o.id, real: null }));
+  if (W.fs) {
+    try {
+      const q = await withTimeout(W.F.getDocs(W.F.collection(W.fs, 'pl_objekte')), 8000);
+      q.docs.forEach(x => { const d = x.data();
+        if (d.muster || d.test || typeof d.bis === 'number' || typeof d.lat !== 'number' || typeof d.lng !== 'number') return;
+        pool.push({ plan: x.id, real: { id: x.id, name: String(d.name || '').slice(0, 120), typ: String(d.typ || '').slice(0, 60), adr: String(d.adr || '').slice(0, 160), lat: d.lat, lng: d.lng,
+          radius: +d.radius || 50, geo: d.geo === 'linie' ? 'linie' : 'punkt', line: Array.isArray(d.line) ? d.line.slice(0, 400).filter(p => p && typeof p.la === 'number').map(p => ({ la: p.la, lo: p.lo })) : [],
+          tags: Array.isArray(d.tags) ? d.tags.slice(0, 20).map(String) : [], trig: String(d.trig || '').slice(0, 80), stand: String(d.stand || '').slice(0, 20),
+          pdf: !!((Array.isArray(d.pdfs) && d.pdfs.length) || d.pdf) } }); });
+    } catch (e) { console.warn('Demo: Einsatzpläne', e); }
+  }
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : { plan: '', real: null };
+}
+// opt.plan: bestimmter Musterplan (Einstellungen › Muster / Demo), sonst zufällig. → { grp, ort }
+async function startAll(opt, status) {
+  opt = opt || {}; const say = status || (() => {});
+  say('Verbindung wird geprüft …');
+  const w = await verbunden(5000);
+  say('Ort wird gewählt …');
+  if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=8');
+  const pick = opt.plan ? { plan: opt.plan, real: null } : await zufall();
+  const t0 = Date.now(), id = Math.random().toString(36).slice(2, 10), bis = t0 + DAUER;
+  let grp = false;
+  if (w) { say('Demo wird auf allen Geräten gestartet …');
+    try { await withTimeout(W.F.setDoc(W.F.doc(W.fs, 'config', 'demo'), { on: true, id, t0, start: t0, bis, plan: pick.plan || '', real: pick.real || null, by: (W.user && W.user.email) || '' }), 6000); grp = true; } catch (e) { console.warn('Demo: config/demo', e); } }
+  start({ t0, id, bis, plan: pick.plan, real: pick.real, grp });
+  const a = window.FWMuster && pick.plan ? (pick.real && FWMuster.addReal(pick.real), FWMuster.alarm(pick.plan)) : null;
+  rset(K.note, (a ? `Demo bei «${a.plan.replace(/^MUSTER\s+/, '')}»${a.echt ? ' (echter Einsatzplan)' : ''}. ` : 'Demo gestartet. ') + (grp ? 'Sie läuft auf allen angemeldeten Geräten ohne offenen Einsatz.' : 'Keine Verbindung: Sie läuft nur auf diesem Gerät.'));
+  return { grp, ort: a };
+}
 function askStart(after) {
-  dialog('Demo starten?', 'Alle Apps auf <b>diesem Gerät</b> zeigen dann Beispielfälle aus Rheineck, Thal und Lutzenberg: Atemschutz-Trupps, Checklisten, Mehrfachereignisse, Journal, Einsatzbilder und Alarmdisplay. Die Fälle laufen mit der Zeit weiter.<br><br>Im Demo wird <b>nichts an den Server oder andere Geräte gesendet</b>. Deine echten Daten bleiben unverändert und sind nach «Demo beenden» wieder da.', 'Demo starten', () => { start(); (after || (() => location.reload()))(); });
+  dialog('Demo starten?', 'Die Demo startet auf <b>allen angemeldeten Geräten</b>, die keinen offenen Einsatz und keine Übung haben. Der Ort wird <b>zufällig</b> gewählt: ein Musterplan oder einer eurer echten Einsatzpläne (der Plan bleibt unverändert). Die Fälle laufen mit der Zeit weiter.<br><br>Eingaben im Demo bleiben auf dem jeweiligen Gerät, deine echten Daten bleiben unverändert. Ein <b>echter Einsatz oder Alarm beendet die Demo sofort überall</b>. Nach 4 Std. endet sie von selbst. Alarmdisplay und Handy-Alarm machen nicht mit.',
+    [{ t: 'Demo starten', pri: true, run: async say => { await startAll({}, say); (after || (() => location.reload()))(); } }]);
+}
+function askStop() {
+  const txt = 'Alle Beispieldaten werden gelöscht. Danach sind wieder die echten Daten zu sehen – sie wurden im Demo nicht verändert.';
+  if (!(cfg && cfg.grp)) return dialog('Demo beenden?', txt, [{ t: 'Demo beenden', pri: true, run: async () => endeHier('') }]);
+  dialog('Demo beenden?', txt + '<br><br>Die Demo läuft auf allen angemeldeten Geräten.', [
+    { t: 'Nur hier beenden', run: async () => endeHier('Die Demo ist auf diesem Gerät beendet. Auf den anderen Geräten läuft sie weiter.', true) },
+    { t: 'Auf allen Geräten beenden', pri: true, run: async say => { say('Wird beendet …'); await verbunden(4000); const ok = await endeAlle('hand'); endeHier(ok ? 'Die Demo wurde auf allen Geräten beendet.' : 'Keine Verbindung: Die Demo ist nur auf diesem Gerät beendet.', !ok); } }
+  ]);
 }
 function decorate() {
   if (!ON || document.getElementById('fwDemoFrame')) return;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const f = document.createElement('div'); f.id = 'fwDemoFrame'; document.body.appendChild(f);
+  // Startseite: Ort der Demo im gelben Hinweis
+  boot().then(() => { const el = document.getElementById('demoOrt'), a = window.FWDemo && FWDemo.ort(); if (el && a) el.textContent = ` bei «${a.plan.replace(/^MUSTER\s+/, '')}»${a.echt ? ' (echter Einsatzplan)' : ''}`; });
   if (document.getElementById('demoBtn')) return;   // Startseite hat einen eigenen Knopf
-  const b = document.createElement('button'); b.type = 'button'; b.id = 'fwDemoBtn'; b.innerHTML = 'DEMO<small>· beenden</small>'; b.title = 'Demo-Modus: nur Beispieldaten auf diesem Gerät'; b.onclick = askStop; document.body.appendChild(b);
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'fwDemoBtn'; b.innerHTML = 'DEMO<small>· beenden</small>'; b.title = 'Demo-Modus: Beispieldaten, echte Daten bleiben unverändert'; b.onclick = askStop; document.body.appendChild(b);
   if (!/^DEMO/.test(document.title)) document.title = 'DEMO · ' + document.title;
 }
-if (ON) { if (document.body) decorate(); else document.addEventListener('DOMContentLoaded', decorate); boot(); }
+// vergessene Demo endet von selbst
+const abgelaufen = () => ON && Date.now() > (+cfg.bis || cfg.t0 + DAUER);
+if (abgelaufen()) { endeHier('Die Demo ist nach 4 Std. von selbst beendet worden.'); }
+else {
+  if (ON) { if (document.body) decorate(); else document.addEventListener('DOMContentLoaded', decorate); boot(); setInterval(() => { if (abgelaufen()) endeHier('Die Demo ist nach 4 Std. von selbst beendet worden.'); }, 60000); }
+  { const n = rget(K.note); if (n) { rrem(K.note); toast(n); } }
+  setTimeout(waechter, 800);
+}
 
 window.FWDemo = {
-  on: ON, t0: ON ? cfg.t0 : 0,
+  on: ON, t0: ON ? cfg.t0 : 0, grp: !!(ON && cfg.grp), ort: () => ON && cfg.plan && window.FWMuster ? FWMuster.alarm(cfg.plan) : null,
   /* Ersatz für die drei Firebase-Module: [firebase-app, firebase-auth, firebase-firestore] */
   modules: () => boot().then(() => [AppMock, Amock, Fmock]),
   ready: () => ON ? boot() : Promise.resolve(),
-  start, stop, askStart, askStop,
-  _db: () => db(), _flush: flush, _run: runDue
+  start, startAll, stop, askStart, askStop,
+  _db: () => db(), _flush: flush, _run: runDue, _w: W
 };
 })();
