@@ -94,7 +94,12 @@ a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .einsatz #eUl .hier{font:700 12px Barlow,sans-serif;border-radius:999px;padding:2px 8px;background:var(--warn);color:#16181a;white-space:nowrap}
 .einsatz #eUl .neu{font:700 12px Barlow,sans-serif;border-radius:999px;padding:2px 8px;border:1.5px solid currentColor;white-space:nowrap}
 .einsatz .eleer{margin:4px 0 0;font-weight:600;opacity:.9}
-.einsatz #eAct{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.45)}
+.einsatz #eAct{margin:-4px 0 4px;padding:8px 12px 10px;border-radius:0 0 10px 10px;background:rgba(0,0,0,.18);border:2px solid #fff;border-top:0}
+.einsatz #eUl li:has(#eAct:not([hidden])) button.sel{border-radius:10px 10px 0 0}
+.einsatz #eAct .act{font-size:15px}.einsatz #eAct .act small{margin-top:0;font-size:13.5px}.einsatz #eAct .bt{margin-top:8px !important}.einsatz #eAct .bt button{min-height:40px;padding:6px 14px;font-size:15px}
+.einsatz #eAct .act .rtlink{min-height:40px;margin-top:8px;font-size:15px}.einsatz #eAct .act .plhint{margin-top:8px;padding:8px 10px}.einsatz #eAct .act .plhint>b{font-size:17px}.einsatz #eAct .act .plhint a{min-height:40px;font-size:15px}
+.einsatz #eUl{max-height:none}
+.einsatz #eUl #eAct button{display:inline-flex;align-items:center;width:auto;min-height:40px;padding:6px 14px;border-radius:8px;border:0;background:#fff;color:var(--red);font:600 15px Barlow,sans-serif;text-align:center}
 .einsatz .act .wo{display:block;font-size:13px;font-weight:700;margin-top:6px;opacity:.95}
 .einsatz .pin.klein{width:18px;height:18px;border-width:2px;background:#16181a}
 .ausl{border:2px solid #fff;background:#fff;color:var(--red);cursor:pointer;font:700 15px/1 Barlow,sans-serif;padding:7px 14px;border-radius:20px;white-space:nowrap;min-height:36px}
@@ -170,8 +175,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
           </div>
           <div id="eAct" hidden>
             <div class="act" id="eInfo"></div>
-            <div class="bt" id="eBtHier" style="margin-top:12px"><button type="button" id="eEdit">Bearbeiten</button><button type="button" id="eArch" title="Einsatz in allen Apps auf allen Geräten schliessen">Einsatz schliessen</button><button type="button" class="sec" id="eEnd" title="Beendet den Einsatz nur auf diesem Gerät">Nur hier beenden</button></div>
-            <div class="bt" id="eBtAnders" style="margin-top:12px"><button type="button" id="eTake" title="Diesen Einsatz auf diesem Gerät zum aktiven Einsatz machen (Lagekarte, Journal, Atemschutz … folgen ihm)">Auf diesem Gerät übernehmen</button></div>
+            <div class="bt" style="margin-top:12px"><button type="button" id="eEdit">Bearbeiten</button><button type="button" id="eTake" title="Diesen Einsatz auf diesem Gerät zum aktiven Einsatz machen (Lagekarte, Journal, Atemschutz … folgen ihm)">Auf diesem Gerät übernehmen</button><button type="button" id="eArch" title="Einsatz in allen Apps auf allen Geräten schliessen">Einsatz schliessen</button></div>
           </div>
         </div>
         <div class="mapbox"><div id="eMap"></div><div class="mapempty" id="eMapEmpty">Adresse wählen oder Standort auf der Karte antippen</div></div>
@@ -458,7 +462,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.37 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.38 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -718,7 +722,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
       artZeigen(); if (!D.open) D.showModal(); formPos(true); return;
     }
     if (D.open) D.close();
-    $('eAct').hidden = true;
+    $('eAct').hidden = true; $('eList').appendChild($('eAct'));   // Detailteil zuerst aus der Liste holen, sie wird neu gebaut
     if (!liste.some(x => x.key === sel)) sel = (liste.find(x => x.hier) || liste[0] || {}).key || null;
     $('eLeer').hidden = !!liste.length;
     $('eUl').innerHTML = liste.map(x => `<li><button type="button" data-k="${esc(x.key)}" class="${x.key === sel ? 'sel' : ''}" aria-pressed="${x.key === sel}">
@@ -726,12 +730,14 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
       ${x.hier ? '<span class="hier" title="Dieser Einsatz ist auf diesem Gerät gewählt">Hier aktiv</span>' : Date.now() - x.t < 3600e3 ? '<span class="neu">neu</span>' : ''}</button></li>`).join('');
     const x = liste.find(i => i.key === sel);
     if (x) {
-      $('eAct').hidden = false;
-      $('eInfo').innerHTML = (x.uebung ? '<span class="ueb">ÜBUNG · wird 24 Std. nach dem Beenden automatisch gelöscht</span>' : '') + `<b>${esc(x.uebung ? ohneUeb(x.bez) : x.bez)}</b>${esc(x.adr)}<small>${x.el ? 'Einsatzleiter: ' + esc(x.el) + ' · ' : ''}eröffnet ${when(x.t)}</small>`
+      // Verschlankt (Bastian 2026-12-27): der angetippte Einsatz klappt direkt unter seiner Zeile auf, Name und Adresse stehen nicht doppelt
+      $('eAct').hidden = false; const li = $('eUl').querySelector(`[data-k="${CSS.escape(x.key)}"]`); if (li) li.parentNode.appendChild($('eAct'));
+      $('eInfo').innerHTML = (x.uebung ? '<small>Übung · wird 24 Std. nach dem Beenden automatisch gelöscht</small>' : '') + `<small>${x.el ? 'Einsatzleiter: ' + esc(x.el) + ' · ' : ''}eröffnet ${when(x.t)}</small>`
         + (x.hier ? '<a class="offst" id="eOff" href="../einstellungen/#offline"></a>' : '<span class="wo">Läuft auf einem anderen Gerät – hier noch nicht übernommen.</span>')
         + planHint(x) + (x.hier && x.lat != null ? '<a class="rtlink" href="../route/">Route ab Depot berechnen →</a>' : '');
-      $('eBtHier').hidden = !x.hier; $('eBtAnders').hidden = x.hier;
-      if (!(window.FWDemo && FWDemo.on)) { $('eArch').textContent = x.uebung ? 'Übung beenden' : 'Einsatz schliessen'; $('eArch').title = x.uebung ? 'Übung auf allen Geräten beenden (im Einsatzarchiv noch 24 Std. sichtbar, dann automatisch gelöscht)' : 'Einsatz in allen Apps auf allen Geräten schliessen (wieder eröffnen im Einsatzarchiv)'; }
+      $('eEdit').hidden = !x.hier; $('eTake').hidden = x.hier;
+      $('eArch').textContent = x.uebung ? 'Übung beenden' : 'Einsatz schliessen';
+      $('eArch').hidden = !!(window.FWDemo && FWDemo.on);   // das Recht prüft der Dialog (shared/fwstatus.js)
     }
     pos = x && x.lat != null ? { lat: x.lat, lng: x.lng } : null;
     $('eMapEmpty').textContent = x ? 'Kein Standort zu diesem Einsatz' : 'Keine offenen Einsätze';
@@ -825,12 +831,12 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   $('eEdit').onclick = () => show(true);
   $('eCancel').onclick = () => show(false);
   const reset = () => { ['eBez', 'eAdr'].forEach(i => $(i).value = ''); $('eAdrOk').textContent = ''; pos = null; sel = null; show(false); };
-  $('eEnd').onclick = () => { if (!confirm('Einsatz nur auf diesem Gerät beenden? Journale, Mehrfachereignisse usw. bleiben offen. Für alles: «Einsatz schliessen».')) return; put(null); reset(); };
   // Alles zum Einsatz als ZIP + auf allen Geräten abschliessen (shared/fwarchiv.js)
   const fbCfg = () => window.ASUE_CONFIG && window.ASUE_CONFIG.firebase;
   const demo = !!(window.FWDemo && FWDemo.on);
-  if (demo) { $('eArch').hidden = true; $('eEnd').textContent = 'Demo beenden'; $('eEnd').title = 'Demo beenden, echte Daten wieder anzeigen'; $('eEnd').onclick = () => FWDemo.askStop(); }
-  $('eArch').onclick = () => { if (!window.FWArchiv || !fbCfg()) return alert('Archivieren braucht die Synchronisation (Firebase).'); FWArchiv.open(fbCfg(), reset); };
+  if (demo) { $('eArch').hidden = true; }   // Demo beendet man oben mit «DEMO beenden»
+  $('eArch').onclick = () => { if (!window.FWArchiv || !fbCfg()) return alert('Archivieren braucht die Synchronisation (Firebase).'); const x = items().find(i => i.key === sel); if (!x) return;
+    FWArchiv.open(fbCfg(), () => { if (x.hier) reset(); else { sel = null; show(false); } }, { bez: x.bez, adr: x.adr, t: x.t, uebung: !!x.uebung }); };   // zentral schliessen (PR 407), für jeden offenen Einsatz der Liste
   // Wurde der Einsatz auf einem anderen Gerät abgeschlossen? Dann hier ebenfalls beenden.
   const chk = () => { if (demo) return; if (window.FWArchiv && fbCfg() && get()) FWArchiv.checkClosed(fbCfg(), e => { reset(); alert(`Einsatz «${e.bez}» wurde auf einem anderen Gerät abgeschlossen.`); }); };
   setTimeout(chk, 1500); document.addEventListener('visibilitychange', () => { if (!document.hidden) chk(); });
