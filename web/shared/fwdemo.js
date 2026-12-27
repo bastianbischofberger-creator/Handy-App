@@ -6,8 +6,10 @@
    - Ein echter Einsatz hat immer Vorrang: Ein Gerät mit offenem Einsatz oder Übung wechselt nie von selbst ins Demo.
      Kommt ein neuer echter Einsatz (el_einsaetze) oder Alarm (ad_state/current), endet die Demo auf allen Geräten.
      Nach 4 Std. endet sie von selbst. Alarmdisplay-TV und Handy-Alarm machen nie mit.
-   - Übung (Bastian 2026-12-27 «gilt auch bei einer Übung»): Gerät in einer Übung wechselt bei einem neuen echten Einsatz
-     zu diesem Einsatz. Die Übung bleibt offen (schliessen wie gewohnt von Hand).
+   - Übung (Bastian 2026-12-27): Kommt ein neuer echter Einsatz, wird jede laufende Übung geschlossen (wie «Übung beenden», ohne
+     Rechte-Prüfung der Rolle; wieder eröffnen von Hand im Einsatzarchiv – danach schliesst nur ein NOCH neuerer echter Einsatz sie wieder),
+     und Geräte in der Übung wechseln zum Einsatz. Nur Dokumente mit el_einsaetze.uebung === true, nie ein echter Einsatz.
+   - Demo und Übung gehen auch «Nur auf diesem Gerät» (Startseite, Wahl im Fenster «Einsatz auslösen»).
    - Die Demo-Daten gehen nie an den Server: nur config/demo (wer, wann, wo) wird geschrieben.
    - Eigener Speicher: alle Einträge im localStorage bekommen im Demo den Vorsatz «demo:»,
      die echten Daten (aktiver Einsatz, Einstellungen, Zwischenspeicher) bleiben unberührt.
@@ -325,7 +327,7 @@ function geraetEinsatz() {
 }
 const istUebung = e => !!(e && (e.uebung || UEB.test(e.bez || '')));
 function echteOffen(docs) {
-  const abs = jget('fw-abschluss') || {};
+  const abs = W.absOk ? W.abs || {} : jget('fw-abschluss') || {};
   return docs.filter(x => x.t && !x.closed && !x.uebung && !x.demo && !UEB.test(x.bez || '') && !/^DEMO\b/.test(x.bez || '') && !abs['k' + x.t] && Date.now() - x.t < ALT);
 }
 function onDemoDoc(d) {
@@ -348,16 +350,17 @@ function beitreten(d) {
   toStart();
 }
 async function endeAlle(grund, bez) {
-  if (W.fs && cfg) { try { await withTimeout(W.F.setDoc(W.F.doc(W.fs, 'config', 'demo'), { on: false, id: cfg.id, ende: Date.now(), grund, bez: String(bez || '').slice(0, 120), by: (W.user && W.user.email) || '' }), 5000); return true; } catch (e) { console.warn('Demo beenden', e); } }
+  if (W.fs && cfg && cfg.grp) { try { await withTimeout(W.F.setDoc(W.F.doc(W.fs, 'config', 'demo'), { on: false, id: cfg.id, ende: Date.now(), grund, bez: String(bez || '').slice(0, 120), by: (W.user && W.user.email) || '' }), 5000); return true; } catch (e) { console.warn('Demo beenden', e); } }
   return false;
 }
 let vorrang = false;
 function onEinsaetze(docs) {
   const neu = echteOffen(docs);
+  uebungenSchliessen(docs);
   if (ON) {
     const e = neu.find(x => x.t > cfg.t0);
     if (!e || vorrang) return; vorrang = true;
-    endeAlle('einsatz', e.bez).then(() => endeHier(`Echter Einsatz «${e.bez || 'ohne Namen'}»: Die Demo wurde auf allen Geräten beendet.`));
+    endeAlle('einsatz', e.bez).then(() => endeHier(`Echter Einsatz «${e.bez || 'ohne Namen'}»: Die Demo wurde ${cfg.grp ? 'auf allen Geräten ' : ''}beendet.`));
     return;
   }
   // Übung auf diesem Gerät + neuer echter Einsatz → zum Einsatz wechseln (die Übung bleibt offen)
@@ -366,13 +369,48 @@ function onEinsaetze(docs) {
   if (!e || rget(K.ueb) === e.id) return;
   rset(K.ueb, e.id);
   try { localStorage.setItem('fw-einsatz', JSON.stringify({ bez: e.bez || 'Einsatz ohne Namen', adr: e.adr || '', el: e.el || '', lat: e.lat ?? null, lng: e.lng ?? null, t: e.t, quelle: 'Startseite', el_id: e.id })); } catch (x) {}
-  rset(K.note, `Echter Einsatz «${e.bez || 'ohne Namen'}»: Dieses Gerät ist von der Übung zum Einsatz gewechselt. Die Übung ist noch offen.`);
-  setTimeout(() => location.reload(), 300);
+  rset(K.note, `Echter Einsatz «${e.bez || 'ohne Namen'}»: Die Übung wird geschlossen, dieses Gerät ist zum Einsatz gewechselt. Wieder eröffnen geht im Einsatzarchiv.`);
+  setTimeout(() => location.reload(), 4500);   // Zeit fürs Schliessen der Übung
+}
+/* Laufende Übungen schliessen, sobald ein NEUERER echter Einsatz da ist (auch nach dem Wieder-Eröffnen erst bei einem noch neueren) */
+const schliesse = new Set();
+const pause = ms => new Promise(r => setTimeout(r, ms));
+async function uebungenSchliessen(docs) {
+  if (ON || NOJOIN || !W.fs || !W.absOk) return;
+  const abs = W.abs || {}, echte = echteOffen(docs); if (!echte.length) return;
+  const neuE = echte.reduce((a, b) => b.t > a.t ? b : a);
+  const ueb = docs.filter(x => x.uebung === true && /^fw\d+$/.test(x.id) && x.t && !x.closed && !abs['k' + x.t] && !abs['a' + x.t] && !abs['d' + x.t]
+    && Date.now() - Math.max(x.t, x.upd || 0) < ALT && neuE.t > Math.max(x.t, +abs['w' + x.t] || 0) && !schliesse.has(x.id));
+  for (const u of ueb) {
+    schliesse.add(u.id);
+    try {
+      const F = W.F, fs = W.fs;
+      await pause(Math.random() * 3000);
+      // Mehrere Geräte sehen den Einsatz gleichzeitig: nur eines schliesst (Merker zc<Zeit> in config/fw_abschluss, per Transaktion)
+      const ref = F.doc(fs, 'config', 'fw_abschluss');
+      const ich = await F.runTransaction(fs, async tx => {
+        const s0 = await tx.get(ref), a = (s0.exists() ? s0.data() : null) || {}, w = +a['w' + u.t] || 0, zc = +a['zc' + u.t] || 0;
+        if (a['k' + u.t] || a['a' + u.t] || neuE.t <= Math.max(u.t, w)) return false;
+        if (zc > w && Date.now() - zc < 120000) return false;          // ein anderes Gerät ist schon dran
+        tx.set(ref, { ['zc' + u.t]: Date.now() }, { merge: true }); return true;
+      });
+      if (!ich) continue;
+      if (!window.FWStatus) await loadScript(base + 'fwstatus.js?v=3');
+      if (!window.FWArchiv) await loadScript(base + 'fwarchiv.js?v=17');
+      if (!window.FWArchiv || !FWArchiv.closeAll) continue;
+      FWArchiv.setFB({ F, fs, user: W.user });
+      const D = await FWArchiv.collect(null, 'fw-' + u.t, () => {});
+      if (!D.el || D.el.uebung !== true || D.el.closed) continue;   // nie einen echten Einsatz schliessen
+      D.alarm = null; D.adMf = null;                                 // Alarmdisplay gehört jetzt dem echten Einsatz
+      const err = await FWArchiv.closeAll(D, { bez: u.bez || '', adr: u.adr || '', t: u.t, uebung: true }, { src: `automatisch, echter Einsatz «${String(neuE.bez || 'ohne Namen').slice(0, 60)}»`, can: { journal: true, mf: true } });
+      if (err) schliesse.delete(u.id);
+    } catch (e) { console.warn('Übung schliessen', e); schliesse.delete(u.id); }
+  }
 }
 function onAlarm(a) {
   if (!ON || vorrang || !a || !a.aktiv || a.test || !a.t || a.t <= cfg.t0 || Date.now() > (+a.bis || a.t + 30 * 60000)) return;
   vorrang = true;
-  endeAlle('alarm', a.stw).then(() => endeHier(`Echter Alarm «${a.stw || ''}»: Die Demo wurde auf allen Geräten beendet.`));
+  endeAlle('alarm', a.stw).then(() => endeHier(`Echter Alarm «${a.stw || ''}»: Die Demo wurde ${cfg.grp ? 'auf allen Geräten ' : ''}beendet.`));
 }
 /* Echten Plan (nur lesen) in den Demo-Speicher kopieren, PDF nur solange der Gerätespeicher reicht */
 const PDF_MAX = 800000;           // Zeichen (≈ 0,6 MB PDF) – der Demo-Speicher liegt im Browser (localStorage, etwa 5 MB)
@@ -432,7 +470,8 @@ async function waechter() {
     W.wait.splice(0).forEach(f => f());
     const err = e => console.warn('Demo-Verbindung', e && e.code);
     subs.push(F.onSnapshot(F.doc(fs, 'config', 'demo'), s => { if (!s.metadata.fromCache) onDemoDoc(s.exists() ? s.data() : null); }, err));
-    subs.push(F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(5)), s => { if (!s.metadata.fromCache) onEinsaetze(s.docs.map(x => ({ id: x.id, ...x.data() }))); }, err));
+    subs.push(F.onSnapshot(F.doc(fs, 'config', 'fw_abschluss'), s => { if (s.metadata.fromCache) return; W.abs = s.exists() ? s.data() : {}; W.absOk = true; if (W.last) onEinsaetze(W.last); }, err));
+    subs.push(F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(10)), s => { if (s.metadata.fromCache) return; W.last = s.docs.map(x => ({ id: x.id, ...x.data() })); onEinsaetze(W.last); }, err));
     if (ON) subs.push(F.onSnapshot(F.doc(fs, 'ad_state', 'current'), s => { if (!s.metadata.fromCache && s.exists()) onAlarm(s.data()); }, err));
     if (ON && cfg.real) (ready || Promise.resolve()).then(planKopie);
   });
@@ -457,25 +496,27 @@ async function zufall() {
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : { plan: '', real: null };
 }
 // opt.plan: bestimmter Musterplan (Einstellungen › Muster / Demo), sonst zufällig. → { grp, ort }
+// opt.lokal: nur auf diesem Gerät (kein config/demo)
 async function startAll(opt, status) {
   opt = opt || {}; const say = status || (() => {});
   say('Verbindung wird geprüft …');
-  const w = await verbunden(5000);
+  const w = await verbunden(opt.lokal ? 2500 : 5000);
   say('Ort wird gewählt …');
   if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=8');
   const pick = opt.plan ? { plan: opt.plan, real: null } : await zufall();
   const t0 = Date.now(), id = Math.random().toString(36).slice(2, 10), bis = t0 + DAUER;
   let grp = false;
-  if (w) { say('Demo wird auf allen Geräten gestartet …');
+  if (w && !opt.lokal) { say('Demo wird auf allen Geräten gestartet …');
     try { await withTimeout(W.F.setDoc(W.F.doc(W.fs, 'config', 'demo'), { on: true, id, t0, start: t0, bis, plan: pick.plan || '', real: pick.real || null, by: (W.user && W.user.email) || '' }), 6000); grp = true; } catch (e) { console.warn('Demo: config/demo', e); } }
   start({ t0, id, bis, plan: pick.plan, real: pick.real, grp });
   const a = window.FWMuster && pick.plan ? (pick.real && FWMuster.addReal(pick.real), FWMuster.alarm(pick.plan)) : null;
-  rset(K.note, (a ? `Demo bei «${a.plan.replace(/^MUSTER\s+/, '')}»${a.echt ? ' (echter Einsatzplan)' : ''}. ` : 'Demo gestartet. ') + (grp ? 'Sie läuft auf allen angemeldeten Geräten ohne offenen Einsatz.' : 'Keine Verbindung: Sie läuft nur auf diesem Gerät.'));
+  rset(K.note, (a ? `Demo bei «${a.plan.replace(/^MUSTER\s+/, '')}»${a.echt ? ' (echter Einsatzplan)' : ''}. ` : 'Demo gestartet. ') + (grp ? 'Sie läuft auf allen angemeldeten Geräten ohne offenen Einsatz.' : opt.lokal ? 'Sie läuft nur auf diesem Gerät.' : 'Keine Verbindung: Sie läuft nur auf diesem Gerät.'));
   return { grp, ort: a };
 }
-function askStart(after) {
-  dialog('Demo starten?', 'Die Demo startet auf <b>allen angemeldeten Geräten</b>, die keinen offenen Einsatz und keine Übung haben. Der Ort wird <b>zufällig</b> gewählt: ein Musterplan oder einer eurer echten Einsatzpläne (der Plan bleibt unverändert). Die Fälle laufen mit der Zeit weiter.<br><br>Eingaben im Demo bleiben auf dem jeweiligen Gerät, deine echten Daten bleiben unverändert. Ein <b>echter Einsatz oder Alarm beendet die Demo sofort überall</b>. Nach 4 Std. endet sie von selbst. Alarmdisplay und Handy-Alarm machen nicht mit.',
-    [{ t: 'Demo starten', pri: true, run: async say => { await startAll({}, say); (after || (() => location.reload()))(); } }]);
+function askStart(after, o) {
+  const lokal = !!(o && o.lokal);
+  dialog('Demo starten?', (lokal ? 'Die Demo läuft nur auf <b>diesem Gerät</b>.' : 'Die Demo startet auf <b>allen angemeldeten Geräten</b>, die keinen offenen Einsatz und keine Übung haben.') + ' Der Ort wird <b>zufällig</b> gewählt: ein Musterplan oder einer eurer echten Einsatzpläne (der Plan bleibt unverändert). Die Fälle laufen mit der Zeit weiter.<br><br>Eingaben im Demo bleiben auf dem jeweiligen Gerät, deine echten Daten bleiben unverändert. Ein <b>echter Einsatz oder Alarm beendet die Demo sofort</b>. Nach 4 Std. endet sie von selbst. Alarmdisplay und Handy-Alarm machen nicht mit.',
+    [{ t: 'Demo starten', pri: true, run: async say => { await startAll({ lokal }, say); (after || (() => location.reload()))(); } }]);
 }
 function askStop() {
   const txt = 'Alle Beispieldaten werden gelöscht. Danach sind wieder die echten Daten zu sehen – sie wurden im Demo nicht verändert.';
