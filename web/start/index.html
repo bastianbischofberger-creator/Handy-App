@@ -123,6 +123,15 @@ a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .tile h2 small{display:block;font:500 12.5px/1.25 Barlow,sans-serif;color:var(--mute);margin-top:2px}
 .tile p{margin:0;color:var(--mute);flex:1;font-size:14px;line-height:1.35}
 .tile .go{align-self:flex-start;font-weight:600;font-size:14px;color:#fff;background:var(--c);padding:5px 12px;border-radius:7px}
+/* Startseite in drei Gruppen (Bastian 2026-12-27): Wichtigste gross, danach kleine Kacheln nur mit Symbol + Name */
+.gruppe{margin-top:30px}.gruppe:not(:has(a.tile:not([hidden]))){display:none}
+.grp{font:700 15px/1 Barlow,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 10px 2px}
+.grid.klein{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+@media(min-width:700px){.grid.klein{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
+.klein a.tile{flex-direction:row;align-items:center;padding:8px 10px;min-height:60px;border-width:2px}
+.klein a.tile p,.klein a.tile .go,.klein a.tile .tag,.klein a.tile h2 small{display:none}
+.klein .tile .head .appico{width:38px;height:38px;border-radius:9px}
+.klein .tile h2{font-size:18px;line-height:1.05;overflow-wrap:anywhere}
 .tag{display:inline-block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;background:var(--warn);color:#1a1a1a;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:3px}
 .hint{margin-top:22px;background:var(--tile);border:1px solid var(--line);border-radius:12px;padding:14px 18px;color:var(--mute);font-size:15px}
 .hint b{color:var(--ink)}
@@ -190,7 +199,6 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
       <p>Checklisten nach Stichwort, Gebäude aus der Atemschutzüberwachung, Einsatzdokumente, Mittel, Journal, Führungsrhythmus und Wind.</p>
       <span class="go">Öffnen →</span>
     </a>
-
     <a class="tile" href="../fu/" style="--c:#0f5e6e">
       <div class="head">
         <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/fu.svg" alt=""></span>
@@ -199,16 +207,6 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
       <p>Journal, Lage, Pendenzen, Mittel und Alarmstufe des laufenden Einsatzes auf einen Blick, mit Schnellwahl oben. Felder frei anordnen.</p>
       <span class="go">Öffnen →</span>
     </a>
-
-    <a class="tile" href="../checkliste/" style="--c:#2e7d32">
-      <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/checkliste.svg" alt=""></span>
-        <h2>Checkliste<span class="tag">Test</span><small>Vorlagen Brand, BMA, Strassenrettung</small></h2>
-      </div>
-      <p>Checklisten erstellen und Stichworten oder Alarmstufen zuordnen – sie erscheinen automatisch beim Einsatzleiter.</p>
-      <span class="go">Öffnen →</span>
-    </a>
-
     <a class="tile" href="../asue/" style="--c:#c8102e">
       <div class="head">
         <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/asue.svg" alt=""></span>
@@ -217,30 +215,12 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
       <p>Atemschutztrupps registrieren, Einsatzzeiten und Druck überwachen, Journal als PDF.</p>
       <span class="go">Öffnen →</span>
     </a>
-
-    <a class="tile" href="../mehrfach/" style="--c:#1557c0">
-      <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/mehrfach.svg" alt=""></span>
-        <h2>Mehrfach&shy;ereignisse<span class="tag">Test</span><small>Aufträge &amp; Ereignisbewältigung</small></h2>
-      </div>
-      <p>Ereignis eröffnen, Aufträge erfassen, Status verfolgen, Personal und Mittel disponieren.</p>
-      <span class="go">Öffnen →</span>
-    </a>
-
     <a class="tile" href="../" style="--c:#1d7a46">
       <div class="head">
         <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/lagekarte.svg" alt=""></span>
         <h2>Lagekarte<span class="tag">Test</span><small>Lageskizzen auf der Landeskarte</small></h2>
       </div>
       <p>Symbole setzen, Rettungsachse, Sperrzone und Umleitung einzeichnen, swisstopo-Karte und Luftbild.</p>
-      <span class="go">Öffnen →</span>
-    </a>
-    <a class="tile" href="../#druck" style="--c:#37474f">
-      <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/kartendruck.svg" alt=""></span>
-        <h2>Kartendruck<span class="tag">Test</span><small>A1, A3 oder A4, Einsatzort in der Mitte</small></h2>
-      </div>
-      <p>Luftbild mit dem Einsatzort in der Mitte als PDF im Format A1. Massstab und Quer-/Hochformat wählbar, für Plotter oder Copy-Shop.</p>
       <span class="go">Öffnen →</span>
     </a>
     <a class="tile" href="../journal/" style="--c:#7a3db8">
@@ -251,20 +231,25 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
       <p>Einträge schreiben oder sprechen, Text wird automatisch erkannt, Uhrzeit wird sofort festgehalten. Export als PDF.</p>
       <span class="go">Öffnen →</span>
     </a>
-    <a class="tile" href="../fuehrung/" style="--c:#23407a">
+    <a class="tile" href="../mehrfach/" style="--c:#1557c0">
       <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/fuehrung.svg" alt=""></span>
-        <h2>Führungs&shy;organisation<span class="tag">Test</span><small>Führungswechsel im Einsatz</small></h2>
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/mehrfach.svg" alt=""></span>
+        <h2>Mehrfach&shy;ereignisse<span class="tag">Test</span><small>Aufträge &amp; Ereignisbewältigung</small></h2>
       </div>
-      <p>Gesamteinsatzleiter, Bereichsleiter Feuerwehr und die Abschnitte mit Abschnittsoffizieren und Stellvertretungen. Als Organigramm und PDF.</p>
+      <p>Ereignis eröffnen, Aufträge erfassen, Status verfolgen, Personal und Mittel disponieren.</p>
       <span class="go">Öffnen →</span>
     </a>
-    <a class="tile" href="../rapport/" style="--c:#9c2a5b">
+  </div>
+
+  <section class="gruppe" aria-labelledby="g2T">
+  <h2 class="grp" id="g2T">Weitere im Einsatz</h2>
+  <div class="grid klein">
+    <a class="tile" href="../checkliste/" style="--c:#2e7d32">
       <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/rapport.svg" alt=""></span>
-        <h2>Absprache- und Lagerapport<span class="tag">Test</span><small>Folien vorbereiten und auf dem ELW zeigen</small></h2>
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/checkliste.svg" alt=""></span>
+        <h2>Checkliste<span class="tag">Test</span><small>Vorlagen Brand, BMA, Strassenrettung</small></h2>
       </div>
-      <p>Rapporte mit Folien vorbereiten (Lage, Absprachepunkte, Mittel, Atemschutz, Pendenzen, eigene Stichworte) und von Hand auf dem ELW-Bildschirm neben der Karte zeigen. Blättern wie bei PowerPoint.</p>
+      <p>Checklisten erstellen und Stichworten oder Alarmstufen zuordnen – sie erscheinen automatisch beim Einsatzleiter.</p>
       <span class="go">Öffnen →</span>
     </a>
     <a class="tile" href="../mittel/" style="--c:#1557c0">
@@ -283,28 +268,28 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
       <p>Alarmstufe erhöhen oder eine Nachbarwehr nachalarmieren: Text und Anruf für die Notrufzentrale, Eintrag im Journal, danach Einsatzdaten teilen. Die App alarmiert nicht selbst.</p>
       <span class="go">Öffnen →</span>
     </a>
-    <a class="tile" href="../schicht/" style="--c:#d96c00">
+    <a class="tile" href="../fuehrung/" style="--c:#23407a">
       <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/schicht.svg" alt=""></span>
-        <h2>Schicht&shy;planung<span class="tag">Test</span><small>Brandwache planen</small></h2>
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/fuehrung.svg" alt=""></span>
+        <h2>Führungs&shy;organisation<span class="tag">Test</span><small>Führungswechsel im Einsatz</small></h2>
       </div>
-      <p>Startzeit, Schichtlänge, Anzahl AdF und Endzeit festlegen. AdF eintragen oder per QR-Code selbst eintragen lassen.</p>
+      <p>Gesamteinsatzleiter, Bereichsleiter Feuerwehr und die Abschnitte mit Abschnittsoffizieren und Stellvertretungen. Als Organigramm und PDF.</p>
       <span class="go">Öffnen →</span>
     </a>
-    <a class="tile" href="../schaden/" style="--c:#0f7b8a">
+    <a class="tile" href="../rapport/" style="--c:#9c2a5b">
       <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/schaden.svg" alt=""></span>
-        <h2>Schaden&shy;meldung<span class="tag">Test</span><small>Schäden &amp; Mängel melden</small></h2>
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/rapport.svg" alt=""></span>
+        <h2>Absprache- und Lagerapport<span class="tag">Test</span><small>Folien vorbereiten und auf dem ELW zeigen</small></h2>
       </div>
-      <p>Schäden und Mängel an Fahrzeugen, Material oder persönlicher Ausrüstung melden – mit Fotos, per Mail.</p>
+      <p>Rapporte mit Folien vorbereiten (Lage, Absprachepunkte, Mittel, Atemschutz, Pendenzen, eigene Stichworte) und von Hand auf dem ELW-Bildschirm neben der Karte zeigen. Blättern wie bei PowerPoint.</p>
       <span class="go">Öffnen →</span>
     </a>
-    <a class="tile" href="../wasser/" style="--c:#1565c0">
+    <a class="tile" href="../plaene/" style="--c:#44546a">
       <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/wasser.svg" alt=""></span>
-        <h2>Wasser&shy;transport<span class="tag">Test</span><small>Relaisleitung &amp; Pendelverkehr</small></h2>
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/plaene.svg" alt=""></span>
+        <h2>Einsatz&shy;pläne<span class="tag">Test</span><small>Objektpläne mit Hinweis beim Einsatz</small></h2>
       </div>
-      <p>Strecke auf der Karte einzeichnen, Höhenprofil von swisstopo, Pumpenstandorte, Schläuche und Pendelverkehr berechnen.</p>
+      <p>Objektpläne als PDF mit Standort und Radius. Liegt der Einsatz im Radius, erscheint hier «Einsatzplan vorhanden».</p>
       <span class="go">Öffnen →</span>
     </a>
     <a class="tile" href="../bilder/" style="--c:#b8860b">
@@ -331,6 +316,100 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
       <p>Orange Tafel entschlüsseln, Absperrung mit Wind auf der Karte, Meldung an die Chemiewehr und die GAMS-Regel zum Abhaken.</p>
       <span class="go">Öffnen →</span>
     </a>
+    <a class="tile" href="../wasser/" style="--c:#1565c0">
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/wasser.svg" alt=""></span>
+        <h2>Wasser&shy;transport<span class="tag">Test</span><small>Relaisleitung &amp; Pendelverkehr</small></h2>
+      </div>
+      <p>Strecke auf der Karte einzeichnen, Höhenprofil von swisstopo, Pumpenstandorte, Schläuche und Pendelverkehr berechnen.</p>
+      <span class="go">Öffnen →</span>
+    </a>
+    <a class="tile" href="../route/" style="--c:#1565c0">
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/route.svg" alt=""></span>
+        <h2>Route &amp; Sperren<span class="tag">Test</span><small>Anfahrt ab Depot</small></h2>
+      </div>
+      <p>Strassensperren von/bis mit Umleitung, Bahnübergänge meiden, Route ab Depot zum Einsatzort mit Fahrzeit.</p>
+      <span class="go">Öffnen →</span>
+    </a>
+    <a class="tile" href="../funk/" style="--c:#4a6b0f">
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/funk.svg" alt=""></span>
+        <h2>Funkkanäle<span class="tag">Test</span><small>Polycom und Florian-Funk</small></h2>
+      </div>
+      <p>Welche Funkkanäle die Feuerwehr zur Verfügung hat: Polycom und Florian-Funk, mit Nummer, Zweck und Bemerkung, in eigener Reihenfolge.</p>
+      <span class="go">Öffnen →</span>
+    </a>
+    <a class="tile" href="../teilen/" style="--c:#6a3fb5">
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/teilen.svg" alt=""></span>
+        <h2>Einsatzdaten teilen<span class="tag">Test</span><small>Für Polizei, Rettungsdienst, Partner</small></h2>
+      </div>
+      <p>Ausgewählte Einsatzdaten live oder als Momentaufnahme per Link/QR teilen – gültig bis Einsatzende oder Uhrzeit.</p>
+      <span class="go">Öffnen →</span>
+    </a>
+    <a class="tile" href="../#druck" style="--c:#37474f">
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/kartendruck.svg" alt=""></span>
+        <h2>Kartendruck<span class="tag">Test</span><small>A1, A3 oder A4, Einsatzort in der Mitte</small></h2>
+      </div>
+      <p>Luftbild mit dem Einsatzort in der Mitte als PDF im Format A1. Massstab und Quer-/Hochformat wählbar, für Plotter oder Copy-Shop.</p>
+      <span class="go">Öffnen →</span>
+    </a>
+  </div>
+  </section>
+
+  <section class="gruppe" aria-labelledby="g3T">
+  <h2 class="grp" id="g3T">Büro und Depot</h2>
+  <div class="grid klein">
+    <a class="tile" href="../schicht/" style="--c:#d96c00">
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/schicht.svg" alt=""></span>
+        <h2>Schicht&shy;planung<span class="tag">Test</span><small>Brandwache planen</small></h2>
+      </div>
+      <p>Startzeit, Schichtlänge, Anzahl AdF und Endzeit festlegen. AdF eintragen oder per QR-Code selbst eintragen lassen.</p>
+      <span class="go">Öffnen →</span>
+    </a>
+    <a class="tile" href="../schaden/" style="--c:#0f7b8a">
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/schaden.svg" alt=""></span>
+        <h2>Schaden&shy;meldung<span class="tag">Test</span><small>Schäden &amp; Mängel melden</small></h2>
+      </div>
+      <p>Schäden und Mängel an Fahrzeugen, Material oder persönlicher Ausrüstung melden – mit Fotos, per Mail.</p>
+      <span class="go">Öffnen →</span>
+    </a>
+    <a class="tile" href="../material/" style="--c:#b3541e">
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/material.svg" alt=""></span>
+        <h2>Materialverwaltung<span class="tag">Test</span><small>Schäden, Verluste, QR-Codes</small></h2>
+      </div>
+      <p>Schaden- und Verlustmeldungen mit Status (offen, in Arbeit, erledigt). QR-Codes drucken: Atemschutz pro Person, Fahrzeuge (Fahrtenbuch und Meldung), Plakat fürs Büro des Materialwarts.</p>
+      <span class="go">Öffnen →</span>
+    </a>
+    <a class="tile" href="../fahrtenbuch/" style="--c:#2e6b3e">
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/fahrtenbuch.svg" alt=""></span>
+        <h2>Fahrtenbuch<span class="tag">Test</span><small>Fahrten, Kilometer, Tanken</small></h2>
+      </div>
+      <p>Statistik pro Fahrzeug und über alle Fahrzeuge: Lenker, gefahrene Kilometer, getankte Liter, Ø Verbrauch. Lenker erfassen jede Fahrt per QR-Code im Fahrzeug, ohne Login.</p>
+      <span class="go">Öffnen →</span>
+    </a>
+    <a class="tile" href="../wiki/" style="--c:#0f6e5c">
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/wiki.svg" alt=""></span>
+        <h2><span data-fw-wiki>RTL Wiki</span><span class="tag">Test</span><small>Wissensdatenbank</small></h2>
+      </div>
+      <p>Wissen der Feuerwehr RTL an einem Ort: Taktik, Geräte, Fahrzeuge, Ausbildung, Abläufe – mit Suche, Anhängen und Verlauf.</p>
+      <span class="go">Öffnen →</span>
+    </a>
+    <a class="tile" href="../anleitungen/" style="--c:#1f5f8b">
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/anleitungen.svg" alt=""></span>
+        <h2>Anleitungen<span class="tag">Test</span><small>Bedienung der Apps</small></h2>
+      </div>
+      <p>Schritt-für-Schritt-Anleitungen mit Bildern zu den Apps – zum Nachlesen oder als Präsentation im Vollbild. Eigene Anleitungen als PDF über das Wiki.</p>
+      <span class="go">Öffnen →</span>
+    </a>
     <a class="tile" href="../alarm/" style="--c:#b3261e">
       <div class="head">
         <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/alarm.svg" alt=""></span>
@@ -355,70 +434,6 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
       <p>Alarm auslösen, Meldung auf die Handys der AdF, Rückmeldung «komme / komme nicht» live sehen. Handys per Code anmelden.</p>
       <span class="go">Öffnen →</span>
     </a>
-    <a class="tile" href="../wiki/" style="--c:#0f6e5c">
-      <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/wiki.svg" alt=""></span>
-        <h2><span data-fw-wiki>RTL Wiki</span><span class="tag">Test</span><small>Wissensdatenbank</small></h2>
-      </div>
-      <p>Wissen der Feuerwehr RTL an einem Ort: Taktik, Geräte, Fahrzeuge, Ausbildung, Abläufe – mit Suche, Anhängen und Verlauf.</p>
-      <span class="go">Öffnen →</span>
-    </a>
-    <a class="tile" href="../anleitungen/" style="--c:#1f5f8b">
-      <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/anleitungen.svg" alt=""></span>
-        <h2>Anleitungen<span class="tag">Test</span><small>Bedienung der Apps</small></h2>
-      </div>
-      <p>Schritt-für-Schritt-Anleitungen mit Bildern zu den Apps – zum Nachlesen oder als Präsentation im Vollbild. Eigene Anleitungen als PDF über das Wiki.</p>
-      <span class="go">Öffnen →</span>
-    </a>
-    <a class="tile" href="../teilen/" style="--c:#6a3fb5">
-      <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/teilen.svg" alt=""></span>
-        <h2>Einsatzdaten teilen<span class="tag">Test</span><small>Für Polizei, Rettungsdienst, Partner</small></h2>
-      </div>
-      <p>Ausgewählte Einsatzdaten live oder als Momentaufnahme per Link/QR teilen – gültig bis Einsatzende oder Uhrzeit.</p>
-      <span class="go">Öffnen →</span>
-    </a>
-    <a class="tile" href="../route/" style="--c:#1565c0">
-      <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/route.svg" alt=""></span>
-        <h2>Route &amp; Sperren<span class="tag">Test</span><small>Anfahrt ab Depot</small></h2>
-      </div>
-      <p>Strassensperren von/bis mit Umleitung, Bahnübergänge meiden, Route ab Depot zum Einsatzort mit Fahrzeit.</p>
-      <span class="go">Öffnen →</span>
-    </a>
-    <a class="tile" href="../plaene/" style="--c:#44546a">
-      <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/plaene.svg" alt=""></span>
-        <h2>Einsatz&shy;pläne<span class="tag">Test</span><small>Objektpläne mit Hinweis beim Einsatz</small></h2>
-      </div>
-      <p>Objektpläne als PDF mit Standort und Radius. Liegt der Einsatz im Radius, erscheint hier «Einsatzplan vorhanden».</p>
-      <span class="go">Öffnen →</span>
-    </a>
-    <a class="tile" href="../funk/" style="--c:#4a6b0f">
-      <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/funk.svg" alt=""></span>
-        <h2>Funkkanäle<span class="tag">Test</span><small>Polycom und Florian-Funk</small></h2>
-      </div>
-      <p>Welche Funkkanäle die Feuerwehr zur Verfügung hat: Polycom und Florian-Funk, mit Nummer, Zweck und Bemerkung, in eigener Reihenfolge.</p>
-      <span class="go">Öffnen →</span>
-    </a>
-    <a class="tile" href="../fahrtenbuch/" style="--c:#2e6b3e">
-      <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/fahrtenbuch.svg" alt=""></span>
-        <h2>Fahrtenbuch<span class="tag">Test</span><small>Fahrten, Kilometer, Tanken</small></h2>
-      </div>
-      <p>Statistik pro Fahrzeug und über alle Fahrzeuge: Lenker, gefahrene Kilometer, getankte Liter, Ø Verbrauch. Lenker erfassen jede Fahrt per QR-Code im Fahrzeug, ohne Login.</p>
-      <span class="go">Öffnen →</span>
-    </a>
-    <a class="tile" href="../material/" style="--c:#b3541e">
-      <div class="head">
-        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/material.svg" alt=""></span>
-        <h2>Materialverwaltung<span class="tag">Test</span><small>Schäden, Verluste, QR-Codes</small></h2>
-      </div>
-      <p>Schaden- und Verlustmeldungen mit Status (offen, in Arbeit, erledigt). QR-Codes drucken: Atemschutz pro Person, Fahrzeuge (Fahrtenbuch und Meldung), Plakat fürs Büro des Materialwarts.</p>
-      <span class="go">Öffnen →</span>
-    </a>
     <a class="tile" href="../archiv/" style="--c:#4e5d6c">
       <div class="head">
         <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/archiv.svg" alt=""></span>
@@ -436,6 +451,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
       <span class="go">Öffnen →</span>
     </a>
   </div>
+  </section>
 
   <dialog class="einsatz adlg" id="aDlg" aria-labelledby="eFormT">
   <form id="eForm" autocomplete="off">
@@ -463,7 +479,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.40 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.41 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
