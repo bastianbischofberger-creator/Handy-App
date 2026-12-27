@@ -32,7 +32,7 @@ async function boot() {
     F = Fm; A = Au;
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase); // gleiche Anmeldung wie ASÜ/Journal
     FAPP = app; auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
-    try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); } catch (e) { fs = F.getFirestore(app); }
+    try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(F) : F.persistentLocalCache({ tabManager: navigator.onLine !== false && F.persistentSingleTabManager ? F.persistentSingleTabManager({}) : F.persistentMultipleTabManager() })) })); } catch (e) { fs = F.getFirestore(app); }
     E = F.collection(fs, 'bi_einsaetze');
   } catch (e) { $('#sync').textContent = 'Keine Verbindung'; msg('Einsatzbilder brauchen beim ersten Öffnen Internet.'); return; }
   A.onAuthStateChanged(auth, u => {
@@ -72,7 +72,7 @@ $('#aHome').onclick = e => { if (!$('#vE').hidden && !fwRead()) { e.preventDefau
 function renderDash() {
   const FW = fwRead(), key = FW && 'fw-' + FW.t;
   const run = S.list.filter(e => !e.closed).sort((a, b) => (b.fw === key) - (a.fw === key) || b.created - a.created);
-  const done = S.list.filter(e => e.closed);
+  const done = S.list.filter(e => e.closed && !(window.FWStatus && FWStatus.verborgen(e.fw)));   // archivierte nur mit Recht
   $('#dRun').innerHTML = run.length ? run.map(e => `<div class="rc${key && e.fw === key ? ' fwe' : ''}" data-open="${esc(e.id)}">
       <small>Laufender Einsatz${key && e.fw === key ? ' · aktiver Einsatz' : ''}${e.offen ? ' · QR-Hochladen offen' : ''}</small><b>${esc(e.title)}</b>
       <div class="info">${[e.ort && esc(e.ort), e.el && 'EL ' + esc(e.el), 'seit ' + dmy(e.created) + ' ' + hm(e.created)].filter(Boolean).join(' · ')}</div>

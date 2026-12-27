@@ -4,7 +4,7 @@
    Dashboard pro Einsatz + Downloadcenter (alles oder Auswahl als ZIP, einzelne Dateien direkt).
    Zustand Offen → Geschlossen → Archiviert (shared/fwstatus.js): hier wieder eröffnen und archivieren, mit Rechten.
    Übungen: 24 Std. nach dem Beenden automatisch gelöscht. Nur mit Konto (staff). PDF/ZIP-Bausteine: shared/fwarchiv.js. */
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -23,6 +23,8 @@ const darf = (app, r) => !window.FWZugriff || FWZugriff.darf(app, r);
 const SEE = { journale: 'journal', asue: 'asue', mf: 'mf', bilder: 'bilder', lk: 'lage', el: 'el', mittel: 'mittel', fuehrung: 'fuehrung' };
 const sieht = k => !SEE[k] || darf('archiv', SEE[k]);
 const mayDl = () => darf('archiv', 'download');
+// Archivierte Einsätze: nur mit «Archivierte Einsätze ansehen» oder «Einsatz archivieren» (sonst gar nicht geladen, auch nicht über Suche oder Link)
+const siehtArch = () => darf('archiv', 'archiv_sehen') || darf('archiv', 'archivieren');
 
 // Quellen: Name, Farbe (wie die Kacheln der Startseite)
 const SRC = {
@@ -48,7 +50,7 @@ async function boot() {
     F = Fm; Au = AuM;
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
-    try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); } catch (e) { fs = F.getFirestore(app); }
+    try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(F) : F.persistentLocalCache({ tabManager: navigator.onLine !== false && F.persistentSingleTabManager ? F.persistentSingleTabManager({}) : F.persistentMultipleTabManager() })) })); } catch (e) { fs = F.getFirestore(app); }
   } catch (e) { $('#sync').className = 'sync err'; $('#sync').textContent = 'Keine Verbindung – antippen'; $('#list').innerHTML = '<li class="empty">Das Archiv braucht Internet.</li>'; return; }
   let first = true;
   Au.onAuthStateChanged(auth, u => {
@@ -69,13 +71,13 @@ const COLL = [['journale', 'journale'], ['einsaetze', 'asue'], ['mf_ereignisse',
 const keyOf = (coll, d) => d.fw && /^fw-\d+$/.test(d.fw) ? d.fw : /^fw\d+$/.test(d.id) ? 'fw-' + d.id.slice(2) : coll === 'sh_freigaben' || coll === 'lk_skizzen' ? null : 'x-' + coll + '-' + d.id;
 async function loadList() {
   if (!S.user) return;
-  $('#bReload').disabled = true; S.err = ''; sync();
+  S.err = ''; sync();
   const G = new Map(), get = k => { if (!G.has(k)) G.set(k, { key: k, journale: [], asue: [], mf: [], bilder: [], el: null, lk: null, shares: [] }); return G.get(k); };
   try {
     const res = await Promise.all(COLL.map(([c]) => F.getDocs(F.collection(fs, c)).then(q => q.docs.map(d => ({ id: d.id, ...d.data() }))).catch(e => { if (c === 'journale') throw e; return []; })));
     COLL.forEach(([c, k], i) => res[i].forEach(d => { const key = keyOf(c, d); if (!key) return; const g = get(key); if (k === 'el' || k === 'lk') g[k] = d; else g[k].push(d); }));
     try { const a = await F.getDoc(F.doc(fs, 'config', 'fw_abschluss')); S.abschluss = a.exists() ? a.data() : {}; ST.merke(S.abschluss); } catch (e) { S.abschluss = {}; }
-  } catch (e) { fail(e); $('#bReload').disabled = false; $('#list').innerHTML = '<li class="empty">Einsätze konnten nicht geladen werden.</li>'; return; }
+  } catch (e) { fail(e); $('#list').innerHTML = '<li class="empty">Einsätze konnten nicht geladen werden.</li>'; return; }
   let gs = [...G.values()].filter(g => g.journale.length || g.asue.length || g.mf.length || g.bilder.length || g.el || g.lk).map(meta);
   // Teile ohne Verbindung zur Startseite, aber mit gleichem Namen innerhalb von 24 Std., gehören zum selben Einsatz
   gs.sort((a, b) => (a.key.startsWith('fw-') ? 0 : 1) - (b.key.startsWith('fw-') ? 0 : 1) || a.t0 - b.t0);
@@ -86,9 +88,9 @@ async function loadList() {
     ['journale', 'asue', 'mf', 'bilder', 'shares'].forEach(k => m[k].push(...g[k])); if (!m.el) m.el = g.el; if (!m.lk) m.lk = g.lk;
   }
   // Übungen (Startseite «Einsatz auslösen › Übung») stehen in einer eigenen Liste und werden 24 Std. nach dem Beenden gelöscht (Bastian 2026-12-27)
-  gs = keep.map(meta);
+  gs = keep.map(meta).filter(g => g.status !== 'arch' || siehtArch());
   S.groups = gs.sort((a, b) => b.t0 - a.t0);
-  $('#bReload').disabled = false; renderList();
+  renderList();
 }
 const ALT = 72 * 3600e3;
 // Übungen 24 Std. nach dem Beenden löschen (nur eindeutig markierte, siehe shared/fwstatus.js)
@@ -136,10 +138,11 @@ const chips = g => Object.entries(SRC).filter(([k]) => sieht(k) && (k !== 'share
 
 /* ---------- Liste ---------- */
 function renderList() {
+  { const c = document.querySelector('#fChips [data-f=arch]'); if (c) c.hidden = !siehtArch(); if (S.f === 'arch' && !siehtArch()) S.f = 'alle'; }
   const all = S.groups, echt = all.filter(g => !g.ueb), lauf = all.filter(g => !g.closed), ueb = all.filter(g => g.ueb && g.closed),
     wart = echt.filter(g => g.status === 'abg' || g.status === 'alt'), abg = echt.filter(g => g.status === 'arch');
   const yr = new Date().getFullYear(), thisYear = echt.filter(g => new Date(g.t0).getFullYear() === yr).length;
-  $('#lStats').innerHTML = [['Laufend', lauf.length, '#f2b705'], ['Wartet auf Archivierung', wart.length, '#c8102e'], ['Archiviert', abg.length, '#4e5d6c'], ['Einsätze ' + yr, thisYear, '#16181a']]
+  $('#lStats').innerHTML = [['Laufend', lauf.length, '#f2b705'], ['Wartet auf Archivierung', wart.length, '#c8102e'], ...(siehtArch() ? [['Archiviert', abg.length, '#4e5d6c']] : []), ['Einsätze ' + yr, thisYear, '#16181a']]
     .map(([l, n, c]) => `<div class="stat" style="--k:${c}"><b>${n}</b><span>${esc(l)}</span></div>`).join('');
   const q = norm(S.q);
   const hit = g => !q || norm([g.bez, g.adr, g.el_, dmy(g.t0)].join(' ')).includes(q);
@@ -163,7 +166,6 @@ function renderList() {
 function renderSel() { const n = S.sel.size; $('#selBar').hidden = !n; $('#selN').textContent = n === 1 ? '1 Einsatz ausgewählt' : n + ' Einsätze ausgewählt'; }
 $('#q').addEventListener('input', e => { S.q = e.target.value; renderList(); });
 $('#fChips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; S.f = b.dataset.f; $('#fChips').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderList(); });
-$('#bReload').onclick = loadList;
 $('#list').addEventListener('change', e => { const k = e.target.dataset.sel; if (!k) return; e.target.checked ? S.sel.add(k) : S.sel.delete(k); renderSel(); });
 $('#list').addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) location.hash = 'e=' + encodeURIComponent(o.dataset.open); });
 $('#selClr').onclick = () => { S.sel.clear(); renderList(); };

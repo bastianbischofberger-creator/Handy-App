@@ -27,7 +27,7 @@ async function fb(cfg) {
     const app = appM.getApps().find(x => x.name === name) || (name === '[DEFAULT]' ? appM.initializeApp(cfg) : appM.initializeApp(cfg, name));
     const auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
     const user = await new Promise(r => { const u = Au.onAuthStateChanged(auth, x => { u(); r(x); }); });
-    if (user && !user.isAnonymous) { let fs; try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) { fs = F.getFirestore(app); } FB = { F, fs, user }; return FB; }
+    if (user && !user.isAnonymous) { let fs; try { fs = F.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(F) : F.persistentLocalCache({ tabManager: navigator.onLine !== false && F.persistentSingleTabManager ? F.persistentSingleTabManager({}) : F.persistentMultipleTabManager() })) }); } catch (e) { fs = F.getFirestore(app); } FB = { F, fs, user }; return FB; }
   }
   throw new Error('login');
 }

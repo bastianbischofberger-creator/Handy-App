@@ -133,7 +133,9 @@
       { id: 'download', name: 'Herunterladen (Downloadcenter und ZIP)', standard: true },
       // Regel Offen → Geschlossen → Archiviert (Bastian 2026-12-27, shared/fwstatus.js)
       { id: 'abschliessen', name: 'Einsatz schliessen und wieder eröffnen (zentral für alle Apps; wieder eröffnen während der Frist aus Einstellungen › Plattform)', standard: true },
-      { id: 'archivieren', name: 'Einsatz archivieren (endgültig ablegen) und auch nach Ablauf der Frist noch wieder eröffnen, z. B. Kommandant', standard: false }
+      { id: 'archivieren', name: 'Einsatz archivieren (endgültig ablegen) und auch nach Ablauf der Frist noch wieder eröffnen, z. B. Kommandant', standard: false },
+      // Bastian 2026-12-27: wer nicht archivieren darf, sieht archivierte Einsätze nur mit diesem Recht
+      { id: 'archiv_sehen', name: 'Archivierte Einsätze ansehen (wer archivieren darf, sieht sie immer)', standard: false }
     ] },
     { id: 'einstellungen', name: 'Einstellungen (inkl. Rollen & Benutzer)', path: 'einstellungen' }
   ];

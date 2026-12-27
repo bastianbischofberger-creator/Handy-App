@@ -87,12 +87,24 @@
     return rows;
   }
 
+  /* Gerätespeicher nur für EINEN Tab (Bastian 2026-12-27: iPad brauchte 5–10 Sek. zum Öffnen, auch «Einsatzbilder»).
+     Früher teilten sich alle offenen Tabs der Apps den Gerätespeicher (persistentMultipleTabManager): Nur ein Tab redet dann mit
+     dem Server, die anderen warten auf ihn. Ist dieser Tab im Hintergrund (Safari friert ihn ein), kamen im neuen Tab lange keine
+     Daten (Test mit zweitem offenem Tab: über 40 Sek.; ohne zweiten Tab 0,5 Sek.).
+     Jetzt: online bekommt der erste Tab den Gerätespeicher für sich; ist er schon belegt, arbeitet der neue Tab ohne Gerätespeicher
+     direkt mit dem Server (Firebase macht das von selbst, Test: 0,35 Sek.). Offline bleibt es wie bisher (gemeinsamer Speicher),
+     damit jeder Tab die gespeicherten Daten sieht. Gilt für alle Apps, die Startseite und die Lagekarte (gleiche Regel dort im Code). */
+  function cache(F) {
+    if (navigator.onLine === false || !F.persistentSingleTabManager) return F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() });
+    return F.persistentLocalCache({ tabManager: F.persistentSingleTabManager({}) });
+  }
+
   function init(F, app) {
     const mem = isMem() && F.memoryLocalCache;
-    const fs = F.initializeFirestore(app, { localCache: mem ? F.memoryLocalCache() : F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
+    const fs = F.initializeFirestore(app, { localCache: mem ? F.memoryLocalCache() : cache(F) });
     if (!(window.FWDemo && FWDemo.on)) watch(F, fs);
     return fs;
   }
 
-  window.FWFs = { init, watch, diagnose, state: () => ({ ...ST }), memory: isMem };
+  window.FWFs = { init, cache, watch, diagnose, state: () => ({ ...ST }), memory: isMem };
 })();

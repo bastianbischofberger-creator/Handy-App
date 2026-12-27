@@ -487,11 +487,11 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 <script src="../asue/config.js"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwsync.js?v=6"></script>
-<script src="../shared/fwstatus.js?v=2"></script>
+<script src="../shared/fwstatus.js?v=3"></script>
 <script src="../shared/fwarchiv.js?v=17"></script>
 <script src="../shared/fwmittel.js?v=7"></script>
 <script src="../shared/fwfuehrung.js?v=4"></script>
-<script src="../shared/fwzugriff.js?v=37" data-app="start"></script>
+<script src="../shared/fwzugriff.js?v=38" data-app="start"></script>
 <script src="../shared/fwschnell.js?v=20" data-app="start" defer></script>
 <script src="../shared/fwplattform.js?v=13"></script>
 <script>
@@ -825,7 +825,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
       const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(cfg), auth = Au.getAuth(app);
       Au.onAuthStateChanged(auth, u => {
         if (!u || u.isAnonymous || FS) return;
-        let fs; try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (z) { fs = F.getFirestore(app); }
+        let fs; try { fs = F.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(F) : F.persistentLocalCache({ tabManager: navigator.onLine !== false && F.persistentSingleTabManager ? F.persistentSingleTabManager({}) : F.persistentMultipleTabManager() })) }); } catch (z) { fs = F.getFirestore(app); }
         FS = { F, fs };
         F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(30)), q => { remote = q.docs.map(d => ({ id: d.id, ...d.data() })); remoteOk = remoteOk || !q.metadata.fromCache; if (mode === 'list') show(false); }, () => {});
         F.onSnapshot(F.doc(fs, 'config', 'fw_abschluss'), d => { absch = d.exists() ? d.data() : {}; abschOk = abschOk || !d.metadata.fromCache; if (window.FWStatus) FWStatus.merke(absch); if (mode === 'list') show(false); }, () => {});

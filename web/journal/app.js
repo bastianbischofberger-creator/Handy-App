@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.16.1';
+const VERSION = '1.16.2';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -77,7 +77,7 @@ async function CloudBackend(fbConfig) {
   // Eine Anmeldung für alle Apps: Konto der anderen Apps übernehmen, bevor die Anmeldemaske entscheidet (shared/fwzugriff.js)
   if (window.FWZugriff && FWZugriff.verbinden && !(window.FWDemo && FWDemo.on)) await FWZugriff.verbinden(appM, Au).catch(() => {});
   let fs;
-  try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); } catch (e) { fs = F.getFirestore(app); }
+  try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(F) : F.persistentLocalCache({ tabManager: navigator.onLine !== false && F.persistentSingleTabManager ? F.persistentSingleTabManager({}) : F.persistentMultipleTabManager() })) })); } catch (e) { fs = F.getFirestore(app); }
   const J = F.collection(fs, 'journale');
   const fb = { F, fs };
   const fail = e => { SY.error = (e && e.code === 'permission-denied') ? 'Kein Zugriff – Firestore-Regeln prüfen' : 'Sync-Fehler: ' + (e && (e.code || e.message)); renderSync(); };
@@ -228,7 +228,7 @@ function renderList() {
   $('#fwCard').hidden = !FW;
   if (FW) $('#fwCard').innerHTML = `<small>Aktiver Einsatz</small><b>${esc(FW.bez)}</b><div>${esc(FW.adr || '')}${FW.el ? ' · EL ' + esc(FW.el) : ''}${fj ? ' · Journal ' + (fj.closed ? 'abgeschlossen' : 'offen') : ''}</div>
     <div class="bb"><button id="bFw">${fj ? 'Journal öffnen →' : 'Journal für diesen Einsatz eröffnen →'}</button></div>`;
-  const js = [...S.list].sort((a, b) => b.start - a.start);
+  const js = (window.FWStatus ? FWStatus.sichtbar(S.list, j => j.fw || (/^fw\d+$/.test(j.id) ? 'fw-' + j.id.slice(2) : '')) : [...S.list]).sort((a, b) => b.start - a.start);   // archivierte nur mit Recht
   $('#jList').innerHTML = js.length ? js.map(j => `
     <div class="jl" data-id="${esc(j.id)}">
       <div><b>${FW && j.id === fwId(FW) ? '<span class="tag fwt">Einsatz</span>' : ''}${esc(j.title)}</b>${j.closed ? '<span class="tag c">abgeschlossen</span>' : '<span class="tag">offen</span>'}

@@ -133,7 +133,7 @@ body.fwmaybar{padding-bottom:56px !important}#fwMayBar[hidden]{display:none}#fwM
           // Seite ohne eigene Firebase-App: dieselbe wie die Atemschutzüberwachung ([DEFAULT], gleiche Anmeldung auf diesem Gerät)
           const cfg = apps.length ? apps[0].options : (window.ASUE_CONFIG && ASUE_CONFIG.firebase) || (window.FW_CFG && FW_CFG.firebase) || FB_CFG;
           app = apps.find(x => x.name === '[DEFAULT]') || appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(cfg);
-          try { F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (e) {}
+          try { F.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(F) : F.persistentLocalCache({ tabManager: navigator.onLine !== false && F.persistentSingleTabManager ? F.persistentSingleTabManager({}) : F.persistentMultipleTabManager() })) }); } catch (e) {}
         }
         if (!app) { if (Date.now() - t0 < 10 * 60000) setTimeout(start, 2000); return; }
         fs = W.fs = F.getFirestore(app); W.mods = mods;
