@@ -415,7 +415,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.33 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.34 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -447,7 +447,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   for (const a of document.querySelectorAll('a.tile')) { const ok = FWZugriff.allows(z, appOf(a.getAttribute('href'))); a.hidden = !ok; if (ok) n++; }
   const el = document.getElementById('zInfo'); el.hidden = false;
   el.textContent = z.test ? `Test der Rolle «${z.rolle || '–'}» mit Beispieldaten · ${n} App${n === 1 ? '' : 's'} freigegeben` : z.admin ? `Angemeldet als ${z.email} · Administrator (alle Apps)`
-    : z.fktLogin ? (z.funktion ? `Standardlogin · Funktion «${z.funktion.kurz}»${z.funktion.name && z.funktion.name !== z.funktion.kurz ? ' (' + z.funktion.name + ')' : ''} · ${n} App${n === 1 ? '' : 's'} freigegeben` : `Standardlogin · noch keine Funktion gewählt · ${n} App${n === 1 ? '' : 's'}`)
+    : z.fktLogin ? (z.funktion ? `Gemeinschaftslogin · Funktion «${z.funktion.kurz}»${z.funktion.name && z.funktion.name !== z.funktion.kurz ? ' (' + z.funktion.name + ')' : ''} · ${n} App${n === 1 ? '' : 's'} freigegeben` : `Standardlogin · noch keine Funktion gewählt · ${n} App${n === 1 ? '' : 's'}`)
     : z.wahl ? `Angemeldet als ${z.name || z.email} · noch keine Rolle gewählt (alle deine Rollen zusammen) · ${n} App${n === 1 ? '' : 's'}`
     : `Angemeldet als ${z.name || z.email} · Rolle «${z.rolle || '–'}»${z.adminAls ? ' (Administrator)' : ''} · ${n} App${n === 1 ? '' : 's'} freigegeben`;
   // mehrere Rollen (oder Administrator): Rolle wechseln
