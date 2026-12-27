@@ -222,6 +222,8 @@
   const ALIAS = { chemiewehr: 'gefahrgut' };   // eigene Seite, gleiches Recht
   const allows = (z, app) => (app = ALIAS[app] || app, !z || z.admin || frei(app) || (z.adminAls && app === 'einstellungen') || (z.aktiv !== false && Array.isArray(z.apps) && z.apps.includes(app)));
   const me = document.currentScript;
+  // Kreispfeil «Neu laden» neben dem Online-/Sync-Status, in jeder App (Bastian 2026-12-27), shared/fwneuladen.js
+  try { if (!window.FWNeuladen) { const sc = document.createElement('script'); sc.src = new URL('fwneuladen.js?v=1', me && me.src ? me.src : location.href).href; sc.defer = true; document.head.appendChild(sc); } } catch (e) {}
   // Navi zum Auftrag (route/?nav=…, aus der Handy-Seite des Mehrfachereignisses): für alle offen, auch ohne Recht auf «Route & Sperren»
   const APP = me && me.dataset ? (me.dataset.app === 'route' && /[?&]nav=/.test(location.search) ? '' : me.dataset.app || '') : '';
 

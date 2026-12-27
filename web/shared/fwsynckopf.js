@@ -8,11 +8,11 @@
 (function () {
   'use strict';
   const CSS = `
-.top > .sync{order:50;flex:none;color:#fff;font:600 13.5px/1.2 Barlow,system-ui,sans-serif;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap;cursor:pointer}
+.top .sync{order:50;flex:none;color:#fff;font:600 13.5px/1.2 Barlow,system-ui,sans-serif;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap;cursor:pointer}
 .top > .wgAnord:not(.inq){order:48}.top > #clock{order:49}
-.top > .sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb;vertical-align:1px}
-.top > .sync.ok::before{background:#5ee08f}.top > .sync.warn::before{background:#f2b705}.top > .sync.err::before{background:#fff;outline:2px solid #000}
-@media(max-width:600px){.top > .sync{font-size:0;padding:6px;line-height:0}.top > .sync::before{margin:0;width:11px;height:11px}}`;
+.top .sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb;vertical-align:1px}
+.top .sync.ok::before{background:#5ee08f}.top .sync.warn::before{background:#f2b705}.top .sync.err::before{background:#fff;outline:2px solid #000}
+@media(max-width:600px){.top .sync{font-size:0;padding:6px;line-height:0}.top .sync::before{margin:0;width:11px;height:11px}}`;
   let el = null, ctx = null, user = null, err = '';
   function anlegen() {
     if (el) return el;
