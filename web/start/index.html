@@ -176,7 +176,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
           </div>
           <div id="eAct" hidden>
             <div class="act" id="eInfo"></div>
-            <div class="bt" style="margin-top:12px"><button type="button" id="eEdit">Bearbeiten</button><button type="button" id="eTake" title="Diesen Einsatz auf diesem Gerät zum aktiven Einsatz machen (Lagekarte, Journal, Atemschutz … folgen ihm)">Auf diesem Gerät übernehmen</button><button type="button" id="eArch" title="Einsatz in allen Apps auf allen Geräten schliessen">Einsatz schliessen</button></div>
+            <div class="bt" style="margin-top:12px"><button type="button" id="eEdit">Bearbeiten</button><button type="button" id="eTake" title="Diesen Einsatz auf diesem Gerät zum aktiven Einsatz machen (Lagekarte, Journal, Atemschutz … folgen ihm)">Zu diesem Einsatz wechseln</button><button type="button" id="eArch" title="Einsatz in allen Apps auf allen Geräten schliessen">Einsatz schliessen</button></div>
           </div>
         </div>
         <div class="mapbox"><div id="eMap"></div><div class="mapempty" id="eMapEmpty">Adresse wählen oder Standort auf der Karte antippen</div></div>
@@ -463,7 +463,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.39 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.40 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -701,8 +701,12 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   let art = 'einsatz';
   const hm = t => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
   const dm = t => { const d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.'; };
+  let remoteOk = false, abschOk = false;
   function items() {
-    const now = Date.now(), loc = get();
+    const now = Date.now();
+    // Ist der aktive Einsatz dieses Geräts inzwischen geschlossen (anderswo), gilt das Gerät als frei
+    { const l0 = get(); if (l0 && (absch['k' + l0.t] || remote.some(x => (x.id === locKey(l0) || x.t === l0.t) && x.closed))) put(null); }
+    const loc = get();
     const out = remote.filter(x => x.t && !x.closed && !absch['k' + x.t] && now - Math.max(x.t, x.upd || 0) < ALT)
       .map(x => ({ key: x.id, bez: x.bez || 'Einsatz ohne Namen', adr: x.adr || '', el: x.el || '', lat: x.lat ?? null, lng: x.lng ?? null, t: x.t, hier: false, uebung: !!x.uebung || UEB.test(x.bez || '') }));
     if (loc) {
@@ -724,6 +728,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     }
     if (D.open) D.close();
     $('eAct').hidden = true; $('eList').appendChild($('eAct'));   // Detailteil zuerst aus der Liste holen, sie wird neu gebaut
+    // Gerät frei und genau ein Einsatz offen → hier aktiv, ohne Knopf (Bastian 2026-12-27: «Den Einsatz sollte es direkt öffnen»)
+    if (!e && remoteOk && abschOk && liste.length === 1 && !(window.FWDemo && FWDemo.on)) { nehmen(liste[0]); return show(false); }
     if (!liste.some(x => x.key === sel)) sel = (liste.find(x => x.hier) || liste[0] || {}).key || null;
     $('eLeer').hidden = !!liste.length;
     $('eUl').innerHTML = liste.map(x => `<li><button type="button" data-k="${esc(x.key)}" class="${x.key === sel ? 'sel' : ''}" aria-pressed="${x.key === sel}">
@@ -734,9 +740,9 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
       // Verschlankt (Bastian 2026-12-27): der angetippte Einsatz klappt direkt unter seiner Zeile auf, Name und Adresse stehen nicht doppelt
       $('eAct').hidden = false; const li = $('eUl').querySelector(`[data-k="${CSS.escape(x.key)}"]`); if (li) li.parentNode.appendChild($('eAct'));
       $('eInfo').innerHTML = (x.uebung ? '<small>Übung · wird 24 Std. nach dem Beenden automatisch gelöscht</small>' : '') + `<small>${x.el ? 'Einsatzleiter: ' + esc(x.el) + ' · ' : ''}eröffnet ${when(x.t)}</small>`
-        + (x.hier ? '<a class="offst" id="eOff" href="../einstellungen/#offline"></a>' : '<span class="wo">Läuft auf einem anderen Gerät – hier noch nicht übernommen.</span>')
+        + (x.hier ? '<a class="offst" id="eOff" href="../einstellungen/#offline"></a>' : e ? `<span class="wo">Auf diesem Gerät ist «${esc(e.bez)}» aktiv.</span>` : '')
         + planHint(x) + (x.hier && x.lat != null ? '<a class="rtlink" href="../route/">Route ab Depot berechnen →</a>' : '');
-      $('eEdit').hidden = !x.hier; $('eTake').hidden = x.hier;
+      $('eEdit').hidden = !x.hier; $('eTake').hidden = x.hier || !e;
       $('eArch').textContent = x.uebung ? 'Übung beenden' : 'Einsatz schliessen';
       $('eArch').hidden = !!(window.FWDemo && FWDemo.on);   // das Recht prüft der Dialog (shared/fwstatus.js)
     }
@@ -755,7 +761,13 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     for (const i of list) L.marker([i.lat, i.lng], { title: i.bez, icon: L.divIcon({ className: '', html: '<div class="pin klein"></div>', iconSize: [18, 18], iconAnchor: [9, 18] }) })
       .on('click', () => { sel = i.key; show(false); }).addTo(pins);
   }
-  $('eUl').addEventListener('click', ev => { const b = ev.target.closest('[data-k]'); if (!b) return; sel = b.dataset.k; show(false); });
+  // Antippen: zeigt den Einsatz; ist das Gerät frei, wird er gleich hier aktiv. Arbeitet das Gerät schon mit einem offenen Einsatz, wechselt es nur über «Zu diesem Einsatz wechseln».
+  $('eUl').addEventListener('click', ev => { const b = ev.target.closest('[data-k]'); if (!b) return; sel = b.dataset.k; if (!get()) { const x = items().find(i => i.key === sel); if (x) nehmen(x); } show(false); });
+  function nehmen(x) {
+    put({ bez: x.bez, adr: x.adr, el: x.el, lat: x.lat, lng: x.lng, t: x.t, quelle: 'Startseite', el_id: x.key, ...(x.uebung ? { uebung: true } : {}) });
+    sel = x.key; try { dispatchEvent(new Event('fw-einsatz')); } catch (z) {}
+    if (window.FWOffline) FWOffline.check();
+  }
   $('auslBtn').onclick = () => show('new');
   /* Art wählen: Einsatz · Übung · Demo */
   function artZeigen() {
@@ -770,10 +782,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   // Einsatz eines anderen Geräts hier übernehmen (wie «Einsatz von der Startseite übernehmen» im Einsatzleiter, nur umgekehrt)
   $('eTake').onclick = () => {
     const x = items().find(i => i.key === sel); if (!x || x.hier) return;
-    const e = get(); if (e && !confirm(`Auf diesem Gerät läuft «${e.bez}». Stattdessen «${x.bez}» übernehmen? «${e.bez}» bleibt auf den anderen Geräten offen.`)) return;
-    put({ bez: x.bez, adr: x.adr, el: x.el, lat: x.lat, lng: x.lng, t: x.t, quelle: 'Startseite', el_id: x.key, ...(x.uebung ? { uebung: true } : {}) });
-    try { dispatchEvent(new Event('fw-einsatz')); } catch (z) {}
-    show(false); if (window.FWOffline) FWOffline.check();
+    const e = get(); if (e && !confirm(`Auf diesem Gerät ist «${e.bez}» aktiv. Zu «${x.bez}» wechseln? «${e.bez}» bleibt auf den anderen Geräten offen.`)) return;
+    nehmen(x); show(false);
   };
   /* Firebase: Liste der Einsätze live mitlesen (gleiches Konto wie die Anmeldung der Startseite) */
   async function fbStart() {
@@ -786,8 +796,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
         if (!u || u.isAnonymous || FS) return;
         let fs; try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch (z) { fs = F.getFirestore(app); }
         FS = { F, fs };
-        F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(30)), q => { remote = q.docs.map(d => ({ id: d.id, ...d.data() })); if (mode === 'list') show(false); }, () => {});
-        F.onSnapshot(F.doc(fs, 'config', 'fw_abschluss'), d => { absch = d.exists() ? d.data() : {}; if (window.FWStatus) FWStatus.merke(absch); if (mode === 'list') show(false); }, () => {});
+        F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(30)), q => { remote = q.docs.map(d => ({ id: d.id, ...d.data() })); remoteOk = remoteOk || !q.metadata.fromCache; if (mode === 'list') show(false); }, () => {});
+        F.onSnapshot(F.doc(fs, 'config', 'fw_abschluss'), d => { absch = d.exists() ? d.data() : {}; abschOk = abschOk || !d.metadata.fromCache; if (window.FWStatus) FWStatus.merke(absch); if (mode === 'list') show(false); }, () => {});
         // Übungen 24 Std. nach dem Beenden löschen (es gibt keinen Server: das macht das erste angemeldete Gerät, das die Startseite öffnet)
         if (window.FWStatus) setTimeout(() => FWStatus.aufraeumen(F, fs).catch(() => {}), 4000);
         const e = get(); if (e && !e.el_id) elSchreiben(e, true);

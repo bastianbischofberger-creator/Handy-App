@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.62.2';
+const VERSION = '1.63.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -82,9 +82,9 @@ function start() {
   // Standard-Distanz für Pläne auf einem Punkt (App Einsatzpläne › Einstellungen)
   F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => { if ((d.exists() || !d.metadata.fromCache) && window.FWPlattform && FWPlattform.setPlanDef(d.exists() ? d.data().radius : null)) { renderDocs(); drawMap(); } }, () => {});
   // über «Abschliessen & archivieren» abgeschlossene Einsätze (Merker der Startseite) nicht mehr als offen zeigen – gleiche Regel wie Startseite und Einsatzarchiv
-  F.onSnapshot(F.doc(fs, 'config', 'fw_abschluss'), d => { S.absch = d.exists() ? d.data() : {}; if (window.FWStatus) FWStatus.merke(S.absch); if (!S.E) renderNone(); }, soft);
+  F.onSnapshot(F.doc(fs, 'config', 'fw_abschluss'), d => { S.absch = d.exists() ? d.data() : {}; S.abschOk = S.abschOk || !d.metadata.fromCache; if (window.FWStatus) FWStatus.merke(S.absch); if (!S.E) { if (einzigAuf()) return; renderNone(); } }, soft);
   // laufende Einsätze (für «Einsatz wechseln»)
-  F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); S.listOk = S.listOk || !q.metadata.fromCache; if (beendetWeg()) return; if (!S.E) { if (!S.key && !S.wahl && S.listOk && neuster()) return openKey(neuster().id); renderNone(); } renderNeu(); }, fail);
+  F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); S.listOk = S.listOk || !q.metadata.fromCache; if (beendetWeg()) return; if (!S.E) { if (einzigAuf()) return; renderNone(); } renderNeu(); }, fail);
   // Grunddaten (Kachel «Einstellungen»): Fahrzeuge und Geräte
   if (window.FWStamm) FWStamm.watch(F, fs, d => { S.stamm = d; renderMittel(); renderNach(); });
   if (window.FWNach) FWNach.watch(F, fs, () => renderNach());   // Alarmstufen + Notrufzentrale (Einstellungen)
@@ -200,6 +200,15 @@ const NEU_MAX = 3 * 86400000;
    (z. B. nie beendet) stehen nur in der Liste «Noch offen seit …» zum Öffnen – eine lange Lage über Mitternacht verschwindet so nicht. */
 const FRISCH_T = 12 * 3600e3, FRISCH_UPD = 3 * 3600e3;
 const frisch = e => !!e && !e.closed && ((e.t && Date.now() - e.t < FRISCH_T) || (e.upd && Date.now() - e.upd < FRISCH_UPD));
+/* Offene Einsätze – gleiche Regel wie Startseite: nicht geschlossen, nicht über das Archiv geschlossen, Aktivität in den letzten 3 Tagen */
+const offenL = () => S.list.filter(e => !e.closed && e.t && !(S.absch || {})['k' + e.t] && Date.now() - Math.max(e.t, e.upd || 0) < 72 * 3600e3);
+/* Gerät ohne aktiven Einsatz und genau EIN Einsatz offen → direkt öffnen (wird damit hier aktiv). Mehrere → Liste, Antippen öffnet.
+   (Bastian 2026-12-27: «Den Einsatz sollte es direkt öffnen»). Nicht nach «Einsatz wechseln» und nicht, solange die Daten nur aus dem Gerätespeicher kommen. */
+function einzigAuf() {
+  if (S.E || S.key || S.wahl || !S.listOk || !S.abschOk || fwRead()) return false;
+  const L = offenL(); if (L.length !== 1) return false;
+  S.auto = false; openKey(L[0].id); return true;
+}
 const istFw = k => { const FW = fwRead(); return !!FW && (FW.el_id === k || 'fw' + FW.t === k); };
 const neuster = () => S.list.find(e => e.id !== S.key && frisch(e)) || null;
 function zu() { ntOpen(null); ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF', 'ap'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.ap = null; S.key = null; LP.set('cur', null); $('#elNeu').hidden = true; }
@@ -227,7 +236,7 @@ function renderNone() {
   if (S.E) return; $('#elNeu').hidden = true; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#bRp').hidden = true; $('#hT').textContent = NAME; $('#sub').textContent = SUB; ['#bEin', '#wx'].forEach(x => $(x).hidden = true);
   /* Gleiche Liste wie auf der Startseite (Bastian 2026-12-27: «verwirrend»): nur «Offene Einsätze», neuester zuoberst, antippen = öffnen */
   const FW = fwRead(), p2 = n => String(n).padStart(2, '0'), hm = t => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }, dm = t => { const d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.'; };
-  const UEB = /^ÜBUNG\s*[–-]?\s*/i, open = S.list.filter(e => !e.closed && e.t && !(S.absch || {})['k' + e.t] && Date.now() - Math.max(e.t, e.upd || 0) < 72 * 3600e3).map(e => ({ ...e, hier: istFw(e.id) }));
+  const UEB = /^ÜBUNG\s*[–-]?\s*/i, open = offenL().map(e => ({ ...e, hier: istFw(e.id) }));
   if (FW && FW.t && !open.some(e => e.hier) && !S.list.some(e => e.closed && istFw(e.id))) open.push({ id: '', bez: FW.bez, adr: FW.adr, t: FW.t, uebung: FW.uebung, hier: true });
   open.sort((a, b) => b.t - a.t);
   $('#vNone h2').textContent = 'Offene Einsätze';
