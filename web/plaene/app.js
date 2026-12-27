@@ -1,7 +1,7 @@
 /* Einsatzpläne – Feuerwehr RTL. Objektpläne (PDF) mit Standort und Radius. Gespeichert in Firestore
    («pl_objekte», PDF in Stücken unter «chunks»), nur für Konten. Für die Startseite wird ein kleiner Index
    (Name, Adresse, Koordinaten, Radius) lokal als «fw-plaene» abgelegt → Hinweis «Einsatzplan vorhanden». */
-const VERSION = '1.15.0';
+const VERSION = '1.16.0';
 const CFG = window.PL_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXPDF = 8 * 1024 * 1024;
@@ -103,16 +103,31 @@ const isOld = o => { const m = String(o.pruef || '').match(/(\d{1,2})\.(\d{4})/)
 const DEFKAT = [{ id: 'bma', name: 'BMA', art: 'merkmal', merkmal: 'BMA' }, { id: 'temp', name: 'Temporäre Einsatzpläne', art: 'temp' }];
 const kats = () => Array.isArray(S.kat) ? S.kat : DEFKAT;
 const inKat = (o, k) => k.art === 'merkmal' ? (o.tags || []).includes(k.merkmal) : k.art === 'temp' ? !!o.bis : (o.kat || []).includes(k.id);
+/* EIN Filter für Karte und Liste (Bastian 2026-12-27): Merkmale, eigene Kategorien und Arten. Innerhalb einer Gruppe «oder», zwischen den Gruppen «und». */
+const FI = { mk: new Set(), kat: new Set(), art: new Set(), artAuf: false };
+const fAnz = () => FI.mk.size + FI.kat.size + FI.art.size;
+const fPasst = o => (!FI.mk.size || mkOf(o).some(m => FI.mk.has(m.id))) && (!FI.art.size || FI.art.has(artOf(o)))
+  && (!FI.kat.size || kats().some(k => FI.kat.has(k.id) && inKat(o, k)));
+// Kategorien vom Typ «Merkmal», die schon als Merkmal-Knopf da sind (z. B. BMA), nicht doppelt zeigen
+const katZeigen = () => kats().filter(k => !(k.art === 'merkmal' && MK.some(m => m.t.includes(k.merkmal))));
 function filtered() {
-  const q = nrm(S.q).trim(), K = S.k && kats().find(k => k.id === S.k);
-  return S.list.filter(o => (!S.gem || gemeinde(o) === S.gem) && (!K || inKat(o, K)) && (!q || nrm(o.name + ' ' + o.adr + ' ' + o.typ + ' ' + (o.tags || []).join(' ')).includes(q)));
+  const q = nrm(S.q).trim();
+  return S.list.filter(o => (!S.gem || gemeinde(o) === S.gem) && fPasst(o) && (!q || nrm(o.name + ' ' + o.adr + ' ' + o.typ + ' ' + (o.tags || []).join(' ')).includes(q)));
 }
 function renderChips() {
   const g = [...new Set(S.list.map(gemeinde).filter(Boolean))].sort();
   $('#cG').innerHTML = ['', ...g].map(x => `<button type="button" data-g="${esc(x)}" class="${S.gem === x ? 'on' : ''}">${esc(x || 'Alle')}</button>`).join('');
-  if (S.k && !kats().some(k => k.id === S.k)) S.k = '';
-  $('#cK').innerHTML = '<span class="kl">Kategorien</span>' + kats().map(k => `<button type="button" data-k="${esc(k.id)}" class="${S.k === k.id ? 'on' : ''}">${esc(k.name)} <span class="n">${S.list.filter(o => inKat(o, k)).length}</span></button>`).join('')
-    + (may('bearbeiten') ? '<button type="button" class="add" data-k="+">+ Kategorie erstellen</button>' : '');
+  for (const id of [...FI.kat]) if (!kats().some(k => k.id === id)) FI.kat.delete(id);
+  const n = (f, set, id) => S.list.filter(f).length, cnt = {}, mc = {};
+  S.list.forEach(o => { const a = artOf(o); cnt[a] = (cnt[a] || 0) + 1; mkOf(o).forEach(m => { mc[m.id] = (mc[m.id] || 0) + 1; }); });
+  const N = x => ` <span class="n">${x || 0}</span>`, an = fAnz();
+  $('#cK').innerHTML = '<span class="kl">Filter</span>' + (an ? '<button type="button" class="reset" data-f="reset">✕ Alle zeigen</button>' : '')
+    + MK.filter(m => mc[m.id] || FI.mk.has(m.id)).map(m => `<button type="button" data-mk="${m.id}" class="fm ${FI.mk.has(m.id) ? 'on' : ''}">${mkHtml(m)}${esc(m.n)}${N(mc[m.id])}</button>`).join('')
+    + katZeigen().map(k => `<button type="button" data-k="${esc(k.id)}" class="${FI.kat.has(k.id) ? 'on' : ''}">${esc(k.name)}${N(n(o => inKat(o, k)))}</button>`).join('')
+    + `<button type="button" data-f="arten" class="${FI.art.size ? 'on' : ''}" aria-expanded="${FI.artAuf}">Arten${FI.art.size ? ' (' + FI.art.size + ')' : ''} ${FI.artAuf ? '▴' : '▾'}</button>`
+    + (may('bearbeiten') ? '<button type="button" class="add" data-k="+">+ Kategorie</button>' : '');
+  const cA = $('#cA'); cA.hidden = !FI.artAuf;
+  cA.innerHTML = FI.artAuf ? ARTEN.filter(a => cnt[a.id] || FI.art.has(a.id)).map(a => `<button type="button" data-art="${a.id}" class="fm ${FI.art.has(a.id) ? 'on' : ''}"><span class="d" style="background:${a.c}">${a.svg}</span>${esc(a.n)}${N(cnt[a.id])}</button>`).join('') : '';
 }
 function renderList() {
   const l = filtered();
@@ -163,29 +178,25 @@ const MK = [
 const mkOf = o => MK.filter(m => (o.tags || []).some(t => m.t.includes(t)) || (m.typ && m.typ.test(o.typ || '')));
 const mkHtml = m => `<span class="mk ${m.cls}" title="${m.n}">${m.h}</span>`;
 /* EIN Symbol pro Objekt (Bastian 2026-12-26): beim Erfassen wählbar (Feld sym); «auto» = BMA vor Schlüsselhülse vor Tiefgarage vor Photovoltaik,
-   ohne diese Merkmale das Symbol der Art. Ist in der Legende ein Merkmal gefiltert, zeigt das Objekt dieses. */
+   ohne diese Merkmale das Symbol der Art. Ist im Filter ein Merkmal gewählt, zeigt das Objekt dieses. */
 const symOf = o => { const mk = mkOf(o);
-  if (MF.mk.size) { const f = mk.find(m => MF.mk.has(m.id)); if (f) return f; }
+  if (FI.mk.size) { const f = mk.find(m => FI.mk.has(m.id)); if (f) return f; }
   if (o.sym === 'art') return null; const w = MK.find(m => m.id === o.sym); return w || mk[0] || null; };
 const kurz = s => String(s || '').replace(/^MUSTER\s+/, '');
-const MF = { art: new Set(), mk: new Set(), auf: false };   // Filter der Legende
-const passt = o => (!MF.art.size || MF.art.has(artOf(o))) && (!MF.mk.size || mkOf(o).some(m => MF.mk.has(m.id)));
-let leg = null;
+let leg = null, legAuf = false;
+/* «Legende» unten links erklärt nur die Symbole (gefiltert wird oben im Filter). Zeigt nur, was bei den Plänen vorkommt. */
 function renderLeg(l) {
   if (!leg) {
     const C = L.Control.extend({ onAdd: () => { const d = L.DomUtil.create('div', 'pleg'); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
-      d.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-        if (b.dataset.lg === 'auf') MF.auf = !MF.auf; else if (b.dataset.lg === 'reset') { MF.art.clear(); MF.mk.clear(); }
-        else { const set = b.dataset.mk ? MF.mk : MF.art, id = b.dataset.mk || b.dataset.art; set.has(id) ? set.delete(id) : set.add(id); }
-        renderMap(); }); return d; } });
+      d.addEventListener('click', e => { if (!e.target.closest('[data-lg]')) return; legAuf = !legAuf; renderLeg(S.list.filter(o => o.lat != null)); }); return d; } });
     new C({ position: 'bottomleft' }).addTo(map); leg = map._controlCorners.bottomleft.lastChild;
   }
-  const n = MF.art.size + MF.mk.size, cnt = {}, mc = {};
-  l.forEach(o => { const a = artOf(o); cnt[a] = (cnt[a] || 0) + 1; mkOf(o).forEach(m => { mc[m.id] = (mc[m.id] || 0) + 1; }); });
-  const kopf = `<div class="lgk"><button type="button" data-lg="auf" class="tg" aria-expanded="${MF.auf}">${MF.auf ? 'Legende schliessen' : 'Legende · Filter'}${n ? ` <b>${n}</b>` : ''}</button>${n ? '<button type="button" data-lg="reset" class="tg">Alle zeigen</button>' : ''}</div>`;
-  leg.className = 'pleg' + (MF.auf ? ' auf' : '');
-  leg.innerHTML = kopf + (MF.auf ? `<div class="lgr">${MK.filter(m => mc[m.id] || MF.mk.has(m.id)).map(m => `<button type="button" data-mk="${m.id}" class="${MF.mk.has(m.id) ? 'on' : ''}">${mkHtml(m)}${esc(m.n)} <span class="n">${mc[m.id] || 0}</span></button>`).join('')}</div>
-    <div class="lgr">${ARTEN.filter(a => cnt[a.id] || MF.art.has(a.id)).map(a => `<button type="button" data-art="${a.id}" class="${MF.art.has(a.id) ? 'on' : ''}"><span class="d" style="background:${a.c}">${a.svg}</span>${esc(a.n)} <span class="n">${cnt[a.id] || 0}</span></button>`).join('')}</div>` : '');
+  const art = new Set(l.map(artOf)), mk = new Set(l.flatMap(o => mkOf(o).map(m => m.id)));
+  leg.className = 'pleg' + (legAuf ? ' auf' : '');
+  leg.innerHTML = `<div class="lgk"><button type="button" data-lg="auf" class="tg" aria-expanded="${legAuf}">${legAuf ? 'Legende schliessen' : 'Legende'}</button></div>` + (legAuf ? `
+    <div class="lgr">${MK.filter(m => mk.has(m.id)).map(m => `<span class="li">${mkHtml(m)}${esc(m.n)}</span>`).join('')}</div>
+    <div class="lgr">${ARTEN.filter(a => art.has(a.id)).map(a => `<span class="li"><span class="d" style="background:${a.c}">${a.svg}</span>${esc(a.n)}</span>`).join('')}</div>
+    <small class="lgh">Ein Symbol pro Objekt: BMA vor Schlüsselhülse, Tiefgarage, Photovoltaik, sonst Art. Rand = Farbe der Art. Zahl = mehrere Pläne, antippen zum Heranzoomen.</small>` : '');
 }
 function planLinie(o, a, P, z, sel) {
   const fern = z < 15, op = fern ? .55 : .9, w = fern ? 2 : 3.5, on = () => select(o.id, true);
@@ -198,8 +209,8 @@ function planLinie(o, a, P, z, sel) {
   tip(L.polyline(P, { color: a.c, weight: sel ? w + 2 : w, opacity: op, bubblingMouseEvents: false }), esc(o.name)).on('click', on).addTo(pins);
 }
 function planPins(l0) {
-  renderLeg(l0);
-  const z = map.getZoom(), W = map.getSize().x, l = l0.filter(passt), items = [];
+  renderLeg(S.list.filter(o => o.lat != null));
+  const z = map.getZoom(), W = map.getSize().x, l = l0, items = [];
   for (const o of l) {
     const sel = o.id === S.sel, a = ARTI[artOf(o)], g = o.geo || 'punkt', P = ptsOf(o);
     if (g === 'linie' && P.length > 1) planLinie(o, a, P, z, sel);
@@ -210,7 +221,7 @@ function planPins(l0) {
   // weit weg: nahe Pläne zu einer Zahl zusammenfassen (nicht, wenn ein Merkmal gefiltert ist)
   let gruppen = items.map(i => [i]);
   // nah (oder mit Merkmal-Filter) nur Pläne am selben Objekt (wenige Pixel auseinander) zusammen
-  const R = z < 16 && !MF.mk.size ? 40 : 12;
+  const R = z < 16 && !FI.mk.size ? 40 : 12;
   gruppen = [];
   for (const it of items) { const g = !it.sel && gruppen.find(g => !g[0].sel && g[0].p.distanceTo(it.p) < R); if (g) g.push(it); else gruppen.push([it]); }
   for (const g of gruppen) {
@@ -316,7 +327,14 @@ tab(localStorage.getItem('pl-tab') || 'liste');
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { tab(b.dataset.t); scrollTo(0, 0); } });
 $('#q').addEventListener('input', e => { S.q = e.target.value; renderList(); renderMap(); });
 $('#cG').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; S.gem = b.dataset.g; renderAll(); });
-$('#cK').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; if (b.dataset.k === '+') return katForm(null); S.k = S.k === b.dataset.k ? '' : b.dataset.k; renderAll(); });
+const tgl = (set, id) => { set.has(id) ? set.delete(id) : set.add(id); };
+$('#cK').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.k === '+') return katForm(null);
+  if (b.dataset.f === 'reset') { FI.mk.clear(); FI.kat.clear(); FI.art.clear(); }
+  else if (b.dataset.f === 'arten') FI.artAuf = !FI.artAuf;
+  else if (b.dataset.mk) tgl(FI.mk, b.dataset.mk); else if (b.dataset.k) tgl(FI.kat, b.dataset.k); else return;
+  renderAll(); });
+$('#cA').addEventListener('click', e => { const b = e.target.closest('[data-art]'); if (!b) return; tgl(FI.art, b.dataset.art); renderAll(); });
 $('#list').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return;
   if (matchMedia('(max-width:600px)').matches) { tab('karte'); scrollTo(0, 0); if (map) map.invalidateSize(); }   // Karte zuerst sichtbar, sonst passt der Ausschnitt nicht
   select(b.dataset.o, true); }); // Handy: zur Karte wechseln und Plan zeigen
@@ -555,7 +573,7 @@ function openForm(o) {
   edit = o || null; f.reset(); $('#fErr').textContent = '';
   fdocs = docsOf(o).map(d => ({ titel: d.titel || d.name.replace(/\.pdf$/i, ''), meta: d, file: null })); renderDocsF();
   $('#fT').textContent = o ? 'Einsatzplan bearbeiten' : 'Neuer Einsatzplan';
-  ftags = o ? [...(o.tags || [])] : []; fkat = o ? [...(o.kat || [])] : (S.k && (kats().find(k => k.id === S.k) || {}).art === 'frei' ? [S.k] : []); renderTags();
+  ftags = o ? [...(o.tags || [])] : []; fkat = o ? [...(o.kat || [])] : kats().filter(k => k.art === 'frei' && FI.kat.has(k.id)).map(k => k.id); renderTags();
   fpos = o && o.lat != null ? { lat: o.lat, lng: o.lng } : null;
   fline = o ? ptsOf(o) : []; setGeo(o && o.geo ? o.geo : 'punkt', true);
   if (o) { for (const k of ['name', 'typ', 'adr', 'stand', 'pruef', 'bem', 'trig', 'sym']) if (o[k] != null) f.elements[k].value = o[k]; f.elements.radius.value = RAD(o); f.elements.rStd.checked = !eigen(o); stdF(); }
