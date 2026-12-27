@@ -296,6 +296,11 @@ const CSS = `
 .fwa button{font:600 16px Barlow,sans-serif;min-height:46px;padding:8px 14px;border-radius:8px;border:1px solid #d8d4ce;background:#f7f6f4;color:#16181a;cursor:pointer}
 .fwa button.pri{background:#c8102e;border-color:#c8102e;color:#fff}.fwa button:disabled{opacity:.5;cursor:default}`;
 let dlg = null, ctx = null, busy = false;
+function toast(t) {
+  const d = document.createElement('div'); d.setAttribute('role', 'status'); d.textContent = t;
+  d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483000;background:#1d7a46;color:#fff;font:600 16px/1.35 Barlow,system-ui,sans-serif;padding:12px 18px;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.3);max-width:min(560px,92vw);text-align:center';
+  document.body.appendChild(d); setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 450); }, 4000);
+}
 function ui() {
   if (dlg) return;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -328,9 +333,12 @@ async function run(close) {
     stat('Schliesse auf allen Geräten …'); let err = 0;
     try { err = await closeAll(D, E); } catch (e) { err = 1; }
     if (!err) try { const h = fwGet(); if (h && h.t === E.t) localStorage.removeItem(KEY); } catch (e) {}
-    stat(err ? `${err} Teil(e) konnten nicht geschlossen werden – bitte Internet prüfen und nochmals.` : '✓ Einsatz überall geschlossen. Herunterladen, wieder eröffnen und archivieren: im Einsatzarchiv.', err ? 'err' : 'ok');
-    if (!err && ctx.onClosed) try { ctx.onClosed(); } catch (e) {}
-    busy = false; btns(true); if (!err) dlg.querySelector('[data-a=all]').disabled = true; return;
+    busy = false; btns(true);
+    // Fehler: Fenster bleibt mit Meldung offen. Erfolg: Fenster geht zu, kurze Meldung auf der Seite (Bastian 2026-12-27)
+    if (err) { stat(`${err} Teil(e) konnten nicht geschlossen werden – bitte Internet prüfen und nochmals.`, 'err'); return; }
+    dlg.close(); toast(E.uebung ? '✓ Übung beendet. Sie wird 24 Std. danach automatisch gelöscht.' : '✓ Einsatz geschlossen. Wieder eröffnen im Einsatzarchiv.');
+    if (ctx.onClosed) try { ctx.onClosed(); } catch (e) {}
+    return;
   }
   try {
     // beim Abschliessen steht im Archiv schon das Ende (jetzt)
