@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.61.0';
+const VERSION = '1.61.1';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -81,6 +81,8 @@ function start() {
   F.onSnapshot(F.collection(fs, 'pl_objekte'), q => { S.plans = q.docs.map(d => { const o = d.data(); return { id: d.id, name: o.name, adr: o.adr || '', lat: o.lat ?? null, lng: o.lng ?? null, radius: o.radius || null, rEigen: o.rEigen, bis: o.bis || null, stand: o.stand || '', tags: o.tags || [], geo: o.geo || 'punkt', pts: decL(o.line), trig: o.trig || '', pdf: !!o.pdf, pdfm: o.pdf || null, docs: (o.pdfs && o.pdfs.length) ? o.pdfs : (o.pdf ? [o.pdf] : []), upd: o.upd || 0 }; }); renderDocs(); drawMap(); }, soft);
   // Standard-Distanz für Pläne auf einem Punkt (App Einsatzpläne › Einstellungen)
   F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => { if ((d.exists() || !d.metadata.fromCache) && window.FWPlattform && FWPlattform.setPlanDef(d.exists() ? d.data().radius : null)) { renderDocs(); drawMap(); } }, () => {});
+  // über «Abschliessen & archivieren» abgeschlossene Einsätze (Merker der Startseite) nicht mehr als offen zeigen – gleiche Regel wie Startseite und Einsatzarchiv
+  F.onSnapshot(F.doc(fs, 'config', 'fw_abschluss'), d => { S.absch = d.exists() ? d.data() : {}; if (!S.E) renderNone(); }, soft);
   // laufende Einsätze (für «Einsatz wechseln»)
   F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); S.listOk = S.listOk || !q.metadata.fromCache; if (beendetWeg()) return; if (!S.E) { if (!S.key && !S.wahl && S.listOk && neuster()) return openKey(neuster().id); renderNone(); } renderNeu(); }, fail);
   // Grunddaten (Kachel «Einstellungen»): Fahrzeuge und Geräte
@@ -222,7 +224,7 @@ function renderNone() {
   if (S.E) return; $('#elNeu').hidden = true; $('#vNone').hidden = false; $('#vMain').hidden = true; $('#bRh').hidden = true; $('#bRp').hidden = true; $('#hT').textContent = NAME; $('#sub').textContent = SUB; ['#bEin', '#wx'].forEach(x => $(x).hidden = true);
   /* Gleiche Liste wie auf der Startseite (Bastian 2026-12-27: «verwirrend»): nur «Offene Einsätze», neuester zuoberst, antippen = öffnen */
   const FW = fwRead(), p2 = n => String(n).padStart(2, '0'), hm = t => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }, dm = t => { const d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.'; };
-  const UEB = /^ÜBUNG\s*[–-]?\s*/i, open = S.list.filter(e => !e.closed && e.t).map(e => ({ ...e, hier: istFw(e.id) }));
+  const UEB = /^ÜBUNG\s*[–-]?\s*/i, open = S.list.filter(e => !e.closed && e.t && !(S.absch || {})['k' + e.t] && Date.now() - Math.max(e.t, e.upd || 0) < 72 * 3600e3).map(e => ({ ...e, hier: istFw(e.id) }));
   if (FW && FW.t && !open.some(e => e.hier) && !S.list.some(e => e.closed && istFw(e.id))) open.push({ id: '', bez: FW.bez, adr: FW.adr, t: FW.t, uebung: FW.uebung, hier: true });
   open.sort((a, b) => b.t - a.t);
   $('#vNone h2').textContent = 'Offene Einsätze';
