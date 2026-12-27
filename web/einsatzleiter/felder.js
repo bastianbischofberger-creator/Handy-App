@@ -34,12 +34,13 @@
   /* Dashboard «Chemiewehr» (web/chemiewehr, Bastian 2026-12-26 «wie Einsatzleiter / FU, als Widget»): eigene, kurze Feldliste */
   const CW = document.documentElement.dataset.modus === 'chemiewehr';
   // Standard: drei Felder nebeneinander (je ein Drittel) auf PC und iPad quer, hochkant zwei (Bastian 2026-12-26)
-  if (CW) FELDER.splice(0, FELDER.length,
+  const CW_FELDER = [
     { id: 'gams', name: 'GAMS-Checkliste', app: null, w: 2, h: 6 },
     { id: 'gefahrgut', name: 'Gefahrgut', app: 'gefahrgut', w: 2, h: 3 },
     { id: 'absperr', name: 'Absperrung', app: 'gefahrgut', w: 2, h: 6 },   // Zonen gespiegelt auf die Lagekarte
     { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 4 },        // gleiches Journal wie im Einsatzleiter
-    { id: 'merk', name: 'Merkblätter', app: 'gefahrgut', w: 2, h: 3 });
+    { id: 'merk', name: 'Merkblätter', app: 'gefahrgut', w: 2, h: 3 }];
+  if (CW) FELDER.splice(0, FELDER.length, ...CW_FELDER.map(f => ({ ...f })));
   const FU_STD = { journal: [3, 3], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], fkt: [2, 2], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
@@ -49,8 +50,9 @@
   /* Eingebaute Anordnung, auch für Einstellungen › Apps › Einsatzleiter › «Felder: Standard der Feuerwehr» (Bastian 2026-12-27).
      Dort lädt die Seite dieses Skript mit data-def="1": nur diese Angaben, keine Felder, kein Knopf. */
   const EL_HIDE = ['rapporte', 'elwz', 'fkt'];
-  window.FWFelderDef = { WS, WN, HMAX, felder: BASIS.map(f => ({ id: f.id, name: f.name })),
-    grund(m) { const fu = m === 'fu', order = fu ? [...Object.keys(FU_STD), ...BASIS.map(f => f.id).filter(x => !FU_STD[x])] : BASIS.map(f => f.id), w = {}, h = {};
+  window.FWFelderDef = { WS, WN, HMAX, felder: [...BASIS, ...CW_FELDER.filter(f => f.id !== 'journal')].map(f => ({ id: f.id, name: f.name })),
+    grund(m) { if (m === 'cw') return { order: CW_FELDER.map(f => f.id), w: Object.fromEntries(CW_FELDER.map(f => [f.id, f.w])), h: Object.fromEntries(CW_FELDER.map(f => [f.id, f.h])), hide: [], zu: [] };
+      const fu = m === 'fu', order = fu ? [...Object.keys(FU_STD), ...BASIS.map(f => f.id).filter(x => !FU_STD[x])] : BASIS.map(f => f.id), w = {}, h = {};
       BASIS.forEach(f => { const d = fu && FU_STD[f.id]; w[f.id] = d ? d[0] : f.w; h[f.id] = d ? d[1] : f.h; });
       return { order, w, h, hide: fu ? order.filter(x => !FU_STD[x]) : [...EL_HIDE], zu: [] }; } };
   if (document.currentScript && document.currentScript.dataset.def) return;
