@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.61.1';
+const VERSION = '1.61.2';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -108,9 +108,12 @@ function start() {
 /* Einsatz von der Startseite (gleiches Gerät) übernehmen – einmalig anlegen */
 async function openFw(FW) {
   const key = FW.el_id || 'fw' + FW.t, ref = F.doc(fs, 'el_einsaetze', key);
-  let exists = false; try { exists = (await F.getDoc(ref)).exists(); } catch (e) { exists = false; }
-  if (!exists) F.setDoc(ref, { bez: FW.bez, adr: FW.adr || '', el: FW.el || '', lat: FW.lat ?? null, lng: FW.lng ?? null, t: FW.t, fw: 'fw-' + FW.t, stufe: '', closed: false, ticks: {}, extra: [], hidden: [], rh: { int: rhDef(), last: Date.now() }, created: Date.now(), by: S.user.email }, { merge: true }).catch(fail);
+  // Sofort öffnen; die Prüfung «gibt es ihn schon?» läuft daneben (hängt der Gerätespeicher, bliebe sonst die Liste stehen)
   openKey(key);
+  let exists = true; try { exists = await Promise.race([F.getDoc(ref).then(d => d.exists()), new Promise(r => setTimeout(() => r(null), 6000))]); } catch (e) { exists = false; }
+  if (exists === null) return;   // keine Antwort: nichts anlegen, der Einsatz kommt über die Verbindung, sobald sie steht
+  if (S.key !== key) return;
+  if (!exists) F.setDoc(ref, { bez: FW.bez, adr: FW.adr || '', el: FW.el || '', lat: FW.lat ?? null, lng: FW.lng ?? null, t: FW.t, fw: 'fw-' + FW.t, stufe: '', closed: false, ticks: {}, extra: [], hidden: [], rh: { int: rhDef(), last: Date.now() }, created: Date.now(), by: S.user.email }, { merge: true }).catch(fail);
 }
 function openKey(key) {
   S.key = key; LP.set('cur', key); jMetaOk = false;
@@ -230,7 +233,7 @@ function renderNone() {
   $('#vNone h2').textContent = 'Offene Einsätze';
   $('#noneFw').innerHTML = open.length ? '' : '<p class="mute" style="margin:6px 0 0">Zurzeit keine offenen Einsätze.</p>';
   $('#noneList').innerHTML = open.map(e => { const ueb = e.uebung || UEB.test(e.bez || '');
-    return `<li><button type="button" ${e.hier ? 'data-fw="1"' : `data-k="${esc(e.id)}"`}><span class="nlzt"><b>${hm(e.t)}</b><small>${dm(e.t)}</small></span><span class="nltx"><b>${ueb ? '<i class="nueb">ÜBUNG</i> ' : ''}${esc(ueb ? String(e.bez || '').replace(UEB, '') : e.bez)}</b><small>${esc(e.adr || 'ohne Adresse')}</small></span>${e.hier ? '<i class="nhier">dieses Gerät</i>' : ''}</button></li>`; }).join('');
+    return `<li><button type="button" ${e.hier ? 'data-fw="1"' : `data-k="${esc(e.id)}"`}><span class="nlzt"><b>${hm(e.t)}</b><small>${dm(e.t)}</small></span><span class="nltx"><b>${ueb ? '<i class="nueb">ÜBUNG</i> ' : ''}${esc(ueb ? String(e.bez || '').replace(UEB, '') : e.bez)}</b><small>${esc(e.adr || 'ohne Adresse')}</small></span>${e.hier ? '<i class="nhier" title="Dieser Einsatz ist auf diesem Gerät gewählt">Hier aktiv</i>' : ''}</button></li>`; }).join('');
 }
 $('#vNone').addEventListener('click', e => { S.auto = false; if (e.target.closest('[data-fw]') && fwRead()) return openFw(fwRead()); const b = e.target.closest('[data-k]'); if (b) openKey(b.dataset.k); });
 $('#bSw').onclick = () => { S.wahl = true; zu(); renderNone(); };
