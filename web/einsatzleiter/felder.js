@@ -306,6 +306,16 @@
 .wg>.card[data-feld="journal"][data-w="6"] .log li{padding-top:5px;padding-bottom:5px}
 .wg>.card[data-feld="journal"][data-w="6"] .log li>span{display:flex;gap:12px;align-items:baseline}
 .wg>.card[data-feld="journal"][data-w="6"] .log li>span>small{display:inline;margin:0 0 0 auto;white-space:nowrap;flex:none}
+/* Journal klein (Bastian 2026-12-27 «wirklich nur die letzten drei Meldungen … noch kleiner: nur noch Einträge erstellen»):
+   Höhe 2 = genau drei Einträge sichtbar, je eine Zeile, ältere mit Rollen (Rollbalken darf sein); Höhe 1 = nur die Eingabe */
+.wg>.card[data-feld="journal"][data-h="2"] .log{flex:none;height:96px;overflow-y:auto}
+.wg>.card[data-feld="journal"][data-h="2"] .log li{grid-template-columns:auto minmax(0,1fr);height:32px;box-sizing:border-box;padding-top:0;padding-bottom:0;align-items:center;overflow:hidden}
+.wg>.card[data-feld="journal"][data-h="2"][data-w="6"] .log li>span{white-space:nowrap;overflow:hidden}
+.wg>.card[data-feld="journal"][data-h="2"] .log li time small.d{display:inline;margin-left:4px}
+.wg>.card[data-feld="journal"][data-h="2"]:not([data-w="6"]) .log li>span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.wg>.card[data-feld="journal"][data-h="2"]:not([data-w="6"]) .log li>span>small{display:inline;margin-left:8px}
+.wg>.card[data-feld="journal"][data-h="1"]:not(.zu)>.wgk,.wg>.card[data-feld="journal"][data-h="1"]:not(.zu)>.log{display:none !important}
+.wg>.card[data-feld="journal"][data-h="1"]:not(.zu)>.qj,.wg>.card[data-feld="journal"][data-h="1"].hasK:not(.zu)>.qj:not(.wgk):not(.wgo):not(.wgz){display:flex !important;margin:0;padding:0;border:0}
 .wgAnord:hover{background:#cfdff7 !important}.wgAnord[hidden]{display:none !important}
 .wgAnord.inq{position:absolute;right:var(--fwq-p,14px);bottom:7px;margin:0}
 body.wg-anq:has(#wgAnord:not([hidden])) .fwq.zeile{flex:0 1 calc(100% - 46px + var(--fwq-p)) !important;margin-right:46px !important;padding-right:max(0px,calc(100% - 1156px)) !important}
