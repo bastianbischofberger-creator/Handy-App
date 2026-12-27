@@ -364,19 +364,23 @@ $('#bQrPrint').onclick = () => {
 
 /* ---------- Sync-Anzeige ---------- */
 function renderSync() {
-  const el = $('#sync'), p = cur && P();
-  if (!p || !p.published) { el.hidden = true; return; }
+  // Status immer sichtbar wie in allen Apps (Bastian 2026-12-27); «Live» nur bei einem veröffentlichten Plan
+  const el = $('#sync'), p = cur && P(), live = !!(p && p.published);
   el.hidden = false; let cls, t;
-  if (!cloud.user) { cls = 'warn'; t = 'Anmelden für Live-Einträge'; }
+  if (!cloud.F) { cls = cloud.fail ? 'err' : ''; t = cloud.fail ? (navigator.onLine ? 'Keine Verbindung' : 'Offline') : 'Startet …'; }
+  else if (!cloud.user) { cls = 'warn'; t = live ? 'Anmelden für Live-Einträge' : 'Nicht angemeldet'; }
   else if (cloud.err) { cls = 'err'; t = cloud.err; }
   else if (!navigator.onLine) { cls = 'warn'; t = 'Offline'; }
   else if (cloud.pending) { cls = 'warn'; t = 'Wird gesendet …'; }
-  else { cls = 'ok'; t = 'Live'; }
+  else { cls = 'ok'; t = live ? 'Live' : 'Synchronisiert'; }
   el.className = 'sync ' + cls; el.textContent = t; el.title = t;
   el.style.cursor = cloud.user ? '' : 'pointer';
 }
 $('#sync').onclick = () => { if (!cloud.user) return needLogin(); if (window.FWSync) FWSync.open({ F: cloud.F, fs: cloud.fs, user: cloud.user.email, onDone: () => { cloud.err = ''; renderSync(); } }); };
 addEventListener('online', renderSync); addEventListener('offline', renderSync);
+// Verbindung gleich beim Öffnen aufbauen, damit der Status stimmt (gemeinsame Anmeldung der Startseite)
+initCloud().then(renderSync, () => { cloud.fail = true; renderSync(); });
+renderSync();
 
 /* ---------- Start ---------- */
 const m = location.hash.match(/p=([\w-]+)/);
