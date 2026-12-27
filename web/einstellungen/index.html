@@ -52,6 +52,20 @@ textarea{min-height:70px;resize:vertical}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{min-height:40px;padding:4px 12px;border-radius:999px}
 .chips button.on{background:var(--c);border-color:var(--c);color:#fff}
+/* Felder: Standard der Feuerwehr (Einstellungen › Einsatzleiter) */
+.flE{list-style:none;margin:8px 0;padding:0}
+.flE li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.flE li.aus b{color:var(--mute);text-decoration:line-through}
+.flE .nr{font-weight:700;color:var(--mute);text-align:right}.flE b{font-weight:600}
+.flE .bt{display:flex;gap:4px}.flE .bt button{min-height:36px;min-width:36px;padding:0 8px}
+.flE .op{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px}
+.flE .op select{width:auto;min-height:34px;padding:3px 8px;margin:0 0 0 4px;font-size:14px}
+.flE .op label{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:500}
+.flE .op input[type=checkbox]{width:20px;height:20px;margin:0}
+.flAll{display:flex;align-items:center;gap:8px;font-size:14.5px;margin:6px 0}.flAll input{width:20px;height:20px;margin:0}
+.flV{display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:9px;grid-auto-flow:dense;gap:3px;max-width:420px;margin:10px 0 4px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--bg,#f4f4f3)}
+.flV span{background:#dfe5ec;border:1px solid #b8c3cf;border-radius:3px;font:600 9.5px/1.1 Barlow,sans-serif;color:#44546a;padding:1px 3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.flV span.zu{background:#eef1f4}
 @media(max-width:860px){.lay{grid-template-columns:1fr}}
 .empty{padding:20px;text-align:center;color:var(--mute)}
 /* Formular */
@@ -334,6 +348,14 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <p class="err" id="rhErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bRhStd">Intervall speichern</button></div>
     </form>
+    <div class="sec" style="margin-top:18px">FELDER: STANDARD DER FEUERWEHR</div>
+    <p class="mute" style="margin:0 0 8px;font-size:14.5px">So sind die Felder angeordnet, wenn jemand den Einsatzleiter oder das FU-Dashboard zum ersten Mal öffnet: Reihenfolge, Breite, Höhe, sichtbar oder ausgeblendet, offen oder zugeklappt. Wer im Einsatz selbst umordnet, behält seine eigene Anordnung.</p>
+    <div class="chips" id="flWahl" role="radiogroup" aria-label="Welche Seite"></div>
+    <div class="flV" id="flVor" aria-hidden="true"></div>
+    <ol class="flE" id="flList"></ol>
+    <label class="flAll"><input type="checkbox" id="flAlle"> Auch auf Geräten übernehmen, die schon selbst umgeordnet haben</label>
+    <p class="err" id="flErr"></p>
+    <div class="dbtn" style="justify-content:flex-start"><button type="button" class="pri" id="bFlSave">Standard speichern</button><button type="button" id="bFlGrund">Eingebaute Anordnung laden</button></div>
   </section>
   <section class="card" id="pAsue" hidden>
     <div class="apph"><span class="appico" style="--c:#c8102e" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/asue.svg" alt=""></span><h2>Atemschutzüberwachung</h2><a class="btn" href="../asue/">Zur App ›</a></div>
@@ -569,6 +591,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwfunk.js?v=1"></script>
 <script src="../shared/fwrapport.js?v=8"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
+<script src="../einsatzleiter/felder.js?v=34" data-def="1"></script>
 <script type="module" src="app.js?v=1.34.1&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>

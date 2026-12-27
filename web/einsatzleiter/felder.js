@@ -27,6 +27,7 @@
     { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 2 },
     { id: 'cllog', name: 'Journal Checklisten', app: 'checkliste', w: 2, h: 1 }
   ];
+  const BASIS = FELDER.map(f => ({ ...f }));   // eingebaute Grössen (für Einstellungen › Einsatzleiter › Felder)
   /* Dashboard «Führungsunterstützung» (web/fu, gleiches Programm): eigene Anordnung. Standard (Bastian 2026-12-23):
      Journal, Lage, Pendenzen, Mittel, Alarmstufe sichtbar; die anderen Felder sind ausgeblendet und lassen sich unter «Felder anordnen» einblenden. */
   const FU = document.documentElement.dataset.modus === 'fu';
@@ -43,12 +44,20 @@
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
   // Rapporte (Bastian 2026-12-23): Feld für die Führungsunterstützung; im Einsatzleiter steht der nächste Rapport im Kopf, das Feld ist dort ausgeblendet (einblendbar)
-  const STD_HIDE = CW ? [] : FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte', 'elwz', 'fkt'];
+  const STD_HIDE = CW ? [] : FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte', 'elwz', 'fkt'], STD_ZU = [];
   const WS = [1, 2, 3, 4, 6], WN = { 1: 'Sehr schmal', 2: 'Schmal', 3: 'Halb', 4: 'Breit', 6: 'Ganz' }, HMAX = 6;
+  /* Eingebaute Anordnung, auch für Einstellungen › Apps › Einsatzleiter › «Felder: Standard der Feuerwehr» (Bastian 2026-12-27).
+     Dort lädt die Seite dieses Skript mit data-def="1": nur diese Angaben, keine Felder, kein Knopf. */
+  const EL_HIDE = ['rapporte', 'elwz', 'fkt'];
+  window.FWFelderDef = { WS, WN, HMAX, felder: BASIS.map(f => ({ id: f.id, name: f.name })),
+    grund(m) { const fu = m === 'fu', order = fu ? [...Object.keys(FU_STD), ...BASIS.map(f => f.id).filter(x => !FU_STD[x])] : BASIS.map(f => f.id), w = {}, h = {};
+      BASIS.forEach(f => { const d = fu && FU_STD[f.id]; w[f.id] = d ? d[0] : f.w; h[f.id] = d ? d[1] : f.h; });
+      return { order, w, h, hide: fu ? order.filter(x => !FU_STD[x]) : [...EL_HIDE], zu: [] }; } };
+  if (document.currentScript && document.currentScript.dataset.def) return;
   const KEY = CW ? 'cw-felder' : FU ? 'fu-felder' : 'el-felder';
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const std = () => ({ order: [...STD_ORDER], w: {}, h: {}, hide: [...STD_HIDE], zu: [], pin: [], t: 0 });
+  const std = () => ({ order: [...STD_ORDER], w: {}, h: {}, hide: [...STD_HIDE], zu: [...STD_ZU], pin: [], t: 0 });
   function clean(L) {
     const d = std(); if (!L || typeof L !== 'object') return d;
     const ids = STD_ORDER, order = (Array.isArray(L.order) ? L.order : []).filter(x => ids.includes(x));
@@ -61,7 +70,26 @@
     return { order, w, h, hide, zu: (Array.isArray(L.zu) ? L.zu : []).filter(x => ids.includes(x)), pin: (Array.isArray(L.pin) ? L.pin : []).filter(x => ids.includes(x)), t: +L.t || 0 };
   }
   let LAY = (() => { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return std(); } })();
-  let edit = false, cloud = null;   // cloud = { save(L) } vom app.js
+  let edit = false, cloud = null, bereit = false;   // cloud = { save(L) } vom app.js
+  /* Standard der Feuerwehr (Einstellungen › Apps › Einsatzleiter, Firestore config/einsatzleiter «felder» / «felderFu», Bastian 2026-12-27):
+     ersetzt die eingebaute Anordnung. Wer selbst nie umgeordnet hat, sieht ihn sofort; eigene Anordnungen bleiben,
+     ausser die Einstellungen sagen «auch auf Geräten, die schon umgeordnet haben» (reset = Zeit, ältere Anordnungen gehen zurück). */
+  const ORG0 = { order: [...STD_ORDER], hide: [...STD_HIDE], w: Object.fromEntries(FELDER.map(f => [f.id, f.w])), h: Object.fromEntries(FELDER.map(f => [f.id, f.h])) };
+  function orgSet(o, merk) {
+    const ids = ORG0.order, ok = o && typeof o === 'object' && Array.isArray(o.order);
+    const order = ok ? o.order.filter((x, i, a) => ids.includes(x) && a.indexOf(x) === i) : [...ORG0.order];
+    ids.forEach(x => { if (!order.includes(x)) order.push(x); });
+    FELDER.forEach(f => { f.w = ok && o.w && WS.includes(o.w[f.id]) ? o.w[f.id] : ORG0.w[f.id]; f.h = ok && o.h && o.h[f.id] >= 1 && o.h[f.id] <= HMAX ? Math.round(o.h[f.id]) : ORG0.h[f.id]; });
+    STD_ORDER.splice(0, STD_ORDER.length, ...order);
+    STD_HIDE.splice(0, STD_HIDE.length, ...(ok && Array.isArray(o.hide) ? o.hide.filter(x => ids.includes(x)) : ORG0.hide));
+    STD_ZU.splice(0, STD_ZU.length, ...(ok && Array.isArray(o.zu) ? o.zu.filter(x => ids.includes(x)) : []));
+    if (merk) try { if (ok) localStorage.setItem(KEY + '-std', JSON.stringify(o)); else localStorage.removeItem(KEY + '-std'); } catch (e) {}
+    const reset = ok && +o.reset > LAY.t ? +o.reset : 0;
+    if (!LAY.t || reset) { LAY = std(); LAY.t = reset; try { localStorage.setItem(KEY, JSON.stringify(LAY)); } catch (e) {} }
+    else LAY = clean(LAY);
+    if (bereit) apply();
+  }
+  try { const c = JSON.parse(localStorage.getItem(KEY + '-std')); if (c) orgSet(c); } catch (e) {}
   const fd = id => FELDER.find(f => f.id === id);
   const W = id => LAY.w[id] || fd(id).w, H = id => LAY.h[id] || fd(id).h;
   function darf(app) { const Z = window.FWZugriff; if (!Z || !app) return true; try { return Z.allows(Z.read(), app); } catch (e) { return true; } }
@@ -225,7 +253,7 @@
   }
 
   function init() {
-    const wg = $('#wg'); if (!wg) return;
+    const wg = $('#wg'); if (!wg) return; bereit = true;
     wg.addEventListener('click', e => { const b = e.target.closest('#wg > .card > .wgp'); if (!b) return; e.stopPropagation(); const id = b.parentElement.dataset.feld; if (AEND.has(id)) aendT(id); });
     wg.addEventListener('contextmenu', e => { if (e.target.closest('.wgz')) e.preventDefault(); });
     wg.addEventListener('pointerdown', rzDown); addEventListener('pointermove', rzMove, { passive: false }); addEventListener('pointerup', rzUp); addEventListener('pointercancel', rzUp);
@@ -363,6 +391,7 @@ body.wg-anq:has(#wgAnord:not([hidden])) .fwq.zeile{flex:0 1 calc(100% - 46px + v
     // Anordnung aus Firestore (anderes Gerät): übernehmen, wenn neuer als die auf diesem Gerät
     remote(L) { const c = clean(L); if (c.t > LAY.t && !drag && !rz) { LAY = c; try { localStorage.setItem(KEY, JSON.stringify(LAY)); } catch (e) {} apply(); } },
     cloud(c) { cloud = c; },
+    org(o) { if (!drag && !rz) orgSet(o, true); },
     mark, toggle, kurz,
     // Feld sichtbar machen, aufklappen und hinscrollen (z. B. Schnellwahl «ELW» → fu/#elw)
     zeige(id) { if (!fd(id)) return; let ch = false; if (LAY.hide.includes(id)) { LAY.hide = LAY.hide.filter(x => x !== id); ch = true; } if (LAY.zu.includes(id)) { LAY.zu = LAY.zu.filter(x => x !== id); ch = true; }

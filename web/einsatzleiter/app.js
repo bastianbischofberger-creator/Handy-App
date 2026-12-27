@@ -91,7 +91,9 @@ function start() {
   // Auch im FU-Dashboard (Bastian 2026-12-23: die FU steuert den Bildschirm über das Feld «ELW-Bildschirm»)
   if (window.FWElw && !(window.FWDemo && FWDemo.on)) try { FWElw.sender({ F, fs, onState: st => { S.elwCfg = st.cfg; } }); } catch (e) {}
   // Führungsrhythmus: Standard-Intervall aus den Einstellungen
-  F.onSnapshot(F.doc(fs, 'config', 'einsatzleiter'), d => { if (!d.exists() && d.metadata.fromCache) return; const v = d.exists() ? d.data().rh : null; LP.set('rhdef', [...RH, 0].includes(v) ? String(v) : null); }, soft);
+  F.onSnapshot(F.doc(fs, 'config', 'einsatzleiter'), d => { if (!d.exists() && d.metadata.fromCache) return; const v = d.exists() ? d.data().rh : null; LP.set('rhdef', [...RH, 0].includes(v) ? String(v) : null);
+    // Standard-Anordnung der Felder für die ganze Feuerwehr (Einstellungen › Apps › Einsatzleiter › Felder, Bastian 2026-12-27)
+    if (window.FWFelder && FWFelder.org) { const j = d.exists() ? d.data()[FU ? 'felderFu' : 'felder'] : null; let o = null; try { o = typeof j === 'string' ? JSON.parse(j) : null; } catch (e) {} FWFelder.org(o); } }, soft);
   // ASÜ-Standard-Stockwerke
   F.onSnapshot(F.doc(fs, 'config', 'settings'), d => { S.floorsDef = (d.exists() && d.data().floors) || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach'; renderBau(); }, soft);
   const FW = fwRead();
