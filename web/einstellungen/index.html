@@ -4,7 +4,7 @@
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=5"></script>
-<script src="../shared/fwzugriff.js?v=33" data-app="einstellungen"></script>
+<script src="../shared/fwzugriff.js?v=34" data-app="einstellungen"></script>
 <script src="../shared/fwfs.js?v=4"></script>
 <script src="../shared/fwplattform.js?v=11"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -159,6 +159,11 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 .fkgr{font:700 13px/1.2 Barlow,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:16px 0 0}.fkgr.ohne{color:var(--red)}
 .fkl li{flex-wrap:nowrap}.fkl .tx{flex:1 1 auto;min-width:0}.fkl .tx b{font-size:17px}.rfkt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:4px 0 12px}.rfkt label{margin:0;min-height:48px;display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font-weight:700;font-size:15px;cursor:pointer}
 .rfkt label:has(input:checked){border-color:var(--c)}.rfkt input{width:22px;height:22px;min-height:0;flex:none;margin:0;padding:0}.rfkt span{display:flex;flex-direction:column;line-height:1.15;min-width:0}.rfkt small{font-weight:400;font-size:12px;color:var(--mute)}.rfkt .vorschl{grid-column:1/-1;margin:0;font-size:14px;font-weight:600;color:var(--ink);background:#fff6d6;border:1px solid var(--warn);border-radius:10px;padding:8px 12px}.rfkt label.vs{border-color:var(--warn);border-style:dashed}
+.lart{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:0 0 12px}.lart button{flex:1;border:0;border-radius:0;margin:0;min-height:46px;background:var(--field);color:var(--mute);font:700 15px Barlow,sans-serif;padding:6px 8px}.lart button+button{border-left:1px solid var(--line)}.lart button.on{background:var(--c);color:#fff}.lart small{font-weight:600;opacity:.75}
+#bList li.glk{display:block;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px}.glh{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#bList .glh .tx{flex:1 1 200px}.glh button{margin:0}.glh .tx b{font-size:18px}
+.glf{display:grid;grid-template-columns:90px 1fr minmax(160px,230px);gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0;margin-top:6px}.glf b{font-size:16px}.glf select{margin:0;min-height:42px}.glf select.leer{border-color:var(--red);color:var(--red)}
+@media(max-width:560px){.glf{grid-template-columns:70px 1fr}.glf select{grid-column:1/-1}.lart button{font-size:13px}}
+#bFk .fkrow{grid-template-columns:minmax(70px,1fr) minmax(120px,2.2fr) 64px 40px}
 .plz{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin:2px 4px 0 0;font-size:12.5px;font-weight:600;color:var(--ink)}
 .warnbox{border-color:var(--warn);color:var(--ink)}
 .off{opacity:.55}
@@ -211,7 +216,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     </div></div>
     <div class="grp"><span class="gl">3 · Zugriffe</span><div class="gb">
       <button type="button" data-t="rollen">Rollen <small id="cR"></small></button>
-      <button type="button" data-t="benutzer">Benutzer <small id="cB"></small></button>
+      <button type="button" data-t="benutzer">Logins <small id="cB"></small></button>
     </div></div>
     <div class="grp"><span class="gl">4 · Apps</span><div class="gb">
       <!-- Gleiche Reihenfolge und gleiche Namen wie die Kacheln auf der Startseite -->
@@ -264,15 +269,15 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   </section>
   <section class="card" id="pRollen" hidden>
     <div class="bar"><h2 style="margin:0;flex:1">Rollen</h2><button type="button" class="pri" id="bRAdd">+ Neue Rolle</button></div>
-    <p class="info">Eine Rolle legt fest, welche Apps und Rechte jemand hat. Unter «Bearbeiten» kreuzt du auch an, für welche Funktionen im Gemeinschaftslogin (EL, FU 1 …) sie gilt. <b>Du als Administrator hast immer alle Apps.</b></p>
+    <p class="info">Eine Rolle legt fest, welche Apps und Rechte jemand hat. Hier setzt du die Rechte, einmal pro Rolle. Welche Logins und Funktionen eine Rolle bekommen, legst du unter «Logins» fest. <b>Du als Administrator hast immer alle Apps.</b></p>
     <p class="info warnbox" id="rWarn" hidden></p>
-    <p class="info warnbox" id="fkWarn" hidden></p>
     <ul class="lst" id="rList"></ul>
-    <div class="bar" style="margin-top:10px"><button type="button" id="bFkVerw">Funktionen anlegen oder umbenennen</button><button type="button" id="bFkPv">Vorschau Gemeinschaftslogin</button></div>
   </section>
   <section class="card" id="pBenutzer" hidden>
-    <div class="bar"><h2 style="margin:0;flex:1">Benutzer</h2><button type="button" class="pri" id="bBAdd">+ Neues Konto</button></div>
-    <p class="info">Zwei Arten von Konten: <b>Gemeinschaftslogin</b> (ein gemeinsames Konto, z. B. für die iPads; nach dem Anmelden wählt man eine Funktion wie «FU 2») und <b>eine Person</b> (mit Name und einer Rolle). Sperren und wieder freigeben geht über «Bearbeiten».</p>
+    <div class="bar"><h2 style="margin:0;flex:1">Logins</h2></div>
+    <div class="lart" id="lArt" role="tablist"><button type="button" data-la="person">Persönliche Logins <small></small></button><button type="button" data-la="funktion">Funktionslogins <small></small></button><button type="button" data-la="gemeinschaft">Gemeinschaftslogins <small></small></button></div>
+    <p class="info" id="laInfo"></p>
+    <div class="bar" style="justify-content:flex-end"><button type="button" class="pri" id="bBAdd">+ Persönliches Login</button></div>
     <p class="info warnbox" id="bWarn" hidden></p>
     <ul class="lst" id="bList"></ul>
   </section>
@@ -532,8 +537,6 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <dialog id="dR"><form id="fR" method="dialog" autocomplete="off">
   <h2 id="rTitle">Rolle</h2>
   <label>Name der Rolle<input name="rname" placeholder="z. B. Gruppenführer, Atemschutz, Kommando"></label>
-  <div class="sec">GILT FÜR DIESE FUNKTIONEN IM GEMEINSCHAFTSLOGIN</div>
-  <div id="rFkt" class="rfkt"></div>
   <div class="sec">FREIGEGEBENE APPS <button type="button" class="mini" id="rAll">Alle</button> <button type="button" class="mini" id="rNone">Keine</button></div>
   <div class="apps" id="rApps"></div>
   <p class="err" id="rErr"></p>
@@ -541,30 +544,15 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 </form></dialog>
 <dialog id="dB"><form id="fB" method="dialog" autocomplete="off">
   <h2 id="bTitle">Konto</h2>
-  <div class="fld" id="bArtF"><span style="display:block;font-weight:600;margin:6px 0 6px">Für wen ist das Konto?</span>
-    <div class="seg3 bart"><label><input type="radio" name="bart" value="ipad"><span>Gemeinschaftslogin</span></label><label><input type="radio" name="bart" value="person" checked><span>Eine Person</span></label></div></div>
   <label><span id="bNameL">Name (Vorname Name)</span><input name="bname"></label>
   <label>E-Mail (zum Anmelden)<input name="bemail" type="email" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   <label id="bPwL">Passwort (mind. 8 Zeichen)<input name="bpw" type="text" autocomplete="new-password" autocapitalize="off" spellcheck="false"></label>
-  <p class="mute" id="bIpadH" style="margin:2px 0 8px;font-size:14px" hidden>Gemeinsames Konto, z. B. für die iPads. Nach dem Anmelden wählt man eine Funktion (EL, FU 1 …). Die Rechte kommen von der Rolle der Funktion, hier gibt es nichts anzukreuzen.</p>
+  <p class="mute" id="bIpadH" style="margin:2px 0 8px;font-size:14px" hidden>Nach dem Anmelden wählt man eine Funktion. Die Rolle jeder Funktion wählst du danach in der Liste. <b>Zeile</b> = Zeile im Organigramm (1 = zuoberst).</p>
+  <div class="fld" id="bFkF" hidden><span style="display:block;font-weight:600;margin:6px 0 2px">Funktionen</span><div id="bFk"></div><button type="button" id="bFkPlus" style="margin-top:8px">+ Funktion</button></div>
   <div class="fld" id="bRolleF"><span style="display:block;font-weight:600;margin:6px 0 2px">Rolle</span><p class="mute" id="bMehr" style="margin:0 0 6px;font-size:13.5px" hidden></p><div id="bRollen"></div></div>
   <p class="mute" id="bGesp" style="margin:8px 0 0;font-size:14px" hidden></p>
   <p class="err" id="bErr"></p>
   <div class="dbtn"><button type="button" id="bSperr" style="margin-right:auto" hidden>Konto sperren</button><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok" id="bOk">Speichern</button></div>
-</form></dialog>
-<dialog id="dFkL"><form method="dialog">
-  <h2>Funktionen</h2>
-  <p class="mute" style="margin:0 0 8px;font-size:14px">Kürzel, Name und Zeile im Organigramm. Welche Rolle eine Funktion hat, kreuzt du bei der Rolle an.</p>
-  <div id="fkList"></div>
-  <div class="dbtn"><button type="button" id="bFkAdd" style="margin-right:auto">+ Funktion</button><button class="pri" value="cancel">Fertig</button></div>
-</form></dialog>
-<dialog id="dFk"><form id="fFk" method="dialog" autocomplete="off">
-  <h2 id="fkTitle">Funktion</h2>
-  <label>Kürzel (steht im Journal)<input name="fkurz" maxlength="20" placeholder="z. B. FU 1"></label>
-  <label>Ausgeschrieben<input name="fname" maxlength="60" placeholder="z. B. Führungsunterstützung 1"></label>
-  <label>Zeile im Organigramm (1 = zuoberst)<input name="fstufe" type="number" min="1" max="9" inputmode="numeric"></label>
-  <p class="err" id="fkErr"></p>
-  <div class="dbtn"><button type="button" class="danger" id="fkDel" style="margin-right:auto">Löschen</button><button value="cancel" formnovalidate>Abbrechen</button><button class="pri" value="ok">Speichern</button></div>
 </form></dialog>
 <dialog id="dC"><form method="dialog"><h2 id="cTitle"></h2><p id="cText"></p><div class="dbtn"><button value="cancel">Abbrechen</button><button class="pri" value="ok" style="background:var(--red);border-color:var(--red)">Löschen</button></div></form></dialog>
 <datalist id="grade"></datalist>
@@ -592,7 +580,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwrapport.js?v=8"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
 <script src="../einsatzleiter/felder.js?v=36" data-def="1"></script>
-<script type="module" src="app.js?v=1.36.0&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.37.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=7"></script>
 </body>
 </html>

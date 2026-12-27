@@ -248,7 +248,7 @@
       try {
         const token = await user.getIdToken();
         const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/rollen?pageSize=300`, { headers: { Authorization: 'Bearer ' + token } });
-        if (r.ok) alle = ((await r.json()).documents || []).map(d => ({ id: d.name.split('/').pop(), ...obj(d.fields || {}) })).filter(x => !x.auto && x.id !== STD_ROLLE).map(x => ({ id: x.id, name: x.name || '', apps: x.apps || [], rechte: x.rechte || {} }));
+        if (r.ok) alle = ((await r.json()).documents || []).map(d => ({ id: d.name.split('/').pop(), ...obj(d.fields || {}) })).filter(x => !x.auto && x.id !== STD_ROLLE && !String(x.id).startsWith('gl_')).map(x => ({ id: x.id, name: x.name || '', apps: x.apps || [], rechte: x.rechte || {} }));
       } catch (e) {}
       // Name des Administrators: aus Einstellungen › Benutzer (falls er dort steht), sonst aus dem Konto oder vom letzten Mal auf diesem Gerät
       let person = '';
@@ -266,10 +266,13 @@
         let ids = Array.isArray(b.rollen) && b.rollen.length ? b.rollen : b.rolle ? [b.rolle] : [], fkt = null;
         // iPad-Login: die Rollen aller Plätze laden (jeder Platz bekommt die Rechte seiner Rolle), die technische Sammelrolle nur als Notnagel
         if (b.funktionen === true) {
+          // eigene Funktionen des Gemeinschaftslogins (benutzer.fkt, Bastian 2026-12-27: mehrere Gemeinschaftslogins), sonst die alte gemeinsame Liste
           fkt = old && old.email === email && Array.isArray(old.fkt) ? old.fkt : [];
-          try { const c = await getDoc(token, 'config/funktionen'); if (c && Array.isArray(c.liste)) fkt = fktSauber(c.liste); } catch (e) {}
-          const pl = [...new Set(fkt.map(f => f.rolle).filter(Boolean))], eig = ids.filter(x => x !== STD_ROLLE);
-          ids = [...new Set(eig.concat(pl))]; if (!ids.length && b.rollen && b.rollen.includes(STD_ROLLE)) ids = [STD_ROLLE];
+          if (Array.isArray(b.fkt)) fkt = fktSauber(b.fkt);
+          else try { const c = await getDoc(token, 'config/funktionen'); if (c && Array.isArray(c.liste)) fkt = fktSauber(c.liste); } catch (e) {}
+          const auto = x => x === STD_ROLLE || String(x).startsWith('gl_');
+          const pl = [...new Set(fkt.map(f => f.rolle).filter(Boolean))], eig = ids.filter(x => !auto(x));
+          ids = [...new Set(eig.concat(pl))]; if (!ids.length && Array.isArray(b.rollen)) ids = b.rollen.filter(auto).slice(0, 1);
         }
         const docs = await Promise.all(ids.map(id => getDoc(token, 'rollen/' + encodeURIComponent(id)).then(r => r && { id, name: r.name || '', apps: Array.isArray(r.apps) ? r.apps : [], rechte: r.rechte && typeof r.rechte === 'object' ? r.rechte : {} }).catch(() => null)));
         z = { email, name: b.name || '', alle: docs.filter(Boolean), aktiv: b.aktiv !== false };
