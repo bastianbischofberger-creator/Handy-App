@@ -130,9 +130,10 @@ body.fwq-karte #top{top:calc(var(--fwq-h,54px) + 8px)}`;
     if (window.ResizeObserver) new ResizeObserver(karteHoehe).observe(mapBar);
   }
 
-  /* Chemiewehr und Gefahrgut (Bastian 2026-12-26): keine Schnellwahl-Leiste. Wer vom Einsatzleiter (bzw. FU-Dashboard) kommt,
-     bekommt nur einen kleinen Knopf «‹ Einsatzleiter» zurück; von der Startseite aus (z. B. AdF) gar nichts. */
-  if (APP === 'chemiewehr' || APP === 'gefahrgut') {
+  /* Gefahrgut (Bastian 2026-12-26): keine Schnellwahl-Leiste. Wer vom Einsatzleiter (bzw. FU-Dashboard) kommt,
+     bekommt nur einen kleinen Knopf «‹ Einsatzleiter» zurück; von der Startseite aus (z. B. AdF) gar nichts.
+     Chemiewehr hat seit 2026-12-27 die volle Leiste wie alle Apps der Schnellwahl (Bastian: «der Kopf soll überall sein»). */
+  if (APP === 'gefahrgut') {
     const zurueck = () => {
       const fu = FUM && !darf('einsatzleiter') && darf('fu'), ziel = fu ? 'fu/' : 'einsatzleiter/';
       if (!darf(fu ? 'fu' : 'einsatzleiter')) return;

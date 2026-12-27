@@ -3,7 +3,7 @@
    (Inhalte in vorgehen-daten.js, fest in der App → geht auch ohne Internet).
    Fahrzeug › Lage › Antrieb → Gefahren + Schritte zum Abhaken (mit Uhrzeit), Skizze bei Brand.
    Originalseiten des Hefts nur für angemeldete Konten (Firestore «sr_heft»), Euro Rescue als eingebettete Webseite. */
-const VERSION = '2.1.0';
+const VERSION = '2.1.1';
 const H = window.SR_HEFT;
 const CFG = window.SR_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -249,6 +249,7 @@ function fb() {
     try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) })); } catch (e) { fs = F.getFirestore(app); }
     await new Promise(res => { const un = A.onAuthStateChanged(auth, u => { user = u && !u.isAnonymous ? u : null; un(); res(); }); });
     A.onAuthStateChanged(auth, u => { user = u && !u.isAnonymous ? u : null; if (!$('#vHeft').hidden) showHeft(); });
+    if (window.FWSyncKopf) FWSyncKopf.verbinde({ F, fs, Au: A, auth });   // Sync-Status oben rechts
   })();
   fbReady.catch(() => { fbReady = null; });
   return fbReady;
@@ -336,7 +337,7 @@ fb().then(() => {
   let stop = null;
   const go = () => { if (user && !stop) stop = FWEinsatz.folge(F, fs, (id, E) => { LIVE.id = id; liveSet(E); }); };
   go(); A.onAuthStateChanged(auth, () => { go(); liveHinweis(); });
-}).catch(() => {});
+}).catch(() => { if (window.FWSyncKopf) FWSyncKopf.kaputt(); });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }

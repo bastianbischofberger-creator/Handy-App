@@ -172,7 +172,7 @@ window.ANLEITUNGEN = [
     id: 'chemiewehr', titel: 'Chemiewehr', app: 'Chemiewehr', link: '../chemiewehr/', farbe: '#e07b00', svg: '<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4.5M12 17.5v.01"/>',
     kurz: 'Dashboard bei Gefahrgut: GAMS-Checkliste, orange Tafel, Absperrung, Journal und Merkblätter.',
     schritte: [
-      { titel: 'Das Dashboard', text: 'Die Chemiewehr öffnet man über die Kachel auf der Startseite oder im Einsatzleiter über **Chemiewehr** in der Schnellwahl. Zurück geht es mit **‹ Einsatzleiter**.\n\nFelder: **GAMS-Checkliste**, **Gefahrgut**, **Absperrung**, **Journal** und **Merkblätter**. Anordnen wie beim Einsatzleiter.',
+      { titel: 'Das Dashboard', text: 'Die Chemiewehr öffnet man über die Kachel auf der Startseite oder im Einsatzleiter über **Chemiewehr** in der Schnellwahl. Oben steht dieselbe Schnellwahl wie im Einsatzleiter, damit geht es zurück oder in eine andere App.\n\nFelder: **GAMS-Checkliste**, **Gefahrgut**, **Absperrung**, **Journal** und **Merkblätter**. Anordnen wie beim Einsatzleiter.',
         foto: { url: 'chemiewehr/' } },
       { titel: 'GAMS-Checkliste', text: 'Die Checkliste nach **G**efahr erkennen, **A**bsperren, **M**enschenrettung, **S**pezialkräfte. Häkchen antippen = erledigt.\n\nDie Häkchen sind gleich wie beim Einsatzleiter und bei der FU. **Öffnen** zeigt die Liste gross.',
         foto: { url: 'chemiewehr/', mark: 'section[data-feld="gams"]' } },
