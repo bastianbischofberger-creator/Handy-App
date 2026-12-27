@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.62.0';
+const VERSION = '1.62.1';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -1654,7 +1654,7 @@ function endeFrage({ tr, vm, pf, pz }) {
       <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" data-c="${id}" style="width:22px;height:22px;accent-color:#c8102e">${esc(chk)}</label></div>`;
     const info = (titel, l) => `<div style="border:1px solid #ccc;border-radius:10px;padding:8px 12px;margin:0 0 10px"><b>${esc(titel)}</b><ul style="margin:4px 0 0;padding-left:20px;font-size:14.5px">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
     d.innerHTML = `<h2 style="margin:0 0 6px;font-size:22px">Einsatz beenden?</h2>
-      <p style="margin:0 0 12px;color:#6b7178;font-size:14.5px">${zentral() ? `Der Einsatz wird in <b>allen Apps auf allen Geräten</b> geschlossen (Journal, Atemschutz, Mehrfachereignis, Bilder, Teilen-Links, TV). Danach nur noch ansehen. Wieder eröffnen im Einsatzarchiv während ${FWStatus.fristStd()} Std.` : 'Der Einsatz gilt danach beim Einsatzleiter und bei der FU als beendet. Die anderen Apps schliesst, wer das Recht «Einsatz schliessen» hat (Startseite oder Einsatzarchiv).'}</p>
+      <p style="margin:0 0 12px;color:#6b7178;font-size:14.5px">${zentral() ? `Der Einsatz wird in <b>allen Apps auf allen Geräten</b> geschlossen (Journal, Atemschutz, Mehrfachereignis, Bilder, Teilen-Links, TV). Danach nur noch ansehen. Wieder eröffnen im Einsatzarchiv während ${FWStatus.fristStd()} Std.` : 'Der Einsatz gilt danach beim Einsatzleiter und bei der FU als beendet.'}</p>
       ${tr.length ? rot('tr', `Noch ${tr.length === 1 ? '1 Trupp' : tr.length + ' Trupps'} im Gebäude`, tr, 'Geprüft – trotzdem beenden') : ''}
       ${vm.length ? rot('vm', 'Noch vermisste Personen', vm, 'Geprüft – trotzdem beenden') : ''}
       ${pf.length ? info('Offene Pflichtpunkte', pf) : ''}${pz.length ? info('Offene Pendenzen', pz) : ''}
@@ -1682,6 +1682,8 @@ async function zentralSchliessen() {
 }
 $('#bEnd').onclick = async () => {
   if (!S.E) return;
+  // Wer nicht zentral schliessen darf, beendet gar nicht (sonst bliebe ein halb geschlossener Einsatz, Bastian 2026-12-27)
+  if (window.FWStatus && fwKeyOf() && !FWStatus.darfSchliessen() && !(window.FWDemo && FWDemo.on)) return alert('Deine Rolle darf Einsätze nicht schliessen. Das Recht «Einsatz beenden = zentral schliessen» kreuzt der Administrator in Einstellungen › Rollen an (Einsatzleiter oder Führungsunterstützung).');
   // Zuerst: alle Funktionen im Einsatz haben einen Namen (sonst nacheinander fragen, «Unbekannt» möglich)
   if (FK && FK.vorAbschluss && !(await FK.vorAbschluss())) return;
   const pf = shownCl().flatMap(({ c }) => FWCL.items(c.text).filter(i => i.pflicht && !(S.E.ticks || {})[tkey(c.id, i.id)]).map(i => c.name + ': ' + i.text));
