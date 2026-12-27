@@ -458,7 +458,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.36 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.37 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -722,7 +722,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     $('eLeer').hidden = !!liste.length;
     $('eUl').innerHTML = liste.map(x => `<li><button type="button" data-k="${esc(x.key)}" class="${x.key === sel ? 'sel' : ''}" aria-pressed="${x.key === sel}">
       <span class="zt">${hm(x.t)}<small>${dm(x.t)}</small></span><span class="tx"><b>${x.uebung ? '<span class="ueb">ÜBUNG</span> ' : ''}${esc(x.uebung ? ohneUeb(x.bez) : x.bez)}</b><small>${esc(x.adr || 'ohne Adresse')}</small></span>
-      ${x.hier ? '<span class="hier" title="Aktiver Einsatz auf diesem Gerät">dieses Gerät</span>' : Date.now() - x.t < 3600e3 ? '<span class="neu">neu</span>' : ''}</button></li>`).join('');
+      ${x.hier ? '<span class="hier" title="Dieser Einsatz ist auf diesem Gerät gewählt">Hier aktiv</span>' : Date.now() - x.t < 3600e3 ? '<span class="neu">neu</span>' : ''}</button></li>`).join('');
     const x = liste.find(i => i.key === sel);
     if (x) {
       $('eAct').hidden = false;
