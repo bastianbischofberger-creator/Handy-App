@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.42.1';
+const VERSION = '1.43.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -301,7 +301,7 @@ $('#fzFlip').onclick = async () => {
   const g = c.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(img, 0, 0);
   E.bildNeu = c.toDataURL('image/png'); fzPrev();
 };
-const FZN = ['l', 'b', 'h', 't'], FZI = ['s', 'w', 'j'], FZT = ['kz', 'fa', 'rn', 'bem'];
+const FZN = ['l', 'b', 'h', 't'], FZI = ['s', 'w', 'sm', 'j'], FZT = ['kz', 'fa', 'rn', 'bem'];
 function fzLesen(f) {
   const z = {}, bad = [];
   for (const k of FZN) { const v = f['fz_' + k].value.trim(); if (!v) continue; const n = parseFloat(v.replace(',', '.')); if (!isFinite(n) || n <= 0 || n > 100) bad.push(k); else z[k] = Math.round(n * 100) / 100; }
@@ -309,6 +309,92 @@ function fzLesen(f) {
   for (const k of FZT) { const v = f['fz_' + k].value.trim(); if (v) z[k] = v.slice(0, k === 'bem' ? 500 : 40); }
   return { z, bad };
 }
+/* ---------- Fahrzeuge: Beladeplan (Bastian 2026-12-28) ----------
+   fahrzeuge[].bp = [{ id, name, items: [Text], bild?: Zeitpunkt }], Foto pro Fach in ad_state/bp-<Fahrzeug>-<Fach> (FWStamm.bpBild).
+   Im Dialog: S.edit.bp = Kopie, bildNeu = neues Foto (data-URL) oder '' = entfernen, bildAlt = geladenes Foto. */
+const BP_MAX = 900000;
+async function bpFotoLesen(file) {
+  const url = URL.createObjectURL(file), img = new Image();
+  try { await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; }); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  const W = img.naturalWidth, H = img.naturalHeight; if (!W || !H) throw new Error('leer');
+  for (const [M, q] of [[1600, .78], [1280, .72], [1024, .68], [800, .62]]) {
+    const k = Math.min(1, M / Math.max(W, H)), c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
+    const d = c.toDataURL('image/jpeg', q); if (d.length <= BP_MAX) return d;
+  }
+  throw new Error('gross');
+}
+function bpLesenAusFeldern() {
+  const E = S.edit; if (!E || !E.bp) return;
+  for (const box of document.querySelectorAll('#bpList [data-bp]')) {
+    const x = E.bp.find(y => y.id === box.dataset.bp); if (!x) continue;
+    x.name = box.querySelector('[name=bpn]').value.slice(0, 40);
+    x.items = box.querySelector('[name=bpi]').value.split('\n').map(t => t.trim().slice(0, 80)).filter(Boolean).slice(0, 80);
+  }
+}
+function bpRender() {
+  const E = S.edit; if (!E || !E.bp) return;
+  $('#bpList').innerHTML = E.bp.map((x, i) => { const d = x.bildNeu !== undefined ? x.bildNeu : x.bildAlt;
+    return `<div class="bpf" data-bp="${esc(x.id)}"><div class="bpk"><label>Fach<input name="bpn" maxlength="40" value="${esc(x.name)}" placeholder="z. B. G1 links vorne"></label>
+      <button type="button" data-bpa="up" aria-label="Nach oben"${i ? '' : ' disabled'}>▲</button><button type="button" data-bpa="dn" aria-label="Nach unten"${i < E.bp.length - 1 ? '' : ' disabled'}>▼</button><button type="button" class="danger" data-bpa="weg">Fach entfernen</button></div>
+      <label style="margin:6px 0 0">Gegenstände (einer pro Zeile)<textarea name="bpi" maxlength="5000" placeholder="z. B.&#10;Hebekissen&#10;Rettungsschere">${esc((x.items || []).join('\n'))}</textarea></label>
+      <div class="bpb">${d ? `<img alt="Foto ${esc(x.name)}" src="${d}">` : `<span>${x.bild && x.bildAlt === undefined ? 'Foto wird geladen …' : 'Noch kein Foto'}</span>`}
+      <label class="btn" style="margin:0">Foto wählen …<input type="file" accept="image/*" data-bpa="foto" hidden></label>${d ? '<button type="button" class="danger" data-bpa="fotoweg">Foto entfernen</button>' : ''}</div></div>`; }).join('')
+    || '<p class="help">Noch keine Fächer.</p>';
+}
+function bpOpen(x) {
+  S.edit.bp = (Array.isArray(x && x.bp) ? x.bp : []).map(f => ({ id: f.id, name: f.name || '', items: Array.isArray(f.items) ? f.items.slice() : [], bild: f.bild }));
+  for (const k of ['bpL', 'bpR', 'bpM']) $('#' + k).value = ''; for (const k of ['bpD', 'bpH', 'bpK']) $('#' + k).checked = false;
+  bpRender();
+  if (x) for (const f of S.edit.bp) if (f.bild) FWStamm.bpBild(F, fs, x.id, f.id).then(d => { if (!S.edit || S.edit.id !== x.id) return; f.bildAlt = d; bpLesenAusFeldern(); bpRender(); });
+}
+$('#bpAdd').onclick = () => {
+  const E = S.edit; if (!E || !E.bp) return; bpLesenAusFeldern();
+  const n = k => Math.max(0, Math.min(12, parseInt($('#' + k).value, 10) || 0)), have = new Set(E.bp.map(f => f.name.trim().toLowerCase()));
+  const neu = [];
+  for (let i = 1; i <= n('bpL'); i++) neu.push('Links ' + i);
+  for (let i = 1; i <= n('bpR'); i++) neu.push('Rechts ' + i);
+  for (let i = 1; i <= n('bpM'); i++) neu.push('Modul ' + i);
+  if ($('#bpD').checked) neu.push('Dach'); if ($('#bpH').checked) neu.push('Heck'); if ($('#bpK').checked) neu.push('Kabine');
+  const add = neu.filter(t => !have.has(t.toLowerCase()));
+  if (!neu.length) return msg('Zuerst Anzahl Seitenkästen oder Module angeben, oder Dach / Heck / Kabine ankreuzen.');
+  for (const t of add) E.bp.push({ id: uid('f'), name: t, items: [] });
+  bpRender(); msg(add.length ? add.length + (add.length === 1 ? ' Fach angelegt.' : ' Fächer angelegt.') : 'Diese Fächer gibt es schon.');
+};
+$('#bpFrei').onclick = () => { const E = S.edit; if (!E || !E.bp) return; bpLesenAusFeldern(); E.bp.push({ id: uid('f'), name: '', items: [] }); bpRender(); const l = document.querySelectorAll('#bpList [name=bpn]'); if (l.length) l[l.length - 1].focus(); };
+$('#bpList').addEventListener('click', e => {
+  const b = e.target.closest('[data-bpa]'), box = e.target.closest('[data-bp]'), E = S.edit; if (!b || !box || !E || b.dataset.bpa === 'foto') return;
+  bpLesenAusFeldern(); const i = E.bp.findIndex(f => f.id === box.dataset.bp); if (i < 0) return;
+  const a = b.dataset.bpa;
+  if (a === 'up' && i) [E.bp[i - 1], E.bp[i]] = [E.bp[i], E.bp[i - 1]];
+  if (a === 'dn' && i < E.bp.length - 1) [E.bp[i + 1], E.bp[i]] = [E.bp[i], E.bp[i + 1]];
+  if (a === 'weg') { (E.bpWeg = E.bpWeg || []).push(E.bp[i]); E.bp.splice(i, 1); }
+  if (a === 'fotoweg') E.bp[i].bildNeu = '';
+  bpRender();
+});
+$('#bpList').addEventListener('change', async e => {
+  const inp = e.target; if (inp.dataset.bpa !== 'foto') return;
+  const file = inp.files && inp.files[0], box = inp.closest('[data-bp]'), E = S.edit; inp.value = ''; if (!file || !box || !E) return;
+  bpLesenAusFeldern(); const x = E.bp.find(f => f.id === box.dataset.bp); if (!x) return;
+  const el = $('#edErr'); el.style.color = ''; el.textContent = 'Foto wird vorbereitet …';
+  try { x.bildNeu = await bpFotoLesen(file); el.textContent = ''; bpRender(); }
+  catch (err) { el.textContent = err && err.message === 'gross' ? 'Das Foto ist zu gross.' : 'Dieses Foto lässt sich nicht öffnen.'; }
+});
+/* Fächer für die Grunddaten (ohne Fotos) und ob Fotos gespeichert/gelöscht werden müssen */
+function bpFertig(E) {
+  bpLesenAusFeldern();
+  const bp = (E.bp || []).map(f => ({ ...f, name: f.name.trim() || 'Fach' }));
+  const fotos = bp.some(f => f.bildNeu !== undefined) || (E.bpWeg || []).some(f => f.bild);
+  return { bp, fotos };
+}
+async function bpFotosSpeichern(id, bp, weg) {
+  for (const f of bp) {
+    if (f.bildNeu) { const u = Date.now(); await F.setDoc(F.doc(fs, 'ad_state', FWStamm.bpBildDoc(id, f.id)), { d: f.bildNeu, u, by: S.user.email }); f.bild = u; }
+    else if (f.bildNeu === '') { await F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.bpBildDoc(id, f.id))).catch(() => {}); delete f.bild; }
+  }
+  for (const f of weg || []) if (f.bild) await F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.bpBildDoc(id, f.id))).catch(() => {});
+}
+const bpSauber = bp => bp.map(f => { const o = { id: f.id, name: f.name.slice(0, 40), items: (f.items || []).slice(0, 80) }; if (f.bild) o.bild = f.bild; return o; });
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; S.tab = b.dataset.t; S.q = ''; $('#q').value = ''; try { localStorage.setItem('es-tab', S.tab); } catch (x) {} render(); });
 $('#q').addEventListener('input', e => { S.q = e.target.value; render(); });
 /* ---------- Ebene 1: Plattform ---------- */
@@ -916,6 +1002,7 @@ function openEd(id) {
   if (FZ) {
     const z = (x && x.fz) || {}; for (const k of [...FZN, ...FZI, ...FZT]) f.elements['fz_' + k].value = z[k] !== undefined ? String(z[k]) : '';
     S.edit.bildAlt = ''; S.edit.bildLaedt = !!(x && x.bild); fzPrev();
+    bpOpen(x);
     if (x && x.bild) fzBildHolen(x.id, x.bild).then(d => { if (!S.edit || S.edit.id !== x.id) return; S.edit.bildAlt = d; S.edit.bildLaedt = false; fzPrev(); });
   }
   $('#dEd').showModal(); setTimeout(() => (P ? f.elements.vorname : f.elements.mname).focus(), 50);
@@ -925,7 +1012,7 @@ $('#list').addEventListener('click', e => {
   const ed = e.target.closest('[data-e]'), dl = e.target.closest('[data-d]');
   if (ed) openEd(ed.dataset.e);
   if (dl) { const x = (S.d[S.tab] || []).find(y => y.id === dl.dataset.d); if (!x) return; const tab = S.tab;
-    confirmBox(TAB[tab].one + ' löschen?', `«${S.tab === 'personen' ? x.name + ' ' + x.vorname : x.name}» wird in allen Apps entfernt.`, () => { save({ ...S.d, [tab]: S.d[tab].filter(y => y.id !== x.id) }, 'Gelöscht'); if (tab === 'fahrzeuge' && x.bild && fs) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(x.id))).catch(() => {}); }); }
+    confirmBox(TAB[tab].one + ' löschen?', `«${S.tab === 'personen' ? x.name + ' ' + x.vorname : x.name}» wird in allen Apps entfernt.`, () => { save({ ...S.d, [tab]: S.d[tab].filter(y => y.id !== x.id) }, 'Gelöscht'); if (tab === 'fahrzeuge' && x.bild && fs) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(x.id))).catch(() => {}); if (tab === 'fahrzeuge' && fs) for (const f of x.bp || []) if (f.bild) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.bpBildDoc(x.id, f.id))).catch(() => {}); }); }
 });
 $('#fEd').addEventListener('submit', e => {
   if (!e.submitter || e.submitter.value !== 'ok') return;
@@ -939,14 +1026,15 @@ $('#fEd').addEventListener('submit', e => {
     o = { name: f.mname.value.trim(), typ: f.typ.value.trim(), info: f.info.value.trim() };
     if (!o.name) { e.preventDefault(); $('#edErr').textContent = 'Bitte einen Namen eingeben.'; return; }
     if (E.tab === 'fahrzeuge') {
-      const r = fzLesen(f); if (r.bad.length) { e.preventDefault(); const N = { l: 'Länge', b: 'Breite', h: 'Höhe', t: 'Gesamtgewicht', s: 'Sitzplätze', w: 'Wassertank', j: 'Jahrgang' }; $('#edErr').style.color = ''; $('#edErr').textContent = 'Bitte prüfen: ' + r.bad.map(k => N[k]).join(', ') + ' (nur Zahlen, z. B. 3.3).'; return; }
+      const r = fzLesen(f); if (r.bad.length) { e.preventDefault(); const N = { l: 'Länge', b: 'Breite', h: 'Höhe', t: 'Gesamtgewicht', s: 'Sitzplätze', w: 'Wassertank', sm: 'Schaummittel', j: 'Jahrgang' }; $('#edErr').style.color = ''; $('#edErr').textContent = 'Bitte prüfen: ' + r.bad.map(k => N[k]).join(', ') + ' (nur Zahlen, z. B. 3.3).'; return; }
       o.fz = r.z;
+      E.bpF = bpFertig(E); o.bp = bpSauber(E.bpF.bp);
     }
     if (E.tab === 'partner') { o.mail = f.mail.value.trim(); if (o.mail && !(window.FWTeilen ? FWTeilen.mailOk(o.mail) : /@/.test(o.mail))) { e.preventDefault(); $('#edErr').textContent = 'Die Mailadresse stimmt nicht (z. B. name@feuerwehr.ch).'; return; } }
   }
   if (!fs || !S.user) { e.preventDefault(); $('#edErr').textContent = 'Bitte zuerst anmelden.'; return; }
   if (!S.srv) { e.preventDefault(); $('#edErr').textContent = 'Bitte kurz warten, die Grunddaten werden noch vom Server geladen.'; return; }
-  if (E.tab === 'fahrzeuge' && E.bildNeu !== undefined) return fzSpeichern(e, E, l, o);
+  if (E.tab === 'fahrzeuge' && (E.bildNeu !== undefined || E.bpF.fotos)) return fzSpeichern(e, E, l, o);
   if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o, { muster: false }); else l.push({ id: uid(P ? 'p' : 'm'), ...o });
   save({ ...S.d, [E.tab]: l }, 'Gespeichert');
 });
@@ -955,12 +1043,13 @@ async function fzSpeichern(e, E, l, o) {
   e.preventDefault(); const el = $('#edErr'), id = E.id || uid('m'), u = Date.now(); el.style.color = ''; el.textContent = 'Speichert …'; $('#edOk').disabled = true;
   try {
     if (E.bildNeu) await F.setDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(id)), { d: E.bildNeu, u, by: S.user.email });
-    else if (E.id) await F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(id)));
+    else if (E.bildNeu === '' && E.id) await F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(id)));
+    if (E.bpF && E.bpF.fotos) { await bpFotosSpeichern(id, E.bpF.bp, E.bpWeg); o.bp = bpSauber(E.bpF.bp); }
   } catch (x) { $('#edOk').disabled = false; el.textContent = 'Bild nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
   $('#edOk').disabled = false;
-  if (E.bildNeu) { o.bild = u; S.fzImg[id] = { u, d: E.bildNeu }; } else { delete S.fzImg[id]; }
+  if (E.bildNeu) { o.bild = u; S.fzImg[id] = { u, d: E.bildNeu }; } else if (E.bildNeu === '') { delete S.fzImg[id]; }
   const alt = l.find(y => y.id === id);
-  if (alt) { Object.assign(alt, o, { muster: false }); if (!E.bildNeu) delete alt.bild; } else l.push({ id, ...o });
+  if (alt) { Object.assign(alt, o, { muster: false }); if (E.bildNeu === '') delete alt.bild; } else l.push({ id, ...o });
   $('#dEd').close(); save({ ...S.d, fahrzeuge: l }, 'Gespeichert');
 }
 /* ---------- Musterdaten ---------- */
