@@ -1,6 +1,6 @@
 /* Checklisten – Feuerwehr RTL. Vorlagen (Firestore «cl_vorlagen», nur Konten) für die Kachel «Einsatzleiter».
    Jede Vorlage hat Auslöser (Stichworte / Alarmstufen): passt die Alarmmeldung, erscheint die Checkliste beim Einsatzleiter. */
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -87,7 +87,7 @@ function renderPr() { document.querySelectorAll('#cPr button').forEach(b => b.cl
 $('#cPr').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { S.prio = +b.dataset.p; S.dirty = true; renderPr(); } });
 function preview() {
   const secs = FWCL.parse(f.elements.text.value);
-  $('#pv').innerHTML = secs.map(s => `${s.title ? `<h4>${esc(s.title)}</h4>` : ''}<ul>${s.items.map(i => `<li class="${i.pflicht ? 'pf' : ''}">${esc(i.text)}</li>`).join('')}</ul>`).join('') || '<p class="mute">Noch keine Punkte.</p>';
+  $('#pv').innerHTML = secs.map(s => `${s.title ? `<h4>${esc(s.title)}</h4>` : ''}${FWCL.note(s, esc)}<ul>${s.items.map(i => `<li class="${i.pflicht ? 'pf' : ''}">${esc(i.text)}${FWCL.note(i, esc)}</li>`).join('')}</ul>`).join('') || '<p class="mute">Noch keine Punkte.</p>';
 }
 f.addEventListener('input', () => { S.dirty = true; preview(); });
 

@@ -3,6 +3,7 @@
      # Abschnitt        → Zwischentitel
      ! Punkt            → Pflichtpunkt (rot, bis abgehakt)
      Punkt              → normaler Punkt
+     > Erklärung        → Erklärung ohne Haken (klein, grau) unter dem Punkt davor bzw. unter dem Titel; zählt nicht mit
    Entwurf in Anlehnung an die Abläufe aus dem FKS-Basiswissen – eigene Kurzfassung, mit euren Unterlagen abgleichen. */
 (function () {
 'use strict';
@@ -11,6 +12,7 @@ function parse(text) {
   const secs = []; let cur = { title: '', items: [] }; const seen = {};
   for (const raw of String(text || '').split('\n')) {
     const l = raw.trim(); if (!l) continue;
+    if (l.startsWith('>')) { const n = l.replace(/^>+\s*/, ''); if (!n) continue; const o = cur.items.length ? cur.items[cur.items.length - 1] : cur; o.note = o.note ? o.note + '\n' + n : n; continue; }
     if (l.startsWith('#')) { if (cur.items.length || cur.title) secs.push(cur); cur = { title: l.replace(/^#+\s*/, ''), items: [] }; continue; }
     const pflicht = l.startsWith('!'), t = l.replace(/^[!\-–•*]\s*/, '').trim(); if (!t) continue;
     let id = hash(cur.title + '|' + t); while (seen[id]) id += 'x'; seen[id] = 1;
@@ -19,6 +21,8 @@ function parse(text) {
   if (cur.items.length || cur.title) secs.push(cur);
   return secs;
 }
+// Erklärung als HTML (klein, grau, ohne Haken); esc = Escape-Funktion der App
+const note = (o, esc, cls) => o && o.note ? `<span class="${cls || 'cl-nt'}">${o.note.split('\n').map(esc).join('<br>')}</span>` : '';
 const items = text => parse(text).flatMap(s => s.items.map(i => ({ ...i, sec: s.title })));
 const DEFAULTS = [
   { id: 'cl-brand', name: 'Brand', prio: 2, trig: 'Brand, Feuer, Gebäudebrand, Wohnungsbrand, Kaminbrand, Rauch, Rauchentwicklung', text:
@@ -119,5 +123,5 @@ function match(list, e) {
 const CACHE = 'fw-checklisten';
 const readCache = () => { try { const v = JSON.parse(localStorage.getItem(CACHE)); return Array.isArray(v) ? v : null; } catch (e) { return null; } };
 const writeCache = l => { try { localStorage.setItem(CACHE, JSON.stringify(l)); } catch (e) {} };
-window.FWCL = { parse, items, hash, DEFAULTS, GAMS, seed, match, readCache, writeCache };
+window.FWCL = { parse, items, note, hash, DEFAULTS, GAMS, seed, match, readCache, writeCache };
 })();
