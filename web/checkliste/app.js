@@ -1,6 +1,6 @@
 /* Checklisten – Feuerwehr RTL. Vorlagen (Firestore «cl_vorlagen», nur Konten) für die Kachel «Einsatzleiter».
    Jede Vorlage hat Auslöser (Stichworte / Alarmstufen): passt die Alarmmeldung, erscheint die Checkliste beim Einsatzleiter. */
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -12,7 +12,7 @@ function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); m
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
 
 let F, fs, A, auth, C;
-const S = { list: FWCL.readCache() || [], sel: null, user: null, err: '', prio: 2, dirty: false };
+const S = { list: FWCL.readCache() || [], sel: null, user: null, err: '', auf: true, prio: 2, dirty: false };
 function sync() {
   const el = $('#sync'); let c = 'ok', t = 'Synchronisiert';
   if (S.err) { c = 'err'; t = S.err; } else if (!navigator.onLine) { c = 'warn'; t = 'Offline'; } else if (!S.user) { c = 'warn'; t = 'Nicht angemeldet'; }
@@ -60,7 +60,7 @@ function start() {
 /* ---------- Liste ---------- */
 function renderList() {
   $('#list').innerHTML = S.list.map(c => { const it = FWCL.items(c.text), pf = it.filter(i => i.pflicht).length;
-    return `<li><button type="button" data-id="${c.id}" class="${S.sel === c.id ? 'sel' : ''}"><span><b>${esc(c.name)}</b>${c.muster === true ? '<span class="mu">Muster</span>' : ''}<small>${it.length} Punkte${pf ? ' · ' + pf + ' Pflicht' : ''}${c.trig ? ' · bei: ' + esc(FWMatch.tokens(c.trig).slice(0, 4).join(', ')) : ' · ohne Auslöser'}</small></span><span class="pr p${c.prio || 2}">${['', 'Hoch', 'Normal', 'Tief'][c.prio || 2]}</span></button></li>`; }).join('')
+    return `<li><button type="button" data-id="${c.id}" class="${S.sel === c.id ? 'sel' : ''}"><span><b>${esc(c.name)}</b>${c.muster === true ? '<span class="mu">Muster</span>' : ''}<small>${it.length} Punkte${pf ? ' · ' + pf + ' Pflicht' : ''}${c.trig ? ' · bei: ' + esc(FWMatch.tokens(c.trig).slice(0, 4).join(', ')) : ' · ohne Auslöser'}</small></span>${FWCL.auf(c) ? '<span class="pr a1">Direkt</span>' : '<span class="pr a0">Auswahl</span>'}</button></li>`; }).join('')
     || '<li class="empty">Noch keine Checklisten. Mit «+ Neue Checkliste» eine eigene erstellen, oder Muster-Checklisten (Brand, BMA, Strassenrettung) einfügen unter <a href="../einstellungen/">Einstellungen › Muster / Demo</a>.</li>';
 }
 $('#list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) select(b.dataset.id); });
@@ -79,12 +79,12 @@ addEventListener('fw-zugriff', () => { rechte(); });
 function select(id) {
   if (S.dirty && !confirm('Änderungen verwerfen?')) return;
   S.sel = id; const c = S.list.find(x => x.id === id) || { name: '', trig: '', text: '', prio: 2 };
-  f.elements.name.value = c.name || ''; f.elements.trig.value = c.trig || ''; f.elements.text.value = c.text || ''; S.prio = c.prio || 2;
+  f.elements.name.value = c.name || ''; f.elements.trig.value = c.trig || ''; f.elements.text.value = c.text || ''; S.prio = c.prio || 2; S.auf = FWCL.auf(c);
   $('#bDel').hidden = !may() || !S.list.some(x => x.id === id); $('#fErr').textContent = ''; S.dirty = false;
   renderPr(); preview(); renderList();
 }
-function renderPr() { document.querySelectorAll('#cPr button').forEach(b => b.classList.toggle('on', +b.dataset.p === S.prio)); }
-$('#cPr').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { S.prio = +b.dataset.p; S.dirty = true; renderPr(); } });
+function renderPr() { document.querySelectorAll('#cPr button').forEach(b => b.classList.toggle('on', (b.dataset.a === '1') === S.auf)); }
+$('#cPr').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { S.auf = b.dataset.a === '1'; S.dirty = true; renderPr(); } });
 function preview() {
   const secs = FWCL.parse(f.elements.text.value);
   $('#pv').innerHTML = secs.map(s => `${s.title ? `<h4>${esc(s.title)}</h4>` : ''}${FWCL.note(s, esc)}<ul>${s.items.map(i => `<li class="${i.pflicht ? 'pf' : ''}">${esc(i.text)}${FWCL.note(i, esc)}</li>`).join('')}</ul>`).join('') || '<p class="mute">Noch keine Punkte.</p>';
@@ -119,7 +119,7 @@ f.addEventListener('submit', e => {
   if (!name) { $('#fErr').textContent = 'Name fehlt.'; return; }
   if (!FWCL.items(text).length) { $('#fErr').textContent = 'Mindestens ein Punkt nötig.'; return; }
   // Ohne «muster»: eine bearbeitete Muster-Checkliste gilt als eigene und bleibt beim Löschen der Muster
-  const data = { name, trig: f.elements.trig.value.trim(), text, prio: S.prio, upd: Date.now(), by: S.user.email };
+  const data = { name, trig: f.elements.trig.value.trim(), text, auf: S.auf, prio: S.prio, upd: Date.now(), by: S.user.email };
   F.setDoc(F.doc(C, S.sel), data).then(() => msg('Gespeichert ✓'), fail);
   S.dirty = false; $('#fErr').textContent = ''; $('#bDel').hidden = false;
 });
@@ -134,7 +134,7 @@ function test() {
   const t = $('#tTxt').value.trim(), el = $('#tHits');
   if (!t) { el.innerHTML = '<span class="mute" style="background:none;color:var(--mute);padding:0;font-weight:500">Erscheint in der Kachel «Einsatzleiter» …</span>'; return; }
   const h = FWCL.match(S.list, { bez: t });
-  el.innerHTML = h.length ? h.map(x => `<span title="Treffer: ${esc(x.kw.join(', '))}">${esc(x.c.name)}</span>`).join('') : '<span style="background:var(--warn);color:#1a1a1a">Keine Checkliste passt</span>';
+  el.innerHTML = h.length ? h.map(x => FWCL.auf(x.c) ? `<span title="Treffer: ${esc(x.kw.join(', '))}">${esc(x.c.name)} · öffnet direkt</span>` : `<span class="aw" title="Treffer: ${esc(x.kw.join(', '))}">${esc(x.c.name)} · nur in der Auswahl</span>`).join('') : '<span style="background:var(--warn);color:#1a1a1a">Keine Checkliste passt</span>';
 }
 $('#tTxt').addEventListener('input', test);
 

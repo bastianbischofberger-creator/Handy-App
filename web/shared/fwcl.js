@@ -115,6 +115,10 @@ async function seed(F, fs, list, by) {
   } catch (e) { seed.busy = false; }
 }
 /* Passende Checklisten für einen Einsatz – wichtigste (Wichtigkeit 1) und mit den meisten Treffern zuoberst */
+// Bei passendem Stichwort: direkt im Feld «Checklisten» öffnen (true) oder nur in der Auswahl anbieten (false).
+// Ersetzt die frühere Wichtigkeit Hoch/Normal/Tief (Bastian 2026-12-28); alte Listen: Hoch + Normal = direkt, Tief = nur Auswahl.
+// «prio» bleibt nur noch für die Reihenfolge, wenn mehrere passen.
+const auf = c => !!c && (typeof c.auf === 'boolean' ? c.auf : (c.prio || 2) <= 2);
 function match(list, e) {
   const txt = window.FWMatch ? window.FWMatch.einsatzText(e) : '';
   return (list || []).map(c => ({ c, kw: window.FWMatch ? window.FWMatch.hit(c.trig, txt) : [] })).filter(x => x.kw.length)
@@ -123,5 +127,5 @@ function match(list, e) {
 const CACHE = 'fw-checklisten';
 const readCache = () => { try { const v = JSON.parse(localStorage.getItem(CACHE)); return Array.isArray(v) ? v : null; } catch (e) { return null; } };
 const writeCache = l => { try { localStorage.setItem(CACHE, JSON.stringify(l)); } catch (e) {} };
-window.FWCL = { parse, items, note, hash, DEFAULTS, GAMS, seed, match, readCache, writeCache };
+window.FWCL = { parse, items, note, auf, hash, DEFAULTS, GAMS, seed, match, readCache, writeCache };
 })();
