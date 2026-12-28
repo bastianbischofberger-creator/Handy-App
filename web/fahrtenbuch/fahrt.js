@@ -113,7 +113,17 @@ $('#fForm').addEventListener('submit', async e => {
   const text = $('#text').value.trim().slice(0, 500), t = Date.now();
   const btn = $('#bSave'); btn.disabled = true; btn.textContent = 'Wird gespeichert …';
   try {
-    await withTimeout(F.setDoc(F.doc(F.collection(fs, 'fb_fahrten')), { code, fz: C.fz, name: String(C.name || '').slice(0, 60), fahrer: wer, km, liter, aussen: yn.aussen, innen: yn.innen, text, t, uid, src: 'qr' }), 20000);
+    const daten = { code, fz: C.fz, name: String(C.name || '').slice(0, 60), fahrer: wer, km, liter, aussen: yn.aussen, innen: yn.innen, text, t, uid, src: 'qr' };
+    /* Rückfrage mit «Ja» bestätigt → Meldung «Zu prüfen» für die Fahrtenbuch-Verwaltung (Bastian 28.12.) */
+    const pr = [kmFalsch(km) ? (km < C.km ? 'km-tief' : 'km-hoch') : '', liter > maxLiter() ? 'liter' : ''].filter(Boolean);
+    if (pr.length) { daten.pruefen = pr.join(','); daten.pruefOffen = true; daten.kmVorher = Number.isFinite(C.km) ? C.km : -1; }
+    try { await withTimeout(F.setDoc(F.doc(F.collection(fs, 'fb_fahrten')), daten), 20000); }
+    catch (e1) {
+      // Solange die neue Firestore-Regel nicht veröffentlicht ist: ohne Meldungsfelder speichern (die App findet die Fahrt trotzdem)
+      if (!(pr.length && e1 && e1.code === 'permission-denied')) throw e1;
+      delete daten.pruefen; delete daten.pruefOffen; delete daten.kmVorher;
+      await withTimeout(F.setDoc(F.doc(F.collection(fs, 'fb_fahrten')), daten), 20000);
+    }
     // Letzten Stand fürs nächste Mal merken (nur Hinweis, darf scheitern)
     F.updateDoc(F.doc(fs, 'fb_codes', code), { km, kmT: t }).catch(() => {});
     C.km = km; C.kmT = t;

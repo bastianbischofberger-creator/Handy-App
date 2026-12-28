@@ -83,7 +83,9 @@
     // Fahrtenbuch: Ansehen = App öffnen (Statistik). Lenker erfassen Fahrten per QR-Code ohne Login (fahrt.html, nicht gesperrt).
     { id: 'fahrtenbuch', name: 'Fahrtenbuch', path: 'fahrtenbuch', rechte: [
       { id: 'bearbeiten', name: 'Fahrten nachtragen, korrigieren und löschen', standard: true },
-      { id: 'qr', name: 'QR-Codes und Fahrzeug-Einstellungen verwalten (Kraftstoff, Anfangsstand)', standard: true }
+      { id: 'qr', name: 'QR-Codes und Fahrzeug-Einstellungen verwalten (Kraftstoff, Anfangsstand)', standard: true },
+      // Bastian 2026-12-28: bestätigte Rückfragen (Km-Stand/Liter) als Meldung «Zu prüfen» – die Rolle teilt er selbst zu
+      { id: 'pruefen', name: 'Meldungen «Zu prüfen» erhalten und erledigen (Km-Stand oder Liter trotz Rückfrage bestätigt)', standard: false }
     ] },
     // Materialverwaltung: Meldungen (Schaden/Verlust) und QR-Codes drucken (Atemschutz pro Person, Fahrzeuge, Büro Materialwart).
     // Melden geht per QR-Code ohne Login (melden.html, nicht gesperrt). Fahrzeug-Codes = dieselben wie im Fahrtenbuch.
