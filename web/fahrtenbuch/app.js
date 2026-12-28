@@ -8,7 +8,7 @@
    - config/fahrtenbuch { fz: { [Fahrzeug-ID]: { kraftstoff, startKm } } }
    Gefahrene Kilometer = Kilometerstand minus Stand der vorherigen Fahrt desselben Fahrzeugs (erste Fahrt: Anfangsstand).
    Erfassen ohne Login: fahrt.html (fahrt.js). */
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -19,7 +19,7 @@ const dmy = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (n, d = 0) => (Number(n) || 0).toLocaleString('de-CH', { minimumFractionDigits: d, maximumFractionDigits: d });
 const MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-const GROSS = 1500;   // mehr km seit der letzten Fahrt: als «bitte prüfen» markieren
+const GROSS = 500;   // mehr km seit der letzten Fahrt sind nicht erlaubt (Bastian 2026-12-28); ältere Fahrten darüber: «bitte prüfen»
 function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
 if (window.FWPlattform) $('#sub').textContent = FWPlattform.kurz() + ' · Fahrzeuge, Kilometer, Tanken';
@@ -65,7 +65,7 @@ function start() {
   if (window.FWStamm) FWStamm.watch(F, fs, d => { S.stamm = d; namenAbgleichen(); demoSeed(); render(); });
   F.onSnapshot(F.doc(fs, 'config', 'fahrtenbuch'), d => { S.set = d.exists() ? d.data() : {}; if (!S.set.fz) S.set.fz = {}; render(); }, fail);
   F.onSnapshot(F.collection(fs, 'fb_codes'), q => { S.codes = q.docs.map(d => ({ id: d.id, ...d.data() })); namenAbgleichen(); render(); }, fail);
-  F.onSnapshot(F.query(F.collection(fs, 'fb_fahrten'), F.orderBy('t', 'asc')), q => { S.fahrten = q.docs.map(d => ({ id: d.id, ...d.data() })); S.err = ''; sync(); demoSeed(); render(); }, fail);
+  F.onSnapshot(F.query(F.collection(fs, 'fb_fahrten'), F.orderBy('t', 'asc')), q => { S.fahrten = q.docs.map(d => ({ id: d.id, ...d.data() })); S.geladen = true; S.err = ''; sync(); namenAbgleichen(); demoSeed(); render(); }, fail);
 }
 
 /* ---------- Daten ---------- */
@@ -247,6 +247,13 @@ function editFahrt(r) {
     e.preventDefault();
     const km = Math.round(+f.km.value), liter = Math.round((+f.liter.value || 0) * 100) / 100, tt = new Date(f.t.value).getTime();
     if (!f.fahrer.value || !Number.isFinite(km) || km < 0 || !Number.isFinite(tt)) return $('#edErr').textContent = 'Bitte Lenker, Datum und Km-Stand angeben.';
+    /* Bastian 28.12.: Stand nie tiefer als die Fahrt davor, nie höher als die Fahrt danach, höchstens 500 km mehr */
+    const nb = S.fahrten.filter(x => x.fz === fzId && (!r || x.id !== r.id) && Number.isFinite(+x.km));
+    const vor = nb.filter(x => x.t <= tt).sort((a, b) => b.t - a.t)[0], nach = nb.filter(x => x.t > tt).sort((a, b) => a.t - b.t)[0];
+    const st = setFz(fzId).startKm, vKm = vor ? +vor.km : Number.isFinite(st) ? st : null;
+    if (vKm != null && km < vKm) return $('#edErr').textContent = `Der Stand darf nicht tiefer sein als ${vor ? 'bei der Fahrt davor (' + dmy(vor.t) + ')' : 'der Anfangsstand'}: ${nf(vKm)} km.`;
+    if (vKm != null && km - vKm > GROSS) return $('#edErr').textContent = `Das wären ${nf(km - vKm)} km seit ${vor ? 'der Fahrt davor' : 'dem Anfangsstand'} (${nf(vKm)} km) – mehr als ${nf(GROSS)} km geht nicht.`;
+    if (nach && km > +nach.km) return $('#edErr').textContent = `Der Stand darf nicht höher sein als bei der Fahrt danach (${dmy(nach.t)}): ${nf(+nach.km)} km.`;
     const data = { fz: fzId, name: fzName(fzId, r && r.name), fahrer: f.fahrer.value, km, liter: liter > 0 ? liter : 0, aussen: ynVal('aussen'), innen: ynVal('innen'), text: f.text.value.trim().slice(0, 500), t: tt };
     try {
       if (r) await F.setDoc(F.doc(fs, 'fb_fahrten', r.id), { ...data, geaendert: { t: Date.now(), by: who() } }, { merge: true });
@@ -303,6 +310,8 @@ function namenAbgleichen() {
       const f = fahrzeuge().find(x => x.id === c.fz && !x.alt); const upd = {};
       if (nl.length && JSON.stringify(c.namen || []) !== sig) upd.namen = nl;
       if (f && f.name !== c.name) upd.name = f.name;
+      if (S.geladen) { const last = verlauf(c.fz).filter(x => Number.isFinite(+x.km)).pop(); const km = last ? Math.round(+last.km) : null;
+        if (km != null && (c.km !== km || c.kmT !== last.t)) { upd.km = km; upd.kmT = Math.round(last.t); } }
       if (Object.keys(upd).length) F.updateDoc(F.doc(fs, 'fb_codes', c.id), upd).catch(e => console.warn(e));
     }
   }, 800);
