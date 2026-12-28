@@ -7,8 +7,8 @@
    - config/ma-pos              { <Fahrzeug-ID>: { lat, lng, acc, t, name, by, aus? } } – Ortung, nur solange die Seite offen ist
    - el_einsaetze               aktueller Einsatz (shared/fweinsatz.js, «Der Einsatzleiter gibt den Einsatz vor»)
    - fb_codes                   QR-Code des Fahrzeugs (gleicher Code für Fahrtenbuch und Schadenmeldung)
-   - journale/{Einsatz}.mittel.fz.<Fahrzeug-ID> { ein, war, st, stT } – Statusknöpfe (Ausgerückt / Vor Ort / Einsatzbereit),
-                                Einsatzleiter sieht den Stand in «Mittel»; jeder Knopf schreibt einen Eintrag mit Zeit ins Einsatzjournal
+   - journale/{Einsatz}.mittel.fz.<Fahrzeug-ID> { ein, war, st, stT, auto } – Statusknöpfe (Ausgerückt / Vor Ort / Einsatzbereit) und
+                                automatisch «am Einsatzort» per Ortung (shared/fwmaort.js); Einsatzleiter sieht den Stand in «Mittel», Eintrag mit Zeit ins Journal
    - fahrzeuge[].bp + ad_state/bp-<Fz>-<Fach>   Beladeplan (erfasst in Einstellungen › Fahrzeug bearbeiten)
    - wiki_artikel               Unterlagen = Artikel/PDF mit Kategorie «Maschinisten» (abgelegt nur im Wiki)
    Häkchen der Checklisten bleiben auf dem Gerät (localStorage fw-ma-cl), bis man sie zurücksetzt.
@@ -92,7 +92,7 @@ function start() {
     const v = d.exists() ? d.data() : {}; S.cfg = { checklisten: Array.isArray(v.checklisten) ? v.checklisten : null }; S.srv = true; S.err = ''; sync(); render();
   }, fail);
   F.onSnapshot(F.collection(fs, 'fb_codes'), q => { S.codes = q.docs.map(d => ({ id: d.id, ...d.data() })); renderLinks(); }, () => {});
-  if (window.FWEinsatz) FWEinsatz.folge(F, fs, (id, E) => { if (id !== S.einsatzId) jWatch(id); S.einsatzId = id; S.einsatz = id ? E : null; renderEinsatz(); });
+  if (window.FWEinsatz) FWEinsatz.folge(F, fs, (id, E) => { if (id !== S.einsatzId) jWatch(id); S.einsatzId = id; S.einsatz = id ? E : null; if (!id || E) FWMaOrt.einsatz(E); renderEinsatz(); });
   else { S.einsatz = null; renderEinsatz(); }
   F.onSnapshot(F.collection(fs, 'wiki_artikel'), q => { S.docs = q.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => a.titel); renderDocs(); }, () => { S.docs = []; renderDocs(); });
   if (ls('fw-ma-ort') && S.fzId) ortStart();
@@ -175,21 +175,16 @@ function renderStatus() {
   const E = S.einsatz, x = S.jm && S.jm.fz && S.jm.fz[S.fzId], ok = !!E && darf('status') && !S.stBusy;
   box.innerHTML = STATI.map(([k, t]) => { const on = x && x.st === k; return `<button type="button" data-st="${k}"${on ? ' class="on"' : ''}${ok ? '' : ' disabled'}>${esc(t)}<small>${on && x.stT ? hm(x.stT) : '&nbsp;'}</small></button>`; }).join('');
   $('#stInfo').textContent = !E ? 'Die Statusknöpfe gehen, sobald ein Einsatz offen ist.' : !darf('status') ? 'Deine Rolle darf den Status nicht melden.'
-    : 'Die Zeit kommt ins Einsatzjournal, der Einsatzleiter sieht den Stand bei «Mittel».';
+    : 'Die Zeit kommt ins Einsatzjournal, der Einsatzleiter sieht den Stand bei «Mittel». Mit Ortung kommt «am Einsatzort» automatisch (näher als 100 m).';
 }
 $('#stb').addEventListener('click', async e => {
-  const b = e.target.closest('[data-st]'), E = S.einsatz, key = S.einsatzId, f = fz(); if (!b || !E || !key || !f || S.stBusy) return;
-  const st = b.dataset.st, lab = STATI.find(x => x[0] === st)[1], now = Date.now(), by = who();
+  const b = e.target.closest('[data-st]'), f = fz(); if (!b || !S.einsatz || !f || S.stBusy) return;
+  const st = b.dataset.st;
   S.stBusy = true; renderStatus();
   try {
-    const ref = F.doc(fs, 'journale', key);
-    let da = false; try { da = (await F.getDoc(ref)).exists(); } catch (x) {}
-    // Journal gibt es noch nicht: gleich anlegen wie der Einsatzleiter (jEnsure)
-    if (!da) await F.setDoc(ref, { title: E.bez || 'Einsatz', ort: E.adr || '', el: E.el || '', fu: by, start: E.t || now, end: null, closed: false, createdBy: by, fw: E.fw || 'fw-' + E.t }, { merge: true });
-    await F.setDoc(ref, { mittel: { fz: { [f.id]: { ein: st !== 'bereit', war: true, name: f.name, t: now, by, st, stT: now } } } }, { merge: true });
-    const jid = now.toString(36) + Math.random().toString(36).slice(2, 8);
-    await F.setDoc(F.doc(fs, 'journale', key, 'eintraege', jid), { id: jid, t: now, text: `${f.name}: ${lab}`, src: 'text', who: by, dev: 'Maschinist ' + f.name, created: now });
-    msg(`${f.name}: ${lab} ${hm(now)} gemeldet.`);
+    FWMaOrt.einsatz(S.einsatz); ls('fw-ma-fzname', f.name);
+    const r = await FWMaOrt.status(F, fs, { st, by: who() });
+    msg(r === 'ok' ? `${f.name} Status ${FWMaOrt.LAB[st]} – ${hm(Date.now())} im Journal.` : r === 'doppelt' ? `${f.name} ist schon «vor Ort» gemeldet.` : 'Kein offener Einsatz.');
   } catch (err) { msg('Melden ging nicht: ' + (err.code || err.message)); }
   S.stBusy = false; renderStatus();
 });
