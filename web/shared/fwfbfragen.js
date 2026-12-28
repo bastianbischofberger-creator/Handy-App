@@ -3,16 +3,18 @@
    Gespeichert in config/fahrtenbuch { fragen, maxKm, maxLiter } und als Kopie in jedem QR-Code (fb_codes), weil das Handy ohne Login
    nur fb_codes lesen darf. Eine Frage: { id, text, art: 'jn' | 'zahl' | 'text', einheit, pflicht, key, ja: [...], nein: [...] }.
    Bei «Ja»/«Nein» erscheinen die Fragen der jeweiligen Liste (beliebig tief). key = feste Frage, die die Statistik braucht:
-   tank (getankt?) + liter (Literzahl, Grenze «Rückfrage ab Liter») dürfen nicht gelöscht werden; aussen/innen schon.
+   fahrtart (Auswahl, Antwort in antworten.fahrtart.a), tank (getankt?) + liter (Literzahl, Grenze «Rückfrage ab Liter») dürfen nicht gelöscht werden; aussen/innen schon.
    Antworten: getankt/Liter/aussen/innen in den festen Feldern der Fahrt, alle anderen in fahrt.antworten { id: { f: Fragetext, a } } –
    so bleiben sie auch nach dem Löschen einer Frage lesbar. */
 (function () {
+  const FAHRTART = () => ({ id: 'fahrtart', key: 'fahrtart', text: 'Art der Fahrt?', art: 'wahl', optionen: ['Einsatzfahrt', 'Übungsfahrt', 'Andere Fahrt'], pflicht: true, ja: [], nein: [] });
   const DEFAULT = () => [
+    FAHRTART(),
     { id: 'tank', key: 'tank', text: 'Getankt?', art: 'jn', pflicht: true, ja: [{ id: 'liter', key: 'liter', text: 'Wie viel Liter?', art: 'zahl', einheit: 'Liter', pflicht: true, ja: [], nein: [] }], nein: [] },
     { id: 'aussen', key: 'aussen', text: 'Aussen gereinigt?', art: 'jn', pflicht: true, ja: [], nein: [] },
     { id: 'innen', key: 'innen', text: 'Innen gereinigt?', art: 'jn', pflicht: true, ja: [], nein: [] }
   ];
-  const ARTEN = { jn: 'Ja / Nein', zahl: 'Zahl', text: 'Text' };
+  const ARTEN = { jn: 'Ja / Nein', wahl: 'Auswahl', zahl: 'Zahl', text: 'Text' };
   const MAXKM0 = 500, MAXL0 = 300, MAXN = 40;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nid = () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -28,6 +30,7 @@
       const r = { id, text: String(q.text || '').slice(0, 120), art, pflicht: q.pflicht !== false, ja: [], nein: [] };
       if (q.key) r.key = String(q.key);
       if (art === 'zahl') r.einheit = String(q.einheit || '').slice(0, 20);
+      if (art === 'wahl') r.optionen = (Array.isArray(q.optionen) ? q.optionen : []).map(x => String(x).trim().slice(0, 40)).filter(Boolean).slice(0, 12);
       if (art === 'jn') { r.ja = (q.ja || []).map(one).filter(Boolean); r.nein = (q.nein || []).map(one).filter(Boolean); }
       return r;
     };
@@ -35,6 +38,9 @@
     const all = alle(l);
     if (!all.some(q => q.key === 'tank')) l.unshift(DEFAULT()[0]);
     else if (!alle(l).some(q => q.key === 'liter')) { const t = alle(l).find(q => q.key === 'tank'); t.art = 'jn'; t.ja.unshift(DEFAULT()[0].ja[0]); }
+    // Art der Fahrt (Bastian 2026-12-28): feste Frage, Kennung «fahrtart» bleibt immer gleich (Auswertung/Export)
+    if (!alle(l).some(q => q.key === 'fahrtart')) l.unshift(FAHRTART());
+    for (const q of alle(l)) if (q.key === 'fahrtart') { q.art = 'wahl'; if (!q.optionen || q.optionen.length < 2) q.optionen = FAHRTART().optionen; }
     for (const q of alle(l)) if (q.key === 'tank') q.art = 'jn'; else if (q.key === 'liter') { q.art = 'zahl'; q.einheit = q.einheit || 'Liter'; } else if (q.key === 'aussen' || q.key === 'innen') q.art = 'jn';
     return l;
   }
@@ -48,12 +54,15 @@
     const A = {};
     const zeile = (q, nr) => `<div class="q fbq" data-q="${esc(q.id)}"><b>${nr ? nr + ' · ' : ''}${esc(q.text)}${q.pflicht ? '' : ' <span class="mute">(freiwillig)</span>'}</b>${feld(q)}
       ${q.art === 'jn' ? `<div class="fbj" data-zw="ja" hidden>${q.ja.map(c => zeile(c, '')).join('')}</div><div class="fbj" data-zw="nein" hidden>${q.nein.map(c => zeile(c, '')).join('')}</div>` : ''}</div>`;
-    const feld = q => q.art === 'jn' ? `<div class="yn" data-fyn="${esc(q.id)}"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div>`
+    const feld = q => q.art === 'wahl' ? `<div class="yn" data-fwa="${esc(q.id)}" style="grid-template-columns:1fr">${(q.optionen || []).map(o => `<button type="button" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`
+      : q.art === 'jn' ? `<div class="yn" data-fyn="${esc(q.id)}"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div>`
       : q.art === 'zahl' ? `<div class="unit"><input data-fin="${esc(q.id)}" type="text" inputmode="decimal" maxlength="9" placeholder="${q.key === 'liter' ? 'z. B. 48,5' : ''}"><span>${esc(q.einheit || '')}</span></div>${q.key === 'liter' && opts.literRueck || ''}`
       : `<textarea data-fin="${esc(q.id)}" maxlength="300"></textarea>`;
     box.innerHTML = fragen.map((q, i) => zeile(q, start + i)).join('');
     box.querySelectorAll('.fbq .fbq').forEach(x => { x.style.margin = '10px 0 0'; x.style.borderStyle = 'dashed'; });
     box.addEventListener('click', e => {
+      const w = e.target.closest('[data-fwa] button');
+      if (w) { A[w.parentNode.dataset.fwa] = w.dataset.o; for (const x of w.parentNode.children) x.classList.toggle('on', x === w); return; }
       const b = e.target.closest('[data-fyn] button'); if (!b) return;
       const g = b.parentNode, id = g.dataset.fyn, ja = b.dataset.v === '1'; A[id] = ja;
       for (const x of g.children) x.classList.toggle('on', x === b);
@@ -70,6 +79,7 @@
       pruefen() {
         for (const q of weg(fragen)) {
           if (q.art === 'jn') { if (A[q.id] === undefined && q.pflicht) return { q, t: `Bitte «${q.text}» mit Ja oder Nein beantworten.` }; continue; }
+          if (q.art === 'wahl') { if (A[q.id] === undefined && q.pflicht) return { q, t: `Bitte bei «${q.text}» eine Auswahl antippen.` }; continue; }
           const v = wert(q);
           if (!v) { if (q.pflicht) return { q, t: `Bitte «${q.text}» ausfüllen.` }; continue; }
           if (q.art === 'zahl') { const n = parseFloat(v.replace(',', '.')); if (!Number.isFinite(n) || n < 0 || n > 1e7) return { q, t: `Bitte bei «${q.text}» eine Zahl eintragen.` }; }
@@ -80,7 +90,7 @@
       werte() {
         const r = { tank: false, liter: 0, aussen: false, innen: false, antworten: {} };
         for (const q of weg(fragen)) {
-          let a = q.art === 'jn' ? A[q.id] : wert(q);
+          let a = q.art === 'jn' || q.art === 'wahl' ? A[q.id] : wert(q);
           if (a === undefined || a === '') continue;
           if (q.art === 'zahl') a = Math.round(parseFloat(String(a).replace(',', '.')) * 100) / 100;
           if (q.key === 'tank') r.tank = !!a; else if (q.key === 'liter') r.liter = a; else if (q.key === 'aussen') r.aussen = !!a; else if (q.key === 'innen') r.innen = !!a;
@@ -115,14 +125,15 @@
     const find = (l, id, par = null, zw = '') => { for (let i = 0; i < l.length; i++) { const q = l[i]; if (q.id === id) return { q, l, i, par, zw }; const r = find(q.ja, id, q, 'ja') || find(q.nein, id, q, 'nein'); if (r) return r; } return null; };
     const ro = !o.darf ? ' disabled' : '';
     const node = q => {
-      const fest = q.key === 'tank' || q.key === 'liter';
+      const fest = q.key === 'tank' || q.key === 'liter' || q.key === 'fahrtart';
       return `<div class="nd${q.key ? ' key' : ''}" data-id="${esc(q.id)}"><div class="nh">
         <input type="text" data-k="text" value="${esc(q.text)}" maxlength="120" placeholder="Frage" aria-label="Frage"${ro}>
         <select data-k="art"${fest || q.key ? ' disabled' : ro}>${Object.entries(ARTEN).map(([k, v]) => `<option value="${k}"${q.art === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
+        ${q.art === 'wahl' ? `<input type="text" data-k="optionen" value="${esc((q.optionen || []).join(', '))}" maxlength="400" placeholder="Auswahl, mit Komma getrennt" aria-label="Auswahl"${ro} style="flex:1 1 100%">` : ''}
         ${q.art === 'zahl' ? `<input class="eh" type="text" data-k="einheit" value="${esc(q.einheit || '')}" maxlength="20" placeholder="Einheit"${ro}>` : ''}
         <label><input type="checkbox" data-k="pflicht"${q.pflicht ? ' checked' : ''}${q.key === 'liter' ? ' disabled' : ro}> Pflicht</label>
         ${o.darf ? `<button type="button" class="ib" data-mv="-1" title="Nach oben">↑</button><button type="button" class="ib" data-mv="1" title="Nach unten">↓</button>${fest ? '' : '<button type="button" class="ib danger" data-del title="Frage löschen">✕</button>'}` : ''}</div>
-        ${q.key === 'tank' ? '<div class="lk">Für Statistik und Verbrauch: nicht löschbar</div>' : q.key === 'liter' ? '<div class="lk">Literzahl: Statistik, Verbrauch und Rückfrage ab der Liter-Grenze</div>' : ''}
+        ${q.key === 'fahrtart' ? '<div class="lk">Für Auswertung und Export: nicht löschbar, Auswahl änderbar</div>' : q.key === 'tank' ? '<div class="lk">Für Statistik und Verbrauch: nicht löschbar</div>' : q.key === 'liter' ? '<div class="lk">Literzahl: Statistik, Verbrauch und Rückfrage ab der Liter-Grenze</div>' : ''}
         ${q.art === 'jn' ? `<div class="br">${['ja', 'nein'].map(z => `<div class="bc ${z}"><p class="bl">Bei «${z === 'ja' ? 'Ja' : 'Nein'}» ↓</p>${q[z].map(node).join('<div class="ar">↓</div>')}${o.darf ? `<button type="button" class="add" data-add="${z}">+ Frage bei «${z === 'ja' ? 'Ja' : 'Nein'}»</button>` : ''}${!q[z].length && !o.darf ? '<p class="mute" style="margin:0;font-size:14px">weiter</p>' : ''}</div>`).join('')}</div>` : ''}</div>`;
     };
     function draw() {
@@ -153,7 +164,8 @@
       const t = e.target, nd = t.closest('[data-id]'); dirty = true;
       if (!nd || !t.dataset.k) return lesen();
       const f = find(D.fragen, nd.dataset.id); if (!f) return;
-      if (t.dataset.k === 'pflicht') f.q.pflicht = t.checked; else if (t.dataset.k === 'art') { f.q.art = t.value; if (t.value === 'zahl') f.q.einheit = f.q.einheit || ''; draw(); }
+      if (t.dataset.k === 'pflicht') f.q.pflicht = t.checked; else if (t.dataset.k === 'art') { f.q.art = t.value; if (t.value === 'zahl') f.q.einheit = f.q.einheit || ''; if (t.value === 'wahl' && !f.q.optionen) f.q.optionen = []; draw(); }
+      else if (t.dataset.k === 'optionen') f.q.optionen = t.value.split(',').map(x => x.trim()).filter(Boolean);
       else f.q[t.dataset.k] = t.value;
     });
     el.addEventListener('click', async e => {
@@ -172,12 +184,13 @@
         if (!confirm(`Frage «${f.q.text || 'ohne Text'}» löschen?${n ? ` Auch ${n} Frage${n === 1 ? '' : 'n'} darunter werden gelöscht.` : ''} Bereits erfasste Antworten bleiben bei den Fahrten.`)) return;
         f.l.splice(f.i, 1); dirty = true; draw();
       } else if (b.hasAttribute('data-std')) {
-        if (!confirm('Fragen auf den Standard zurücksetzen (Getankt mit Liter, Aussen und Innen gereinigt)? Erst «Speichern» übernimmt es.')) return;
+        if (!confirm('Fragen auf den Standard zurücksetzen (Art der Fahrt, Getankt mit Liter, Aussen und Innen gereinigt)? Erst «Speichern» übernimmt es.')) return;
         D.fragen = DEFAULT(); dirty = true; draw();
       } else if (b.hasAttribute('data-save')) {
         lesen(); const err = el.querySelector('[data-err]'); err.textContent = '';
         if (!(D.maxKm >= 1 && D.maxKm <= 100000) || !(D.maxLiter >= 1 && D.maxLiter <= 1000)) return err.textContent = 'Bitte Kilometer (1–100 000) und Liter (1–1000) angeben.';
         const leer = alle(D.fragen).find(q => !q.text.trim()); if (leer) return err.textContent = 'Jede Frage braucht einen Text.';
+        const ow = alle(D.fragen).find(q => q.art === 'wahl' && (q.optionen || []).length < 2); if (ow) return err.textContent = `«${ow.text}»: bitte mindestens zwei Auswahlen, mit Komma getrennt.`;
         const fr = norm(clone(D.fragen)), daten = { fragen: fr, maxKm: D.maxKm, maxLiter: D.maxLiter };
         b.disabled = true;
         try {

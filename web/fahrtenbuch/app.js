@@ -8,7 +8,7 @@
    - config/fahrtenbuch { fz: { [Fahrzeug-ID]: { kraftstoff, startKm } } }
    Gefahrene Kilometer = Kilometerstand minus Stand der vorherigen Fahrt desselben Fahrzeugs (erste Fahrt: Anfangsstand).
    Erfassen ohne Login: fahrt.html (fahrt.js). */
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -269,6 +269,7 @@ function editFahrt(r) {
   open(`<h2>${r ? 'Fahrt ändern' : 'Fahrt nachtragen'} · ${esc(fzName(fzId, r && r.name))}</h2>
     <form id="fEd">
       <label>Datum und Zeit<input name="t" type="datetime-local" value="${d}" required></label>
+      ${(() => { const fa = FWFbFragen.alle(FWFbFragen.cfg(S.set).fragen).find(q => q.key === 'fahrtart'), cur = r && r.antworten && r.antworten.fahrtart ? r.antworten.fahrtart.a : ''; return fa ? `<label>${esc(fa.text)}<select name="fahrtart"><option value="">– wählen –</option>${[...new Set([...(fa.optionen || []), ...(cur ? [cur] : [])])].map(o => `<option${o === cur ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>` : ''; })()}
       <label>Lenker<select name="fahrer" required><option value="">– wählen –</option>${nl.map(n => `<option${r && r.fahrer === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <div class="two"><label>Km-Stand am Ende<input name="km" type="number" inputmode="numeric" min="0" max="2000000" step="1" value="${r && Number.isFinite(+r.km) ? r.km : ''}" required></label>
       <label>Getankt (Liter, 0 = nein)<input name="liter" type="number" inputmode="decimal" min="0" max="1000" step="0.01" value="${r ? r.liter || 0 : 0}"></label></div>
@@ -295,7 +296,9 @@ function editFahrt(r) {
     else if (nach && km > +nach.km) warn = `Der Stand ist höher als bei der Fahrt danach (${dmy(nach.t)}): ${nf(+nach.km)} km.`;
     if (!warn && liter > maxLiter()) warn = `Das sind mehr als ${nf(maxLiter())} Liter.`;
     if (warn && f.dataset.ok !== km + '/' + liter) { f.dataset.ok = km + '/' + liter; return $('#edErr').textContent = warn + ' Stimmt er trotzdem? Dann nochmals «Speichern» tippen.'; }
-    const data = { fz: fzId, name: fzName(fzId, r && r.name), fahrer: f.fahrer.value, km, liter: liter > 0 ? liter : 0, aussen: ynVal('aussen'), innen: ynVal('innen'), text: f.text.value.trim().slice(0, 500), t: tt };
+    const fa = f.fahrtart ? f.fahrtart.value : '', antworten = { ...((r && r.antworten) || {}) };
+    if (fa) antworten.fahrtart = { f: 'Art der Fahrt?', a: fa }; else delete antworten.fahrtart;
+    const data = { antworten, fz: fzId, name: fzName(fzId, r && r.name), fahrer: f.fahrer.value, km, liter: liter > 0 ? liter : 0, aussen: ynVal('aussen'), innen: ynVal('innen'), text: f.text.value.trim().slice(0, 500), t: tt };
     try {
       if (r) await F.setDoc(F.doc(fs, 'fb_fahrten', r.id), { ...data, geaendert: { t: Date.now(), by: who() }, ...(r.pruefOffen || r.pruefOffen === undefined && r.src === 'qr' && r.t >= PRUEF_AB ? { pruefOffen: false, geprueft: { t: Date.now(), by: who() } } : {}) }, { merge: true });
       else await F.setDoc(F.doc(F.collection(fs, 'fb_fahrten')), { ...data, code: '', uid: '', src: 'app', by: who() });
