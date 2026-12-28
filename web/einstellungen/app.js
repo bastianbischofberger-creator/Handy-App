@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.43.0';
+const VERSION = '1.44.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -87,10 +87,13 @@ function start() {
     if (window.FWPlattform) FWPlattform.setPlanDef(d.exists() ? d.data().radius : null);
     S.planDirty = false; renderPlanR();
   }, e => console.warn('config/plaene', e));
+  // Maschinist: Umkreis und «nur ein Eintrag» (config/maschinist.auto)
+  F.onSnapshot(F.doc(fs, 'config', 'maschinist'), d => { if (!d.exists() && d.metadata.fromCache) return; S.maSrv = d.exists() ? d.data().auto || {} : {}; if (!S.maDirty) renderMa(); }, e => console.warn('config/maschinist', e));
   // Führungsrhythmus: Standard-Intervall (config/einsatzleiter { rh })
   F.onSnapshot(F.doc(fs, 'config', 'einsatzleiter'), d => {
     if (!d.exists() && d.metadata.fromCache) return;
     const v = d.exists() ? d.data().rh : null; S.rhStd = RH_W.includes(v) ? v : 10; S.rhSrv = true; if (!S.rhDirty) S.rhSel = S.rhStd; renderRh();
+    S.voSrv = d.exists() ? d.data().vorOrt || {} : {}; if (!S.voDirty) renderVo();
     const fj = k => { try { const j = d.exists() ? d.data()[k] : null; return typeof j === 'string' ? JSON.parse(j) : null; } catch (e) { return null; } };
     S.flSrv = { el: fj('felder'), fu: fj('felderFu'), cw: fj('felderCw') }; if (!S.flDirty) S.flE = null; if (S.tab === 'el') renderFl();
   }, e => console.warn('config/einsatzleiter', e));
@@ -202,7 +205,7 @@ function render() {
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pStart').hidden = S.tab !== 'start'; $('#pHg').hidden = S.tab !== 'hg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
   $('#pWorte').hidden = S.tab !== 'worte'; if (window.FWDiktat) $('#cW').textContent = FWDiktat.parseList(FWDiktat.words()).length || '';
-  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pFb').hidden = S.tab !== 'fahrtenbuch'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pEL').hidden = S.tab !== 'el'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
+  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pFb').hidden = S.tab !== 'fahrtenbuch'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pEL').hidden = S.tab !== 'el'; $('#pMa').hidden = S.tab !== 'maschinist'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
   $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
   $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
   if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
@@ -218,7 +221,8 @@ function render() {
   if (S.tab === 'plaene') return renderPlanR();
   if (S.tab === 'teilen') return renderTeilen();
   if (S.tab === 'wiki') return renderWiki();
-  if (S.tab === 'el') { renderFl(); return renderRh(); }
+  if (S.tab === 'el') { renderFl(); renderVo(); return renderRh(); }
+  if (S.tab === 'maschinist') return renderMa();
   if (S.tab === 'rapport') return renderRap();
   if (S.tab === 'asue') return renderMd();
   if (S.tab === 'start') return renderKs();
@@ -824,6 +828,33 @@ $('#fRh').addEventListener('submit', async e => {
   S.rhDirty = false; S.rhStd = n; renderRh();
   el.textContent = `✓ Gespeichert: neue Einsätze starten mit ${n ? n + ' Min.' : 'Führungsrhythmus aus'}`; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
+/* Automatische Einträge «vor Ort» (Bastian 2026-12-28): Einsatzleiter config/einsatzleiter.vorOrt { an, radius },
+   Maschinist config/maschinist.auto { radius, ein, min }. Gelesen von einsatzleiter/app.js und shared/fwmaort.js. */
+const zahl = (v, lo, hi) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) && n >= lo && n <= hi ? n : null; };
+function renderVo() { const f = $('#fVo'); if (!f) return; const v = S.voSrv || {}; f.an.checked = v.an !== false; f.radius.value = v.radius || 100; $('#bVo').disabled = !S.user; }
+function renderMa() { const f = $('#fMa'); if (!f) return; const v = S.maSrv || {}; f.radius.value = v.radius || 100; f.ein.checked = v.ein !== false; f.min.value = String(v.min || 1).replace('.', ','); f.min.disabled = !f.ein.checked; $('#bMa').disabled = !S.user; }
+$('#fVo').addEventListener('input', () => { S.voDirty = true; $('#voErr').textContent = ''; });
+$('#fMa').addEventListener('input', () => { S.maDirty = true; $('#maErr').textContent = ''; $('#fMa').min.disabled = !$('#fMa').ein.checked; });
+async function cfgSave(doc, feld, val, el, ok) {
+  el.style.color = ''; if (!fs || !S.user) { el.textContent = 'Bitte zuerst anmelden.'; return false; }
+  el.textContent = 'Speichert …';
+  try { await F.setDoc(F.doc(fs, 'config', doc), { [feld]: val, upd: Date.now(), by: S.user.email }, { merge: true }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return false; }
+  el.textContent = ok; el.style.color = 'var(--ok)'; msg('Gespeichert'); return true;
+}
+$('#fVo').addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target, r = zahl(f.radius.value || 100, 20, 1000);
+  if (r == null) { $('#voErr').textContent = 'Umkreis: eine Zahl zwischen 20 und 1000 Meter.'; return; }
+  const v = { an: f.an.checked, radius: Math.round(r) };
+  if (await cfgSave('einsatzleiter', 'vorOrt', v, $('#voErr'), v.an ? `✓ Gespeichert: «Einsatzleiter vor Ort» ab ${v.radius} m` : '✓ Gespeichert: kein automatischer Eintrag')) { S.voDirty = false; S.voSrv = v; }
+});
+$('#fMa').addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target, r = zahl(f.radius.value || 100, 20, 1000), m = zahl(f.min.value || 1, 0.5, 60);
+  if (r == null) { $('#maErr').textContent = 'Umkreis: eine Zahl zwischen 20 und 1000 Meter.'; return; }
+  if (m == null) { $('#maErr').textContent = 'Minuten: eine Zahl zwischen 0,5 und 60.'; return; }
+  const v = { radius: Math.round(r), ein: f.ein.checked, min: m };
+  if (await cfgSave('maschinist', 'auto', v, $('#maErr'), `✓ Gespeichert: am Einsatzort ab ${v.radius} m` + (v.ein ? `, ein Eintrag bei weniger als ${String(m).replace('.', ',')} Min.` : ''))) { S.maDirty = false; S.maSrv = v; }
+});
 /* Felder: Standard der Feuerwehr (Bastian 2026-12-27 «die Anordnung der Widgets (Standard) festlegen und welche geöffnet sind, welche geschlossen»).
    Firestore config/einsatzleiter «felder» (Einsatzleiter) und «felderFu» (FU-Dashboard), je JSON { order, w, h, hide, zu, reset }.
    Gelesen von einsatzleiter/felder.js: gilt für alle, die nie selbst umgeordnet haben; mit «reset» auch für die anderen. */
@@ -1270,7 +1301,7 @@ const need = () => { if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return
 // Rolle bearbeiten
 // Gruppen für die Übersicht (Apps, die hier fehlen, erscheinen unter «Weitere Apps»)
 const GRUPPEN = [
-  ['Im Einsatz', ['einsatzleiter', 'fu', 'fuehrung', 'rapport', 'lagekarte', 'journal', 'mittel', 'asue', 'mehrfach', 'checkliste', 'bilder', 'wasser', 'strasse', 'gefahrgut', 'route']],
+  ['Im Einsatz', ['einsatzleiter', 'fu', 'fuehrung', 'rapport', 'lagekarte', 'journal', 'mittel', 'asue', 'mehrfach', 'checkliste', 'bilder', 'wasser', 'strasse', 'gefahrgut', 'route', 'maschinist']],
   ['Alarm', ['aufgebot', 'alarmstufe', 'alarm', 'elw']],
   ['Planung & Wissen', ['plaene', 'funk', 'schicht', 'wiki', 'anleitungen', 'teilen', 'schaden']],
   ['Verwaltung', ['fahrtenbuch', 'material', 'archiv', 'einstellungen']]

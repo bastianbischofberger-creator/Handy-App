@@ -241,6 +241,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <button type="button" data-t="el">Einsatzleiter</button>
       <button type="button" data-t="asue">Atemschutzüberwachung</button>
       <button type="button" data-t="plaene">Einsatzpläne</button>
+      <button type="button" data-t="maschinist">Maschinist</button>
       <button type="button" data-t="wiki"><span data-fw-wiki>RTL Wiki</span></button>
       <button type="button" data-t="rapport">Absprache- und Lagerapport</button>
       <button type="button" data-t="teilen">Einsatzdaten teilen</button>
@@ -386,6 +387,14 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <p class="err" id="rhErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bRhStd">Intervall speichern</button></div>
     </form>
+    <form id="fVo" autocomplete="off">
+      <div class="sec" style="margin-top:18px">EINSATZLEITER VOR ORT</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">Kommt der Einsatzleiter mit seinem iPad an den Einsatzort, schreibt die App einmal pro Einsatz «Einsatzleiter vor Ort» ins Journal. Gilt nur für die Funktion Einsatzleiter in der App Einsatzleiter (nicht Stv., nicht FU). Während des Einsatzes wird sein Standort für die spätere Karte im Depot gespeichert. Die App muss offen und der Standort erlaubt sein.</p>
+      <label class="chk" style="min-height:40px"><input type="checkbox" name="an" checked> Automatisch eintragen</label>
+      <label style="max-width:340px">Umkreis um den Einsatzort (Meter)<input name="radius" inputmode="numeric" maxlength="4" placeholder="100"></label>
+      <p class="err" id="voErr"></p>
+      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bVo">Speichern</button></div>
+    </form>
     <div class="sec" style="margin-top:18px">FELDER: STANDARD DER FEUERWEHR</div>
     <p class="mute" style="margin:0 0 8px;font-size:14.5px">So sind die Felder angeordnet, wenn jemand den Einsatzleiter, das FU-Dashboard oder die Chemiewehr zum ersten Mal öffnet: Reihenfolge, Breite, Höhe, sichtbar oder ausgeblendet, offen oder zugeklappt. Wer im Einsatz selbst umordnet, behält seine eigene Anordnung.</p>
     <div class="chips" id="flWahl" role="radiogroup" aria-label="Welche Seite"></div>
@@ -439,6 +448,18 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <div class="sec">FRAGEN BEIM ERFASSEN UND GRENZEN</div>
     <p class="mute" style="margin:0 0 8px;font-size:14.5px">Derselbe Ablauf wie in der App Fahrtenbuch unter ⚙ Einstellungen. Bei «Ja» oder «Nein» können weitere Fragen folgen. Das Handy zeigt nur die Fragen des gewählten Weges.</p>
     <div id="fbEd2"></div>
+  </section>
+  <section class="card" id="pMa" hidden>
+    <div class="apph"><span class="appico" style="--c:#283593" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/maschinist.svg" alt=""></span><h2>Maschinist</h2><a class="btn" href="../maschinist/">Zur App ›</a></div>
+    <form id="fMa" autocomplete="off">
+      <div class="sec">FAHRZEUG AM EINSATZORT</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">Ist die Ortung im Fahrzeug eingeschaltet und das Fahrzeug näher als dieser Umkreis am Einsatzort, kommt automatisch «TLF am Einsatzort» ins Journal (mit dem Fahrzeugnamen aus den Grunddaten). Der Knopf «Vor Ort» gibt «TLF Status vor Ort».</p>
+      <label style="max-width:340px">Umkreis um den Einsatzort (Meter)<input name="radius" inputmode="numeric" maxlength="4" placeholder="100"></label>
+      <label class="chk" style="min-height:40px"><input type="checkbox" name="ein" checked> Knopf und Ortung kurz nacheinander geben nur einen Eintrag (der erste zählt)</label>
+      <label style="max-width:340px">Höchstens so weit auseinander (Minuten)<input name="min" inputmode="decimal" maxlength="4" placeholder="1"></label>
+      <p class="err" id="maErr"></p>
+      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bMa">Speichern</button></div>
+    </form>
   </section>
   <section class="card" id="pPlaene" hidden>
     <div class="apph"><span class="appico" style="--c:#44546a" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/plaene.svg" alt=""></span><h2>Einsatzpläne</h2><a class="btn" href="../plaene/">Zur App ›</a></div>
@@ -635,7 +656,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwmayday.js?v=3"></script>
 <script src="../einsatzleiter/felder.js?v=38" data-def="1"></script>
 <script src="../shared/fwfbfragen.js?v=2"></script>
-<script type="module" src="app.js?v=1.43.0&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.44.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=11"></script>
 </body>
 </html>

@@ -13,7 +13,7 @@
    - wiki_artikel               Unterlagen = Artikel/PDF mit Kategorie «Maschinisten» (abgelegt nur im Wiki)
    Häkchen der Checklisten bleiben auf dem Gerät (localStorage fw-ma-cl), bis man sie zurücksetzt.
    Recht «checklisten» (Einstellungen › Rollen): Checklisten erstellen, ändern, löschen. Recht «ortung»: Ortung ein-/ausschalten. Recht «status»: Statusknöpfe. */
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const ST = window.FWStamm;
@@ -89,7 +89,7 @@ function start() {
   if (started) return; started = true;
   if (ST) ST.watch(F, fs, d => { S.stamm = d; S.srv = true; sync(); render(); });
   F.onSnapshot(F.doc(fs, 'config', 'maschinist'), d => {
-    const v = d.exists() ? d.data() : {}; S.cfg = { checklisten: Array.isArray(v.checklisten) ? v.checklisten : null }; S.srv = true; S.err = ''; sync(); render();
+    const v = d.exists() ? d.data() : {}; S.cfg = { checklisten: Array.isArray(v.checklisten) ? v.checklisten : null }; if (d.exists() || !d.metadata.fromCache) FWMaOrt.setCfg(v.auto || null); S.srv = true; S.err = ''; sync(); render();
   }, fail);
   F.onSnapshot(F.collection(fs, 'fb_codes'), q => { S.codes = q.docs.map(d => ({ id: d.id, ...d.data() })); renderLinks(); }, () => {});
   if (window.FWEinsatz) FWEinsatz.folge(F, fs, (id, E) => { if (id !== S.einsatzId) jWatch(id); S.einsatzId = id; S.einsatz = id ? E : null; if (!id || E) FWMaOrt.einsatz(E); renderEinsatz(); });
@@ -175,7 +175,7 @@ function renderStatus() {
   const E = S.einsatz, x = S.jm && S.jm.fz && S.jm.fz[S.fzId], ok = !!E && darf('status') && !S.stBusy;
   box.innerHTML = STATI.map(([k, t]) => { const on = x && x.st === k; return `<button type="button" data-st="${k}"${on ? ' class="on"' : ''}${ok ? '' : ' disabled'}>${esc(t)}<small>${on && x.stT ? hm(x.stT) : '&nbsp;'}</small></button>`; }).join('');
   $('#stInfo').textContent = !E ? 'Die Statusknöpfe gehen, sobald ein Einsatz offen ist.' : !darf('status') ? 'Deine Rolle darf den Status nicht melden.'
-    : 'Die Zeit kommt ins Einsatzjournal, der Einsatzleiter sieht den Stand bei «Mittel». Mit Ortung kommt «am Einsatzort» automatisch (näher als 100 m).';
+    : 'Die Zeit kommt ins Einsatzjournal, der Einsatzleiter sieht den Stand bei «Mittel». Mit Ortung kommt «am Einsatzort» automatisch (näher als ' + FWMaOrt.cfg().radius + ' m).';
 }
 $('#stb').addEventListener('click', async e => {
   const b = e.target.closest('[data-st]'), f = fz(); if (!b || !S.einsatz || !f || S.stBusy) return;
@@ -184,7 +184,7 @@ $('#stb').addEventListener('click', async e => {
   try {
     FWMaOrt.einsatz(S.einsatz); ls('fw-ma-fzname', f.name);
     const r = await FWMaOrt.status(F, fs, { st, by: who() });
-    msg(r === 'ok' ? `${f.name} Status ${FWMaOrt.LAB[st]} – ${hm(Date.now())} im Journal.` : r === 'doppelt' ? `${f.name} ist schon «vor Ort» gemeldet.` : 'Kein offener Einsatz.');
+    msg(r === 'ok' ? `${f.name} Status ${FWMaOrt.LAB[st]} – ${hm(Date.now())} im Journal.` : r === 'doppelt' ? `${f.name} ist gerade erst «vor Ort» gemeldet worden – kein zweiter Eintrag.` : 'Kein offener Einsatz.');
   } catch (err) { msg('Melden ging nicht: ' + (err.code || err.message)); }
   S.stBusy = false; renderStatus();
 });
