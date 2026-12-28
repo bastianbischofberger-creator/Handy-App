@@ -1,6 +1,6 @@
 /* Checklisten – Feuerwehr RTL. Vorlagen (Firestore «cl_vorlagen», nur Konten) für die Kachel «Einsatzleiter».
    Jede Vorlage hat Auslöser (Stichworte / Alarmstufen): passt die Alarmmeldung, erscheint die Checkliste beim Einsatzleiter. */
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -72,7 +72,7 @@ const may = () => { try { return !window.FWZugriff || FWZugriff.darf('checkliste
 function rechte() {
   const ok = may();
   for (const el of f.elements) if (el.tagName !== 'BUTTON' || el.closest('#cPr')) el.disabled = !ok;
-  $('#bNew').hidden = !ok; $('#bSave').hidden = !ok; if (!ok) $('#bDel').hidden = true;
+  $('#bNew').hidden = !ok; $('#bSave').hidden = !ok; $('#bCancel').hidden = !ok; $('#ins').hidden = !ok; if (!ok) $('#bDel').hidden = true;
   $('#nurSehen').hidden = ok;
 }
 addEventListener('fw-zugriff', () => { rechte(); });
@@ -90,6 +90,28 @@ function preview() {
   $('#pv').innerHTML = secs.map(s => `${s.title ? `<h4>${esc(s.title)}</h4>` : ''}<ul>${s.items.map(i => `<li class="${i.pflicht ? 'pf' : ''}">${esc(i.text)}</li>`).join('')}</ul>`).join('') || '<p class="mute">Noch keine Punkte.</p>';
 }
 f.addEventListener('input', () => { S.dirty = true; preview(); });
+
+/* Knöpfe «+ Titel / + Punkt / + Pflichtpunkt»: neue Zeile nach der aktuellen (leere Zeile wird übernommen) */
+$('#ins').addEventListener('pointerdown', e => { if (e.target.closest('[data-ins]')) e.preventDefault(); });  // Textfeld behält Fokus
+$('#ins').addEventListener('click', e => {
+  const b = e.target.closest('[data-ins]'); if (!b || !may()) return;
+  const ta = f.elements.text, v = ta.value, pre = b.dataset.ins;
+  const pos = document.activeElement === ta ? ta.selectionEnd : v.length;
+  const ls = v.lastIndexOf('\n', pos - 1) + 1, le = v.indexOf('\n', pos) < 0 ? v.length : v.indexOf('\n', pos);
+  let nv, cur;
+  if (!v.slice(ls, le).trim()) { nv = v.slice(0, ls) + pre + v.slice(le); cur = ls + pre.length; }
+  else { const add = (pre === '# ' ? '\n\n' : '\n') + pre; nv = v.slice(0, le) + add + v.slice(le); cur = le + add.length; }
+  ta.value = nv; ta.focus(); ta.setSelectionRange(cur, cur);
+  S.dirty = true; preview();
+});
+/* Abbrechen: Änderungen verwerfen, gespeicherten Stand wieder zeigen (neue, ungespeicherte Liste → erste Liste) */
+$('#bCancel').onclick = () => {
+  if (S.dirty && !confirm('Änderungen verwerfen?')) return;
+  S.dirty = false;
+  const da = S.list.some(x => x.id === S.sel);
+  select(da ? S.sel : (S.list[0] ? S.list[0].id : uid()));
+  msg('Abgebrochen');
+};
 $('#bNew').onclick = () => { if (!may()) return; if (S.dirty && !confirm('Änderungen verwerfen?')) return; S.dirty = false; select(uid()); f.elements.name.focus(); };
 f.addEventListener('submit', e => {
   e.preventDefault(); if (!S.user) return msg('Bitte anmelden.'); if (!may()) return msg('Keine Berechtigung zum Bearbeiten.');
