@@ -3,7 +3,7 @@
 <head>
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
-<script src="../shared/fwdemo.js?v=7"></script>
+<script src="../shared/fwdemo.js?v=8"></script>
 <script>
 /* Anmeldeseite: vor dem Anmelden nur Logo, E-Mail und Passwort. Wer auf diesem Gerät schon angemeldet war (oder das Demo läuft), sieht sofort alles – auch ohne Netz. */
 (function () { let z = null; try { z = JSON.parse(localStorage.getItem('fw-zugriff') || 'null'); } catch (e) {}
@@ -115,7 +115,7 @@ a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .adlg .amap{height:200px;min-height:0;margin-bottom:10px}.adlg #aMap{position:absolute;inset:0}
 .adlg .ahint{margin:0 0 10px;font-size:14px;font-weight:600;background:rgba(0,0,0,.2);border-radius:8px;padding:8px 10px}
 .einsatz #eUl .ein{font:700 12px Barlow,sans-serif;border-radius:999px;padding:2px 8px;background:#c8102e;color:#fff;white-space:nowrap;box-shadow:0 0 0 1.5px #fff}
-.einsatz #eUl .ueb,.einsatz .act .ueb{font:700 12px Barlow,sans-serif;border-radius:999px;padding:2px 8px;background:#1557c0;color:#fff;white-space:nowrap}.einsatz .act .ueb{display:inline-block;font-size:14px;margin-bottom:4px}
+.einsatz #eUl .demo{font:700 12px Barlow,sans-serif;border-radius:999px;padding:2px 8px;background:#ffd400;color:#16181a;white-space:nowrap;box-shadow:0 0 0 1.5px #16181a}.einsatz #eUl .ueb,.einsatz .act .ueb{font:700 12px Barlow,sans-serif;border-radius:999px;padding:2px 8px;background:#1557c0;color:#fff;white-space:nowrap}.einsatz .act .ueb{display:inline-block;font-size:14px;margin-bottom:4px}
 .einsatz .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--red);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)}
 .tile .head{display:flex;align-items:center;gap:10px}
 .tile .head .appico{width:46px;height:46px;border-radius:11px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.2)}
@@ -488,7 +488,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.48 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.49 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -520,7 +520,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 </script>
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwoffline.js?v=10"></script>
-<script src="../shared/fwhintergrund.js?v=9"></script>
+<script src="../shared/fwhintergrund.js?v=10"></script>
 <script>
 // Einsatzleiter: Personen aus Einstellungen › Grunddaten als Vorschläge
 // Einsatzleiter wird nicht mehr eingetippt (Bastian 2026-12-26): Name aus dem Konto bzw. Feld «Namen zu Funktionen»
@@ -776,7 +776,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     if (!liste.some(x => x.key === sel)) sel = (liste.find(x => x.hier) || liste[0] || {}).key || null;
     $('eLeer').hidden = !!liste.length;
     $('eUl').innerHTML = liste.map(x => `<li><button type="button" data-k="${esc(x.key)}" class="${x.key === sel ? 'sel' : ''}" aria-pressed="${x.key === sel}">
-      <span class="zt">${hm(x.t)}<small>${dm(x.t)}</small></span><span class="tx"><b>${x.uebung ? '<span class="ueb">ÜBUNG</span> ' : '<span class="ein">EINSATZ</span> '}${esc(x.uebung ? ohneUeb(x.bez) : x.bez)}</b><small>${esc(x.adr || 'ohne Adresse')}</small></span>
+      <span class="zt">${hm(x.t)}<small>${dm(x.t)}</small></span><span class="tx"><b>${window.FWDemo && FWDemo.on ? '<span class="demo">DEMO</span> ' : x.uebung ? '<span class="ueb">ÜBUNG</span> ' : '<span class="ein">EINSATZ</span> '}${esc(window.FWDemo && FWDemo.on ? String(x.bez || '').replace(/^DEMO\s+/i, '') : x.uebung ? ohneUeb(x.bez) : x.bez)}</b><small>${esc(x.adr || 'ohne Adresse')}</small></span>
       ${x.hier ? '<span class="hier" title="Dieser Einsatz ist auf diesem Gerät gewählt">Hier aktiv</span>' : Date.now() - x.t < 3600e3 ? '<span class="neu">neu</span>' : ''}</button></li>`).join('');
     const x = liste.find(i => i.key === sel);
     if (x) {

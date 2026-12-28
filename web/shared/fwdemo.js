@@ -34,7 +34,10 @@ const base = new URL('./', here).href;          // …/shared/
 
 /* ---------- 1. Speicher trennen ---------- */
 if (ON && LS) {
-  const ns = k => { k = String(k); return k.startsWith('fw-demo') ? k : NS + k; };
+  // Plattform und Hintergründe (Name, Logo, Hintergrundbild, Tag/Nacht) gelten auch im Demo: diese Schlüssel lesen den echten Speicher
+  // (Bastian 28.12.: «Warum kommt beim Demomodus ein anderer Hintergrund?»). fwplattform.js speichert im Demo selbst nichts.
+  const ECHT = ['fw-plattform', 'fw-plattform-t', 'fw-hgbild', 'fw-anmeldebild'];
+  const ns = k => { k = String(k); return k.startsWith('fw-demo') || ECHT.includes(k) ? k : NS + k; };
   SP.getItem = function (k) { return this === LS ? RAW.get.call(this, ns(k)) : RAW.get.call(this, k); };
   SP.setItem = function (k, v) { return this === LS ? RAW.set.call(this, ns(k), v) : RAW.set.call(this, k, v); };
   SP.removeItem = function (k) { return this === LS ? RAW.rem.call(this, ns(k)) : RAW.rem.call(this, k); };

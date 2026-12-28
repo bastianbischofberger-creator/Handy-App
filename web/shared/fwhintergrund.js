@@ -472,7 +472,7 @@
   }
   let holt = '';
   function bildHolen(id, u) {
-    if (holt === id || navigator.onLine === false || (window.FWDemo && window.FWDemo.on) || !/^[a-z0-9]{4,24}$/.test(id)) return;
+    if (holt === id || navigator.onLine === false || !/^[a-z0-9]{4,24}$/.test(id)) return;   // auch im Demo: das Bild ist öffentlich, es wird nur gelesen
     holt = id;
     fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/config/hgbild-${id}`)
       .then(r => r.ok ? r.json() : null).then(j => {
