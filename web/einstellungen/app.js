@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.39.1';
+const VERSION = '1.40.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -542,15 +542,18 @@ const tt = v => { const m = /^(\d\d)-(\d\d)$/.exec(v || ''); return m ? `${+m[2]
 const STK = [[1, 'blass'], [2, 'mittel'], [3, 'kräftig']];
 function hgName(k, c) {
   if (!k) return 'kein Hintergrund';
-  if (k.startsWith('bild:')) { const b = (c.b || []).find(x => x.id === k.slice(5)); return 'eigenes Bild «' + (b && b.n || 'ohne Name') + '»'; }
-  const e = HG().LISTE.find(x => x.k === k || (x.k === 'advent' && /^advent\d$/.test(k))); return e ? e.l : k;
+  if (k.startsWith('bild:')) { const i = k.slice(5), b = (c.b || []).find(x => x.id === i || x.idN === i); return 'eigenes Bild «' + (b && b.n || 'ohne Name') + '»' + (b && b.idN ? (b.idN === i ? ', Nachtbild' : ', Tagbild') : ''); }
+  const e = HG().LISTE.find(x => x.k === k || x.tag === k || x.nacht === k || (x.k === 'advent' && /^advent\d$/.test(k)));
+  return e ? e.l.replace(/ \(Tag und Nacht\)$/, '') + (e.nacht ? (k === e.nacht ? ', Nacht' : ', Tag') : '') : k;
 }
 function renderHg() {
   const H = HG(), ul = $('#hgList'); if (!ul) return;
   if (!H) { ul.innerHTML = '<li class="mute">Die Motive konnten nicht geladen werden. Bitte Seite neu laden.</li>'; return; }
   const c = hgCfg(), M = c.m || {}, ok = !!S.user;
   $('#hgApps').checked = c.apps !== false; $('#hgApps').disabled = !ok;
-  $('#hgHeute').innerHTML = `Heute: <b>${esc(hgName(H.heute(new Date(), c), c))}</b>.`;
+  const sz = H.sonnenzeiten(new Date()), hm = d => d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
+  $('#hgHeute').innerHTML = `Jetzt: <b>${esc(hgName(H.heute(new Date(), c), c))}</b>. Heute am Startort der Plattform: Sonnenaufgang ${hm(sz.auf)}, Sonnenuntergang ${hm(sz.unter)} Uhr.`;
+  const tnSel = (v, dis) => `<select data-a="tn" aria-label="Tag und Nacht"${dis}>${H.TN.map(([k, l]) => `<option value="${k}"${(v || 'sonne') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   ul.innerHTML = H.LISTE.filter(H.istFrei).map(e => {
     const o = M[e.k] || {}, eigen = !!(o.von && o.bis), dis = ok ? '' : ' disabled';
     return `<li data-k="${e.k}" class="${o.aus ? 'hgaus' : ''}"><div class="hgv">${H.vorschauSvg(e.k, 1920, 1200)}</div>
@@ -558,19 +561,22 @@ function renderHg() {
       <div class="hgz"><label class="chk" style="min-height:40px"><input type="checkbox" data-a="an"${o.aus ? '' : ' checked'}${dis}> An</label>
         <select data-a="art"${dis}><option value="auto">Zeitraum automatisch</option><option value="eigen"${eigen ? ' selected' : ''}>Eigener Zeitraum</option></select>
         ${eigen ? `<input type="date" data-a="von" value="${mmtt2date(o.von)}" aria-label="von"${dis}> bis <input type="date" data-a="bis" value="${mmtt2date(o.bis)}" aria-label="bis"${dis}>` : ''}
+        ${e.nacht ? tnSel(o.tn, dis) : ''}
         <a class="btn mini" href="../start/?hg=${encodeURIComponent(e.vor || e.k)}" target="_blank" rel="noopener">Vorschau ›</a></div></div></li>`;
   }).join('');
   const bl = $('#hgBilder'), B = c.b || [];
   bl.innerHTML = B.length ? B.map(b => {
     const dis = ok ? '' : ' disabled';
-    return `<li data-id="${esc(b.id)}" class="${b.an === false ? 'hgaus' : ''}"><div class="hgv" data-bild="${esc(b.id)}"></div>
+    return `<li data-id="${esc(b.id)}" class="${b.an === false ? 'hgaus' : ''}"><div class="hgvs"><figure><div class="hgv" data-bild="${esc(b.id)}"></div>${b.idN ? '<figcaption>Tag</figcaption>' : ''}</figure>
+        ${b.idN ? `<figure><div class="hgv" data-bild="${esc(b.idN)}"></div><figcaption>Nacht</figcaption></figure>` : ''}</div>
       <div class="hgt"><input class="hgn" data-a="n" maxlength="40" value="${esc(b.n || '')}" placeholder="Name, z. B. Feuerwehrfest" aria-label="Name"${dis}>
       <div class="hgz"><label class="chk" style="min-height:40px"><input type="checkbox" data-a="an"${b.an === false ? '' : ' checked'}${dis}> An</label>
         <input type="date" data-a="von" value="${mmtt2date(b.von)}" aria-label="von"${dis}> bis <input type="date" data-a="bis" value="${mmtt2date(b.bis)}" aria-label="bis"${dis}>
         <select data-a="s" aria-label="Stärke"${dis}>${STK.map(([v, l]) => `<option value="${v}"${(b.s || 1) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
-        <button type="button" data-a="del"${dis}>Löschen</button></div></div></li>`;
+        <button type="button" data-a="del"${dis}>Löschen</button></div>
+      <div class="hgz">${b.idN ? tnSel(b.tn, dis) + `<button type="button" data-a="nachtdel"${dis}>Nachtbild löschen</button>` : `<button type="button" data-a="nacht"${dis}>+ Nachtbild hochladen …</button><span class="mute" style="font-size:14px">Ohne Nachtbild kommt immer dieses Bild.</span>`}</div></div></li>`;
   }).join('') : '<li class="mute" style="min-height:0">Noch keine eigenen Bilder.</li>';
-  for (const b of B) hgThumb(b.id);
+  for (const b of B) { hgThumb(b.id); if (b.idN) hgThumb(b.idN); }
   $('#hgAdd').disabled = !ok || B.length >= 12; $('#hgSave').disabled = !ok || !S.hgE;
 }
 /* Vorschaubild eines eigenen Bildes: vom Gerät, sonst einmal aus der Datenbank (angemeldet) */
@@ -593,6 +599,7 @@ $('#hgList').addEventListener('change', e => {
     else { delete o.von; delete o.bis; }
   }
   if (a === 'von' || a === 'bis') { const v = date2mmtt(e.target.value); if (v) o[a] = v; }
+  if (a === 'tn') { if (e.target.value === 'sonne') delete o.tn; else o.tn = e.target.value; }
   if (!Object.keys(o).length) delete c.m[k];
   hgDirty(); renderHg();
 });
@@ -603,17 +610,24 @@ $('#hgBilder').addEventListener('change', e => {
   if (a === 'n') b.n = e.target.value.trim().slice(0, 40);
   if (a === 'von' || a === 'bis') { const v = date2mmtt(e.target.value); if (v) b[a] = v; }
   if (a === 's') b.s = +e.target.value || 1;
+  if (a === 'tn') { if (e.target.value === 'sonne') delete b.tn; else b.tn = e.target.value; }
   hgDirty(); if (a !== 'n') renderHg();
 });
 $('#hgBilder').addEventListener('click', e => {
-  const btn = e.target.closest('button[data-a="del"]'); if (!btn) return;
-  const id = btn.closest('li').dataset.id, b = hgEdit().b.find(x => x.id === id);
-  confirmBox('Bild löschen?', `«${b && b.n || 'Bild'}» wird auf allen Geräten entfernt.`, async () => {
+  const btn = e.target.closest('button[data-a]'); if (!btn) return;
+  const id = btn.closest('li').dataset.id, b = hgEdit().b.find(x => x.id === id), a = btn.dataset.a; if (!b) return;
+  if (a === 'nacht') { S.hgZiel = id; $('#hgFile').click(); return; }
+  if (a === 'nachtdel') return confirmBox('Nachtbild löschen?', `Bei «${b.n || 'Bild'}» kommt dann Tag und Nacht das gleiche Bild.`, async () => {
+    const n = b.idN; delete b.idN; delete b.uN; delete b.tn;
+    if (await hgSpeichern('✓ Nachtbild gelöscht')) { try { await F.deleteDoc(F.doc(fs, 'config', 'hgbild-' + n)); } catch (x) {} }
+  }, 'Löschen');
+  if (a !== 'del') return;
+  confirmBox('Bild löschen?', `«${b.n || 'Bild'}» wird auf allen Geräten entfernt${b.idN ? ', mit seinem Nachtbild' : ''}.`, async () => {
     const c = hgEdit(); c.b = c.b.filter(x => x.id !== id);
-    if (await hgSpeichern('✓ Bild gelöscht')) { try { await F.deleteDoc(F.doc(fs, 'config', 'hgbild-' + id)); } catch (x) {} }
+    if (await hgSpeichern('✓ Bild gelöscht')) for (const i of [id, b.idN].filter(Boolean)) { try { await F.deleteDoc(F.doc(fs, 'config', 'hgbild-' + i)); } catch (x) {} }
   }, 'Löschen');
 });
-$('#hgAdd').onclick = () => $('#hgFile').click();
+$('#hgAdd').onclick = () => { S.hgZiel = null; $('#hgFile').click(); };
 async function hgKlein(file) {   // längste Seite höchstens 1920 px, JPEG, höchstens ~600 KB
   const url = URL.createObjectURL(file), img = new Image();
   try { await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; }); } finally { setTimeout(() => URL.revokeObjectURL(url), 0); }
@@ -638,6 +652,12 @@ $('#hgFile').addEventListener('change', async e => {
   try { await F.setDoc(F.doc(fs, 'config', 'hgbild-' + id), { d, u, by: S.user.email }); }
   catch (x) { el.textContent = 'Nicht hochgeladen: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
   (S.hgImg = S.hgImg || {})[id] = d;
+  const ziel = S.hgZiel && hgEdit().b.find(x => x.id === S.hgZiel); S.hgZiel = null;
+  if (ziel) {   // Nachtbild zu einem vorhandenen Bild
+    const alt = ziel.idN; ziel.idN = id; ziel.uN = u;
+    if (await hgSpeichern('✓ Nachtbild hochgeladen. Standard: Tag von Sonnenaufgang bis Sonnenuntergang – unten änderbar.') && alt) { try { await F.deleteDoc(F.doc(fs, 'config', 'hgbild-' + alt)); } catch (x) {} }
+    return;
+  }
   const t = new Date(), mm = n => String(n).padStart(2, '0'), von = `${mm(t.getMonth() + 1)}-${mm(t.getDate())}`, t2 = new Date(t.getTime() + 6 * 864e5);
   hgEdit().b.push({ id, n: (file.name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 40), von, bis: `${mm(t2.getMonth() + 1)}-${mm(t2.getDate())}`, s: 1, u });
   await hgSpeichern('✓ Bild hochgeladen. Es läuft ab heute eine Woche lang – Zeitraum und Stärke unten anpassen und speichern.');
