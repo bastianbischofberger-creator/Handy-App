@@ -1265,7 +1265,7 @@ $('#rList').addEventListener('click', e => {
 function bArt(v) {
   S.bart = v; const g = v === 'gemeinschaft';
   $('#bIpadH').hidden = !g; $('#bRolleF').hidden = g; $('#bFkF').hidden = !g;
-  $('#bNameL').textContent = g ? 'Name (z. B. «iPads im Einsatz»)' : v === 'funktion' ? 'Name des Logins (z. B. «Materialwart», steht im Journal)' : 'Name (Vorname Name)';
+  $('#bNameL').textContent = g ? 'Name des Gemeinschaftslogins (z. B. «iPads im Einsatz»)' : v === 'funktion' ? 'Name des Logins (z. B. «Materialwart», steht im Journal)' : 'Name (Vorname Name)';
   // Person: Name aus den Grunddaten vorschlagen. Er steht im Journal; nach dem Login wird nicht mehr danach gefragt (Bastian 2026-12-28)
   const inp = $('#fB').elements.bname, pers = v !== 'gemeinschaft' && v !== 'funktion';
   if (!pers) inp.removeAttribute('list');
@@ -1274,8 +1274,8 @@ function bArt(v) {
     dl.innerHTML = [...new Set(((S.d && S.d.personen) || []).map(p => [p.vorname, p.name].filter(Boolean).join(' ').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')).map(n => `<option value="${esc(n)}">`).join('');
     inp.setAttribute('list', 'dlPers');
   }
-  $('#bNameH').hidden = g;
-  $('#bNameH').textContent = pers ? 'Aus den Personen der Grunddaten wählen oder frei eintippen. Der Name steht im Journal, nach dem Anmelden wird nicht mehr danach gefragt.' : 'Dieser Name steht im Journal, nach dem Anmelden wird nicht mehr nach einem Namen gefragt.';
+  $('#bNameH').hidden = false;
+  $('#bNameH').textContent = g ? 'Nur zum Erkennen in der Liste. Im Journal steht die Funktion, nicht dieser Name.' : pers ? 'Aus den Personen der Grunddaten wählen oder frei eintippen. Der Name steht im Journal, nach dem Anmelden wird nicht mehr danach gefragt.' : 'Dieser Name steht im Journal, nach dem Anmelden wird nicht mehr nach einem Namen gefragt.';
 }
 function bFkZeichnen() {
   $('#bFk').innerHTML = S.bfk.length ? `<div class="fkrow hd"><span>Kürzel</span><span>Ausgeschrieben</span><span>Zeile</span><span></span></div>` + S.bfk.map((f, i) => `<div class="fkrow" data-i="${i}">
