@@ -129,8 +129,28 @@ function renderAlarm() {
   for (const s of (S.ruhe.sperren || [])) { const P = window.FWRoute ? FWRoute.unpackPath(s.pts) : []; const now = Date.now(); if (P.length > 1 && (!s.von || +new Date(s.von) <= now) && (!s.bis || +new Date(s.bis) > now)) L.polyline(P, { color: '#ff3b3b', weight: 10, opacity: .85 }).addTo(lay); }
   if (c.lat != null) { L.circleMarker([c.lat, c.lng], { radius: 18, color: '#fff', weight: 5, fillColor: '#c8102e', fillOpacity: 1 }).addTo(lay); pts.push([c.lat, c.lng]); }
   if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(.12)); else if (pts.length) map.setView(pts[0], 16); else map.setView([47.4655, 9.5905], 13);
+  ortMalen();
 }
 
+
+/* ---------- Geortete Fahrzeuge + Einsatzleiter (ad_state/ma-pos, ad_state/ma-cfg; shared/fwortkarte.js) ----------
+   Bastian 2026-12-28: Fahrzeuge und Einsatzleiter auf dem Depot-Bildschirm. Nur aktueller Standort, Farbe nach Alter.
+   Im Alarm und bei Mehrfachereignissen auf der grossen Karte, in der Ruheansicht als eigene Kachel, solange jemand sendet. */
+let ortD = null, rMap = null, rFit = ''; const ortL = {};
+function ortMalen() {
+  if (!window.FWOrtKarte) return;
+  const pos = ortD ? ortD.pos : {}, cfg = ortD ? ortD.cfg : {}, l = FWOrtKarte.liste(pos);
+  if (map) (ortL.a = ortL.a || FWOrtKarte.schicht(L, map)).set(pos, cfg);
+  if (mMap) (ortL.m = ortL.m || FWOrtKarte.schicht(L, mMap)).set(pos, cfg);
+  const box = $('#ortBox'), zeig = l.length > 0; box.hidden = !zeig; $('#rgrid').classList.toggle('mitort', zeig);
+  if (!zeig || $('#vRuhe').hidden) return;
+  if (!rMap) { rMap = L.map('rMap', { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false });
+    L.tileLayer(TILE, { maxZoom: 19, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(rMap); ortL.r = FWOrtKarte.schicht(L, rMap); }
+  ortL.r.set(pos, cfg);
+  const k = l.map(x => x.id + ':' + x.lat.toFixed(4) + ',' + x.lng.toFixed(4)).join('|');
+  if (k !== rFit) { rFit = k; setTimeout(() => { rMap.invalidateSize(); const P = l.map(x => [x.lat, x.lng]);
+    if (P.length > 1) rMap.fitBounds(L.latLngBounds(P).pad(.25), { maxZoom: 16 }); else rMap.setView(P[0], 15); }, 80); }
+}
 
 /* ---------- Mehrfachereignisse (aus der App «Mehrfachereignisse», Dokument ad_state/mf) ----------
    Keine Auftragsdetails auf dem TV (Bastian 28.11.): nur Anzahl pro Status und Punkte mit Nummer auf der Karte. */
@@ -164,6 +184,7 @@ function renderMf() {
   // Ausschnitt nur anpassen, wenn Aufträge mit Ort dazukommen/wegfallen
   const fk = m.eid + '|' + pts.map(p => p.join(',')).join(';');
   if (fk !== mFit) { mFit = fk; setTimeout(() => { mMap.invalidateSize(); if (pts.length > 1) mMap.fitBounds(L.latLngBounds(pts).pad(.15), { maxZoom: 16 }); else if (pts.length) mMap.setView(pts[0], 16); else mMap.setView([47.4655, 9.5905], 13); }, 80); }
+  ortMalen();
 }
 
 
@@ -177,7 +198,8 @@ function route() {
   const c = S.cur, on = c && c.aktiv && Date.now() < c.bis && (!S.scr || S.scr.layout !== 'ruhe');
   if (on) { if ($('#vAlarm').hidden) { show('vAlarm'); renderAlarm(); } if (c.t !== S.lastAlarm) { S.lastAlarm = c.t; renderAlarm(); gong(); } }
   else if (mfOn() && (!S.scr || S.scr.layout !== 'ruhe')) { if ($('#vMf').hidden) { show('vMf'); mFit = ''; renderMf(); } }
-  else if ($('#vRuhe').hidden) { show('vRuhe'); renderRuhe(); }
+  else if ($('#vRuhe').hidden) { show('vRuhe'); renderRuhe(); rFit = ''; }
+  ortMalen();
 }
 
 /* ---------- Verbindungsstatus (diskret oben rechts) ---------- */
@@ -227,6 +249,7 @@ async function boot() {
     F.onSnapshot(F.doc(fs, 'ad_state', 'current'), { includeMetadataChanges: true }, d => { stat(d.metadata.fromCache ? 'cache' : 'ok'); if (d.metadata.hasPendingWrites) return; S.cur = d.exists() ? d.data() : null; $('#off').hidden = true; if (S.cur && !$('#vAlarm').hidden) renderAlarm(); route(); }, e => { $('#off').hidden = false; stat(e && e.code === 'permission-denied' ? 'denied' : 'err'); });
     F.onSnapshot(F.doc(fs, 'ad_state', 'ruhe'), d => { S.ruhe = d.exists() ? d.data() : {}; renderRuhe(); galStart(); wetterStart(); newsStart(); route(); }, () => {});
     F.onSnapshot(F.doc(fs, 'ad_state', 'mf'), d => { S.mf = d.exists() ? d.data() : null; if (mfOn() && !$('#vMf').hidden) renderMf(); route(); }, () => {});
+    if (window.FWOrtKarte) FWOrtKarte.watch(F, fs, d => { ortD = d; ortMalen(); });
     F.onSnapshot(F.collection(fs, 'ad_bilder'), q => { S.bilder = q.docs.map(d => d.data()).sort((a, b) => (a.n || 0) - (b.n || 0)).map(b => b.d); galStart(); }, () => {});
   }
   if (S.staff) { listen(); $('#tap').hidden = false; }

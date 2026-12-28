@@ -128,6 +128,15 @@ dialog{width:min(620px,96vw)}
 .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}
 @media(max-width:520px){.row3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .fzb{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.oktab{border-collapse:collapse;font-size:14.5px;min-width:440px}
+.oktab th,.oktab td{padding:6px 8px;border-bottom:1px solid var(--line,#d6d9dc);text-align:center}
+.oktab th:first-child,.oktab td:first-child{text-align:left}
+.oktab input{width:22px;height:22px;min-height:0;margin:0}
+.oktab input:disabled{opacity:.35}
+.symw{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-bottom:6px}
+.symw button{overflow-wrap:anywhere;hyphens:auto;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;min-height:0;font-size:11.5px;line-height:1.2;font-weight:600;text-align:center;border:2px solid var(--line,#d6d9dc);border-radius:10px;background:#fff;color:inherit}
+.symw button[aria-checked="true"]{border-color:#2e7d32;background:#e8f5e9}
+.symw .sk{width:38px;height:38px;border-radius:50%;background:#2e7d32;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .bpneu{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-end;margin-bottom:8px}
 .bpneu label{flex:0 1 120px;margin:0}
 .bpneu label.bpck{flex:none;display:flex;gap:6px;align-items:center;min-height:38px}
@@ -460,6 +469,15 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <p class="err" id="maErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bMa">Speichern</button></div>
     </form>
+    <form id="fOk" autocomplete="off" style="margin-top:18px">
+      <div class="sec">ORTUNG UND KARTE</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">Geortete Fahrzeuge und der Einsatzleiter erscheinen mit ihrem aktuellen Standort auf der Lagekarte, dem Depot-Bildschirm und dem ELW-Bildschirm. Die Farbe zeigt, wie alt der Standort ist: grün = aktuell.</p>
+      <div class="row" style="max-width:520px"><label>Orange ab (Minuten)<input name="orange" inputmode="numeric" maxlength="3" placeholder="5"></label><label>Rot ab (Minuten)<input name="rot" inputmode="numeric" maxlength="3" placeholder="20"></label></div>
+      <p class="mute" style="margin:8px 0;font-size:14.5px">Wann wird geortet und gezeigt? Gilt pro Gerät (Fahrzeug-Handy bzw. iPad des Einsatzleiters).</p>
+      <div style="overflow-x:auto"><table class="oktab" id="okTab"></table></div>
+      <p class="err" id="okErr"></p>
+      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bOk">Speichern</button></div>
+    </form>
   </section>
   <section class="card" id="pPlaene" hidden>
     <div class="apph"><span class="appico" style="--c:#44546a" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/plaene.svg" alt=""></span><h2>Einsatzpläne</h2><a class="btn" href="../plaene/">Zur App ›</a></div>
@@ -552,6 +570,9 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <p class="help" id="edHelp">«Typ» fasst Gleiches zusammen, z. B. Wassersauger 1 und 2 → Wassersauger.</p>
   </div>
   <div id="edFz" hidden>
+    <div class="sec" style="margin-top:10px">SYMBOL AUF DER KARTE</div>
+    <p class="help">So erscheint das Fahrzeug auf der Karte, wenn es geortet wird (Lagekarte, Depot, ELW). Farbe = Alter des Standorts. «Automatisch» nimmt das Symbol passend zu Name und Typ.</p>
+    <div id="symWahl" class="symw" role="radiogroup" aria-label="Symbol auf der Karte"></div>
     <div class="sec" style="margin-top:10px">SEITENBILD</div>
     <div class="fzb"><div id="fzPrev" class="fzv"><span>Noch kein Bild</span></div>
       <div class="fzbk"><label class="btn" for="fzFile">Bild wählen …</label><input type="file" id="fzFile" accept="image/png,image/webp,image/*" hidden><button type="button" id="fzFlip">⇋ Spiegeln</button><button type="button" id="fzDel" class="danger">Bild entfernen</button></div></div>
@@ -643,6 +664,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="config.js?v=1"></script>
 <script src="../shared/fwsync.js?v=6"></script>
 <script src="../shared/fwui.js?v=1"></script>
+<script src="../shared/fwfzsym.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=9"></script>
 <script src="../shared/fwmusterplaene.js?v=8"></script>
 <script src="../shared/fwmusterwiki.js?v=1"></script>
@@ -656,7 +678,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwmayday.js?v=3"></script>
 <script src="../einsatzleiter/felder.js?v=38" data-def="1"></script>
 <script src="../shared/fwfbfragen.js?v=2"></script>
-<script type="module" src="app.js?v=1.44.0&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.45.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=11"></script>
 </body>
 </html>

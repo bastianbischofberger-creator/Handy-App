@@ -52,6 +52,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
 .rbox li{display:flex;gap:2vw;font-size:3vh}.rbox li b{flex:none;min-width:14vh;font-variant-numeric:tabular-nums}
 .rgrid.mitgal{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
 .rgrid.mitgal .galv{grid-row:1/3}
+/* Geortete Fahrzeuge + Einsatzleiter (Bastian 2026-12-28, shared/fwortkarte.js): eigene Spalte, nur wenn jemand sendet */
+.rgrid.mitort{grid-template-rows:1fr 1fr}
+.rgrid.mitort.mitgal{grid-template-columns:1fr 1fr 1fr}
+.rgrid.mitort #ortBox{grid-column:-2/-1;grid-row:1/3;display:flex;flex-direction:column}
+#rMap{flex:1;min-height:0;border-radius:1.2vh;isolation:isolate}
 .galv{position:relative;border-radius:2vh;overflow:hidden;background:#000}
 .galv img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 1.5s ease-in-out}
 .galv img.on{opacity:1}
@@ -132,6 +137,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
     <div class="galv" id="galv" hidden><img id="gA" alt=""><img id="gB" alt=""></div>
     <div class="rbox"><h2>TERMINE</h2><ul id="termine"></ul></div>
     <div class="rbox" id="spBox"><h2>STRASSENSPERREN</h2><ul id="sperren"></ul></div>
+    <div class="rbox" id="ortBox" hidden><h2>GEORTETE FAHRZEUGE</h2><div id="rMap"></div></div>
   </div>
   <div class="news" id="news" hidden><b>SRF NEWS</b><span class="nz" id="nZ"></span><div class="nt"><div id="nT"></div><div id="nD"></div></div></div>
   <div class="marq" id="marq" hidden><span id="marqT"></span></div>
@@ -162,7 +168,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:#e8edf2;
 <script src="config.js?v=1.0.0"></script>
 <script src="../vendor/leaflet/leaflet.js"></script>
 <script src="../shared/fwroute.js?v=1"></script>
+<script src="../shared/fwfzsym.js?v=1"></script>
+<script src="../shared/fwortkarte.js?v=1"></script>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
-<script type="module" src="anzeige.js?v=1.7.0"></script>
+<script type="module" src="anzeige.js?v=1.8.0"></script>
 </body>
 </html>

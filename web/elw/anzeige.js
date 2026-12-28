@@ -292,6 +292,9 @@ function drawMap(d) {
     lay.clearLayers();
     if (dr && LT) LT.drawReadOnly(L, map, lay, dr, { noPin: E.lat != null });
     if (E.lat != null) { const pz = 22; L.marker([E.lat, E.lng], { interactive: false, icon: L.divIcon({ className: '', html: `<div style="width:${pz}px;height:${pz}px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c8102e;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)"></div>`, iconSize: [pz, pz], iconAnchor: [pz / 2, pz] }) }).addTo(lay); }
+    // Geortete Fahrzeuge + Einsatzleiter (Bastian 2026-12-28): nur aktueller Standort, Farbe nach Alter (shared/fwortkarte.js)
+    if (d.ort && window.FWOrtKarte) for (const x of FWOrtKarte.liste(d.ort.pos))
+      L.marker([x.lat, x.lng], { interactive: false, keyboard: false, zIndexOffset: 900, icon: L.divIcon({ className: '', html: FWOrtKarte.html(x, d.ort.cfg), iconSize: [0, 0] }) }).addTo(lay);
   };
   drawMap.paint = paint;
   // Ausschnitt nur neu setzen, wenn sich die Skizze räumlich ändert
@@ -309,6 +312,7 @@ function drawMap(d) {
   if (wp) { wp.hidden = !(W && W.dir != null); if (W && W.dir != null) wp.innerHTML = `${pfeil(W.dir)}<span>Wind ${Math.round(W.wind)} km/h aus ${richt(W.dir)}<small>${W.boe != null ? 'Böen ' + Math.round(W.boe) + ' km/h' : ''}${W.temp != null ? ' · ' + Math.round(W.temp) + ' °C' : ''}</small></span>`; }
 }
 function paint() { if (drawMap.paint) drawMap.paint(); }
+setInterval(paint, 30000);   // Alter der Standorte nachführen
 
 /* ---------- Beispiel (ohne Datenbank) ---------- */
 function beispiel() {
@@ -323,6 +327,8 @@ function beispiel() {
   const f = new Set(all.length ? all : ['skizze', 'asue', 'ap', 'pend', 'mittel', 'journal', 'qrbilder', 'wetter']);
   const d = { e: { bez: 'BEISPIEL Brand Mehrfamilienhaus', adr: 'Hauptstrasse 12, 9424 Rheineck', el: 'Muster Hans', t: now - 38 * M, stufe: 'Stufe 2', lat: la, lng: lo }, rap: [{ art: '1. Lagerapport', t: Math.ceil((now + 22 * M) / (5 * M)) * 5 * M, ort: 'ELW' }] };
   if (f.has('skizze')) d.skizze = JSON.stringify(dr);
+  if (f.has('skizze')) { const o = (dx, dy, t, name, sym) => ({ lat: P(dx, dy).latitude, lng: P(dx, dy).longitude, t: now - t * M, name, sym });   // geortete Fahrzeuge (Beispiel)
+    d.ort = { pos: { el: o(-95, -60, 0.5, 'Einsatzleiter'), m1: o(-45, -95, 2, 'TLF', 'tlf'), m2: o(120, -70, 9, 'HLF', 'hlf'), m3: o(-240, 40, 26, 'MTF', 'mtf') }, cfg: {} }; }
   if (f.has('ap')) d.ap = [{ id: 'patientensammelstelle', ll: ll(dr.symbols[5]), adr: 'Hauptstrasse 5, 9424 Rheineck' }, { id: 'sanhist' }, { id: 'rettungsachse', p0: [P(-160, -30).latitude, P(-160, -30).longitude], p1: [P(90, -24).latitude, P(90, -24).longitude], von: 'Bahnhofstrasse 2', bis: 'Hauptstrasse 20' }, { id: 'einsatzleitung', ll: ll(dr.symbols[0]), adr: 'Hauptstrasse 7, 9424 Rheineck' }, { id: 'sammelstelle' }, { id: 'warteraum', ll: ll(dr.symbols[7]), adr: 'Parkplatz Gemeindehaus' }];
   const BSPA = () => ({ innen: 3, total: 5, bereit: 1, draussen: 1, notfall: false, floors: ['UG', 'EG', '1. OG', '2. OG', 'Dach'], ...(Q.get('may') === '1' ? { may: { t: now - 72000, nr: '1', stock: '2. OG' } } : {}),
     trupps: [{ nr: '1', stock: '2. OG', kanal: 'K 12', p: 210, auftrag: 'Menschenrettung – Wohnung links', tIn: now - 17 * M, ...(Q.get('may') === '1' ? { may: true } : {}) }, { nr: '2', stock: '2. OG', kanal: 'K 12', p: 90, auftrag: 'Brandbekämpfung Wohnung', tIn: now - 11 * M }, { nr: '3', stock: 'Dach', kanal: 'K 14', p: 150, rz: true, auftrag: 'Kontrolle Dach', tIn: now - 24 * M }],
