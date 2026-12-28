@@ -8,7 +8,7 @@
    - config/fahrtenbuch { fz: { [Fahrzeug-ID]: { kraftstoff, startKm } } }
    Gefahrene Kilometer = Kilometerstand minus Stand der vorherigen Fahrt desselben Fahrzeugs (erste Fahrt: Anfangsstand).
    Erfassen ohne Login: fahrt.html (fahrt.js). */
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -19,7 +19,7 @@ const dmy = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (n, d = 0) => (Number(n) || 0).toLocaleString('de-CH', { minimumFractionDigits: d, maximumFractionDigits: d });
 const MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-const GROSS = 500;   // mehr km seit der letzten Fahrt sind nicht erlaubt (Bastian 2026-12-28); ältere Fahrten darüber: «bitte prüfen»
+const GROSS = 500;   // mehr km seit der letzten Fahrt: nur mit Bestätigung, in der Liste «bitte prüfen» (Bastian 2026-12-28)
 function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
 if (window.FWPlattform) $('#sub').textContent = FWPlattform.kurz() + ' · Fahrzeuge, Kilometer, Tanken';
@@ -95,7 +95,8 @@ function verlauf(id) {
       if (d < 0) { r.flag = 'Stand tiefer als bei der Fahrt davor'; r.diff = 0; }
       else { r.diff = d; if (d > GROSS) r.flag = `Über ${nf(GROSS)} km seit der Fahrt davor – bitte prüfen`; }
     }
-    if (Number.isFinite(km) && (prev == null || km >= prev)) prev = km;
+    // Der neue Stand gilt als Vergleich für die nächste Fahrt, auch wenn er tiefer ist (z. B. Vorgänger hat sich vertippt)
+    if (Number.isFinite(km)) prev = km;
     return r;
   });
 }
@@ -247,13 +248,15 @@ function editFahrt(r) {
     e.preventDefault();
     const km = Math.round(+f.km.value), liter = Math.round((+f.liter.value || 0) * 100) / 100, tt = new Date(f.t.value).getTime();
     if (!f.fahrer.value || !Number.isFinite(km) || km < 0 || !Number.isFinite(tt)) return $('#edErr').textContent = 'Bitte Lenker, Datum und Km-Stand angeben.';
-    /* Bastian 28.12.: Stand nie tiefer als die Fahrt davor, nie höher als die Fahrt danach, höchstens 500 km mehr */
+    /* Bastian 28.12.: tiefer als die Fahrt davor, höher als die Fahrt danach oder über 500 km mehr nur nach Bestätigung */
     const nb = S.fahrten.filter(x => x.fz === fzId && (!r || x.id !== r.id) && Number.isFinite(+x.km));
     const vor = nb.filter(x => x.t <= tt).sort((a, b) => b.t - a.t)[0], nach = nb.filter(x => x.t > tt).sort((a, b) => a.t - b.t)[0];
     const st = setFz(fzId).startKm, vKm = vor ? +vor.km : Number.isFinite(st) ? st : null;
-    if (vKm != null && km < vKm) return $('#edErr').textContent = `Der Stand darf nicht tiefer sein als ${vor ? 'bei der Fahrt davor (' + dmy(vor.t) + ')' : 'der Anfangsstand'}: ${nf(vKm)} km.`;
-    if (vKm != null && km - vKm > GROSS) return $('#edErr').textContent = `Das wären ${nf(km - vKm)} km seit ${vor ? 'der Fahrt davor' : 'dem Anfangsstand'} (${nf(vKm)} km) – mehr als ${nf(GROSS)} km geht nicht.`;
-    if (nach && km > +nach.km) return $('#edErr').textContent = `Der Stand darf nicht höher sein als bei der Fahrt danach (${dmy(nach.t)}): ${nf(+nach.km)} km.`;
+    let warn = '';
+    if (vKm != null && km < vKm) warn = `Der Stand ist tiefer als ${vor ? 'bei der Fahrt davor (' + dmy(vor.t) + ')' : 'der Anfangsstand'}: ${nf(vKm)} km.`;
+    else if (vKm != null && km - vKm > GROSS) warn = `Das wären ${nf(km - vKm)} km seit ${vor ? 'der Fahrt davor' : 'dem Anfangsstand'} (${nf(vKm)} km), mehr als ${nf(GROSS)} km.`;
+    else if (nach && km > +nach.km) warn = `Der Stand ist höher als bei der Fahrt danach (${dmy(nach.t)}): ${nf(+nach.km)} km.`;
+    if (warn && f.dataset.ok !== String(km)) { f.dataset.ok = String(km); return $('#edErr').textContent = warn + ' Stimmt er trotzdem? Dann nochmals «Speichern» tippen (die Fahrt wird als «bitte prüfen» markiert).'; }
     const data = { fz: fzId, name: fzName(fzId, r && r.name), fahrer: f.fahrer.value, km, liter: liter > 0 ? liter : 0, aussen: ynVal('aussen'), innen: ynVal('innen'), text: f.text.value.trim().slice(0, 500), t: tt };
     try {
       if (r) await F.setDoc(F.doc(fs, 'fb_fahrten', r.id), { ...data, geaendert: { t: Date.now(), by: who() } }, { merge: true });
