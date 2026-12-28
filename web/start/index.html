@@ -103,7 +103,10 @@ a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .einsatz .act .wo{display:block;font-size:13px;font-weight:700;margin-top:6px;opacity:.95}
 .einsatz .pin.klein{width:18px;height:18px;border-width:2px;background:#16181a}
 .ausl{border:2px solid #fff;background:#fff;color:var(--red);cursor:pointer;font:700 15px/1 Barlow,sans-serif;padding:7px 14px;border-radius:20px;white-space:nowrap;min-height:36px}
-@media(max-width:600px){.ausl span{display:none}}
+@media(max-width:600px){.ausl span{display:none}
+  /* iPhone hochkant (Bastian 2026-12-28): «＋ Einsatz auslösen» in die freie Zeile oben links, damit er nicht über dem Namen liegt */
+  .ausl{position:absolute;top:calc(8px + env(safe-area-inset-top));left:max(4vw,16px);padding:5px 12px;font-size:14px;min-height:32px}.ausl span{display:inline}
+  .top h1{font-size:22px;line-height:1}.gruss{white-space:normal;font-size:20px}}
 .adlg{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;margin:auto;padding:16px 18px}
 .adlg::backdrop{background:rgba(0,0,0,.55)}
 .adlg .art{display:flex;gap:8px;margin-bottom:12px}.adlg .art button{flex:1 1 0}
@@ -139,6 +142,7 @@ a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .hint{margin-top:22px;background:var(--tile);border:1px solid var(--line);border-radius:12px;padding:14px 18px;color:var(--mute);font-size:15px}
 .hint b{color:var(--ink)}
 @media(max-width:480px){.top{gap:10px}.top img{width:44px;height:46px}.top h1{font-size:22px}.top h1 small{display:none}}
+@media(max-width:380px){.top{gap:8px}.top img{width:38px;height:40px}#clock{font-size:28px}.top h1{font-size:20px}}
 footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
 /* Mit Hintergrund (Motiv oder eigenes Foto): Text, der direkt auf dem Hintergrund steht, bekommt ein Schild wie die Kacheln (Bastian 28.12.: «Der Text unten muss besser lesbar sein») */
 html.fwhg .grp,html.fwhg .zinfo,html.fwhg footer,html.fwhg .gruss{width:fit-content;max-width:100%;box-sizing:border-box;background:var(--tile);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:10px;padding:6px 12px;color:var(--ink)}
@@ -489,7 +493,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.49 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.50 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
