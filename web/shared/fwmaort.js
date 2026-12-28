@@ -10,10 +10,10 @@
      FWMaOrt.einsatz(E | null)                        → aktuellen Einsatz merken (fw-ma-einsatz, schreibt die App Maschinist)
      FWMaOrt.status(F, fs, { st, by, auto })          → Status in Mittel + Eintrag ins Einsatzjournal → 'ok' | 'doppelt' | 'kein'
    Für spätere Anzeigen (Lagekarte, ELW, Depot – Bastian 2026-12-28: «muss noch genau definiert werden», NICHT gebaut):
-     config/ma-pos           aktueller Standort pro Fahrzeug (siehe oben)
+     config/ma-pos           aktueller Standort pro Fahrzeug (siehe oben), Schlüssel «el» = Einsatzleiter (FWMaOrt.sendeAls)
      journale/{Einsatz}/ma_spur/{Fahrzeug-ID} { name, p: [{ lat, lng, t }] } – Verlauf während eines offenen Einsatzes
-   Automatisch «TLF am Einsatzort» (Bastian 2026-12-28): Ortung ein und näher als 100 m am Einsatzort → Status «vor Ort» + Journal,
-   nur einmal pro Ankunft (nicht, wenn schon «vor Ort» gemeldet ist – egal ob per Knopf oder Ortung). */
+   Automatisch «TLF am Einsatzort» (Bastian 2026-12-28): Ortung ein und näher als der Umkreis am Einsatzort → Status «vor Ort» + Journal,
+   einmal pro Ankunft. Kommen Knopf «Vor Ort» und Ortung kurz nacheinander, zählt nur der erste (Einstellungen › Apps › Maschinist). */
 (function () {
   'use strict';
   const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -34,12 +34,21 @@
     const E = ein();
     if (E) {
       F.setDoc(F.doc(fs, 'journale', E.id, 'ma_spur', id), { name: d.name, p: F.arrayUnion({ lat: d.lat, lng: d.lng, t: now }) }, { merge: true }).catch(() => {});
-      if (typeof E.lat === 'number' && typeof E.lng === 'number' && dist(E, d) <= NAH && (pos.acc || 0) <= 150) status(F, fs, { st: 'vorort', by: o.by, auto: true }).catch(() => {});
+      if (typeof E.lat === 'number' && typeof E.lng === 'number') {
+        // Eine Ankunft = einmal «am Einsatzort» pro Gerät; erst wer sich wieder weiter als 1,5 × Umkreis entfernt, kann neu ankommen
+        const m = dist(E, d), r = cfg().radius;
+        if (m <= r && (pos.acc || 0) <= 150 && get('fw-ma-amort') !== E.id) { set('fw-ma-amort', E.id); status(F, fs, { st: 'vorort', by: o.by, auto: true }).catch(() => {}); }
+        else if (m > r * 1.5 && get('fw-ma-amort') === E.id) set('fw-ma-amort', null);
+      }
     }
     return true;
   }
   /* ---------- Einsatz und Status ---------- */
-  const NAH = 100;   // m um den Einsatzort = «am Einsatzort»
+  /* Einstellungen › Apps › Maschinist (config/maschinist.auto, Kopie auf dem Gerät fw-ma-cfg):
+     radius = Umkreis «am Einsatzort» (Standard 100 m), ein = Knopf und Ortung geben nur einen Eintrag, wenn sie weniger als
+     min Minuten auseinander liegen (Standard ja, 1 Min.) – der erste gilt. */
+  const cfg = () => { const c = get('fw-ma-cfg') || {}; return { radius: Math.max(20, Math.min(1000, +c.radius || 100)), ein: c.ein !== false, min: Math.max(0.5, Math.min(60, +c.min || 1)) }; };
+  const setCfg = c => set('fw-ma-cfg', c && typeof c === 'object' ? { radius: c.radius, ein: c.ein, min: c.min } : null);
   const LAB = { ausgerueckt: 'Ausgerückt', vorort: 'vor Ort', bereit: 'Einsatzbereit' };
   function einsatz(E) {
     if (!E) return set('fw-ma-einsatz', null);
@@ -57,8 +66,9 @@
       try { const d = await F.getDoc(ref); J = d.exists() ? d.data() : null; } catch (e) {}
       if (J && J.closed) return 'kein';
       const x = J && J.mittel && J.mittel.fz && J.mittel.fz[id];
-      if (o.st === 'vorort' && x && x.st === 'vorort') return 'doppelt';   // gleiche Ankunft schon gemeldet (Knopf oder Ortung)
-      const now = Date.now(), by = o.by || '';
+      const now = Date.now(), by = o.by || '', c = cfg();
+      // Knopf und Ortung kurz nacheinander: nur der erste Eintrag zählt (Einstellung)
+      if (o.st === 'vorort' && c.ein && x && x.st === 'vorort' && now - (x.stT || 0) < c.min * 60000) return 'doppelt';
       if (!J) await F.setDoc(ref, { title: E.bez || 'Einsatz', ort: E.adr || '', el: E.el || '', fu: by, start: E.t || now, end: null, closed: false, createdBy: by, fw: E.fw || 'fw-' + E.t }, { merge: true });
       await F.setDoc(ref, { mittel: { fz: { [id]: { ein: o.st !== 'bereit', war: true, name, t: now, by, st: o.st, stT: now, auto: !!o.auto } } } }, { merge: true });
       const jid = now.toString(36) + Math.random().toString(36).slice(2, 8);
@@ -66,6 +76,19 @@
         src: 'text', who: o.auto ? (name + ' (Ortung)') : by, dev: 'Maschinist ' + name, created: now });
       return 'ok';
     } finally { stBusy = false; }
+  }
+  /* Einsatzleiter (App Einsatzleiter, Bastian 2026-12-28: «Einsatzleiter gehört auf die Karte im Depot»): Standort unter config/ma-pos.el
+     und Verlauf journale/{Einsatz}/ma_spur/el, gleich gedrosselt wie die Fahrzeuge. Kein Status, keine Ankunft hier (macht einsatzleiter/app.js). */
+  const lastAls = {};
+  async function sendeAls(F, fs, id, pos, o) {
+    o = o || {}; if (!F || !fs || !pos || !id) return false;
+    const now = Date.now(), last = lastAls[id];
+    if (last && (now - last.t < 15000 || (now - last.t < 30000 && dist(last, pos) < 25))) return false;
+    const d = { lat: +pos.lat.toFixed(6), lng: +pos.lng.toFixed(6), acc: Math.round(pos.acc || 0), t: now, name: o.name || id, by: o.by || '', quelle: o.quelle || '' };
+    lastAls[id] = { lat: d.lat, lng: d.lng, t: now };
+    await F.setDoc(F.doc(fs, 'config', 'ma-pos'), { [id]: d }, { merge: true });
+    if (o.einsatz) F.setDoc(F.doc(fs, 'journale', o.einsatz, 'ma_spur', id), { name: d.name, p: F.arrayUnion({ lat: d.lat, lng: d.lng, t: now }) }, { merge: true }).catch(() => {});
+    return true;
   }
   function aus(F, fs, id, by) {
     if (!F || !fs || !id) return Promise.resolve();
@@ -79,5 +102,5 @@
     const iv = setInterval(() => { if (pos) senden(F, fs, pos, o).catch(() => {}); }, 30000);
     return () => { navigator.geolocation.clearWatch(w); clearInterval(iv); };
   }
-  window.FWMaOrt = { an, senden, aus, folge, einsatz, status, LAB };
+  window.FWMaOrt = { an, senden, sendeAls, aus, folge, einsatz, status, cfg, setCfg, LAB };
 })();
