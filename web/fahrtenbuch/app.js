@@ -8,7 +8,7 @@
    - config/fahrtenbuch { fz: { [Fahrzeug-ID]: { kraftstoff, startKm } } }
    Gefahrene Kilometer = Kilometerstand minus Stand der vorherigen Fahrt desselben Fahrzeugs (erste Fahrt: Anfangsstand).
    Erfassen ohne Login: fahrt.html (fahrt.js). */
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -19,7 +19,11 @@ const dmy = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (n, d = 0) => (Number(n) || 0).toLocaleString('de-CH', { minimumFractionDigits: d, maximumFractionDigits: d });
 const MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-const GROSS = 500;   // mehr km seit der letzten Fahrt: nur mit Bestätigung, in der Liste «bitte prüfen» (Bastian 2026-12-28)
+/* Grenzen für die Rückfrage (Bastian 2026-12-28), einstellbar im Zahnrad «Einstellungen», gelten für alle Fahrzeuge.
+   Stehen in config/fahrtenbuch {maxKm, maxLiter} und als Kopie in jedem QR-Code (Handys ohne Login lesen nur fb_codes). */
+const MAXKM0 = 500, MAXL0 = 300;
+const maxKm = () => Number.isFinite(S.set.maxKm) && S.set.maxKm > 0 ? S.set.maxKm : MAXKM0;
+const maxLiter = () => Number.isFinite(S.set.maxLiter) && S.set.maxLiter > 0 ? S.set.maxLiter : MAXL0;
 function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
 if (window.FWPlattform) $('#sub').textContent = FWPlattform.kurz() + ' · Fahrzeuge, Kilometer, Tanken';
@@ -63,7 +67,7 @@ function start() {
   if (started) return; started = true;
   S.stamm = window.FWStamm ? FWStamm.read() : null;
   if (window.FWStamm) FWStamm.watch(F, fs, d => { S.stamm = d; namenAbgleichen(); demoSeed(); render(); });
-  F.onSnapshot(F.doc(fs, 'config', 'fahrtenbuch'), d => { S.set = d.exists() ? d.data() : {}; if (!S.set.fz) S.set.fz = {}; render(); }, fail);
+  F.onSnapshot(F.doc(fs, 'config', 'fahrtenbuch'), d => { S.set = d.exists() ? d.data() : {}; if (!S.set.fz) S.set.fz = {}; S.setGeladen = true; namenAbgleichen(); render(); }, fail);
   F.onSnapshot(F.collection(fs, 'fb_codes'), q => { S.codes = q.docs.map(d => ({ id: d.id, ...d.data() })); namenAbgleichen(); render(); }, fail);
   F.onSnapshot(F.query(F.collection(fs, 'fb_fahrten'), F.orderBy('t', 'asc')), q => { S.fahrten = q.docs.map(d => ({ id: d.id, ...d.data() })); S.geladen = true; S.err = ''; sync(); namenAbgleichen(); demoSeed(); render(); }, fail);
 }
@@ -93,8 +97,9 @@ function verlauf(id) {
     if (prev != null && Number.isFinite(km)) {
       const d = km - prev;
       if (d < 0) { r.flag = 'Stand tiefer als bei der Fahrt davor'; r.diff = 0; }
-      else { r.diff = d; if (d > GROSS) r.flag = `Über ${nf(GROSS)} km seit der Fahrt davor – bitte prüfen`; }
+      else { r.diff = d; if (d > maxKm()) r.flag = `Über ${nf(maxKm())} km seit der Fahrt davor – bitte prüfen`; }
     }
+    if (+f.liter > maxLiter()) r.flag = (r.flag ? r.flag + ' · ' : '') + `Über ${nf(maxLiter())} Liter getankt – bitte prüfen`;
     // Der neue Stand gilt als Vergleich für die nächste Fahrt, auch wenn er tiefer ist (z. B. Vorgänger hat sich vertippt)
     if (Number.isFinite(km)) prev = km;
     return r;
@@ -254,9 +259,10 @@ function editFahrt(r) {
     const st = setFz(fzId).startKm, vKm = vor ? +vor.km : Number.isFinite(st) ? st : null;
     let warn = '';
     if (vKm != null && km < vKm) warn = `Der Stand ist tiefer als ${vor ? 'bei der Fahrt davor (' + dmy(vor.t) + ')' : 'der Anfangsstand'}: ${nf(vKm)} km.`;
-    else if (vKm != null && km - vKm > GROSS) warn = `Das wären ${nf(km - vKm)} km seit ${vor ? 'der Fahrt davor' : 'dem Anfangsstand'} (${nf(vKm)} km), mehr als ${nf(GROSS)} km.`;
+    else if (vKm != null && km - vKm > maxKm()) warn = `Das wären ${nf(km - vKm)} km seit ${vor ? 'der Fahrt davor' : 'dem Anfangsstand'} (${nf(vKm)} km), mehr als ${nf(maxKm())} km.`;
     else if (nach && km > +nach.km) warn = `Der Stand ist höher als bei der Fahrt danach (${dmy(nach.t)}): ${nf(+nach.km)} km.`;
-    if (warn && f.dataset.ok !== String(km)) { f.dataset.ok = String(km); return $('#edErr').textContent = warn + ' Stimmt er trotzdem? Dann nochmals «Speichern» tippen (die Fahrt wird als «bitte prüfen» markiert).'; }
+    if (!warn && liter > maxLiter()) warn = `Das sind mehr als ${nf(maxLiter())} Liter.`;
+    if (warn && f.dataset.ok !== km + '/' + liter) { f.dataset.ok = km + '/' + liter; return $('#edErr').textContent = warn + ' Stimmt er trotzdem? Dann nochmals «Speichern» tippen.'; }
     const data = { fz: fzId, name: fzName(fzId, r && r.name), fahrer: f.fahrer.value, km, liter: liter > 0 ? liter : 0, aussen: ynVal('aussen'), innen: ynVal('innen'), text: f.text.value.trim().slice(0, 500), t: tt };
     try {
       if (r) await F.setDoc(F.doc(fs, 'fb_fahrten', r.id), { ...data, geaendert: { t: Date.now(), by: who() } }, { merge: true });
@@ -287,6 +293,29 @@ function einstDialog(id) {
   };
 }
 
+/* Zahnrad «Einstellungen»: Grenzen für die Rückfrage beim Erfassen (für alle Fahrzeuge) */
+$('#bSet').addEventListener('click', () => {
+  if (!S.user) return;
+  const ok = darf('qr');
+  open(`<h2>Einstellungen</h2><form id="fGr">
+    <p class="mute" style="font-size:15px;margin:0 0 10px">Liegt eine Eingabe über der Grenze, fragt das Handy «Ist dein Eintrag korrekt?». Mit «Ja» wird gespeichert, die Fahrt ist dann in der Liste mit «bitte prüfen» markiert. Der erlaubte Bereich wird nicht angezeigt.</p>
+    <label>Rückfrage ab so vielen Kilometern seit der letzten Fahrt<input name="km" type="number" inputmode="numeric" min="1" max="100000" step="1" value="${maxKm()}" ${ok ? '' : 'disabled'} required></label>
+    <p class="mute" style="font-size:14px;margin:-6px 0 10px">Ein Stand tiefer als der letzte löst immer die Rückfrage aus. Standard ${nf(MAXKM0)} km.</p>
+    <label>Rückfrage ab so vielen Litern getankt<input name="l" type="number" inputmode="numeric" min="1" max="1000" step="1" value="${maxLiter()}" ${ok ? '' : 'disabled'} required></label>
+    <p class="mute" style="font-size:14px;margin:-6px 0 10px">Standard ${nf(MAXL0)} Liter.</p>
+    ${ok ? '' : '<p class="mute">Deine Rolle darf diese Einstellungen nicht ändern.</p>'}
+    <p class="err" id="gErr"></p>
+    <div class="row"><button type="button" data-a="ab">${ok ? 'Abbrechen' : 'Schliessen'}</button>${ok ? '<button class="pri">Speichern</button>' : ''}</div></form>`);
+  const f = $('#fGr'); f.querySelector('[data-a="ab"]').onclick = zu;
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const km = Math.round(+f.km.value), l = Math.round(+f.l.value);
+    if (!(km >= 1 && km <= 100000) || !(l >= 1 && l <= 1000)) return $('#gErr').textContent = 'Bitte Kilometer (1–100 000) und Liter (1–1000) angeben.';
+    try { await F.setDoc(F.doc(fs, 'config', 'fahrtenbuch'), { maxKm: km, maxLiter: l, upd: Date.now(), by: who() }, { merge: true }); zu(); msg('Gespeichert.'); }
+    catch (err) { $('#gErr').textContent = err && err.code === 'permission-denied' ? 'Keine Berechtigung.' : 'Speichern fehlgeschlagen.'; }
+  };
+});
+
 /* ---------- QR-Codes ---------- */
 const token = () => { const b = crypto.getRandomValues(new Uint8Array(18)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const linkVon = c => new URL('fahrt.html?c=' + encodeURIComponent(c.id), location.href).href;
@@ -295,7 +324,7 @@ const org = () => (window.FWPlattform && FWPlattform.kurz()) || (S.stamm && S.st
 async function codeErstellen(id) {
   const f = fahrzeuge().find(x => x.id === id); if (!f) return null;
   const alt = S.codes.filter(c => c.fz === id);
-  const c = { id: token(), fz: id, name: f.name, typ: f.info || f.typ || '', kraftstoff: kraftstoff(id), org: org(), namen: namen(), aktiv: true, t: Date.now(), by: who() };
+  const c = { id: token(), fz: id, name: f.name, typ: f.info || f.typ || '', kraftstoff: kraftstoff(id), org: org(), namen: namen(), maxKm: maxKm(), maxLiter: maxLiter(), aktiv: true, t: Date.now(), by: who() };
   const last = verlauf(id).pop(); if (last && Number.isFinite(+last.km)) { c.km = +last.km; c.kmT = last.t; }
   const { id: cid, ...data } = c;
   await F.setDoc(F.doc(fs, 'fb_codes', cid), data);
@@ -306,13 +335,14 @@ async function codeErstellen(id) {
 /* Namensliste und Fahrzeugname in den QR-Codes aktuell halten (Handys ohne Login lesen nur diese Kopie) */
 let abgl = 0;
 function namenAbgleichen() {
-  if (!S.stamm || !S.codes.length || !darf('qr')) return;
+  if (!S.stamm || !S.codes.length || !darf('qr') || !S.setGeladen) return;
   clearTimeout(abgl); abgl = setTimeout(() => {
     const nl = namen(), sig = JSON.stringify(nl);
     for (const c of S.codes) {
       const f = fahrzeuge().find(x => x.id === c.fz && !x.alt); const upd = {};
       if (nl.length && JSON.stringify(c.namen || []) !== sig) upd.namen = nl;
       if (f && f.name !== c.name) upd.name = f.name;
+      if (c.maxKm !== maxKm()) upd.maxKm = maxKm(); if (c.maxLiter !== maxLiter()) upd.maxLiter = maxLiter();
       if (S.geladen) { const last = verlauf(c.fz).filter(x => Number.isFinite(+x.km)).pop(); const km = last ? Math.round(+last.km) : null;
         if (km != null && (c.km !== km || c.kmT !== last.t)) { upd.km = km; upd.kmT = Math.round(last.t); } }
       if (Object.keys(upd).length) F.updateDoc(F.doc(fs, 'fb_codes', c.id), upd).catch(e => console.warn(e));

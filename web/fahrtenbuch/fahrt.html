@@ -72,7 +72,9 @@ button.link{background:none;border:0;color:var(--g);font-size:16px;min-height:40
         <div class="yn" style="grid-template-columns:1fr"><button type="button" id="bKmJa">Ja, Kilometerstand ist korrekt</button><button type="button" id="bKmKorr">Nein, neue Angabe</button></div>
       </div></div>
     <div class="q"><b>3 · Getankt?</b><div class="yn" data-yn="tank"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div>
-      <div id="literBox" hidden style="margin-top:10px"><span class="mute" id="literL">Wie viel Liter?</span><div class="unit"><input id="liter" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 48,5"><span>Liter</span></div></div></div>
+      <div id="literBox" hidden style="margin-top:10px"><span class="mute" id="literL">Wie viel Liter?</span><div class="unit"><input id="liter" type="text" inputmode="decimal" maxlength="7" placeholder="z. B. 48,5"><span>Liter</span></div>
+        <div id="lOkBox" hidden style="margin-top:10px"><p class="hint w" style="margin:0 0 8px">Das ist eine sehr grosse Menge. Ist dein Eintrag korrekt?</p>
+          <div class="yn" style="grid-template-columns:1fr"><button type="button" id="bLJa">Ja, Literzahl ist korrekt</button><button type="button" id="bLKorr">Nein, neue Angabe</button></div></div></div></div>
     <div class="q"><b>4 · Aussen gereinigt?</b><div class="yn" data-yn="aussen"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div></div>
     <div class="q"><b>5 · Innen gereinigt?</b><div class="yn" data-yn="innen"><button type="button" data-v="1">Ja</button><button type="button" data-v="0">Nein</button></div></div>
     <div class="q"><b>6 · Noch etwas zu melden? <span class="mute">(freiwillig)</span></b><textarea id="text" maxlength="500" placeholder="z. B. Schaden, Mangel, Material fehlt …"></textarea></div>
@@ -82,7 +84,7 @@ button.link{background:none;border:0;color:var(--g);font-size:16px;min-height:40
   <div id="done" class="done" hidden><div class="ok">✓</div><h2>Danke, gespeichert!</h2><div class="sum" id="sum"></div><button type="button" id="bNochmal">Weitere Fahrt erfassen</button></div>
 </main>
 <script src="config.js?v=1.0.0"></script>
-<script type="module" src="fahrt.js?v=1.4.0"></script>
+<script type="module" src="fahrt.js?v=1.5.0"></script>
 <script src="../shared/fwhintergrund.js?v=11"></script>
 </body>
 </html>
