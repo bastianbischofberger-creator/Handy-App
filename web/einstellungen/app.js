@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.40.0';
+const VERSION = '1.41.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -202,7 +202,7 @@ function render() {
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pStart').hidden = S.tab !== 'start'; $('#pHg').hidden = S.tab !== 'hg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
   $('#pWorte').hidden = S.tab !== 'worte'; if (window.FWDiktat) $('#cW').textContent = FWDiktat.parseList(FWDiktat.words()).length || '';
-  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pEL').hidden = S.tab !== 'el'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
+  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pFb').hidden = S.tab !== 'fahrtenbuch'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pEL').hidden = S.tab !== 'el'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
   $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
   $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
   if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
@@ -214,6 +214,7 @@ function render() {
   if (S.tab === 'alarmstufen') return renderAlarm();
   if (S.tab === 'worte') return renderWorte();
   if (S.tab === 'benutzer') return renderBenutzer();
+  if (S.tab === 'fahrtenbuch') { if (!fbEd && window.FWFbFragen && fs) fbEd = FWFbFragen.editor($('#fbEd2'), { F, fs, darf: true, who: () => (S.user && S.user.email) || '', msg }); return; }
   if (S.tab === 'plaene') return renderPlanR();
   if (S.tab === 'teilen') return renderTeilen();
   if (S.tab === 'wiki') return renderWiki();
@@ -697,6 +698,7 @@ $('#fWiki').addEventListener('submit', async e => {
   el.textContent = '✓ Gespeichert: das Wiki heisst jetzt «' + FWPlattform.wiki() + '» (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)'; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 /* Einsatzpläne: Standard-Distanz (Firestore config/plaene, Recht «Einsatzpläne › Pläne hinzufügen und bearbeiten») */
+let fbEd = null;   // Fahrtenbuch: Fragen + Grenzen (shared/fwfbfragen.js), einmal erstellt, bleibt live
 const planMay = () => !window.FWZugriff || FWZugriff.darf('plaene', 'bearbeiten');
 function renderPlanR() {
   const n = $('#planR'); if (!n) return; const ok = !!S.user && planMay();

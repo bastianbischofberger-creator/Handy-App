@@ -85,6 +85,7 @@
       { id: 'bearbeiten', name: 'Fahrten nachtragen, korrigieren und löschen', standard: true },
       { id: 'qr', name: 'QR-Codes und Fahrzeug-Einstellungen verwalten (Kraftstoff, Anfangsstand)', standard: true },
       // Bastian 2026-12-28: bestätigte Rückfragen (Km-Stand/Liter) als Meldung «Zu prüfen» – die Rolle teilt er selbst zu
+      { id: 'fragen', name: 'Fragen beim Erfassen und Grenzwerte (Kilometer, Liter) verwalten – gleich wie in Einstellungen', standard: false },
       { id: 'pruefen', name: 'Meldungen «Zu prüfen» erhalten und erledigen (Km-Stand oder Liter trotz Rückfrage bestätigt)', standard: false }
     ] },
     // Materialverwaltung: Meldungen (Schaden/Verlust) und QR-Codes drucken (Atemschutz pro Person, Fahrzeuge, Büro Materialwart).
