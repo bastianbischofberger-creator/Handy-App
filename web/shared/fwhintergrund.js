@@ -529,9 +529,11 @@
   function start() {
     const css = document.createElement('style');
     css.textContent = '#fwhg{position:fixed;inset:0;z-index:-1;pointer-events:none}#fwhg svg{display:block}' +
-      'html.fwhg{background:var(--bg)}html.fwhg body{background:transparent}html.fwhg{--tile:light-dark(rgba(244,244,243,.86),rgba(27,30,33,.86))}' +
+      'html.fwhg{background:var(--bg,var(--fwhg-bg,#efedea))}html.fwhg body{background:transparent}html.fwhg{--tile:light-dark(rgba(244,244,243,.86),rgba(27,30,33,.86))}' +
       (START ? '' : '#fwhg>svg{opacity:.6}');   // in den Apps blasser: Lesbarkeit im Einsatz geht vor
     document.head.appendChild(css);
+    // Seiten ohne --bg (z. B. QR-Seiten mit farbigem Grund): bisherige Farbe des body bleibt unter dem Motiv
+    try { const bg = getComputedStyle(document.body).backgroundColor; if (bg) document.documentElement.style.setProperty('--fwhg-bg', bg); } catch (e) {}
     zeichnen();
     addEventListener('resize', () => { clearTimeout(tl); tl = setTimeout(zeichnen, 250); });
     addEventListener('fwplattform', () => zeichnen());   // neue Einstellungen der Feuerwehr angekommen

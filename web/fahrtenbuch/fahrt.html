@@ -16,6 +16,7 @@
 *{box-sizing:border-box}[hidden]{display:none !important}
 body{margin:0;min-height:100vh;background:var(--g);color:var(--ink);font:17px/1.4 Barlow,system-ui,sans-serif;display:flex;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 12px 24px}
 .card{width:min(520px,100%);background:#fff;border-radius:18px;padding:18px 18px 22px;align-self:flex-start;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.gruss{margin:0 0 8px;font:600 22px/1.15 "Barlow Condensed",Barlow,sans-serif;color:var(--g)}
 .hd{display:flex;align-items:center;gap:12px;margin-bottom:12px}.hd img{width:54px;height:56px;object-fit:contain}
 h1{font:600 23px/1.1 "Barlow Condensed",sans-serif;margin:0}h1 small{display:block;font:500 14px Barlow,sans-serif;color:var(--mute)}
 .fz{background:#e9f3ec;border:3px solid var(--g);border-radius:12px;padding:10px 14px;margin-bottom:14px}
@@ -46,6 +47,7 @@ button.link{background:none;border:0;color:var(--g);font-size:16px;min-height:40
 </head>
 <body>
 <main class="card">
+  <p class="gruss" id="gruss" hidden></p>
   <div class="hd"><img src="logo.png" data-fw-logo alt=""><h1>Fahrtenbuch<small id="org">Feuerwehr</small></h1></div>
   <p id="msg">Lädt …</p>
   <div id="wahl" hidden>
@@ -77,6 +79,7 @@ button.link{background:none;border:0;color:var(--g);font-size:16px;min-height:40
   <div id="done" class="done" hidden><div class="ok">✓</div><h2>Danke, gespeichert!</h2><div class="sum" id="sum"></div><button type="button" id="bNochmal">Weitere Fahrt erfassen</button></div>
 </main>
 <script src="config.js?v=1.0.0"></script>
-<script type="module" src="fahrt.js?v=1.1.0"></script>
+<script type="module" src="fahrt.js?v=1.2.0"></script>
+<script src="../shared/fwhintergrund.js?v=11"></script>
 </body>
 </html>
