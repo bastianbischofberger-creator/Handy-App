@@ -13,7 +13,7 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout
 const code = new URLSearchParams(location.search).get('c') || '';
 const KEY = 'fb-lenker';
 let F, fs, uid, C = null, wer = '';
-const MAXKM = 500;   // mehr km seit der letzten Fahrt sind nicht erlaubt (Bastian 2026-12-28)
+const MAXKM = 500;   // tiefer oder mehr km seit der letzten Fahrt: Rückfrage (Bastian 2026-12-28)
 try { wer = localStorage.getItem(KEY) || ''; } catch (e) {}
 if (window.FWPlattform) $('#org').textContent = FWPlattform.kurz();
 /* Begrüssung wie auf der Startseite, aber ohne Namen (Bastian 28.12.): gleiche Zeiten 4–11 / 11–13 / 13–17 / 17–4 Uhr */
@@ -46,7 +46,6 @@ async function boot() {
   $('#fzN').textContent = C.name; $('#fzT').textContent = [C.typ, C.kraftstoff].filter(Boolean).join(' · ');
   $('#literL').textContent = `Wie viel Liter ${C.kraftstoff || 'Kraftstoff'}?`;
   if (wer && !(C.namen || []).includes(wer)) wer = '';
-  kmHinweis();
   zeigWer();
   /* Ein Code pro Fahrzeug (Bastian 2026-12-23): zuerst die Auswahl Fahrtenbuch oder Schaden-/Verlustmeldung */
   $('#wFzN').textContent = C.name; $('#aMeld').href = '../material/melden.html?c=' + encodeURIComponent(code);
@@ -55,11 +54,14 @@ async function boot() {
 $('#bFahrt').addEventListener('click', () => { $('#wahl').hidden = true; $('#fForm').hidden = false; scrollTo(0, 0); });
 $('#bWahl').addEventListener('click', () => { $('#fForm').hidden = true; $('#done').hidden = true; $('#wahl').hidden = false; scrollTo(0, 0); });
 
-/* Hinweis unter dem Km-Feld: letzter Stand und erlaubter Bereich */
-function kmHinweis() {
-  const ok = Number.isFinite(C.km);
-  $('#kmH').textContent = ok ? `Letzter erfasster Stand: ${nf(C.km)} km${C.kmT ? ' (' + dmy(C.kmT) + ')' : ''}. Möglich: ${nf(C.km)} bis ${nf(C.km + MAXKM)} km.` : '';
-}
+/* Km-Stand tiefer als der letzte oder über 500 km mehr (Bastian 28.12.): nur eine Rückfrage, ohne den erlaubten Bereich zu nennen.
+   «Ja, Kilometerstand ist korrekt» speichert trotzdem (in der App dann «bitte prüfen»), «Nein, neue Angabe» zurück ins Feld. */
+let kmOk = '';
+const kmFalsch = km => !!C && Number.isFinite(C.km) && (km < C.km || km - C.km > MAXKM);
+const kmFrageWeg = () => { $('#kmOkBox').hidden = true; };
+$('#bKmJa').addEventListener('click', () => { kmOk = String(Math.round(+$('#km').value)); kmFrageWeg(); $('#fForm').requestSubmit(); });
+$('#bKmKorr').addEventListener('click', () => { kmOk = ''; kmFrageWeg(); fehler(''); $('#km').focus(); $('#km').select(); });
+$('#km').addEventListener('input', () => { kmOk = ''; kmFrageWeg(); });
 
 /* ---------- 1 · Name ---------- */
 function zeigWer() {
@@ -92,11 +94,9 @@ $('#fForm').addEventListener('submit', async e => {
   if (!wer) return fehler('Bitte zuerst deinen Namen antippen.');
   const km = Math.round(+$('#km').value);
   if (!$('#km').value.trim() || !Number.isFinite(km) || km < 0 || km > 2000000) return fehler('Bitte den Kilometerstand eintragen.');
-  /* Bastian 28.12.: nie tiefer als der letzte Stand und höchstens 500 km mehr – keine Ausnahme per «nochmals tippen».
-     Ist der letzte Stand selbst falsch, korrigiert ihn das Kommando in der App (Fahrt ändern/löschen). */
-  if (Number.isFinite(C.km)) {
-    if (km < C.km) return fehler(`Der Stand darf nicht tiefer sein als der letzte erfasste Stand (${nf(C.km)} km). Bitte nochmals am Tacho ablesen.`);
-    if (km - C.km > MAXKM) return fehler(`Das wären ${nf(km - C.km)} km seit der letzten Fahrt – mehr als ${nf(MAXKM)} km geht nicht. Bitte den Stand prüfen. Stimmt er trotzdem, beim Kommando melden.`);
+  if (kmFalsch(km) && kmOk !== String(km)) {
+    $('#kmFrage').textContent = km < C.km ? 'Du unterschreitest den letzten Kilometerstand. Ist dein Eintrag korrekt?' : 'Das sind mehr als 500 km seit der letzten Fahrt. Ist dein Eintrag korrekt?';
+    $('#kmOkBox').hidden = false; $('#kmOkBox').scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
   }
   if (yn.tank === undefined) return fehler('Bitte angeben, ob getankt wurde.');
   let liter = 0;
@@ -117,10 +117,9 @@ $('#fForm').addEventListener('submit', async e => {
   } finally { btn.disabled = false; btn.textContent = 'Fahrt speichern'; }
 });
 $('#bNochmal').addEventListener('click', () => {
-  $('#km').value = ''; $('#liter').value = ''; $('#text').value = '';
+  $('#km').value = ''; $('#liter').value = ''; $('#text').value = ''; kmOk = ''; kmFrageWeg();
   for (const k of Object.keys(yn)) delete yn[k];
   document.querySelectorAll('[data-yn] button').forEach(b => b.classList.remove('on')); $('#literBox').hidden = true;
-  kmHinweis();
   $('#done').hidden = true; $('#fForm').hidden = false; scrollTo(0, 0);
 });
 boot();
