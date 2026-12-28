@@ -4,7 +4,7 @@
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=8"></script>
-<script src="../shared/fwzugriff.js?v=41" data-app="fahrtenbuch"></script>
+<script src="../shared/fwzugriff.js?v=42" data-app="fahrtenbuch"></script>
 <script src="../shared/fwfs.js?v=5"></script>
 <script src="../shared/fwplattform.js?v=13"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -110,6 +110,16 @@ dialog h2{margin-bottom:12px}
 .qrbig svg{width:min(300px,70vw);height:auto}
 .link{word-break:break-all;font-size:13px;color:var(--mute)}
 #print{display:none}
+.lbl{font-size:14px;font-weight:700;color:var(--mute);margin:12px 0 6px;display:flex;align-items:center;gap:8px}
+.lbl .klein{min-height:30px;padding:2px 10px;font-size:13.5px}
+.exp .sp{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 10px}
+label.ck{display:flex;align-items:center;gap:8px;margin:0;padding:6px 0;color:var(--ink);font-size:15px;font-weight:500}
+label.ck input{width:22px;height:22px;min-height:0;margin:0;flex:none}
+#dlg:has(.exp){width:min(720px,96vw)}
+.aus .chips select{width:auto;margin:0}
+h2.aush{margin:18px 0 10px}h2.aush.neu{border-top:2px solid var(--line);padding-top:14px}
+h3.aust,summary.aust{font:700 20px/1.1 "Barlow Condensed",sans-serif;margin:0 0 8px}summary.aust{cursor:pointer;min-height:32px;margin:0}details[open] summary.aust{margin-bottom:8px}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 @media print{
   @page{size:A4;margin:12mm}
   body{background:#fff}
@@ -134,14 +144,16 @@ dialog h2{margin-bottom:12px}
     <div class="tabs" id="tabs">
       <button type="button" data-v="alle" class="on">Alle Fahrzeuge</button>
       <button type="button" data-v="qr" id="tQr">QR-Codes</button>
+      <button type="button" data-v="aus" id="tAus" hidden>Auswertung</button>
     </div>
     <select id="jahr" aria-label="Jahr"></select>
-    <button type="button" id="bCsv" title="Alle Fahrten des Jahres als Tabelle (Excel) herunterladen">Tabelle (CSV)</button>
+    <button type="button" id="bExp" title="Fahrten als Excel, PDF, Word oder Text herunterladen" hidden>Exportieren</button>
   </div>
   <p class="mute" id="noStamm" hidden>Noch keine Fahrzeuge in den Grunddaten. Fahrzeuge erfasst man in <a href="../einstellungen/">Einstellungen</a> › Grunddaten › Fahrzeuge.</p>
   <section id="vAlle"></section>
   <section id="vFz" hidden></section>
   <section id="vQr" class="card" hidden></section>
+  <section id="vAus" hidden></section>
 </main>
 <dialog id="dlg"><div id="dlgIn"></div></dialog>
 <div id="print"></div>
@@ -160,7 +172,9 @@ dialog h2{margin-bottom:12px}
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
 <script src="../shared/fwfbfragen.js?v=2"></script>
-<script type="module" src="app.js?v=1.7.0&amp;fs=1"></script>
+<script src="export.js?v=1"></script>
+<script src="auswertung.js?v=1"></script>
+<script type="module" src="app.js?v=1.8.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=11"></script>
 </body>
 </html>

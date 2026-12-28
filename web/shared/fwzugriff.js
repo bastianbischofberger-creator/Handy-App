@@ -86,7 +86,10 @@
       { id: 'qr', name: 'QR-Codes und Fahrzeug-Einstellungen verwalten (Kraftstoff, Anfangsstand)', standard: true },
       // Bastian 2026-12-28: bestätigte Rückfragen (Km-Stand/Liter) als Meldung «Zu prüfen» – die Rolle teilt er selbst zu
       { id: 'fragen', name: 'Fragen beim Erfassen und Grenzwerte (Kilometer, Liter) verwalten – gleich wie in Einstellungen', standard: false },
-      { id: 'pruefen', name: 'Meldungen «Zu prüfen» erhalten und erledigen (Km-Stand oder Liter trotz Rückfrage bestätigt)', standard: false }
+      { id: 'pruefen', name: 'Meldungen «Zu prüfen» erhalten und erledigen (Km-Stand oder Liter trotz Rückfrage bestätigt)', standard: false },
+      // Bastian 2026-12-28: Export (Excel, PDF, Word, Text) und Auswertung pro Fahrzeug / Person – die Rollen teilt er selbst zu
+      { id: 'export', name: 'Fahrten exportieren (Excel, PDF, Word, Text)', standard: false },
+      { id: 'auswertung', name: 'Auswertungen pro Fahrzeug oder Person (mit PDF)', standard: false }
     ] },
     // Materialverwaltung: Meldungen (Schaden/Verlust) und QR-Codes drucken (Atemschutz pro Person, Fahrzeuge, Büro Materialwart).
     // Melden geht per QR-Code ohne Login (melden.html, nicht gesperrt). Fahrzeug-Codes = dieselben wie im Fahrtenbuch.

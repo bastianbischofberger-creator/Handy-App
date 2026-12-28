@@ -8,7 +8,7 @@
    - config/fahrtenbuch { fz: { [Fahrzeug-ID]: { kraftstoff, startKm } } }
    Gefahrene Kilometer = Kilometerstand minus Stand der vorherigen Fahrt desselben Fahrzeugs (erste Fahrt: Anfangsstand).
    Erfassen ohne Login: fahrt.html (fahrt.js). */
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -137,8 +137,12 @@ function render() {
   $('#vAlle').hidden = !(S.view === 'alle' && !S.fz);
   $('#vFz').hidden = !S.fz;
   $('#vQr').hidden = !(S.view === 'qr' && !S.fz);
-  $('#bCsv').hidden = S.view === 'qr' && !S.fz;
-  if (S.fz) renderFz(); else if (S.view === 'qr') renderQr(); else renderAlle();
+  $('#tAus').hidden = !darf('auswertung');
+  if (S.view === 'aus' && !darf('auswertung')) S.view = 'alle';
+  $('#vAus').hidden = !(S.view === 'aus' && !S.fz);
+  $('#bExp').hidden = !darf('export');
+  $('#jahr').hidden = S.view === 'aus' && !S.fz;
+  if (S.fz) renderFz(); else if (S.view === 'qr') renderQr(); else if (S.view === 'aus') renderAus(); else renderAlle();
 }
 const kpis = s => `<div class="kpi">
   <div><small>Fahrten</small><b>${nf(s.n)}</b></div>
@@ -412,17 +416,51 @@ $('#vQr').addEventListener('click', e => {
   else if (a) drucken(fahrzeuge().map(f => codeVon(f.id)).filter(Boolean));
 });
 
-/* ---------- Tabelle (CSV, für Excel) ---------- */
-$('#bCsv').addEventListener('click', () => {
-  const fzs = S.fz ? fahrzeuge().filter(f => f.id === S.fz) : fahrzeuge();
-  const rows = [['Datum', 'Zeit', 'Fahrzeug', 'Lenker', 'Km-Stand', 'Gefahrene km', 'Getankt (Liter)', 'Kraftstoff', 'Aussen gereinigt', 'Innen gereinigt', 'Weitere Fragen', 'Bemerkung', 'Hinweis', 'Erfasst']];
-  const all = []; for (const f of fzs) for (const r of imJahr(verlauf(f.id), S.jahr)) all.push([f, r]);
-  all.sort((a, b) => a[1].t - b[1].t);
-  for (const [f, r] of all) rows.push([dmy(r.t), hm(r.t), f.name, r.fahrer, r.km, r.diff ?? '', r.liter > 0 ? String(r.liter).replace('.', ',') : '', kraftstoff(f.id), r.aussen ? 'Ja' : 'Nein', r.innen ? 'Ja' : 'Nein', antTxt(r), r.text || '', r.flag || '', r.src === 'app' ? 'nachgetragen' : 'QR-Code']);
-  const csv = '\ufeff' + rows.map(r => r.map(v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(';')).join('\r\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = `Fahrtenbuch_${S.jahr}${S.fz ? '_' + fzName(S.fz).replace(/[^A-Za-z0-9äöüÄÖÜ-]+/g, '_') : ''}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+/* ---------- Export (Excel, PDF, Word, Text) und Auswertung – Bastian 2026-12-28, eigene Rechte «export» / «auswertung» ---------- */
+/* Art der Fahrt: Antwort der festen Frage «fahrtart»; ist die neue Regel noch nicht veröffentlicht, steht sie vorne in der Bemerkung */
+const fahrtArt = r => { const a = r.antworten && r.antworten.fahrtart && r.antworten.fahrtart.a; if (a) return String(a); const m = /Art der Fahrt\?\s*([^·\n]+)/.exec(r.text || ''); return m ? m[1].trim() : ''; };
+const antwortWert = x => !x ? '' : typeof x.a === 'boolean' ? (x.a ? 'Ja' : 'Nein') : x.a == null || x.a === '' ? '' : String(x.a).replace('.', ',') + (x.e ? ' ' + x.e : '');
+const jn = v => v ? 'Ja' : 'Nein';
+const alleZeilen = ids => ids.flatMap(id => verlauf(id));
+function exportSpalten() {
+  const sp = [
+    { id: 'datum', label: 'Datum', art: 'datum', fix: true, get: r => r.t },
+    { id: 'fz', label: 'Fahrzeug', art: 'text', fix: true, get: r => fzName(r.fz, r.name) },
+    { id: 'zeit', label: 'Zeit', art: 'text', get: r => hm(r.t) },
+    { id: 'fahrer', label: 'Lenker', art: 'text', get: r => r.fahrer || '' },
+    { id: 'fahrtart', label: 'Art der Fahrt', art: 'text', get: fahrtArt },
+    { id: 'km', label: 'Km-Stand', art: 'zahl', get: r => Number.isFinite(+r.km) ? +r.km : '' },
+    { id: 'vorher', label: 'Km-Stand davor', art: 'zahl', get: r => r.vorher ?? '' },
+    { id: 'diff', label: 'Gefahrene km', art: 'zahl', get: r => r.diff ?? '' },
+    { id: 'liter', label: 'Getankt (Liter)', art: 'zahl', get: r => r.liter > 0 ? +r.liter : '' },
+    { id: 'kraftstoff', label: 'Kraftstoff', art: 'text', get: r => kraftstoff(r.fz) },
+    { id: 'aussen', label: 'Aussen gereinigt', art: 'text', get: r => jn(r.aussen) },
+    { id: 'innen', label: 'Innen gereinigt', art: 'text', get: r => jn(r.innen) }
+  ];
+  // Antworten auf selbst angelegte Fragen: je Frage eine Spalte (auch gelöschte Fragen bleiben lesbar)
+  const fr = new Map();
+  for (const q of FWFbFragen.alle(FWFbFragen.cfg(S.set).fragen)) if (!q.key) fr.set(q.id, q.text);
+  for (const r of S.fahrten) for (const [id, x] of Object.entries(r.antworten || {})) if (id !== 'fahrtart' && x && !fr.has(id)) fr.set(id, x.f || 'Frage');
+  for (const [id, f] of fr) sp.push({ id: 'q_' + id, label: String(f).replace(/\?$/, ''), art: 'text', get: r => antwortWert(r.antworten && r.antworten[id]) });
+  sp.push(
+    { id: 'text', label: 'Bemerkung', art: 'text', get: r => r.text || '' },
+    { id: 'flag', label: 'Hinweis', art: 'text', get: r => r.flag || '' },
+    { id: 'pruef', label: 'Zu prüfen', art: 'text', get: r => istOffen(r) ? 'offen' : r.geprueft ? 'erledigt ' + dmy(r.geprueft.t) + (r.geprueft.by ? ' (' + r.geprueft.by + ')' : '') : '' },
+    { id: 'src', label: 'Erfasst', art: 'text', get: r => r.src === 'app' ? 'nachgetragen' + (r.by ? ' von ' + r.by : '') : 'QR-Code' },
+    { id: 'geaendert', label: 'Geändert', art: 'text', get: r => r.geaendert ? dmy(r.geaendert.t) + ' ' + hm(r.geaendert.t) + (r.geaendert.by ? ' (' + r.geaendert.by + ')' : '') : '' }
+  );
+  return sp;
+}
+const alleJahre = () => { const ys = new Set([new Date().getFullYear(), S.jahr]); for (const f of S.fahrten) ys.add(new Date(f.t).getFullYear()); return [...ys].sort((a, b) => b - a); };
+$('#bExp').addEventListener('click', () => {
+  if (!darf('export') || !window.FBExport) return;
+  FBExport.open({ fahrzeuge: fahrzeuge().map(f => ({ id: f.id, name: f.name })), zeilen: alleZeilen, spalten: exportSpalten(), jahre: alleJahre(), jahr: S.jahr, vorwahl: S.fz, org: org(), wer: who(), msg });
 });
+function renderAus() {
+  if (!darf('auswertung') || !window.FBAuswertung) { $('#vAus').innerHTML = '<p class="empty">Deine Rolle darf keine Auswertungen machen.</p>'; return; }
+  FBAuswertung.render($('#vAus'), { fahrzeuge: fahrzeuge().map(f => ({ id: f.id, name: f.name })), zeilen: alleZeilen, namen: namen(), art: fahrtArt,
+    antworten: r => Object.entries(r.antworten || {}).filter(([id]) => id !== 'fahrtart').map(([, x]) => x), jahre: alleJahre(), jahr: S.jahr, org: org(), wer: who(), msg });
+}
 
 /* ---------- Demo-Modus: Beispielfahrten, damit die Statistik etwas zeigt ---------- */
 let seeded = false;
