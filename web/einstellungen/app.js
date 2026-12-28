@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.41.0';
+const VERSION = '1.42.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -478,13 +478,13 @@ $('#fBild').addEventListener('submit', async e => {
 /* Startseite (Plattform › Startseite): welche App in welcher Gruppe (gross / Einsatz / Verwaltung) und in welcher Reihenfolge.
    Feld «kacheln» in config/plattform (JSON-Text { gross: [ids], einsatz: [ids], verwaltung: [ids] }), Auswertung in shared/fwplattform.js kacheln().
    Die Apps (Name, Symbol, Farbe, Standardgruppe) liest diese Seite direkt aus der Startseite, damit neue Kacheln von selbst hier erscheinen. */
-const KS_GR = [{ k: 'gross', l: 'Wichtigste (gross)', b: 'Gross' }, { k: 'einsatz', l: 'Einsatz', b: 'Einsatz' }, { k: 'verwaltung', l: 'Verwaltung', b: 'Verwaltung' }];
+const KS_GR = [{ k: 'gross', l: 'Wichtigste (gross)', b: 'Gross' }, { k: 'einsatz', l: 'Einsatz', b: 'Einsatz' }, { k: 'fu', l: 'Führungsunterstützung', b: 'FU' }, { k: 'verwaltung', l: 'Verwaltung', b: 'Verwaltung' }];
 async function ksLaden() {
   if (S.ksApps) return S.ksApps;
   const r = await fetch('../start/index.html', { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status);
   const doc = new DOMParser().parseFromString(await r.text(), 'text/html'), apps = {}, std = {};
   const idOf = h => { h = h.replace(/^\.\.\//, ''); return h === '#druck' ? 'kartendruck' : h.replace(/[#/].*$/, '') || 'lagekarte'; };
-  const box = { gross: '#gGross', einsatz: '#gEinsatz', verwaltung: '#gVerwaltung' };
+  const box = { gross: '#gGross', einsatz: '#gEinsatz', fu: '#gFu', verwaltung: '#gVerwaltung' };
   for (const g in box) std[g] = [...doc.querySelectorAll(box[g] + ' > a.tile')].map(a => {
     const id = idOf(a.getAttribute('href') || ''), h = a.querySelector('h2'), sym = a.querySelector('img.sym');
     const hc = h && h.cloneNode(true); if (hc) for (const x of hc.querySelectorAll('small, .tag')) x.remove();
@@ -501,11 +501,12 @@ function ksAkt() { const A = S.ksApps; return S.ksE || FWPlattform.kacheln(A.std
 async function renderKs() {
   const box = $('#ksList'); $('#ksSave').disabled = $('#ksStd').disabled = !S.user;
   if (!S.ksApps) { try { await ksLaden(); } catch (x) { box.innerHTML = '<p class="err">Die Apps der Startseite lassen sich gerade nicht laden. Bitte Internet prüfen und die Seite neu öffnen.</p>'; return; } }
-  const A = S.ksApps, o = ksAkt(), dis = S.user ? '' : ' disabled';
+  const A = S.ksApps, o = ksAkt(), dis = S.user ? '' : ' disabled', fest = FWPlattform.KACHELN_FEST || [], nf = o.gross.filter(id => fest.includes(id)).length;
   box.innerHTML = KS_GR.map(g => `<div class="ksg"><div class="sec">${esc(g.l.toUpperCase())} · ${o[g.k].length}</div><ul class="lst ksl" data-g="${g.k}">`
-    + (o[g.k].length ? o[g.k].map((id, i) => { const a = A.apps[id];
+    + (o[g.k].length ? o[g.k].map((id, i) => { const a = A.apps[id], fi = fest.indexOf(id);
+      if (fi >= 0) return `<li data-id="${esc(id)}" class="ksfest"><span class="ki" style="--kc:${esc(a.c)}">${a.sym ? `<img src="${esc(a.sym)}" alt="">` : ''}</span><span class="kn">${esc(a.n)}</span><span class="mute">immer Platz ${fi + 1}</span></li>`;
       return `<li data-id="${esc(id)}"><span class="ki" style="--kc:${esc(a.c)}">${a.sym ? `<img src="${esc(a.sym)}" alt="">` : ''}</span><span class="kn">${esc(a.n)}</span>`
-        + `<span class="kp"><button type="button" data-a="auf" aria-label="${esc(a.n)} nach oben"${i ? dis : ' disabled'}>▲</button><button type="button" data-a="ab" aria-label="${esc(a.n)} nach unten"${i < o[g.k].length - 1 ? dis : ' disabled'}>▼</button></span>`
+        + `<span class="kp"><button type="button" data-a="auf" aria-label="${esc(a.n)} nach oben"${i > (g.k === 'gross' ? nf : 0) ? dis : ' disabled'}>▲</button><button type="button" data-a="ab" aria-label="${esc(a.n)} nach unten"${i < o[g.k].length - 1 ? dis : ' disabled'}>▼</button></span>`
         + `<span class="kw" role="radiogroup" aria-label="Gruppe von ${esc(a.n)}">${KS_GR.map(x => `<button type="button" role="radio" data-zu="${x.k}" aria-checked="${x.k === g.k}" class="${x.k === g.k ? 'on' : ''}"${dis}>${x.b}</button>`).join('')}</span></li>`; }).join('')
       : '<li class="mute">Keine App in dieser Gruppe – die Gruppe ist auf der Startseite ausgeblendet.</li>') + '</ul></div>').join('');
 }
@@ -516,6 +517,7 @@ $('#ksList').addEventListener('click', e => {
   else if (b.dataset.a === 'ab' && i < l.length - 1) [l[i + 1], l[i]] = [l[i], l[i + 1]];
   else if (b.dataset.zu && b.dataset.zu !== g) { l.splice(i, 1); o[b.dataset.zu].push(id); }
   else return;
+  S.ksE = FWPlattform.kacheln(S.ksApps.std, S.ksE);
   $('#ksErr').textContent = 'Noch nicht gespeichert.'; $('#ksErr').style.color = ''; renderKs();
 });
 async function ksSpeichern(o, okText) {
