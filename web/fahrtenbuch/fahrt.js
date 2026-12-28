@@ -15,6 +15,12 @@ const KEY = 'fb-lenker';
 let F, fs, uid, C = null, wer = '', bestaetigt = '';
 try { wer = localStorage.getItem(KEY) || ''; } catch (e) {}
 if (window.FWPlattform) $('#org').textContent = FWPlattform.kurz();
+/* Begrüssung wie auf der Startseite, aber ohne Namen (Bastian 28.12.): gleiche Zeiten 4–11 / 11–13 / 13–17 / 17–4 Uhr */
+function gruss() {
+  const h = new Date().getHours(), g = $('#gruss'); if (!g) return;
+  g.textContent = h >= 4 && h < 11 ? 'Guten Morgen' : h >= 11 && h < 13 ? 'Mahlzeit' : h >= 13 && h < 17 ? 'Hallo' : 'Guten Abend'; g.hidden = false;
+}
+gruss(); setInterval(gruss, 60000);
 
 async function boot() {
   if (!/^[A-Za-z0-9_-]{16,40}$/.test(code)) return msg('Ungültiger Link – bitte den QR-Code im Fahrzeug nochmals scannen.');
