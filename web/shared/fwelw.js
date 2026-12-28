@@ -67,6 +67,10 @@
     const state = () => ({ cfg: S.cfg, list: S.list, cur: S.cur, E: S.E, bi: S.src.bi || null, fotos: S.src.fotos || [], lastT: S.lastT, err: S.err, data: build() });
 
     subs.push(F.onSnapshot(F.doc(fs, 'config', 'elw'), d => { S.cfg = d.exists() ? d.data() : null; pick(); later(true); }, e => { S.err = e && e.code || 'Fehler'; emit(); }));
+    // Geortete Fahrzeuge + Einsatzleiter (Bastian 2026-12-28): mit der Lageskizze auf den Bildschirm (shared/fwortkarte.js zeichnet)
+    S.ort = { pos: {}, cfg: {} };
+    subs.push(F.onSnapshot(F.doc(fs, 'ad_state', 'ma-pos'), d => { S.ort.pos = d.exists() ? d.data() : {}; later(); }, soft));
+    subs.push(F.onSnapshot(F.doc(fs, 'ad_state', 'ma-cfg'), d => { S.ort.cfg = d.exists() ? d.data() : {}; later(); }, soft));
     subs.push(F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); pick(); later(); }, soft));
 
     function pick() {
@@ -215,6 +219,10 @@
         if (dr && f.has('skizze')) d.skizze = JSON.stringify(dr);
         if (dr && f.has('ap')) d.ap = teilAp(dr);
       }
+      if (f.has('skizze') && S.ort) { const now = Date.now(), p = {};
+        for (const [id, x] of Object.entries(S.ort.pos || {})) if (x && !x.aus && typeof x.lat === 'number' && typeof x.lng === 'number' && x.t && now - x.t < 12 * 3600e3)
+          p[id] = { lat: x.lat, lng: x.lng, t: x.t, name: String(x.name || '').slice(0, 40), sym: String(x.sym || '').slice(0, 12) };
+        if (Object.keys(p).length) d.ort = { pos: p, cfg: { orange: +S.ort.cfg.orange || 0, rot: +S.ort.cfg.rot || 0 } }; }
       if (f.has('asue')) { const a = teilAsue(); if (a) d.asue = a; }
       if (f.has('pend')) { const p = teilPend(); if (p) d.pend = p; }
       if (f.has('mittel')) { const m = teilMittel(); if (m) d.mittel = m; }

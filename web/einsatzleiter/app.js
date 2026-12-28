@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.68.0';
+const VERSION = '1.69.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -213,7 +213,7 @@ function einzigAuf() {
 }
 const istFw = k => { const FW = fwRead(); return !!FW && (FW.el_id === k || 'fw' + FW.t === k); };
 const neuster = () => S.list.find(e => e.id !== S.key && frisch(e)) || null;
-function zu() { elOrtStop(); ntOpen(null); ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF', 'ap'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.ap = null; S.key = null; LP.set('cur', null); $('#elNeu').hidden = true; }
+function zu() { ntOpen(null); ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF', 'ap'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.ap = null; S.key = null; LP.set('cur', null); $('#elNeu').hidden = true; }
 function beendetWeg() {
   if (!S.E || !S.E.closed || S.E._key !== S.key) return false;
   // Der beendete Einsatz ist auf diesem Gerät nicht mehr der aktive Einsatz (Lagekarte, Journal, Atemschutz … folgen ihm nicht mehr)
@@ -372,8 +372,8 @@ async function jEnsure() {
    Journaleintrag. Nur beim Einsatzleiter!» + «Einsatzleiter gehört auf die Karte im Depot»). Nur App Einsatzleiter (nicht FU), nur Funktion
    «EL» (nicht Stv.) bzw. persönliches Konto mit Rolle Einsatzleiter oder Administrator.
    - Ankunft: einmal pro Einsatz el_einsaetze/{id}.elVorOrt { t, by } + Journal «Einsatzleiter vor Ort», wenn näher als der Umkreis.
-   - Standort während des offenen Einsatzes: config/ma-pos.el + Verlauf journale/{id}/ma_spur/el (shared/fwmaort.js) für die spätere
-     Karte im Depot (noch nicht gebaut). Nur solange diese Seite offen ist.
+   - Standort (wann: Einstellungen › Apps › Maschinist › Ortung, Gerät «Einsatzleiter»): ad_state/ma-pos.el + Verlauf journale/{id}/ma_spur/el (shared/fwmaort.js) für die
+     Karte (Lagekarte, Depot, ELW: shared/fwortkarte.js). Nur solange diese Seite offen ist.
    Einstellungen › Apps › Einsatzleiter: config/einsatzleiter.vorOrt { an (Standard ja), radius (Standard 100 m) }. */
 const EL_ORT = { watch: null, key: null, busy: false };
 function istEl() {
@@ -384,17 +384,24 @@ function istEl() {
   return !!z.admin || (el(z.rolle) && !stv(z.rolle));
 }
 function elOrtStop() { if (EL_ORT.watch != null) navigator.geolocation.clearWatch(EL_ORT.watch); EL_ORT.watch = null; EL_ORT.key = null; }
+// Wann der Standort des Einsatzleiters gespeichert wird: Einstellungen › Apps › Maschinist › Ortung (Gerät «Einsatzleiter», Start: Einsatz + Übung)
+const elOffen = () => S.E && S.key && !S.E.closed ? S.E : null;
+const elPosOk = () => !!(window.FWMaOrt && FWMaOrt.erlaubt('el', FWMaOrt.modus(elOffen())));
 function elOrt() {
-  const E = S.E, cfg = S.vorOrt || {};
-  const ok = !FU && cfg.an !== false && E && S.key && !E.closed && !(window.FWDemo && FWDemo.on) && 'geolocation' in navigator && istEl();
-  if (!ok) return elOrtStop();
-  if (EL_ORT.watch != null && EL_ORT.key === S.key) return;
-  elOrtStop(); EL_ORT.key = S.key; const key = S.key;
+  if (window.FWMaOrt && !EL_ORT.cfgW && F && fs) EL_ORT.cfgW = FWMaOrt.watchCfg(F, fs, () => elOrt());
+  const E = elOffen(), cfg = S.vorOrt || {};
+  const ank = !!(E && cfg.an !== false && !E.elVorOrt && typeof E.lat === 'number' && typeof E.lng === 'number');
+  const ok = !FU && 'geolocation' in navigator && istEl() && (ank || elPosOk());
+  if (!ok) { if (EL_ORT.sent && window.FWMaOrt && F && fs) { EL_ORT.sent = false; FWMaOrt.aus(F, fs, 'el', who()); } return elOrtStop(); }
+  const wk = S.key || '-';
+  if (EL_ORT.watch != null && EL_ORT.key === wk) return;
+  elOrtStop(); EL_ORT.key = wk;
   EL_ORT.watch = navigator.geolocation.watchPosition(async p => {
-    const E2 = S.E; if (!E2 || S.key !== key || (p.coords.accuracy || 0) > 150) return;
-    const pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
-    if (window.FWMaOrt) FWMaOrt.sendeAls(F, fs, 'el', pos, { name: 'Einsatzleiter', by: who(), quelle: 'Einsatzleiter', einsatz: key }).catch(() => {});
-    if (E2.elVorOrt || EL_ORT.busy || typeof E2.lat !== 'number' || typeof E2.lng !== 'number') return;
+    if ((p.coords.accuracy || 0) > 150) return;
+    const E2 = elOffen(), key = S.key, pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+    if (elPosOk()) { EL_ORT.sent = true; FWMaOrt.sendeAls(F, fs, 'el', pos, { name: 'Einsatzleiter', by: who(), quelle: 'Einsatzleiter', modus: FWMaOrt.modus(E2) || 'immer', einsatz: E2 ? key : '' }).catch(() => {}); }
+    else if (EL_ORT.sent) { EL_ORT.sent = false; FWMaOrt.aus(F, fs, 'el', who()); }
+    if (!E2 || E2.elVorOrt || EL_ORT.busy || (S.vorOrt && S.vorOrt.an === false) || typeof E2.lat !== 'number' || typeof E2.lng !== 'number') return;
     const r = Math.max(20, Math.min(1000, +(S.vorOrt && S.vorOrt.radius) || 100));
     const R = 6371e3, k = Math.PI / 180, dx = (pos.lng - E2.lng) * k * Math.cos((pos.lat + E2.lat) / 2 * k), dy = (pos.lat - E2.lat) * k;
     if (Math.hypot(dx, dy) * R > r) return;
@@ -402,13 +409,13 @@ function elOrt() {
     try {
       const ref = F.doc(fs, 'el_einsaetze', key), now = Date.now();
       const neu = await F.runTransaction(fs, async tx => { const d = await tx.get(ref); if (!d.exists() || d.data().elVorOrt) return false; tx.update(ref, { elVorOrt: { t: now, by: who() } }); return true; });
-      if (neu && S.key === key) { jEntry('Einsatzleiter vor Ort'); msg('Einsatzleiter vor Ort – im Journal eingetragen'); }
+      if (neu && S.key === key) { jEntry('Einsatzleiter vor Ort', null, false, 'System'); /* automatisch → Autor «System» (Bastian 2026-12-28) */ msg('Einsatzleiter vor Ort – im Journal eingetragen'); }
     } catch (e) {} finally { EL_ORT.busy = false; }
   }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
 }
-function jEntry(text, src, prio) {
+function jEntry(text, src, prio, wer) {
   if (!S.key) return; jEnsure(); const now = Date.now(), id = uid();
-  F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', id), { id, t: now, text, src: src || 'text', who: who(), dev: NAME, created: now, ...(prio ? { prio: true } : {}) }).catch(fail);
+  F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', id), { id, t: now, text, src: src || 'text', who: wer || who(), dev: NAME, created: now, ...(prio ? { prio: true } : {}) }).catch(fail);
 }
 function renderJ() {
   if (window.FWFelder) FWFelder.mark('journal', S.jl.length ? (S.jl[0].id || S.jl[0].t) : '');

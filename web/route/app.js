@@ -2,7 +2,7 @@
    Route ab Depot(s) zum Einsatzort. Berücksichtigt zeitlich begrenzte Strassensperren (mit optionaler Umleitung)
    und die Vorgabe «Bahnübergänge meiden». Routing: Valhalla (valhalla1.openstreetmap.de, FOSSGIS),
    Bahnübergänge: OpenStreetMap über die Overpass-API. Gemeinsame Daten: Firestore config/routing. */
-const VERSION = '1.3.1';
+const VERSION = '1.3.2';
 // Navi zum Auftrag: route/?nav=lat,lng&n=Bezeichnung – nur die Navigation, ab eigenem Standort, ohne Anmeldung (Handy-Seite Mehrfachereignis)
 const NAVQ = (() => { const q = new URLSearchParams(location.search), m = (q.get('nav') || '').match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
   // von=ma: aus der App Maschinist (Einsatzort des aktuellen Einsatzes), sonst Handy-Seite des Mehrfachereignisses
@@ -90,6 +90,7 @@ let maStop = null;
 function maOrt(u) {
   if (maStop || !u || u.isAnonymous || !window.FWMaOrt || !FWMaOrt.an()) return;
   let by = ''; try { const z = window.FWZugriff && FWZugriff.read(); by = z && (z.rolle || z.name) ? [z.rolle, z.name].filter(Boolean).join(' ') : u.email; } catch (e) { by = u.email; }
+  if (FWMaOrt.watchCfg) FWMaOrt.watchCfg(F, fs);
   maStop = FWMaOrt.folge(F, fs, { by, quelle: 'Navi' });
 }
 // Navi-Modus: mit Konto die gemeinsamen Sperren lesen; sonst über die anonyme Anmeldung der Handy-Seite (gleicher App-Name → gleiche Anmeldung)

@@ -48,6 +48,12 @@
       border: 0; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.3); font-size: 28px; color: #1565C0; line-height: 50px; padding: 0; }
     #compass { position: absolute; z-index: 1000; right: 14px; width: 50px; height: 50px; border-radius: 25px; border: 0; padding: 0;
       background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.3); }
+    /* Geortete Fahrzeuge + Einsatzleiter ein/aus (Bastian 2026-12-28, shared/fwortkarte.js) */
+    #ortBtn { position: absolute; z-index: 1000; right: 14px; width: 50px; height: 50px; border-radius: 25px; border: 0; padding: 0;
+      background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.3); display: none; align-items: center; justify-content: center; }
+    #ortBtn.show { display: flex; }
+    #ortBtn.on { box-shadow: 0 0 0 4px #2e7d32, 0 1px 6px rgba(0,0,0,.3); }
+    #ortBtn:not(.on) svg { opacity: .45; }
     #compass.on { box-shadow: 0 0 0 4px #1565C0, 0 1px 6px rgba(0,0,0,.3); }
     #map.penMode, #map.penMode * { touch-action: none !important; }
     /* Seite selbst nie zoomen (nur die Karte): sonst vergrössert ein Zwei-Finger-Griff unten die ganze Ansicht */
@@ -327,6 +333,7 @@
   <button id="northBtn">↑ Nach Norden</button>
   <button id="compass" aria-label="Karte drehen ein/aus"><div id="needle"><b>N</b><i></i></div></button>
   <button id="locate" aria-label="Zu meinem Standort">◎</button>
+  <button id="ortBtn" type="button" aria-pressed="true" aria-label="Geortete Fahrzeuge zeigen ein/aus" title="Geortete Fahrzeuge ein/aus"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><path d="M4 17h17v13H4z" fill="#2e7d32"/><path d="M22 21h5l4 5v4h-9z" fill="#2e7d32"/><circle cx="10" cy="31" r="3.4" fill="#fff" stroke="#2e7d32" stroke-width="2"/><circle cx="26" cy="31" r="3.4" fill="#fff" stroke="#2e7d32" stroke-width="2"/><path d="M29 2.5a6.5 6.5 0 0 0-6.5 6.5c0 4.6 6.5 11 6.5 11s6.5-6.4 6.5-11A6.5 6.5 0 0 0 29 2.5z" fill="#c62828"/><circle cx="29" cy="9" r="2.4" fill="#fff"/></svg></button>
   <div id="attribution">© swisstopo</div>
   <div id="panel"></div>
 
@@ -351,6 +358,8 @@
   <script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>
   <script src="vendor/qrcode-generator/qrcode.js"></script>
   <script src="shared/lagetypen.js?v=4"></script>
+<script src="shared/fwfzsym.js?v=1"></script>
+<script src="shared/fwortkarte.js?v=1"></script>
   <script>
   (function () {
     // ---------- Einstellungen ----------
@@ -1881,6 +1890,7 @@
       const h = panel.offsetHeight;
       document.getElementById('locate').style.bottom = (h + 14) + 'px';
       document.getElementById('compass').style.bottom = (h + 74) + 'px';
+      document.getElementById('ortBtn').style.bottom = (h + 134) + 'px';
       document.getElementById('northBtn').style.bottom = (h + 79) + 'px';
       document.getElementById('attribution').style.bottom = (h + 6) + 'px';
     }
@@ -3919,7 +3929,7 @@
         const auth = Au.getAuth(app);
         // Sync-Status + Kreispfeil im roten Kopf wie in allen Apps (Bastian 2026-12-27); nur Feuerwehr, nie Privat/Polizei
         if (window.FWSyncKopf) FWSyncKopf.verbinde({ F: Fm, fs: elSync.fs, Au, auth, lokal: () => fwRead() ? '' : 'Nur auf diesem Gerät' });   // ohne Einsatz geht keine Skizze an den Server
-        Au.onAuthStateChanged(auth, (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; apWatch(); zWatch(); elSyncPush(); });
+        Au.onAuthStateChanged(auth, (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; apWatch(); zWatch(); ortWatch(); elSyncPush(); });
       } catch (e) { elSync.ready = true; elSync.offline = true; elSyncPush(); if (window.FWSyncKopf) FWSyncKopf.kaputt(); }
     }
     // Hinweis oben links (gleiches Feld wie die Adresse); jede Art nur einmal, bis das Senden wieder klappt
@@ -3970,6 +3980,35 @@
     // Die Lagekarte übernimmt neue Einträge in die Skizze des aktiven Einsatzes (legt sie an, wenn es noch keine gibt)
     // und sendet die Skizze danach wie gewohnt zurück. Regeln: LAGE_TYPEN.applyAP (shared/lagetypen.js).
     const apSub = { key: '', off: null, last: null };
+    // Geortete Fahrzeuge + Einsatzleiter (App Maschinist / iPad EL), nur aktueller Standort, Farbe nach Alter (Bastian 2026-12-28).
+    // Eigene Ebene, nie anklickbar; selbst eingezeichnete Fahrzeuge bleiben, wie sie sind. Knopf rechts blendet ein/aus (pro Gerät gemerkt).
+    const ortK = { off: null, lay: null, d: null };
+    function ortAn() { try { return localStorage.getItem('lk-ortung') !== '0'; } catch (e) { return true; } }
+    function ortZeigen() {
+      const b = document.getElementById('ortBtn'), an = ortAn();
+      b.classList.toggle('on', an); b.setAttribute('aria-pressed', String(an));
+      if (!an || !ortK.d) { if (ortK.lay) ortK.lay.clear(); return; }
+      if (!ortK.lay) ortK.lay = FWOrtKarte.schicht(L, map);
+      ortK.lay.set(ortK.d.pos, ortK.d.cfg);
+    }
+    function ortWatch() {
+      const b = document.getElementById('ortBtn');
+      if (ortK.off) { ortK.off(); ortK.off = null; }
+      const ok = !CFG.privat && !viewOnly && !!window.FWOrtKarte && !!elSync.fs && !!elSync.user;
+      b.classList.toggle('show', ok);
+      if (!ok) { ortK.d = null; if (ortK.lay) ortK.lay.clear(); return; }
+      ortK.off = FWOrtKarte.watch(elSync.F, elSync.fs, (d) => { ortK.d = d; ortZeigen(); });
+    }
+    document.getElementById('ortBtn').onclick = () => {
+      const an = !ortAn(); try { localStorage.setItem('lk-ortung', an ? '1' : '0'); } catch (e) {}
+      ortZeigen();
+      const n = ortK.d ? FWOrtKarte.liste(ortK.d.pos).length : 0;
+      const el = document.getElementById('addrToast');
+      clearTimeout(toastTimer); el.classList.remove('fade');
+      el.innerHTML = an ? 'Geortete Fahrzeuge ein<small>' + (n ? n + ' auf der Karte' : 'Im Moment sendet keines') + '</small>' : 'Geortete Fahrzeuge ausgeblendet<small>Selbst eingezeichnete Fahrzeuge bleiben</small>';
+      document.getElementById('top').classList.add('toasting');
+      toastTimer = setTimeout(() => { el.classList.add('fade'); toastTimer = setTimeout(() => { el.innerHTML = ''; el.classList.remove('fade'); document.getElementById('top').classList.remove('toasting'); }, 400); }, 3000);
+    };
     function apWatch() {
       if (CFG.privat || viewOnly || !elSync.fs || !elSync.user) return;
       const FW = fwRead(), key = FW ? 'fw' + FW.t : '';

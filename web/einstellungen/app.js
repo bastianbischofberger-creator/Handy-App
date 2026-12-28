@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.44.0';
+const VERSION = '1.45.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -88,6 +88,7 @@ function start() {
     S.planDirty = false; renderPlanR();
   }, e => console.warn('config/plaene', e));
   // Maschinist: Umkreis und «nur ein Eintrag» (config/maschinist.auto)
+  F.onSnapshot(F.doc(fs, 'ad_state', 'ma-cfg'), d => { if (!d.exists() && d.metadata.fromCache) return; S.okSrv = d.exists() ? d.data() : {}; if (!S.okDirty) renderOk(); }, e => console.warn('ad_state/ma-cfg', e));
   F.onSnapshot(F.doc(fs, 'config', 'maschinist'), d => { if (!d.exists() && d.metadata.fromCache) return; S.maSrv = d.exists() ? d.data().auto || {} : {}; if (!S.maDirty) renderMa(); }, e => console.warn('config/maschinist', e));
   // Führungsrhythmus: Standard-Intervall (config/einsatzleiter { rh })
   F.onSnapshot(F.doc(fs, 'config', 'einsatzleiter'), d => {
@@ -222,7 +223,7 @@ function render() {
   if (S.tab === 'teilen') return renderTeilen();
   if (S.tab === 'wiki') return renderWiki();
   if (S.tab === 'el') { renderFl(); renderVo(); return renderRh(); }
-  if (S.tab === 'maschinist') return renderMa();
+  if (S.tab === 'maschinist') { renderMa(); if (!S.okDirty) renderOk(); return; }
   if (S.tab === 'rapport') return renderRap();
   if (S.tab === 'asue') return renderMd();
   if (S.tab === 'start') return renderKs();
@@ -855,6 +856,38 @@ $('#fMa').addEventListener('submit', async e => {
   const v = { radius: Math.round(r), ein: f.ein.checked, min: m };
   if (await cfgSave('maschinist', 'auto', v, $('#maErr'), `✓ Gespeichert: am Einsatzort ab ${v.radius} m` + (v.ein ? `, ein Eintrag bei weniger als ${String(m).replace('.', ',')} Min.` : ''))) { S.maDirty = false; S.maSrv = v; }
 });
+/* Ortung und Karte (Bastian 2026-12-28): Ampel grün < orange < rot (Minuten) und pro Gerät, wann geortet + gezeigt wird.
+   ad_state/ma-cfg { orange, rot, geraete: { <Fahrzeug-ID> | el: { immer, einsatz, uebung, demo } } } – ad_state, damit Depot- und
+   ELW-Bildschirm ohne persönliches Konto lesen dürfen (nicht öffentlich). Gelesen von shared/fwmaort.js und shared/fwortkarte.js. */
+const OK_SP = [['immer', 'Immer'], ['einsatz', 'Einsatz'], ['uebung', 'Übung'], ['demo', 'Demo']];
+const OK_STD = { immer: false, einsatz: true, uebung: true, demo: true };
+function okGeraete() { return [{ id: 'el', name: 'Einsatzleiter (iPad)' }, ...((S.d && S.d.fahrzeuge) || []).map(f => ({ id: f.id, name: f.name }))]; }
+function renderOk() {
+  const f = $('#fOk'); if (!f) return; const v = S.okSrv || {}, g = v.geraete || {};
+  f.orange.value = v.orange || 5; f.rot.value = v.rot || 20;
+  $('#okTab').innerHTML = '<tr><th>Gerät</th>' + OK_SP.map(([, n]) => `<th>${n}</th>`).join('') + '</tr>' + okGeraete().map(x => {
+    const r = { ...OK_STD, ...(g[x.id] || {}) };
+    return `<tr data-g="${esc(x.id)}"><td>${esc(x.name)}</td>` + OK_SP.map(([k]) => `<td><input type="checkbox" data-k="${k}" aria-label="${esc(x.name)} ${k}"${r[k] ? ' checked' : ''}${k !== 'immer' && r.immer ? ' disabled' : ''}></td>`).join('') + '</tr>';
+  }).join('');
+  $('#bOk').disabled = !S.user;
+}
+$('#fOk').addEventListener('input', e => {
+  S.okDirty = true; $('#okErr').textContent = '';
+  const c = e.target.closest('[data-k="immer"]'); if (c) for (const i of c.closest('tr').querySelectorAll('input:not([data-k="immer"])')) i.disabled = c.checked;
+});
+$('#fOk').addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target, el = $('#okErr'); el.style.color = '';
+  const o = zahl(f.orange.value || 5, 1, 600), r = zahl(f.rot.value || 20, 1, 1440);
+  if (o == null || r == null || r <= o) { el.textContent = 'Minuten: ganze Zahlen, «Rot ab» grösser als «Orange ab».'; return; }
+  const geraete = {};
+  for (const tr of $('#okTab').querySelectorAll('tr[data-g]')) { const x = {}; for (const i of tr.querySelectorAll('[data-k]')) x[i.dataset.k] = i.checked; geraete[tr.dataset.g] = x; }
+  if (!fs || !S.user) { el.textContent = 'Bitte zuerst anmelden.'; return; }
+  const v = { orange: Math.round(o), rot: Math.round(r), geraete };
+  el.textContent = 'Speichert …';
+  try { await F.setDoc(F.doc(fs, 'ad_state', 'ma-cfg'), { ...v, upd: Date.now(), by: S.user.email }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  S.okDirty = false; S.okSrv = v; el.textContent = `✓ Gespeichert: grün bis ${v.orange} Min., orange bis ${v.rot} Min., danach rot`; el.style.color = 'var(--ok)'; msg('Gespeichert');
+});
 /* Felder: Standard der Feuerwehr (Bastian 2026-12-27 «die Anordnung der Widgets (Standard) festlegen und welche geöffnet sind, welche geschlossen»).
    Firestore config/einsatzleiter «felder» (Einsatzleiter) und «felderFu» (FU-Dashboard), je JSON { order, w, h, hide, zu, reset }.
    Gelesen von einsatzleiter/felder.js: gilt für alle, die nie selbst umgeordnet haben; mit «reset» auch für die anderen. */
@@ -1033,7 +1066,7 @@ function openEd(id) {
   if (FZ) {
     const z = (x && x.fz) || {}; for (const k of [...FZN, ...FZI, ...FZT]) f.elements['fz_' + k].value = z[k] !== undefined ? String(z[k]) : '';
     S.edit.bildAlt = ''; S.edit.bildLaedt = !!(x && x.bild); fzPrev();
-    bpOpen(x);
+    bpOpen(x); S.edit.sym = (x && x.sym) || ''; symZeigen();
     if (x && x.bild) fzBildHolen(x.id, x.bild).then(d => { if (!S.edit || S.edit.id !== x.id) return; S.edit.bildAlt = d; S.edit.bildLaedt = false; fzPrev(); });
   }
   $('#dEd').showModal(); setTimeout(() => (P ? f.elements.vorname : f.elements.mname).focus(), 50);
@@ -1058,7 +1091,7 @@ $('#fEd').addEventListener('submit', e => {
     if (!o.name) { e.preventDefault(); $('#edErr').textContent = 'Bitte einen Namen eingeben.'; return; }
     if (E.tab === 'fahrzeuge') {
       const r = fzLesen(f); if (r.bad.length) { e.preventDefault(); const N = { l: 'Länge', b: 'Breite', h: 'Höhe', t: 'Gesamtgewicht', s: 'Sitzplätze', w: 'Wassertank', sm: 'Schaummittel', j: 'Jahrgang' }; $('#edErr').style.color = ''; $('#edErr').textContent = 'Bitte prüfen: ' + r.bad.map(k => N[k]).join(', ') + ' (nur Zahlen, z. B. 3.3).'; return; }
-      o.fz = r.z;
+      o.fz = r.z; o.sym = window.FWFzSym && FWFzSym.gibt(E.sym) ? E.sym : '';
       E.bpF = bpFertig(E); o.bp = bpSauber(E.bpF.bp);
     }
     if (E.tab === 'partner') { o.mail = f.mail.value.trim(); if (o.mail && !(window.FWTeilen ? FWTeilen.mailOk(o.mail) : /@/.test(o.mail))) { e.preventDefault(); $('#edErr').textContent = 'Die Mailadresse stimmt nicht (z. B. name@feuerwehr.ch).'; return; } }
@@ -1069,6 +1102,15 @@ $('#fEd').addEventListener('submit', e => {
   if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o, { muster: false }); else l.push({ id: uid(P ? 'p' : 'm'), ...o });
   save({ ...S.d, [E.tab]: l }, 'Gespeichert');
 });
+/* Symbol auf der Karte der georteten Fahrzeuge (Bastian 2026-12-28, Variante B): leer = passend zu Name/Typ (FWFzSym.vorgabe) */
+function symZeigen() {
+  const w = $('#symWahl'); if (!w || !window.FWFzSym || !S.edit) return;
+  const f = $('#fEd').elements, auto = FWFzSym.vorgabe({ name: f.mname.value, typ: f.typ.value, info: f.info.value }), cur = S.edit.sym || '';
+  const b = (id, sym, txt) => `<button type="button" role="radio" data-sym="${esc(id)}" aria-checked="${cur === id}"><span class="sk">${FWFzSym.svg(sym, '#2e7d32', 28)}</span>${esc(txt)}</button>`;
+  w.innerHTML = b('', auto, 'Automatisch') + FWFzSym.LISTE.map(x => b(x.id, x.id, x.name)).join('');
+}
+$('#symWahl').addEventListener('click', e => { const t = e.target.closest('[data-sym]'); if (!t || !S.edit) return; S.edit.sym = t.dataset.sym; symZeigen(); });
+for (const n of ['mname', 'typ', 'info']) $('#fEd').elements[n].addEventListener('input', () => { if (S.edit && S.edit.tab === 'fahrzeuge' && !S.edit.sym) symZeigen(); });
 /* Fahrzeug mit neuem / entferntem Seitenbild: zuerst das Bild (ad_state/fzb-<id>), dann die Grunddaten mit bild = Zeitpunkt */
 async function fzSpeichern(e, E, l, o) {
   e.preventDefault(); const el = $('#edErr'), id = E.id || uid('m'), u = Date.now(); el.style.color = ''; el.textContent = 'Speichert …'; $('#edOk').disabled = true;
