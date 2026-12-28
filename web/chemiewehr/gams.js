@@ -7,7 +7,7 @@
    Ohne Anmeldung oder ohne Einsatz im Einsatzleiter: Häkchen nur auf diesem Gerät (Hinweis oben). */
 (function () {
 'use strict';
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const LKEY = 'chemiewehr.gams', CID = FWCL.GAMS.id;
@@ -48,8 +48,8 @@ function render() {
     const d = s.items.filter(i => T[i.id]).length, pfo = s.items.some(i => i.pflicht && !T[i.id]);
     done += d; all += s.items.length;
     const m = /^([A-ZÄÖÜ])\s*[·:\-–]\s*(.*)$/.exec(s.title || ''), bu = m ? m[1] : '', ti = m ? m[2] : s.title;
-    return `<section class="card${d === s.items.length && s.items.length ? ' fertig' : pfo ? ' pfo' : ''}"><h2>${bu ? `<span class="bu">${esc(bu)}</span>` : ''}${esc(ti)}<small>${d}/${s.items.length}</small></h2>
-      ${s.items.map(i => { const v = T[i.id]; return `<button type="button" class="it${i.pflicht ? ' pf' : ''}${v ? ' on' : ''}" data-i="${i.id}" aria-pressed="${v ? 'true' : 'false'}"><span class="bx">${v ? '✓' : ''}</span><span class="tx">${esc(i.text)}</span>${v ? `<span class="tm">${hm(tt(v))}${v.by ? ' ' + esc(v.by) : ''}</span>` : ''}</button>`; }).join('')}</section>`;
+    return `<section class="card${d === s.items.length && s.items.length ? ' fertig' : pfo ? ' pfo' : ''}"><h2>${bu ? `<span class="bu">${esc(bu)}</span>` : ''}${esc(ti)}<small>${d}/${s.items.length}</small></h2>${FWCL.note ? FWCL.note(s, esc, 'cl-nt sn') : ''}
+      ${s.items.map(i => { const v = T[i.id]; return `<button type="button" class="it${i.pflicht ? ' pf' : ''}${v ? ' on' : ''}" data-i="${i.id}" aria-pressed="${v ? 'true' : 'false'}"><span class="bx">${v ? '✓' : ''}</span><span class="tx">${esc(i.text)}${FWCL.note ? FWCL.note(i, esc) : ''}</span>${v ? `<span class="tm">${hm(tt(v))}${v.by ? ' ' + esc(v.by) : ''}</span>` : ''}</button>`; }).join('')}</section>`;
   }).join('');
   $('#stand').textContent = `${done} von ${all} erledigt`;
   $('#bNeu').hidden = live();   // im Einsatz: zurücknehmen nur einzeln (wie im Einsatzleiter)

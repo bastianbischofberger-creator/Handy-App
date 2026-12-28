@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.64.1';
+const VERSION = '1.65.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -289,8 +289,8 @@ function renderCl() {
     const isOpen = open.has(c.id) || (!open.has('x' + c.id) && done < all.length);
     return `<details class="ck${pfo ? ' pfo' : ''}" data-c="${c.id}"${isOpen ? ' open' : ''}${c.id === cur ? '' : ' hidden'}><summary><b>${esc(c.name)}</b><span class="why${why ? '' : ' man'}" title="${why ? 'Treffer: ' + esc(why) : 'von Hand hinzugefügt'}">${why ? esc(why) : 'manuell'}</span><small>${done}/${all.length}</small></summary>
       <div class="pbar"><i style="width:${all.length ? Math.round(done / all.length * 100) : 0}%"></i></div>
-      ${secs.map(s => `${s.title ? `<h4>${esc(s.title)}</h4>` : ''}${s.items.map(i => { const t = ticks[tkey(c.id, i.id)];
-        return `<button type="button" class="it${i.pflicht ? ' pf' : ''}${t ? ' on' : ''}" data-i="${i.id}"><span class="bx">${t ? '✓' : ''}</span><span class="tx">${esc(i.text)}</span>${t ? `<span class="tm">${hm(t.t)} ${esc(t.by || '')}</span>` : ''}</button>`; }).join('')}`).join('')}
+      ${secs.map(s => `${s.title ? `<h4>${esc(s.title)}</h4>` : ''}${FWCL.note ? FWCL.note(s, esc, 'cl-nt sn') : ''}${s.items.map(i => { const t = ticks[tkey(c.id, i.id)];
+        return `<button type="button" class="it${i.pflicht ? ' pf' : ''}${t ? ' on' : ''}" data-i="${i.id}"><span class="bx">${t ? '✓' : ''}</span><span class="tx">${esc(i.text)}${FWCL.note ? FWCL.note(i, esc) : ''}</span>${t ? `<span class="tm">${hm(t.t)} ${esc(t.by || '')}</span>` : ''}</button>`; }).join('')}`).join('')}
       <div class="ft"><button type="button" data-hide="${c.id}" class="ghost">Ausblenden</button></div></details>`;
   }).join('') || (!S.cl.length ? `<p class="empty">Noch keine Checklisten angelegt. Eigene in der App <a href="../checkliste/">Checklisten</a> erstellen oder Muster einfügen unter <a href="../einstellungen/">Einstellungen › Muster / Demo</a>.</p>` : '') || `<p class="empty">Keine Checkliste passt zum Stichwort «${esc(FWMatch.einsatzText(eText()))}». Oben rechts eine Checkliste wählen oder die Alarmstufe ergänzen.</p>`;
   const shown = new Set(list.map(x => x.c.id)), rest = S.cl.filter(c => !shown.has(c.id)), neu = list.filter(x => !seen.has(x.c.id)).length;
