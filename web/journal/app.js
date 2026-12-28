@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.16.0';
+const VERSION = '1.16.1';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -198,6 +198,7 @@ function renderJ() {
     ['Ort', j.ort], ['Einsatzleiter', j.el], ['Funktionen', fktText(j)]
   ].filter(x => x[1]).map(([k, v]) => `<span>${k}: <b>${esc(v)}</b></span>`).join('');
   $('#cWho').textContent = myName() || '–';
+  $('#sChName').hidden = !!zName();   // Name kommt aus dem Konto (Einstellungen › Benutzer): hier nicht ändern
   $('#comp').hidden = !!j.closed;
   $('#bJournals').hidden = !!fwRead();   // mit aktivem Einsatz kein Wechseln über das Dashboard
   $('#bClose').textContent = j.closed ? 'Wieder öffnen' : 'Journal abschliessen';
@@ -224,6 +225,7 @@ const nope = () => { msg('Das darf deine Rolle nicht.'); return false; };
 function applyRechte() { for (const r of RECHTE) document.body.classList.toggle('no-' + r, !may(r)); }
 applyRechte(); setInterval(applyRechte, 5000);
 function renderList() {
+  $('#bChName').hidden = !!zName();
   const FW = fwRead(), fj = FW && S.list.find(x => x.id === fwId(FW));
   $('#fwCard').hidden = !FW;
   if (FW) $('#fwCard').innerHTML = `<small>Aktiver Einsatz</small><b>${esc(FW.bez)}</b><div>${esc(FW.adr || '')}${FW.el ? ' · EL ' + esc(FW.el) : ''}${fj ? ' · Journal ' + (fj.closed ? 'abgeschlossen' : 'offen') : ''}</div>

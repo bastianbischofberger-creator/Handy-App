@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.32.1';
+const VERSION = '1.32.2';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -1099,6 +1099,15 @@ $('#rList').addEventListener('click', e => {
 function bArt(v) {
   const ipad = v === 'ipad';
   $('#bIpadH').hidden = !ipad; $('#bRolleF').hidden = ipad; $('#bNameL').textContent = ipad ? 'Name (z. B. «iPad ELW 1»)' : 'Name (Vorname Name)';
+  // Person: Name aus den Grunddaten vorschlagen. Er erscheint im Journal; nach dem Login wird nicht mehr danach gefragt (Bastian 2026-12-28)
+  const inp = $('#fB').elements.bname;
+  if (ipad) inp.removeAttribute('list');
+  else {
+    let dl = $('#dlPers'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'dlPers'; document.body.appendChild(dl); }
+    dl.innerHTML = [...new Set(((S.d && S.d.personen) || []).map(p => [p.vorname, p.name].filter(Boolean).join(' ').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')).map(n => `<option value="${esc(n)}">`).join('');
+    inp.setAttribute('list', 'dlPers');
+  }
+  $('#bNameH').hidden = ipad;
 }
 function openBenutzer(id) {
   if (!need()) return;
