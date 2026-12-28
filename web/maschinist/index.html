@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<script src="../shared/fwappcheck.js?v=1"></script>
+<meta charset="utf-8">
+<script src="../shared/fwdemo.js?v=8"></script>
+<script src="../shared/fwzugriff.js?v=43" data-app="maschinist"></script>
+<script src="../shared/fwfs.js?v=5"></script>
+<script src="../shared/fwplattform.js?v=14"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="../shared/nozoom.js?v=1"></script>
+<title>Maschinist</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Maschinist">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+
+:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--field:light-dark(#f7f6f4,#24282c);--red:#c8102e;--warn:#f2b705;--ok:light-dark(#1d7a46,#45c47a);--g:#283593;--old:light-dark(#8a5a00,#f0b44c)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+.top{position:sticky;top:0;z-index:1000;background:var(--red);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}
+.top a.logo{flex:none;width:52px;height:54px;display:grid;place-items:center}
+.top a.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+.top h1{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1 1 auto;min-width:min-content}
+.top h1 small{display:block;font:500 14px Barlow,sans-serif;opacity:.9;margin-top:2px}
+#clock{font:700 clamp(28px,5vw,42px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sync{order:9;margin-left:auto;color:#fff;font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap;cursor:pointer}
+.sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb;vertical-align:1px}
+.sync.ok::before{background:#5ee08f}.sync.warn::before{background:var(--warn)}.sync.err::before{background:#fff;outline:2px solid #000}
+button,.btn{font:600 15px Barlow,sans-serif;min-height:38px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button.pri{background:var(--g);border-color:var(--g);color:#fff}
+button.danger{color:var(--red)}
+button:disabled{opacity:.45;cursor:default}
+main{max-width:1280px;margin:0 auto;padding:12px max(2vw,12px) calc(30px + env(safe-area-inset-bottom))}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.card{background:var(--card);border:2px solid var(--g);border-radius:10px;padding:10px 12px}
+.ch{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ch h2{font:700 18px/1.15 "Barlow Condensed",sans-serif;margin:0;flex:1 1 auto}
+.ch h2 small{display:block;font:500 12.5px Barlow,sans-serif;color:var(--mute)}
+.ch button,.ch .btn{font-size:13px;min-height:34px;padding:3px 10px;white-space:nowrap}
+.n{font-weight:700;color:var(--mute);font-size:13px}
+ul.kl{list-style:none;margin:0;padding:0}
+ul.kl li{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+ul.kl li:first-child{border-top:0}
+.kt{flex:1 1 auto}
+.kt b{font-size:15.5px}
+.kt .nr{font-weight:600;color:var(--mute);margin-left:6px;font-size:14px}
+.kt .z{display:block;font-size:14px}
+.kt small{display:block;font-size:12.5px;color:var(--mute)}
+.mu{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--old);border:1px solid var(--old);border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:1px}
+.ka{display:flex;gap:4px;flex:none}
+.ka button{min-height:34px;min-width:34px;padding:2px 8px;font-size:14px}
+body.no-edit .ka,body.no-edit .ch button{display:none}
+.empty{padding:10px 2px;color:var(--mute);font-size:14.5px}
+.hint{color:var(--mute);font-size:13.5px;margin:10px 2px 0}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:10px}
+input,textarea{display:block;width:100%;margin-top:4px;font:15px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:38px}
+textarea{min-height:60px;resize:vertical}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:14px 16px;width:min(480px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
+.two{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+.err{color:var(--red);font-weight:600;margin:0 0 6px}.err:empty{display:none}
+#login{position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:16px}
+#login .card{border-color:var(--line);padding:14px}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:4000;max-width:90vw}
+#msg:empty{display:none}
+@media(max-width:520px){.top h1 small{display:none}}
+.cols{grid-template-columns:1fr 1fr}
+.card.full{grid-column:1/-1}
+.fzkopf{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.fzkopf .fzn{font:700 26px/1.1 "Barlow Condensed",sans-serif;flex:1 1 auto}
+.fzkopf .fzn small{display:block;font:500 14px Barlow,sans-serif;color:var(--mute)}
+.fzbild{display:block;max-width:100%;max-height:120px;margin:8px auto 2px}
+dl.fd{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:8px 0 0}
+dl.fd div{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+dl.fd dt{font-size:12.5px;color:var(--mute);font-weight:600}
+dl.fd dd{margin:0;font:700 20px/1.15 "Barlow Condensed",sans-serif}
+.fdbem{font-size:14px;margin:8px 0 0;white-space:pre-line}
+.ein b{font:700 20px/1.15 "Barlow Condensed",sans-serif;display:block}
+.ein .adr{font-size:15.5px;margin:2px 0 8px}
+.grosser{width:100%;min-height:50px;font-size:17px}
+a.btn.pri,button.pri{background:var(--g);border-color:var(--g);color:#fff}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.links a{min-height:50px;font-size:16px;text-align:center}
+.links a small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.links a span{display:block}
+.schalter{display:flex;align-items:center;gap:12px;cursor:pointer;margin:0;color:var(--ink);font-size:16px}
+.schalter input{appearance:none;-webkit-appearance:none;width:56px;height:32px;min-height:0;margin:0;border-radius:16px;background:var(--line);position:relative;flex:none;padding:0;border:0;cursor:pointer}
+.schalter input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:left .15s}
+.schalter input:checked{background:var(--ok)}
+.schalter input:checked::after{left:27px}
+.ostat{font-size:14px;color:var(--mute);margin:8px 0 0}
+.ostat b{color:var(--ink)}
+.ostat.an b{color:var(--ok)}
+.ostat.err b{color:var(--red)}
+select{display:block;width:100%;font:600 16px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:44px}
+ul.cl{list-style:none;margin:8px 0 0;padding:0}
+ul.cl li{border-top:1px solid var(--line)}
+ul.cl li:first-child{border-top:0}
+ul.cl label{display:flex;gap:12px;align-items:flex-start;margin:0;padding:9px 2px;color:var(--ink);font-size:16px;font-weight:500;cursor:pointer}
+ul.cl input{width:26px;height:26px;min-height:0;margin:0;flex:none;accent-color:var(--ok)}
+ul.cl li.ok span{color:var(--mute);text-decoration:line-through}
+.clfuss{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.clfuss .st{flex:1 1 auto;font-size:14px;color:var(--mute);font-weight:600}
+.vs{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--old);border:1px solid var(--old);border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:2px}
+.fzwahl{display:grid;gap:8px;margin-top:6px}
+.fzwahl button{justify-content:flex-start;min-height:50px;font-size:17px;text-align:left}
+.fzwahl button small{font-weight:500;color:var(--mute);font-size:13px;margin-left:auto}
+.fzauswahl{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 10px}
+.fzauswahl label{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-weight:500}
+.fzauswahl input{width:20px;height:20px;min-height:0;margin:0}
+#dlg textarea[name=punkte]{min-height:220px}
+.stb{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.stb button{min-height:56px;font-size:16px;flex-direction:column;gap:0;line-height:1.15}
+.stb button small{font-size:12px;font-weight:500;opacity:.85}
+.stb button.on{background:var(--g);border-color:var(--g);color:#fff}
+#bpQ{min-height:44px;font-size:16px;margin:0 0 8px}
+#bpTreffer{margin:0 0 8px}
+.tr{display:flex;gap:8px;align-items:baseline;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--warn) 22%,transparent);margin-bottom:4px;font-size:16px;cursor:pointer}
+.tr b{font-weight:700}.tr span{color:var(--mute);font-size:14px}
+.bpg>.empty{grid-column:1/-1}
+.bpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;align-items:start}
+.fach{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--field)}
+.fach.hit{border:2px solid var(--warn)}
+.fach h3{font:700 19px/1.15 "Barlow Condensed",sans-serif;margin:0 0 4px}
+.fach img{display:block;width:100%;max-height:170px;object-fit:cover;border-radius:6px;margin:0 0 6px;cursor:zoom-in;background:var(--line)}
+.fach ul{margin:0;padding-left:18px;font-size:15px}
+.fach li mark{background:var(--warn);color:#16181a;border-radius:3px;padding:0 2px}
+dialog.bild{width:min(1100px,96vw);padding:8px}
+dialog.bild img{display:block;width:100%;max-height:78vh;object-fit:contain}
+ul#docs a{display:flex;gap:10px;align-items:center;color:var(--ink);text-decoration:none;flex:1 1 auto;padding:4px 0}
+ul#docs .pdf{flex:none;font:700 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:5px;padding:2px 6px;color:var(--mute)}
+ul#docs small{display:block;color:var(--mute);font-size:13px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+@media(max-width:420px){.stb button{font-size:15px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
+  <h1>Maschinist<small id="sub">Fahrzeug, Einsatz und Checklisten</small></h1>
+  <div id="clock">--:--</div>
+  <span class="sync" id="sync">Startet …</span>
+</header>
+<main>
+  <section class="card full" id="wahl" hidden>
+    <div class="ch"><h2>Welches Fahrzeug ist das?<small>Einmal pro Handy wählen. Das Handy merkt sich das Fahrzeug.</small></h2><button type="button" id="wahlZu" hidden>Abbrechen</button></div>
+    <div class="fzwahl" id="fzListe"></div>
+  </section>
+  <div class="cols" id="cols" hidden>
+    <section class="card" id="cFz">
+      <div class="fzkopf"><div class="fzn" id="fzName">–<small id="fzTyp"></small></div><button type="button" id="fzWechseln">Fahrzeug wechseln</button></div>
+      <img class="fzbild" id="fzBild" alt="" hidden>
+      <dl class="fd" id="fzDaten"></dl>
+      <p class="fdbem" id="fzBem" hidden></p>
+      <p class="hint" id="fzHint" hidden></p>
+    </section>
+    <section class="card" id="cEin">
+      <div class="ch"><h2>Aktueller Einsatz<small>Kommt vom Einsatzleiter</small></h2></div>
+      <div class="ein" id="ein"><p class="empty">Lädt …</p></div>
+      <div class="stb" id="stb"></div>
+      <p class="ostat" id="stInfo"></p>
+    </section>
+    <section class="card" id="cOrt">
+      <div class="ch"><h2>Ortung<small>Sendet den Standort des Fahrzeugs, solange diese Seite offen ist</small></h2></div>
+      <label class="schalter"><input type="checkbox" id="ortAn" role="switch"><span id="ortTxt">Ortung aus</span></label>
+      <p class="ostat" id="ortStat"></p>
+      <p class="hint">Nur mit offener Seite und eingeschaltetem Bildschirm, auch während das Navi läuft. Das Handy braucht dafür Halterung und Strom im Fahrzeug.</p>
+    </section>
+    <section class="card" id="cLinks">
+      <div class="ch"><h2>Direkt zu</h2></div>
+      <div class="links" id="links"></div>
+    </section>
+    <section class="card full" id="cBp">
+      <div class="ch"><h2>Beladeplan<small>Wo liegt was?</small></h2></div>
+      <input type="search" id="bpQ" placeholder="Suchen, z. B. Hebekissen" aria-label="Im Beladeplan suchen" autocomplete="off">
+      <div id="bpTreffer"></div>
+      <div class="bpg" id="bp"></div>
+    </section>
+    <section class="card full" id="cCl">
+      <div class="ch"><h2>Checklisten<small id="clSub">für dieses Fahrzeug</small></h2><button type="button" id="clNeu" hidden>＋ Checkliste</button></div>
+      <select id="clWahl" aria-label="Checkliste wählen"></select>
+      <ul class="cl" id="cl"></ul>
+      <div class="clfuss" id="clFuss"></div>
+    </section>
+    <section class="card full" id="cDoc">
+      <div class="ch"><h2>Unterlagen<small>Aus dem RTL Wiki, Kategorie «Maschinisten»</small></h2><a class="btn" id="docNeu" href="../wiki/#neu=&amp;kat=Maschinisten" hidden>＋ Im Wiki ablegen</a></div>
+      <ul class="kl" id="docs"></ul>
+    </section>
+  </div>
+</main>
+<dialog id="dBild" class="bild"><form method="dialog"><img id="dBildImg" alt=""><div class="row"><b id="dBildT" style="flex:1"></b><button>Schliessen</button></div></form></dialog>
+<dialog id="dlg"><form id="fCl" method="dialog" autocomplete="off">
+  <h2 id="dT">Checkliste</h2>
+  <label>Titel<input name="titel" maxlength="80" required placeholder="z. B. Pumpe in Betrieb nehmen"></label>
+  <p style="margin:0 0 4px;font-size:14px;font-weight:600;color:var(--mute)">Für welche Fahrzeuge?</p>
+  <div class="fzauswahl" id="dFz"></div>
+  <label>Punkte (ein Punkt pro Zeile)<textarea name="punkte" maxlength="6000" required></textarea></label>
+  <p class="err" id="dErr"></p>
+  <div class="row"><button type="button" class="danger" id="dDel">Löschen</button><span style="flex:1"></span><button type="button" id="dCancel">Abbrechen</button><button class="pri" id="dOk">Speichern</button></div>
+</form></dialog>
+<div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
+  <img src="logo.png" data-fw-logo alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center;font:700 24px 'Barlow Condensed',sans-serif;margin:0 0 6px">Anmelden</h2>
+  <p style="margin:0 0 12px;font-size:14px;color:var(--mute)">Gleiches Konto wie Einsatzjournal und Einsatzleiter.</p>
+  <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
+  <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
+  <p class="err" id="lErr"></p>
+  <button class="pri" style="width:100%">Anmelden</button>
+</form></div>
+<div id="msg"></div>
+<script src="config.js?v=1.0.0"></script>
+<script src="../shared/fwsync.js?v=6"></script>
+<script src="../shared/fwui.js?v=1"></script>
+<script src="../shared/fwstamm.js?v=9"></script>
+<script src="../shared/fweinsatz.js?v=3"></script>
+<script src="../shared/fwmaort.js?v=1"></script>
+<script type="module" src="app.js?v=1.0.0&amp;fs=1"></script>
+<script src="../shared/fwhintergrund.js?v=11"></script>
+</body>
+</html>

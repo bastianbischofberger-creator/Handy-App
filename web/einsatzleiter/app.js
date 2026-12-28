@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.66.0';
+const VERSION = '1.67.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -1046,7 +1046,7 @@ function renderMittel() {
     if (!window.FWMittel) { el.innerHTML = '<p class="empty">Mittelübersicht nicht verfügbar.</p>'; return; }
     const m = S.jm || {}, L = FWMittel.liste(m), s = FWMittel.sum(m);
     el.innerHTML = `<button type="button" class="mib" id="miOpen" title="Antippen: Fahrzeuge abhaken, eingerückte AdF eintragen"><div class="sums"><div><span>AdF eingerückt</span><b>${s.adf == null ? '–' : s.adf}</b></div><div><span>Fahrzeuge im Einsatz</span><b>${s.n}${s.total ? '/' + s.total : ''}</b></div></div>
-      <div class="mtl">${L.length ? L.map(f => `<span class="${f.ein ? 'ein' : 'frei'}" title="${f.ein ? 'im Einsatz' : 'nicht im Einsatz'}">${f.ein ? '✓ ' : ''}${esc(f.name)}</span>`).join('') : '<span class="frei">Keine Fahrzeuge in den Einstellungen erfasst</span>'}</div>${miEx(s)}</button>`;
+      <div class="mtl">${L.length ? L.map(f => `<span class="${f.ein ? 'ein' : 'frei'}" title="${f.ein ? 'im Einsatz' : 'nicht im Einsatz'}${f.st ? ' · Status vom Maschinisten' : ''}">${f.ein ? '✓ ' : ''}${esc(f.name)}${f.st && FWMittel.stLab && (f.ein || f.st === 'bereit') ? ` · ${esc(FWMittel.stLab(f.st))} ${hm(f.stT)}` : ''}</span>`).join('') : '<span class="frei">Keine Fahrzeuge in den Einstellungen erfasst</span>'}</div>${miEx(s)}</button>`;
     FWMittel.render();
     return;
   }

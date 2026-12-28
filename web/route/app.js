@@ -2,10 +2,11 @@
    Route ab Depot(s) zum Einsatzort. Berücksichtigt zeitlich begrenzte Strassensperren (mit optionaler Umleitung)
    und die Vorgabe «Bahnübergänge meiden». Routing: Valhalla (valhalla1.openstreetmap.de, FOSSGIS),
    Bahnübergänge: OpenStreetMap über die Overpass-API. Gemeinsame Daten: Firestore config/routing. */
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 // Navi zum Auftrag: route/?nav=lat,lng&n=Bezeichnung – nur die Navigation, ab eigenem Standort, ohne Anmeldung (Handy-Seite Mehrfachereignis)
 const NAVQ = (() => { const q = new URLSearchParams(location.search), m = (q.get('nav') || '').match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
-  return m ? { lat: +m[1], lng: +m[2], label: (q.get('n') || 'Einsatzort').slice(0, 120) } : null; })();
+  // von=ma: aus der App Maschinist (Einsatzort des aktuellen Einsatzes), sonst Handy-Seite des Mehrfachereignisses
+  return m ? { lat: +m[1], lng: +m[2], label: (q.get('n') || 'Einsatzort').slice(0, 120), ma: q.get('von') === 'ma' } : null; })();
 if (NAVQ) document.body.classList.add('navmode');
 const CFG = window.RT_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -81,12 +82,21 @@ async function boot() {
     ref = F.doc(fs, 'config', 'routing');
   } catch (e) { if (NAVQ) { NVM.sp = 'ohne'; return nvReady(); } $('#sync').textContent = 'Keine Verbindung'; msg('Beim ersten Öffnen braucht es Internet.'); return; }
   if (NAVQ) return nvBoot(appM);
-  A.onAuthStateChanged(auth, u => { S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync(); if (S.user) start(); });
+  A.onAuthStateChanged(auth, u => { S.user = u && !u.isAnonymous ? u : null; $('#login').hidden = !!S.user; sync(); if (S.user) { start(); maOrt(u); } });
+}
+/* Ortung des Fahrzeugs (App Maschinist, shared/fwmaort.js): ist sie auf diesem Gerät eingeschaltet, sendet auch diese Seite
+   den Standort weiter, solange sie offen ist (Bastian 2026-12-28). Nur mit Konto, nie über die anonyme Handy-Anmeldung. */
+let maStop = null;
+function maOrt(u) {
+  if (maStop || !u || u.isAnonymous || !window.FWMaOrt || !FWMaOrt.an()) return;
+  let by = ''; try { const z = window.FWZugriff && FWZugriff.read(); by = z && (z.rolle || z.name) ? [z.rolle, z.name].filter(Boolean).join(' ') : u.email; } catch (e) { by = u.email; }
+  maStop = FWMaOrt.folge(F, fs, { by, quelle: 'Navi' });
 }
 // Navi-Modus: mit Konto die gemeinsamen Sperren lesen; sonst über die anonyme Anmeldung der Handy-Seite (gleicher App-Name → gleiche Anmeldung)
 async function nvBoot(appM) {
   const withT = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
   let u = null; try { await withT(auth.authStateReady(), 5000); u = auth.currentUser; } catch (e) {}
+  maOrt(u);
   let db = fs;
   if (!u || u.isAnonymous) try {
     const app2 = appM.getApps().find(x => x.name === 'mf-checkin') || appM.initializeApp(CFG.firebase, 'mf-checkin'), au2 = A.getAuth(app2);
@@ -419,7 +429,7 @@ setInterval(() => { renderSperren(); drawBase(); }, 60000); // Sperren werden zu
 
 /* ---------- Navi zum Auftrag (?nav=…) ---------- */
 const NVM = { sp: null, gps: null, gpsErr: '', r: null, err: '', busy: false };
-const nvBack = () => { if (history.length > 1) history.back(); else { try { window.close(); } catch (e) {} setTimeout(() => { location.href = '../mehrfach/checkin.html'; }, 300); } };
+const nvBack = () => { if (history.length > 1) history.back(); else { try { window.close(); } catch (e) {} setTimeout(() => { location.href = NAVQ && NAVQ.ma ? '../maschinist/' : '../mehrfach/checkin.html'; }, 300); } };
 const nvExtern = () => /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? `https://maps.apple.com/?daddr=${NAVQ.lat},${NAVQ.lng}&dirflg=d` : `https://www.google.com/maps/dir/?api=1&destination=${NAVQ.lat},${NAVQ.lng}&travelmode=driving`;
 function nvShow() {
   const c = $('#nvCard'), r = NVM.r;
@@ -428,9 +438,9 @@ function nvShow() {
   const notes = [NVM.gpsErr && `<div class="errl">${esc(NVM.gpsErr)}</div>`, r && r.used.length && `<div class="small okl">Über Umleitung: ${esc(r.used.join(', '))}</div>`,
     ...(r ? r.warn : []).map(w => `<div class="warnl">${esc(w)}</div>`),
     NVM.sp === 'ohne' && r && '<p class="small mute" style="margin:0">Strassensperren und Bahnübergänge konnten nicht geladen werden – Route ohne diese Vorgaben.</p>'].filter(Boolean).join('');
-  c.innerHTML = `<span class="mute small">Navigation zum Auftrag</span><h2>${esc(NAVQ.label)}</h2>${st}${notes}
+  c.innerHTML = `<span class="mute small">${NAVQ.ma ? 'Navigation zum Einsatzort' : 'Navigation zum Auftrag'}</span><h2>${esc(NAVQ.label)}</h2>${st}${notes}
     <button type="button" class="pri big" id="nvGo" ${r ? '' : 'disabled'}>▶ Navigation starten</button>
-    <div class="btns"><button type="button" id="nvBack">Zurück zum Auftrag</button><a class="btn" id="nvExt" href="${nvExtern()}" target="_blank" rel="noopener">Andere Karten-App</a></div>`;
+    <div class="btns"><button type="button" id="nvBack">${NAVQ.ma ? 'Zurück zum Maschinisten' : 'Zurück zum Auftrag'}</button><a class="btn" id="nvExt" href="${nvExtern()}" target="_blank" rel="noopener">Andere Karten-App</a></div>`;
   c.hidden = false;
   $('#nvGo').onclick = () => { c.hidden = true; navStart(NVM.r); };
   $('#nvBack').onclick = nvBack;

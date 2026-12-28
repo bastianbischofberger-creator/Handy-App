@@ -101,6 +101,13 @@
     { id: 'schicht', name: 'Schichtplanung', path: 'schicht' },
     { id: 'schaden', name: 'Schadenmeldung', path: 'schaden' },
     { id: 'wasser', name: 'Wassertransport', path: 'wasser' },
+    // Maschinist (Bastian 2026-12-28): Handy im Fahrzeug – Fahrzeugdaten, Einsatz, Status, Beladeplan, Checklisten, Ortung.
+    // Anfangs hat keine Rolle die App (nur Administratoren); Bastian gibt sie über die Rollen frei.
+    { id: 'maschinist', name: 'Maschinist', path: 'maschinist', rechte: [
+      { id: 'status', name: 'Status melden (Ausgerückt, Vor Ort, Einsatzbereit) mit Eintrag ins Journal', standard: true },
+      { id: 'ortung', name: 'Ortung des Fahrzeugs ein- und ausschalten', standard: true },
+      { id: 'checklisten', name: 'Checklisten der Fahrzeuge erstellen, ändern und löschen', standard: false }
+    ] },
     { id: 'bilder', name: 'Einsatzbilder', path: 'bilder' },
     { id: 'strasse', name: 'Strassenrettung', path: 'strasse' },
     // Chemiewehr (web/chemiewehr: Kacheln Gefahrgut + GAMS-Checkliste) läuft über dasselbe Recht wie Gefahrgut (Bastian 2026-12-26)

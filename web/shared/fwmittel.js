@@ -19,7 +19,8 @@
    (diese App führt sie nicht).
 
    FWMittel.sum(mittel)            → { fz: [Namen im Einsatz], n, adf, ex: [{name, bem, gruppe}], exN }
-   FWMittel.liste(mittel)          → [{ id, name, info, ein, t, by }] alle Fahrzeuge (Grunddaten + früher abgehakte)
+   FWMittel.liste(mittel)          → [{ id, name, info, ein, t, by, st, stT }] alle Fahrzeuge (Grunddaten + früher abgehakte)
+   st/stT = Status aus der App Maschinist ('ausgerueckt' | 'vorort' | 'bereit', Zeitpunkt), FWMittel.stLab(st)
    FWMittel.open({ mittel: () => aktuelles mittel, put: patch => …, who: () => 'Rolle (Name)',
                    may: () => true, closed: () => false, msg })  → Fenster zum Abhaken */
 (function () {
@@ -30,9 +31,11 @@
   const obj = v => v && typeof v === 'object' ? v : {};
   const stamm = () => { const S = window.FWStamm, d = S && S.read(); return S && S.active(d) ? (Array.isArray(d.fahrzeuge) ? d.fahrzeuge : []) : null; };
 
+  const ST_LAB = { ausgerueckt: 'Ausgerückt', vorort: 'Vor Ort', bereit: 'Einsatzbereit' };
+  const stLab = st => ST_LAB[st] || '';
   function liste(m) {
     const fz = obj(obj(m).fz), st = stamm() || [], ids = new Set();
-    const L = st.filter(f => f && f.id && f.name).map(f => { ids.add(f.id); const x = obj(fz[f.id]); return { id: f.id, name: f.name, info: f.info || '', ein: !!x.ein, war: !!(x.ein || x.war), t: x.t || 0, by: x.by || '' }; });
+    const L = st.filter(f => f && f.id && f.name).map(f => { ids.add(f.id); const x = obj(fz[f.id]); return { id: f.id, name: f.name, info: f.info || '', ein: !!x.ein, war: !!(x.ein || x.war), t: x.t || 0, by: x.by || '', st: x.st || '', stT: x.stT || 0 }; });
     // Fahrzeuge, die abgehakt waren und inzwischen aus den Grunddaten entfernt wurden, bleiben sichtbar
     for (const [id, x] of Object.entries(fz)) if (!ids.has(id) && x && (x.ein || x.war)) L.push({ id, name: x.name || id, info: '', ein: !!x.ein, war: true, t: x.t || 0, by: x.by || '', alt: true });
     return L;
@@ -366,5 +369,5 @@
     if (!dlg.open) dlg.showModal();
     render();
   }
-  window.FWMittel = { liste, exListe, sum, totals, anzTxt, kurz, exTxt, bericht, pdf, open, mount, darf, mfPick, mfStand, render: () => render() };
+  window.FWMittel = { liste, stLab, exListe, sum, totals, anzTxt, kurz, exTxt, bericht, pdf, open, mount, darf, mfPick, mfStand, render: () => render() };
 })();

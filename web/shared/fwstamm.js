@@ -61,9 +61,13 @@ Oliver|Dörig|Wm|Gruppenführer|132;Karin|Signer|Sdt|Atemschutz|133;Luca|Nef|Sdt
        kz (Kennzeichen), fa (Führerausweis), rn (Funkrufname), j (Jahrgang), bem } – alles freiwillig.
        Seitenbild (Hintergrund entfernt) in ad_state/fzb-<fahrzeugId> { d: data:image/png…, u, by }, damit es später auch der
        Alarmbildschirm (TV, darf ad_state lesen) zeigen kann. fahrzeuge[].bild = Zeitpunkt des Bildes (fehlt = kein Bild). */
-    FZ_FELDER: [['l', 'Länge', ' m'], ['b', 'Breite', ' m'], ['h', 'Höhe', ' m'], ['t', 'Gewicht', ' t'], ['s', 'Sitzplätze', ''], ['w', 'Wasser', ' l'], ['kz', 'Kennzeichen', ''], ['fa', 'Führerausweis', ''], ['rn', 'Funkrufname', ''], ['j', 'Jahrgang', '']],
+    FZ_FELDER: [['l', 'Länge', ' m'], ['b', 'Breite', ' m'], ['h', 'Höhe', ' m'], ['t', 'Gewicht', ' t'], ['s', 'Sitzplätze', ''], ['w', 'Wasser', ' l'], ['sm', 'Schaummittel', ' l'], ['kz', 'Kennzeichen', ''], ['fa', 'Führerausweis', ''], ['rn', 'Funkrufname', ''], ['j', 'Jahrgang', '']],
     fzKurz: f => { const z = (f && f.fz) || {}; return S.FZ_FELDER.filter(([k]) => z[k] !== undefined && z[k] !== '').map(([k, t, e]) => (k === 'l' || k === 'b' || k === 'h' ? t[0] : t) + ' ' + String(z[k]).replace('.', k === 'kz' || k === 'rn' || k === 'fa' ? '.' : ',') + e).join(' · '); },
     fzBildDoc: id => 'fzb-' + id,
+    /* Beladeplan (Einstellungen › Fahrzeug bearbeiten): fahrzeuge[].bp = [{ id, name, items: [Text], bild?: Zeitpunkt }],
+       Foto pro Fach in ad_state/bp-<Fahrzeug-ID>-<Fach-ID> { d (JPEG data-URL ≤900 KB), u, by }. Anzeige in der App Maschinist. */
+    bpBildDoc: (fz, fach) => 'bp-' + fz + '-' + fach,
+    async bpBild(F, fs, fz, fach) { try { const x = await F.getDoc(F.doc(fs, 'ad_state', 'bp-' + fz + '-' + fach)); const d = x.exists() && x.data().d; return typeof d === 'string' && /^data:image\/(png|webp|jpeg);base64,/.test(d) ? d : ''; } catch (e) { return ''; } },
     async fzBild(F, fs, id) { try { const x = await F.getDoc(F.doc(fs, 'ad_state', 'fzb-' + id)); const d = x.exists() && x.data().d; return typeof d === 'string' && /^data:image\/(png|webp|jpeg);base64,/.test(d) ? d : ''; } catch (e) { return ''; } },
     /* Anzeige einer Person: «Grad Name Vorname» */
     label: p => [p && p.grad, p && p.name, p && p.vorname].filter(Boolean).join(' '),

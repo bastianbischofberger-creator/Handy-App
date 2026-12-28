@@ -4,7 +4,7 @@
    1.1.0: Volltextsuche in PDF-Anhängen (Text pro Seite unter «texte/{Datei}», beim Hochladen ausgelesen, alte PDF werden
    nachträglich erfasst; gescannte PDF ohne Text = «nicht durchsuchbar»), Kategorie pro Anhang, Kategorien-Liste in
    config/wiki (kat) mit «+ Kategorie erstellen», Muster-Artikel (shared/fwmusterwiki.js), Demo-Modus. */
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 const CFG = window.WIKI_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const CHUNK = 700000, MAXF = 8 * 1024 * 1024;
@@ -16,7 +16,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const nrm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); if (t) msg.t = setTimeout(() => m.textContent = '', 4000); }
 // Start-Kategorien (Bastian 2026-12-23: Fachthemen), gelten bis jemand die Liste in config/wiki ändert. Kategorien aus Artikeln bleiben immer dabei.
-const START_KAT = ['Strassenrettung', 'Funk', 'Chemie', 'Autobahn', 'Gewässer', 'Flughafen', 'Nachbarwehren'];
+const START_KAT = ['Strassenrettung', 'Funk', 'Chemie', 'Autobahn', 'Gewässer', 'Flughafen', 'Nachbarwehren', 'Maschinisten'];
 const PJ = '../vendor/pdfjs/';
 const pdfLib = () => window.pdfjsLib ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = PJ + 'pdf.min.js'; sc.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = PJ + 'pdf.worker.min.js'; res(); }; sc.onerror = () => rej(new Error('PDF-Leser fehlt')); document.head.appendChild(sc); });
 /* Text eines PDF pro Seite auslesen. scan = (fast) kein Text → gescannt, nicht durchsuchbar. Grenzen wegen Firestore (1 MB pro Dokument). */
