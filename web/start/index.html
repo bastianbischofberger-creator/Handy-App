@@ -139,6 +139,9 @@ a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .hint b{color:var(--ink)}
 @media(max-width:480px){.top{gap:10px}.top img{width:44px;height:46px}.top h1{font-size:22px}.top h1 small{display:none}}
 footer{margin-top:18px;text-align:center;color:var(--mute);font-size:13px}
+/* Mit Hintergrund (Motiv oder eigenes Foto): Text, der direkt auf dem Hintergrund steht, bekommt ein Schild wie die Kacheln (Bastian 28.12.: «Der Text unten muss besser lesbar sein») */
+html.fwhg .grp,html.fwhg .zinfo,html.fwhg footer,html.fwhg .gruss{width:fit-content;max-width:100%;box-sizing:border-box;background:var(--tile);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:10px;padding:6px 12px;color:var(--ink)}
+html.fwhg .grp{padding:6px 10px;margin-left:0}html.fwhg .zinfo,html.fwhg footer{margin-left:auto;margin-right:auto}html.fwhg footer{line-height:1.5}html.fwhg .hint{color:var(--ink)}
 .gatebox{display:none}
 html.gate body>header,html.gate body>main{display:none}
 html.gate .gatebox{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));background:var(--red)}
@@ -485,7 +488,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.47 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.48 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
@@ -517,7 +520,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 </script>
 <script src="../shared/fwstamm.js?v=7"></script>
 <script src="../shared/fwoffline.js?v=10"></script>
-<script src="../shared/fwhintergrund.js?v=8"></script>
+<script src="../shared/fwhintergrund.js?v=9"></script>
 <script>
 // Einsatzleiter: Personen aus Einstellungen › Grunddaten als Vorschläge
 // Einsatzleiter wird nicht mehr eingetippt (Bastian 2026-12-26): Name aus dem Konto bzw. Feld «Namen zu Funktionen»
