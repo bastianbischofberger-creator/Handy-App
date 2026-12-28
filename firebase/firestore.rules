@@ -453,7 +453,7 @@ service cloud.firestore {
     match /fb_fahrten/{fid} {
       allow read, update, delete: if staff();
       allow create: if staff() || (request.auth != null
-        && request.resource.data.keys().hasOnly(['code', 'fz', 'name', 'fahrer', 'km', 'liter', 'aussen', 'innen', 'text', 't', 'uid', 'src'])
+        && request.resource.data.keys().hasOnly(['code', 'fz', 'name', 'fahrer', 'km', 'liter', 'aussen', 'innen', 'text', 't', 'uid', 'src', 'pruefen', 'pruefOffen', 'kmVorher'])
         && request.resource.data.keys().hasAll(['code', 'fz', 'fahrer', 'km', 'liter', 'aussen', 'innen', 't', 'uid', 'src'])
         && request.resource.data.code is string && request.resource.data.code.matches('[A-Za-z0-9_-]{16,40}')
         && exists(/databases/$(database)/documents/fb_codes/$(request.resource.data.code))
@@ -467,6 +467,10 @@ service cloud.firestore {
         && request.resource.data.aussen is bool && request.resource.data.innen is bool
         && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 500
         && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 60
+        // Rückfrage mit «Ja» bestätigt (Bastian 2026-12-28): Meldung «Zu prüfen» für die Fahrtenbuch-Verwaltung
+        && request.resource.data.get('pruefen', '') is string && request.resource.data.get('pruefen', '').size() <= 120
+        && request.resource.data.get('pruefOffen', true) == true
+        && request.resource.data.get('kmVorher', 0) is int
         && request.resource.data.t is int && request.resource.data.t > request.time.toMillis() - 86400000 && request.resource.data.t < request.time.toMillis() + 86400000);
     }
 

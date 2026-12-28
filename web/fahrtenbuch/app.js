@@ -8,7 +8,7 @@
    - config/fahrtenbuch { fz: { [Fahrzeug-ID]: { kraftstoff, startKm } } }
    Gefahrene Kilometer = Kilometerstand minus Stand der vorherigen Fahrt desselben Fahrzeugs (erste Fahrt: Anfangsstand).
    Erfassen ohne Login: fahrt.html (fahrt.js). */
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -93,7 +93,7 @@ function verlauf(id) {
   const l = S.fahrten.filter(f => f.fz === id).sort((a, b) => a.t - b.t);
   let prev = Number.isFinite(setFz(id).startKm) ? setFz(id).startKm : null;
   return l.map(f => {
-    const km = Number(f.km), r = { ...f, diff: null, flag: '' };
+    const km = Number(f.km), r = { ...f, diff: null, flag: '', vorher: prev };
     if (prev != null && Number.isFinite(km)) {
       const d = km - prev;
       if (d < 0) { r.flag = 'Stand tiefer als bei der Fahrt davor'; r.diff = 0; }
@@ -170,15 +170,48 @@ function renderAlle() {
   }).join('');
   const s = stat(all);
   const rem = all.filter(f => f.text).sort((a, b) => b.t - a.t).slice(0, 8);
-  $('#vAlle').innerHTML = `<h2>Alle Fahrzeuge · ${S.jahr}</h2>${kpis(s)}
+  $('#vAlle').innerHTML = `${pruefHtml()}<h2>Alle Fahrzeuge · ${S.jahr}</h2>${kpis(s)}
     <div class="grid">${karten || ''}</div>
     <div class="cols">
       <div class="card"><h2>Lenker – alle Fahrzeuge</h2>${lenkerTabelle(s, 10)}</div>
       <div class="card"><h2>Bemerkungen der Lenker</h2>${rem.length ? rem.map(f => `<div style="margin-bottom:10px"><b>${dmy(f.t)} ${hm(f.t)} · ${esc(fzName(f.fz, f.name))}</b> <span class="mute">${esc(f.fahrer)}</span><div class="rem">${esc(f.text)}</div></div>`).join('') : '<p class="empty">Keine Bemerkungen in diesem Jahr.</p>'}</div>
     </div>`;
 }
+/* ---------- Zu prüfen (Bastian 28.12.): Lenker hat eine Rückfrage mit «Ja» bestätigt ----------
+   pruefOffen === true kommt vom Handy. Ältere Handy-Seiten / Regel noch nicht veröffentlicht: auffällige QR-Fahrten ab 28.12.2026
+   ohne Prüfvermerk gelten auch als offen; die App setzt dann pruefOffen nach (für die Zahl auf der Startseite). */
+const PRUEF_AB = new Date(2026, 11, 28).getTime();
+const istOffen = r => r.pruefOffen === true || (r.pruefOffen === undefined && !r.geprueft && r.src === 'qr' && r.flag && r.t >= PRUEF_AB);
+function zuPruefen() {
+  const l = [];
+  for (const f of fahrzeuge()) for (const r of verlauf(f.id)) if (istOffen(r)) l.push(r);
+  return l.sort((a, b) => b.t - a.t);
+}
+let nachgesetzt = new Set();
+function pruefNachsetzen(l) {
+  if (!darf('pruefen') || (window.FWDemo && FWDemo.on)) return;
+  for (const r of l) if (r.pruefOffen === undefined && !nachgesetzt.has(r.id)) { nachgesetzt.add(r.id); F.updateDoc(F.doc(fs, 'fb_fahrten', r.id), { pruefOffen: true, pruefen: r.flag.slice(0, 120) }).catch(() => {}); }
+}
+function pruefHtml() {
+  if (!darf('pruefen')) return '';
+  const l = zuPruefen(); pruefNachsetzen(l);
+  if (!l.length) return '';
+  return `<div class="card pruef"><h2>Zu prüfen · ${l.length}</h2>
+    <p class="mute" style="margin:-4px 0 10px;font-size:15px">Der Lenker hat die Rückfrage «Ist dein Eintrag korrekt?» mit Ja bestätigt.</p>
+    ${l.map(r => `<div class="prow"><div><b>${dmy(r.t)} ${hm(r.t)} · ${esc(fzName(r.fz, r.name))}</b> <span class="mute">${esc(r.fahrer)}</span>
+      <div>Eingabe: ${Number.isFinite(+r.km) ? nf(r.km) + ' km' : '–'}${r.liter > 0 ? ' · ' + nf(r.liter, r.liter % 1 ? 1 : 0) + ' Liter' : ''} · Letzter Stand davor: ${Number.isFinite(+r.kmVorher) && r.kmVorher >= 0 ? nf(r.kmVorher) + ' km' : r.vorher != null ? nf(r.vorher) + ' km' : '–'}</div>
+      ${r.flag ? `<div class="flag">⚠ ${esc(r.flag)}</div>` : ''}${r.text ? `<div class="rem">${esc(r.text)}</div>` : ''}</div>
+      <div class="row" style="margin:0"><button type="button" data-ok="${esc(r.id)}">Erledigt</button>${darf('bearbeiten') ? `<button type="button" data-edit="${esc(r.id)}">Korrigieren</button>` : ''}</div></div>`).join('')}</div>`;
+}
+async function pruefErledigt(id) {
+  try { await F.updateDoc(F.doc(fs, 'fb_fahrten', id), { pruefOffen: false, geprueft: { t: Date.now(), by: who() } }); msg('Als erledigt markiert.'); }
+  catch (e) { msg(e && e.code === 'permission-denied' ? 'Keine Berechtigung.' : 'Speichern fehlgeschlagen.'); }
+}
+
 const fzName = (id, alt) => { const f = fahrzeuge().find(x => x.id === id); return f ? f.name : alt || 'Fahrzeug'; };
 $('#vAlle').addEventListener('click', e => {
+  const ok = e.target.closest('[data-ok]'); if (ok) return pruefErledigt(ok.dataset.ok);
+  const ed = e.target.closest('[data-edit]'); if (ed) { const r = S.fahrten.find(x => x.id === ed.dataset.edit); if (r) editFahrt(r); return; }
   const b = e.target.closest('[data-fz]'); if (b) { S.fz = b.dataset.fz; render(); scrollTo(0, 0); return; }
   if (e.target.closest('[data-a="lenkerAlle"]')) { S.alleLenker = !S.alleLenker; render(); }
 });
@@ -265,7 +298,7 @@ function editFahrt(r) {
     if (warn && f.dataset.ok !== km + '/' + liter) { f.dataset.ok = km + '/' + liter; return $('#edErr').textContent = warn + ' Stimmt er trotzdem? Dann nochmals «Speichern» tippen.'; }
     const data = { fz: fzId, name: fzName(fzId, r && r.name), fahrer: f.fahrer.value, km, liter: liter > 0 ? liter : 0, aussen: ynVal('aussen'), innen: ynVal('innen'), text: f.text.value.trim().slice(0, 500), t: tt };
     try {
-      if (r) await F.setDoc(F.doc(fs, 'fb_fahrten', r.id), { ...data, geaendert: { t: Date.now(), by: who() } }, { merge: true });
+      if (r) await F.setDoc(F.doc(fs, 'fb_fahrten', r.id), { ...data, geaendert: { t: Date.now(), by: who() }, ...(r.pruefOffen || r.pruefOffen === undefined && r.src === 'qr' && r.t >= PRUEF_AB ? { pruefOffen: false, geprueft: { t: Date.now(), by: who() } } : {}) }, { merge: true });
       else await F.setDoc(F.doc(F.collection(fs, 'fb_fahrten')), { ...data, code: '', uid: '', src: 'app', by: who() });
       zu(); msg(r ? 'Fahrt geändert.' : 'Fahrt nachgetragen.');
     } catch (err) { $('#edErr').textContent = err && err.code === 'permission-denied' ? 'Keine Berechtigung.' : 'Speichern fehlgeschlagen.'; }
