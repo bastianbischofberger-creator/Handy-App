@@ -46,6 +46,7 @@ button.link{background:none;border:0;color:var(--m);font-size:16px;min-height:40
 .addph svg{width:26px;height:26px}
 #msg{font-weight:600;color:var(--red);margin:4px 0 0}#msg:empty{display:none}
 .done{text-align:center;padding:10px 0}.done .ok{font-size:64px;line-height:1;color:var(--ok)}.done h2{font:700 28px "Barlow Condensed",sans-serif;margin:6px 0}
+.done.ende{padding:40px 0 30px}.done.ende .gruss{font:600 26px/1.15 "Barlow Condensed",Barlow,sans-serif;color:var(--ok);margin:14px 0 0}
 .sum{text-align:left;background:var(--field);border-radius:10px;padding:10px 14px;margin:12px 0;font-size:16px}
 .back{margin:-4px 0 10px}
 </style>
@@ -90,10 +91,9 @@ button.link{background:none;border:0;color:var(--m);font-size:16px;min-height:40
     <p id="fErr" style="color:var(--red);font-weight:600;margin:0 0 10px" hidden></p>
     <button class="pri" id="bSave">Meldung senden</button>
   </form>
-  <div id="done" class="done" hidden><div class="ok">✓</div><h2>Danke, gemeldet!</h2><p class="mute" style="margin:0">Die Meldung ist beim Materialwart.</p><div class="sum" id="sum"></div><button type="button" id="bNochmal">Weitere Meldung</button></div>
 </main>
 <script src="config.js?v=1.0.0"></script>
-<script type="module" src="melden.js?v=1.0.0"></script>
+<script type="module" src="melden.js?v=1.1.0"></script>
 <script src="../shared/fwhintergrund.js?v=11"></script>
 </body>
 </html>

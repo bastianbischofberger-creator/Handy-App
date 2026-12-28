@@ -12,7 +12,18 @@ const msg = t => { $('#msg').textContent = t || ''; };
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
 const P = new URLSearchParams(location.search);
 const QUELLE = P.get('m') ? 'buero' : 'fz';
-const code = P.get('m') || P.get('c') || '';
+let code = P.get('m') || P.get('c') || '';
+/* Sicherer Link wie im Fahrtenbuch (Bastian 28.12.): Schlüssel sofort aus Adresszeile und Verlauf nehmen; später nochmals öffnen
+   zeigt nur «Bitte QR-Code scannen». Nach dem Senden nur noch Dank und Gruss, kein Weg zurück ins Formular. */
+if (location.search) try { history.replaceState(null, '', location.pathname); } catch (e) {}
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+function schluss() {
+  code = ''; C = null;
+  const h = new Date().getHours(), g = h >= 4 && h < 17 ? 'Einen schönen Tag!' : h >= 17 && h < 22 ? 'Einen schönen Abend!' : 'Gute Nacht!';
+  const warn = $('#msg').textContent;
+  $('main').innerHTML = `<div class="done ende"><div class="ok">✓</div><h2>Vielen Dank für deine Meldung.</h2><p class="mute" style="margin:0">Die Meldung ist beim Materialwart.</p><p class="gruss">${g}</p>${warn ? `<p id="msg">${esc(warn)}</p>` : ''}</div>`;
+  scrollTo(0, 0);
+}
 const KEY = 'fb-lenker';   // gleicher Name wie im Fahrtenbuch: wer schon einmal gewählt hat, muss nicht nochmals suchen
 const TEILE = ['Helm', 'Brandschutzjacke', 'Brandschutzhose', 'Stiefel', 'Handschuhe', 'Flammschutzhaube', 'Atemschutzmaske', 'Lampe', 'Funkgerät', 'Andere'];
 const URG = ['Normal', 'Dringend', 'Sofort'];
@@ -23,7 +34,7 @@ try { wer = localStorage.getItem(KEY) || ''; } catch (e) {}
 if (window.FWPlattform) $('#org').textContent = FWPlattform.kurz();
 
 async function boot() {
-  if (!/^[A-Za-z0-9_-]{16,40}$/.test(code)) return msg('Ungültiger Link – bitte den QR-Code nochmals scannen.');
+  if (!/^[A-Za-z0-9_-]{16,40}$/.test(code)) return msg('Bitte den QR-Code nochmals scannen.');
   try {
     const [appM, Au, Fm] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
     F = Fm; const app = appM.initializeApp(CFG.firebase, 'sm-melden'); const auth = Au.getAuth(app);
@@ -134,19 +145,9 @@ $('#fForm').addEventListener('submit', async e => {
     let ok = 0;
     for (let i = 0; i < photos.length; i++) { try { await withTimeout(F.setDoc(F.doc(fs, 'sm_meldungen', ref.id, 'fotos', String(i)), { d: photos[i] }), 30000); ok++; } catch (x) { console.warn(x); } }
     if (ok < photos.length) fehler(''), msg(`Meldung gesendet, aber ${photos.length - ok} Foto(s) nicht.`);
-    const artT = sel.art === 'verlust' ? 'Verlust' : 'Schaden / Mangel';
-    $('#sum').innerHTML = `<b>${esc(artT)}</b> · ${esc(QUELLE === 'fz' ? C.name : sel.kat === 'pers' ? 'Persönliche Ausrüstung' : 'Feuerwehrmaterial')}${was ? '<br>' + esc(was) : ''}<br>${esc(besch)}<br>Dringlichkeit: ${esc(URG[urg])}${photos.length ? ` · ${photos.length} Foto${photos.length > 1 ? 's' : ''}` : ''}<br>Gemeldet von ${esc(wer)}`;
-    $('#fForm').hidden = true; $('#done').hidden = false; scrollTo(0, 0);
+    schluss();
   } catch (err) {
     fehler(err && err.code === 'permission-denied' ? 'Senden nicht erlaubt – gilt der QR-Code noch? Bitte beim Materialwart melden.' : !navigator.onLine ? 'Keine Internetverbindung – bitte gleich nochmals tippen.' : 'Senden fehlgeschlagen. Bitte nochmals tippen.');
   } finally { btn.disabled = false; btn.textContent = 'Meldung senden'; }
-});
-$('#bNochmal').addEventListener('click', () => {
-  for (const id of ['fzWas', 'was', 'wo', 'gr', 'teilAnder', 'besch']) $('#' + id).value = '';
-  for (const k of Object.keys(sel)) if (k !== 'kat' || QUELLE !== 'fz') delete sel[k];
-  document.querySelectorAll('[data-ch] button').forEach(b => b.classList.remove('on'));
-  $('#gMat').hidden = $('#gPers').hidden = $('#teilAnder').hidden = true;
-  photos = []; renderPhotos(); waehle('urg', '0');
-  $('#done').hidden = true; $('#fForm').hidden = false; scrollTo(0, 0);
 });
 boot();

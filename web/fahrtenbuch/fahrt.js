@@ -5,12 +5,15 @@ const CFG = window.FW_CONFIG || {};
 const B = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const nf = (n, d = 0) => (Number(n) || 0).toLocaleString('de-CH', { minimumFractionDigits: d, maximumFractionDigits: d });
 const pad = n => String(n).padStart(2, '0');
 const dmy = t => { const d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(); };
 const msg = t => { $('#msg').textContent = t || ''; };
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
-const code = new URLSearchParams(location.search).get('c') || '';
+let code = new URLSearchParams(location.search).get('c') || '';
+/* Sicherer Link (Bastian 28.12.): Schlüssel sofort aus Adresszeile und Verlauf nehmen. Wer die Seite später zu Hause nochmals
+   öffnet (Verlauf, Tab, Zurück), sieht nur «Bitte QR-Code im Fahrzeug scannen». Ein neuer Scan im Fahrzeug geht immer. */
+if (location.search) try { history.replaceState(null, '', location.pathname); } catch (e) {}
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });   // «Zurück» aus dem Zwischenspeicher: ohne Schlüssel neu laden
 const KEY = 'fb-lenker';
 let F, fs, uid, C = null, wer = '';
 /* Grenzen für die Rückfrage (Bastian 2026-12-28): aus dem QR-Code, eingestellt in der App unter Einstellungen; sonst Standard */
@@ -22,10 +25,17 @@ function gruss() {
   const h = new Date().getHours(), g = $('#gruss'); if (!g) return;
   g.textContent = h >= 4 && h < 11 ? 'Guten Morgen' : h >= 11 && h < 13 ? 'Mahlzeit' : h >= 13 && h < 17 ? 'Hallo' : 'Guten Abend'; g.hidden = false;
 }
-gruss(); setInterval(gruss, 60000);
+gruss(); const grussT = setInterval(gruss, 60000);
+/* Schlussseite nach dem Speichern (Bastian 28.12.): nur Dank und Gruss je nach Uhrzeit, kein Weg zurück ins Formular */
+function schluss() {
+  clearInterval(grussT); code = ''; C = null;
+  const h = new Date().getHours(), g = h >= 4 && h < 17 ? 'Einen schönen Tag!' : h >= 17 && h < 22 ? 'Einen schönen Abend!' : 'Gute Nacht!';
+  $('main').innerHTML = `<div class="done ende"><div class="ok">✓</div><h2>Vielen Dank für deinen Eintrag.</h2><p class="gruss">${g}</p></div>`;
+  scrollTo(0, 0);
+}
 
 async function boot() {
-  if (!/^[A-Za-z0-9_-]{16,40}$/.test(code)) return msg('Ungültiger Link – bitte den QR-Code im Fahrzeug nochmals scannen.');
+  if (!/^[A-Za-z0-9_-]{16,40}$/.test(code)) return msg('Bitte den QR-Code im Fahrzeug scannen.');
   try {
     const [appM, Au, Fm] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
     F = Fm; const app = appM.initializeApp(CFG.firebase, 'fb-fahrt'); const auth = Au.getAuth(app);
@@ -53,7 +63,7 @@ async function boot() {
   $('#wahl').hidden = false;
 }
 $('#bFahrt').addEventListener('click', () => { $('#wahl').hidden = true; $('#fForm').hidden = false; scrollTo(0, 0); });
-$('#bWahl').addEventListener('click', () => { $('#fForm').hidden = true; $('#done').hidden = true; $('#wahl').hidden = false; scrollTo(0, 0); });
+$('#bWahl').addEventListener('click', () => { $('#fForm').hidden = true; $('#wahl').hidden = false; scrollTo(0, 0); });
 
 /* Km-Stand tiefer als der letzte oder über 500 km mehr (Bastian 28.12.): nur eine Rückfrage, ohne den erlaubten Bereich zu nennen.
    «Ja, Kilometerstand ist korrekt» speichert trotzdem (in der App dann «bitte prüfen»), «Nein, neue Angabe» zurück ins Feld. */
@@ -132,14 +142,9 @@ $('#fForm').addEventListener('submit', async e => {
     // Letzten Stand fürs nächste Mal merken (nur Hinweis, darf scheitern)
     F.updateDoc(F.doc(fs, 'fb_codes', code), { km, kmT: t }).catch(() => {});
     C.km = km; C.kmT = t;
-    $('#sum').innerHTML = `<b>${esc(C.name)}</b> · ${esc(wer)}<br>Kilometerstand ${nf(km)} km<br>${liter ? `Getankt ${nf(liter, liter % 1 ? 1 : 0)} Liter ${esc(C.kraftstoff || '')}` : 'Nicht getankt'}${FWFbFragen.alle(FWFbFragen.norm(C.fragen)).some(q => q.key === 'aussen' || q.key === 'innen') ? `<br>Aussen gereinigt: ${W.aussen ? 'Ja' : 'Nein'} · Innen: ${W.innen ? 'Ja' : 'Nein'}` : ''}${hatAnt ? `<br>${esc(FWFbFragen.text(ant))}` : ''}${text ? `<br>Bemerkung: ${esc(text)}` : ''}`;
-    $('#fForm').hidden = true; $('#done').hidden = false; scrollTo(0, 0);
+    schluss();
   } catch (err) {
     fehler(err && err.code === 'permission-denied' ? 'Speichern nicht erlaubt – gilt der QR-Code noch? Bitte beim Kommando melden.' : !navigator.onLine ? 'Keine Internetverbindung – bitte gleich nochmals tippen.' : 'Speichern fehlgeschlagen. Bitte nochmals tippen.');
   } finally { btn.disabled = false; btn.textContent = 'Fahrt speichern'; }
-});
-$('#bNochmal').addEventListener('click', () => {
-  $('#km').value = ''; $('#text').value = ''; kmOk = ''; kmFrageWeg(); lOk = ''; lWeg(); FB.reset();
-  $('#done').hidden = true; $('#fForm').hidden = false; scrollTo(0, 0);
 });
 boot();
