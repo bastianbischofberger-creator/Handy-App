@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.65.0';
+const VERSION = '1.66.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -268,7 +268,8 @@ const eText = () => S.E ? { bez: S.E.bez, stufe: S.E.stufe, lat: S.E.lat, lng: S
 const tkey = (c, i) => c + '~' + i;
 function shownCl() {
   const E = S.E, hid = new Set(E.hidden || []);
-  const auto = FWCL.match(S.cl, eText()).filter(x => !hid.has(x.c.id)).map(x => ({ c: x.c, why: x.kw.join(', ') }));
+  // Nur Listen mit «direkt öffnen»; «nur in der Auswahl» erscheinen erst, wenn man sie im Auswahlfeld wählt (dann in E.extra)
+  const auto = FWCL.match(S.cl, eText()).filter(x => !hid.has(x.c.id) && (!FWCL.auf || FWCL.auf(x.c))).map(x => ({ c: x.c, why: x.kw.join(', ') }));
   const man = (E.extra || []).filter(id => !auto.some(a => a.c.id === id)).map(id => S.cl.find(c => c.id === id)).filter(Boolean).map(c => ({ c, why: '' }));
   return [...auto, ...man];
 }
@@ -293,9 +294,11 @@ function renderCl() {
         return `<button type="button" class="it${i.pflicht ? ' pf' : ''}${t ? ' on' : ''}" data-i="${i.id}"><span class="bx">${t ? '✓' : ''}</span><span class="tx">${esc(i.text)}${FWCL.note ? FWCL.note(i, esc) : ''}</span>${t ? `<span class="tm">${hm(t.t)} ${esc(t.by || '')}</span>` : ''}</button>`; }).join('')}`).join('')}
       <div class="ft"><button type="button" data-hide="${c.id}" class="ghost">Ausblenden</button></div></details>`;
   }).join('') || (!S.cl.length ? `<p class="empty">Noch keine Checklisten angelegt. Eigene in der App <a href="../checkliste/">Checklisten</a> erstellen oder Muster einfügen unter <a href="../einstellungen/">Einstellungen › Muster / Demo</a>.</p>` : '') || `<p class="empty">Keine Checkliste passt zum Stichwort «${esc(FWMatch.einsatzText(eText()))}». Oben rechts eine Checkliste wählen oder die Alarmstufe ergänzen.</p>`;
-  const shown = new Set(list.map(x => x.c.id)), rest = S.cl.filter(c => !shown.has(c.id)), neu = list.filter(x => !seen.has(x.c.id)).length;
+  const shown = new Set(list.map(x => x.c.id)), passt = FWCL.match(S.cl, eText()).map(x => x.c).filter(c => !shown.has(c.id)),
+    rest = S.cl.filter(c => !shown.has(c.id) && !passt.includes(c)), neu = list.filter(x => !seen.has(x.c.id)).length;
   const opt = ({ c }, i) => { const x = st[i]; return `<option value="${c.id}"${c.id === cur ? ' selected' : ''}>${seen.has(c.id) ? '' : '● neu · '}${esc(c.name)} ${x.done}/${x.n}${x.n && x.done >= x.n ? ' ✓' : ''}</option>`; };
   $('#selCl').innerHTML = (list.length ? `<optgroup label="Checklisten im Einsatz${neu ? ` (${neu} neu)` : ''}">${list.map(opt).join('')}</optgroup>` : '<option value="" selected>+ Checkliste</option>')
+    + (passt.length ? `<optgroup label="Passt zum Stichwort">${passt.map(c => `<option value="add:${c.id}">+ ${esc(c.name)}</option>`).join('')}</optgroup>` : '')
     + (rest.length ? `<optgroup label="+ Checkliste hinzufügen">${rest.map(c => `<option value="add:${c.id}">+ ${esc(c.name)}</option>`).join('')}</optgroup>` : '');
   $('#selCl').classList.toggle('neu', !!neu);
   $('#clN').textContent = list.length > 1 ? `(${list.length})` : '';

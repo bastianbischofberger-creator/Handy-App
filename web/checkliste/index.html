@@ -77,7 +77,8 @@ dialog form{padding:18px}
 .cl li button.sel{background:color-mix(in srgb,var(--c) 14%,transparent)}
 .cl b{font-size:18px;display:block}.cl small{display:block;color:var(--mute);font-weight:500;font-size:13.5px}
 .pr{flex:none;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid var(--line)}
-.pr.p1{background:var(--red);color:#fff;border-color:var(--red)}
+.pr.a1{background:var(--c);color:#fff;border-color:var(--c)}.pr.a0{color:var(--mute)}
+.hits span.aw{background:var(--field);color:var(--mute);border:1px solid var(--line)}
 .ed textarea[name=text]{min-height:360px;font:15px/1.5 ui-monospace,Menlo,Consolas,monospace}
 .help{font-size:13.5px;color:var(--mute);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:-4px 0 12px}
 .ins{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 4px}.ins button{min-height:40px;padding:6px 12px;font-weight:700}
@@ -117,7 +118,7 @@ dialog form{padding:18px}
       <form id="fEd" autocomplete="off">
         <p class="help" id="nurSehen" hidden>Nur ansehen: Deine Rolle darf Checklisten nicht ändern.</p>
         <div class="row"><label>Name<input name="name" required placeholder="z. B. Brand"></label>
-        <div><span class="sec" style="display:block">WICHTIGKEIT (BEI MEHREREN TREFFERN)</span><div class="chips" id="cPr"><button type="button" data-p="1">Hoch</button><button type="button" data-p="2">Normal</button><button type="button" data-p="3">Tief</button></div></div></div>
+        <div><span class="sec" style="display:block">WENN DAS STICHWORT PASST</span><div class="chips" id="cPr"><button type="button" data-a="1" title="Öffnet sich im Einsatzleiter von selbst">Direkt öffnen</button><button type="button" data-a="0" title="Steht im Einsatzleiter nur im Auswahlfeld unter «Passt zum Stichwort»">Nur in der Auswahl</button></div></div></div>
         <label>Erscheint bei Stichwort / Alarmstufe (mit Komma trennen)<input name="trig" placeholder="z. B. BMA, Brandmeldeanlage, A1"></label>
         <p class="help">Ganze Wörter, gross/klein egal. <code>*</code> als Platzhalter: <code>*brand</code> passt auf Fahrzeugbrand, Wohnungsbrand … Mehrere Wörter wie <code>Person eingeklemmt</code> als Wortfolge.</p>
         <div class="two">
@@ -145,8 +146,8 @@ dialog form{padding:18px}
 <script src="../shared/fwsync.js?v=6"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwmatch.js?v=3"></script>
-<script src="../shared/fwcl.js?v=3"></script>
-<script type="module" src="app.js?v=1.4.0&amp;fs=1"></script>
+<script src="../shared/fwcl.js?v=4"></script>
+<script type="module" src="app.js?v=1.5.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=9"></script>
 </body>
 </html>
