@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.42.0';
+const VERSION = '1.42.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -478,7 +478,7 @@ $('#fBild').addEventListener('submit', async e => {
 /* Startseite (Plattform › Startseite): welche App in welcher Gruppe (gross / Einsatz / Verwaltung) und in welcher Reihenfolge.
    Feld «kacheln» in config/plattform (JSON-Text { gross: [ids], einsatz: [ids], verwaltung: [ids] }), Auswertung in shared/fwplattform.js kacheln().
    Die Apps (Name, Symbol, Farbe, Standardgruppe) liest diese Seite direkt aus der Startseite, damit neue Kacheln von selbst hier erscheinen. */
-const KS_GR = [{ k: 'gross', l: 'Wichtigste (gross)', b: 'Gross' }, { k: 'einsatz', l: 'Einsatz', b: 'Einsatz' }, { k: 'fu', l: 'Führungsunterstützung', b: 'FU' }, { k: 'verwaltung', l: 'Verwaltung', b: 'Verwaltung' }];
+const KS_GR = [{ k: 'gross', l: 'Erstangriff (gross)', b: 'Erstangriff' }, { k: 'einsatz', l: 'Einsatz', b: 'Einsatz' }, { k: 'fu', l: 'Führungsunterstützung', b: 'FU' }, { k: 'verwaltung', l: 'Verwaltung', b: 'Verwaltung' }];
 async function ksLaden() {
   if (S.ksApps) return S.ksApps;
   const r = await fetch('../start/index.html', { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status);
