@@ -496,7 +496,7 @@
       let c = bildCache(id);
       if (!c || (u && c.u !== u)) setTimeout(() => bildHolen(id, u), 300);
       if (!c && id === e.idN) c = bildCache(e.id);   // Nachtbild noch nicht da: solange das Tagbild
-      if (c) bild = { d: c.d, op: (STAERKE[e.s] || STAERKE[1]) * (START ? 1 : .8) };
+      if (c) bild = { d: c.d, op: (STAERKE[e.s] || STAERKE[1]) * (START ? 1 : .6) };   // in den Apps blasser: Text steht dort oft direkt auf dem Hintergrund
       if (!bild) m = heute(new Date(), { ...cfg, b: [] });   // bis das Bild da ist: das normale Motiv
     }
     const an = !!bild || (!!m && !!MOTIV[m]);
