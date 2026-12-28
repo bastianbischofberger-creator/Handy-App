@@ -13,7 +13,8 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout
 const code = new URLSearchParams(location.search).get('c') || '';
 const KEY = 'fb-lenker';
 let F, fs, uid, C = null, wer = '';
-const MAXKM = 500;   // tiefer oder mehr km seit der letzten Fahrt: Rückfrage (Bastian 2026-12-28)
+/* Grenzen für die Rückfrage (Bastian 2026-12-28): aus dem QR-Code, eingestellt in der App unter Einstellungen; sonst Standard */
+const maxKm = () => C && C.maxKm > 0 ? C.maxKm : 500, maxLiter = () => C && C.maxLiter > 0 ? C.maxLiter : 300;
 try { wer = localStorage.getItem(KEY) || ''; } catch (e) {}
 if (window.FWPlattform) $('#org').textContent = FWPlattform.kurz();
 /* Begrüssung wie auf der Startseite, aber ohne Namen (Bastian 28.12.): gleiche Zeiten 4–11 / 11–13 / 13–17 / 17–4 Uhr */
@@ -57,11 +58,16 @@ $('#bWahl').addEventListener('click', () => { $('#fForm').hidden = true; $('#don
 /* Km-Stand tiefer als der letzte oder über 500 km mehr (Bastian 28.12.): nur eine Rückfrage, ohne den erlaubten Bereich zu nennen.
    «Ja, Kilometerstand ist korrekt» speichert trotzdem (in der App dann «bitte prüfen»), «Nein, neue Angabe» zurück ins Feld. */
 let kmOk = '';
-const kmFalsch = km => !!C && Number.isFinite(C.km) && (km < C.km || km - C.km > MAXKM);
+const kmFalsch = km => !!C && Number.isFinite(C.km) && (km < C.km || km - C.km > maxKm());
 const kmFrageWeg = () => { $('#kmOkBox').hidden = true; };
 $('#bKmJa').addEventListener('click', () => { kmOk = String(Math.round(+$('#km').value)); kmFrageWeg(); $('#fForm').requestSubmit(); });
 $('#bKmKorr').addEventListener('click', () => { kmOk = ''; kmFrageWeg(); fehler(''); $('#km').focus(); $('#km').select(); });
 $('#km').addEventListener('input', () => { kmOk = ''; kmFrageWeg(); });
+let lOk = '';
+const lWeg = () => { $('#lOkBox').hidden = true; };
+$('#bLJa').addEventListener('click', () => { lOk = $('#liter').value.trim(); lWeg(); $('#fForm').requestSubmit(); });
+$('#bLKorr').addEventListener('click', () => { lOk = ''; lWeg(); fehler(''); $('#liter').focus(); $('#liter').select(); });
+$('#liter').addEventListener('input', () => { lOk = ''; lWeg(); });
 
 /* ---------- 1 · Name ---------- */
 function zeigWer() {
@@ -95,12 +101,13 @@ $('#fForm').addEventListener('submit', async e => {
   const km = Math.round(+$('#km').value);
   if (!$('#km').value.trim() || !Number.isFinite(km) || km < 0 || km > 2000000) return fehler('Bitte den Kilometerstand eintragen.');
   if (kmFalsch(km) && kmOk !== String(km)) {
-    $('#kmFrage').textContent = km < C.km ? 'Du unterschreitest den letzten Kilometerstand. Ist dein Eintrag korrekt?' : 'Das sind mehr als 500 km seit der letzten Fahrt. Ist dein Eintrag korrekt?';
+    $('#kmFrage').textContent = km < C.km ? 'Du unterschreitest den letzten Kilometerstand. Ist dein Eintrag korrekt?' : 'Der Kilometerstand liegt sehr weit über dem letzten. Ist dein Eintrag korrekt?';
     $('#kmOkBox').hidden = false; $('#kmOkBox').scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
   }
   if (yn.tank === undefined) return fehler('Bitte angeben, ob getankt wurde.');
   let liter = 0;
-  if (yn.tank) { liter = Math.round(parseFloat(String($('#liter').value).replace(',', '.')) * 100) / 100; if (!(liter > 0 && liter <= 1000)) return fehler('Bitte die getankten Liter eintragen.'); }
+  if (yn.tank) { liter = Math.round(parseFloat(String($('#liter').value).replace(',', '.')) * 100) / 100; if (!(liter > 0 && liter <= 1000)) return fehler('Bitte die getankten Liter eintragen.');
+    if (liter > maxLiter() && lOk !== $('#liter').value.trim()) { $('#lOkBox').hidden = false; $('#lOkBox').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } }
   if (yn.aussen === undefined) return fehler('Bitte angeben, ob das Fahrzeug aussen gereinigt wurde.');
   if (yn.innen === undefined) return fehler('Bitte angeben, ob das Fahrzeug innen gereinigt wurde.');
   const text = $('#text').value.trim().slice(0, 500), t = Date.now();
@@ -117,7 +124,7 @@ $('#fForm').addEventListener('submit', async e => {
   } finally { btn.disabled = false; btn.textContent = 'Fahrt speichern'; }
 });
 $('#bNochmal').addEventListener('click', () => {
-  $('#km').value = ''; $('#liter').value = ''; $('#text').value = ''; kmOk = ''; kmFrageWeg();
+  $('#km').value = ''; $('#liter').value = ''; $('#text').value = ''; kmOk = ''; kmFrageWeg(); lOk = ''; lWeg();
   for (const k of Object.keys(yn)) delete yn[k];
   document.querySelectorAll('[data-yn] button').forEach(b => b.classList.remove('on')); $('#literBox').hidden = true;
   $('#done').hidden = true; $('#fForm').hidden = false; scrollTo(0, 0);
