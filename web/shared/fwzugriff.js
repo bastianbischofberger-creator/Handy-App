@@ -200,7 +200,8 @@
   // Aus allen Rollen der Person die wirksame machen: die gewählte – oder, solange noch keine gewählt ist, alles, was eine davon darf (sperrt nie)
   function eff(z) {
     if (!z || z.test || !Array.isArray(z.alle)) return z;
-    const w = wahlRec(z.email); if (w && w.name) z = { ...z, konto: z.name, name: w.name };
+    // Persönliches Konto / Konto einer Funktion: der Name aus Einstellungen › Benutzer gilt immer (Bastian 2026-12-28), der auf dem Gerät gemerkte nur, wenn dort keiner steht
+    const w = wahlRec(z.email); if (w && w.name) z = { ...z, konto: z.name, name: bekannt(z) || w.name };
     const id = wahlGet(z.email), pick = x => ({ ...z, rolle: x.name || '', rolleId: x.id, apps: Array.isArray(x.apps) ? x.apps : [], rechte: x.rechte && typeof x.rechte === 'object' ? x.rechte : {} });
     if (z.admin) { const r = id && z.alle.find(x => x.id === id); return r ? { ...pick(r), admin: false, adminAls: true } : z; }
     const union = () => ({ ...z, wahl: true, rolle: z.alle.map(x => x.name).join(' / '), rolleId: null, ...vereinen(z.alle, true) });
@@ -420,7 +421,7 @@
     return import(FBV + 'firebase-auth.js').then(A => { for (const a of authsRef) { const u = a && a.currentUser; if (echt(u) && isOwner(u.email)) return u.displayName === n ? null : A.updateProfile(u, { displayName: n }); } }).catch(() => {});
   }
   // Name, der zum Konto schon bekannt ist (Einstellungen › Benutzer; beim Administrator auch Konto/Gerät): dann wird nicht danach gefragt
-  const bekannt = z => z ? String((z.admin ? z.person : z.name) || '').trim().slice(0, 60) : '';
+  function bekannt(z) { return z ? String((z.admin ? z.person : z.name) || '').trim().slice(0, 60) : ''; }
   // Nichts zu wählen (eine Rolle, Name bekannt): still übernehmen, ohne Fenster
   function still(z) {
     if (!z || z.fktLogin || z.admin || !Array.isArray(z.alle) || z.alle.length !== 1) return false;
@@ -448,10 +449,11 @@
     const later = () => { if (!pv) try { sessionStorage.setItem('fw-wahl-spaeter', '1'); } catch (x) {} d.remove(); };
     const PV = pv ? '<div class="pv">Vorschau – es wird nichts gespeichert</div>' : '';
     const step2 = rid => {
-      // Name kommt aus dem Konto: nicht fragen (ausser bei «Rolle / Name wechseln»)
-      if (!pv && !force && bekannt(z)) return waehle(rid, bekannt(z));
+      // Name kommt aus dem Konto (Einstellungen › Benutzer): nie fragen, auch nicht beim Rollenwechsel (Bastian 2026-12-28).
+      // Nur wenn zum Konto noch kein Name hinterlegt ist, einmal fragen – damit niemand am Arbeiten gehindert wird.
+      if (!pv && bekannt(z)) return waehle(rid, bekannt(z));
       const P = personen(), vor = w.name || bekannt(z);
-      d.innerHTML = `<div class="b">${PV}<h2>Wer bist du?</h2><p>${esc(opts.find(o => o.id === rid) ? 'Rolle «' + opts.find(o => o.id === rid).name + '» · ' : '')}Dein Name erscheint im Journal und in den Protokollen.</p>
+      d.innerHTML = `<div class="b">${PV}<h2>Wer bist du?</h2><p>${esc(opts.find(o => o.id === rid) ? 'Rolle «' + opts.find(o => o.id === rid).name + '» · ' : '')}Dein Name erscheint im Journal und in den Protokollen.</p>${pv ? '' : '<p style="font-size:14px;opacity:.7">Zu deinem Konto ist noch kein Name hinterlegt. Der Administrator kann ihn in Einstellungen › Benutzer eintragen, dann wird nicht mehr gefragt.</p>'}
         <input id="fwzQ" placeholder="Vorname Name eintippen" value="${esc(vor)}" autocomplete="off">
         <div class="ls" id="fwzL"></div>
         <div class="bt"><button type="button" class="pri" data-ok>Weiter</button>${opts.length > 1 ? '<button type="button" data-back style="background:transparent">← Andere Rolle</button>' : ''}<button type="button" data-later style="background:transparent">${force ? 'Abbrechen' : 'Später'}</button></div></div>`;

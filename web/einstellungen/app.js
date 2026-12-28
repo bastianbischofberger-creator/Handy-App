@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.39.0';
+const VERSION = '1.39.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -1246,6 +1246,16 @@ function bArt(v) {
   S.bart = v; const g = v === 'gemeinschaft';
   $('#bIpadH').hidden = !g; $('#bRolleF').hidden = g; $('#bFkF').hidden = !g;
   $('#bNameL').textContent = g ? 'Name (z. B. «iPads im Einsatz»)' : v === 'funktion' ? 'Name des Logins (z. B. «Materialwart», steht im Journal)' : 'Name (Vorname Name)';
+  // Person: Name aus den Grunddaten vorschlagen. Er steht im Journal; nach dem Login wird nicht mehr danach gefragt (Bastian 2026-12-28)
+  const inp = $('#fB').elements.bname, pers = v !== 'gemeinschaft' && v !== 'funktion';
+  if (!pers) inp.removeAttribute('list');
+  else {
+    let dl = $('#dlPers'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'dlPers'; document.body.appendChild(dl); }
+    dl.innerHTML = [...new Set(((S.d && S.d.personen) || []).map(p => [p.vorname, p.name].filter(Boolean).join(' ').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')).map(n => `<option value="${esc(n)}">`).join('');
+    inp.setAttribute('list', 'dlPers');
+  }
+  $('#bNameH').hidden = g;
+  $('#bNameH').textContent = pers ? 'Aus den Personen der Grunddaten wählen oder frei eintippen. Der Name steht im Journal, nach dem Anmelden wird nicht mehr danach gefragt.' : 'Dieser Name steht im Journal, nach dem Anmelden wird nicht mehr nach einem Namen gefragt.';
 }
 function bFkZeichnen() {
   $('#bFk').innerHTML = S.bfk.length ? `<div class="fkrow hd"><span>Kürzel</span><span>Ausgeschrieben</span><span>Zeile</span><span></span></div>` + S.bfk.map((f, i) => `<div class="fkrow" data-i="${i}">
