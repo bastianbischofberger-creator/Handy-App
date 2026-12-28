@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.32.1';
+const VERSION = '0.32.2';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -628,9 +628,11 @@ function renderStart() {
   f.hidden = !NEU.form; $('#mfStartCard').hidden = NEU.form;
   const dl = $('#elNamen'), nm = personal().map(pName).join('|'); if (dl.dataset.k !== nm) { dl.dataset.k = nm; dl.innerHTML = personal().map(p => `<option value="${esc(pName(p))}">`).join(''); }
   renderUeb();
-  const eL = window.FWStatus ? FWStatus.sichtbar(S.list) : S.list;   // archivierte nur mit Recht
+  // Mit Synchronisation: abgeschlossene Ereignisse nur noch im Einsatzarchiv (Bastian 2026-12-28); ohne Sync (nur dieses Gerät) bleiben sie hier
+  const zuImArchiv = !BE.exportAll;
+  const eL = (window.FWStatus ? FWStatus.sichtbar(S.list) : S.list).filter(e => !(zuImArchiv && e.closed));
   $('#eList').innerHTML = eL.length ? eL.map(e => `<li><div><b>${esc(e.name || 'Ohne Bezeichnung')}</b><span>${e.el ? 'EL: ' + esc(e.el) + ' · ' : ''}${dt(e.start || e.created)}${e.n != null ? ' · ' + e.n + ' Aufträge' : ''}</span></div>
-    <span class="tag ${e.closed ? 's-abg' : 's-offen'}">${e.closed ? 'Abgeschlossen' : 'Laufend'}</span><button data-open="${esc(e.id)}">Öffnen</button></li>`).join('') : '<li><span>Noch keine Ereignisse.</span></li>';
+    <span class="tag ${e.closed ? 's-abg' : 's-offen'}">${e.closed ? 'Abgeschlossen' : 'Laufend'}</span><button data-open="${esc(e.id)}">Öffnen</button></li>`).join('')  + (zuImArchiv ? '<li><span class="mute">Abgeschlossene Ereignisse stehen nur noch im <a href="../archiv/">Einsatzarchiv →</a></span></li>' : ''): '<li><span>Noch keine Ereignisse.</span></li>';
   $('#bBackup').hidden = !BE.exportAll; $('#lImport').hidden = !BE.importAll;
 }
 $('#eList').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) { openE(b.dataset.open); go('dash'); } });
