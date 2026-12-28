@@ -8,7 +8,7 @@
    - config/fahrtenbuch { fz: { [Fahrzeug-ID]: { kraftstoff, startKm } } }
    Gefahrene Kilometer = Kilometerstand minus Stand der vorherigen Fahrt desselben Fahrzeugs (erste Fahrt: Anfangsstand).
    Erfassen ohne Login: fahrt.html (fahrt.js). */
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -21,9 +21,8 @@ const nf = (n, d = 0) => (Number(n) || 0).toLocaleString('de-CH', { minimumFract
 const MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 /* Grenzen für die Rückfrage (Bastian 2026-12-28), einstellbar im Zahnrad «Einstellungen», gelten für alle Fahrzeuge.
    Stehen in config/fahrtenbuch {maxKm, maxLiter} und als Kopie in jedem QR-Code (Handys ohne Login lesen nur fb_codes). */
-const MAXKM0 = 500, MAXL0 = 300;
-const maxKm = () => Number.isFinite(S.set.maxKm) && S.set.maxKm > 0 ? S.set.maxKm : MAXKM0;
-const maxLiter = () => Number.isFinite(S.set.maxLiter) && S.set.maxLiter > 0 ? S.set.maxLiter : MAXL0;
+const maxKm = () => FWFbFragen.cfg(S.set).maxKm, maxLiter = () => FWFbFragen.cfg(S.set).maxLiter;
+const antTxt = r => FWFbFragen.text(r.antworten);   // Antworten auf eigene Fragen (Einstellungen › Fragen)
 function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
 if (window.FWPlattform) $('#sub').textContent = FWPlattform.kurz() + ' · Fahrzeuge, Kilometer, Tanken';
@@ -200,7 +199,7 @@ function pruefHtml() {
     <p class="mute" style="margin:-4px 0 10px;font-size:15px">Der Lenker hat die Rückfrage «Ist dein Eintrag korrekt?» mit Ja bestätigt.</p>
     ${l.map(r => `<div class="prow"><div><b>${dmy(r.t)} ${hm(r.t)} · ${esc(fzName(r.fz, r.name))}</b> <span class="mute">${esc(r.fahrer)}</span>
       <div>Eingabe: ${Number.isFinite(+r.km) ? nf(r.km) + ' km' : '–'}${r.liter > 0 ? ' · ' + nf(r.liter, r.liter % 1 ? 1 : 0) + ' Liter' : ''} · Letzter Stand davor: ${Number.isFinite(+r.kmVorher) && r.kmVorher >= 0 ? nf(r.kmVorher) + ' km' : r.vorher != null ? nf(r.vorher) + ' km' : '–'}</div>
-      ${r.flag ? `<div class="flag">⚠ ${esc(r.flag)}</div>` : ''}${r.text ? `<div class="rem">${esc(r.text)}</div>` : ''}</div>
+      ${r.flag ? `<div class="flag">⚠ ${esc(r.flag)}</div>` : ''}${antTxt(r) ? `<div class="mute" style="font-size:14px">${esc(antTxt(r))}</div>` : ''}${r.text ? `<div class="rem">${esc(r.text)}</div>` : ''}</div>
       <div class="row" style="margin:0"><button type="button" data-ok="${esc(r.id)}">Erledigt</button>${darf('bearbeiten') ? `<button type="button" data-edit="${esc(r.id)}">Korrigieren</button>` : ''}</div></div>`).join('')}</div>`;
 }
 async function pruefErledigt(id) {
@@ -227,7 +226,7 @@ function renderFz() {
     <td class="n">${r.diff == null ? '–' : nf(r.diff)}</td>
     <td class="n">${r.liter > 0 ? nf(r.liter, r.liter % 1 ? 1 : 0) + ' l' : '–'}</td>
     <td>${r.aussen ? '<span class="ja">aussen</span>' : ''}${r.aussen && r.innen ? ' + ' : ''}${r.innen ? '<span class="ja">innen</span>' : ''}${!r.aussen && !r.innen ? '–' : ''}</td>
-    <td>${r.text ? `<div class="rem">${esc(r.text)}</div>` : ''}${r.flag ? `<div class="flag">⚠ ${esc(r.flag)}</div>` : ''}</td>
+    <td>${antTxt(r) ? `<div style="font-size:14px">${esc(antTxt(r))}</div>` : ''}${r.text ? `<div class="rem">${esc(r.text)}</div>` : ''}${r.flag ? `<div class="flag">⚠ ${esc(r.flag)}</div>` : ''}</td>
     <td>${darf('bearbeiten') ? `<button type="button" data-edit="${esc(r.id)}">Ändern</button>` : ''}</td></tr>`).join('');
   $('#vFz').innerHTML = `<button type="button" class="back" data-a="zurueck">← Alle Fahrzeuge</button>
     <div class="dh"><h2>${esc(f.name)} · ${S.jahr}</h2>
@@ -329,24 +328,12 @@ function einstDialog(id) {
 /* Zahnrad «Einstellungen»: Grenzen für die Rückfrage beim Erfassen (für alle Fahrzeuge) */
 $('#bSet').addEventListener('click', () => {
   if (!S.user) return;
-  const ok = darf('qr');
-  open(`<h2>Einstellungen</h2><form id="fGr">
-    <p class="mute" style="font-size:15px;margin:0 0 10px">Liegt eine Eingabe über der Grenze, fragt das Handy «Ist dein Eintrag korrekt?». Mit «Ja» wird gespeichert, die Fahrt ist dann in der Liste mit «bitte prüfen» markiert. Der erlaubte Bereich wird nicht angezeigt.</p>
-    <label>Rückfrage ab so vielen Kilometern seit der letzten Fahrt<input name="km" type="number" inputmode="numeric" min="1" max="100000" step="1" value="${maxKm()}" ${ok ? '' : 'disabled'} required></label>
-    <p class="mute" style="font-size:14px;margin:-6px 0 10px">Ein Stand tiefer als der letzte löst immer die Rückfrage aus. Standard ${nf(MAXKM0)} km.</p>
-    <label>Rückfrage ab so vielen Litern getankt<input name="l" type="number" inputmode="numeric" min="1" max="1000" step="1" value="${maxLiter()}" ${ok ? '' : 'disabled'} required></label>
-    <p class="mute" style="font-size:14px;margin:-6px 0 10px">Standard ${nf(MAXL0)} Liter.</p>
-    ${ok ? '' : '<p class="mute">Deine Rolle darf diese Einstellungen nicht ändern.</p>'}
-    <p class="err" id="gErr"></p>
-    <div class="row"><button type="button" data-a="ab">${ok ? 'Abbrechen' : 'Schliessen'}</button>${ok ? '<button class="pri">Speichern</button>' : ''}</div></form>`);
-  const f = $('#fGr'); f.querySelector('[data-a="ab"]').onclick = zu;
-  f.onsubmit = async e => {
-    e.preventDefault();
-    const km = Math.round(+f.km.value), l = Math.round(+f.l.value);
-    if (!(km >= 1 && km <= 100000) || !(l >= 1 && l <= 1000)) return $('#gErr').textContent = 'Bitte Kilometer (1–100 000) und Liter (1–1000) angeben.';
-    try { await F.setDoc(F.doc(fs, 'config', 'fahrtenbuch'), { maxKm: km, maxLiter: l, upd: Date.now(), by: who() }, { merge: true }); zu(); msg('Gespeichert.'); }
-    catch (err) { $('#gErr').textContent = err && err.code === 'permission-denied' ? 'Keine Berechtigung.' : 'Speichern fehlgeschlagen.'; }
-  };
+  open(`<h2>Einstellungen · Fragen und Grenzen</h2><p class="mute" style="font-size:15px;margin:0 0 10px">Dasselbe wie in der Kachel Einstellungen › Apps › Fahrtenbuch. Eine Änderung gilt sofort an beiden Orten und auf allen Handys.</p>
+    <div id="fbEd"></div><div class="row"><button type="button" data-a="ab">Schliessen</button></div>`);
+  $('#dlg').style.width = 'min(860px,96vw)';
+  const ed = FWFbFragen.editor($('#fbEd'), { F, fs, darf: darf('fragen'), who, msg, done: zu });
+  $('#dlgIn [data-a="ab"]').onclick = () => { if (ed.dirty && !confirm('Änderungen verwerfen?')) return; zu(); };
+  dlg.addEventListener('close', () => { ed.stop(); $('#dlg').style.width = ''; }, { once: true });
 });
 
 /* ---------- QR-Codes ---------- */
@@ -357,7 +344,7 @@ const org = () => (window.FWPlattform && FWPlattform.kurz()) || (S.stamm && S.st
 async function codeErstellen(id) {
   const f = fahrzeuge().find(x => x.id === id); if (!f) return null;
   const alt = S.codes.filter(c => c.fz === id);
-  const c = { id: token(), fz: id, name: f.name, typ: f.info || f.typ || '', kraftstoff: kraftstoff(id), org: org(), namen: namen(), maxKm: maxKm(), maxLiter: maxLiter(), aktiv: true, t: Date.now(), by: who() };
+  const c = { id: token(), fz: id, name: f.name, typ: f.info || f.typ || '', kraftstoff: kraftstoff(id), org: org(), namen: namen(), maxKm: maxKm(), maxLiter: maxLiter(), fragen: FWFbFragen.cfg(S.set).fragen, aktiv: true, t: Date.now(), by: who() };
   const last = verlauf(id).pop(); if (last && Number.isFinite(+last.km)) { c.km = +last.km; c.kmT = last.t; }
   const { id: cid, ...data } = c;
   await F.setDoc(F.doc(fs, 'fb_codes', cid), data);
@@ -376,6 +363,7 @@ function namenAbgleichen() {
       if (nl.length && JSON.stringify(c.namen || []) !== sig) upd.namen = nl;
       if (f && f.name !== c.name) upd.name = f.name;
       if (c.maxKm !== maxKm()) upd.maxKm = maxKm(); if (c.maxLiter !== maxLiter()) upd.maxLiter = maxLiter();
+      { const fr = FWFbFragen.cfg(S.set).fragen; if (!FWFbFragen.gleich(c.fragen || null, fr)) upd.fragen = fr; }
       if (S.geladen) { const last = verlauf(c.fz).filter(x => Number.isFinite(+x.km)).pop(); const km = last ? Math.round(+last.km) : null;
         if (km != null && (c.km !== km || c.kmT !== last.t)) { upd.km = km; upd.kmT = Math.round(last.t); } }
       if (Object.keys(upd).length) F.updateDoc(F.doc(fs, 'fb_codes', c.id), upd).catch(e => console.warn(e));
@@ -424,10 +412,10 @@ $('#vQr').addEventListener('click', e => {
 /* ---------- Tabelle (CSV, für Excel) ---------- */
 $('#bCsv').addEventListener('click', () => {
   const fzs = S.fz ? fahrzeuge().filter(f => f.id === S.fz) : fahrzeuge();
-  const rows = [['Datum', 'Zeit', 'Fahrzeug', 'Lenker', 'Km-Stand', 'Gefahrene km', 'Getankt (Liter)', 'Kraftstoff', 'Aussen gereinigt', 'Innen gereinigt', 'Bemerkung', 'Hinweis', 'Erfasst']];
+  const rows = [['Datum', 'Zeit', 'Fahrzeug', 'Lenker', 'Km-Stand', 'Gefahrene km', 'Getankt (Liter)', 'Kraftstoff', 'Aussen gereinigt', 'Innen gereinigt', 'Weitere Fragen', 'Bemerkung', 'Hinweis', 'Erfasst']];
   const all = []; for (const f of fzs) for (const r of imJahr(verlauf(f.id), S.jahr)) all.push([f, r]);
   all.sort((a, b) => a[1].t - b[1].t);
-  for (const [f, r] of all) rows.push([dmy(r.t), hm(r.t), f.name, r.fahrer, r.km, r.diff ?? '', r.liter > 0 ? String(r.liter).replace('.', ',') : '', kraftstoff(f.id), r.aussen ? 'Ja' : 'Nein', r.innen ? 'Ja' : 'Nein', r.text || '', r.flag || '', r.src === 'app' ? 'nachgetragen' : 'QR-Code']);
+  for (const [f, r] of all) rows.push([dmy(r.t), hm(r.t), f.name, r.fahrer, r.km, r.diff ?? '', r.liter > 0 ? String(r.liter).replace('.', ',') : '', kraftstoff(f.id), r.aussen ? 'Ja' : 'Nein', r.innen ? 'Ja' : 'Nein', antTxt(r), r.text || '', r.flag || '', r.src === 'app' ? 'nachgetragen' : 'QR-Code']);
   const csv = '\ufeff' + rows.map(r => r.map(v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(';')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   a.download = `Fahrtenbuch_${S.jahr}${S.fz ? '_' + fzName(S.fz).replace(/[^A-Za-z0-9äöüÄÖÜ-]+/g, '_') : ''}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);

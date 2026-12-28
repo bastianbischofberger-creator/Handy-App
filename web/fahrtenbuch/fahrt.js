@@ -45,7 +45,7 @@ async function boot() {
   if (C.org) $('#org').textContent = C.org;
   document.title = 'Fahrtenbuch ' + C.name;
   $('#fzN').textContent = C.name; $('#fzT').textContent = [C.typ, C.kraftstoff].filter(Boolean).join(' · ');
-  $('#literL').textContent = `Wie viel Liter ${C.kraftstoff || 'Kraftstoff'}?`;
+  fragenZeigen();
   if (wer && !(C.namen || []).includes(wer)) wer = '';
   zeigWer();
   /* Ein Code pro Fahrzeug (Bastian 2026-12-23): zuerst die Auswahl Fahrtenbuch oder Schaden-/Verlustmeldung */
@@ -64,10 +64,22 @@ $('#bKmJa').addEventListener('click', () => { kmOk = String(Math.round(+$('#km')
 $('#bKmKorr').addEventListener('click', () => { kmOk = ''; kmFrageWeg(); fehler(''); $('#km').focus(); $('#km').select(); });
 $('#km').addEventListener('input', () => { kmOk = ''; kmFrageWeg(); });
 let lOk = '';
-const lWeg = () => { $('#lOkBox').hidden = true; };
-$('#bLJa').addEventListener('click', () => { lOk = $('#liter').value.trim(); lWeg(); $('#fForm').requestSubmit(); });
-$('#bLKorr').addEventListener('click', () => { lOk = ''; lWeg(); fehler(''); $('#liter').focus(); $('#liter').select(); });
-$('#liter').addEventListener('input', () => { lOk = ''; lWeg(); });
+const lWeg = () => { const b = $('#lOkBox'); if (b) b.hidden = true; };
+/* Fragen nach «Kilometerstand» kommen aus den Einstellungen (Ablauf mit Ja/Nein-Verzweigung, shared/fwfbfragen.js) */
+let FB = null, literId = 'liter';
+const LRUECK = `<div id="lOkBox" hidden style="margin-top:10px"><p class="hint w" style="margin:0 0 8px">Das ist eine sehr grosse Menge. Ist dein Eintrag korrekt?</p>
+  <div class="yn" style="grid-template-columns:1fr"><button type="button" id="bLJa">Ja, Literzahl ist korrekt</button><button type="button" id="bLKorr">Nein, neue Angabe</button></div></div>`;
+function fragenZeigen() {
+  const fr = FWFbFragen.norm(C.fragen), lq = FWFbFragen.alle(fr).find(q => q.key === 'liter'); literId = lq ? lq.id : 'liter';
+  if (lq && lq.text === 'Wie viel Liter?') lq.text = `Wie viel Liter ${C.kraftstoff || 'Kraftstoff'}?`;
+  FB = FWFbFragen.formular($('#fbFragen'), fr, 3, { literRueck: LRUECK });
+  $('#nrText').textContent = 3 + fr.length;
+  const li = FB.el(literId); if (li) li.addEventListener('input', () => { lOk = ''; lWeg(); });
+}
+$('#fbFragen').addEventListener('click', e => {
+  if (e.target.closest('#bLJa')) { lOk = (FB.el(literId) || {}).value.trim(); lWeg(); $('#fForm').requestSubmit(); }
+  else if (e.target.closest('#bLKorr')) { lOk = ''; lWeg(); fehler(''); const li = FB.el(literId); if (li) { li.focus(); li.select(); } }
+});
 
 /* ---------- 1 · Name ---------- */
 function zeigWer() {
@@ -84,15 +96,6 @@ $('#such').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDe
 $('#names').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; wer = b.dataset.n; try { localStorage.setItem(KEY, wer); } catch (x) {} $('#such').value = ''; zeigWer(); });
 $('#bMe').addEventListener('click', () => { wer = ''; zeigWer(); $('#such').focus(); });
 
-/* ---------- Ja / Nein ---------- */
-const yn = {};
-document.querySelectorAll('[data-yn]').forEach(g => g.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  yn[g.dataset.yn] = b.dataset.v === '1';
-  for (const x of g.children) x.classList.toggle('on', x === b);
-  if (g.dataset.yn === 'tank') { $('#literBox').hidden = !yn.tank; if (yn.tank) $('#liter').focus(); }
-}));
-
 /* ---------- Speichern ---------- */
 const fehler = t => { const p = $('#fErr'); p.textContent = t; p.hidden = !t; if (t) p.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
 $('#fForm').addEventListener('submit', async e => {
@@ -104,39 +107,39 @@ $('#fForm').addEventListener('submit', async e => {
     $('#kmFrage').textContent = km < C.km ? 'Du unterschreitest den letzten Kilometerstand. Ist dein Eintrag korrekt?' : 'Der Kilometerstand liegt sehr weit über dem letzten. Ist dein Eintrag korrekt?';
     $('#kmOkBox').hidden = false; $('#kmOkBox').scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
   }
-  if (yn.tank === undefined) return fehler('Bitte angeben, ob getankt wurde.');
-  let liter = 0;
-  if (yn.tank) { liter = Math.round(parseFloat(String($('#liter').value).replace(',', '.')) * 100) / 100; if (!(liter > 0 && liter <= 1000)) return fehler('Bitte die getankten Liter eintragen.');
-    if (liter > maxLiter() && lOk !== $('#liter').value.trim()) { $('#lOkBox').hidden = false; $('#lOkBox').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } }
-  if (yn.aussen === undefined) return fehler('Bitte angeben, ob das Fahrzeug aussen gereinigt wurde.');
-  if (yn.innen === undefined) return fehler('Bitte angeben, ob das Fahrzeug innen gereinigt wurde.');
+  const fe = FB.pruefen();
+  if (fe) { const el = FB.el(fe.q.id) || $(`[data-q="${CSS.escape(fe.q.id)}"]`); if (el && el.focus) el.focus(); return fehler(fe.t); }
+  const W = FB.werte(), liter = W.liter;
+  if (W.tank && !(liter > 0 && liter <= 1000)) return fehler('Bitte die getankten Liter eintragen.');
+  if (liter > maxLiter() && lOk !== (FB.el(literId) || {}).value.trim()) { $('#lOkBox').hidden = false; $('#lOkBox').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+  const ant = W.antworten, hatAnt = Object.keys(ant).length > 0;
   const text = $('#text').value.trim().slice(0, 500), t = Date.now();
   const btn = $('#bSave'); btn.disabled = true; btn.textContent = 'Wird gespeichert …';
   try {
-    const daten = { code, fz: C.fz, name: String(C.name || '').slice(0, 60), fahrer: wer, km, liter, aussen: yn.aussen, innen: yn.innen, text, t, uid, src: 'qr' };
+    const daten = { code, fz: C.fz, name: String(C.name || '').slice(0, 60), fahrer: wer, km, liter, aussen: W.aussen, innen: W.innen, text, t, uid, src: 'qr' };
+    if (hatAnt) daten.antworten = ant;
     /* Rückfrage mit «Ja» bestätigt → Meldung «Zu prüfen» für die Fahrtenbuch-Verwaltung (Bastian 28.12.) */
     const pr = [kmFalsch(km) ? (km < C.km ? 'km-tief' : 'km-hoch') : '', liter > maxLiter() ? 'liter' : ''].filter(Boolean);
     if (pr.length) { daten.pruefen = pr.join(','); daten.pruefOffen = true; daten.kmVorher = Number.isFinite(C.km) ? C.km : -1; }
     try { await withTimeout(F.setDoc(F.doc(F.collection(fs, 'fb_fahrten')), daten), 20000); }
     catch (e1) {
-      // Solange die neue Firestore-Regel nicht veröffentlicht ist: ohne Meldungsfelder speichern (die App findet die Fahrt trotzdem)
-      if (!(pr.length && e1 && e1.code === 'permission-denied')) throw e1;
-      delete daten.pruefen; delete daten.pruefOffen; delete daten.kmVorher;
+      // Solange die neue Firestore-Regel nicht veröffentlicht ist: ohne neue Felder speichern, Antworten in die Bemerkung (nichts geht verloren)
+      if (!((pr.length || hatAnt) && e1 && e1.code === 'permission-denied')) throw e1;
+      delete daten.pruefen; delete daten.pruefOffen; delete daten.kmVorher; delete daten.antworten;
+      if (hatAnt) daten.text = [FWFbFragen.text(ant), text].filter(Boolean).join(' · ').slice(0, 500);
       await withTimeout(F.setDoc(F.doc(F.collection(fs, 'fb_fahrten')), daten), 20000);
     }
     // Letzten Stand fürs nächste Mal merken (nur Hinweis, darf scheitern)
     F.updateDoc(F.doc(fs, 'fb_codes', code), { km, kmT: t }).catch(() => {});
     C.km = km; C.kmT = t;
-    $('#sum').innerHTML = `<b>${esc(C.name)}</b> · ${esc(wer)}<br>Kilometerstand ${nf(km)} km<br>${liter ? `Getankt ${nf(liter, liter % 1 ? 1 : 0)} Liter ${esc(C.kraftstoff || '')}` : 'Nicht getankt'}<br>Aussen gereinigt: ${yn.aussen ? 'Ja' : 'Nein'} · Innen: ${yn.innen ? 'Ja' : 'Nein'}${text ? `<br>Bemerkung: ${esc(text)}` : ''}`;
+    $('#sum').innerHTML = `<b>${esc(C.name)}</b> · ${esc(wer)}<br>Kilometerstand ${nf(km)} km<br>${liter ? `Getankt ${nf(liter, liter % 1 ? 1 : 0)} Liter ${esc(C.kraftstoff || '')}` : 'Nicht getankt'}${FWFbFragen.alle(FWFbFragen.norm(C.fragen)).some(q => q.key === 'aussen' || q.key === 'innen') ? `<br>Aussen gereinigt: ${W.aussen ? 'Ja' : 'Nein'} · Innen: ${W.innen ? 'Ja' : 'Nein'}` : ''}${hatAnt ? `<br>${esc(FWFbFragen.text(ant))}` : ''}${text ? `<br>Bemerkung: ${esc(text)}` : ''}`;
     $('#fForm').hidden = true; $('#done').hidden = false; scrollTo(0, 0);
   } catch (err) {
     fehler(err && err.code === 'permission-denied' ? 'Speichern nicht erlaubt – gilt der QR-Code noch? Bitte beim Kommando melden.' : !navigator.onLine ? 'Keine Internetverbindung – bitte gleich nochmals tippen.' : 'Speichern fehlgeschlagen. Bitte nochmals tippen.');
   } finally { btn.disabled = false; btn.textContent = 'Fahrt speichern'; }
 });
 $('#bNochmal').addEventListener('click', () => {
-  $('#km').value = ''; $('#liter').value = ''; $('#text').value = ''; kmOk = ''; kmFrageWeg(); lOk = ''; lWeg();
-  for (const k of Object.keys(yn)) delete yn[k];
-  document.querySelectorAll('[data-yn] button').forEach(b => b.classList.remove('on')); $('#literBox').hidden = true;
+  $('#km').value = ''; $('#text').value = ''; kmOk = ''; kmFrageWeg(); lOk = ''; lWeg(); FB.reset();
   $('#done').hidden = true; $('#fForm').hidden = false; scrollTo(0, 0);
 });
 boot();
