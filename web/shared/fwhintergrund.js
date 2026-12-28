@@ -367,7 +367,7 @@
       bluete(W * .19, H * .97, H * .025, '#ffffff') + bluete(W * .86, H * .975, H * .022, '#f7c3d4') + bluete(W * .06, H * .6, H * .02, '#f7c3d4') + bluete(W * .95, H * .55, H * .022, '#f4a7c0')
   };
 
-  MOTIV.winter = (W, H) => { const h = new Date().getHours(); return winterland(W, H, h < 7 || h >= 17); };   // vorläufig: Nacht 17–7 Uhr
+  MOTIV.winter = (W, H) => winterland(W, H, istNacht('sonne', new Date()));   // Standard: Nacht von Sonnenuntergang bis Sonnenaufgang
   const KRANZ_KOPF = W => randBreite(W) < 75;   // zu schmaler Rand (iPad hoch, Handy): Kranz in der Kopfleiste vor der Uhr
   const adventM = n => (W, H) => (KRANZ_KOPF(W) ? '' : adventkranz(W, H, n)) + [[.04, .14, .028, '#c8102e'], [.09, .26, .022, '#c9a227'], [.96, .1, .024, '#c9a227']].map(([x, l, r, c]) => kugel(W * x, H * l, H * r, c)).join('') +
     kristall(W * .07, H * .7, H * .06, 3, .14, 10);
@@ -383,6 +383,7 @@
      (gelten zwei am selben Tag, gewinnt das obere). Neues Motiv: Zeichnung in MOTIV, dann hier eine Zeile mit
      k (Name), l (Bezeichnung), zeit (Text für die Einstellungen), ist(d) (automatischer Zeitraum), vor (Motiv für die kleine Vorschau),
      frei: true sobald Bastian es freigegeben hat (vorher nur Vorschau ?hg=<name>). Optional motiv(d): welches MOTIV an diesem Tag gezeichnet wird.
+     Motiv mit Tag- und Nachtfassung: tag: '<MOTIV>', nacht: '<MOTIV>' angeben – dann wählt man in den Einstellungen, wann die Nacht kommt (siehe istNacht).
      In den Einstellungen kann man jedes Motiv ausschalten oder ihm einen eigenen Zeitraum geben (gilt dann statt ist). */
   const LISTE = [
     { k: 'silvester', l: 'Silvester / Neujahr (Feuerwerk)', zeit: '31.12. – 1.1.', frei: true, ist: d => d.mo === 12 && d.t === 31 || d.mo === 1 && d.t === 1 },
@@ -396,7 +397,7 @@
     { k: 'sommer', l: 'Sommer (Sonne, Strand)', zeit: 'Juni – August', frei: true, ist: d => d.mo >= 6 && d.mo <= 8 },
     { k: 'herbst', l: 'Herbst (Laub)', zeit: 'September – November', frei: false, ist: d => d.mo >= 9 && d.mo <= 11 },
     { k: 'fruehling', l: 'Frühling (Blüten, Tulpen)', zeit: 'März – Mai', frei: false, ist: d => d.mo >= 3 && d.mo <= 5 },
-    { k: 'winter', l: 'Winterlandschaft (tagsüber hell, 17–7 Uhr Nacht)', zeit: 'Dezember – Februar, wenn kein Fest ist', frei: true, vor: 'winterTag', ist: d => d.mo === 12 || d.mo <= 2 }
+    { k: 'winter', l: 'Winterlandschaft (Tag und Nacht)', zeit: 'Dezember – Februar, wenn kein Fest ist', frei: true, vor: 'winterTag', tag: 'winterTag', nacht: 'winterNacht', ist: d => d.mo === 12 || d.mo <= 2 }
   ];
   const FREI_ALT = FREI;   // FREI (oben) bleibt gültig: was dort steht, gilt als freigegeben, auch ohne frei: true
   const istFrei = e => e.frei || FREI_ALT.includes(e.k) || (e.k === 'advent' && FREI_ALT.includes('advent1'));
@@ -411,8 +412,33 @@
     const advent4 = new Date(y, 11, 24 - new Date(y, 11, 24).getDay());   // 4. Advent = letzter Sonntag bis 24.12.
     return { y, mo, t, tag, advent1: new Date(y, 11, advent4.getDate() - 21), o: Math.round((tag - ostersonntag(y)) / 864e5) };
   }
+  /* ---------- Tag oder Nacht? (Bastian 28.12.: Sonnenaufgang bis Sonnenuntergang = Tag ist sein Favorit) ----------
+     tn: 'sonne' (Standard; Sonnenzeiten aus Datum und Startort der Plattform, ohne Internet), 'block' (wie die Begrüssung der Startseite:
+     Nacht = «Guten Abend» 17–4 Uhr), 'tag' (immer Tag), 'nacht' (immer Nacht). */
+  function ort() { try { const h = window.FWPlattform && FWPlattform.home(); if (h && isFinite(h[0]) && isFinite(h[1])) return h; } catch (e) {} return [47.4655, 9.5905]; }
+  function sonnenzeiten(dt, lat, lng) {   // NOAA-Näherung, genau auf wenige Minuten; gibt { auf, unter } als Date (lokale Zeit des Geräts)
+    if (lat == null) [lat, lng] = ort();
+    const rad = Math.PI / 180, t0 = Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()), n = Math.floor((t0 - Date.UTC(2000, 0, 1, 12)) / 864e5) + 1;
+    const J = n - lng / 360, M = (357.5291 + .98560028 * J) % 360, C = 1.9148 * Math.sin(M * rad) + .02 * Math.sin(2 * M * rad) + .0003 * Math.sin(3 * M * rad);
+    const L = (M + C + 180 + 102.9372) % 360, Jt = J + .0053 * Math.sin(M * rad) - .0069 * Math.sin(2 * L * rad);
+    const dek = Math.asin(Math.sin(L * rad) * Math.sin(23.44 * rad)), cw = (Math.sin(-.833 * rad) - Math.sin(lat * rad) * Math.sin(dek)) / (Math.cos(lat * rad) * Math.cos(dek));
+    const mitte = Date.UTC(2000, 0, 1, 12) + Jt * 864e5;
+    if (cw >= 1) return { auf: new Date(mitte), unter: new Date(mitte) };   // Polarnacht (nicht in der Schweiz)
+    if (cw <= -1) return { auf: new Date(t0), unter: new Date(t0 + 864e5 - 1) };
+    const w = Math.acos(cw) / rad / 360 * 864e5;
+    return { auf: new Date(mitte - w), unter: new Date(mitte + w) };
+  }
+  function istNacht(tn, dt) {
+    dt = dt || new Date();
+    if (tn === 'tag') return false;
+    if (tn === 'nacht') return true;
+    if (tn === 'block') { const h = dt.getHours(); return h >= 17 || h < 4; }
+    const s = sonnenzeiten(dt); return dt < s.auf || dt >= s.unter;
+  }
+  const TN = [['sonne', 'Tag von Sonnenaufgang bis Sonnenuntergang'], ['block', 'Nach Tageszeit wie die Begrüssung (Nacht 17 – 4 Uhr)'], ['tag', 'Immer Tag'], ['nacht', 'Immer Nacht']];
+
   /* Einstellungen der Feuerwehr (Einstellungen › Plattform › Hintergründe), Feld «hg» in config/plattform (JSON-Text):
-     { apps: false = nur Startseite, m: { <k>: { aus: true, von: 'MM-TT', bis: 'MM-TT' } }, b: [ eigene Bilder { id, n, an, von, bis, s (1 blass, 2 mittel, 3 kräftig), u } ] } */
+     { apps: false = nur Startseite, m: { <k>: { aus: true, von: 'MM-TT', bis: 'MM-TT', tn } }, b: [ eigene Bilder { id, n, an, von, bis, s (1 blass, 2 mittel, 3 kräftig), u, idN (Nachtbild), uN, tn } ] } */
   function einstellungen() {
     let s = '';
     try { s = window.FWPlattform ? FWPlattform.get().hg || '' : (JSON.parse(localStorage.getItem('fw-plattform') || '{}').hg || ''); } catch (e) {}
@@ -420,11 +446,12 @@
   }
   /* heute(dt, cfg): Name des Motivs (Zeichnung) oder 'bild:<id>' (eigenes Bild) für diesen Tag, sonst ''. Ohne cfg = Standard (alles an). */
   function heute(dt, cfg) {
-    const d = tagInfo(dt || new Date()), c = cfg || {}, M = c.m || {};
-    for (const b of Array.isArray(c.b) ? c.b : []) if (b && b.an !== false && b.id && imZeitraum(d, b.von, b.bis)) return 'bild:' + b.id;
+    dt = dt || new Date();
+    const d = tagInfo(dt), c = cfg || {}, M = c.m || {};
+    for (const b of Array.isArray(c.b) ? c.b : []) if (b && b.an !== false && b.id && imZeitraum(d, b.von, b.bis)) return 'bild:' + (b.idN && istNacht(b.tn, dt) ? b.idN : b.id);
     for (const e of LISTE) {
       const o = M[e.k] || {}; if (o.aus || !istFrei(e)) continue;
-      if (o.von && o.bis ? imZeitraum(d, o.von, o.bis) : e.ist(d)) return e.motiv ? e.motiv(d) : e.k;
+      if (o.von && o.bis ? imZeitraum(d, o.von, o.bis) : e.ist(d)) return e.nacht ? (istNacht(o.tn, dt) ? e.nacht : e.tag) : e.motiv ? e.motiv(d) : e.k;
     }
     return '';
   }
@@ -436,8 +463,13 @@
      Die Seite wartet nie darauf: zuerst ohne Bild, nachher eingeblendet. */
   const BKEY = 'fw-hgbild', PROJECT = 'asue-e0f21';
   const okBild = d => typeof d === 'string' && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(d);
-  function bildCache(id) { try { const o = JSON.parse(localStorage.getItem(BKEY) || 'null'); return o && o.id === id && okBild(o.d) ? o : null; } catch (e) { return null; } }
-  function bildMerken(id, u, d) { try { if (okBild(d)) localStorage.setItem(BKEY, JSON.stringify({ id, u, d })); else localStorage.removeItem(BKEY); } catch (e) {} }
+  // Auf dem Gerät höchstens 2 Bilder (Tag- und Nachtbild), das zuletzt gebrauchte zuerst
+  const cacheListe = () => { try { const o = JSON.parse(localStorage.getItem(BKEY) || 'null'); return (Array.isArray(o) ? o : o ? [o] : []).filter(x => x && x.id && okBild(x.d)); } catch (e) { return []; } };
+  function bildCache(id) { return cacheListe().find(o => o.id === id) || null; }
+  function bildMerken(id, u, d) {
+    const l = cacheListe().filter(o => o.id !== id); if (okBild(d)) l.unshift({ id, u, d });
+    for (let n = Math.min(2, l.length); n >= 0; n--) { try { if (n) localStorage.setItem(BKEY, JSON.stringify(l.slice(0, n))); else localStorage.removeItem(BKEY); return; } catch (e) {} }
+  }
   let holt = '';
   function bildHolen(id, u) {
     if (holt === id || navigator.onLine === false || (window.FWDemo && window.FWDemo.on) || !/^[a-z0-9]{4,24}$/.test(id)) return;
@@ -453,16 +485,18 @@
   const q = new URLSearchParams(location.search), vorschau = MOTIV[q.get('hg')] ? q.get('hg') : '';
   const START = /\/start\/(index\.html)?$/.test(location.pathname);   // Kranz in der Kopfleiste nur auf der Startseite
   const STAERKE = { 1: .3, 2: .5, 3: .8 };
-  let box, tl;
+  let box, tl, zuletzt = '';
   function zeichnen() {
     let aus = false; try { aus = localStorage.getItem('fw-hintergrund') === 'aus'; } catch (e) {}
     const cfg = einstellungen();
     if (!START && cfg.apps === false) aus = true;
-    let m = vorschau || (aus ? '' : heute(new Date(), cfg)), bild = null;
+    let m = vorschau || (aus ? '' : heute(new Date(), cfg)), bild = null; zuletzt = m;
     if (m.startsWith('bild:')) {
-      const id = m.slice(5), e = (cfg.b || []).find(x => x.id === id) || {}, c = bildCache(id);
+      const id = m.slice(5), e = (cfg.b || []).find(x => x.id === id || x.idN === id) || {}, u = id === e.idN ? e.uN : e.u;
+      let c = bildCache(id);
+      if (!c || (u && c.u !== u)) setTimeout(() => bildHolen(id, u), 300);
+      if (!c && id === e.idN) c = bildCache(e.id);   // Nachtbild noch nicht da: solange das Tagbild
       if (c) bild = { d: c.d, op: (STAERKE[e.s] || STAERKE[1]) * (START ? 1 : .8) };
-      if (!c || (e.u && c.u !== e.u)) setTimeout(() => bildHolen(id, e.u), 300);
       if (!bild) m = heute(new Date(), { ...cfg, b: [] });   // bis das Bild da ist: das normale Motiv
     }
     const an = !!bild || (!!m && !!MOTIV[m]);
@@ -502,7 +536,10 @@
     addEventListener('resize', () => { clearTimeout(tl); tl = setTimeout(zeichnen, 250); });
     addEventListener('fwplattform', () => zeichnen());   // neue Einstellungen der Feuerwehr angekommen
     document.addEventListener('visibilitychange', () => { if (!document.hidden) zeichnen(); });   // neuer Tag → neues Motiv
+    // Wechsel Tag ↔ Nacht auch bei offener Seite (z. B. Bildschirm im Magazin): alle 5 Minuten nachsehen, gezeichnet wird nur bei einem Wechsel
+    setInterval(() => { if (document.hidden || vorschau) return; let aus = false; try { aus = localStorage.getItem('fw-hintergrund') === 'aus'; } catch (e) {}
+      const c = einstellungen(); if (!aus && !(!START && c.apps === false) && heute(new Date(), c) !== zuletzt) zeichnen(); }, 300000);
   }
-  window.FWHintergrund = { heute, heuteRoh, zeichnen, MOTIV, LISTE, istFrei, imZeitraum, tagInfo, einstellungen, vorschauSvg, okBild, bildMerken, bildCache, kranz: (n, r) => adventkranz(0, 0, n, { cx: r * 1.25, cy: r * 1.5, r }) };
+  window.FWHintergrund = { heute, heuteRoh, sonnenzeiten, istNacht, TN, ort, zeichnen, MOTIV, LISTE, istFrei, imZeitraum, tagInfo, einstellungen, vorschauSvg, okBild, bildMerken, bildCache, kranz: (n, r) => adventkranz(0, 0, n, { cx: r * 1.25, cy: r * 1.5, r }) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
