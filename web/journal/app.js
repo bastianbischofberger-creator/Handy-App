@@ -230,14 +230,16 @@ function renderList() {
   $('#fwCard').hidden = !FW;
   if (FW) $('#fwCard').innerHTML = `<small>Aktiver Einsatz</small><b>${esc(FW.bez)}</b><div>${esc(FW.adr || '')}${FW.el ? ' · EL ' + esc(FW.el) : ''}${fj ? ' · Journal ' + (fj.closed ? 'abgeschlossen' : 'offen') : ''}</div>
     <div class="bb"><button id="bFw">${fj ? 'Journal öffnen →' : 'Journal für diesen Einsatz eröffnen →'}</button></div>`;
-  const js = (window.FWStatus ? FWStatus.sichtbar(S.list, j => j.fw || (/^fw\d+$/.test(j.id) ? 'fw-' + j.id.slice(2) : '')) : [...S.list]).sort((a, b) => b.start - a.start);   // archivierte nur mit Recht
+  // Mit Synchronisation: abgeschlossene Journale nur noch im Einsatzarchiv (Bastian 2026-12-28); ohne Sync bleiben sie hier
+  const zuImArchiv = SY.mode === 'cloud';
+  const js = (window.FWStatus ? FWStatus.sichtbar(S.list, j => j.fw || (/^fw\d+$/.test(j.id) ? 'fw-' + j.id.slice(2) : '')) : [...S.list]).filter(j => !(zuImArchiv && j.closed) || (FW && j.id === fwId(FW))).sort((a, b) => b.start - a.start);   // archivierte nur mit Recht
   $('#jList').innerHTML = js.length ? js.map(j => `
     <div class="jl" data-id="${esc(j.id)}">
       <div><b>${FW && j.id === fwId(FW) ? '<span class="tag fwt">Einsatz</span>' : ''}${esc(j.title)}</b>${j.closed ? '<span class="tag c">abgeschlossen</span>' : '<span class="tag">offen</span>'}
         <small>${dmy(j.start)} ${hm(j.start)}${j.fu ? ' · Journalführer: ' + esc(j.fu) : ''}${j.ort ? ' · ' + esc(j.ort) : ''}</small></div>
       <button data-a="open">${j.closed ? 'Ansehen' : 'Öffnen'}</button>
       <button class="ghost" data-a="del">Löschen</button>
-    </div>`).join('') : '<div class="empty">Noch keine Journale.</div>';
+    </div>`).join('') + (zuImArchiv ? '<div class="empty">Abgeschlossene Journale stehen nur noch im <a href="../archiv/">Einsatzarchiv →</a></div>' : '') : (zuImArchiv ? '<div class="empty">Keine offenen Journale. Abgeschlossene stehen im <a href="../archiv/">Einsatzarchiv →</a></div>' : '<div class="empty">Noch keine Journale.</div>');
   $('#bBack').hidden = !S.jid;
   $('#lName').textContent = myName() || '–';
   $('#lUser').textContent = SY.user && SY.user.email ? ` · angemeldet als ${SY.user.email}` : (SY.mode === 'local' ? ' · nur lokal gespeichert' : '');

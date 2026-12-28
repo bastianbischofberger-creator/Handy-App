@@ -78,8 +78,8 @@ function renderDash() {
       <div class="info">${[e.ort && esc(e.ort), e.el && 'EL ' + esc(e.el), 'seit ' + dmy(e.created) + ' ' + hm(e.created)].filter(Boolean).join(' · ')}</div>
       <div class="bb"><button data-open="${esc(e.id)}">Bilder öffnen →</button><button class="sec" data-close="${esc(e.id)}">Abschliessen</button></div></div>`).join('')
     : '<div class="rcempty">Kein laufender Einsatz. Links einen neuen Einsatz eröffnen oder auf der Startseite einen Einsatz generieren.</div>';
-  $('#dDone').innerHTML = done.length ? done.map(e => `<li><div><b>${esc(e.title)}</b><span>${dmy(e.created)}${e.ort ? ' · ' + esc(e.ort) : ''}</span></div>
-    <button data-open="${esc(e.id)}">Öffnen</button><button class="ghost" data-del="${esc(e.id)}">Löschen</button></li>`).join('') : '<li><span class="mute">Noch keine.</span></li>';
+  // Abgeschlossene Einsätze stehen nur noch im Einsatzarchiv (Bastian 2026-12-28); nichts wird gelöscht
+  void done; $('#dDone').innerHTML = '<li><span class="mute">Abgeschlossene Einsätze stehen nur noch im <a href="../archiv/">Einsatzarchiv →</a></span></li>';
 }
 document.querySelector('#vDash').addEventListener('click', e => {
   const c = e.target.closest('[data-close]'), d = e.target.closest('[data-del]'), o = e.target.closest('[data-open]');

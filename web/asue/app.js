@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.26.1';
+const VERSION = '3.26.2';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -1285,6 +1285,8 @@ function renderDash() {
       <div class="bb"><button data-open="${esc(e.id)}">Zum Einsatztableau →</button><button class="sec" data-pdf="${esc(e.id)}">Einsatzdaten &amp; PDF</button><button class="sec" data-close="${esc(e.id)}">Abschliessen</button></div></div>`).join('')
     : '<div class="rcempty">Kein laufender Einsatz. Links einen neuen Einsatz eröffnen oder auf der Startseite einen Einsatz generieren.</div>';
   $('#dBackup').hidden = !(BE && BE.exportAll); $('#dImport').hidden = !(BE && BE.importAll);
+  // Mit Synchronisation stehen abgeschlossene Einsätze nur noch im Einsatzarchiv (Bastian 2026-12-28). Nur auf diesem Gerät (ohne Sync): Liste bleibt.
+  if (!(BE && BE.exportAll)) { $('#dList').innerHTML = '<li><span class="mute">Abgeschlossene Einsätze stehen nur noch im <a href="../archiv/">Einsatzarchiv →</a></span></li>'; $('#dListH').textContent = 'Abgeschlossene Einsätze'; return; }
   $('#dList').innerHTML = done.length ? done.map(e => `<li><div><b>${esc(e.ereignis || 'Ohne Bezeichnung')}</b><span>${dt(e.start || e.created)}${e.ort ? ' · ' + esc(e.ort) : ''}</span></div>
     <span class="tag">Abgeschlossen</span><button data-pdf="${esc(e.id)}">PDF</button><button data-open="${esc(e.id)}">Öffnen</button></li>`).join('') : '<li><span>Noch keine abgeschlossenen Einsätze.</span></li>';
 }
