@@ -130,7 +130,7 @@ a.tile:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .tile .go{align-self:flex-start;font-weight:600;font-size:14px;color:#fff;background:var(--c);padding:5px 12px;border-radius:7px}
 /* Startseite in drei Gruppen (Bastian 2026-12-27): Wichtigste gross, danach kleine Kacheln nur mit Symbol + Name */
 .gruppe{margin-top:30px}.gruppe:not(:has(a.tile:not([hidden]))){display:none}
-.grp{font:700 15px/1 Barlow,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 10px 2px}
+.grp.ganz{grid-column:1/-1;margin:18px 0 -2px 2px}.grp{font:700 15px/1 Barlow,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 10px 2px}
 .grid.klein{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 @media(min-width:700px){.grid.klein{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
 .klein a.tile{flex-direction:row;align-items:center;padding:8px 10px;min-height:60px;border-width:2px}
@@ -201,6 +201,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
         <div class="mapbox"><div id="eMap"></div><div class="mapempty" id="eMapEmpty">Adresse wählen oder Standort auf der Karte antippen</div></div>
       </div>
     </section>
+    <h2 class="grp ganz" id="g1T">Erstangriff</h2>
     <a class="tile" href="../einsatzleiter/" style="--c:#16181a">
       <div class="head">
         <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/einsatzleiter.svg" alt=""></span>
@@ -499,7 +500,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   </div>
 
   <p class="zinfo" id="zInfo" hidden></p>
-  <footer>Feuerwehr RTL · Startseite v1.51 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
+  <footer>Feuerwehr RTL · Startseite v1.52 · Testversionen<br><small>Geschützt durch reCAPTCHA (Bot-Schutz): Es gelten die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung</a> und die <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Nutzungsbedingungen</a> von Google.</small></footer>
 </main>
 
 <script src="../vendor/leaflet/leaflet.js"></script>
