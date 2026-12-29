@@ -369,7 +369,7 @@
   <script src="shared/lagetypen.js?v=4"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=1"></script>
-<script src="shared/fwwerk.js?v=2"></script>
+<script src="shared/fwwerk.js?v=3"></script>
   <script>
   (function () {
     // ---------- Einstellungen ----------
@@ -2423,7 +2423,7 @@
         wSeg.className = 'segment tools werk';
         FWWerk.EBENEN.forEach((e) => {
           const b = document.createElement('button');
-          b.textContent = (WERK.an(e.k) ? '✓ ' : '') + e.t;
+          b.textContent = (WERK.an(e.k) ? '✓ ' : '') + (e.label || e.t);
           b.setAttribute('aria-pressed', WERK.an(e.k) ? 'true' : 'false');
           if (WERK.an(e.k)) { b.className = 'active'; b.style.background = e.farbe; }
           b.onclick = () => { WERK.set(e.k, !WERK.an(e.k)); document.getElementById('dialog').classList.remove('open'); };
