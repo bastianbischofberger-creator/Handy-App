@@ -74,6 +74,7 @@ let started = false;
 function start() {
   if (started) return; started = true;
   pzStart(); vmStart();
+  if (window.FWWerk) FWWerk.connect(F, fs);   // Anmeldung fürs Geoportal (Einstellungen › Werkleitungen)
   felderCloud();
   // Vorlagen der Kachel «Checkliste»
   F.onSnapshot(F.collection(fs, 'cl_vorlagen'), q => { const l = q.docs.map(d => ({ id: d.id, ...d.data() })); if (l.length || !q.metadata.fromCache) { S.cl = l; FWCL.writeCache(S.cl); } if (!q.metadata.fromCache) FWCL.seed(F, fs, l, who()); render(); }, e => { render(); fail(e); }); // keine eingebauten Listen mehr: Muster nur über Einstellungen › Muster / Demo
@@ -1190,6 +1191,9 @@ function drawMap() {
     L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 20 }).addTo(map); // Luftbild (Bastian 2026-12-22)
     lay = L.layerGroup().addTo(map);
     if (window.FWKarte) FWKarte.wisch(map);   // iPad: ein Finger scrollt die Seite, zwei Finger bewegen die Lage (Bastian 2026-12-25)
+    // Werkleitungen (Wasser / Hydranten, Gas) vom Geoportal, einzeln einblendbar; Antippen zeigt die Angaben (shared/fwwerk.js)
+    if (window.FWWerk) FWWerk.control(map, { app: document.documentElement.dataset.modus === 'fu' ? 'fu' : 'einsatzleiter',
+      klick: ev => !(ev.originalEvent && ev.originalEvent.target && ev.originalEvent.target.closest && ev.originalEvent.target.closest('path,.leaflet-marker-icon,.leaflet-control')) });
     if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe($('#map'));   // Feld grösser / kleiner
     map.on('zoomend', () => { if (S.lk || S.ap) drawMap(); });   // Symbole der Skizze wachsen mit dem Zoom
     const Info = L.Control.extend({ onAdd: () => { lkInfo = L.DomUtil.create('div', 'lkInfo'); return lkInfo; } });

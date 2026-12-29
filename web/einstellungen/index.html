@@ -233,6 +233,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <button type="button" data-t="allg">Feuerwehr</button>
       <button type="button" data-t="start">Startseite</button>
       <button type="button" data-t="hg">Hintergründe</button>
+      <button type="button" data-t="werk">Werkleitungen</button>
     </div></div>
     <div class="grp"><span class="gl">2 · Grunddaten</span><div class="gb">
       <button type="button" data-t="personen">Personen <small id="cP"></small></button>
@@ -360,6 +361,25 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <div id="ksList"><p class="mute">Apps werden geladen …</p></div>
     <p class="err" id="ksErr"></p>
     <div class="dbtn" style="justify-content:flex-start"><button type="button" class="pri" id="ksSave">Startseite speichern</button><button type="button" id="ksStd">Standard wiederherstellen</button><a class="btn" href="../start/" target="_blank" rel="noopener">Startseite ansehen ›</a></div>
+  </section>
+  <section class="card" id="pWerk" hidden>
+    <h2>Plattform: Werkleitungen</h2>
+    <p class="info">Wasser / Hydranten und Gas vom Geoportal als Ebenen in der Lagekarte, im Einsatzleiter und im FU-Dashboard. Dort einzeln ein- und ausblenden; Antippen eines Hydranten oder einer Leitung zeigt die Angaben des Geoportals. Nur für angemeldete Konten, nie in geteilten Links oder im Demozugang.</p>
+    <form id="fWerk" autocomplete="off">
+      <div class="sec">KARTENDIENST (WMS)</div>
+      <label>Adresse<input id="wkUrl" type="url" inputmode="url" spellcheck="false" autocapitalize="off"></label>
+      <div class="sec" style="margin-top:12px">ANMELDUNG BEIM GEOPORTAL</div>
+      <p class="mute" style="margin:0 0 6px;font-size:14.5px" id="wkStand">Lädt …</p>
+      <label>Benutzer<input id="wkUser" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+      <label>Passwort<input id="wkPw" type="password" autocomplete="new-password" placeholder="leer lassen = gespeichertes behalten"></label>
+      <p class="mute" style="margin:6px 0 0;font-size:13.5px">Ändern kann nur der Administrator. Damit jedes Gerät die Kartenbilder beim Geoportal holen kann, bekommen angemeldete Geräte diese Anmeldung im Hintergrund (sie wird nirgends angezeigt). Der Demozugang und Empfänger geteilter Links bekommen sie nie.</p>
+      <p class="err" id="wkErr"></p>
+      <div class="dbtn" style="justify-content:flex-start;flex-wrap:wrap;gap:8px">
+        <button type="button" class="btn" id="bWkTest">Verbindung prüfen</button>
+        <button class="pri" id="bWkSave">Speichern</button>
+        <button type="button" class="danger" id="bWkDel">Anmeldung löschen</button>
+      </div>
+    </form>
   </section>
   <section class="card" id="pHg" hidden>
     <h2>Plattform: Hintergründe</h2>
@@ -679,7 +699,8 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwmayday.js?v=3"></script>
 <script src="../einsatzleiter/felder.js?v=38" data-def="1"></script>
 <script src="../shared/fwfbfragen.js?v=2"></script>
-<script type="module" src="app.js?v=1.45.2&amp;fs=1"></script>
+<script src="../shared/fwwerk.js?v=1"></script>
+<script type="module" src="app.js?v=1.46.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=11"></script>
 </body>
 </html>
