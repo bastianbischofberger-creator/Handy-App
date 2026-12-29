@@ -82,7 +82,7 @@ function start() {
     S.pfUpd = v && v.upd; S.pfBy = v && v.by; render();
   }, e => console.warn('config/plattform', e));
   // Werkleitungen: Anmeldung fürs Geoportal (config/werkleitungen, shared/fwwerk.js)
-  F.onSnapshot(F.doc(fs, 'config', 'werkleitungen'), d => { if (!d.exists() && d.metadata.fromCache) return; S.wk = d.exists() ? d.data() : {}; if (S.tab === 'werk') renderWerk(); },
+  F.onSnapshot(F.doc(fs, 'config', 'werkleitungen'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.wk = d.exists() ? d.data() : {}; if (S.tab === 'werk') renderWerk(); },
     e => { S.wk = null; S.wkErr = e && e.code === 'permission-denied' ? 'Kein Recht, die Anmeldung zu lesen.' : 'Lädt nicht: ' + (e && (e.code || e.message)); if (S.tab === 'werk') renderWerk(); });
   // Standard-Distanz der Einsatzpläne (gleicher Wert wie App Einsatzpläne › Einstellungen)
   F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => {
