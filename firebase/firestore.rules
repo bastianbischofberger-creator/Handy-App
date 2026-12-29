@@ -129,6 +129,44 @@ service cloud.firestore {
         && request.resource.data.get('kurz', '') is string && request.resource.data.get('kurz', '').size() <= 20
         && request.resource.data.get('email', '') == myMail());
     }
+    // ---------- Meldungen (Knopf «Meldung» im Kopf jeder App, shared/fwmeldung.js; App web/meldungen) ----------
+    // Bastian 2026-12-29: Tester (Demozugang) melden; die Meldung muss beim Administrator ankommen, darum hier KEIN notDemo().
+    // Anlegen: jedes Konto, nur als «neu» und mit der eigenen E-Mail. Lesen: Administrator, Demozugang (sehen auch die der anderen)
+    // und Rollen mit der App «Meldungen». Stand/Antwort ändern und löschen: Administrator oder Rolle mit Häkchen «bearbeiten».
+    function meRolApp() {
+      let ids = rollenIds();
+      return 'meldungen' in rol(ids, 0).get('apps', []) || 'meldungen' in rol(ids, 1).get('apps', []) || 'meldungen' in rol(ids, 2).get('apps', []);
+    }
+    function meLesen() {
+      return owner() || (member() && (get(/databases/$(database)/documents/benutzer/$(myMail())).data.get('demozugang', false) == true || meRolApp()));
+    }
+    function meBearbeiten() {
+      return owner() || (member() && get(/databases/$(database)/documents/benutzer/$(myMail())).data.get('demozugang', false) != true && rollenHas('meldungen', ['bearbeiten'], false));
+    }
+    match /meldungen/{mid} {
+      allow read: if meLesen();
+      allow delete: if meBearbeiten();
+      allow update: if meBearbeiten()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'antwort', 'bearbeitet', 'von'])
+        && request.resource.data.status in ['neu', 'arbeit', 'erledigt', 'nein']
+        && request.resource.data.get('antwort', '') is string && request.resource.data.get('antwort', '').size() <= 2000
+        && request.resource.data.get('von', '') is string && request.resource.data.get('von', '').size() <= 120;
+      allow create: if staff()
+        && request.resource.data.keys().hasOnly(['t', 'email', 'name', 'rolle', 'app', 'appName', 'seite', 'url', 'titel', 'art', 'text', 'feld', 'geraet', 'demo', 'mini', 'status'])
+        && request.resource.data.email == myMail() && request.resource.data.status == 'neu'
+        && request.resource.data.t is int
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 4000
+        && request.resource.data.get('mini', '') is string && request.resource.data.get('mini', '').size() <= 60000
+        && (request.resource.data.get('feld', null) == null || request.resource.data.feld is map);
+      // grosses Bild: nur gleich nach dem Anlegen durch die Person, die gemeldet hat
+      match /bild/{b} {
+        allow read: if meLesen();
+        allow delete: if meBearbeiten();
+        allow create: if staff() && b == 'b' && request.resource.data.keys().hasOnly(['bild'])
+          && request.resource.data.bild is string && request.resource.data.bild.size() < 1000000
+          && get(/databases/$(database)/documents/meldungen/$(mid)).data.email == myMail();
+      }
+    }
     // Geteilte Lage (QR-Code im Tableau): nur Gebäude + Trupps, ohne Namen; lesen mit Link (anonym)
     // nur einzeln abrufen (Schlüssel aus dem QR-Code), kein Auflisten
     match /asue_public/{k} {

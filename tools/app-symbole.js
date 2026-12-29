@@ -56,6 +56,7 @@ const APPS = [
   { id: 'fahrtenbuch', c: '#2e6b3e', out: 'fahrtenbuch' },
   { id: 'material', c: '#b3541e', out: 'material' },
   { id: 'archiv', c: '#4e5d6c', out: 'archiv' },
+  { id: 'meldungen', c: '#7c5c00', out: 'meldungen' },
   { id: 'einstellungen', c: '#5b6166', out: 'einstellungen' },
 ];
 

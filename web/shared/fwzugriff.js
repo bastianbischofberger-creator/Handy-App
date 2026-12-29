@@ -150,6 +150,12 @@
       // Bastian 2026-12-27: wer nicht archivieren darf, sieht archivierte Einsätze nur mit diesem Recht
       { id: 'archiv_sehen', name: 'Archivierte Einsätze ansehen (wer archivieren darf, sieht sie immer)', standard: false }
     ] },
+    // Meldungen (Bastian 2026-12-29): Rückmeldungen über den Knopf «Meldung» im Kopf. Demozugang sieht die App immer (tester: true),
+    // Administrator alles. Anderen über die Rolle freigeben: App = ansehen, Häkchen = Knopf / bearbeiten.
+    { id: 'meldungen', name: 'Meldungen (Rückmeldungen der Tester)', path: 'meldungen', tester: true, rechte: [
+      { id: 'melden', name: 'Knopf «Meldung» oben in allen Apps: Stelle einzeichnen und Meldung senden', standard: false },
+      { id: 'bearbeiten', name: 'Meldungen bearbeiten (Stand, Antwort, löschen)', standard: false }
+    ] },
     { id: 'einstellungen', name: 'Einstellungen (inkl. Rollen & Benutzer)', path: 'einstellungen' }
   ];
   const lc = s => String(s || '').trim().toLowerCase();
@@ -236,10 +242,14 @@
   // Administrator, der als Rolle arbeitet: «Einstellungen» bleibt immer offen (sonst käme er nicht mehr zurück)
   const frei = app => APPS.some(a => a.id === app && a.frei);
   const ALIAS = { chemiewehr: 'gefahrgut' };   // eigene Seite, gleiches Recht
-  const allows = (z, app) => (app = ALIAS[app] || app, !z || z.admin || frei(app) || (z.adminAls && app === 'einstellungen') || (z.aktiv !== false && Array.isArray(z.apps) && z.apps.includes(app)));
+  // Demozugang (shared/fwdemo.js, FWDemo.tester): Apps mit «tester: true» immer offen (z. B. Meldungen)
+  const fuerTester = app => !!(window.FWDemo && window.FWDemo.tester) && APPS.some(a => a.id === app && a.tester);
+  const allows = (z, app) => (app = ALIAS[app] || app, !z || z.admin || frei(app) || fuerTester(app) || (z.adminAls && app === 'einstellungen') || (z.aktiv !== false && Array.isArray(z.apps) && z.apps.includes(app)));
   const me = document.currentScript;
   // Kreispfeil «Neu laden» neben dem Online-/Sync-Status, in jeder App (Bastian 2026-12-27), shared/fwneuladen.js
   try { if (!window.FWNeuladen) { const sc = document.createElement('script'); sc.src = new URL('fwneuladen.js?v=1', me && me.src ? me.src : location.href).href; sc.defer = true; document.head.appendChild(sc); } } catch (e) {}
+  // Knopf «Meldung» im Kopf (Demozugang, Recht «melden»), shared/fwmeldung.js (Bastian 2026-12-29)
+  try { if (!window.FWMeldung) { const sc = document.createElement('script'); sc.src = new URL('fwmeldung.js?v=1', me && me.src ? me.src : location.href).href; sc.defer = true; document.head.appendChild(sc); } } catch (e) {}
   // Navi zum Auftrag (route/?nav=…, aus der Handy-Seite des Mehrfachereignisses): für alle offen, auch ohne Recht auf «Route & Sperren»
   const APP = me && me.dataset ? (me.dataset.app === 'route' && /[?&]nav=/.test(location.search) ? '' : me.dataset.app || '') : '';
 

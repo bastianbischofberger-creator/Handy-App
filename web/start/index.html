@@ -467,6 +467,14 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
       <p>Pro Einsatz alle Journale, Bilder, Lageskizze, Atemschutz und Aufträge auf einen Blick. Laufende und abgeschlossene Einsätze, Downloadcenter für ZIP oder einzelne Dateien.</p>
       <span class="go">Öffnen →</span>
     </a>
+    <a class="tile" href="../meldungen/" style="--c:#7c5c00" data-nur-konto>
+      <div class="head">
+        <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/meldungen.svg" alt=""></span>
+        <h2>Meldungen<span class="tag">Test</span><small>Rückmeldungen der Tester</small></h2>
+      </div>
+      <p>Was Tester über den Knopf «Meldung» oben in den Apps gemeldet haben: Bild mit eingezeichnetem Feld, Text, Stand der Bearbeitung und Antwort.</p>
+      <span class="go">Öffnen →</span>
+    </a>
     <a class="tile" href="../einstellungen/" style="--c:#5b6166">
       <div class="head">
         <span class="appico" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/einstellungen.svg" alt=""></span>
@@ -520,7 +528,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 <script src="../shared/fwarchiv.js?v=17"></script>
 <script src="../shared/fwmittel.js?v=8"></script>
 <script src="../shared/fwfuehrung.js?v=4"></script>
-<script src="../shared/fwzugriff.js?v=44" data-app="start"></script>
+<script src="../shared/fwzugriff.js?v=45" data-app="start"></script>
 <script src="../shared/fwschnell.js?v=20" data-app="start" defer></script>
 <script src="../shared/fwplattform.js?v=14"></script>
 <script>
@@ -550,7 +558,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
   function render() {
   for (const x of document.querySelectorAll('#zInfo > *')) x.remove();
   const z = FWZugriff.read(), el0 = document.getElementById('zInfo');
-  if (!z) { for (const a of document.querySelectorAll('a.tile')) a.hidden = false; el0.hidden = true; el0.textContent = ''; return; }
+  if (!z) { for (const a of document.querySelectorAll('a.tile')) a.hidden = a.hasAttribute('data-nur-konto') && !(window.FWDemo && FWDemo.tester); el0.hidden = true; el0.textContent = ''; return; }
   const appOf = h => { const m = h.replace(/^\.\.\//, '').replace(/#.*$/, '').replace(/\/$/, ''); return m ? m.split('/')[0] : 'lagekarte'; };
   let n = 0;
   for (const a of document.querySelectorAll('a.tile')) { const ok = FWZugriff.allows(z, appOf(a.getAttribute('href'))); a.hidden = !ok; if (ok) n++; }

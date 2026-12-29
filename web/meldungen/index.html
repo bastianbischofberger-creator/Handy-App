@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<script src="../shared/fwappcheck.js?v=1"></script>
+<meta charset="utf-8">
+<script src="../shared/fwdemo.js?v=9"></script>
+<script src="../shared/fwzugriff.js?v=45" data-app="meldungen"></script>
+<script src="../shared/fwfs.js?v=5"></script>
+<script src="../shared/fwplattform.js?v=14"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="../shared/nozoom.js?v=1"></script>
+<title>Meldungen</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meldungen">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+
+:root{color-scheme:light dark;--bg:light-dark(#efedea,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#5b6166,#9aa1a7);--line:light-dark(#d8d4ce,#30353a);--field:light-dark(#f7f6f4,#24282c);--red:#c8102e;--warn:#f2b705;--ok:light-dark(#1d7a46,#45c47a);--g:#7c5c00;--old:light-dark(#8a5a00,#f0b44c)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+.top{position:sticky;top:0;z-index:1000;background:var(--red);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}
+.top a.logo{flex:none;width:52px;height:54px;display:grid;place-items:center}
+.top a.logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+.top h1{font:600 22px/1.1 "Barlow Condensed",sans-serif;margin:0;flex:1 1 auto;min-width:min-content}
+.top h1 small{display:block;font:500 14px Barlow,sans-serif;opacity:.9;margin-top:2px}
+#clock{font:700 clamp(28px,5vw,42px)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sync{order:9;margin-left:auto;color:#fff;font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.18);white-space:nowrap;cursor:pointer}
+.sync::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#bbb;vertical-align:1px}
+.sync.ok::before{background:#5ee08f}.sync.warn::before{background:var(--warn)}.sync.err::before{background:#fff;outline:2px solid #000}
+button,.btn{font:600 15px Barlow,sans-serif;min-height:38px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button.pri{background:var(--g);border-color:var(--g);color:#fff}
+button.danger{color:var(--red)}
+button:disabled{opacity:.45;cursor:default}
+main{max-width:1280px;margin:0 auto;padding:12px max(2vw,12px) calc(30px + env(safe-area-inset-bottom))}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.card{background:var(--card);border:2px solid var(--g);border-radius:10px;padding:10px 12px}
+.ch{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ch h2{font:700 18px/1.15 "Barlow Condensed",sans-serif;margin:0;flex:1 1 auto}
+.ch h2 small{display:block;font:500 12.5px Barlow,sans-serif;color:var(--mute)}
+.ch button{font-size:13px;min-height:34px;padding:3px 10px}
+.n{font-weight:700;color:var(--mute);font-size:13px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:10px}
+input,textarea,select{display:block;width:100%;margin-top:4px;font:15px Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:38px}
+textarea{min-height:70px;resize:vertical}
+.err{color:var(--red);font-weight:600;margin:0 0 6px}.err:empty{display:none}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:14px 16px;width:min(480px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
+.gear{min-height:34px;padding:3px 10px;font-size:13.5px;background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.6);color:#fff}
+.gear svg{width:17px;height:17px}
+#login{position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:16px}
+#login .card{border-color:var(--line);padding:14px}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:4000;max-width:90vw}
+#msg:empty{display:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:38px;background:var(--card)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--ink);color:var(--card)}
+.bar select{width:auto;margin:0;min-width:180px}
+.bar .n{margin-left:auto}
+.list{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:10px}
+.me{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:start}
+@media(max-width:520px){.me{grid-template-columns:1fr}}
+.me .bi{width:100%;aspect-ratio:4/3;object-fit:contain;background:var(--field);border:1px solid var(--line);border-radius:8px;cursor:zoom-in;display:block}
+.me .ob{width:100%;aspect-ratio:4/3;display:grid;place-items:center;text-align:center;font-size:12.5px;color:var(--mute);background:var(--field);border:1px dashed var(--line);border-radius:8px;padding:6px}
+.me .kopf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px}
+.tag{display:inline-block;font:700 11.5px/1 Barlow,sans-serif;text-transform:uppercase;letter-spacing:.04em;border-radius:5px;padding:4px 6px;border:1px solid var(--line);background:var(--field)}
+.st-neu{background:#c8102e;color:#fff;border-color:#c8102e}
+.st-arbeit{background:#f2b705;color:#1a1a1a;border-color:#f2b705}
+.st-erledigt{background:var(--ok);color:#fff;border-color:var(--ok)}
+.st-nein{background:#5b6166;color:#fff;border-color:#5b6166}
+.me .txt{white-space:pre-wrap;font-size:15.5px;margin:2px 0 4px;overflow-wrap:anywhere}
+.me .wer{font-size:12.5px;color:var(--mute)}
+.me .wer a{color:inherit}
+.antw{margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--field);font-size:14.5px}
+.antw b{display:block;font-size:12.5px;color:var(--mute)}
+.antw p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ed{margin-top:8px;display:grid;gap:6px}
+.ed .sts{display:flex;flex-wrap:wrap;gap:6px}
+.ed .sts button{min-height:34px;font-size:13.5px;padding:3px 9px}
+.ed .sts button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.ed textarea{margin:0;min-height:54px}
+.ed .row{margin:0}
+.ed .row button{min-height:34px;font-size:14px}
+.empty{padding:12px 2px;color:var(--mute);font-size:15px}
+#gross{position:fixed;inset:0;z-index:3500;background:rgba(10,11,12,.92);display:flex;flex-direction:column}
+#gross .gk{display:flex;gap:8px;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;color:#fff}
+#gross .gk button{background:#2a2e32;color:#fff;border-color:#555}
+#gross .gk span{flex:1;font-size:14px;opacity:.85}
+#gross .gi{flex:1;overflow:auto;display:grid;place-items:center;padding:8px}
+#gross img{max-width:100%;max-height:100%;object-fit:contain;background:#fff}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:500;color:var(--ink);font-size:15px}
+.chk input{width:22px;height:22px;min-height:0;flex:none;margin:1px 0 0}
+@media(max-width:520px){.top h1 small{display:none}}
+@media(max-width:600px){.gear span{display:none}.gear{padding:3px 8px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../start/" title="Zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
+  <h1>Meldungen<small id="sub">Rückmeldungen der Tester</small></h1>
+  <button type="button" class="gear" id="bSet" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Einstellungen</span></button>
+  <div id="clock">--:--</div>
+  <span class="sync" id="sync">Startet …</span>
+</header>
+<main>
+  <div class="bar">
+    <div class="seg" id="seg"><button type="button" data-f="offen" class="on">Offen</button><button type="button" data-f="erledigt">Erledigt</button><button type="button" data-f="alle">Alle</button></div>
+    <select id="fApp" aria-label="Nach App filtern"><option value="">Alle Apps</option></select>
+    <span class="n" id="anz"></span>
+  </div>
+  <div class="list" id="list"></div>
+  <p class="empty" id="leer" hidden></p>
+</main>
+<dialog id="dSet"><form method="dialog">
+  <h2>Einstellungen</h2>
+  <label class="chk"><input type="checkbox" id="cKnopf"> <span>Knopf «Meldung» oben in allen Apps auf diesem Gerät zeigen</span></label>
+  <p style="font-size:13.5px;color:var(--mute);margin:0 0 10px">Personen mit Demozugang sehen den Knopf immer. Anderen gibst du ihn in Einstellungen › Rollen › App «Meldungen» frei (Häkchen «Knopf Meldung»; «bearbeiten» für Stand und Antwort).</p>
+  <div class="row"><button class="pri" value="ok">Fertig</button></div>
+</form></dialog>
+<div id="login" hidden><form id="fLogin" class="card" style="width:min(380px,100%)">
+  <img src="logo.png" data-fw-logo alt="" style="width:70px;display:block;margin:0 auto 6px"><h2 style="text-align:center;font:700 24px 'Barlow Condensed',sans-serif;margin:0 0 6px">Anmelden</h2>
+  <p style="margin:0 0 12px;font-size:14px;color:var(--mute)">Gleiches Konto wie Einsatzjournal und Einsatzleiter.</p>
+  <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
+  <label>Passwort<input name="pw" type="password" autocomplete="current-password" required></label>
+  <p class="err" id="lErr"></p>
+  <button class="pri" style="width:100%">Anmelden</button>
+</form></div>
+<div id="msg"></div>
+<script src="config.js?v=1.0.0"></script>
+<script src="../shared/fwsync.js?v=6"></script>
+<script type="module" src="app.js?v=1.0.0"></script>
+<script src="../shared/fwhintergrund.js?v=11"></script>
+</body>
+</html>
