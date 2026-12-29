@@ -437,7 +437,7 @@ $('#qAdd').onclick = qAdd; $('#qTxt').addEventListener('keydown', e => { if (e.k
 let PZ = null;
 function pzStart() {
   if (PZ || !window.FWPend) return;
-  PZ = FWPend.mount($('#pz'), { F, fs, who, log: t => jEntry(t, 'pendenz'), msg, fail, countEl: $('#pzN'), scrollCls: 'wgb', onChange: () => { if (window.FWFelder) FWFelder.mark('pendenzen', $('#pzN').hidden ? '' : $('#pzN').textContent); } });
+  PZ = FWPend.mount($('#pz'), { F, fs, who, log: t => jEntry(t, 'pendenz'), msg, fail, countEl: $('#pzN'), scrollCls: 'wgb', onChange: () => { if (window.FWFelder) FWFelder.mark('pendenzen', $('#pzN').hidden || $('#pzN').textContent === '0 offen' ? '' : $('#pzN').textContent); } });
   if (S.E) PZ.open(S.key, { closed: !!S.E.closed });
 }
 const pzText = () => PZ ? PZ.text() : [];
