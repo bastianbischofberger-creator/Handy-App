@@ -11,7 +11,7 @@
    - Bilder / Einsatzplan (Bastian 2026-12-23: «Bilder (Auswahl), Einsatzplan (Auswahl) … nur als Vorbereitungsoptionen für den FU»):
      beim Vorbereiten ausgewählt, hier zu EINEM Bild (JPEG) gemacht und in journale/<Einsatz>/rpbild/<Folien-ID> abgelegt.
    Keine neue Firestore-Regel: alles im Einsatz-Dokument (el_einsaetze, staff) bzw. unter journale/<Einsatz> (staff). */
-const VERSION = '1.4.2';
+const VERSION = '1.4.3';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const RP = window.FWRapport, EL = window.FWElw;
@@ -491,8 +491,15 @@ $('#bLive').onclick = () => {
   if (!mayZeig() || !sichtbar().length) return;
   const lv = live();
   if (lv && lv.id !== S.rid) { const o = rapList().find(x => x.id === lv.id); if (!confirm(`Auf dem Bildschirm läuft «${o ? o.art : 'ein anderer Rapport'}». Stattdessen diesen Rapport zeigen?`)) return; }
-  const now = Date.now();
-  F.updateDoc(F.doc(fs, 'el_einsaetze', S.eid), 'rplive', { id: S.rid, idx: S.idx, start: now, by: who(), upd: now }, 'elwz', F.deleteField(), 'upd', now).then(() => msg('Läuft auf dem ELW-Bildschirm')).catch(fail);
+  const now = Date.now(), args = ['rplive', { id: S.rid, idx: S.idx, start: now, by: who(), upd: now }, 'elwz', F.deleteField(), 'upd', now];
+  // Erster Start von Hand = Journaleintrag mit dem Namen dieser Person (Bastian 2026-12-29); gleiche ID wie der Eintrag,
+  // den der Einsatzleiter sonst zur Uhrzeit mit «System» schreibt – ersetzt ihn also. Merker js: kein zweiter Eintrag.
+  const R = rapList().find(x => x.id === S.rid);
+  if (R && !R.js) {
+    F.setDoc(F.doc(fs, 'journale', S.eid, 'eintraege', 'rap-' + R.id), { id: 'rap-' + R.id, t: now, text: `Rapport: ${R.art} ${hm(R.t)}${R.ort ? ' · ' + R.ort : ''}`, src: 'rapport', who: who(), dev: NAME, created: now }).catch(fail);
+    args.push('rap', (S.E.rap || []).map(x => x && x.id === R.id ? { ...x, j: true, js: true } : x));
+  }
+  F.updateDoc(F.doc(fs, 'el_einsaetze', S.eid), ...args).then(() => msg('Läuft auf dem ELW-Bildschirm')).catch(fail);
 };
 $('#bEnde').onclick = () => {
   if (!mayZeig()) return;
@@ -564,7 +571,7 @@ $('#dRp form').addEventListener('submit', e => {
   if (t <= Date.now() && !confirm(`${hm(t)} ist schon vorbei. Den Rapport trotzdem eintragen? Er kommt dann gleich ins Journal.`)) { e.preventDefault(); return; }
   const L = (S.E.rap || []).filter(r => r && r.id), alt = DR.id && L.find(r => r.id === DR.id);
   if (alt && alt.t <= Date.now()) { e.preventDefault(); return; }
-  const neu = { id: alt ? alt.id : uid(), art, t, ort, by: who() };
+  const neu = { id: alt ? alt.id : uid(), art, t, ort, by: who(), ...(alt && alt.js ? { j: true, js: true } : {}) };   // schon von Hand gestartet: bleibt so (kein zweiter Journaleintrag)
   upd({ rap: alt ? L.map(r => r.id === alt.id ? neu : r) : [...L, neu] });
   if (!alt) { S.rid = neu.id; S.sel = null; S.folien = null; S.tab = 'vor'; }
   msg(alt ? 'Rapport geändert ✓' : 'Rapport geplant ✓');
