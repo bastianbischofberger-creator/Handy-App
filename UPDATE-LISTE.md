@@ -40,6 +40,7 @@ Alles hier wird beim nächsten Update gemeinsam aufgeschaltet (Zweig `naechstes-
 
 - [x] Endzeit = Startzeit + 24 Stunden (von Hand änderbar); Anforderungen pro Schicht (Kader, Maschinist, Atemschutz, eigene Funktionen) mit Anzahl, auch auf der QR-Seite, im Text und im Ausdruck. Keine neuen Firestore-Regeln nötig.
 - [x] 1.3.0: Druckvorschau in der App mit «Zurück», Blattgrösse A4/A3, Hoch-/Querformat (vorher neues Fenster, auf dem iPad ohne Rückweg)
+- [x] Einsatzdisplay ELW: Feld «QR-Code: Brandwache» (freiwillig, standardmässig aus), zeigt den offenen Schichtplan zum Einsatz mit freien Plätzen, ohne Namen; auch einzeln gross über die zentrale Steuerung
 - [ ] Gleiches Fenster-Problem beim Drucken noch in Wassertransport, Einsatzbilder und Mehrfachereignisse (Einchecken-Blatt)
 
 ## Geplant

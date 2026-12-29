@@ -400,7 +400,9 @@ $('#fLogin').addEventListener('submit', async e => {
 
 const fail = e => { cloud.err = e && e.code === 'permission-denied' ? 'Kein Zugriff – Firestore-Regeln prüfen' : 'Sync-Fehler: ' + (e && (e.code || e.message)); renderSync(); };
 const PD = id => cloud.F.doc(cloud.fs, 'sp_plaene', id);
-const pubMeta = p => ({ title: p.title, ort: p.ort || '', ver: p.ver || '', note: p.note || '', start: p.start, end: p.end, len: p.len, adf: p.adf, req: SP.req(p), offen: !!p.offen, org: CFG.feuerwehr || '', upd: Date.now() });
+const pubMeta = p => ({ title: p.title, ort: p.ort || '', ver: p.ver || '', note: p.note || '', start: p.start, end: p.end, len: p.len, adf: p.adf, req: SP.req(p), offen: !!p.offen,
+  eid: p.einsatz ? p.einsatz.el_id || 'fw' + p.einsatz.t : '',   // für das Einsatzdisplay ELW: QR-Code beim richtigen Einsatz (shared/fwelw.js)
+  org: CFG.feuerwehr || '', upd: Date.now() });
 
 /* Plan freigeben: Plan + bisherige Einträge hochladen */
 async function publish() {

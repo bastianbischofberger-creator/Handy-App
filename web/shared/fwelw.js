@@ -22,6 +22,7 @@
     { id: 'journal', name: 'Journal', info: 'Die neusten Einträge, Prio-Meldungen gelb.', std: true },
     { id: 'jprio', name: 'Journal: nur Prio-Meldungen', info: 'Statt dem ganzen Journal nur die Prio-Meldungen («!»).', std: false },
     { id: 'qrbilder', name: 'QR-Code: Bilder hochladen', info: 'AdF scannen den Code mit dem Handy und laden Fotos in diesen Einsatz (App «Einsatzbilder»). Nur sichtbar, solange das Hochladen offen ist.', std: true },
+    { id: 'qrwache', name: 'QR-Code: Brandwache', info: 'AdF scannen den Code und tragen sich selbst in den Schichtplan ein (App «Schichtplanung»). Nur sichtbar, solange das Eintragen offen ist.', std: false },
     { id: 'wetter', name: 'Wind und Wetter', info: 'Wind (Richtung, Stärke, Böen), Temperatur, Niederschlag am Einsatzort.', std: true }
   ];
   /* Zentrale Steuerung (Bastian 2026-12-23): die FU zeigt Standardanzeige, einen Rapport oder EIN Feld gross.
@@ -29,7 +30,7 @@
      Ein Rapport (rplive) geht vor. Ein einzelnes Bild liegt als eigenes Dokument sh_freigaben/<key>-bild (zu gross für das Hauptdokument). */
   const ZFELDER = [
     { id: 'skizze', name: 'Lageskizze' }, { id: 'bilder', name: 'Bilder' }, { id: 'asue', name: 'Atemschutz' }, { id: 'ap', name: 'Absprachepunkte' },
-    { id: 'pend', name: 'Pendenzen' }, { id: 'journal', name: 'Journal' }, { id: 'mittel', name: 'Mittel' }, { id: 'wetter', name: 'Wetter' }, { id: 'qrbilder', name: 'QR-Code Bilder' }
+    { id: 'pend', name: 'Pendenzen' }, { id: 'journal', name: 'Journal' }, { id: 'mittel', name: 'Mittel' }, { id: 'wetter', name: 'Wetter' }, { id: 'qrbilder', name: 'QR-Code Bilder' }, { id: 'qrwache', name: 'QR-Code Brandwache' }
   ];
   const ZIDS = new Set(ZFELDER.map(f => f.id));
   const zeigt = E => E && !E.closed && E.elwz && E.elwz.art === 'feld' && ZIDS.has(E.elwz.feld) ? E.elwz : null;
@@ -64,7 +65,7 @@
     const subs = [], src = [];
     const stopSrc = () => { while (src.length) try { src.pop()(); } catch (e) {} };
     const emit = () => { try { o.onState && o.onState(state()); } catch (e) {} };
-    const state = () => ({ cfg: S.cfg, list: S.list, cur: S.cur, E: S.E, bi: S.src.bi || null, fotos: S.src.fotos || [], lastT: S.lastT, err: S.err, data: build() });
+    const state = () => ({ cfg: S.cfg, list: S.list, cur: S.cur, E: S.E, bi: S.src.bi || null, wache: wache(), fotos: S.src.fotos || [], lastT: S.lastT, err: S.err, data: build() });
 
     subs.push(F.onSnapshot(F.doc(fs, 'config', 'elw'), d => { S.cfg = d.exists() ? d.data() : null; pick(); later(true); }, e => { S.err = e && e.code || 'Fehler'; emit(); }));
     // Geortete Fahrzeuge + Einsatzleiter (Bastian 2026-12-28): mit der Lageskizze auf den Bildschirm (shared/fwortkarte.js zeichnet)
@@ -73,10 +74,31 @@
     subs.push(F.onSnapshot(F.doc(fs, 'ad_state', 'ma-cfg'), d => { S.ort.cfg = d.exists() ? d.data() : {}; later(); }, soft));
     subs.push(F.onSnapshot(F.query(F.collection(fs, 'el_einsaetze'), F.orderBy('t', 'desc'), F.limit(15)), q => { S.list = q.docs.map(d => ({ id: d.id, ...d.data() })); pick(); later(); }, soft));
 
+    /* QR-Code Brandwache (Bastian 2026-12-29): Schichtpläne, bei denen das Eintragen offen ist. Vorrang hat der Plan zu diesem Einsatz (eid),
+       sonst einer ohne Einsatz; Pläne zu einem anderen Einsatz nie. Bei mehreren der, der zuerst beginnt. */
+    S.sp = []; S.spE = {}; let spSub = null, spId = null;
+    subs.push(F.onSnapshot(F.query(F.collection(fs, 'sp_plaene'), F.where('offen', '==', true), F.limit(30)), q => { S.sp = q.docs.map(d => ({ id: d.id, ...d.data() })); spWatch(); later(); }, soft));
+    subs.push(() => spSub && spSub());
+    function wache() {
+      const now = Date.now(), L = S.sp.filter(p => p.end > now && p.start && p.len > 0).sort((a, b) => a.start - b.start);
+      return (S.cur && L.find(p => p.eid === S.cur)) || L.find(p => !p.eid) || null;
+    }
+    // Einträge des Plans nur zählen (Namen gehen nie auf den Bildschirm)
+    function spWatch() {
+      const w = wache(), id = w ? w.id : null; if (id === spId) return; spId = id; if (spSub) { spSub(); spSub = null; }
+      if (id) spSub = F.onSnapshot(F.collection(fs, 'sp_plaene', id, 'eintraege'), q => { S.spE = { id, l: q.docs.map(d => ({ slot: d.data().slot, pos: d.data().pos })) }; later(); }, soft);
+    }
+    function teilWache() {
+      const w = wache(); if (!w) return { zu: true };
+      const now = Date.now(), schritt = w.len * 60000; let plaetze = 0; const offen = new Set();
+      for (let a = w.start, n = 0; a < w.end && n < 200; a += schritt, n++) if (Math.min(a + schritt, w.end) > now) { plaetze += w.adf || 0; offen.add(a); }
+      const bes = S.spE.id === w.id ? S.spE.l.filter(e => offen.has(e.slot) && e.pos <= w.adf).length : null;
+      return { url: new URL('../schicht/eintragen.html?p=' + encodeURIComponent(w.id), location.href).href, title: String(w.title || 'Brandwache').slice(0, 80), start: w.start, end: w.end, frei: bes == null ? null : Math.max(0, plaetze - bes) };
+    }
     function pick() {
       const id = o.einsatz || waehle(S.cfg, S.list);   // o.einsatz: fester Einsatz (Vorschau der App «Rapporte», schreibt nie)
       if (id === S.cur) { emit(); return; }
-      S.cur = id; S.E = null; S.src = {}; S.wx = null; stopSrc();
+      S.cur = id; S.E = null; S.src = {}; S.wx = null; stopSrc(); spWatch();
       if (id) watch(id);
       emit();
     }
@@ -230,6 +252,7 @@
       if (f.has('wetter') && S.wx) d.wx = S.wx;
       // QR-Code Bilder (Bastian 2026-12-23): für bisherige Einstellungen ohne dieses Feld automatisch an (cfg.qrb = schon entschieden)
       if (f.has('qrbilder')) { const b = S.src.bi; d.qrb = b && b.offen && !b.closed ? { url: new URL('../bilder/upload.html?e=' + encodeURIComponent(b.id), location.href).href } : { zu: true }; }
+      if (f.has('qrwache')) d.qrw = teilWache();
       return d;
     }
 

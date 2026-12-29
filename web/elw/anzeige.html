@@ -113,6 +113,10 @@ body.vs{cursor:default}
 .box[data-id=qrbilder]{flex:none}.box[data-id=qrbilder] .bd{-webkit-mask-image:none;mask-image:none}
 .qrb{display:flex;align-items:center;gap:1.4vw}.qrc{flex:none;width:19vh;height:19vh;background:#fff;border-radius:1vh;padding:.6vh}.qrc svg{width:100%;height:100%;display:block}
 .qrb ol{margin:0;padding-left:1.4em;font-size:2.4vh;line-height:1.35}.dicht .qrc{width:16vh;height:16vh}.dicht .qrb ol{font-size:2vh}
+.box[data-id=qrwache]{flex:none}.box[data-id=qrwache] .bd{-webkit-mask-image:none;mask-image:none}
+.qrw{min-width:0;font-size:2.3vh;line-height:1.3}.qrw b{display:block;font:700 2.9vh/1.1 "Barlow Condensed",sans-serif;overflow-wrap:anywhere}.qrw span{display:block;color:#c5ced8}.qrw em{display:block;font-style:normal;font-weight:700;color:#5ee08f}.qrw em.voll{color:#c5ced8}.dicht .qrw{font-size:1.95vh}.dicht .qrw b{font-size:2.5vh}
+.qr2{display:flex;gap:1vw;flex:none}.qr2 .box{flex:1 1 0;min-width:0}.qr2 .qrb{flex-direction:column;align-items:flex-start;gap:.7vh}.qr2 .qrb ol,.qr2 .qrw .sc{display:none}.qr2 .qrw{font-size:1.9vh}.qr2 .qrw b{font-size:2.2vh}.qr2 .box h2{font-size:1.65vh;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.einz .qrw{font-size:4.4vh}.einz .qrw b{font-size:6vh}
 .qrp{position:absolute;z-index:500;left:1vw;bottom:1vh;background:rgba(11,15,20,.88);border-radius:1.2vh;padding:1vh;display:flex;align-items:center;gap:1vw;max-width:60%}
 .qrp .qrc{width:17vh;height:17vh}.qrp b{display:block;font:700 3vh/1.1 "Barlow Condensed",sans-serif}.qrp span{display:block;font-size:2vh;color:#c5ced8;margin-top:.4vh}
 #vEnde{align-items:center;justify-content:center;text-align:center;gap:2vh;padding:4vw}
@@ -122,7 +126,7 @@ body.vs{cursor:default}
 /* Ein Feld gross (zentrale Steuerung der FU) */
 .einz .box{font-size:1.45em}.einz .row{font-size:3.6vh;padding:1vh 0}.einz .box h2{font-size:3.6vh}.einz .sums b{font-size:6vh}.einz .sums span{font-size:2.6vh}
 .einz .chips span{font-size:3.4vh}.einz .mz{font-size:3.2vh}.einz .mz b{font-size:5vh}.einz .ap .tx small{font-size:2.8vh}.einz .wx .big{font-size:7vh}.einz .wx .d{font-size:3.4vh}.einz .wx svg{width:12vh;height:12vh}
-.einz .qrc{width:50vh;height:50vh}.einz .qrb ol{font-size:4vh}.einz .box[data-id=qrbilder],.einz .box[data-id=mittel],.einz .box[data-id=wetter]{flex:1 1 auto}
+.einz .qrc{width:50vh;height:50vh}.einz .qrb ol{font-size:4vh}.einz .box[data-id=qrbilder],.einz .box[data-id=qrwache],.einz .box[data-id=mittel],.einz .box[data-id=wetter]{flex:1 1 auto}
 .bildbox .bd{display:flex;align-items:center;justify-content:center;background:#000;border-radius:1vh}.bildbox img{width:100%;height:100%;object-fit:contain;display:block}
 .rpcol{font-size:2.55vh}.rpcol .rpv{flex:1;height:auto}.rpcol.voll{font-size:3.3vh;max-width:150vh;width:100%;margin:0 auto}
 .rpcol.neu .rpv{animation:rpIn .45s ease-out}@keyframes rpIn{from{opacity:.2;transform:translateX(1.5vw)}to{opacity:1;transform:none}}
@@ -164,6 +168,6 @@ body.vs{cursor:default}
 <script src="../shared/fwrapport.js?v=8"></script>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
-<script type="module" src="anzeige.js?v=1.9.2"></script>
+<script type="module" src="anzeige.js?v=1.10.0"></script>
 </body>
 </html>
