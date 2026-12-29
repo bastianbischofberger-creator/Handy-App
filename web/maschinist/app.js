@@ -13,7 +13,7 @@
    - wiki_artikel               Unterlagen = Artikel/PDF mit Kategorie «Maschinisten» (abgelegt nur im Wiki)
    Häkchen der Checklisten bleiben auf dem Gerät (localStorage fw-ma-cl), bis man sie zurücksetzt.
    Recht «checklisten» (Einstellungen › Rollen): Checklisten erstellen, ändern, löschen. Recht «ortung»: Ortung ein-/ausschalten. Recht «status»: Statusknöpfe. */
-const VERSION = '1.2.1';
+const VERSION = '1.3.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const ST = window.FWStamm;
@@ -92,6 +92,7 @@ function start() {
     const v = d.exists() ? d.data() : {}; S.cfg = { checklisten: Array.isArray(v.checklisten) ? v.checklisten : null }; if (d.exists() || !d.metadata.fromCache) FWMaOrt.setCfg(v.auto || null); S.srv = true; S.err = ''; sync(); render();
   }, fail);
   if (FWMaOrt.watchCfg) FWMaOrt.watchCfg(F, fs, () => renderOrt());
+  if (window.FWWerk) FWWerk.connect(F, fs);   // Hydranten auf der kleinen Einsatzkarte (Einstellungen › Werkleitungen)
   F.onSnapshot(F.collection(fs, 'fb_codes'), q => { S.codes = q.docs.map(d => ({ id: d.id, ...d.data() })); renderLinks(); }, () => {});
   if (window.FWEinsatz) FWEinsatz.folge(F, fs, (id, E) => { if (id !== S.einsatzId) jWatch(id); S.einsatzId = id; S.einsatz = id ? E : null; if (!id || E) FWMaOrt.einsatz(E); renderEinsatz(); });
   else { S.einsatz = null; renderEinsatz(); }
@@ -145,13 +146,50 @@ function renderEinsatz() {
   const el = $('#ein'); if (!el) return;
   const E = S.einsatz;
   renderStatus();
-  if (E === undefined) { el.innerHTML = '<p class="empty">Lädt …</p>'; return; }
-  if (!E) { el.innerHTML = '<p class="empty">Zurzeit kein offener Einsatz.</p>'; return; }
+  if (E === undefined) { el.innerHTML = '<p class="empty">Lädt …</p>'; renderKarte(); return; }
+  if (!E) { el.innerHTML = '<p class="empty">Zurzeit kein offener Einsatz.</p>'; renderKarte(); return; }
   const nav = typeof E.lat === 'number' && typeof E.lng === 'number'
     ? `../route/?nav=${E.lat.toFixed(6)},${E.lng.toFixed(6)}&n=${encodeURIComponent(E.bez || 'Einsatz')}&von=ma` : '';
+  setTimeout(renderKarte, 0);
   el.innerHTML = `<b>${esc(E.bez || 'Einsatz')}</b><div class="adr">${esc(E.adr || 'Adresse noch nicht bekannt')}${E.t ? ` · eröffnet ${hm(E.t)}` : ''}</div>
-    ${nav ? `<a class="btn pri grosser" href="${esc(nav)}">▶ Navigation zum Einsatzort</a><p class="hint">Eigenes Navi aus «Route &amp; Sperren»: fährt um eingetragene Strassensperren und Bahnübergänge herum.</p>` : '<p class="hint">Der Einsatzort ist noch nicht auf der Karte gesetzt. Navigation folgt, sobald der Einsatzleiter ihn setzt.</p>'}`;
+    ${nav ? `<a class="navgo" href="${esc(nav)}"><span class="ic" aria-hidden="true">▶</span>Navigation zum Einsatzort</a><p class="hint">Eigenes Navi aus «Route &amp; Sperren»: fährt um eingetragene Strassensperren und Bahnübergänge herum.</p>` : '<p class="hint">Der Einsatzort ist noch nicht auf der Karte gesetzt. Navigation folgt, sobald der Einsatzleiter ihn setzt.</p>'}`;
 }
+/* Kleine Karte vom Einsatzort mit Wasser / Hydranten aus den Kartendiensten (Einstellungen › Werkleitungen, shared/fwwerk.js).
+   Bastian 2026-12-29: der Maschinist sieht schon bei der Alarmierung, wo der nächste Wasserbezug ist. Wasser ist von Anfang an an,
+   über «🗺 Ebenen» änderbar (pro Gerät gemerkt); Antippen eines Hydranten zeigt die Angaben. */
+let eMap = null, eMk = null, eWerk = null, eOrt = '';
+const istWasser = e => /wasser|hydrant/i.test(e.layer + ' ' + e.t) && !/abwasser/i.test(e.layer + ' ' + e.t);
+function renderKarte() {
+  const E = S.einsatz, box = $('#eMap'), h = $('#eMapH'); if (!box) return;
+  const ok = !!(E && typeof E.lat === 'number' && typeof E.lng === 'number' && window.L && !$('#cols').hidden);
+  box.hidden = !ok; h.hidden = !ok; if (!ok) return;
+  if (!eMap) {
+    L.Control.Attribution.prototype.options.prefix = false;
+    eMap = L.map(box, { zoomControl: true, attributionControl: true });
+    L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 18, attribution: '© swisstopo' }).addTo(eMap);
+    if (window.FWKarte) FWKarte.wisch(eMap);
+    if (window.FWWerk) { eWerk = FWWerk.control(eMap, { app: 'maschinist', darf: () => !!S.user, klick: ev => !(ev.originalEvent && ev.originalEvent.target && ev.originalEvent.target.closest && ev.originalEvent.target.closest('.leaflet-control')) });
+      if (F && fs) FWWerk.connect(F, fs); wasserStd(); }
+  }
+  const k = E.id + '|' + E.lat + ',' + E.lng;
+  if (k !== eOrt) { eOrt = k; setTimeout(() => { eMap.invalidateSize(); eMap.setView([E.lat, E.lng], 17); }, 60);
+    const ic = L.divIcon({ className: '', html: '<div style="width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c8102e;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)"></div>', iconSize: [22, 22], iconAnchor: [11, 22] });
+    if (eMk) eMk.setLatLng([E.lat, E.lng]); else eMk = L.marker([E.lat, E.lng], { icon: ic, interactive: false, zIndexOffset: 1000 }).addTo(eMap); }
+  const w = window.FWWerk ? FWWerk.EBENEN.filter(istWasser) : [];
+  h.textContent = !window.FWWerk || (FWWerk.bereit() && !w.length) ? 'Rote Nadel = Einsatzort. Für Hydranten ist noch kein Kartendienst eingetragen (Einstellungen › Plattform › Werkleitungen).'
+    : 'Rote Nadel = Einsatzort, blau = Wasserleitungen und Hydranten. Hydrant antippen zeigt die Angaben. Mit zwei Fingern verschieben.';
+}
+// Wasser / Hydranten beim ersten Mal einschalten (danach gilt die Wahl auf dem Gerät)
+function wasserStd() {
+  let n = 0; const t = setInterval(() => {
+    if (++n > 40) return clearInterval(t);
+    if (!eWerk || !FWWerk.bereit()) return;
+    clearInterval(t);
+    if (!ls('fw-ma-werk-std')) { ls('fw-ma-werk-std', true); for (const e of FWWerk.EBENEN) if (istWasser(e) && !eWerk.an(e.k)) eWerk.set(e.k, true); }
+    renderKarte();
+  }, 500);
+}
+
 
 function renderLinks() {
   const el = $('#links'); if (!el) return;
