@@ -369,7 +369,7 @@
   <script src="shared/lagetypen.js?v=4"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=1"></script>
-<script src="shared/fwwerk.js?v=3"></script>
+<script src="shared/fwwerk.js?v=4"></script>
   <script>
   (function () {
     // ---------- Einstellungen ----------
@@ -1258,8 +1258,6 @@
 
     function onMapClick(e) {
       const ll = e.latlng;
-      // Werkleitungen eingeblendet: Antippen zeigt die Angaben des Geoportals zum Hydranten / zur Leitung (shared/fwwerk.js)
-      if (mode.kind === 'ansehen' && WERK && WERK.aktiv().length) { WERK.info(ll); return; }
       if (mode.kind === 'startpunkt') { setStartPos({ lat: ll.lat, lng: ll.lng, zoom: startPos().zoom, name: 'Punkt auf der Karte' }); return; }
       if (mode.kind === 'symbol' && mode.typeId) {
         drawing.symbols.push({ id: newId(), typeId: mode.typeId, coordinate: { latitude: ll.lat, longitude: ll.lng }, z: map.getZoom() });
@@ -4007,7 +4005,7 @@
       wkKnoepfe();
       const el = document.getElementById('addrToast');
       clearTimeout(toastTimer); el.classList.remove('fade');
-      el.innerHTML = (id === 'wkGas' ? 'Gas' : 'Wasser / Hydranten') + (an ? ' eingeblendet<small>Im Modus «Ansehen» zeigt Antippen die Angaben</small>' : ' ausgeblendet<small>&nbsp;</small>');
+      el.innerHTML = (id === 'wkGas' ? 'Gas' : 'Wasser / Hydranten') + (an ? ' eingeblendet<small>&nbsp;</small>' : ' ausgeblendet<small>&nbsp;</small>');
       document.getElementById('top').classList.add('toasting');
       toastTimer = setTimeout(() => { el.classList.add('fade'); toastTimer = setTimeout(() => { el.innerHTML = ''; el.classList.remove('fade'); document.getElementById('top').classList.remove('toasting'); }, 400); }, 3000);
     };
