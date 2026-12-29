@@ -62,6 +62,8 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const std = () => ({ order: [...STD_ORDER], w: {}, h: {}, hide: [...STD_HIDE], zu: [...STD_ZU], pin: [], t: 0 });
+  // col = feste Spalten pro Rasterbreite { 6: ['id:1', …], 2: […] } in Reihenfolge von oben nach unten
+  function sauber(c, ids) { const o = {}; for (const n of [6, 2]) if (c && Array.isArray(c[n])) o[n] = c[n].filter((x, i, a) => typeof x === 'string' && /^[a-z]+:[1-6]$/.test(x) && ids.includes(x.split(':')[0]) && a.findIndex(y => String(y).split(':')[0] === x.split(':')[0]) === i); return Object.keys(o).length ? { col: o } : {}; }
   function clean(L) {
     const d = std(); if (!L || typeof L !== 'object') return d;
     const ids = STD_ORDER, order = (Array.isArray(L.order) ? L.order : []).filter(x => ids.includes(x));
@@ -72,7 +74,7 @@
     const hide = (Array.isArray(L.hide) ? L.hide : []).filter(x => ids.includes(x));
     if (Array.isArray(L.order) && L.order.length) neu.forEach(x => { if (STD_HIDE.includes(x) && !hide.includes(x)) hide.push(x); });   // neues Feld, das im Standard ausgeblendet ist
     const zu = (Array.isArray(L.zu) ? L.zu : []).filter(x => ids.includes(x)); neu.forEach(x => { if (STD_ZU.includes(x) && !zu.includes(x)) zu.push(x); });   // neues Feld, das im Standard zugeklappt ist
-    return { order, w, h, hide, zu, pin: (Array.isArray(L.pin) ? L.pin : []).filter(x => ids.includes(x)), t: +L.t || 0 };
+    return { order, w, h, hide, zu, pin: (Array.isArray(L.pin) ? L.pin : []).filter(x => ids.includes(x)), t: +L.t || 0, ...(sauber(L.col, ids)) };
   }
   let LAY = (() => { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return std(); } })();
   let edit = false, cloud = null, bereit = false;   // cloud = { save(L) } vom app.js
@@ -99,6 +101,43 @@
   const W = id => LAY.w[id] || fd(id).w, H = id => LAY.h[id] || fd(id).h;
   function darf(app) { const Z = window.FWZugriff; if (!Z || !app) return true; try { return Z.allows(Z.read(), app); } catch (e) { return true; } }
   const el = id => document.querySelector(`#wg [data-feld="${id}"]`);
+
+  /* Feste Plätze (Bastian 2026-12-29: «Klappe ich ein Widget auf, verschiebt es sich in eine freie Lücke»): früher verteilte der Browser die Felder
+     bei jeder Änderung neu (dense). Jetzt hat jedes Feld seine Spalte; auf- und zuklappen oder die Höhe ändern schiebt nur, was darunter steht.
+     Beim ersten Mal entsteht die Verteilung wie bisher (Reihenfolge, Lücken füllen), danach gilt sie, bis man Felder verschiebt. */
+  let HTMP = null;   // Höhe während des Ziehens am Griff { id, n }
+  const NK = () => matchMedia('(max-width:600px)').matches ? 1 : matchMedia('(max-width:1000px)').matches ? 2 : 6;
+  const breit = (id, n) => n === 6 ? W(id) : n === 2 ? (W(id) >= 4 ? 2 : 1) : 1;
+  const hoch = id => !edit && LAY.zu.includes(id) ? 1 : 2 * (HTMP && HTMP.id === id ? HTMP.n : H(id));
+  const spalten = n => n === 1 ? LAY.order.map(id => [id, 1]) : ((LAY.col || {})[n] || []).map(x => { const [id, c] = x.split(':'); return [id, Math.max(1, Math.min(+c, n - breit(id, n) + 1))]; });
+  const merke = (n, L) => { if (n > 1) LAY.col = { ...(LAY.col || {}), [n]: L.map(([id, c]) => id + ':' + c) }; };
+  const sicht = id => { const s = el(id); return !!s && !s.hidden; };
+  function verteilen(n) {   // wie grid-auto-flow: row dense
+    const voll = [], out = []; const frei = (r, c, b, h) => { for (let y = r; y < r + h; y++) for (let x = c; x < c + b; x++) if (voll[y] && voll[y][x]) return false; return true; };
+    for (const id of LAY.order.filter(sicht)) { const b = breit(id, n), h = hoch(id); let r = 0, c = 0; for (;; c++) { if (c + b > n) { c = 0; r++; } if (frei(r, c, b, h)) break; }
+      for (let y = r; y < r + h; y++) { voll[y] = voll[y] || []; for (let x = c; x < c + b; x++) voll[y][x] = 1; } out.push([id, c + 1, r]); }
+    return out.sort((a, b) => a[2] - b[2] || a[1] - b[1]).map(([id, c]) => [id, c]);
+  }
+  function platz() {
+    const wg = $('#wg'); if (!wg) return; const n = NK(); let L = spalten(n); if (!L.length) { L = verteilen(n); merke(n, L); }
+    const tief = Array(n + 1).fill(1), setz = (id, c) => { const b = breit(id, n), h = hoch(id), s = el(id); let r = 1; for (let x = c; x < c + b; x++) r = Math.max(r, tief[x]); for (let x = c; x < c + b; x++) tief[x] = r + h;
+      s.style.setProperty('grid-column', `${c} / span ${b}`, 'important'); s.style.setProperty('grid-row', `${r} / span ${h}`, 'important'); };
+    const da = new Set(L.map(x => x[0])); L.forEach(([id, c]) => { if (sicht(id)) setz(id, c); });
+    // Neu sichtbare Felder: unter die kürzeste Spalte
+    const neu = LAY.order.filter(id => sicht(id) && !da.has(id)); neu.forEach(id => { const b = breit(id, n); let c = 1, best = Infinity; for (let x = 1; x + b - 1 <= n; x++) { let r = 0; for (let y = x; y < x + b; y++) r = Math.max(r, tief[y]); if (r < best) { best = r; c = x; } } setz(id, c); L.push([id, c]); });
+    if (neu.length) merke(n, L);
+  }
+  /* Ziehen: Feld an den Platz unter dem Finger (Spalte des Ziels, darüber oder darunter) oder in die Lücke unten an einer Spalte. true = etwas hat sich bewegt */
+  function hin(id, t, x, y) {
+    const n = NK(), wg = $('#wg'), L = spalten(n), von = L.findIndex(a => a[0] === id); if (von < 0) return false; const alt = JSON.stringify(L), tg = t && t.closest('#wg [data-feld]'); let c, zu;
+    const max = n - breit(id, n) + 1; const [ich] = L.splice(von, 1);
+    if (tg) { const z = tg.dataset.feld; if (z === id) return false; const i = L.findIndex(a => a[0] === z); if (i < 0) return false; const r = tg.getBoundingClientRect(); c = L[i][1]; zu = i + (y > r.top + r.height / 2 ? 1 : 0); }
+    else { if (!t || !t.closest('#wg')) return false; const r = wg.getBoundingClientRect(); c = Math.min(n, Math.max(1, Math.floor((x - r.left) / (r.width / n)) + 1)); if (n === 6) c -= (c - 1) % Math.min(3, breit(id, n)) ; zu = 0; L.forEach(([z, zc], i) => { const s = el(z); if (sicht(z) && zc <= c && c < zc + breit(z, n) && s.getBoundingClientRect().top < y) zu = i + 1; }); }
+    c = Math.max(1, Math.min(c, max)); L.splice(zu, 0, [ich[0], c]); if (JSON.stringify(L) === alt) return false;
+    // Reihenfolge nachführen: gilt fürs Handy und für die andere Rasterbreite, die danach neu verteilt wird
+    const rest = LAY.order.filter(z => !L.some(a => a[0] === z)); LAY.order = [...L.map(a => a[0]), ...rest]; LAY.col = {}; merke(n, L); return true;
+  }
+  addEventListener('resize', () => { const n = NK(); if (n !== platz.n) { platz.n = n; platz(); } });
 
   function apply() {
     const wg = $('#wg'); if (!wg) return;
@@ -140,6 +179,7 @@
           <div class="wgr"><button type="button" data-a="hide">Ausblenden</button></div>`}`;
       }
     });
+    platz();
     wg.classList.toggle('edit', edit); document.body.classList.toggle('wg-edit', edit);
     const bar = $('#wgBar'); if (bar) bar.hidden = !edit;
     window.dispatchEvent(new Event('el-felder'));   // z. B. Karte neu einpassen
@@ -195,20 +235,18 @@
     if (rz.mode === 'size') {
       const want = rz.h0 + (e.clientY - rz.y); let n = 1, best = Infinity;
       for (let k = 1; k <= HMAX; k++) { const d = Math.abs(stepPx(k) - want); if (d < best) { best = d; n = k; } }
-      if (n !== rz.n) { rz.n = n; el(rz.id).dataset.h = n; bzz(6); window.dispatchEvent(new Event('el-felder')); }
+      if (n !== rz.n) { rz.n = n; el(rz.id).dataset.h = n; HTMP = { id: rz.id, n }; platz(); bzz(6); window.dispatchEvent(new Event('el-felder')); }
       return;
     }
     // verschieben: an den Platz des Felds unter dem Finger
     const s = el(rz.id); s.style.pointerEvents = 'none';
     const t = document.elementFromPoint(e.clientX, e.clientY); s.style.pointerEvents = '';
-    const tg = t && t.closest('#wg [data-feld]'); if (!tg || tg.dataset.feld === rz.id) return;
-    const o = LAY.order, from = o.indexOf(rz.id), to = o.indexOf(tg.dataset.feld);
-    o.splice(from, 1); o.splice(to, 0, rz.id); rz.moved = true; apply(); bzz(8);
+    if (!hin(rz.id, t, e.clientX, e.clientY)) return; rz.moved = true; apply(); bzz(8);
   }
   function rzUp(e) {
     if (!rz || e.pointerId !== rz.pid) return;
     const s = el(rz.id); if (s) s.classList.remove('rz', 'heb');
-    const r = rz; rz = null;
+    const r = rz; rz = null; HTMP = null;
     if (e.type === 'pointercancel') { apply(); return; }
     if (!r.mode) { if (r.knopf && !r.weg) { aendT(r.id); bzz(10); } return; }   // Knopf antippen = Ändern ein/aus; Titel antippen = normales Zuklappen
     nachZug = true; setTimeout(() => { nachZug = false; }, 0);
@@ -246,9 +284,7 @@
     e.preventDefault();
     const s = el(drag.id); s.style.pointerEvents = 'none';
     const t = document.elementFromPoint(e.clientX, e.clientY); s.style.pointerEvents = '';
-    const tg = t && t.closest('#wg [data-feld]'); if (!tg || tg.dataset.feld === drag.id) return;
-    const o = LAY.order, from = o.indexOf(drag.id), to = o.indexOf(tg.dataset.feld);
-    o.splice(from, 1); o.splice(to, 0, drag.id); apply();
+    if (!hin(drag.id, t, e.clientX, e.clientY)) return; apply();
     if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) {}
   }
   function up(e) {
