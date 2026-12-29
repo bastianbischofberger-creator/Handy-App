@@ -98,7 +98,7 @@
       { id: 'qr', name: 'QR-Codes erstellen und drucken', standard: true },
       { id: 'geraete', name: 'Geräte hinzufügen, ändern und löschen', standard: true }
     ] },
-    { id: 'schicht', name: 'Brandwache', path: 'schicht' },
+    { id: 'schicht', name: 'Schichtplanung / Brandwache', path: 'schicht' },
     { id: 'schaden', name: 'Schadenmeldung', path: 'schaden' },
     { id: 'wasser', name: 'Wassertransport', path: 'wasser' },
     // Maschinist (Bastian 2026-12-28): Handy im Fahrzeug – Fahrzeugdaten, Einsatz, Status, Beladeplan, Checklisten, Ortung.
