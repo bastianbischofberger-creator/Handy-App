@@ -292,6 +292,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <details id="asBox" hidden style="border:1px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;margin:0 0 12px"><summary><b>Atemschutz-Nummern</b> <span class="mute" id="asN"></span></summary>
       <p class="mute" style="margin:6px 0">Wer in der Mannschaft bleibt, behält seine Nummer und seinen QR-Code. Tritt jemand aus, wird die Nummer nach der Sperre an einen neuen AdF mit Atemschutz vergeben.</p>
       <label>Frei gewordene Nummern sperren<select id="asSp"><option value="0">Keine Sperre</option><option value="6">6 Monate</option><option value="12">1 Jahr</option><option value="24">2 Jahre</option></select></label>
+      <label>Erste Nummer (zählt nur, solange noch niemand eine hat)<input id="asSt" type="number" min="1" max="9999" step="1" inputmode="numeric"></label>
       <ul class="lst" id="asL"></ul></details>
     <div class="bar" id="grF" hidden role="group" aria-label="Nach Gruppe anzeigen"></div>
     <div class="bar" id="qBar"><input id="q" type="search" placeholder="Suchen …" autocomplete="off" style="margin:0"></div>
