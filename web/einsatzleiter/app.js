@@ -1093,7 +1093,7 @@ addEventListener('keydown', e => { if (!BIL.lb) return; if (e.key === 'ArrowLeft
    Läuft ein Mehrfachereignis: dessen Stand (Status pro Fahrzeug, AdF verfügbar/im Einsatz).
    Sonst: Mittelübersicht aus dem Einsatzjournal (shared/fwmittel.js) – Fahrzeuge abgehakt + eingerückte AdF. */
 // Zahlen neben dem Titel, sichtbar wenn das Feld zugeklappt ist; «–» = eingerückte AdF noch nicht erfasst
-function miZahl(adf, fz) { const n = $('#miN'); if (!n) return; n.hidden = false; n.innerHTML = `<i>${adf == null ? '–' : adf} AdF /</i> <i>${fz} ${fz === 1 ? 'Fahrzeug' : 'Fahrzeuge'} im Einsatz</i>`; }
+function miZahl(adf, fz) { const n = $('#miN'); if (!n) return; n.hidden = false; n.innerHTML = `<i>${adf == null ? '–' : adf} AdF /</i> <i>${fz} ${fz === 1 ? 'Fahrzeug' : 'Fahrzeuge'}</i>`; }
 function renderMittel() {
   const el = $('#mittel'); if (!S.E) return;
   $('#aMf').hidden = !S.mf; $('#bMi').hidden = false;   // Partner & Externe bleiben auch bei Mehrfachereignis erfassbar
