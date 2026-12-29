@@ -22,7 +22,7 @@ const load = src => new Promise((res, rej) => { if (document.querySelector(`scri
 let FB = null;
 async function fb(cfg) {
   if (FB) return FB;
-  const [appM, Au, F] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]);
+  const [appM, Au, F] = await (window.FWDemo && FWDemo.tester ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
   for (const name of ['[DEFAULT]', 'journal', 'mehrfach']) {
     const app = appM.getApps().find(x => x.name === name) || (name === '[DEFAULT]' ? appM.initializeApp(cfg) : appM.initializeApp(cfg, name));
     const auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});

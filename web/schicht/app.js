@@ -300,7 +300,7 @@ function initCloud() {
   if (!CFG.firebase) return Promise.reject(new Error('nofb'));
   if (cloud.ready) return cloud.ready;
   cloud.ready = (async () => {
-    const [appM, Au, F] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')]);
+    const [appM, Au, F] = await (window.FWDemo && FWDemo.tester ? FWDemo.modules() : Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')]));
     const app = appM.initializeApp(CFG.firebase, 'schicht');
     const auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
     // Eine Anmeldung für alle Apps (shared/fwzugriff.js)

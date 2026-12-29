@@ -125,7 +125,7 @@ body.fwmaybar{padding-bottom:56px !important}#fwMayBar[hidden]{display:none}#fwM
     const t0 = Date.now();
     const start = async () => {
       try {
-        if (!mods) mods = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]));
+        if (!mods) mods = await (window.FWDemo && FWDemo.mods ? FWDemo.modules() : Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]));
         const [appM, Au, F] = mods, apps = appM.getApps().filter(x => FAM.includes(x.name));
         const bereit = x => { try { return !appM._getProvider || appM._getProvider(x, 'firestore').isInitialized(); } catch (e) { return false; } };
         let app = apps.find(x => x.name === '[DEFAULT]' && bereit(x)) || apps.find(bereit);

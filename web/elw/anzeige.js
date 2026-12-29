@@ -37,7 +37,7 @@ async function boot() {
   if (PM) { addEventListener('message', e => { if (e.origin !== location.origin || !e.data || !e.data.elw) return; sh = e.data.elw; online = true; render(); }); return; }
   if (!/^[a-z0-9]{20,40}$/.test(k)) return ende('Link unvollständig', 'Bitte in der Kachel «Einsatzdisplay ELW» den Link für den Bildschirm kopieren und hier öffnen.');
   try {
-    const [appM, Au, F] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]);
+    const [appM, Au, F] = await (window.FWDemo && FWDemo.tester ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
     const app = appM.initializeApp(CFG.firebase, 'elw-anzeige');
     const auth = Au.getAuth(app);
     await Au.setPersistence(auth, Au.browserLocalPersistence).catch(() => {});

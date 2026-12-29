@@ -24,6 +24,16 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/benutzer/$(myMail()))
         && get(/databases/$(database)/documents/benutzer/$(myMail())).data.aktiv == true;
     }
+    // Demozugang (Einstellungen › Benutzer, benutzer.demozugang == true, Bastian 2026-12-29): sieht alles, schreibt NIE etwas.
+    // Steht vor jedem Schreib-Recht (write/create/update/delete).
+    function notDemo() {
+      return request.auth == null
+        || request.auth.token.firebase.sign_in_provider == 'anonymous'
+        || owner()
+        || !('email' in request.auth.token) || !(request.auth.token.email is string)
+        || !exists(/databases/$(database)/documents/benutzer/$(myMail()))
+        || get(/databases/$(database)/documents/benutzer/$(myMail())).data.get('demozugang', false) != true;
+    }
     // «staff» = angemeldet mit eurem Konto (Administrator oder aktiver Benutzer)
     function staff() { return owner() || member(); }
     // Rollen und Benutzer verwalten: Administrator oder Rolle mit der App «Einstellungen»
@@ -59,13 +69,13 @@ service cloud.firestore {
     // ---------- Rollen & Benutzer (App «Einstellungen») ----------
     match /rollen/{rid} {
       allow read: if staff();
-      allow write: if admin();
+      allow write: if notDemo() && (admin());
     }
     match /benutzer/{email} {
       // jeder darf seinen eigenen Eintrag lesen (welche Rolle habe ich?)
       allow get: if request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'
         && request.auth.token.email is string && myMail() == email;
-      allow read, write: if admin();
+      allow read: if admin(); allow write: if notDemo() && (admin());
     }
 
     // ---------- ASÜ-App ----------
@@ -84,12 +94,12 @@ service cloud.firestore {
     }
     match /einsaetze/{eid} {
       allow read: if staff();
-      allow create, update: if asWrite();
-      allow delete: if owner();
+      allow create, update: if notDemo() && (asWrite());
+      allow delete: if notDemo() && (owner());
       // Trupps und Protokoll; einzelne Trupps entfernen gehört zum Bearbeiten
       match /{coll}/{rest=**} {
         allow read: if staff();
-        allow write: if asWrite();
+        allow write: if notDemo() && (asWrite());
       }
     }
     match /config/{doc} {
@@ -103,43 +113,43 @@ service cloud.firestore {
       // config/plaene (Standard-Distanz der Einsatzpläne): nur wer Einsatzpläne bearbeiten darf (Recht «bearbeiten»)
       // (ohne gespeicherte Häkchen gilt der Standard = erlaubt, solange die Rolle die App hat), Wert 20–500 m.
       // config/funktionen (Einstellungen › Funktionen fürs Standardlogin): ändern nur der Administrator
-      allow write: if (doc != 'plattform' && doc != 'plaene' && doc != 'funktionen' && !doc.matches('hgbild-.*') && staff()) || ((doc == 'plattform' || doc == 'funktionen') && admin())
+      allow write: if notDemo() && ((doc != 'plattform' && doc != 'plaene' && doc != 'funktionen' && !doc.matches('hgbild-.*') && staff()) || ((doc == 'plattform' || doc == 'funktionen') && admin())
         || (doc.matches('hgbild-[a-z0-9]+') && admin() && (request.resource == null || (request.resource.data.d is string && request.resource.data.d.size() < 1000000
             && request.resource.data.d.matches('data:image/(jpeg|png|webp);base64,.*'))))
         || (doc == 'plaene' && (owner() || (member() && rollenHas('plaene', ['bearbeiten'], true)))
-            && (request.resource == null || (request.resource.data.radius is number && request.resource.data.radius >= 20 && request.resource.data.radius <= 500)));
+            && (request.resource == null || (request.resource.data.radius is number && request.resource.data.radius >= 20 && request.resource.data.radius <= 500))));
     }
     // Funktionen besetzt (Standardlogin): welches Gerät gerade «FU 1» usw. hat, mit Lebenszeichen alle 3 Minuten
     match /fkt_belegt/{fid} {
       allow read: if staff();
-      allow delete: if staff();
-      allow create, update: if staff() && request.resource.data.keys().hasOnly(['g', 'seit', 't', 'kurz', 'email'])
+      allow delete: if notDemo() && (staff());
+      allow create, update: if notDemo() && (staff() && request.resource.data.keys().hasOnly(['g', 'seit', 't', 'kurz', 'email'])
         && request.resource.data.g is string && request.resource.data.g.size() <= 40
         && request.resource.data.seit is int && request.resource.data.t is int
         && request.resource.data.get('kurz', '') is string && request.resource.data.get('kurz', '').size() <= 20
-        && request.resource.data.get('email', '') == myMail();
+        && request.resource.data.get('email', '') == myMail());
     }
     // Geteilte Lage (QR-Code im Tableau): nur Gebäude + Trupps, ohne Namen; lesen mit Link (anonym)
     // nur einzeln abrufen (Schlüssel aus dem QR-Code), kein Auflisten
     match /asue_public/{k} {
       allow get: if request.auth != null;
-      allow write: if staff();
+      allow write: if notDemo() && (staff());
     }
 
     // ---------- Einsatzjournal ----------
     // ---------- Checklisten / Einsatzleiter ----------
-    match /cl_vorlagen/{cid} { allow read, write: if staff(); }
-    match /el_einsaetze/{eid} { allow read, write: if staff(); }
+    match /cl_vorlagen/{cid} { allow read: if staff(); allow write: if notDemo() && (staff()); }
+    match /el_einsaetze/{eid} { allow read: if staff(); allow write: if notDemo() && (staff()); }
     // Lageskizze aus der Lagekarte für den Einsatzleiter (gleiche ID wie el_einsaetze)
-    match /lk_skizzen/{eid} { allow read, write: if staff(); }
+    match /lk_skizzen/{eid} { allow read: if staff(); allow write: if notDemo() && (staff()); }
 
     match /journale/{jid} {
-      allow read, write: if staff();
-      match /{path=**} { allow read, write: if staff(); }
+      allow read: if staff(); allow write: if notDemo() && (staff());
+      match /{path=**} { allow read: if staff(); allow write: if notDemo() && (staff()); }
       // Bilder per QR-Code (anonym): genau ein neuer Eintrag «N Bilder per QR-Code hochgeladen» mit Name,
       // nur solange das Hochladen beim zugehörigen Einsatz offen ist (bi = Einsatzbilder-ID mit fw = dieses Journal). Kein Lesen, kein Ändern.
       match /eintraege/{xid} {
-        allow create: if request.auth != null && jid.matches('fw[0-9]+') && xid.matches('bild-[a-z0-9]{6,30}')
+        allow create: if notDemo() && (request.auth != null && jid.matches('fw[0-9]+') && xid.matches('bild-[a-z0-9]{6,30}')
           && request.resource.data.keys().hasOnly(['id', 't', 'text', 'src', 'who', 'created', 'bi'])
           && request.resource.data.id == xid && request.resource.data.src == 'bilder'
           && request.resource.data.text is string && request.resource.data.text.matches('[0-9]{1,2} (Bild|Bilder) per QR-Code hochgeladen')
@@ -147,7 +157,7 @@ service cloud.firestore {
           && request.resource.data.t is int && request.resource.data.created == request.resource.data.t
           && request.resource.data.bi is string && request.resource.data.bi.size() <= 40
           && biOffen(request.resource.data.bi)
-          && get(/databases/$(database)/documents/bi_einsaetze/$(request.resource.data.bi)).data.fw.replace('-', '') == jid;
+          && get(/databases/$(database)/documents/bi_einsaetze/$(request.resource.data.bi)).data.fw.replace('-', '') == jid);
       }
     }
 
@@ -155,7 +165,7 @@ service cloud.firestore {
     // Laufendes Ereignis für die Anmeldeseite
     match /mf_public/{doc} {
       allow get: if request.auth != null;
-      allow write: if staff();
+      allow write: if notDemo() && (staff());
     }
     function checkedIn(eid) {
       return request.auth != null && exists(/databases/$(database)/documents/mf_ereignisse/$(eid)/checkin/$(request.auth.uid));
@@ -174,14 +184,14 @@ service cloud.firestore {
     }
     match /mf_ereignisse/{eid} {
       allow read: if staff();
-      allow create: if mfHas(['eroeffnen']);
-      allow update: if mfWrite();
-      allow delete: if mfHas(['loeschen']);
+      allow create: if notDemo() && (mfHas(['eroeffnen']));
+      allow update: if notDemo() && (mfWrite());
+      allow delete: if notDemo() && (mfHas(['loeschen']));
       // Unterlagen (Aufträge, Personal/Mittel, Journal, Anhänge …); {coll}/{rest=**} trifft nicht das Ereignis selbst
       match /{coll}/{rest=**} {
         allow read: if staff();
-        allow create, update: if mfWrite();
-        allow delete: if mfHas(['loeschen']);
+        allow create, update: if notDemo() && (mfWrite());
+        allow delete: if notDemo() && (mfHas(['loeschen']));
       }
 
       // Anhänge: angemeldete AdF (QR) dürfen sie lesen
@@ -197,7 +207,7 @@ service cloud.firestore {
       // Anmeldung im Depot: jede Person nur ihren eigenen Eintrag, nur mit richtigem Code (6-stellig, ältere Ereignisse 4-stellig)
       match /checkin/{uid} {
         allow read: if request.auth != null && request.auth.uid == uid;
-        allow create, update: if request.auth != null && request.auth.uid == uid
+        allow create, update: if notDemo() && (request.auth != null && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['name', 'vorname', 'nachname', 'rang', 'masch', 'tel', 'status', 'code', 't', 'tIn', 'rm'])
           && request.resource.data.status in ['an', 'ab']
           && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 80))
@@ -209,7 +219,7 @@ service cloud.firestore {
           && (!('tIn' in request.resource.data) || request.resource.data.tIn == null || request.resource.data.tIn is int)
           && request.resource.data.code is string
           && request.resource.data.code == get(/databases/$(database)/documents/mf_ereignisse/$(eid)).data.code
-          && get(/databases/$(database)/documents/mf_ereignisse/$(eid)).data.closed == false;
+          && get(/databases/$(database)/documents/mf_ereignisse/$(eid)).data.closed == false);
       }
     }
 
@@ -224,10 +234,10 @@ service cloud.firestore {
       // AdF nur einzeln über den Link (Plan-ID im QR-Code), kein Auflisten aller offenen Pläne
       allow get: if staff() || (request.auth != null && resource.data.offen == true);
       allow list: if staff();
-      allow write: if staff();
+      allow write: if notDemo() && (staff());
       match /eintraege/{sid} {
         allow read: if staff() || (request.auth != null && spOffen(pid));
-        allow create: if staff() || (request.auth != null && spOffen(pid)
+        allow create: if notDemo() && (staff() || (request.auth != null && spOffen(pid)
           && request.resource.data.keys().hasOnly(['slot', 'pos', 'name', 'uid', 'src', 't'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.src == 'qr'
@@ -236,16 +246,16 @@ service cloud.firestore {
           && request.resource.data.pos <= get(/databases/$(database)/documents/sp_plaene/$(pid)).data.adf
           && sid == string(request.resource.data.slot) + '_' + string(request.resource.data.pos)
           && request.resource.data.name is string
-          && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60);
-        allow update: if staff();
-        allow delete: if staff() || (request.auth != null && resource.data.uid == request.auth.uid);
+          && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60));
+        allow update: if notDemo() && (staff());
+        allow delete: if notDemo() && (staff() || (request.auth != null && resource.data.uid == request.auth.uid));
       }
       match /kontakte/{uid} {
         allow read: if staff() || (request.auth != null && request.auth.uid == uid);
-        allow write: if staff() || (request.auth != null && request.auth.uid == uid && spOffen(pid)
+        allow write: if notDemo() && (staff() || (request.auth != null && request.auth.uid == uid && spOffen(pid)
           && request.resource.data.keys().hasOnly(['name', 'tel', 't'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 60
-          && request.resource.data.tel is string && request.resource.data.tel.size() <= 30);
+          && request.resource.data.tel is string && request.resource.data.tel.size() <= 30));
       }
     }
 
@@ -254,22 +264,22 @@ service cloud.firestore {
     // Gekoppelte TVs dürfen den Anzeige-Zustand lesen und ihr «zuletzt gesehen» aktualisieren.
     match /ad_screens/{sid} {
       allow get: if staff() || (request.auth != null && request.auth.uid == sid);
-      allow list, delete: if staff();
-      allow create: if request.auth != null && request.auth.uid == sid
+      allow list: if staff(); allow delete: if notDemo() && (staff());
+      allow create: if notDemo() && (request.auth != null && request.auth.uid == sid
         && request.resource.data.keys().hasOnly(['code', 't', 'ua', 'seen'])
-        && request.resource.data.code is string && request.resource.data.code.size() == 6;
-      allow update: if staff() || (request.auth != null && request.auth.uid == sid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen', 'ua', 'code']));
+        && request.resource.data.code is string && request.resource.data.code.size() == 6);
+      allow update: if notDemo() && (staff() || (request.auth != null && request.auth.uid == sid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen', 'ua', 'code'])));
     }
     match /ad_bilder/{bid} {
       allow read: if staff() || (request.auth != null
         && get(/databases/$(database)/documents/ad_screens/$(request.auth.uid)).data.paired == true);
-      allow write: if staff();
+      allow write: if notDemo() && (staff());
     }
     match /ad_state/{doc} {
       allow read: if staff() || (request.auth != null
         && get(/databases/$(database)/documents/ad_screens/$(request.auth.uid)).data.paired == true);
-      allow write: if staff();
+      allow write: if notDemo() && (staff());
     }
 
     // ---------- Handy-Alarm ----------
@@ -285,32 +295,32 @@ service cloud.firestore {
     match /al_einladungen/{code} {
       allow get: if alSee() || (request.auth != null && resource.data.aktiv == true);
       allow list: if alSee();
-      allow write: if recht('aufgebot', 'handys');
+      allow write: if notDemo() && (recht('aufgebot', 'handys'));
     }
     match /al_geraete/{uid} {
       allow get: if alSee() || (request.auth != null && request.auth.uid == uid);
       allow list: if alSee();
-      allow delete: if recht('aufgebot', 'handys') || (request.auth != null && request.auth.uid == uid);
-      allow create: if request.auth != null && request.auth.uid == uid
+      allow delete: if notDemo() && (recht('aufgebot', 'handys') || (request.auth != null && request.auth.uid == uid));
+      allow create: if notDemo() && (request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['inv', 'pid', 'name', 't', 'ua', 'seen'])
         && request.resource.data.inv is string
         && get(/databases/$(database)/documents/al_einladungen/$(request.resource.data.inv)).data.aktiv == true
         && request.resource.data.pid == get(/databases/$(database)/documents/al_einladungen/$(request.resource.data.inv)).data.pid
-        && request.resource.data.name == get(/databases/$(database)/documents/al_einladungen/$(request.resource.data.inv)).data.name;
-      allow update: if recht('aufgebot', 'handys') || (request.auth != null && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen', 'ua', 'push']));
+        && request.resource.data.name == get(/databases/$(database)/documents/al_einladungen/$(request.resource.data.inv)).data.name);
+      allow update: if notDemo() && (recht('aufgebot', 'handys') || (request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen', 'ua', 'push'])));
     }
     match /al_alarme/{aid} {
       // Mehrfachereignisse: wer ein Ereignis eröffnen darf, sieht die Alarme der letzten Stunden (zum Übernehmen als Aufträge)
       allow read: if alSee() || alDev() || mfHas(['eroeffnen']);
       // Auslösen = neuer, laufender Alarm; Beenden = nur «aktiv» und «ende» ändern
-      allow create: if recht('aufgebot', 'ausloesen') && request.resource.data.aktiv == true;
-      allow update: if owner() || (recht('aufgebot', 'beenden')
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aktiv', 'ende']));
-      allow delete: if owner();
+      allow create: if notDemo() && (recht('aufgebot', 'ausloesen') && request.resource.data.aktiv == true);
+      allow update: if notDemo() && (owner() || (recht('aufgebot', 'beenden')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aktiv', 'ende'])));
+      allow delete: if notDemo() && (owner());
       match /antw/{pid} {
         allow read: if alSee() || alDev();
-        allow create, update: if owner() || (alDev()
+        allow create, update: if notDemo() && (owner() || (alDev()
           && get(/databases/$(database)/documents/al_geraete/$(request.auth.uid)).data.pid == pid
           && request.resource.data.keys().hasOnly(['st', 'eta', 'pid', 'name', 't'])
           && request.resource.data.st in ['komme', 'nicht']
@@ -319,16 +329,16 @@ service cloud.firestore {
           && (!('t' in request.resource.data) || request.resource.data.t is int)
           && request.resource.data.pid == pid
           && request.resource.data.name == get(/databases/$(database)/documents/al_geraete/$(request.auth.uid)).data.name
-          && get(/databases/$(database)/documents/al_alarme/$(aid)).data.aktiv == true);
-        allow delete: if owner();
+          && get(/databases/$(database)/documents/al_alarme/$(aid)).data.aktiv == true));
+        allow delete: if notDemo() && (owner());
       }
     }
 
     // ---------- RTLWiki ----------
     // Wissensdatenbank: Lesen und Bearbeiten nur für Konten (staff), inkl. Anhänge und Verlauf.
     match /wiki_artikel/{aid} {
-      allow read, write: if staff();
-      match /{sub=**} { allow read, write: if staff(); }
+      allow read: if staff(); allow write: if notDemo() && (staff());
+      match /{sub=**} { allow read: if staff(); allow write: if notDemo() && (staff()); }
     }
 
     // ---------- Einsatzdaten teilen ----------
@@ -336,7 +346,7 @@ service cloud.firestore {
     // Freigabe lesen (get, kein Auflisten) und nur solange sie aktiv und nicht abgelaufen ist.
     match /sh_freigaben/{k} {
       allow get: if staff() || (request.auth != null && resource.data.aktiv == true && resource.data.bis > request.time.toMillis());
-      allow list, write: if staff();
+      allow list: if staff(); allow write: if notDemo() && (staff());
     }
     // Rückmeldungen der Empfänger (Bastian 2026-12-25, shared/fwrueck.js): nur mit gültiger, aktiver Freigabe, deren Feld angehakt ist.
     //  sh_ok/{Schlüssel}_{uid}  «Auftrag erhalten» (eine pro Gerät, Name freiwillig)
@@ -353,33 +363,33 @@ service cloud.firestore {
     }
     match /sh_ok/{id} {
       allow get: if staff() || (request.auth != null && id.matches('[a-z0-9]{20,40}_' + request.auth.uid));
-      allow list, delete: if staff();
-      allow create, update: if request.auth != null
+      allow list: if staff(); allow delete: if notDemo() && (staff());
+      allow create, update: if notDemo() && (request.auth != null
         && request.resource.data.keys().hasOnly(['k', 'fw', 'emp', 'name', 't', 'uid'])
         && request.resource.data.keys().hasAll(['k', 'fw', 'emp', 't', 'uid'])
         && request.resource.data.k is string && id == request.resource.data.k + '_' + request.auth.uid
-        && shOffen(request.resource.data.k, 'ok') && shBasis(request.resource.data, request.resource.data.k);
+        && shOffen(request.resource.data.k, 'ok') && shBasis(request.resource.data, request.resource.data.k));
     }
     //  sh_auf/{Schlüssel}_{uid}  Seite geöffnet (nur fürs Journal «… hat Auftrag geöffnet», Bastian 2026-12-29), einmal pro Gerät, nicht änderbar
     match /sh_auf/{id} {
       allow get: if staff() || (request.auth != null && id.matches('[a-z0-9]{20,40}_' + request.auth.uid));
-      allow list, delete: if staff();
-      allow create: if request.auth != null
+      allow list: if staff(); allow delete: if notDemo() && (staff());
+      allow create: if notDemo() && (request.auth != null
         && request.resource.data.keys().hasOnly(['k', 'fw', 'emp', 't', 'uid'])
         && request.resource.data.keys().hasAll(['k', 'fw', 'emp', 't', 'uid'])
         && request.resource.data.k is string && id == request.resource.data.k + '_' + request.auth.uid
-        && shOffen(request.resource.data.k, 'ok') && shBasis(request.resource.data, request.resource.data.k);
+        && shOffen(request.resource.data.k, 'ok') && shBasis(request.resource.data, request.resource.data.k));
     }
     match /sh_rueck/{k} {
       allow get: if staff() || (request.auth != null && shOffen(k, 'rueck'));
-      allow list, delete: if staff();
-      allow create, update: if request.auth != null
+      allow list: if staff(); allow delete: if notDemo() && (staff());
+      allow create, update: if notDemo() && (request.auth != null
         && request.resource.data.keys().hasOnly(['k', 'fw', 'emp', 'name', 'fzn', 'fz', 'min', 't', 'uid'])
         && request.resource.data.keys().hasAll(['k', 'fw', 'emp', 'fz', 't', 'uid'])
         && shOffen(k, 'rueck') && shBasis(request.resource.data, k)
         && request.resource.data.fz is string && request.resource.data.fz.size() <= 200
         && (!('fzn' in request.resource.data) || (request.resource.data.fzn is int && request.resource.data.fzn >= 0 && request.resource.data.fzn <= 99))
-        && (!('min' in request.resource.data) || (request.resource.data.min is int && request.resource.data.min >= 0 && request.resource.data.min <= 600));
+        && (!('min' in request.resource.data) || (request.resource.data.min is int && request.resource.data.min >= 0 && request.resource.data.min <= 600)));
     }
 
     // ---------- Einsatzpläne ----------
@@ -392,14 +402,14 @@ service cloud.firestore {
     function plParent(oid) { return /databases/$(database)/documents/pl_objekte/$(oid); }
     match /pl_objekte/{oid} {
       allow read: if staff();
-      allow create: if plR('bearbeiten') || (plR('erstellen') && request.resource.data.get('erst', '') == myMail());
-      allow update: if plR('bearbeiten') || (plR('erstellen') && plEigenTemp(resource.data) && plEigenTemp(request.resource.data));
-      allow delete: if plR('loeschen') || (plR('erstellen') && plEigenTemp(resource.data));
+      allow create: if notDemo() && (plR('bearbeiten') || (plR('erstellen') && request.resource.data.get('erst', '') == myMail()));
+      allow update: if notDemo() && (plR('bearbeiten') || (plR('erstellen') && plEigenTemp(resource.data) && plEigenTemp(request.resource.data)));
+      allow delete: if notDemo() && (plR('loeschen') || (plR('erstellen') && plEigenTemp(resource.data)));
       // PDF-Stücke: werden VOR dem Plan hochgeladen (Plan gibt es dann noch nicht)
       match /chunks/{c} {
         allow read: if staff();
-        allow write: if plR('bearbeiten') || plR('loeschen')
-          || (plR('erstellen') && (!exists(plParent(oid)) || plEigenTemp(get(plParent(oid)).data)));
+        allow write: if notDemo() && (plR('bearbeiten') || plR('loeschen')
+          || (plR('erstellen') && (!exists(plParent(oid)) || plEigenTemp(get(plParent(oid)).data))));
       }
     }
 
@@ -407,9 +417,9 @@ service cloud.firestore {
     // Urheberrecht beim SFV: nur Konten lesen (Knopf «Originalseiten»), nur Administratoren laden das Heft hoch.
     match /sr_heft/{sid} {
       allow read: if staff();
-      allow create, update: if admin() && sid.matches('p[0-9]{2}|info')
-        && (sid == 'info' || (request.resource.data.d is string && request.resource.data.d.size() < 1000000));
-      allow delete: if admin();
+      allow create, update: if notDemo() && (admin() && sid.matches('p[0-9]{2}|info')
+        && (sid == 'info' || (request.resource.data.d is string && request.resource.data.d.size() < 1000000)));
+      allow delete: if notDemo() && (admin());
     }
 
     // ---------- Einsatzbilder ----------
@@ -422,10 +432,10 @@ service cloud.firestore {
       // AdF nur einzeln über den Link (Zufalls-ID im QR-Code), kein Auflisten aller offenen Einsätze
       allow get: if staff() || (request.auth != null && resource.data.offen == true);
       allow list: if staff();
-      allow write: if staff();
+      allow write: if notDemo() && (staff());
       match /fotos/{fid} {
         allow read: if staff() || (request.auth != null && resource.data.uid == request.auth.uid);
-        allow create: if staff() || (request.auth != null && biOffen(eid)
+        allow create: if notDemo() && (staff() || (request.auth != null && biOffen(eid)
           && request.resource.data.keys().hasOnly(['name', 't', 'by', 'w', 'h', 'n', 'size', 'thumb', 'src', 'uid'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.src == 'qr'
@@ -434,14 +444,14 @@ service cloud.firestore {
           && request.resource.data.thumb.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+')
           && request.resource.data.t is int
           && request.resource.data.name is string && request.resource.data.name.size() <= 80
-          && request.resource.data.by is string && request.resource.data.by.size() <= 60);
-        allow update, delete: if staff();
+          && request.resource.data.by is string && request.resource.data.by.size() <= 60));
+        allow update, delete: if notDemo() && (staff());
         match /chunks/{c} {
-          allow read, update, delete: if staff();
-          allow create: if staff() || (request.auth != null && biOffen(eid)
+          allow read: if staff(); allow update, delete: if notDemo() && (staff());
+          allow create: if notDemo() && (staff() || (request.auth != null && biOffen(eid)
             && get(/databases/$(database)/documents/bi_einsaetze/$(eid)/fotos/$(fid)).data.uid == request.auth.uid
             && request.resource.data.keys().hasOnly(['d'])
-            && request.resource.data.d is string && request.resource.data.d.size() <= 700000);
+            && request.resource.data.d is string && request.resource.data.d.size() <= 700000));
         }
       }
     }
@@ -452,17 +462,17 @@ service cloud.firestore {
     // (kein Auflisten), solange er aktiv ist, und nur den letzten Kilometerstand darin nachführen.
     match /fb_codes/{c} {
       allow get: if staff() || (request.auth != null && resource.data.aktiv == true);
-      allow list, create, delete: if staff();
-      allow update: if staff() || (request.auth != null && resource.data.aktiv == true
+      allow list: if staff(); allow create, delete: if notDemo() && (staff());
+      allow update: if notDemo() && (staff() || (request.auth != null && resource.data.aktiv == true
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['km', 'kmT'])
         && request.resource.data.km is int && request.resource.data.km >= 0 && request.resource.data.km <= 2000000
-        && request.resource.data.kmT is int);
+        && request.resource.data.kmT is int));
     }
     // Fahrten: Konten lesen und korrigieren. Handys (anonym) dürfen nur eine neue Fahrt mit gültigem Code anlegen,
     // für genau dessen Fahrzeug und mit einem Namen aus der Namensliste des Codes (keine freien Namen).
     match /fb_fahrten/{fid} {
-      allow read, update, delete: if staff();
-      allow create: if staff() || (request.auth != null
+      allow read: if staff(); allow update, delete: if notDemo() && (staff());
+      allow create: if notDemo() && (staff() || (request.auth != null
         && request.resource.data.keys().hasOnly(['code', 'fz', 'name', 'fahrer', 'km', 'liter', 'aussen', 'innen', 'text', 't', 'uid', 'src', 'pruefen', 'pruefOffen', 'kmVorher', 'antworten'])
         && request.resource.data.keys().hasAll(['code', 'fz', 'fahrer', 'km', 'liter', 'aussen', 'innen', 't', 'uid', 'src'])
         && request.resource.data.code is string && request.resource.data.code.matches('[A-Za-z0-9_-]{16,40}')
@@ -483,14 +493,14 @@ service cloud.firestore {
         && request.resource.data.get('kmVorher', 0) is int
         // Antworten auf eigene Fragen aus den Einstellungen (Bastian 2026-12-28)
         && request.resource.data.get('antworten', {}) is map && request.resource.data.get('antworten', {}).size() <= 40
-        && request.resource.data.t is int && request.resource.data.t > request.time.toMillis() - 86400000 && request.resource.data.t < request.time.toMillis() + 86400000);
+        && request.resource.data.t is int && request.resource.data.t > request.time.toMillis() - 86400000 && request.resource.data.t < request.time.toMillis() + 86400000));
     }
 
     // ===== Materialverwaltung (web/material) =====
     // Codes für Orte (z. B. Büro Materialwart): Handys ohne Login lesen nur einen aktiven Code (Name, Namensliste).
     match /sm_codes/{c} {
       allow get: if staff() || (request.auth != null && resource.data.aktiv == true);
-      allow list, create, update, delete: if staff();
+      allow list: if staff(); allow create, update, delete: if notDemo() && (staff());
     }
     // Schaden- und Verlustmeldungen. Konten lesen und bearbeiten (Status, Notiz). Handys (anonym) dürfen nur eine neue Meldung
     // mit gültigem Code anlegen: Fahrzeug-Code (fb_codes, gleicher Code wie Fahrtenbuch) oder Orts-Code (sm_codes),
@@ -526,17 +536,17 @@ service cloud.firestore {
         && smCode(d);
     }
     match /sm_meldungen/{mid} {
-      allow read, update, delete: if staff();
-      allow create: if staff() || (request.auth != null && smNeu(request.resource.data));
+      allow read: if staff(); allow update, delete: if notDemo() && (staff());
+      allow create: if notDemo() && (staff() || (request.auth != null && smNeu(request.resource.data)));
       // Fotos: eigene Dokumente 0–2, nur vom selben Handy kurz nach der Meldung, nur JPEG, kein Ändern
       match /fotos/{n} {
-        allow read, delete: if staff();
-        allow create: if staff() || (request.auth != null && n in ['0', '1', '2']
+        allow read: if staff(); allow delete: if notDemo() && (staff());
+        allow create: if notDemo() && (staff() || (request.auth != null && n in ['0', '1', '2']
           && get(/databases/$(database)/documents/sm_meldungen/$(mid)).data.uid == request.auth.uid
           && get(/databases/$(database)/documents/sm_meldungen/$(mid)).data.t > request.time.toMillis() - 3600000
           && request.resource.data.keys().hasOnly(['d'])
           && request.resource.data.d is string && request.resource.data.d.size() < 200000
-          && request.resource.data.d.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'));
+          && request.resource.data.d.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+')));
       }
     }
   }

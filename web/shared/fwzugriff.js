@@ -264,6 +264,25 @@
     const j = await r.json(); return obj(j.fields || {});
   }
 
+  /* Demozugang (Bastian 2026-12-29, Häkchen in Einstellungen › Benutzer): echte Daten sehen, Änderungen nur auf dem Gerät.
+     Nach der Anmeldung den Merker «fw-demozugang» setzen bzw. entfernen; shared/fwdemo.js schaltet damit den Demozugang ein. */
+  const DZK = 'fw-demozugang';
+  function dzWeg() {
+    if (window.FWDemo && FWDemo.dzWeg) return FWDemo.dzWeg();
+    let war = false;
+    try { war = !!localStorage.getItem(DZK); for (const k of Object.keys(localStorage)) if (k === DZK || k === 'fw-demozugang-db' || k.startsWith('dz:')) localStorage.removeItem(k); } catch (e) {}
+    return war;
+  }
+  function dzSync(z) {
+    if (demo()) return;
+    if (z && z.demozugang && !z.admin) {
+      let neu = false;
+      if (window.FWDemo && FWDemo.dzSetzen) neu = FWDemo.dzSetzen(z.email);
+      else { try { const o = JSON.parse(localStorage.getItem(DZK) || 'null'); if (!o || o.email !== z.email) { localStorage.setItem(DZK, JSON.stringify({ email: z.email, t: Date.now() })); neu = true; } } catch (e) {} }
+      if (neu || (window.FWDemo && !FWDemo.tester)) setTimeout(() => location.reload(), 50);
+    } else if (dzWeg()) setTimeout(() => location.reload(), 50);
+  }
+
   /* Rolle eines angemeldeten Kontos holen (und auf dem Gerät merken, für Startseite und offline) */
   async function lookup(user) {
     const email = lc(user.email);
@@ -278,7 +297,7 @@
       let person = '';
       try { const b = await getDoc(await user.getIdToken(), 'benutzer/' + encodeURIComponent(email)); if (b && b.name) person = b.name; } catch (e) {}
       if (!person) person = user.displayName || merkName(email) || ((raw() || {}).email === email ? (raw() || {}).person || '' : '');
-      const z = { email, name: 'Administrator', rolle: 'Administrator', admin: true, alle, person, t: Date.now() }; write(z); return eff(z);
+      const z = { email, name: 'Administrator', rolle: 'Administrator', admin: true, alle, person, t: Date.now() }; write(z); dzSync(z); return eff(z);
     }
     const old = raw();
     try {
@@ -299,11 +318,11 @@
           ids = [...new Set(eig.concat(pl))]; if (!ids.length && Array.isArray(b.rollen)) ids = b.rollen.filter(auto).slice(0, 1);
         }
         const docs = await Promise.all(ids.map(id => getDoc(token, 'rollen/' + encodeURIComponent(id)).then(r => r && { id, name: r.name || '', apps: Array.isArray(r.apps) ? r.apps : [], rechte: r.rechte && typeof r.rechte === 'object' ? r.rechte : {} }).catch(() => null)));
-        z = { email, name: b.name || '', alle: docs.filter(Boolean), aktiv: b.aktiv !== false };
+        z = { email, name: b.name || '', alle: docs.filter(Boolean), aktiv: b.aktiv !== false, ...(b.demozugang === true ? { demozugang: true } : {}) };
         if (fkt) { z.fktLogin = true; z.fkt = fkt; }
         if (!z.alle.length) Object.assign(z, { rolle: '', apps: [], rechte: {} });
       }
-      z.t = Date.now(); write(z); return eff(z);
+      z.t = Date.now(); write(z); dzSync(z); return eff(z);
     } catch (e) {
       // Regeln noch nicht veröffentlicht oder offline: bisherigen Stand behalten, sonst nicht sperren
       if (e.code === 'permission-denied') { const z = { email, name: '', rolle: '', apps: [], aktiv: false, unbekannt: true, t: Date.now() }; write(z); return z; }
@@ -364,7 +383,7 @@
   async function logout() {
     const z0 = raw(), w0 = z0 && z0.fktLogin && wahlRec(z0.email);
     if (w0 && w0.fkt) await Promise.race([freigeben(w0.fkt), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
-    write(null); wahlSet(null);
+    write(null); wahlSet(null); dzWeg();
     try { const [appM, A] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js')]);
       let all = authsRef; try { all = [...new Set(authsRef.concat(familie(appM, A)))]; } catch (e) {}
       await Promise.all(all.map(a => A.signOut(a).catch(() => {}))); } catch (e) {}

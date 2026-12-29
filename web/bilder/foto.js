@@ -32,6 +32,7 @@ const BI = window.BI = {
   async storage(app) { if (!BI._st) BI._st = import('https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js').then(m => ({ m, st: m.getStorage(app) })); return BI._st; },
   /* Ist der Dateispeicher eingeschaltet? Fragt nach einer Datei, die es nicht gibt: «nicht gefunden» = Speicher da und Zugriff erlaubt. */
   async vidOn(app) {
+    if (window.FWDemo && FWDemo.tester) return false;   // Demozugang: keine Videos auf den Server
     if (!BI.VIDEO_FREI) return (BI._on = false);
     if (BI._on != null) return BI._on;
     if (window.FWDemo && FWDemo.on) return (BI._on = false);
@@ -64,7 +65,7 @@ const BI = window.BI = {
     await new Promise((res, rej) => task.on('state_changed', s => prog && prog(s.totalBytes ? s.bytesTransferred / s.totalBytes : 0), rej, res));
     return { pfad, url: await m.getDownloadURL(r) };
   },
-  async vidDelete(app, pfad) { if (!pfad) return; const { m, st } = await BI.storage(app); await m.deleteObject(m.ref(st, pfad)).catch(e => { if (!(e && e.code === 'storage/object-not-found')) throw e; }); },
+  async vidDelete(app, pfad) { if (!pfad || (window.FWDemo && FWDemo.tester)) return; const { m, st } = await BI.storage(app); await m.deleteObject(m.ref(st, pfad)).catch(e => { if (!(e && e.code === 'storage/object-not-found')) throw e; }); },
   /* Journal (Bastian 2026-12-25: «gehört auch ins Journal»): ein Eintrag pro Hochladen, nicht pro Bild.
      Journal-ID = 'fw<Zeit>' aus dem Startseiten-Einsatz (fw: 'fw-<Zeit>'), sonst kein Eintrag. src 'bilder' (Gesamtjournal zeigt die Fotos schon einzeln). */
   jId: fw => /^fw-[0-9]+$/.test(String(fw || '')) ? 'fw' + String(fw).slice(3) : '',

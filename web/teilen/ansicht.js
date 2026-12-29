@@ -29,7 +29,7 @@ else boot();
 let map = null, lay = null, sh = null, fit = true, online = false, FB = null;
 async function boot() {
   try {
-    const [appM, Au, F] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]);
+    const [appM, Au, F] = await (window.FWDemo && FWDemo.tester ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
     const app = appM.initializeApp(CFG.firebase, 'teilen-ansicht');
     const auth = Au.getAuth(app);
     if (!auth.currentUser) await Au.signInAnonymously(auth);
