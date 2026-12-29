@@ -1,28 +1,45 @@
-/* Werkleitungen auf der Karte: Wasser / Hydranten und Gas aus dem Geoportal (WMS), einzeln ein- und ausblendbar
-   (Bastian 2026-12-29: «Hydranten und Gas auf Karte einblenden», Dienst «evosys Rheineck-Thal-Lutzenberg» von geoportal.ch).
-   - Firestore config/werkleitungen { url, user, pw, upd, by }: nur in Einstellungen › Werkleitungen, ändern nur der Administrator.
+/* Werkleitungen und weitere Kartendienste auf der Karte (WMS), jede Ebene einzeln ein- und ausblendbar
+   (Bastian 2026-12-29: «Hydranten und Gas auf Karte einblenden»; 13:57 «deine Idee mit Werkleitungen passt» = mehrere Dienste
+   in Einstellungen › Werkleitungen selbst hinzufügen, Ebenen per «Ebenen laden» anhaken).
+   - Firestore config/werkleitungen { dienste: [Dienst], upd, by }; Dienst = { id, name, url, user, pw, ebenen: [{ layer, t, farbe }] }.
+     Älteres Format { url, user, pw } wird als ein Dienst mit Wasser + Gas gelesen. Ändern nur der Administrator.
      Benutzer und Passwort stehen NIE im Code (Repo ist öffentlich). Lesen dürfen angemeldete Konten, weil jedes Gerät die
      Kartenbilder selbst mit dieser Anmeldung beim Geoportal holt. Der Demozugang und geteilte Links bekommen sie nie.
-   - Ohne Benutzer/Passwort lädt die Karte, was das Geoportal ohne Anmeldung zeigt (Gas ist öffentlich, Wasser nur zum Teil).
-   - Die Bilder kommen per fetch mit «Authorization: Basic …» (das Geoportal erlaubt das für unsere Seite, CORS geprüft 2026-12-29)
-     und werden als blob: angezeigt. Nie im geteilten Bild der Lagekarte (dort zählt nur die Grundkarte).
+   - Bilder per fetch mit «Authorization: Basic …» (geoportal.ch erlaubt das für unsere Seite, CORS geprüft 2026-12-29), als blob:.
+     Nie im geteilten Bild der Lagekarte (dort zählt nur die Grundkarte).
    - Antippen der Karte bei eingeschalteter Ebene: Angaben zum Objekt (GetFeatureInfo) in einem kleinen Fenster.
-   Wahl pro Gerät und App: localStorage «fw-werk-<app>» = { wasser: true, gas: false }. */
+   Wahl pro Gerät und App: localStorage «fw-werk-<app>» = { '<dienst>|<layer>': true }. */
 (function () {
   'use strict';
   const STD_URL = 'https://www.geoportal.ch/services/wms/evosys_rheineck_thal_lutzenberg/evosys';
-  const EBENEN = [
-    { k: 'wasser', t: 'Wasser / Hydranten', kurz: 'Hydranten', farbe: '#1565C0', layer: 'ch.geoportal.ver_entsorgung_kommunikation.114.0.wasser_werkplan_gde' },
-    { k: 'gas', t: 'Gas', kurz: 'Gas', farbe: '#E65100', layer: 'ch.geoportal.ver_entsorgung_kommunikation.359.0.gas_werkplan_gde' }
+  const STD_EBENEN = [
+    { layer: 'ch.geoportal.ver_entsorgung_kommunikation.114.0.wasser_werkplan_gde', t: 'Wasser / Hydranten' },
+    { layer: 'ch.geoportal.ver_entsorgung_kommunikation.359.0.gas_werkplan_gde', t: 'Gas' }
   ];
-  let cfg = null, cfgOk = false, unsub = null;
+  // Farbe und kurzer Name nach Art der Karte (Titel des Geoportals, z. B. «Abwasser Werkplan Gde»)
+  const ARTEN = [[/abwasser/i, '#6D4C41'], [/wasser|hydrant/i, '#1565C0'], [/gas/i, '#E65100'], [/elektr|strom/i, '#F9A825'],
+    [/vermessung/i, '#455A64'], [/höhen|hoehen/i, '#8D6E63'], [/ortho|luftbild/i, '#2E7D32'], [/fernw|wärme/i, '#C62828']];
+  const farbeFuer = t => (ARTEN.find(([re]) => re.test(t)) || [0, '#5E35B1'])[1];
+  const kurzName = t => /^wasser werkplan/i.test(t) ? 'Wasser / Hydranten' : String(t || '').replace(/\s+(werkplan\s+)?(gde|kt)$/i, '').replace(/\s+werkplan$/i, '').trim() || t;
+  let cfg = null, cfgOk = false, unsub = null, DIENSTE = [], EBENEN = [];
   const maps = new Set();
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const okUrl = u => typeof u === 'string' && /^https:\/\/[^\s/]+\.[^\s/]+\/\S*$/.test(u.trim());
-  const url = () => (cfg && okUrl(cfg.url) ? cfg.url.trim() : STD_URL);
   function b64(s) { const b = new TextEncoder().encode(s); let x = ''; for (const c of b) x += String.fromCharCode(c); return btoa(x); }
-  function headers(c = cfg) { return c && c.user && c.pw ? { Authorization: 'Basic ' + b64(c.user + ':' + c.pw) } : {}; }
-  const hatLogin = () => !!(cfg && cfg.user && cfg.pw);
+  function headers(c) { return c && c.user && c.pw ? { Authorization: 'Basic ' + b64(c.user + ':' + c.pw) } : {}; }
+  const mitQ = u => u + (u.includes('?') ? '&' : '?');
+  /* Dienste aus dem Dokument (auch altes Format); ohne Dokument: Standard-Dienst ohne Anmeldung */
+  function dienste(v) {
+    const arr = v && Array.isArray(v.dienste) ? v.dienste
+      : [{ id: 'd1', name: 'Geoportal Werkleitungen', url: (v && v.url) || STD_URL, user: (v && v.user) || '', pw: (v && v.pw) || '', ebenen: STD_EBENEN }];
+    return arr.filter(d => d && d.id && okUrl(d.url)).map(d => ({ id: String(d.id), name: String(d.name || 'Kartendienst'), url: d.url.trim(), user: d.user || '', pw: d.pw || '',
+      ebenen: (Array.isArray(d.ebenen) ? d.ebenen : []).filter(e => e && e.layer).map(e => ({ layer: String(e.layer), t: String(e.t || kurzName(e.layer)), farbe: /^#[0-9a-f]{6}$/i.test(e.farbe || '') ? e.farbe : farbeFuer(e.t || e.layer) })) }));
+  }
+  function neuLesen() {
+    DIENSTE = dienste(cfg);
+    EBENEN = DIENSTE.flatMap(d => d.ebenen.map(e => ({ ...e, k: d.id + '|' + e.layer, dienst: d })));
+  }
+  neuLesen();
 
   /* Anfrage ans Geoportal; wirft Error mit .status (401 = Anmeldung falsch/fehlt) */
   async function holen(u, c) {
@@ -40,7 +57,7 @@
         const img = document.createElement('img');
         img.alt = ''; img.setAttribute('role', 'presentation');
         const u = this.getTileUrl(coords), self = this;
-        holen(u).then(r => r.blob()).then(b => {
+        holen(u, this._fwDienst).then(r => r.blob()).then(b => {
           const o = URL.createObjectURL(b);
           img.onload = () => { URL.revokeObjectURL(o); done(null, img); };
           img.onerror = () => { URL.revokeObjectURL(o); done(new Error('Bild'), img); };
@@ -53,9 +70,9 @@
   }
   function neueEbene(e, onErr) {
     const C = layerClass(); if (!C) return null;
-    const l = new C(url(), { layers: e.layer, styles: '', format: 'image/png', transparent: true, version: '1.3.0',
+    const l = new C(e.dienst.url, { layers: e.layer, styles: '', format: 'image/png', transparent: true, version: '1.3.0',
       tileSize: 512, maxZoom: 22, maxNativeZoom: 20, zIndex: 20, opacity: 1, attribution: 'geoportal.ch' });
-    l._fwFehler = onErr;
+    l._fwFehler = onErr; l._fwDienst = e.dienst;
     return l;
   }
 
@@ -68,17 +85,20 @@
     const key = 'fw-werk-' + (opts.app || 'karte');
     const st = { map, key, wahl: lies(key), lay: {}, darf: opts.darf || (() => true), onChange: opts.onChange || (() => {}), fehler: '' };
     const fehler = e => {
-      const t = e && e.status === 401 ? (hatLogin() ? 'Geoportal: Benutzer oder Passwort falsch (Einstellungen › Werkleitungen)' : 'Geoportal verlangt eine Anmeldung (Einstellungen › Werkleitungen)')
+      const t = e && e.status === 401 ? 'Kartendienst: Anmeldung fehlt oder ist falsch (Einstellungen › Werkleitungen)'
         : navigator.onLine === false ? 'Werkleitungen: kein Internet' : 'Werkleitungen: Geoportal antwortet nicht';
       if (st.fehler !== t) { st.fehler = t; st.onChange(st); }
     };
     st.sync = () => {
-      for (const e of EBENEN) {
+      for (const k of Object.keys(st.lay)) if (!EBENEN.some(e => e.k === k)) { map.removeLayer(st.lay[k]); delete st.lay[k]; }
+      EBENEN.forEach((e, i) => {
         const soll = !!st.wahl[e.k] && st.darf() && cfgOk;
-        if (soll && st.lay[e.k] && st.lay[e.k]._fwUrl !== url() + '|' + hatLogin() + '|' + (cfg && cfg.upd)) { map.removeLayer(st.lay[e.k]); delete st.lay[e.k]; }
-        if (soll && !st.lay[e.k]) { const l = neueEbene(e, fehler); if (l) { l._fwUrl = url() + '|' + hatLogin() + '|' + (cfg && cfg.upd); l.on('tileload', () => { if (st.fehler) { st.fehler = ''; st.onChange(st); } }); l.addTo(map); st.lay[e.k] = l; } }
+        const sig = e.dienst.url + '|' + e.dienst.user + '|' + e.dienst.pw.length + '|' + (cfg && cfg.upd);
+        if (soll && st.lay[e.k] && st.lay[e.k]._fwUrl !== sig) { map.removeLayer(st.lay[e.k]); delete st.lay[e.k]; }
+        if (soll && !st.lay[e.k]) { const l = neueEbene(e, fehler); if (l) { l._fwUrl = sig; l.on('tileload', () => { if (st.fehler) { st.fehler = ''; st.onChange(st); } }); l.addTo(map); st.lay[e.k] = l; } }
         if (!soll && st.lay[e.k]) { map.removeLayer(st.lay[e.k]); delete st.lay[e.k]; }
-      }
+        if (st.lay[e.k]) st.lay[e.k].setZIndex(20 + i);
+      });
       if (!aktiv(st).length && st.fehler) st.fehler = '';
     };
     st.an = k => !!st.wahl[k];
@@ -108,7 +128,7 @@
       const q = new URLSearchParams({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetFeatureInfo', LAYERS: e.layer, QUERY_LAYERS: e.layer, STYLES: '',
         CRS: 'EPSG:3857', BBOX: bbox, WIDTH: W, HEIGHT: W, I: 25, J: 25, INFO_FORMAT: 'application/json', FEATURE_COUNT: 5 });
       try {
-        const j = await (await holen(url() + (url().includes('?') ? '&' : '?') + q)).json();
+        const j = await (await holen(mitQ(e.dienst.url) + q, e.dienst)).json();
         const fs = (j && Array.isArray(j.features) ? j.features : []).map(f => {
           const pr = (f && f.properties) || {};
           const rows = Object.keys(pr).map(k => zeile(k, pr[k])).filter(Boolean).slice(0, 14).join('');
@@ -119,7 +139,7 @@
       } catch (x) { return { e, err: x && x.status === 401 ? 'Anmeldung beim Geoportal fehlt oder ist falsch' : 'Geoportal antwortet nicht' }; }
     }));
     const html = teile.map(t => `<div style="margin-bottom:6px"><div style="font-weight:700;color:${t.e.farbe}">${esc(t.e.t)}</div>${t.err ? `<div style="color:#b71c1c">${esc(t.err)}</div>` : t.html || '<div style="color:#666">Hier nichts gefunden. Genau auf das Symbol oder die Leitung tippen.</div>'}</div>`).join('');
-    pop.setContent(`<div style="font:14px system-ui,sans-serif;max-height:50vh;overflow:auto">${html}<div style="color:#888;font-size:11px;margin-top:4px">Quelle: geoportal.ch</div></div>`);
+    pop.setContent(`<div style="font:14px system-ui,sans-serif;max-height:50vh;overflow:auto">${html}<div style="color:#888;font-size:11px;margin-top:4px">Quelle: ${esc([...new Set(L0.map(e => e.dienst.name))].join(', '))}</div></div>`);
     return true;
   }
 
@@ -128,12 +148,12 @@
     if (unsub || !F || !fs) return;
     // Demozugang: nie die Anmeldung des Geoportals laden (Regel erlaubt es auch nicht)
     const demo = window.FWZugriff && FWZugriff.read && (FWZugriff.read() || {}).demozugang;
-    if (demo) { cfg = null; cfgOk = true; for (const st of maps) { st.sync(); st.onChange(st); } return; }
+    if (demo) { cfg = null; cfgOk = true; neuLesen(); for (const st of maps) { st.sync(); st.onChange(st); } return; }
     try {
       unsub = F.onSnapshot(F.doc(fs, 'config', 'werkleitungen'), d => {
-        cfg = d.exists() ? d.data() : null; cfgOk = true;
+        cfg = d.exists() ? d.data() : null; cfgOk = true; neuLesen();
         for (const st of maps) { st.sync(); st.onChange(st); }
-      }, () => { cfg = null; cfgOk = true; for (const st of maps) { st.sync(); st.onChange(st); } });
+      }, () => { cfg = null; cfgOk = true; neuLesen(); for (const st of maps) { st.sync(); st.onChange(st); } });
     } catch (e) { cfgOk = true; }
   }
 
@@ -144,7 +164,7 @@
     function render() {
       if (!box) return;
       const n = EBENEN.filter(e => st.an(e.k)).length;
-      box.querySelector('.fwWerkBtn').textContent = n ? '💧 Leitungen (' + n + ')' : '💧 Leitungen';
+      box.hidden = !EBENEN.length; box.querySelector('.fwWerkBtn').textContent = n ? '🗺 Ebenen (' + n + ')' : '🗺 Ebenen';
       if (panel) panel.innerHTML = EBENEN.map(e => `<button type="button" data-werk="${e.k}" aria-pressed="${st.an(e.k)}" style="display:block;width:100%;margin:4px 0;padding:8px 10px;border-radius:8px;font:600 14px system-ui,sans-serif;text-align:left;cursor:pointer;border:2px solid ${e.farbe};background:${st.an(e.k) ? e.farbe : '#fff'};color:${st.an(e.k) ? '#fff' : e.farbe}">${st.an(e.k) ? '✓ ' : ''}${esc(e.t)}</button>`).join('')
         + (st.fehler ? `<div style="color:#b71c1c;font-size:12px;max-width:200px">${esc(st.fehler)}</div>` : '')
         + (st.aktiv().length ? '<div style="color:#666;font-size:12px;max-width:200px">Antippen eines Hydranten oder einer Leitung zeigt die Angaben.</div>' : '');
@@ -154,7 +174,7 @@
         box = L.DomUtil.create('div', 'fwWerk leaflet-bar');
         box.style.cssText = 'background:#fff;border-radius:8px;padding:0;font:600 13px system-ui,sans-serif';
         box.innerHTML = '<button type="button" class="fwWerkBtn" style="border:0;background:#fff;border-radius:8px;padding:6px 9px;font:600 13px system-ui,sans-serif;cursor:pointer;color:#1565C0"></button>';
-        panel = document.createElement('div'); panel.hidden = true; panel.style.cssText = 'padding:4px 8px 8px'; box.appendChild(panel);
+        panel = document.createElement('div'); panel.hidden = true; panel.style.cssText = 'padding:4px 8px 8px;max-height:260px;overflow:auto;min-width:190px'; box.appendChild(panel);
         L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
         box.querySelector('.fwWerkBtn').addEventListener('click', () => { panel.hidden = !panel.hidden; render(); });
         panel.addEventListener('click', ev => { const b = ev.target.closest('[data-werk]'); if (b) st.set(b.dataset.werk, !st.an(b.dataset.werk)); });
@@ -166,14 +186,19 @@
     return st;
   }
 
-  /* Einstellungen: Verbindung prüfen (GetCapabilities mit der eingegebenen Anmeldung) */
-  async function pruefen(c) {
-    const u = c && okUrl(c.url) ? c.url.trim() : STD_URL;
-    const r = await holen(u + (u.includes('?') ? '&' : '?') + 'SERVICE=WMS&REQUEST=GetCapabilities', c);
-    const t = await r.text();
-    const da = EBENEN.filter(e => t.includes('<Name>' + e.layer + '</Name>'));
-    return { ebenen: da, fehlen: EBENEN.filter(e => !da.includes(e)) };
+  /* Einstellungen: «Ebenen laden» (GetCapabilities mit der eingegebenen Anmeldung) → [{ layer, t, titel, farbe }] */
+  async function ebenenLaden(c) {
+    const r = await holen(mitQ(c.url.trim()) + 'SERVICE=WMS&REQUEST=GetCapabilities', c);
+    const x = new DOMParser().parseFromString(await r.text(), 'text/xml');
+    if (x.querySelector('parsererror')) throw new Error('Antwort ist keine Ebenen-Liste (WMS)');
+    const out = [];
+    for (const l of x.getElementsByTagNameNS('*', 'Layer')) {
+      const n = [...l.children].find(c => c.localName === 'Name'), t = [...l.children].find(c => c.localName === 'Title');
+      const kinder = [...l.children].some(c => c.localName === 'Layer');
+      if (n && n.textContent.trim() && !kinder) { const titel = (t && t.textContent.trim()) || n.textContent.trim(); out.push({ layer: n.textContent.trim(), titel, t: kurzName(titel), farbe: farbeFuer(titel) }); }
+    }
+    return out;
   }
 
-  window.FWWerk = { EBENEN, STD_URL, okUrl, attach, control, connect, pruefen, hatLogin, bereit: () => cfgOk };
+  window.FWWerk = { get EBENEN() { return EBENEN; }, STD_URL, STD_EBENEN, okUrl, dienste, kurzName, farbeFuer, attach, control, connect, ebenenLaden, bereit: () => cfgOk };
 })();

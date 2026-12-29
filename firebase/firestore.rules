@@ -113,7 +113,7 @@ service cloud.firestore {
       // config/hgbild-<id> (Einstellungen › Plattform › Hintergründe: eigene Hintergrundbilder) ebenso öffentlich lesbar, ändern nur der Administrator.
       // config/routing (Route & Sperren: Depots, Strassensperren, Bahnübergänge, keine Personendaten) lesen auch die Handys
       // der Mehrfachereignis-Seite (anonym angemeldet) für das Navi zum Auftrag (Bastian 2026-12-26). Ändern nur Konten.
-      // config/werkleitungen (Einstellungen › Werkleitungen: Adresse + Benutzer/Passwort fürs Geoportal, shared/fwwerk.js):
+      // config/werkleitungen (Einstellungen › Werkleitungen: Kartendienste mit Adresse + Benutzer/Passwort, shared/fwwerk.js):
       // lesen alle Konten ausser dem Demozugang (die Geräte holen die Kartenbilder selbst damit), ändern nur der Administrator.
       allow get: if (staff() && (doc != 'werkleitungen' || notDemo())) || doc == 'plattform' || doc.matches('hgbild-[a-z0-9]+') || (doc == 'routing' && request.auth != null);
       allow list: if staff() && notDemo();
@@ -121,7 +121,8 @@ service cloud.firestore {
       // (ohne gespeicherte Häkchen gilt der Standard = erlaubt, solange die Rolle die App hat), Wert 20–500 m.
       // config/funktionen (Einstellungen › Funktionen fürs Standardlogin): ändern nur der Administrator
       allow write: if notDemo() && ((doc != 'plattform' && doc != 'plaene' && doc != 'funktionen' && doc != 'werkleitungen' && !doc.matches('hgbild-.*') && staff()) || ((doc == 'plattform' || doc == 'funktionen') && admin())
-        || (doc == 'werkleitungen' && admin() && (request.resource == null || (request.resource.data.keys().hasOnly(['url', 'user', 'pw', 'upd', 'by'])
+        || (doc == 'werkleitungen' && admin() && (request.resource == null || (request.resource.data.keys().hasOnly(['url', 'user', 'pw', 'dienste', 'upd', 'by'])
+            && request.resource.data.get('dienste', []) is list && request.resource.data.get('dienste', []).size() <= 10
             && request.resource.data.get('url', '') is string && request.resource.data.get('url', '').size() <= 400
             && request.resource.data.get('user', '') is string && request.resource.data.get('user', '').size() <= 120
             && request.resource.data.get('pw', '') is string && request.resource.data.get('pw', '').size() <= 200)))
