@@ -271,6 +271,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <button type="button" data-t="teilen">Einsatzdaten teilen</button>
       <button type="button" data-t="alarmstufen">Alarmstufe <small id="cA"></small></button>
       <button type="button" data-t="schaden">Schadenmeldung</button>
+      <button type="button" data-t="schicht">Schichtplanung</button>
       <button type="button" data-t="fahrtenbuch">Fahrtenbuch</button>
     </div></div>
     <div class="grp"><span class="gl">5 · Muster / Demo</span><div class="gb">
@@ -480,6 +481,20 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <div class="tfields" id="tFelder"></div>
       <p class="err" id="tErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bTeilen">Auswahl speichern</button><button type="button" id="bTeilenStd">Eingebaute Auswahl</button></div>
+    </form>
+  </section>
+  <section class="card" id="pSchicht" hidden>
+    <div class="apph"><span class="appico" style="--c:#0f7b8a" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/schicht.svg" alt=""></span><h2>Schichtplanung</h2><a class="btn" href="../schicht/">Zur App ›</a></div>
+    <p class="info">Vorgabe für jede neue Brandwache. Im Plan selbst lässt sich alles noch ändern, bestehende Pläne bleiben, wie sie sind.</p>
+    <form id="fSchicht" autocomplete="off">
+      <label>AdF pro Schicht<input name="adf" type="number" min="1" max="20" step="1" inputmode="numeric"></label>
+      <div class="sec" style="margin-top:14px">WER DARF SICH MELDEN?</div>
+      <p class="help" style="margin:0 0 8px">Anzahl pro Schicht. Bei 0 steht die Funktion nur zur Auswahl bereit. Plätze ohne Funktion sind für alle AdF offen.</p>
+      <div id="spFkt"></div>
+      <div class="bar"><input id="spNeu" maxlength="24" placeholder="Andere Funktion, z. B. Sanität" aria-label="Neue Funktion" style="margin:0;flex:1"><button type="button" id="spAdd">Hinzufügen</button></div>
+      <p class="mute" id="spInfo"></p>
+      <p class="err" id="spErr" role="status"></p>
+      <div class="bar"><button class="pri">Speichern</button></div>
     </form>
   </section>
   <section class="card" id="pSchaden" hidden>
@@ -727,10 +742,10 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwfunk.js?v=1"></script>
 <script src="../shared/fwrapport.js?v=8"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
-<script src="../einsatzleiter/felder.js?v=38" data-def="1"></script>
+<script src="../einsatzleiter/felder.js?v=39" data-def="1"></script>
 <script src="../shared/fwfbfragen.js?v=2"></script>
 <script src="../shared/fwwerk.js?v=4"></script>
-<script type="module" src="app.js?v=1.50.0&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.51.0&amp;fs=1"></script>
 <script src="../shared/fwtel.js?v=1"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>

@@ -92,6 +92,8 @@ function start() {
   }, e => console.warn('config/plaene', e));
   // Telefonnummern der Personen (config/telefone, shared/fwtel.js)
   F.onSnapshot(F.doc(fs, 'config', 'telefone'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.tel = (d.exists() && d.data().nr) || {}; if (S.tab === 'personen') render(); }, e => console.warn('config/telefone', e));
+  F.onSnapshot(F.doc(fs, 'config', 'schicht'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.spSrv = d.exists() ? d.data() : {}; if (S.tab === 'schicht') renderSchicht(); },
+    e => { $('#spErr').textContent = 'Lädt nicht: ' + (e && e.code === 'permission-denied' ? 'kein Recht dazu.' : (e && (e.code || e.message))); });
   // Schadenmeldung: Empfänger pro Rubrik (config/schaden { mail: { fz, al, pa } })
   F.onSnapshot(F.doc(fs, 'config', 'schaden'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.smSrv = (d.exists() && d.data().mail) || {}; if (S.tab === 'schaden') renderSchaden(); },
     e => { console.warn('config/schaden', e); $('#smErr').textContent = 'Adressen laden nicht: ' + (e && e.code === 'permission-denied' ? 'kein Recht dazu.' : (e && (e.code || e.message))); });
@@ -214,7 +216,7 @@ function render() {
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pWerk').hidden = S.tab !== 'werk'; $('#pStart').hidden = S.tab !== 'start'; $('#pHg').hidden = S.tab !== 'hg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
   $('#pWorte').hidden = S.tab !== 'worte'; if (window.FWDiktat) $('#cW').textContent = FWDiktat.parseList(FWDiktat.words()).length || '';
-  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pFb').hidden = S.tab !== 'fahrtenbuch'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pSchaden').hidden = S.tab !== 'schaden'; $('#pEL').hidden = S.tab !== 'el'; $('#pMa').hidden = S.tab !== 'maschinist'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
+  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pFb').hidden = S.tab !== 'fahrtenbuch'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pSchaden').hidden = S.tab !== 'schaden'; $('#pSchicht').hidden = S.tab !== 'schicht'; $('#pEL').hidden = S.tab !== 'el'; $('#pMa').hidden = S.tab !== 'maschinist'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
   $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
   $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
   if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
@@ -232,6 +234,7 @@ function render() {
   if (S.tab === 'teilen') return renderTeilen();
   if (S.tab === 'wiki') return renderWiki();
   if (S.tab === 'schaden') return renderSchaden();
+  if (S.tab === 'schicht') return renderSchicht();
   if (S.tab === 'el') { renderFl(); renderVo(); return renderRh(); }
   if (S.tab === 'maschinist') { renderMa(); if (!S.okDirty) renderOk(); return; }
   if (S.tab === 'rapport') return renderRap();
@@ -844,6 +847,33 @@ $('#fWiki').addEventListener('submit', async e => {
   FWPlattform.write(neu); S.pf = FWPlattform.get(); S.wikiDirty = false; renderWiki();
   el.textContent = '✓ Gespeichert: das Wiki heisst jetzt «' + FWPlattform.wiki() + '» (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)'; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
+/* Schichtplanung: Standard für neue Brandwachen (Bastian 2026-12-29: «Wer darf sich melden sollen die Standards in den Einstellungen gewählt und
+   eingerichtet werden können»). Firestore config/schicht { fkt: [{ f, n }], adf, upd, by }; gelesen von schicht/app.js. */
+const SP_STD = ['Kader', 'Maschinist', 'Atemschutz'];
+function renderSchicht() {
+  const el = $('#fSchicht').elements;
+  if (!S.spDirty) { const c = S.spSrv || {}; S.spL = (Array.isArray(c.fkt) ? c.fkt : SP_STD.map(f => ({ f, n: 0 }))).map(r => ({ f: String(r.f), n: +r.n || 0 })); el.adf.value = c.adf || 2; }
+  const L = S.spL, sum = L.reduce((a, r) => a + r.n, 0), adf = +el.adf.value || 0, st = 'min-width:44px;min-height:44px;margin:0';
+  $('#spFkt').innerHTML = L.map((r, i) => `<div class="bar" data-i="${i}" style="align-items:center;flex-wrap:nowrap"><b style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(r.f)}</b>
+    <button type="button" data-a="-" style="${st}" aria-label="${esc(r.f)} weniger"${r.n ? '' : ' disabled'}>−</button><b style="min-width:22px;text-align:center">${r.n}</b><button type="button" data-a="+" style="${st}" aria-label="${esc(r.f)} mehr"${sum < adf ? '' : ' disabled'}>+</button>
+    <button type="button" data-a="hoch" style="${st}" aria-label="${esc(r.f)} nach oben"${i ? '' : ' disabled'}>↑</button><button type="button" data-a="weg" style="${st}" aria-label="${esc(r.f)} löschen">×</button></div>`).join('') || '<p class="mute">Keine Funktionen: Alle AdF dürfen sich melden.</p>';
+  $('#spInfo').textContent = sum > adf ? `${sum - adf} zu viel: Anzahl AdF erhöhen oder Funktionen senken.` : !sum ? 'Ohne Vorgabe dürfen sich alle AdF melden.' : adf > sum ? `Pro Schicht: ${L.filter(r => r.n).map(r => r.n + ' × ' + r.f).join(', ')}, ${adf - sum} × ohne Anforderung.` : `Pro Schicht: ${L.filter(r => r.n).map(r => r.n + ' × ' + r.f).join(', ')}.`;
+}
+const spAend = () => { S.spDirty = true; $('#spErr').textContent = ''; renderSchicht(); };
+$('#spFkt').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const i = +b.closest('[data-i]').dataset.i, L = S.spL, a = b.dataset.a;
+  if (a === '+') L[i].n++; else if (a === '-') L[i].n = Math.max(0, L[i].n - 1); else if (a === 'hoch' && i) L.splice(i - 1, 0, L.splice(i, 1)[0]); else if (a === 'weg') L.splice(i, 1); spAend(); });
+$('#fSchicht').elements.adf.addEventListener('input', spAend);
+$('#spAdd').onclick = () => { const f = $('#spNeu').value.trim(); if (!f) return $('#spNeu').focus(); if (!S.spL) renderSchicht(); if (S.spL.some(r => r.f.toLowerCase() === f.toLowerCase())) { $('#spErr').style.color = ''; $('#spErr').textContent = `«${f}» steht schon in der Liste.`; return; } S.spL.push({ f, n: 0 }); $('#spNeu').value = ''; spAend(); };
+$('#spNeu').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#spAdd').click(); } });
+$('#fSchicht').addEventListener('submit', async e => {
+  e.preventDefault(); const er = $('#spErr'), adf = Math.round(+e.target.elements.adf.value) || 0; er.style.color = '';
+  if (adf < 1 || adf > 20) { er.textContent = 'AdF pro Schicht: 1 bis 20.'; return; }
+  if (S.spL.reduce((a, r) => a + r.n, 0) > adf) { er.textContent = 'Mehr Funktionen als AdF pro Schicht.'; return; }
+  try { await F.setDoc(F.doc(fs, 'config', 'schicht'), { fkt: S.spL, adf, upd: Date.now(), by: S.user.email }); }
+  catch (x) { er.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : (x && (x.code || x.message))); return; }
+  S.spDirty = false; er.style.color = 'var(--ok,#1d7a46)'; er.textContent = '✓ Gespeichert';
+});
+
 /* Schadenmeldung: Empfänger pro Rubrik (Bastian 2026-12-29). Firestore config/schaden { mail: { fz, al, pa }, upd, by }, nur für angemeldete Konten lesbar.
    Bestehende Regel «config», keine Änderung nötig. Die App Schadenmeldung liest es beim Öffnen. */
 const SM_RUB = { fz: 'Fahrzeug', al: 'Allgemein', pa: 'Persönliche Ausrüstung', tel: 'Neue Telefonnummer' };

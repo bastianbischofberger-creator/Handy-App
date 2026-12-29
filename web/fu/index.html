@@ -445,6 +445,7 @@ dialog.bid[open]{display:flex}
         <section class="card" data-feld="elwz"><h2>ELW-Bildschirm <a class="btn" href="../elw/" title="Link, Einsatz und Standardfelder (Kachel «Einsatzdisplay ELW»)">Einstellungen</a></h2><div class="wgb" id="elwz"></div></section>
         <section class="card" data-feld="fkt"><h2>Namen zu Funktionen <span id="fkN" class="fkN" hidden></span></h2><div class="wgb" id="fkt"></div></section>
         <section class="card" data-feld="pendenzen"><h2>Pendenzen <span id="pzN" hidden></span></h2><div id="pz" class="pzbox"></div></section>
+        <section class="card" data-feld="wache"><h2>Brandwache <span id="waN" class="mute" style="font-size:16px" hidden></span><a class="btn" href="../schicht/" title="App Schichtplanung öffnen">Öffnen</a></h2><div class="wgb" id="wache"></div></section>
         <section class="card" data-feld="notizen"><h2>Notizen <span id="ntS" class="mute ntS"></span></h2>
           <textarea id="ntTxt" class="ntx" maxlength="20000" placeholder="Eigene Notizen zum Einsatz – werden nicht ins Journal eingetragen …" aria-label="Notizen (nicht im Journal)"></textarea></section>
         <section class="card" data-feld="journal"><h2>Journal <a class="btn" href="../journal/#einsatz">Öffnen</a></h2>
@@ -547,11 +548,13 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwfkt.js?v=4"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
 <script src="../shared/fwelw.js?v=14"></script>
-<script src="../shared/fwstatus.js?v=3"></script>
-<script src="../shared/fwarchiv.js?v=17"></script>
-<script src="../einsatzleiter/felder.js?v=38"></script>
+<script src="../shared/fwstatus.js?v=4"></script>
+<script src="../shared/fwarchiv.js?v=18"></script>
+<script src="../schicht/plan.js?v=1.1.0"></script>
+<script src="../shared/fwwache.js?v=1"></script>
+<script src="../einsatzleiter/felder.js?v=39"></script>
 <script src="../shared/fwmaort.js?v=4"></script>
-<script type="module" src="../einsatzleiter/app.js?v=1.70.3"></script>
+<script type="module" src="../einsatzleiter/app.js?v=1.70.5"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
 </html>

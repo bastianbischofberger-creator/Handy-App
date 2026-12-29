@@ -426,8 +426,8 @@ async function uebungenSchliessen(docs) {
         tx.set(ref, { ['zc' + u.t]: Date.now() }, { merge: true }); return true;
       });
       if (!ich) continue;
-      if (!window.FWStatus) await loadScript(base + 'fwstatus.js?v=3');
-      if (!window.FWArchiv) await loadScript(base + 'fwarchiv.js?v=17');
+      if (!window.FWStatus) await loadScript(base + 'fwstatus.js?v=4');
+      if (!window.FWArchiv) await loadScript(base + 'fwarchiv.js?v=18');
       if (!window.FWArchiv || !FWArchiv.closeAll) continue;
       FWArchiv.setFB({ F, fs, user: W.user });
       const D = await FWArchiv.collect(null, 'fw-' + u.t, () => {});
