@@ -3,15 +3,20 @@
    «Mit was rückt ihr an?» (Anzahl Fahrzeuge, welche, Eintreffen in ca. … Min). Nach AdF wird NICHT gefragt
    (Bastian: das wissen sie beim Ausrücken meist noch nicht; die FU trägt AdF und Fahrzeuge danach korrekt ein und prüft). Beides sind Optionen beim
    Teilen (Felder «ok» und «rueck» in shared/fwteilen.js), Standard eingeschaltet.
-   «Geöffnet» allein zählt NICHT: Mailprogramme rufen Links manchmal selbst auf. Es zählt erst der Tipp auf den Knopf.
+   «Geöffnet» allein zählt NICHT als Bestätigung: Mailprogramme rufen Links manchmal selbst auf. Es zählt erst der Tipp auf den Knopf.
+   Seit 2026-12-29 (Bastian) steht das Öffnen aber im Journal: «Feuerwehr Thal hat Auftrag geöffnet» (einmal pro Freigabe,
+   erst wenn die Seite 3 Sekunden sichtbar war). Autor dieser Journaleinträge = Name der Wehr (emp), nie «System»
+   und nie zuerst der Personenname (der freiwillige Name bleibt in Klammern im Text).
 
    Firestore (Regeln in firebase/firestore.rules):
+     sh_auf/{Freigabe-Schlüssel}_{Geräte-uid} = { k, fw, emp, t, uid }        Seite geöffnet (eine pro Gerät, nur Journal)
      sh_ok/{Freigabe-Schlüssel}_{Geräte-uid} = { k, fw, emp, name, t, uid }   Bestätigung, eine pro Gerät (gleicher Link an mehrere → jede Person eigen)
      sh_rueck/{Freigabe-Schlüssel}            = { k, fw, emp, fzn, fz, min, name, t, uid }   eine Meldung pro Freigabe, bis zur Ankunft änderbar
    Empfänger (anonym) dürfen nur schreiben, solange die Freigabe aktiv und gültig ist und das Feld freigegeben ist.
 
    Auf den Geräten mit Konto (Einsatzleiter, FU, Alarmstufe, Mittel, Teilen):
-     FWRueck.start({ F, fs, fw: 'fw-<t>', mittel: () => journal.mittel, putMittel: patch => …, entry: (id, t, text) => …, who, may })
+     FWRueck.start({ F, fs, fw: 'fw-<t>', mittel: () => journal.mittel, putMittel: patch => …, entry: (id, t, text, wer) => …, who, may })
+       (wer = Autor des Journaleintrags = Name der Wehr)
        liest Freigaben, Bestätigungen und Meldungen zum Einsatz, schreibt die gemeldete Anzahl Fahrzeuge in die Mittel
        (mittel.ex[…].fzn, anzSrc 'rueck' = «noch prüfen») – ausser die FU hat die Zahl von Hand gesetzt (anzSrc 'hand'): die bleibt –
        und hält Bestätigung und Meldung im Journal fest (feste Eintrags-ID → nie doppelt, auch wenn mehrere Geräte offen sind).
@@ -25,15 +30,15 @@
   const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const obj = v => v && typeof v === 'object' ? v : {};
   const num = v => typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
-  let O = null, cur = null, subs = [], D = { sh: [], ok: [], r: [] }, cbs = new Set();
+  let O = null, cur = null, subs = [], D = { sh: [], ok: [], r: [], auf: [] }, cbs = new Set();
   // Schon geschriebene Journal-Einträge (pro Gerät gemerkt, damit nicht bei jedem Öffnen neu geschrieben wird)
   const DK = 'fw-rueck-journal';
   const done = (() => { try { return new Set(JSON.parse(localStorage.getItem(DK)) || []); } catch (e) { return new Set(); } })();
-  const busy = new Set(), write = (id, t, text) => { if (done.has(id) || busy.has(id)) return; busy.add(id); Promise.resolve(O.entry(id, t, text)).then(() => doneAdd(id), () => {}).finally(() => busy.delete(id)); };
+  const busy = new Set(), write = (id, t, text, wer) => { if (done.has(id) || busy.has(id)) return; busy.add(id); Promise.resolve(O.entry(id, t, text, String(wer || '').slice(0, 60))).then(() => doneAdd(id), () => {}).finally(() => busy.delete(id)); };
   const doneAdd = id => { done.add(id); try { localStorage.setItem(DK, JSON.stringify([...done].slice(-400))); } catch (e) {} };
   const listeners = () => { cbs.forEach(f => { try { f(); } catch (e) {} }); try { if (window.FWMittel) FWMittel.render(); if (window.FWNach) FWNach.render(); } catch (e) {} };
 
-  function stop() { subs.forEach(u => { try { u(); } catch (e) {} }); subs = []; cur = null; D = { sh: [], ok: [], r: [] }; }
+  function stop() { subs.forEach(u => { try { u(); } catch (e) {} }); subs = []; cur = null; D = { sh: [], ok: [], r: [], auf: [] }; }
   /* Mehrmals aufrufbar; gleicher Einsatz → nur die Optionen auffrischen */
   function start(o) {
     O = o || O; if (!O || !O.F || !O.fs) return;
@@ -44,6 +49,7 @@
     const soft = () => {};   // Regeln noch nicht veröffentlicht oder offline: einfach nichts zeigen
     subs.push(F.onSnapshot(q('sh_freigaben'), s => { D.sh = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.art !== 'elw'); sync(); }, soft));
     subs.push(F.onSnapshot(q('sh_ok'), s => { D.ok = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.t - b.t); sync(); }, soft));
+    subs.push(F.onSnapshot(q('sh_auf'), s => { D.auf = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.t - b.t); sync(); }, soft));
     subs.push(F.onSnapshot(q('sh_rueck'), s => { D.r = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.t - b.t); sync(); }, soft));
   }
   const onChange = f => { cbs.add(f); return () => cbs.delete(f); };
@@ -83,10 +89,14 @@
     const m = obj(O.mittel && O.mittel()), ex = obj(m.ex), S = window.FWStamm, sd = S && S.read(), P = S && S.active(sd) && S.partner ? S.partner(sd) : [];
     // Journal: Bestätigungen und Meldungen (feste ID, einmal pro Gerät gesendet)
     if (O.entry) {
+      // Geöffnet: nur das erste Öffnen pro Freigabe (D.auf ist nach Zeit sortiert)
+      const aufK = new Set();
+      for (const x of D.auf) { if (!x.k || aufK.has(x.k)) continue; aufK.add(x.k);
+        write('sha-' + x.k, x.t || Date.now(), `${x.emp} hat Auftrag geöffnet`, x.emp); }
       for (const x of D.ok) { const id = 'sho-' + x.id;
-        write(id, x.t || Date.now(), `Auftrag erhalten: ${x.emp} hat die Einsatzdaten bestätigt${x.name ? ' (' + x.name + ')' : ''}`); }
+        write(id, x.t || Date.now(), `${x.emp} hat Auftrag erhalten und bestätigt${x.name ? ' (' + x.name + ')' : ''}`, x.emp); }
       for (const r of D.r) { const id = 'shr-' + r.id + '-' + (r.t || 0);
-        write(id, r.t || Date.now(), `Rückmeldung ${r.emp}: ${jTxt(r)}${r.name ? ' (' + r.name + ')' : ''}`); }
+        write(id, r.t || Date.now(), `Rückmeldung ${r.emp}: ${jTxt(r)}${r.name ? ' (' + r.name + ')' : ''}`, r.emp); }
     }
     // Mittel: Zahl aus der Meldung, solange niemand sie von Hand gesetzt hat (Bastian: FU prüft und passt am Schluss an)
     if (!O.putMittel) return;

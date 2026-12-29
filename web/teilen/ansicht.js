@@ -5,7 +5,8 @@
    keine Schnellwahl, keine Links in die internen Apps.
    Einzige Eingaben (Bastian 2026-12-25, nur wenn beim Teilen angehakt): zuoberst «Auftrag erhalten» bestätigen (sh_ok, eine pro Gerät,
    Name freiwillig) und melden, mit welchen Fahrzeugen sie anrücken (sh_rueck, eine pro Freigabe, bis zur Ankunft änderbar).
-   Nach AdF wird nicht gefragt. «Seite geöffnet» zählt nicht als Bestätigung (Mailprogramme öffnen Links manchmal selbst). */
+   Nach AdF wird nicht gefragt. «Seite geöffnet» zählt nicht als Bestätigung (Mailprogramme öffnen Links manchmal selbst),
+   steht aber seit 2026-12-29 als «… hat Auftrag geöffnet» im Journal (sh_auf, siehe geoeffnet()). */
 const CFG = window.SH_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -40,12 +41,29 @@ async function boot() {
     F.onSnapshot(F.doc(fs, 'sh_freigaben', k), { includeMetadataChanges: true }, d => {
       online = !d.metadata || !d.metadata.fromCache;
       if (!d.exists()) return ende('Freigabe nicht gefunden', 'Der Link ist ungültig oder wurde gelöscht.');
-      sh = d.data(); render(); rqRender();
+      sh = d.data(); render(); rqRender(); geoeffnet();
     }, () => ende('Freigabe beendet oder abgelaufen', 'Die Feuerwehr hat diese Freigabe beendet oder sie ist nicht mehr gültig.'));
   } catch (e) { ende('Keine Verbindung', 'Bitte Internetverbindung prüfen und die Seite neu laden.'); }
 }
 addEventListener('online', () => sh && renderBadge()); addEventListener('offline', () => sh && renderBadge());
 setInterval(() => { if (sh) { if (Date.now() > sh.bis) ende('Freigabe abgelaufen', 'Die Gültigkeit dieser Freigabe ist abgelaufen.'); else renderBadge(); } }, 30000);
+
+/* «Auftrag geöffnet» fürs Journal der Einsatzleitung (Bastian 2026-12-29). Zählt NICHT als Bestätigung.
+   Einmal pro Gerät, nur wenn «Auftrag erhalten» angefragt ist und die Seite 3 Sekunden sichtbar war
+   (Mailprogramme, die Links selbst prüfen, sollen möglichst nichts auslösen). */
+let aufT = 0, aufDone = false;
+function geoeffnet() {
+  if (aufDone || aufT || !FB || !sh || !sh.aktiv || Date.now() > sh.bis || !(sh.felder || []).includes('ok') || navigator.webdriver) return;
+  const go = () => {
+    aufT = 0; if (document.visibilityState !== 'visible') return;
+    const mk = 'sh-auf-' + k; try { if (localStorage.getItem(mk)) { aufDone = true; return; } } catch (e) {}
+    aufDone = true;
+    FB.F.setDoc(FB.F.doc(FB.fs, 'sh_auf', k + '_' + FB.uid), { k, fw: sh.fw ?? null, emp: sh.emp, uid: FB.uid, t: Date.now() })
+      .then(() => { try { localStorage.setItem(mk, '1'); } catch (e) {} }, () => {});
+  };
+  aufT = setTimeout(go, 3000);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') geoeffnet(); else if (aufT) { clearTimeout(aufT); aufT = 0; } });
 
 /* ---------- Rückmeldung an die Einsatzleitung ---------- */
 const RQ = { ok: null, r: null, name: (() => { try { return localStorage.getItem('sh-rq-name') || ''; } catch (e) { return ''; } })(), fzn: null, fz: '', min: null, edit: false, busy: '', err: '' };

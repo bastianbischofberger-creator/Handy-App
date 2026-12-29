@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.69.0';
+const VERSION = '1.69.1';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -1155,7 +1155,7 @@ function rueckStart() {
   const key = S.key;
   FWRueck.start({ F, fs, fw: S.E.fw || 'fw-' + key.slice(2), mittel: () => (S.key === key && S.jm) || {},
     putMittel: p => { jEnsure(); return F.setDoc(F.doc(fs, 'journale', key), { mittel: p }, { merge: true }).catch(soft); },
-    entry: (id, t, text) => { jEnsure(); return F.setDoc(F.doc(fs, 'journale', key, 'eintraege', id), { id, t, text, src: 'teilen', who: 'Einsatzdaten teilen', dev: NAME, created: t }); },
+    entry: (id, t, text, wer) => { jEnsure(); return F.setDoc(F.doc(fs, 'journale', key, 'eintraege', id), { id, t, text, src: 'teilen', who: wer || 'Einsatzdaten teilen', dev: NAME, created: t }); },
     may: () => !(S.E && S.E.closed) && (!window.FWMittel || FWMittel.darf()) });
 }
 if (window.FWRueck) FWRueck.onChange(() => { renderMittel(); renderNach(); });

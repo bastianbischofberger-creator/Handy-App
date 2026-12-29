@@ -2,7 +2,7 @@
    Erstellt Freigaben (Firestore «sh_freigaben», ID = geheimer Schlüssel) mit ausgewählten Feldern.
    Live: Dieses Gerät liest laufend Einsatz (Startseite), Atemschutzüberwachung, Journal und Sperren und schreibt eine Kopie
    der gewählten Felder in die Freigabe. Momentaufnahme: einmalige Kopie. Empfänger: ansicht.html?k=… */
-const VERSION = '1.5.0';
+const VERSION = '1.5.2';
 const CFG = window.SH_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -107,7 +107,7 @@ function rueckStart() {
   if (!window.FWRueck) return;
   const FW = fwRead(), jk = FW ? 'fw' + FW.t : null;
   FWRueck.start({ F, fs, fw: FW ? 'fw-' + FW.t : null,
-    entry: jk ? (id, t, text) => F.setDoc(F.doc(fs, 'journale', jk, 'eintraege', id), { id, t, text, src: 'teilen', who: 'Einsatzdaten teilen', dev: 'Einsatzdaten teilen', created: t }) : null });
+    entry: jk ? (id, t, text, wer) => F.setDoc(F.doc(fs, 'journale', jk, 'eintraege', id), { id, t, text, src: 'teilen', who: wer || 'Einsatzdaten teilen', dev: 'Einsatzdaten teilen', created: t }) : null });
 }
 if (window.FWRueck) FWRueck.onChange(() => renderList());
 const rueckHtml = sh => {
