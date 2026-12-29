@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.49.0';
+const VERSION = '1.50.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -90,6 +90,8 @@ function start() {
     if (window.FWPlattform) FWPlattform.setPlanDef(d.exists() ? d.data().radius : null);
     S.planDirty = false; renderPlanR();
   }, e => console.warn('config/plaene', e));
+  // Telefonnummern der Personen (config/telefone, shared/fwtel.js)
+  F.onSnapshot(F.doc(fs, 'config', 'telefone'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.tel = (d.exists() && d.data().nr) || {}; if (S.tab === 'personen') render(); }, e => console.warn('config/telefone', e));
   // Schadenmeldung: Empfänger pro Rubrik (config/schaden { mail: { fz, al, pa } })
   F.onSnapshot(F.doc(fs, 'config', 'schaden'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.smSrv = (d.exists() && d.data().mail) || {}; if (S.tab === 'schaden') renderSchaden(); },
     e => { console.warn('config/schaden', e); $('#smErr').textContent = 'Adressen laden nicht: ' + (e && e.code === 'permission-denied' ? 'kein Recht dazu.' : (e && (e.code || e.message))); });
@@ -200,7 +202,7 @@ function save(d, ok) {
 
 /* ---------- Anzeige ---------- */
 const TAB = {
-  personen: { t: 'Personen', one: 'Person', info: 'Name, Grad und Funktion. Bitte keine Telefonnummern oder Adressen. Die Atemschutz-Nr. braucht die Atemschutzüberwachung für den QR-Code.' },
+  personen: { t: 'Personen', one: 'Person', info: 'Name, Grad und Funktion. Bitte keine Adressen. Die Telefonnummer braucht nur die Schichtplanung (Brandwache). Die Atemschutz-Nr. braucht die Atemschutzüberwachung für den QR-Code.' },
   fahrzeuge: { t: 'Fahrzeuge', one: 'Fahrzeug', info: 'Erscheinen bei den Mehrfachereignissen als Mittel, beim Einsatzleiter und als Vorschlag in der Schadenmeldung.' },
   geraete: { t: 'Geräte', one: 'Gerät', info: 'Z. B. Wassersauger, Tauchpumpe, Motorsäge, Notstromaggregat.' },
   partner: { t: 'Partner & Externe', one: 'Eintrag', info: 'Nachbarwehren (z. B. «Feuerwehr XY»), Blaulicht (Rettung, Polizei), Spezialisten, Behörden und Partner. Erscheinen in der Mittelübersicht (Einsatzjournal, Einsatzleiter) zum Abhaken. Gruppe: Nachbarwehr, Blaulicht, Spezialisten, Behörden oder Partner.' }
@@ -258,7 +260,7 @@ function render() {
   const q = norm(S.q);
   const hit = x => !q || norm(Object.values(x).join(' ')).includes(q);
   const rows = l.filter(hit).map(x => S.tab === 'personen'
-    ? `<li><span class="gr">${esc(x.grad || '')}</span><span class="tx"><b>${esc(x.name)} ${esc(x.vorname)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.fkt || x.nr ? `<small>${esc([x.fkt, x.nr ? 'Atemschutz-Nr. ' + x.nr : ''].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`
+    ? `<li><span class="gr">${esc(x.grad || '')}</span><span class="tx"><b>${esc(x.name)} ${esc(x.vorname)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.fkt || x.nr || (S.tel && S.tel[x.id]) ? `<small>${esc([x.fkt, x.nr ? 'Atemschutz-Nr. ' + x.nr : '', S.tel && S.tel[x.id] ? '☎ ' + FWTel.fmt(S.tel[x.id]) : ''].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`
     : S.tab === 'fahrzeuge'
     ? `<li>${x.bild ? `<img class="fzt" data-fzt="${esc(x.id)}" alt="">` : ''}<span class="tx"><b>${esc(x.name)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.typ || x.info || x.fz ? `<small>${esc([x.typ, x.info].filter(Boolean).join(' · '))}</small>` : ''}${x.fz && FWStamm.fzKurz(x) ? `<small>${esc(FWStamm.fzKurz(x))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`
     : `<li><span class="tx"><b>${esc(x.name)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.typ || x.info || x.mail ? `<small>${esc([x.typ, x.info, x.mail ? '✉ ' + x.mail : ''].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`);
@@ -844,7 +846,7 @@ $('#fWiki').addEventListener('submit', async e => {
 });
 /* Schadenmeldung: Empfänger pro Rubrik (Bastian 2026-12-29). Firestore config/schaden { mail: { fz, al, pa }, upd, by }, nur für angemeldete Konten lesbar.
    Bestehende Regel «config», keine Änderung nötig. Die App Schadenmeldung liest es beim Öffnen. */
-const SM_RUB = { fz: 'Fahrzeug', al: 'Allgemein', pa: 'Persönliche Ausrüstung' };
+const SM_RUB = { fz: 'Fahrzeug', al: 'Allgemein', pa: 'Persönliche Ausrüstung', tel: 'Neue Telefonnummer' };
 function renderSchaden() {
   const f = $('#fSchaden').elements;
   if (!S.smDirty) for (const k of Object.keys(SM_RUB)) f[k].value = (S.smSrv && S.smSrv[k]) || '';
@@ -1214,6 +1216,7 @@ function openEd(id) {
   S.edit = { tab: S.tab, id: x ? x.id : null };
   $('#edTitle').textContent = (x ? '' : 'Neu: ') + TAB[S.tab].one; $('#edP').hidden = !P; $('#edM').hidden = P; $('#edErr').textContent = '';
   if (x && P) for (const k of ['vorname', 'name', 'grad', 'nr', 'fkt']) f.elements[k].value = x[k] || '';
+  if (P) { f.elements.tel.value = x && S.tel && S.tel[x.id] ? FWTel.fmt(S.tel[x.id]) : ''; f.elements.tel.disabled = !S.tel; }
   if (x && !P) { f.elements.mname.value = x.name || ''; f.elements.typ.value = x.typ || ''; f.elements.info.value = x.info || ''; f.elements.mail.value = x.mail || ''; }
   // Weitere Mittel: «Typ» = Gruppe (Vorschläge), Name z. B. «Feuerwehr Rorschach»
   const X = S.tab === 'partner'; $('#edTypL').textContent = X ? 'Gruppe' : 'Typ / Gattung';
@@ -1234,7 +1237,7 @@ $('#list').addEventListener('click', e => {
   const ed = e.target.closest('[data-e]'), dl = e.target.closest('[data-d]');
   if (ed) openEd(ed.dataset.e);
   if (dl) { const x = (S.d[S.tab] || []).find(y => y.id === dl.dataset.d); if (!x) return; const tab = S.tab;
-    confirmBox(TAB[tab].one + ' löschen?', `«${S.tab === 'personen' ? x.name + ' ' + x.vorname : x.name}» wird in allen Apps entfernt.`, () => { save({ ...S.d, [tab]: S.d[tab].filter(y => y.id !== x.id) }, 'Gelöscht'); if (tab === 'fahrzeuge' && x.bild && fs) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(x.id))).catch(() => {}); if (tab === 'fahrzeuge' && fs) for (const f of x.bp || []) if (f.bild) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.bpBildDoc(x.id, f.id))).catch(() => {}); }); }
+    confirmBox(TAB[tab].one + ' löschen?', `«${S.tab === 'personen' ? x.name + ' ' + x.vorname : x.name}» wird in allen Apps entfernt.`, () => { save({ ...S.d, [tab]: S.d[tab].filter(y => y.id !== x.id) }, 'Gelöscht'); if (tab === 'personen' && S.tel && S.tel[x.id]) telSetzen(x.id, ''); if (tab === 'fahrzeuge' && x.bild && fs) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(x.id))).catch(() => {}); if (tab === 'fahrzeuge' && fs) for (const f of x.bp || []) if (f.bild) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.bpBildDoc(x.id, f.id))).catch(() => {}); }); }
 });
 $('#fEd').addEventListener('submit', e => {
   if (!e.submitter || e.submitter.value !== 'ok') return;
@@ -1244,6 +1247,7 @@ $('#fEd').addEventListener('submit', e => {
     o = { vorname: f.vorname.value.trim(), name: f.name.value.trim(), grad: f.grad.value.trim(), nr: f.nr.value.trim(), fkt: f.fkt.value.trim() };
     if (!o.vorname || !o.name) { e.preventDefault(); $('#edErr').textContent = 'Vorname und Name sind nötig.'; return; }
     if (o.nr && l.some(y => y.nr === o.nr && y.id !== E.id)) { e.preventDefault(); $('#edErr').textContent = `Die Atemschutz-Nr. ${o.nr} ist schon vergeben.`; return; }
+    if (f.tel.value.trim() && !FWTel.norm(f.tel.value)) { e.preventDefault(); $('#edErr').textContent = 'Die Telefonnummer stimmt nicht (z. B. 079 123 45 67).'; return; }
   } else {
     o = { name: f.mname.value.trim(), typ: f.typ.value.trim(), info: f.info.value.trim() };
     if (!o.name) { e.preventDefault(); $('#edErr').textContent = 'Bitte einen Namen eingeben.'; return; }
@@ -1257,9 +1261,16 @@ $('#fEd').addEventListener('submit', e => {
   if (!fs || !S.user) { e.preventDefault(); $('#edErr').textContent = 'Bitte zuerst anmelden.'; return; }
   if (!S.srv) { e.preventDefault(); $('#edErr').textContent = 'Bitte kurz warten, die Grunddaten werden noch vom Server geladen.'; return; }
   if (E.tab === 'fahrzeuge' && (E.bildNeu !== undefined || E.bpF.fotos)) return fzSpeichern(e, E, l, o);
-  if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o, { muster: false }); else l.push({ id: uid(P ? 'p' : 'm'), ...o });
+  const nid = E.id || uid(P ? 'p' : 'm');
+  if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o, { muster: false }); else l.push({ id: nid, ...o });
+  if (P && S.tel) telSetzen(nid, f.tel.value);
   save({ ...S.d, [E.tab]: l }, 'Gespeichert');
 });
+// Telefonnummer ablegen (leer = entfernt)
+function telSetzen(id, v) {
+  const t = FWTel.norm(v) ? FWTel.fmt(v) : ''; if (!S.tel || (S.tel[id] || '') === t) return;
+  S.tel = { ...S.tel, [id]: t }; F.setDoc(F.doc(fs, 'config', 'telefone'), { nr: { [id]: t }, upd: Date.now(), by: S.user.email }, { merge: true }).catch(fail);
+}
 /* Symbol auf der Karte der georteten Fahrzeuge (Bastian 2026-12-28, Variante B): leer = passend zu Name/Typ (FWFzSym.vorgabe) */
 function symZeigen() {
   const w = $('#symWahl'); if (!w || !window.FWFzSym || !S.edit) return;

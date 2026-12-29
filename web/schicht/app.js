@@ -211,8 +211,30 @@ function renderPlan() {
   $('#pStats').innerHTML = [['Schichten', `${s.sl.length} × ${dur(p.len)}`], ['AdF pro Schicht', p.adf], ['Besetzt', `${s.n} / ${s.tot}`],
     ['Noch offen', s.tot - s.n], ['Personen', s.pers], ['Personenstunden', (Math.round(s.min / 6) / 10).toString().replace('.0', '')]]
     .map(([a, b]) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`).join('');
-  renderQrBox(); renderSlots();
+  renderQrBox(); renderTel(); renderSlots();
 }
+/* ---------- Namensliste und Telefonnummern (Einstellungen › Personen; config/telefone) ----------
+   Mit dem offenen Plan gehen Namen und nur die verdeckte Nummer (079 ••• •• 67) auf die QR-Seite. Wer dort «Nummer ändern» tippt,
+   meldet die neue Nummer; hier erscheint sie zum Übernehmen (nie automatisch: auf der QR-Seite ist niemand angemeldet). */
+const personen = () => { const st = window.FWStamm && FWStamm.read(); return st && FWStamm.active(st) ? FWStamm.personen(st).map(x => ({ id: x.id, n: FWStamm.label(x).slice(0, 60) })) : []; };
+const perVon = name => { const k = String(name || '').trim().toLowerCase(); return personen().find(x => x.n.toLowerCase() === k) || null; };
+const telVon = name => { const x = perVon(name); return x && cloud.tel && cloud.tel[x.id] || ''; };
+function namenListe() { const s = new Set(); return personen().filter(x => x.n.length > 1 && !s.has(x.n) && s.add(x.n)).slice(0, 500).map(x => ({ n: x.n, x: FWTel.verdeckt(cloud.tel && cloud.tel[x.id]) })); }
+function telNeu() { return Object.values(cloud.kont || {}).map(k => ({ ...k, p: perVon(k.name) })).filter(k => k.p && cloud.tel && FWTel.norm(k.tel) && FWTel.norm(k.tel) !== FWTel.norm(cloud.tel[k.p.id])); }
+function renderTel() {
+  const L = P() && P().published ? telNeu() : [], el = $('#pTel'); el.hidden = !L.length;
+  el.innerHTML = L.length ? `<b>Neue Telefonnummern gemeldet</b>` + L.map(k => `<div class="tz"><span><b>${esc(k.p.n)}</b><small>${cloud.tel[k.p.id] ? 'bisher ' + esc(FWTel.fmt(cloud.tel[k.p.id])) + ' → ' : 'neu: '}<b>${esc(FWTel.fmt(k.tel))}</b></small></span><button type="button" class="ok" data-tn="${esc(k.p.id)}">In die Liste übernehmen</button><button type="button" data-tm="${esc(k.p.id)}">Per Mail melden</button></div>`).join('') : '';
+}
+$('#pTel').addEventListener('click', async e => {
+  const b = e.target.closest('[data-tn],[data-tm]'); if (!b || !cloud.user) return; const k = telNeu().find(x => x.p.id === (b.dataset.tn || b.dataset.tm)); if (!k) return; const { F, fs } = cloud, neu = FWTel.fmt(k.tel);
+  if (b.dataset.tn) { try { await F.setDoc(F.doc(fs, 'config', 'telefone'), { nr: { [k.p.id]: neu }, upd: Date.now(), by: cloud.user.email }, { merge: true }); msg(`Nummer von ${k.p.n} übernommen`); } catch (x) { fail(x); msg(cloud.err); } return; }
+  const text = `NEUE TELEFONNUMMER\n\nName: ${k.p.n}\nBisher: ${cloud.tel[k.p.id] ? FWTel.fmt(cloud.tel[k.p.id]) : 'keine'}\nNeu: ${neu}\nGemeldet: ${dmy(k.t)} ${hm(k.t)} über die Brandwache «${P().title}»\n`;
+  location.href = `mailto:${(cloud.mailTel || '').split(',').map(a => encodeURIComponent(a.trim()).replace(/%40/g, '@')).join(',')}?subject=${encodeURIComponent('Schadenmeldung Personalien: neue Telefonnummer ' + k.p.n)}&body=${encodeURIComponent(text)}`;
+});
+// Personen oder Nummern geändert: Liste beim offenen Plan nachführen (nur wenn wirklich anders)
+let nlT = null; const nlSig = {};
+function namenNeu() { clearTimeout(nlT); nlT = setTimeout(() => { const id = cur, p = P(); if (!p || !p.published || !p.offen || !cloud.user || !cloud.tel) return; if (nlSig[id] !== JSON.stringify(namenListe())) cloudMeta(id); }, 800); }
+
 function renderQrBox() {
   const p = P(), el = $('#pQr');
   if (!CFG.firebase) { el.hidden = true; return; } el.hidden = false;
@@ -265,7 +287,7 @@ function openAssign(slotA, pos) {
   $('#names').innerHTML = [...new Set([...(fk ? stN : []), ...(DB.names || []).map(n => n.name), ...stN])].filter(Boolean).map(n => `<option value="${esc(n)}">`).join('');
   $('#dAs').showModal(); setTimeout(() => $('#asName').focus(), 50);
 }
-$('#asName').addEventListener('change', () => { const n = (DB.names || []).find(x => x.name === $('#asName').value); if (n && n.tel && !$('#asTel').value) $('#asTel').value = n.tel; });
+$('#asName').addEventListener('change', () => { const n = (DB.names || []).find(x => x.name === $('#asName').value); const t = telVon($('#asName').value) || (n && n.tel) || ''; if (t && !$('#asTel').value) $('#asTel').value = t; });
 $('#fAs').addEventListener('submit', e => {
   if (e.submitter && e.submitter.value !== 'ok') return;
   const name = $('#asName').value.trim(), tel = $('#asTel').value.trim(), p = P();
@@ -324,7 +346,7 @@ function drPlan() {
 function drQr() {
   const p = P(), u = adfUrl(cur);
   return `<div class="qrb"><img src="logo.png" data-fw-logo alt=""><h1>Brandwache: ${esc(p.title)}</h1><p>${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)}${p.ort ? ' · ' + esc(p.ort) : ''}</p>${SP.req(p).length ? `<p>Pro Schicht: <b>${esc(reqText(p))}</b></p>` : ''}${qrSvg(u, 10)}
-    <p><b>1.</b> QR-Code mit dem Handy scannen &nbsp; <b>2.</b> Name und Telefon eingeben &nbsp; <b>3.</b> Freien Slot antippen</p><p class="fuss">${esc(u)}</p></div>`;
+    <p><b>1.</b> QR-Code mit dem Handy scannen &nbsp; <b>2.</b> Name wählen &nbsp; <b>3.</b> Schichten wählen und speichern</p><p class="fuss">${esc(u)}</p></div>`;
 }
 const drQuer = () => DR.q != null ? DR.q : drArt === 'plan' && P().adf > 3;
 function renderDruck() {
@@ -379,11 +401,18 @@ function initCloud() {
     if (window.FWZugriff && FWZugriff.verbinden) await FWZugriff.verbinden(appM, Au).catch(() => {});
     let fs; try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(F) : F.persistentLocalCache({ tabManager: navigator.onLine !== false && F.persistentSingleTabManager ? F.persistentSingleTabManager({}) : F.persistentMultipleTabManager() })) })); } catch (e) { fs = F.getFirestore(app); }
     Object.assign(cloud, { F, fs, Au, auth });
-    await new Promise(res => { let first = true; Au.onAuthStateChanged(auth, u => { cloud.user = u && !u.isAnonymous ? u : null; renderSync(); if (cloud.user && window.FWStamm && !cloud.stamm) cloud.stamm = FWStamm.watch(F, fs, () => {}); if (first) { first = false; res(); } }); });
+    await new Promise(res => { let first = true; Au.onAuthStateChanged(auth, u => { cloud.user = u && !u.isAnonymous ? u : null; renderSync(); if (cloud.user && window.FWStamm && !cloud.stamm) { cloud.stamm = FWStamm.watch(F, fs, () => namenNeu()); telWatch(); } if (first) { first = false; res(); } }); });
   })();
   cloud.ready.catch(() => { cloud.ready = null; });
   return cloud.ready;
 }
+function telWatch() {
+  const { F, fs } = cloud;
+  F.onSnapshot(F.doc(fs, 'config', 'telefone'), d => { cloud.tel = (d.exists() && d.data().nr) || {}; namenNeu(); if (cur && P()) { if (cloud.merge) cloud.merge(); else renderPlan(); } }, () => { cloud.tel = cloud.tel || {}; });
+  F.onSnapshot(F.doc(fs, 'config', 'schaden'), d => { cloud.mailTel = String((d.exists() && d.data().mail && d.data().mail.tel) || ''); }, () => {});
+}
+// Höchstens 3 Sek. auf die Nummern warten, bevor die Namensliste veröffentlicht wird
+const telBereit = async () => { for (let i = 0; i < 30 && !cloud.tel; i++) await new Promise(r => setTimeout(r, 100)); };
 let afterLogin = null;
 async function needLogin(then) {
   try { await initCloud(); } catch (e) { return msg(navigator.onLine ? 'Synchronisation nicht verfügbar.' : 'Keine Internetverbindung.'); }
@@ -400,7 +429,7 @@ $('#fLogin').addEventListener('submit', async e => {
 
 const fail = e => { cloud.err = e && e.code === 'permission-denied' ? 'Kein Zugriff – Firestore-Regeln prüfen' : 'Sync-Fehler: ' + (e && (e.code || e.message)); renderSync(); };
 const PD = id => cloud.F.doc(cloud.fs, 'sp_plaene', id);
-const pubMeta = p => ({ title: p.title, ort: p.ort || '', ver: p.ver || '', note: p.note || '', start: p.start, end: p.end, len: p.len, adf: p.adf, req: SP.req(p), offen: !!p.offen,
+const pubMeta = p => ({ title: p.title, ort: p.ort || '', ver: p.ver || '', note: p.note || '', start: p.start, end: p.end, len: p.len, adf: p.adf, req: SP.req(p), offen: !!p.offen, namen: p.offen ? namenListe() : [],
   eid: p.einsatz ? p.einsatz.el_id || 'fw' + p.einsatz.t : '',   // für das Einsatzdisplay ELW: QR-Code beim richtigen Einsatz (shared/fwelw.js)
   org: CFG.feuerwehr || '', upd: Date.now() });
 
@@ -410,13 +439,14 @@ async function publish() {
   await needLogin(async () => {
     const { F } = cloud; p.offen = true;
     try {
+      await telBereit(); nlSig[id] = JSON.stringify(namenListe());
       await F.setDoc(PD(id), pubMeta(p));
       await Promise.all(Object.entries(p.eintraege).map(([k, e]) => F.setDoc(F.doc(PD(id), 'eintraege', k), { slot: e.slot, pos: e.pos, name: e.name, src: e.src || 'manuell', t: e.t || Date.now() })));
     } catch (e) { p.offen = false; fail(e); return msg(cloud.err); }
     p.published = true; save(); cloudWatch(id); renderPlan(); openQR();
   });
 }
-function cloudMeta(id) { const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; cloud.F.setDoc(PD(id), pubMeta(p)).catch(fail); }
+async function cloudMeta(id) { const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; await telBereit(); if (DB.plaene[id] !== p) return; nlSig[id] = p.offen ? JSON.stringify(namenListe()) : ''; cloud.F.setDoc(PD(id), pubMeta(p)).catch(fail); }
 function cloudPut(id, k, e) { const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; cloud.F.setDoc(cloud.F.doc(PD(id), 'eintraege', k), { slot: e.slot, pos: e.pos, name: e.name, src: 'manuell', t: e.t }).catch(fail); }
 function cloudDel(id, k) { const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; cloud.F.deleteDoc(cloud.F.doc(PD(id), 'eintraege', k)).catch(fail); }
 // Einträge nach einer Planänderung in einem Zug verschieben/entfernen (Selbsteintrag behält uid, damit sich der AdF weiter austragen kann)
@@ -433,20 +463,23 @@ async function cloudDelPlan(id) {
   for (const sub of ['eintraege', 'kontakte']) { const q = await F.getDocs(F.collection(PD(id), sub)); await Promise.all(q.docs.map(d => F.deleteDoc(d.ref))); }
   await F.deleteDoc(PD(id));
 }
-function cloudUnwatch() { cloud.unsubs.forEach(u => u()); cloud.unsubs = []; }
+function cloudUnwatch() { cloud.unsubs.forEach(u => u()); cloud.unsubs = []; cloud.kont = {}; cloud.merge = null; }
 async function cloudWatch(id) {
   cloudUnwatch(); try { await initCloud(); } catch (e) { renderSync(); return; }
   if (!cloud.user || cur !== id) { renderSync(); return; }
-  const { F } = cloud, tels = {}; let ents = null;
+  const { F } = cloud; let ents = null; namenNeu();
+  // Telefon: von Hand gemeldete Nummer dieses AdF, sonst aus der Liste
+  const tel = e => { const k = e.uid && cloud.kont[e.uid]; return (k && k.tel && (!k.name || k.name === e.name) && k.tel) || telVon(e.name); };
   const merge = () => {
     const p = DB.plaene[id]; if (!p || !ents) return;
     const next = {};
-    for (const d of ents) { const e = d.data(), old = p.eintraege[d.id]; next[d.id] = { ...e, tel: (e.uid && tels[e.uid]) || (old && old.tel) || '' }; }
+    for (const d of ents) { const e = d.data(), old = p.eintraege[d.id]; next[d.id] = { ...e, tel: tel(e) || (old && old.name === e.name && old.tel) || '' }; }
     p.eintraege = next; save(); cloud.err = ''; if (cur === id) renderPlan(); renderSync();
   };
+  cloud.merge = merge;
   const o = { includeMetadataChanges: true };
   cloud.unsubs.push(F.onSnapshot(F.collection(PD(id), 'eintraege'), o, q => { ents = q.docs; cloud.pending = q.metadata.hasPendingWrites; merge(); }, fail));
-  cloud.unsubs.push(F.onSnapshot(F.collection(PD(id), 'kontakte'), q => { q.docs.forEach(d => tels[d.id] = d.data().tel || ''); merge(); }, fail));
+  cloud.unsubs.push(F.onSnapshot(F.collection(PD(id), 'kontakte'), q => { cloud.kont = {}; q.docs.forEach(d => { cloud.kont[d.id] = d.data(); }); merge(); }, fail));
 }
 document.addEventListener('click', e => {
   if (e.target.closest('#bPub')) publish();
@@ -458,7 +491,7 @@ function setOffen(v) { needLogin(() => { P().offen = v; save(); cloudMeta(cur); 
 function openQR() {
   const u = adfUrl(cur);
   $('#qrBody').innerHTML = (window.qrcode ? qrSvg(u, 7) : '<p class="err">QR-Modul nicht geladen.</p>') +
-    `<p class="mute" style="margin:8px 0 0">AdF scannen den Code, geben einmal Name und Telefon ein und tippen auf einen freien Slot.</p><p class="mute" style="word-break:break-all;font-size:13px">${esc(u)}</p>`;
+    `<p class="mute" style="margin:8px 0 0">AdF scannen den Code, wählen ihren Namen aus der Liste, dann ihre Schichten, und speichern.</p><p class="mute" style="word-break:break-all;font-size:13px">${esc(u)}</p>`;
   $('#dQR').showModal();
 }
 $('#bQrClose').onclick = () => $('#dQR').close();

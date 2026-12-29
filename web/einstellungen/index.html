@@ -490,6 +490,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <label>Fahrzeug<input name="fz" type="text" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="noch nicht festgelegt"></label>
       <label>Allgemein (Depot, Gebäude, Geräte, Material)<input name="al" type="text" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="noch nicht festgelegt"></label>
       <label>Persönliche Ausrüstung<input name="pa" type="text" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="noch nicht festgelegt"></label>
+      <label>Neue Telefonnummer (Brandwache, «Nummer ändern»)<input name="tel" type="text" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="noch nicht festgelegt"></label>
       <p class="err" id="smErr" role="status"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bSchaden">Adressen speichern</button></div>
     </form>
@@ -603,7 +604,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   <div id="edP">
     <div class="row"><label>Vorname<input name="vorname"></label><label>Name<input name="name"></label></div>
     <div class="row"><label>Grad<input name="grad" list="grade" placeholder="z. B. Kpl"></label><label>Atemschutz-Nr. (freiwillig)<input name="nr" inputmode="numeric" placeholder="z. B. 104"></label></div>
-    <label>Funktion (freiwillig)<input name="fkt" placeholder="z. B. Gruppenführer, Maschinist"></label>
+    <div class="row"><label>Funktion (freiwillig)<input name="fkt" placeholder="z. B. Gruppenführer, Maschinist"></label><label>Telefon (freiwillig)<input name="tel" type="tel" inputmode="tel" maxlength="24" placeholder="z. B. 079 123 45 67"></label></div>
   </div>
   <div id="edM">
     <label>Name<input name="mname" placeholder="z. B. TLF"></label>
@@ -729,7 +730,8 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../einsatzleiter/felder.js?v=38" data-def="1"></script>
 <script src="../shared/fwfbfragen.js?v=2"></script>
 <script src="../shared/fwwerk.js?v=4"></script>
-<script type="module" src="app.js?v=1.49.0&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.50.0&amp;fs=1"></script>
+<script src="../shared/fwtel.js?v=1"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
 </html>

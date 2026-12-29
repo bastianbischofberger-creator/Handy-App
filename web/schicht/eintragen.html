@@ -39,6 +39,11 @@ button:disabled{opacity:.5}
 .slot.past{opacity:.45}
 .slot button{flex:none;min-width:110px}
 .err{color:var(--red);font-weight:600;margin:8px 0}.err:empty{display:none}
+#nmTr button{display:block;width:100%;text-align:left;margin-bottom:6px;background:#fff}#nmTr p{margin:4px 0 8px}#nmFrei{margin-bottom:12px}
+.ich{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:10px;min-height:52px}.ich>:first-child{flex:1 1 150px;overflow-wrap:anywhere}#ich{border-color:var(--ok);background:#e6f3ec;font-size:19px}
+button.klein{min-height:40px;padding:4px 12px;font-size:15px}button.gew{background:#fff;border:2px solid var(--ok);color:var(--ok)}.slot.sel{background:#fdf6e3;margin:0 -8px;padding:10px 8px;border-radius:10px}
+.ende{position:sticky;bottom:0;margin:14px -18px -22px;padding:12px 18px calc(14px + env(safe-area-inset-bottom));background:#fff;border-top:2px solid var(--line);border-radius:0 0 18px 18px}.ende span{display:block;font-size:15px;color:var(--mute);margin-bottom:8px}
+.fertig{border:3px solid var(--ok);border-radius:12px;padding:14px 16px;margin-bottom:10px}.fertig>b{display:block;font:700 28px/1.1 "Barlow Condensed",sans-serif;color:var(--ok);margin-bottom:6px}.fertig ul{margin:8px 0 0;padding-left:20px}.fertig p{margin:10px 0 0;font-weight:600}
 #qBox{margin-bottom:12px}#qList label{display:flex;align-items:center;gap:12px;min-height:50px;margin:0;color:var(--ink);font-size:17px;font-weight:600;border-bottom:1px solid var(--line)}#qList input{width:26px;height:26px;min-height:0;margin:0;flex:none;accent-color:var(--ok)}
 .slot.rq{flex-wrap:wrap}.slot.rq .n{min-width:0}.slot .bs{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%}.slot .bs button{flex:1 1 130px;min-width:0;overflow-wrap:anywhere}.slot .nix{flex:1 1 100%;font-size:14px;color:var(--mute)}
 .note{background:var(--field);border-radius:10px;padding:8px 12px;font-size:15px;margin-bottom:10px}
@@ -51,8 +56,12 @@ button:disabled{opacity:.5}
 
   <section id="sProfile" hidden>
     <p class="mute" style="margin-top:0">Einmal ausfüllen – bleibt auf diesem Handy gespeichert.</p>
-    <label>Grad und Name *<input id="nm" autocomplete="name" placeholder="z. B. Sdt Muster Hans"></label>
-    <label>Telefon (nur für den Verantwortlichen sichtbar)<input id="tel" type="tel" autocomplete="tel" placeholder="079 …"></label>
+    <div id="nmBox"><label><span id="nmL">Name suchen *</span><input id="nm" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
+      <div id="nmTr" aria-live="polite"></div>
+      <button type="button" class="link" id="nmFrei"></button></div>
+    <div class="ich" id="ich" hidden><b id="ichN"></b><button type="button" class="link" id="ichX">Anderer Name</button></div>
+    <div class="ich" id="telBox" hidden><span>Telefon <b id="telX"></b></span><button type="button" class="klein" id="telNeu">Nummer ändern</button></div>
+    <div id="telF" hidden><label><span id="telL">Telefon</span><input id="tel" type="tel" autocomplete="tel" maxlength="24" placeholder="079 …"></label><p class="mute" id="telH" style="margin:-4px 0 12px">Die neue Nummer wird beim Speichern den Verantwortlichen gemeldet.</p></div>
     <div id="qBox" hidden><p class="mute" style="margin:4px 0 6px"><b style="color:var(--ink)">Was trifft auf dich zu?</b><br>Für diese Brandwache werden bestimmte Funktionen gesucht.</p><div id="qList"></div></div>
     <p class="err" id="pErr"></p>
     <button class="pri" id="bSave">Weiter</button>
@@ -65,10 +74,18 @@ button:disabled{opacity:.5}
     <div class="mine" id="mine" hidden></div>
     <p class="err" id="mErr"></p>
     <div id="slots"></div>
+    <div class="ende"><span id="endN"></span><button class="pri" id="bEnd">Speichern und abschliessen</button></div>
+  </section>
+
+  <section id="sDone" hidden>
+    <div class="fertig"><b>✓ Gespeichert</b><span>Danke, <span id="dN"></span>. Du bist eingetragen für:</span><ul id="dL"></ul><p id="dT" hidden>Deine neue Telefonnummer ist gemeldet.</p></div>
+    <p class="mute">Du kannst diese Seite jetzt schliessen.</p>
+    <button id="bMehr" style="width:100%">Schichten ändern oder weitere wählen</button>
   </section>
 </div>
 <script src="config.js?v=1.0.0"></script>
 <script src="plan.js?v=1.1.0"></script>
-<script type="module" src="eintragen.js?v=1.1.0"></script>
+<script src="../shared/fwtel.js?v=1"></script>
+<script type="module" src="eintragen.js?v=1.2.0"></script>
 </body>
 </html>
