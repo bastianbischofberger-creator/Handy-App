@@ -293,8 +293,8 @@ function drawMap(d) {
     if (dr && LT) LT.drawReadOnly(L, map, lay, dr, { noPin: E.lat != null });
     if (E.lat != null) { const pz = 22; L.marker([E.lat, E.lng], { interactive: false, icon: L.divIcon({ className: '', html: `<div style="width:${pz}px;height:${pz}px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c8102e;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.5)"></div>`, iconSize: [pz, pz], iconAnchor: [pz / 2, pz] }) }).addTo(lay); }
     // Geortete Fahrzeuge + Einsatzleiter (Bastian 2026-12-28): nur aktueller Standort, Farbe nach Alter (shared/fwortkarte.js)
-    if (d.ort && window.FWOrtKarte) { const l = FWOrtKarte.liste(d.ort.pos), off = FWOrtKarte.lagen ? FWOrtKarte.lagen(map, l) : {};
-      for (const x of l) L.marker([x.lat, x.lng], { interactive: false, keyboard: false, zIndexOffset: 900, icon: L.divIcon({ className: '', html: FWOrtKarte.html(x, d.ort.cfg, off[x.id]), iconSize: [0, 0] }) }).addTo(lay); }
+    if (d.ort && window.FWOrtKarte) for (const z of FWOrtKarte.zeichen(map, FWOrtKarte.liste(d.ort.pos), d.ort.cfg))
+      L.marker(z.ll, { interactive: false, keyboard: false, zIndexOffset: z.z, icon: L.divIcon({ className: '', html: z.html, iconSize: [0, 0] }) }).addTo(lay);
   };
   drawMap.paint = paint;
   // Ausschnitt nur neu setzen, wenn sich die Skizze räumlich ändert
