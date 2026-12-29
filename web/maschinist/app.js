@@ -12,7 +12,7 @@
    - fahrzeuge[].bp + ad_state/bp-<Fz>-<Fach>   Beladeplan (erfasst in Einstellungen › Fahrzeug bearbeiten)
    - wiki_artikel               Unterlagen = Artikel/PDF mit Kategorie «Maschinisten» (abgelegt nur im Wiki)
    Häkchen der Checklisten bleiben auf dem Gerät (localStorage fw-ma-cl), bis man sie zurücksetzt.
-   Recht «checklisten» (Einstellungen › Rollen): Checklisten erstellen, ändern, löschen. Recht «ortung»: Ortung ein-/ausschalten. Recht «status»: Statusknöpfe. */
+   Recht «checklisten» (Einstellungen › Rollen): Checklisten erstellen, ändern, löschen. Ortung immer an (kein Schalter, Bastian 2026-12-29). Recht «status»: Statusknöpfe. */
 const VERSION = '1.3.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -97,7 +97,7 @@ function start() {
   if (window.FWEinsatz) FWEinsatz.folge(F, fs, (id, E) => { if (id !== S.einsatzId) jWatch(id); S.einsatzId = id; S.einsatz = id ? E : null; if (!id || E) FWMaOrt.einsatz(E); renderEinsatz(); });
   else { S.einsatz = null; renderEinsatz(); }
   F.onSnapshot(F.collection(fs, 'wiki_artikel'), q => { S.docs = q.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => a.titel); renderDocs(); }, () => { S.docs = []; renderDocs(); });
-  if (ls('fw-ma-ort') && S.fzId) ortStart();
+  if (S.fzId) ortStart();   // Ortung immer an (Bastian 2026-12-29: «darf bei Maschinisten nicht deaktivierbar sein»)
 }
 
 /* ---------- Fahrzeug wählen ---------- */
@@ -109,7 +109,7 @@ function renderWahl() {
 $('#fzListe').addEventListener('click', e => {
   const b = e.target.closest('[data-fz]'); if (!b) return;
   const alt = S.fzId; S.fzId = b.dataset.fz; ls('fw-ma-fz', S.fzId); S.wahl = false; S.bildFor = null;
-  if (alt !== S.fzId && ort.an) { ortStop(alt); ortStart(); }
+  if (alt !== S.fzId) { if (ort.an) ortStop(alt); if (started) ortStart(); }
   render(); scrollTo(0, 0);
 });
 $('#fzWechseln').addEventListener('click', () => { S.wahl = true; render(); scrollTo(0, 0); });
@@ -359,7 +359,7 @@ function ortStart() {
   ort.an = true; ort.err = ''; ls('fw-ma-ort', true); wach();
   if (ort.watch == null) ort.watch = navigator.geolocation.watchPosition(p => {
     ort.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) }; ort.err = ''; senden(false); renderOrt();
-  }, e => { ort.err = e.code === 1 ? 'Standort nicht erlaubt. In den Einstellungen des Handys den Standort für Safari erlauben.' : 'Kein GPS-Empfang.'; renderOrt(); },
+  }, e => { ort.err = e.code === 1 ? 'Standort nicht erlaubt – das Fahrzeug wird nicht geortet. iPhone: Einstellungen › Datenschutz & Sicherheit › Ortungsdienste › Safari-Websites «Beim Verwenden der App», danach diese Seite neu laden.' : 'Kein GPS-Empfang – das Fahrzeug wird im Moment nicht geortet.'; renderOrt(); },
   { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
   clearInterval(ort.iv); ort.iv = setInterval(() => senden(false), 30000);
   renderOrt();
@@ -378,23 +378,14 @@ function senden(jetzt) {
     .catch(e => { ort.err = 'Senden ging nicht (' + (e.code || e.message) + ').'; renderOrt(); });
 }
 function renderOrt() {
-  const darfOrt = darf('ortung'), cb = $('#ortAn');
-  cb.checked = ort.an; cb.disabled = !darfOrt;
-  $('#ortTxt').textContent = ort.an ? 'Ortung ein' : 'Ortung aus';
   const st = $('#ortStat');
   st.className = 'ostat' + (ort.err ? ' err' : ort.an ? ' an' : '');
-  st.innerHTML = !darfOrt ? 'Deine Rolle darf die Ortung nicht ein- oder ausschalten.'
-    : ort.err ? `<b>${esc(ort.err)}</b>`
-    : !ort.an ? 'Der Standort wird nicht gesendet.'
-    : !FWMaOrt.erlaubt(S.fzId, FWMaOrt.modus(S.einsatz)) ? '<b>Ortung ein, sendet jetzt aber nicht.</b> Laut Einstellungen › Apps › Maschinist wird dieses Fahrzeug ' + ortWann() + ' gezeigt.'
+  st.innerHTML = ort.err ? `<b>⚠ ${esc(ort.err)}</b>`
+    : !ort.an ? 'Startet, sobald ein Fahrzeug gewählt ist …'
+    : !FWMaOrt.erlaubt(S.fzId, FWMaOrt.modus(S.einsatz)) ? '<b>Sendet jetzt nicht.</b> Laut Einstellungen › Apps › Maschinist wird dieses Fahrzeug ' + ortWann() + ' gezeigt.'
     : !ort.pos ? '<b>Sucht GPS …</b>'
     : `<b>Sendet</b> · Genauigkeit ±${ort.pos.acc} m${ort.ok ? ` · zuletzt gesendet ${hm(ort.ok)}` : ''}${'wakeLock' in navigator ? ' · Bildschirm bleibt an' : ''}`;
 }
-function ortWann() {
-  const g = FWMaOrt.regel(S.fzId), t = [g.einsatz && 'im Einsatz', g.uebung && 'bei Übungen', g.demo && 'im Demo'].filter(Boolean);
-  return g.immer ? 'immer' : t.length ? 'nur ' + t.join(', ').replace(/, ([^,]*)$/, ' und $1') : 'nie';
-}
-$('#ortAn').addEventListener('change', e => { if (e.target.checked) ortStart(); else ortStop(); });
 setInterval(renderOrt, 30000);
 
 render(); boot();

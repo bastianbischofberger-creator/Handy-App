@@ -20,7 +20,8 @@
   'use strict';
   const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const an = () => get('fw-ma-ort') === true && !!get('fw-ma-fz');
+  // Ortung immer an, sobald auf dem Gerät ein Fahrzeug gewählt ist (Bastian 2026-12-29: nicht ausschaltbar)
+  const an = () => !!get('fw-ma-fz');
   const dist = (a, b) => { const R = 6371e3, r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r; return Math.hypot(x, y) * R; };
   /* Wann geortet wird (Bastian 2026-12-28: «Einstellungssache … immer oder nur während Einsatz, Übung/Demo. Und welche Geräte wann»):
      ad_state/ma-cfg.geraete { <Fahrzeug-ID> | el: { immer, einsatz, uebung, demo } }, ohne Eintrag = Einsatz + Übung.
