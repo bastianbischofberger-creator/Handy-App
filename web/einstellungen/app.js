@@ -819,6 +819,7 @@ addEventListener('fw-zugriff', renderPlanR);
    (shared/fwwerk.js). Pro Dienst Name, Adresse, Benutzer, Passwort und die angehakten Ebenen. «Ebenen laden» holt die Liste
    des Dienstes. Das Passwort wird nie ins Feld zurückgeschrieben; leer lassen = gespeichertes behalten. Ändern nur der Administrator. */
 const wkNeuId = () => 'd' + Date.now().toString(36);
+S.wkOpen = new Set();   // geöffnete Felder (nur auf diesem Bildschirm)
 function wkStart() {   // Bearbeitungs-Kopie aus dem Server-Stand
   S.wkE = (window.FWWerk ? FWWerk.dienste(S.wk && (S.wk.dienste || S.wk.url) ? S.wk : null) : []).map(d => ({ ...d, pwNeu: '', hatPw: !!d.pw, verf: null, alt: d.ebenen.slice(), info: '' }));
   S.wkDirty = false;
@@ -831,8 +832,16 @@ function renderWerk() {
   box.innerHTML = S.wkE.map((d, i) => {
     const gew = new Set(d.ebenen.map(e => e.layer));
     const liste = d.verf ? d.verf : d.ebenen.map(e => ({ ...e, titel: e.t }));
+    const offen = S.wkOpen.has(d.id);
+    // Geschlossen: kleines Feld als Übersicht (Name, Karten, Anmeldung); antippen öffnet (Bastian 2026-12-29)
+    const kopf = `<button type="button" data-wk="auf" aria-expanded="${offen}" style="display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0;text-align:left;cursor:pointer;font:inherit;color:inherit">
+        <span style="flex:1;min-width:0"><b style="display:block">${esc(d.name || 'Kartendienst')}</b>
+        <span style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px">${d.ebenen.length ? d.ebenen.map(e => `<span style="border:2px solid ${e.farbe};color:${e.farbe};border-radius:999px;padding:1px 8px;font-size:13px;font-weight:600">${esc(e.t)}</span>`).join('') : '<span class="mute" style="font-size:13px">keine Karten angehakt</span>'}</span>
+        <span class="mute" style="display:block;font-size:12.5px;margin-top:4px">${d.user ? 'mit Anmeldung' : 'ohne Anmeldung'} · ${esc((d.url || '').replace(/^https:\/\//, ''))}</span></span>
+        <span aria-hidden="true" style="font-size:20px;color:#44546a">${offen ? '▾' : '▸'}</span></button>`;
+    if (!offen) return `<div class="wkD" data-wi="${i}" style="border:2px solid #44546a;border-radius:12px;padding:10px 12px;margin-bottom:10px">${kopf}</div>`;
     return `<div class="wkD" data-wi="${i}" style="border:2px solid #44546a;border-radius:12px;padding:12px;margin-bottom:12px">
-      <div class="bar" style="margin:0 0 6px"><b style="flex:1">${esc(d.name || 'Kartendienst')}</b><button type="button" class="danger" data-wk="del">Entfernen</button></div>
+      ${kopf}<div class="bar" style="margin:10px 0 6px;justify-content:flex-end"><button type="button" class="danger" data-wk="del">Entfernen</button></div>
       <label>Name<input data-wf="name" value="${esc(d.name)}" maxlength="60"></label>
       <label>Adresse (WMS)<input data-wf="url" type="url" inputmode="url" spellcheck="false" autocapitalize="off" value="${esc(d.url)}" maxlength="400"></label>
       <label>Benutzer<input data-wf="user" autocomplete="off" spellcheck="false" autocapitalize="off" value="${esc(d.user)}" maxlength="120"></label>
@@ -857,6 +866,7 @@ $('#wkList').addEventListener('change', e => {
 const wkPw = d => d.pwNeu || (d.hatPw ? (FWWerk.dienste(S.wk).find(x => x.id === d.id) || {}).pw || '' : '');
 $('#wkList').addEventListener('click', async e => {
   const b = e.target.closest('[data-wk]'); if (!b) return; const c = b.closest('.wkD'), i = +c.dataset.wi, d = S.wkE[i];
+  if (b.dataset.wk === 'auf') { if (S.wkOpen.has(d.id)) S.wkOpen.delete(d.id); else S.wkOpen.add(d.id); renderWerk(); return; }
   if (b.dataset.wk === 'del') { S.wkE.splice(i, 1); S.wkDirty = true; renderWerk(); return; }
   if (!FWWerk.okUrl(d.url)) { d.info = 'Die Adresse muss mit https:// beginnen.'; renderWerk(); return; }
   d.info = 'Lädt …'; renderWerk();
@@ -868,7 +878,7 @@ $('#wkList').addEventListener('click', async e => {
   } catch (x) { d.info = x && x.status === 401 ? 'Abgelehnt: Benutzer oder Passwort falsch.' : 'Keine Antwort (' + ((x && x.message) || 'Fehler') + '). Adresse und Internet prüfen.'; }
   renderWerk();
 });
-$('#bWkAdd').addEventListener('click', () => { if (!S.wkE) wkStart(); S.wkE.push({ id: wkNeuId(), name: 'Kartendienst', url: '', user: '', pw: '', pwNeu: '', hatPw: false, ebenen: [], verf: null, info: '' }); S.wkDirty = true; renderWerk(); });
+$('#bWkAdd').addEventListener('click', () => { if (!S.wkE) wkStart(); const nid = wkNeuId(); S.wkOpen.add(nid); S.wkE.push({ id: nid, name: 'Kartendienst', url: '', user: '', pw: '', pwNeu: '', hatPw: false, ebenen: [], verf: null, info: '' }); S.wkDirty = true; renderWerk(); });
 $('#bWkUndo').addEventListener('click', () => { wkStart(); $('#wkErr').textContent = ''; renderWerk(); });
 $('#bWkSave').addEventListener('click', async () => {
   const el = $('#wkErr'); el.style.color = ''; if (!S.user || !S.wkE) return;
