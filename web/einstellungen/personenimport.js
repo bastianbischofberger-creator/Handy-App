@@ -138,7 +138,7 @@ function abgleich(LL, alt, tel, gl, O) {
   R1 = R1.filter(([z, , as]) => as && an(z)); R1 = R1.filter(([z]) => { const L = [...lager.values()].find(x => kF(x.von) === kF(`${z.o.name} ${z.o.vorname}`)); if (!L) return true; gib(z, String(L.nr), 'seine frühere Nummer'); return false; });
   const frei = [...lager.values()].filter(x => !gesperrt(x)).map(x => [String(x.nr), x.von]).sort((a, b) => nCmp(a[0], b[0]));
   R1 = R1.filter(([z]) => { const f = frei.shift(); if (!f) return true; gib(z, f[0], f[1] ? `frei von ${f[1]}` : 'frei geworden'); return false; });
-  let naechste = Math.max(0, ...[...nrs.keys(), ...lager.keys()].map(n => /^\d+$/.test(n) ? +n : 0)) + 1; if (naechste === 1) naechste = O.d && O.d.asStart || 1; const ersteNeue = naechste;
+  let naechste = Math.max(0, ...[...nrs.keys(), ...lager.keys()].map(n => /^\d+$/.test(n) ? +n : 0)) + 1; if (naechste === 1) naechste = O.d && O.d.asStart || 101; const ersteNeue = naechste;
   if (O.neu) R1 = R1.filter(([z]) => { gib(z, String(naechste++), 'neue Nummer'); neuN++; return false; }); ohne = R1.map(x => x[0]);
   out.forEach(z => { z.art = !z.x ? 'neu' : z.ae.length || O.aus.has(z.k) ? 'ae' : 'gl'; });
   // ähnliche Namen: nur für neue Personen fragen, verglichen mit der App und den anderen Zeilen

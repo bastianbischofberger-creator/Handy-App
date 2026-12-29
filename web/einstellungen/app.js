@@ -1300,11 +1300,11 @@ $('#bPImp').onclick = () => { if (!fs || !S.user) return msg('Bitte zuerst anmel
 const asFrei = () => Array.isArray(S.d.asFrei) ? S.d.asFrei : [], frPlus = p => p && p.nr && !p.muster ? [...asFrei().filter(x => String(x.nr) !== String(p.nr)), { nr: String(p.nr), seit: Date.now(), von: `${p.name} ${p.vorname}` }] : asFrei();
 function renderAs() {
   const an = S.tab === 'personen'; $('#asBox').hidden = !an; if (!an) return; const m = FWPersImport.sperre(S.d), L = [...asFrei()].sort((a, b) => cmp(String(a.nr), String(b.nr))), P = S.d.personen.filter(p => p.nr && !p.muster).length;
-  $('#asN').textContent = `${P} vergeben${L.length ? `, ${L.length} frei geworden` : ''}`; $('#asSp').value = String(m); if (document.activeElement !== $('#asSt')) $('#asSt').value = S.d.asStart || 1;
+  $('#asN').textContent = `${P} vergeben${L.length ? `, ${L.length} frei geworden` : ''}`; $('#asSp').value = String(m); if (document.activeElement !== $('#asSt')) $('#asSt').value = S.d.asStart || 101;
   $('#asL').innerHTML = L.map(x => { const ab = FWPersImport.freiAb(x.seit, m), zu = ab > Date.now(); return `<li><span class="tx"><b>Nr. ${esc(x.nr)}</b><small>${x.von ? 'früher ' + esc(x.von) + ' · ' : ''}${zu ? 'gesperrt bis ' + FWPersImport.datum(ab) : 'frei für neue AdF'}</small></span>${zu ? `<button type="button" data-n="${esc(x.nr)}">Jetzt freigeben</button>` : ''}</li>`; }).join('') || '<li class="empty">Keine frei gewordenen Nummern.</li>';
 }
 $('#asSp').addEventListener('change', e => { const f = grDarf(); if (f) { msg(f); return renderAs(); } save({ ...S.d, asSperre: +e.target.value }, 'Gespeichert'); });
-$('#asSt').addEventListener('change', e => { const f = grDarf(), n = Math.round(+e.target.value); if (f || !(n >= 1 && n <= 9999)) { msg(f || 'Zahl von 1 bis 9999.'); e.target.value = S.d.asStart || 1; return; } save({ ...S.d, asStart: n }, 'Gespeichert'); });
+$('#asSt').addEventListener('change', e => { const f = grDarf(), n = Math.round(+e.target.value); if (f || !(n >= 1 && n <= 9999)) { msg(f || 'Zahl von 1 bis 9999.'); e.target.value = S.d.asStart || 101; return; } save({ ...S.d, asStart: n }, 'Gespeichert'); });
 $('#asL').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; const f = grDarf(); if (f) return msg(f); save({ ...S.d, asFrei: asFrei().map(x => String(x.nr) === b.dataset.n ? { ...x, seit: 0 } : x) }, 'Freigegeben'); });
 $('#list').addEventListener('click', e => {
   const ed = e.target.closest('[data-e]'), dl = e.target.closest('[data-d]');
