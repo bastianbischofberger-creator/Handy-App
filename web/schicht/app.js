@@ -4,7 +4,7 @@
 (function () {
 'use strict';
 const CFG = window.SP_CONFIG || {};
-const { esc, hm, dm, dmy, dayKey, dur, slots, key, pad } = window.SP;
+const { esc, hm, dm, dmy, dayKey, dur, slots, key, pad, fkts, reqText } = window.SP;
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -77,6 +77,8 @@ $('#dash').addEventListener('click', e => {
 });
 
 /* ---------- Formular ---------- */
+const TAG24 = 24 * 3600000;   // neue Brandwache: Ende = Start + 24 Stunden (Bastian 2026-12-29)
+let fDur = TAG24, fReq = [];
 const LENS = [60, 120, 180, 240, 360, 480, 720];
 let fLen = 180, fLenOther = false, editId = null, fEinsatz = null;
 const toLocal = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -96,14 +98,28 @@ $('#fLenMin').addEventListener('input', () => { fLen = Math.round(+$('#fLenMin')
 $('#fAdfM').onclick = () => { $('#fAdf').value = Math.max(1, (+$('#fAdf').value || 1) - 1); preview(); };
 $('#fAdfP').onclick = () => { $('#fAdf').value = Math.min(20, (+$('#fAdf').value || 0) + 1); preview(); };
 for (const id of ['#fStart', '#fEnd', '#fAdf']) $(id).addEventListener('input', preview);
-$('#fStart').addEventListener('change', () => { // Endzeit mitschieben, wenn sie davor liegt
-  const a = fromLocal($('#fStart').value), b = fromLocal($('#fEnd').value);
-  if (a && (!b || b <= a)) $('#fEnd').value = toLocal(a + 12 * 3600000); preview();
-});
+// Startzeit geändert → Endzeit zählt ab Start neu (24 Stunden, bzw. die von Hand gewählte Dauer)
+$('#fStart').addEventListener('input', () => { const a = fromLocal($('#fStart').value); if (a) { $('#fEnd').value = toLocal(a + fDur); preview(); } });
+$('#fEnd').addEventListener('change', () => { const a = fromLocal($('#fStart').value), b = fromLocal($('#fEnd').value); if (a && b > a) fDur = b - a; });
+/* Anforderungen: pro Funktion, wie viele es pro Schicht braucht */
+function renderReq() {
+  const adf = Math.round(+$('#fAdf').value) || 0, n = fReq.reduce((s, r) => s + r.n, 0), rest = adf - n;
+  $('#fReqInfo').textContent = !n ? 'Keine Anforderung: Alle AdF dürfen sich melden.' : rest > 0 ? `Pro Schicht noch ${rest} AdF ohne Anforderung.` : rest === 0 ? 'Alle Plätze haben eine Anforderung.' : `${-rest} zu viel: Anzahl AdF erhöhen oder Anforderungen senken.`;
+  $('#fReq').innerHTML = fReq.map((r, i) => `<div class="reqz${r.n ? ' an' : ''}"><span>${esc(r.f)}</span><div class="step"><button type="button" data-r="${i}" data-d="-1" aria-label="${esc(r.f)} weniger"${r.n ? '' : ' disabled'}>−</button><b>${r.n}</b><button type="button" data-r="${i}" data-d="1" aria-label="${esc(r.f)} mehr"${rest > 0 ? '' : ' disabled'}>+</button></div></div>`).join('');
+}
+$('#fReq').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; const r = fReq[+b.dataset.r]; r.n = Math.max(0, r.n + +b.dataset.d); preview(); });
+function reqNeu() {
+  const el = $('#fReqNeu'), f = el.value.trim(); if (!f) return el.focus();
+  if (fReq.some(r => r.f.toLowerCase() === f.toLowerCase())) return msg(`«${f}» steht schon in der Liste.`);
+  const voll = fReq.reduce((s, r) => s + r.n, 0) >= (+$('#fAdf').value || 0);
+  fReq.push({ f, n: voll ? 0 : 1 }); el.value = ''; preview();
+}
+$('#bReqNeu').onclick = reqNeu;
+$('#fReqNeu').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reqNeu(); } });
 
 function readForm() {
   return { title: $('#fName').value.trim(), ort: $('#fOrt').value.trim(), ver: $('#fVer').value.trim(), note: $('#fNote').value.trim(),
-    start: fromLocal($('#fStart').value), end: fromLocal($('#fEnd').value), len: fLen, adf: Math.round(+$('#fAdf').value) || 0,
+    start: fromLocal($('#fStart').value), end: fromLocal($('#fEnd').value), len: fLen, adf: Math.round(+$('#fAdf').value) || 0, req: fReq.filter(r => r.n > 0).map(r => ({ f: r.f, n: r.n })),
     einsatz: fEinsatz ? { t: fEinsatz.t, bez: fEinsatz.bez, ...(fEinsatz.el_id ? { el_id: fEinsatz.el_id } : {}) } : null };
 }
 function check(f) {
@@ -113,15 +129,18 @@ function check(f) {
   if (f.end - f.start > 14 * 86400000) return 'Maximal 14 Tage.';
   if (!(f.len >= 15)) return 'Schichtlänge mindestens 15 Minuten.';
   if (!(f.adf >= 1 && f.adf <= 20)) return 'Anzahl AdF zwischen 1 und 20.';
+  if (SP.req(f).reduce((s, r) => s + r.n, 0) > f.adf) return `Mehr Anforderungen als AdF pro Schicht (${f.adf}).`;
   if ((f.end - f.start) / (f.len * 60000) > SP.MAX_SLOTS) return `Zu viele Schichten (max. ${SP.MAX_SLOTS}).`;
   return '';
 }
 function preview() {
+  renderReq();
   const f = readForm(), err = check(f), el = $('#fPrev');
   el.classList.toggle('bad', !!err);
   if (err) { el.textContent = err; return; }
   const sl = slots(f), last = sl[sl.length - 1], short = (last.b - last.a) / 60000 < f.len;
   el.innerHTML = `${sl.length} Schichten à ${dur(f.len)} · ${f.adf} AdF pro Schicht = <b>${sl.length * f.adf} Einsätze</b> · total ${dur(Math.round((f.end - f.start) / 60000))}` +
+    (SP.req(f).length ? `<br><span class="mute" style="font-weight:500">Pro Schicht: ${esc(reqText(f))}</span>` : '') +
     (short ? `<br><span class="mute" style="font-weight:500">Letzte Schicht ist kürzer: ${hm(last.a)}–${hm(last.b)} (${dur((last.b - last.a) / 60000)})</span>` : '');
 }
 function openForm(id) {
@@ -134,7 +153,9 @@ function openForm(id) {
   $('#fName').value = p ? p.title : E ? brandwacheName(E.bez) : ''; $('#fOrt').value = p ? p.ort : E ? (E.adr || '') : '';
   $('#fVer').value = p ? p.ver : E ? (E.el || '') : ''; $('#fNote').value = p ? p.note : '';
   renderEin();
-  $('#fStart').value = toLocal(p ? p.start : nextHour); $('#fEnd').value = toLocal(p ? p.end : nextHour + 12 * 3600000);
+  $('#fStart').value = toLocal(p ? p.start : nextHour); $('#fEnd').value = toLocal(p ? p.end : nextHour + TAG24); fDur = p ? p.end - p.start : TAG24;
+  fReq = SP.FKT.map(f => ({ f, n: 0 })); for (const r of SP.req(p)) { const x = fReq.find(y => y.f === r.f); if (x) x.n = r.n; else fReq.push({ f: r.f, n: r.n }); }
+  $('#fReqNeu').value = '';
   fLen = p ? p.len : 180; fLenOther = !LENS.includes(fLen); $('#fAdf').value = p ? p.adf : 2; $('#fErr').textContent = '';
   renderLenChips(); preview(); show('vForm'); if (!p) setTimeout(() => $('#fName').focus(), 50);
 }
@@ -155,14 +176,27 @@ $('#bFSave').onclick = () => {
     const id = uid(); DB.plaene[id] = { ...f, created: Date.now(), eintraege: {}, published: false, offen: false }; save(); go('plan', id); return;
   }
   const p = DB.plaene[editId], test = { ...p, ...f };
-  const lost = Object.entries(p.eintraege).filter(([, e]) => !fits(test, e));
-  const apply = () => {
-    Object.assign(p, f); for (const [k] of lost) { delete p.eintraege[k]; cloudDel(editId, k); }
-    save(); cloudMeta(editId); go('plan', editId);
+  const { next, lost } = umsetzen(p, test);
+  const tun = () => {
+    const alt = p.eintraege, id = editId; Object.assign(p, f); p.eintraege = next;
+    save(); cloudMeta(id); cloudUmsetzen(id, alt, next); go('plan', id);
   };
-  if (lost.length) confirmBox('Einträge fallen weg', `${lost.length} eingetragene AdF passen nicht mehr in die neuen Schichten (${lost.map(([, e]) => e.name).join(', ')}) und werden entfernt.`, apply, 'Trotzdem speichern');
+  const apply = () => p.published && !cloud.user ? needLogin(tun) : tun();
+  if (lost.length) confirmBox('Einträge fallen weg', `${lost.length} eingetragene AdF passen nicht mehr in die neuen Schichten oder Anforderungen (${lost.map(([, e]) => e.name).join(', ')}) und werden entfernt.`, apply, 'Trotzdem speichern');
   else apply();
 };
+
+/* Plan geändert: bestehende Einträge behalten ihre Funktion, auch wenn die Positionen neu verteilt sind.
+   Wer keinen passenden Platz mehr hat, nimmt einen Platz ohne Anforderung; gibt es keinen, fällt der Eintrag weg (mit Rückfrage). */
+function umsetzen(p, neu) {
+  const next = {}, lost = [], A = fkts(p), N = fkts(neu), ok = new Set(slots(neu).map(s => s.a)), rest = [];
+  const setz = (e, pos) => { next[key(e.slot, pos)] = { ...e, pos }; };
+  const frei = (e, f) => { for (let i = 1; i <= neu.adf; i++) if (N[i - 1] === f && !next[key(e.slot, i)]) return i; return 0; };
+  for (const x of Object.entries(p.eintraege || {})) { const e = x[1];
+    if (!ok.has(e.slot)) lost.push(x); else if (e.pos <= neu.adf && N[e.pos - 1] === (A[e.pos - 1] || '')) setz(e, e.pos); else rest.push(x); }
+  for (const x of rest) { const e = x[1], i = frei(e, A[e.pos - 1] || '') || frei(e, ''); if (i) setz(e, i); else lost.push(x); }
+  return { next, lost };
+}
 
 /* ---------- Plan anzeigen ---------- */
 function renderPlan() {
@@ -172,6 +206,7 @@ function renderPlan() {
   $('#pMeta').innerHTML = [
     `<span><b>${dm(p.start)} ${hm(p.start)}</b> bis <b>${dayKey(p.start) === dayKey(p.end) ? '' : dm(p.end) + ' '}${hm(p.end)}</b></span>`,
     p.ort && `<span>Ort: <b>${esc(p.ort)}</b></span>`, p.ver && `<span>Verantwortlich: <b>${esc(p.ver)}</b></span>`, p.einsatz && `<span>Einsatz: <b>${esc(p.einsatz.bez)}</b></span>`,
+    SP.req(p).length && `<span style="flex-basis:100%">Pro Schicht: <b>${esc(reqText(p))}</b></span>`,
     p.note && `<span style="flex-basis:100%">Hinweis: <b>${esc(p.note)}</b></span>`].filter(Boolean).join('');
   $('#pStats').innerHTML = [['Schichten', `${s.sl.length} × ${dur(p.len)}`], ['AdF pro Schicht', p.adf], ['Besetzt', `${s.n} / ${s.tot}`],
     ['Noch offen', s.tot - s.n], ['Personen', s.pers], ['Personenstunden', (Math.round(s.min / 6) / 10).toString().replace('.0', '')]]
@@ -188,15 +223,15 @@ function renderQrBox() {
 }
 function renderSlots() {
   const p = P(); if (!p) return;
-  const now = Date.now(), byKey = p.eintraege; let lastDay = null, h = '';
+  const now = Date.now(), byKey = p.eintraege, FK = fkts(p); let lastDay = null, h = '';
   for (const s of slots(p)) {
     const dk = dayKey(s.a); if (dk !== lastDay) { h += `<div class="day">${dm(s.a)} ${new Date(s.a).getFullYear()}</div>`; lastDay = dk; }
     const cls = s.b <= now ? ' past' : s.a <= now ? ' now' : '';
     let pos = '';
     for (let i = 1; i <= p.adf; i++) {
-      const e = byKey[key(s.a, i)];
-      pos += e ? `<span class="p">${esc(e.name)}${e.tel ? ` <small>${esc(e.tel)}</small>` : ''}${e.src === 'qr' ? '<span class="src" title="Selbst eingetragen per QR">QR</span>' : ''}<button data-del="${key(s.a, i)}" title="Entfernen" aria-label="Entfernen">×</button></span>`
-        : `<button class="p free" data-add="${s.a}" data-pos="${i}">+ frei</button>`;
+      const e = byKey[key(s.a, i)], fk = FK[i - 1];
+      pos += e ? `<span class="p">${fk ? `<span class="fk">${esc(fk)}</span>` : ''}${esc(e.name)}${e.tel ? ` <small>${esc(e.tel)}</small>` : ''}${e.src === 'qr' ? '<span class="src" title="Selbst eingetragen per QR">QR</span>' : ''}<button data-del="${key(s.a, i)}" title="Entfernen" aria-label="Entfernen">×</button></span>`
+        : `<button class="p free" data-add="${s.a}" data-pos="${i}">+ ${fk ? esc(fk) : 'frei'}</button>`;
     }
     h += `<div class="slot${cls}"><div class="t">${hm(s.a)}–${hm(s.b)}<small>${dur((s.b - s.a) / 60000)}</small></div><div class="pos">${pos}</div></div>`;
   }
@@ -212,14 +247,22 @@ $('#pSlots').addEventListener('click', e => {
 
 /* ---------- Von Hand eintragen ---------- */
 let asTarget = null;
+// Passt die Person (Grunddaten: Grad, Funktion, Atemschutz-Nr.) zur Anforderung? Nur für die Reihenfolge der Vorschläge, nichts wird gesperrt
+function passt(x, f) {
+  const t = String(x.fkt || '').toLowerCase();
+  if (f === 'Kader') return !!x.grad && !['Rekr', 'Sdt', 'Gfr'].includes(x.grad);
+  if (f === 'Atemschutz') return !!x.nr || t.includes('atemschutz');
+  return t.includes(f.toLowerCase());
+}
 function openAssign(slotA, pos) {
   const p = P(), s = slots(p).find(x => x.a === slotA);
   asTarget = { slotA, pos };
-  $('#asSlot').textContent = `${dm(s.a)} ${hm(s.a)}–${hm(s.b)} · Position ${pos} von ${p.adf}`;
+  $('#asSlot').textContent = `${dm(s.a)} ${hm(s.a)}–${hm(s.b)} · Position ${pos} von ${p.adf}${fkts(p)[pos - 1] ? ' · gesucht: ' + fkts(p)[pos - 1] : ''}`;
   $('#asName').value = ''; $('#asTel').value = ''; $('#asErr').textContent = '';
   // zuletzt eingetragene Namen (mit Telefon) zuerst, dann die Personen aus Einstellungen › Grunddaten
-  const st = window.FWStamm && FWStamm.read(), stN = st && FWStamm.active(st) ? FWStamm.personen(st).map(FWStamm.label) : [];
-  $('#names').innerHTML = [...new Set([...(DB.names || []).map(n => n.name), ...stN])].filter(Boolean).map(n => `<option value="${esc(n)}">`).join('');
+  const st = window.FWStamm && FWStamm.read(), fk = fkts(p)[pos - 1],
+    stP = st && FWStamm.active(st) ? FWStamm.personen(st) : [], stN = [...stP.filter(x => fk && passt(x, fk)), ...stP].map(FWStamm.label);
+  $('#names').innerHTML = [...new Set([...(fk ? stN : []), ...(DB.names || []).map(n => n.name), ...stN])].filter(Boolean).map(n => `<option value="${esc(n)}">`).join('');
   $('#dAs').showModal(); setTimeout(() => $('#asName').focus(), 50);
 }
 $('#asName').addEventListener('change', () => { const n = (DB.names || []).find(x => x.name === $('#asName').value); if (n && n.tel && !$('#asTel').value) $('#asTel').value = n.tel; });
@@ -240,11 +283,12 @@ $('#fAs').addEventListener('submit', e => {
 /* ---------- Teilen als Text ---------- */
 function planText(p) {
   const L = [`BRANDWACHE: ${p.title}`, p.einsatz && `Einsatz: ${p.einsatz.bez}`, p.ort && `Ort: ${p.ort}`, `${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)}`, p.ver && `Verantwortlich: ${p.ver}`, p.note && `Hinweis: ${p.note}`].filter(Boolean);
+  if (SP.req(p).length) L.push('Pro Schicht: ' + reqText(p));
   L.push('');
-  let lastDay = null;
+  const FK = fkts(p); let lastDay = null;
   for (const s of slots(p)) {
     if (dayKey(s.a) !== lastDay) { L.push(`— ${dm(s.a)} —`); lastDay = dayKey(s.a); }
-    const n = []; for (let i = 1; i <= p.adf; i++) { const e = p.eintraege[key(s.a, i)]; n.push(e ? e.name : 'FREI'); }
+    const n = []; for (let i = 1; i <= p.adf; i++) { const e = p.eintraege[key(s.a, i)]; n.push((FK[i - 1] ? FK[i - 1] + ': ' : '') + (e ? e.name : 'FREI')); }
     L.push(`${hm(s.a)}–${hm(s.b)}: ${n.join(', ')}`);
   }
   if (p.published && p.offen) L.push('', 'Selbst eintragen: ' + adfUrl(cur));
@@ -256,10 +300,14 @@ $('#bShare').onclick = async () => {
   try { await navigator.clipboard.writeText(t); msg('Plan als Text kopiert – z. B. in WhatsApp einfügen.'); } catch (e) { msg('Kopieren nicht möglich.'); }
 };
 
-/* ---------- Drucken / PDF ---------- */
-$('#bPrint').onclick = () => {
-  const p = P(), w = window.open('', '_blank'); if (!w) return msg('Pop-up wurde blockiert.');
-  const s = stats(p); let lastDay = null, rows = '';
+/* ---------- Drucken / PDF ----------
+   Vorschau in der App statt in einem neuen Fenster (Bastian 2026-12-29: auf dem iPad kam man nicht mehr zurück).
+   Blattgrösse A4/A3 und Hoch-/Querformat wählbar, auf diesem Gerät gemerkt; A3 druckt alles 1,4-mal grösser. */
+const FORM = { A4: [210, 297], A3: [297, 420] };
+let DR = { g: 'A4', q: null }; try { DR = { ...DR, ...JSON.parse(localStorage.getItem('schicht-druck') || '{}') }; } catch (e) {}
+let drArt = 'plan';
+function drPlan() {
+  const p = P(), s = stats(p), FK = fkts(p); let lastDay = null, rows = '';
   for (const x of s.sl) {
     if (dayKey(x.a) !== lastDay) { rows += `<tr class="d"><td colspan="${p.adf + 1}">${dm(x.a)} ${new Date(x.a).getFullYear()}</td></tr>`; lastDay = dayKey(x.a); }
     rows += `<tr><td class="t">${hm(x.a)}–${hm(x.b)}</td>`;
@@ -267,20 +315,44 @@ $('#bPrint').onclick = () => {
     rows += '</tr>';
   }
   const qr = p.published && p.offen && window.qrcode ? `<div class="qr">${qrSvg(adfUrl(cur), 4)}<p>Selbst eintragen:<br>QR-Code scannen</p></div>` : '';
-  w.document.write(`<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><title>Schichtplan ${esc(p.title)}</title><style>
-    @page{size:A4 ${p.adf > 3 ? 'landscape' : 'portrait'};margin:14mm}body{font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#111;margin:0}
-    header{display:flex;gap:14px;align-items:center;border-bottom:3px solid #c8102e;padding-bottom:8px;margin-bottom:10px}header img{width:60px}header div{flex:1}
-    h1{font-size:22px;margin:0}p{margin:2px 0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 7px;text-align:left;vertical-align:top;height:30px}
-    th{background:#eee}td.t{white-space:nowrap;font-weight:bold;width:95px}tr.d td{background:#c8102e;color:#fff;font-weight:bold;height:auto}small{color:#444}
-    .qr{text-align:center;font-size:11px}.qr svg{width:90px;height:90px}tr{page-break-inside:avoid}</style></head><body>
-    <header><img src="${new URL('logo.png', location.href).href}" alt=""><div><h1>Brandwache: ${esc(p.title)}</h1>
-    <p>${dm(p.start)} ${dmy(p.start)} ${hm(p.start)} – ${dmy(p.end)} ${hm(p.end)} · ${s.sl.length} Schichten à ${dur(p.len)} · ${p.adf} AdF</p>
+  return `<header><img src="logo.png" data-fw-logo alt=""><div><h1>Brandwache: ${esc(p.title)}</h1>
+    <p>${dm(p.start).slice(0, 2)} ${dmy(p.start)} ${hm(p.start)} – ${dm(p.end).slice(0, 2)} ${dmy(p.end)} ${hm(p.end)} · ${s.sl.length} Schichten à ${dur(p.len)} · ${p.adf} AdF</p>
     ${p.einsatz ? `<p>Einsatz: <b>${esc(p.einsatz.bez)}</b></p>` : ''}${p.ort ? `<p>Ort: <b>${esc(p.ort)}</b></p>` : ''}${p.ver ? `<p>Verantwortlich: <b>${esc(p.ver)}</b></p>` : ''}${p.note ? `<p>Hinweis: ${esc(p.note)}</p>` : ''}</div>${qr}</header>
-    <table><thead><tr><th>Zeit</th>${Array.from({ length: p.adf }, (_, i) => `<th>AdF ${i + 1}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
-    <p style="margin-top:8px;color:#666;font-size:10px">${esc(CFG.feuerwehr || '')} · Stand ${dmy(Date.now())} ${hm(Date.now())} · Besetzt ${s.n}/${s.tot}</p>
-    </body></html>`);
-  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 500);
-};
+    <table><thead><tr><th class="t">Zeit</th>${FK.map((f, i) => `<th>${f ? esc(f) : 'AdF ' + (i + 1)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+    <p class="fuss">${esc(CFG.feuerwehr || '')} · Stand ${dmy(Date.now())} ${hm(Date.now())} · Besetzt ${s.n}/${s.tot}</p>`;
+}
+function drQr() {
+  const p = P(), u = adfUrl(cur);
+  return `<div class="qrb"><img src="logo.png" data-fw-logo alt=""><h1>Brandwache: ${esc(p.title)}</h1><p>${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)}${p.ort ? ' · ' + esc(p.ort) : ''}</p>${SP.req(p).length ? `<p>Pro Schicht: <b>${esc(reqText(p))}</b></p>` : ''}${qrSvg(u, 10)}
+    <p><b>1.</b> QR-Code mit dem Handy scannen &nbsp; <b>2.</b> Name und Telefon eingeben &nbsp; <b>3.</b> Freien Slot antippen</p><p class="fuss">${esc(u)}</p></div>`;
+}
+const drQuer = () => DR.q != null ? DR.q : drArt === 'plan' && P().adf > 3;
+function renderDruck() {
+  const quer = drQuer(), [k, l] = FORM[DR.g] || FORM.A4, B = quer ? l : k, H = quer ? k : l, bl = $('#drBlatt');
+  document.querySelectorAll('#vDruck [data-g]').forEach(b => { b.classList.toggle('on', b.dataset.g === DR.g); b.setAttribute('aria-pressed', b.dataset.g === DR.g); });
+  document.querySelectorAll('#vDruck [data-q]').forEach(b => { const on = !!b.dataset.q === quer; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $('#drSeite').textContent = `@page{size:${DR.g} ${quer ? 'landscape' : 'portrait'};margin:12mm}`;
+  bl.style.cssText = `width:${B - 24}mm;font-size:${DR.g === 'A3' ? 17 : 12}px`; $('#drPapier').style.cssText = `width:${B}mm;min-height:${H}mm;padding:12mm`;
+  if (window.FWPlattform && FWPlattform.logo && FWPlattform.logo()) bl.querySelectorAll('img[data-fw-logo]').forEach(i => { i.src = FWPlattform.logo(); });
+  const mm = 96 / 25.4, z = Math.min(1, ($('#drFl').clientWidth - 24) / (B * mm)), n = Math.max(1, Math.ceil((bl.offsetHeight / mm - 1) / (H - 24)));
+  const pp = $('#drPapier'); pp.style.transform = `scale(${z})`; pp.style.marginBottom = `${-(1 - z) * pp.offsetHeight}px`; pp.style.marginLeft = `${Math.max(0, ($('#drFl').clientWidth - 24 - B * mm * z) / 2)}px`;
+  $('#drInfo').textContent = `${DR.g} ${quer ? 'quer' : 'hoch'} · ${n === 1 ? '1 Seite' : 'ca. ' + n + ' Seiten'}`;
+}
+function openDruck(art) { drArt = art; $('#drBlatt').innerHTML = art === 'qr' ? drQr() : drPlan(); $('#vDruck').hidden = false; document.documentElement.classList.add('druck'); $('#drFl').scrollTop = 0; renderDruck(); $('#drZu').focus();
+  history.pushState({ druck: 1 }, '', location.href); }
+function zuDruck() { $('#vDruck').hidden = true; $('#drBlatt').innerHTML = ''; document.documentElement.classList.remove('druck'); }
+// «Zurück» in der App, Wischen/Zurück-Taste und Esc schliessen nur die Vorschau
+$('#drZu').onclick = () => { if (history.state && history.state.druck) history.back(); else zuDruck(); };
+addEventListener('popstate', () => { if (!$('#vDruck').hidden) zuDruck(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#vDruck').hidden) $('#drZu').click(); });
+addEventListener('resize', () => { if (!$('#vDruck').hidden) renderDruck(); });
+$('#vDruck').addEventListener('click', e => {
+  const b = e.target.closest('[data-g],[data-q]'); if (!b) return;
+  if (b.dataset.g) DR.g = b.dataset.g; else DR.q = !!b.dataset.q;
+  try { localStorage.setItem('schicht-druck', JSON.stringify(DR)); } catch (x) {} renderDruck();
+});
+$('#drGo').onclick = () => window.print();
+$('#bPrint').onclick = () => openDruck('plan');
 
 /* ---------- Löschen ---------- */
 $('#bDel').onclick = () => confirmBox('Plan löschen?', `«${P().title}» mit allen Einträgen löschen? Das kann nicht rückgängig gemacht werden.`, async () => {
@@ -328,7 +400,7 @@ $('#fLogin').addEventListener('submit', async e => {
 
 const fail = e => { cloud.err = e && e.code === 'permission-denied' ? 'Kein Zugriff – Firestore-Regeln prüfen' : 'Sync-Fehler: ' + (e && (e.code || e.message)); renderSync(); };
 const PD = id => cloud.F.doc(cloud.fs, 'sp_plaene', id);
-const pubMeta = p => ({ title: p.title, ort: p.ort || '', ver: p.ver || '', note: p.note || '', start: p.start, end: p.end, len: p.len, adf: p.adf, offen: !!p.offen, org: CFG.feuerwehr || '', upd: Date.now() });
+const pubMeta = p => ({ title: p.title, ort: p.ort || '', ver: p.ver || '', note: p.note || '', start: p.start, end: p.end, len: p.len, adf: p.adf, req: SP.req(p), offen: !!p.offen, org: CFG.feuerwehr || '', upd: Date.now() });
 
 /* Plan freigeben: Plan + bisherige Einträge hochladen */
 async function publish() {
@@ -345,6 +417,15 @@ async function publish() {
 function cloudMeta(id) { const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; cloud.F.setDoc(PD(id), pubMeta(p)).catch(fail); }
 function cloudPut(id, k, e) { const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; cloud.F.setDoc(cloud.F.doc(PD(id), 'eintraege', k), { slot: e.slot, pos: e.pos, name: e.name, src: 'manuell', t: e.t }).catch(fail); }
 function cloudDel(id, k) { const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; cloud.F.deleteDoc(cloud.F.doc(PD(id), 'eintraege', k)).catch(fail); }
+// Einträge nach einer Planänderung in einem Zug verschieben/entfernen (Selbsteintrag behält uid, damit sich der AdF weiter austragen kann)
+function cloudUmsetzen(id, alt, next) {
+  const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; const { F, fs } = cloud, R = k => F.doc(PD(id), 'eintraege', k);
+  const weg = Object.keys(alt).filter(k => !next[k]), neu = Object.entries(next).filter(([k, e]) => alt[k] !== e && JSON.stringify(alt[k]) !== JSON.stringify(e));
+  if (!weg.length && !neu.length) return;
+  const dat = e => ({ slot: e.slot, pos: e.pos, name: e.name, src: e.src || 'manuell', t: e.t || Date.now(), ...(e.uid ? { uid: e.uid } : {}) });
+  if (F.writeBatch && weg.length + neu.length <= 450) { const b = F.writeBatch(fs); for (const k of weg) b.delete(R(k)); for (const [k, e] of neu) b.set(R(k), dat(e)); b.commit().catch(fail); return; }
+  for (const k of weg) F.deleteDoc(R(k)).catch(fail); for (const [k, e] of neu) F.setDoc(R(k), dat(e)).catch(fail);
+}
 async function cloudDelPlan(id) {
   await initCloud(); const { F } = cloud;
   for (const sub of ['eintraege', 'kontakte']) { const q = await F.getDocs(F.collection(PD(id), sub)); await Promise.all(q.docs.map(d => F.deleteDoc(d.ref))); }
@@ -380,15 +461,7 @@ function openQR() {
 }
 $('#bQrClose').onclick = () => $('#dQR').close();
 $('#bQrCopy').onclick = async () => { try { await navigator.clipboard.writeText(adfUrl(cur)); msg('Link kopiert.'); } catch (e) { msg('Kopieren nicht möglich.'); } };
-$('#bQrPrint').onclick = () => {
-  const p = P(), u = adfUrl(cur), w = window.open('', '_blank'); if (!w || !window.qrcode) return;
-  w.document.write(`<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><title>Brandwache eintragen</title><style>body{font-family:Helvetica,Arial,sans-serif;text-align:center;margin:40px}
-    h1{font-size:32px;margin:10px 0}p{font-size:18px}svg{width:340px;height:340px}img{width:110px}</style></head><body>
-    <img src="${new URL('logo.png', location.href).href}" alt=""><h1>Brandwache: ${esc(p.title)}</h1><p>${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)}${p.ort ? ' · ' + esc(p.ort) : ''}</p>${qrSvg(u, 10)}
-    <p><b>1.</b> QR-Code mit dem Handy scannen &nbsp; <b>2.</b> Name und Telefon eingeben &nbsp; <b>3.</b> Freien Slot antippen</p><p style="font-size:13px;color:#555">${esc(u)}</p>
-    </body></html>`);
-  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 500);
-};
+$('#bQrPrint').onclick = () => { if (!window.qrcode) return; $('#dQR').close(); openDruck('qr'); };
 
 /* ---------- Sync-Anzeige ---------- */
 function renderSync() {

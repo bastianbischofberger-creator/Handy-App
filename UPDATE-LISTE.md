@@ -25,6 +25,23 @@ Alles hier wird beim nächsten Update gemeinsam aufgeschaltet (Zweig `naechstes-
   - Läuft nur auf dem eigenen Gerät, nichts geht an den Server; echte Daten bleiben unverändert; gelb-schwarzer Rahmen + «DEMO beenden»
 - **Musterpläne** in der Kachel «Einsatzpläne» (6 erfundene Objekte mit PDF), auch im Demo verwendet
 
+## Merkliste Schadenmeldung (29.12.2026)
+
+- [ ] **Klären, wohin die Schadenmeldungen gehen** – E-Mail-Adresse pro Rubrik (Fahrzeug, Allgemein, Persönliche Ausrüstung) festlegen und in Einstellungen › Schadenmeldung eintragen. Bis dahin leer.
+- [ ] **E-Mail-Versand auf dem Server einrichten** – Meldung samt Fotos direkt vom Server verschicken statt über die Mail-App des Geräts (in `web/schaden/config.js` ist `sendUrl` dafür vorbereitet; der Server soll die Empfänger selbst aus `config/schaden` lesen, nicht vom Gerät übernehmen).
+- [x] Schadenmeldung 1.2.0: Telefon und Kilometerstand entfernt, Empfänger pro Rubrik in den Einstellungen (1.48.0, Firestore `config/schaden`, keine neuen Regeln nötig)
+
+## Hintergründe und Karte (29.12.2026)
+
+- [x] Einstellungen 1.49.0: Hintergründe nur noch mit eigenen Bildern, gezeichnete Motive entfernt; Titel mit Datum als Vorlagen (Silvester, Halloween …, änder- und löschbar, Ostern/Advent jedes Jahr berechnet); Vorschau pro Bild; Felder auf-/zuklappbar
+- [x] Geortete Fahrzeuge: Gruppe auf der Karte ohne weissen Kasten
+
+## Schichtplanung 1.2.0 (29.12.2026)
+
+- [x] Endzeit = Startzeit + 24 Stunden (von Hand änderbar); Anforderungen pro Schicht (Kader, Maschinist, Atemschutz, eigene Funktionen) mit Anzahl, auch auf der QR-Seite, im Text und im Ausdruck. Keine neuen Firestore-Regeln nötig.
+- [x] 1.3.0: Druckvorschau in der App mit «Zurück», Blattgrösse A4/A3, Hoch-/Querformat (vorher neues Fenster, auf dem iPad ohne Rückweg)
+- [ ] Gleiches Fenster-Problem beim Drucken noch in Wassertransport, Einsatzbilder und Mehrfachereignisse (Einchecken-Blatt)
+
 ## Geplant
 
 - **Neue Kachel «Einsatzpläne» auf der Startseite** – Testversion aufgeschaltet 26.11. ✓ (nur Testdaten; Firestore-Regeln «Einsatzpläne» müssen in der Konsole veröffentlicht werden)

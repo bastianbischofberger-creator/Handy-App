@@ -4,7 +4,7 @@
 <script src="../shared/fwdemo.js?v=9" data-dz></script>
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
-<script src="../shared/fwzugriff.js?v=47" data-app="schicht"></script>
+<script src="../shared/fwzugriff.js?v=48" data-app="schicht"></script>
 <script src="../shared/fwplattform.js?v=14"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -73,6 +73,11 @@ input[type=datetime-local]::-webkit-date-and-time-value{text-align:left}
 .prev.bad{border-color:var(--red);color:var(--red)}
 .step{display:flex;align-items:center;gap:6px;margin-top:4px}
 .step button{width:52px;font-size:22px;padding:0}.step input{text-align:center;font:700 22px "Barlow Condensed",sans-serif;margin:0}
+.req{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 14px}.req>b{display:block}.req>.mute{font-size:14.5px}
+.reqz{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.reqz>span{flex:1;font-weight:600;overflow-wrap:anywhere}.reqz .step{margin:0}
+.reqz .step b{min-width:34px;text-align:center;font:700 22px "Barlow Condensed",sans-serif}.reqz.an>span{color:var(--red)}
+.reqneu{display:flex;gap:8px;margin-top:10px}.reqneu input{margin:0;flex:1}
+.p .fk{font-size:12px;font-weight:700;border:1px solid currentColor;border-radius:4px;padding:0 5px;color:var(--mute)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .chips button{min-height:42px;padding:6px 12px;font-weight:500}
 .chips button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
@@ -110,6 +115,24 @@ dialog h2{margin-bottom:6px}
 #msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:20;max-width:90vw}
 #msg:empty{display:none}
 .top .sync{color:#fff}
+/* Druckvorschau: Blatt immer hell, Masse in em, damit A3 gleichmässig grösser wird */
+#vDruck{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;color-scheme:light dark}
+.drb{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--card);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) max(3vw,14px) 10px}.drb .chips{margin:0}.drb #drInfo{flex:1;font-size:14.5px;white-space:nowrap}
+#drFl{flex:1;overflow:hidden auto;padding:12px;-webkit-overflow-scrolling:touch}
+#drPapier{background:#fff;transform-origin:0 0;box-shadow:0 4px 20px rgba(0,0,0,.25);box-sizing:border-box}
+#drBlatt{font-family:Helvetica,Arial,sans-serif;line-height:1.35;color:#111}
+#drBlatt header{display:flex;gap:1.2em;align-items:center;border-bottom:3px solid #c8102e;padding-bottom:.7em;margin-bottom:.8em}#drBlatt header img{width:5em}#drBlatt header>div:nth-child(2){flex:1}
+#drBlatt h1{font-size:1.85em;line-height:1.15;margin:0;font-family:inherit}#drBlatt p{margin:.15em 0}#drBlatt small{font-size:.85em;color:#444}
+#drBlatt table{width:calc(100% - 2px);border-collapse:collapse;table-layout:fixed}#drBlatt th,#drBlatt td{border:1px solid #999;padding:.5em .6em;text-align:left;vertical-align:top;height:2.5em;overflow-wrap:anywhere}
+#drBlatt th{background:#eee;height:auto}#drBlatt .t{white-space:nowrap;font-weight:bold;width:8em}#drBlatt tr.d td{background:#c8102e;color:#fff;font-weight:bold;height:auto}#drBlatt tr{break-inside:avoid}#drBlatt thead{display:table-header-group}
+#drBlatt .fuss{margin-top:.8em;color:#666;font-size:.85em;overflow-wrap:anywhere}#drBlatt .qr{text-align:center;font-size:.9em}#drBlatt .qr svg{width:7.5em;height:7.5em}
+#drBlatt .qrb{text-align:center;font-size:1.5em}#drBlatt .qrb img{width:6em}#drBlatt .qrb svg{width:18em;height:18em}
+@media print{
+  html,body{background:#fff !important}html.druck body>*:not(#vDruck){display:none !important}
+  #vDruck{position:static;display:block;background:#fff}#vDruck[hidden]{display:none !important}.drb{display:none}#drFl{overflow:visible !important;padding:0}
+  #drPapier{width:auto !important;min-height:0 !important;padding:0 !important;margin:0 !important;transform:none !important;box-shadow:none}#drBlatt{width:auto !important}
+  #drBlatt *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 </head>
 <body>
@@ -146,6 +169,10 @@ dialog h2{margin-bottom:6px}
     <label>Anzahl AdF pro Schicht *
       <div class="step"><button type="button" id="fAdfM">−</button><input id="fAdf" type="number" min="1" max="20" value="2" style="max-width:90px"><button type="button" id="fAdfP">+</button></div>
     </label>
+    <div class="req"><b>Wer darf sich melden?</b><span class="mute" id="fReqInfo"></span>
+      <div id="fReq"></div>
+      <div class="reqneu"><input id="fReqNeu" maxlength="24" placeholder="Andere Funktion, z. B. Sanität" aria-label="Andere Funktion"><button type="button" id="bReqNeu">Hinzufügen</button></div>
+    </div>
     <label>Hinweis für die AdF<textarea id="fNote" placeholder="z. B. Treffpunkt Depot, Ausrüstung, Verpflegung …"></textarea></label>
     <div class="prev" id="fPrev"></div>
     <p class="err" id="fErr"></p>
@@ -176,6 +203,15 @@ dialog h2{margin-bottom:6px}
     <button id="bBack">← Zurück zur Übersicht</button>
   </section>
 </main>
+<!-- Druckvorschau -->
+<style id="drSeite"></style>
+<section id="vDruck" hidden aria-label="Druckvorschau">
+  <div class="drb"><button type="button" id="drZu">← Zurück</button>
+    <div class="chips" role="group" aria-label="Blattgrösse"><button type="button" data-g="A4">A4</button><button type="button" data-g="A3">A3</button></div>
+    <div class="chips" role="group" aria-label="Ausrichtung"><button type="button" data-q="">Hoch</button><button type="button" data-q="1">Quer</button></div>
+    <span class="mute" id="drInfo"></span><button type="button" class="pri" id="drGo">Drucken / als PDF sichern</button></div>
+  <div id="drFl"><div id="drPapier"><div id="drBlatt"></div></div></div>
+</section>
 <div id="msg"></div>
 
 <!-- AdF eintragen (von Hand) -->
@@ -213,12 +249,12 @@ dialog h2{margin-bottom:6px}
 </form></dialog>
 
 <script src="config.js?v=1.0.0"></script>
-<script src="plan.js?v=1.0.0"></script>
+<script src="plan.js?v=1.1.0"></script>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
 <script src="../shared/fwsync.js?v=6"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=9"></script>
-<script src="app.js?v=1.1.1"></script>
-<script src="../shared/fwhintergrund.js?v=11"></script>
+<script src="app.js?v=1.3.0"></script>
+<script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
 </html>

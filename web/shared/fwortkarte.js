@@ -39,7 +39,7 @@
       + `<div style="font-weight:700;font-size:10.5px;color:${col}">${alter(x.t)}</div></div></div>`;
   }
   /* Mehrere Zeichen, die sich auf dem Bildschirm überdecken (Bastian 2026-12-29: nebeneinander, höchstens 4 pro Reihe):
-     ein gemeinsames Feld mit Spitze auf die Mitte der Gruppe; jedes Fahrzeug zusätzlich als kleiner Punkt genau auf seinem Standort.
+     eine gemeinsame Gruppe mit Spitze auf ihre Mitte, ohne weissen Kasten (Bastian 2026-12-29: durchsichtig, Schrift mit weissem Rand); jedes Fahrzeug zusätzlich als kleiner Punkt genau auf seinem Standort.
      So zeigt kein Zeichen auf einen falschen Ort, auch weit herausgezoomt. Beim Hineinzoomen trennen sich die Fahrzeuge wieder. */
   const NAH_X = 62, NAH_Y = 58, PRO_REIHE = 4;
   function gruppen(map, l) {
@@ -52,15 +52,16 @@
     }
     return gr;
   }
+  const RAND = 'text-shadow:' + [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5], [-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]].map(([x, y]) => `${x}px ${y}px 0 #fff`).join(',') + ',0 0 4px #fff';   // Schrift auf dem Luftbild lesbar
   function htmlGruppe(g, c) {
     const n = g.length, sp = Math.min(PRO_REIHE, n);
     const zellen = g.map(({ x }) => { const s = stufe(x.t, c), col = FARBE[s];
-      return `<div style="display:flex;flex-direction:column;align-items:center;gap:1px;min-width:46px"><div style="line-height:0">${symbol(x, col, .72)}</div>`
-        + `<div style="font:800 11px/1.1 Arial,Helvetica,sans-serif;color:#16181a;white-space:nowrap">${esc(x.el ? 'EL' : x.name)}</div>`
-        + `<div style="font:700 9.5px/1.1 Arial,Helvetica,sans-serif;color:${col};white-space:nowrap">${alter(x.t)}</div></div>`; }).join('');
-    return `<div class="fwok fwok-gr" style="position:absolute;left:0;bottom:12px;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.45))">`
-      + `<div style="display:grid;grid-template-columns:repeat(${sp},auto);gap:4px 6px;background:#fff;border:2px solid #16181a;border-radius:10px;padding:5px 7px">${zellen}</div>`
-      + `<div style="position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-top:11px solid #16181a"></div></div>`;
+      return `<div style="display:flex;flex-direction:column;align-items:center;gap:1px;min-width:46px"><div style="line-height:0;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))">${symbol(x, col, .72)}</div>`
+        + `<div style="font:800 13px/1.15 Arial,Helvetica,sans-serif;color:#16181a;white-space:nowrap;${RAND}">${esc(x.el ? 'EL' : x.name)}</div>`
+        + `<div style="font:800 11.5px/1.15 Arial,Helvetica,sans-serif;color:${col};white-space:nowrap;${RAND}">${alter(x.t)}</div></div>`; }).join('');
+    return `<div class="fwok fwok-gr" style="position:absolute;width:max-content;left:0;bottom:12px;transform:translateX(-50%);pointer-events:none">`
+      + `<div style="display:grid;grid-template-columns:repeat(${sp},auto);gap:4px 8px;padding:0 2px 4px">${zellen}</div>`
+      + `<div style="position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid #16181a;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)"></div></div>`;
   }
   const htmlPunkt = (x, c) => `<div style="position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:${FARBE[stufe(x.t, c)]};border:2px solid #fff;box-sizing:border-box;box-shadow:0 0 0 1px rgba(0,0,0,.5);pointer-events:none"></div>`;
   /* Alle Zeichen für die Karte: [{ ll: [lat, lng], html, z }] (Lagekarte, Alarmdisplay, ELW) */

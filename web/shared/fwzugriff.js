@@ -678,7 +678,7 @@
     if (x.stufen) return x.standard === 'bearbeiten' || (stufe === 'sehen' && x.standard === 'sehen');
     return x.standard === true;
   };
-  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, rollen, waehle, waehlen, vorschau, FKT_START, STD_ROLLE, vereinen, fktListe: () => fktListe(raw()), geraet, belegt: () => belegtLaden(), app: APP, verbinden, startKonto, anmelden };
+  window.FWZugriff = { APPS, OWNER, isOwner, read, write, allows, darf, lookup, logout, startTest, endTest, rollen, waehle, waehlen, vorschau, FKT_START, STD_ROLLE, vereinen, fktListe: () => fktListe(raw()), geraet, belegt: () => belegtLaden(), app: APP, verbinden, startKonto, anmelden, dok: async path => getDoc(await token(), path) };
   if (demo()) { const z = testRolle(); if (z) { banner(z); apply(z); } return; }
   { const z = testOhneDemo(); if (z && APP && APP !== 'start') { banner(z); block({ ...z, ohneDemo: true }); return; } }
   apply(read());

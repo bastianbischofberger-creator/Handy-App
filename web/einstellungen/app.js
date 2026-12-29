@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.45.2';
+const VERSION = '1.49.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -90,6 +90,9 @@ function start() {
     if (window.FWPlattform) FWPlattform.setPlanDef(d.exists() ? d.data().radius : null);
     S.planDirty = false; renderPlanR();
   }, e => console.warn('config/plaene', e));
+  // Schadenmeldung: Empfänger pro Rubrik (config/schaden { mail: { fz, al, pa } })
+  F.onSnapshot(F.doc(fs, 'config', 'schaden'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.smSrv = (d.exists() && d.data().mail) || {}; if (S.tab === 'schaden') renderSchaden(); },
+    e => { console.warn('config/schaden', e); $('#smErr').textContent = 'Adressen laden nicht: ' + (e && e.code === 'permission-denied' ? 'kein Recht dazu.' : (e && (e.code || e.message))); });
   // Maschinist: Umkreis und «nur ein Eintrag» (config/maschinist.auto)
   F.onSnapshot(F.doc(fs, 'ad_state', 'ma-cfg'), d => { if (!d.exists() && d.metadata.fromCache) return; S.okSrv = d.exists() ? d.data() : {}; if (!S.okDirty) renderOk(); }, e => console.warn('ad_state/ma-cfg', e));
   F.onSnapshot(F.doc(fs, 'config', 'maschinist'), d => { if (!d.exists() && d.metadata.fromCache) return; S.maSrv = d.exists() ? d.data().auto || {} : {}; if (!S.maDirty) renderMa(); }, e => console.warn('config/maschinist', e));
@@ -209,7 +212,7 @@ function render() {
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pWerk').hidden = S.tab !== 'werk'; $('#pStart').hidden = S.tab !== 'start'; $('#pHg').hidden = S.tab !== 'hg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
   $('#pWorte').hidden = S.tab !== 'worte'; if (window.FWDiktat) $('#cW').textContent = FWDiktat.parseList(FWDiktat.words()).length || '';
-  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pFb').hidden = S.tab !== 'fahrtenbuch'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pEL').hidden = S.tab !== 'el'; $('#pMa').hidden = S.tab !== 'maschinist'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
+  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pFb').hidden = S.tab !== 'fahrtenbuch'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pSchaden').hidden = S.tab !== 'schaden'; $('#pEL').hidden = S.tab !== 'el'; $('#pMa').hidden = S.tab !== 'maschinist'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
   $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
   $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
   if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
@@ -226,6 +229,7 @@ function render() {
   if (S.tab === 'plaene') return renderPlanR();
   if (S.tab === 'teilen') return renderTeilen();
   if (S.tab === 'wiki') return renderWiki();
+  if (S.tab === 'schaden') return renderSchaden();
   if (S.tab === 'el') { renderFl(); renderVo(); return renderRh(); }
   if (S.tab === 'maschinist') { renderMa(); if (!S.okDirty) renderOk(); return; }
   if (S.tab === 'rapport') return renderRap();
@@ -628,104 +632,147 @@ async function ksSpeichern(o, okText) {
 $('#ksSave').onclick = () => { if (S.ksApps) ksSpeichern(ksAkt(), '✓ Gespeichert (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)'); };
 $('#ksStd').onclick = () => { if (S.ksApps) ksSpeichern({}, '✓ Standard wiederhergestellt'); };
 /* Hintergründe (Plattform › Hintergründe): Feld «hg» in config/plattform (JSON-Text, Aufbau siehe shared/fwhintergrund.js einstellungen()).
-   Motive ein/aus und eigener Zeitraum; eigene Bilder als config/hgbild-<id> { d: data:-URL, u } (öffentlich lesbar, nur Administrator).
-   Bastian 24.12.: «Ja mach das in den Einstellungen … Wichtiger wäre, dass die Hintergründe auch bei den Apps kommen», auch eigene Bilder hochladen. */
+   Nur eigene Bilder: config/hgbild-<id> { d: data:-URL, u } (öffentlich lesbar, nur Administrator). Keine gezeichneten Motive mehr (Bastian 29.12.2026).
+   Titel mit Datum («Vorlagen», hg.v): beim Bild wählbar, von Hand änder- und löschbar. Jedes Bild und jeder Titel ist auf- und zuklappbar, jedes Bild hat eine Vorschau. */
 const HG = () => window.FWHintergrund;
 const hgSrv = () => { try { return JSON.parse((S.pf && S.pf.hg) || '{}') || {}; } catch (e) { return {}; } };
 const hgCfg = () => S.hgE || hgSrv();
-const hgEdit = () => { if (!S.hgE) S.hgE = JSON.parse(JSON.stringify(hgSrv())); S.hgE.m = S.hgE.m || {}; S.hgE.b = S.hgE.b || []; return S.hgE; };
+const hgEdit = () => {
+  if (!S.hgE) S.hgE = JSON.parse(JSON.stringify(hgSrv()));
+  const c = S.hgE; c.b = c.b || []; if (!Array.isArray(c.v)) c.v = HG().vorlagen(c); delete c.m; return c;
+};
 const mmtt2date = v => { const m = /^(\d\d)-(\d\d)$/.exec(v || ''); return m ? `${new Date().getFullYear()}-${m[1]}-${m[2]}` : ''; };
 const date2mmtt = v => { const m = /^\d{4}-(\d\d)-(\d\d)$/.exec(v || ''); return m ? `${m[1]}-${m[2]}` : ''; };
+const dmm = d => `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const tt = v => { const m = /^(\d\d)-(\d\d)$/.exec(v || ''); return m ? `${+m[2]}.${+m[1]}.` : '?'; };
 const STK = [[1, 'blass'], [2, 'mittel'], [3, 'kräftig']];
+// nächstes (oder laufendes) berechnetes Datum, z. B. Ostern
+function hgAuto(a) { const n = new Date(), y = n.getFullYear(), d = HG().autoDatum(a, y); return new Date(d.bis.getTime() + 864e5) > n ? d : HG().autoDatum(a, y + 1); }
+const hgZeit = z => { if (!z.a) return z.von && z.bis ? (z.von === z.bis ? tt(z.von) : tt(z.von) + ' – ' + tt(z.bis)) : 'kein Datum'; const d = hgAuto(z.a); return `${tt(dmm(d.von))} – ${tt(dmm(d.bis))}${d.bis.getFullYear()} (jedes Jahr berechnet)`; };
 function hgName(k, c) {
-  if (!k) return 'kein Hintergrund';
-  if (k.startsWith('bild:')) { const i = k.slice(5), b = (c.b || []).find(x => x.id === i || x.idN === i); return 'eigenes Bild «' + (b && b.n || 'ohne Name') + '»' + (b && b.idN ? (b.idN === i ? ', Nachtbild' : ', Tagbild') : ''); }
-  const e = HG().LISTE.find(x => x.k === k || x.tag === k || x.nacht === k || (x.k === 'advent' && /^advent\d$/.test(k)));
-  return e ? e.l.replace(/ \(Tag und Nacht\)$/, '') + (e.nacht ? (k === e.nacht ? ', Nacht' : ', Tag') : '') : k;
+  if (!k) return 'kein Bild, Hintergrund einfarbig';
+  const i = k.slice(5), b = (c.b || []).find(x => x.id === i || x.idN === i); if (!b) return 'eigenes Bild';
+  return '«' + (HG().titel(b, c) || 'ohne Titel') + '»' + (b.idN ? (b.idN === i ? ', Nachtbild' : ', Tagbild') : '');
 }
+S.hgOpen = new Set();   // aufgeklappte Bilder und Titel
 function renderHg() {
-  const H = HG(), ul = $('#hgList'); if (!ul) return;
-  if (!H) { ul.innerHTML = '<li class="mute">Die Motive konnten nicht geladen werden. Bitte Seite neu laden.</li>'; return; }
-  const c = hgCfg(), M = c.m || {}, ok = !!S.user;
+  const H = HG(), box = $('#hgBilder'); if (!box) return;
+  if (!H) { box.innerHTML = '<p class="mute">Die Hintergründe konnten nicht geladen werden. Bitte Seite neu laden.</p>'; return; }
+  const c = hgCfg(), B = c.b || [], V = H.vorlagen(c), ok = !!S.user, dis = ok ? '' : ' disabled', auf = k => S.hgOpen.has(k) ? ' open' : '';
   $('#hgApps').checked = c.apps !== false; $('#hgApps').disabled = !ok;
   const sz = H.sonnenzeiten(new Date()), hm = d => d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
   $('#hgHeute').innerHTML = `Jetzt: <b>${esc(hgName(H.heute(new Date(), c), c))}</b>. Heute am Startort der Plattform: Sonnenaufgang ${hm(sz.auf)}, Sonnenuntergang ${hm(sz.unter)} Uhr.`;
-  const tnSel = (v, dis) => `<select data-a="tn" aria-label="Tag und Nacht"${dis}>${H.TN.map(([k, l]) => `<option value="${k}"${(v || 'sonne') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
-  ul.innerHTML = H.LISTE.filter(H.istFrei).map(e => {
-    const o = M[e.k] || {}, eigen = !!(o.von && o.bis), dis = ok ? '' : ' disabled';
-    return `<li data-k="${e.k}" class="${o.aus ? 'hgaus' : ''}"><div class="hgv">${H.vorschauSvg(e.k, 1920, 1200)}</div>
-      <div class="hgt"><b>${esc(e.l)}</b><span class="mute">${eigen ? 'Eigener Zeitraum: ' + tt(o.von) + ' – ' + tt(o.bis) : 'Automatisch: ' + esc(e.zeit)}</span>
-      <div class="hgz"><label class="chk" style="min-height:40px"><input type="checkbox" data-a="an"${o.aus ? '' : ' checked'}${dis}> An</label>
-        <select data-a="art"${dis}><option value="auto">Zeitraum automatisch</option><option value="eigen"${eigen ? ' selected' : ''}>Eigener Zeitraum</option></select>
-        ${eigen ? `<input type="date" data-a="von" value="${mmtt2date(o.von)}" aria-label="von"${dis}> bis <input type="date" data-a="bis" value="${mmtt2date(o.bis)}" aria-label="bis"${dis}>` : ''}
-        ${e.nacht ? tnSel(o.tn, dis) : ''}
-        <a class="btn mini" href="../start/?hg=${encodeURIComponent(e.vor || e.k)}" target="_blank" rel="noopener">Vorschau ›</a></div></div></li>`;
-  }).join('');
-  const bl = $('#hgBilder'), B = c.b || [];
-  bl.innerHTML = B.length ? B.map(b => {
-    const dis = ok ? '' : ' disabled';
-    return `<li data-id="${esc(b.id)}" class="${b.an === false ? 'hgaus' : ''}"><div class="hgvs"><figure><div class="hgv" data-bild="${esc(b.id)}"></div>${b.idN ? '<figcaption>Tag</figcaption>' : ''}</figure>
-        ${b.idN ? `<figure><div class="hgv" data-bild="${esc(b.idN)}"></div><figcaption>Nacht</figcaption></figure>` : ''}</div>
-      <div class="hgt"><input class="hgn" data-a="n" maxlength="40" value="${esc(b.n || '')}" placeholder="Name, z. B. Feuerwehrfest" aria-label="Name"${dis}>
-      <div class="hgz"><label class="chk" style="min-height:40px"><input type="checkbox" data-a="an"${b.an === false ? '' : ' checked'}${dis}> An</label>
-        <input type="date" data-a="von" value="${mmtt2date(b.von)}" aria-label="von"${dis}> bis <input type="date" data-a="bis" value="${mmtt2date(b.bis)}" aria-label="bis"${dis}>
-        <select data-a="s" aria-label="Stärke"${dis}>${STK.map(([v, l]) => `<option value="${v}"${(b.s || 1) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
-        <button type="button" data-a="del"${dis}>Löschen</button></div>
-      <div class="hgz">${b.idN ? tnSel(b.tn, dis) + `<button type="button" data-a="nachtdel"${dis}>Nachtbild löschen</button>` : `<button type="button" data-a="nacht"${dis}>+ Nachtbild hochladen …</button><span class="mute" style="font-size:14px">Ohne Nachtbild kommt immer dieses Bild.</span>`}</div></div></li>`;
-  }).join('') : '<li class="mute" style="min-height:0">Noch keine eigenen Bilder.</li>';
-  for (const b of B) { hgThumb(b.id); if (b.idN) hgThumb(b.idN); }
-  $('#hgAdd').disabled = !ok || B.length >= 12; $('#hgSave').disabled = !ok || !S.hgE;
+  $('#hgNB').textContent = B.length || 'noch keine'; $('#hgNV').textContent = V.length || 'keine';
+  const dat = (z, k) => `<label>von<input type="date" data-a="von" value="${mmtt2date(z.von)}"${dis}></label><label>bis<input type="date" data-a="bis" value="${mmtt2date(z.bis)}"${dis}></label>`;
+  box.innerHTML = B.length ? B.map(b => {
+    const z = H.quelle(b, c), vl = z !== b, t = H.titel(b, c);
+    return `<details class="hgk${b.an === false ? ' hgaus' : ''}" data-id="${esc(b.id)}" data-k="${esc(b.id)}"${auf(b.id)}><summary><div class="hgv" data-bild="${esc(b.id)}"></div>
+        <span class="tx"><b>${esc(t || 'Ohne Titel')}</b><small>${esc(hgZeit(z))}${b.an === false ? ' · ausgeschaltet' : ''}${b.idN ? ' · Tag und Nacht' : ''}</small></span></summary>
+      <div class="hgz"><label>Titel und Datum<select data-a="t"${dis}><option value="">Eigener Titel, eigenes Datum</option>${V.map(v => `<option value="${esc(v.id)}"${b.t === v.id ? ' selected' : ''}>${esc(v.n || 'Ohne Titel')}</option>`).join('')}</select></label>
+        ${vl ? `<span class="fix">${esc(hgZeit(z))}</span>` : `<label>Titel<input data-a="n" maxlength="40" value="${esc(b.n || '')}" placeholder="z. B. Feuerwehrfest"${dis}></label>${dat(b)}`}</div>
+      <div class="hgz"><label>Stärke<select data-a="s"${dis}>${STK.map(([v, l]) => `<option value="${v}"${(b.s || 1) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        ${b.idN ? `<label>Tag und Nacht<select data-a="tn"${dis}>${H.TN.map(([k, l]) => `<option value="${k}"${(b.tn || 'sonne') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+        <label class="chk"><input type="checkbox" data-a="an"${b.an === false ? '' : ' checked'}${dis}> Anzeigen</label></div>
+      <div class="hgz"><button type="button" data-a="vor">Vorschau</button>
+        ${b.idN ? `<button type="button" data-a="nachtdel"${dis}>Nachtbild löschen</button>` : `<button type="button" data-a="nacht"${dis}>+ Nachtbild hochladen …</button>`}
+        <button type="button" class="danger" data-a="del"${dis}>Bild löschen</button></div></details>`;
+  }).join('') : '<p class="mute" style="margin:6px 0">Noch keine eigenen Bilder.</p>';
+  for (const b of B) hgThumb(b.id);
+  $('#hgVorl').innerHTML = V.length ? V.map(v => { const n = B.filter(b => b.t === v.id).length, k = 'v:' + v.id;
+    return `<details class="hgk" data-v="${esc(v.id)}" data-k="${esc(k)}"${auf(k)}><summary><span class="tx"><b>${esc(v.n || 'Ohne Titel')}</b><small>${esc(hgZeit(v))} · ${n ? n + (n === 1 ? ' Bild' : ' Bilder') : 'noch kein Bild'}</small></span></summary>
+      <div class="hgz"><label>Titel<input data-a="n" maxlength="40" value="${esc(v.n || '')}" placeholder="z. B. Hauptübung"${dis}></label>
+        <label>Datum<select data-a="art"${dis}><option value="">Fester Zeitraum</option>${Object.entries(H.AUTO).map(([a, l]) => `<option value="${a}"${v.a === a ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>${v.a ? '' : dat(v)}</div>
+      <div class="hgz"><button type="button" data-a="bild"${dis}${B.length >= 12 ? ' disabled' : ''}>+ Bild zu diesem Titel …</button><button type="button" class="danger" data-a="del"${dis}>Titel löschen</button></div></details>`; }).join('')
+    : '<p class="mute" style="margin:6px 0">Keine Titel. Mit «+ Neuer Titel» anlegen.</p>';
+  const zu = !B.some(b => S.hgOpen.has(b.id)); $('#hgAuf').textContent = zu ? 'Alle aufklappen' : 'Alle zuklappen'; $('#hgAuf').hidden = B.length < 2;
+  $('#hgAdd').disabled = !ok || B.length >= 12; $('#hgVAdd').disabled = !ok || V.length >= 40; $('#hgSave').disabled = !ok || !S.hgE;
 }
-/* Vorschaubild eines eigenen Bildes: vom Gerät, sonst einmal aus der Datenbank (angemeldet) */
-async function hgThumb(id) {
-  const el = document.querySelector(`.hgv[data-bild="${id}"]`); if (!el) return;
-  const set = d => { el.style.backgroundImage = `url("${d}")`; };
-  if (S.hgImg && S.hgImg[id]) return set(S.hgImg[id]);
-  const c = HG() && HG().bildCache(id); if (c) return set(c.d);
-  if (!fs) return;
-  try { const x = await F.getDoc(F.doc(fs, 'config', 'hgbild-' + id)); const d = x.exists() && x.data().d; if (HG().okBild(d)) { (S.hgImg = S.hgImg || {})[id] = d; set(d); } } catch (e) {}
+/* Eigenes Bild holen: vom Gerät, sonst einmal aus der Datenbank (angemeldet) */
+async function hgBild(id) {
+  if (S.hgImg && S.hgImg[id]) return S.hgImg[id];
+  const c = HG() && HG().bildCache(id); if (c) return c.d;
+  if (!fs) return '';
+  try { const x = await F.getDoc(F.doc(fs, 'config', 'hgbild-' + id)), d = x.exists() && x.data().d; if (HG().okBild(d)) { (S.hgImg = S.hgImg || {})[id] = d; return d; } } catch (e) {}
+  return '';
 }
+async function hgThumb(id) { const d = await hgBild(id), el = document.querySelector(`.hgv[data-bild="${id}"]`); if (el && d) el.style.backgroundImage = `url("${d}")`; }
+/* Vorschau: so wirkt das Bild mit der eingestellten Stärke (auch vor dem Speichern) */
+const V0 = { b: null, app: false, nacht: false, hoch: false };
+async function hgVorschau() {
+  const c = hgCfg(), b = (c.b || []).find(x => x.id === V0.b); if (!b) return; const id = V0.nacht && b.idN ? b.idN : b.id, aus = V0.app && c.apps === false;
+  $('#vT').textContent = 'Vorschau: ' + (HG().titel(b, c) || 'Ohne Titel');
+  const ch = (k, v, l) => `<button type="button" data-k="${k}" data-w="${v ? 1 : ''}" class="${V0[k] === v ? 'on' : ''}" aria-pressed="${V0[k] === v}">${l}</button>`;
+  $('#vWahl').innerHTML = ch('app', false, 'Startseite') + ch('app', true, 'In den Apps') + ch('hoch', false, 'Quer') + ch('hoch', true, 'Hoch (Handy)') + (b.idN ? ch('nacht', false, 'Tagbild') + ch('nacht', true, 'Nachtbild') : '');
+  $('#vFl').classList.toggle('hoch', V0.hoch);
+  const el = $('#vFl .vb'); el.style.opacity = aus ? 0 : HG().deckung(b.s, !V0.app);
+  $('#vInfo').textContent = aus ? 'In den Apps ist der Hintergrund ausgeschaltet (Häkchen «Auch in den Apps zeigen»).' : `Stärke: ${(STK.find(x => x[0] === (b.s || 1)) || STK[0])[1]}${V0.app ? ', in den Apps blasser, damit der Text lesbar bleibt' : ''}. Zeitraum: ${hgZeit(HG().quelle(b, c))}`;
+  $('#vEcht').href = '../start/?hg=bild:' + encodeURIComponent(id);
+  const my = V0.seq = (V0.seq || 0) + 1, d = await hgBild(id); if (my !== V0.seq) return;
+  el.style.backgroundImage = d ? `url("${d}")` : ''; if (!d) $('#vInfo').textContent = 'Das Bild konnte nicht geladen werden (kein Internet?).';
+}
+$('#vWahl').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { V0[b.dataset.k] = !!b.dataset.w; hgVorschau(); } });
 function hgDirty(t) { $('#hgSave').disabled = !S.user; const el = $('#hgErr'); el.style.color = ''; el.textContent = t || 'Geändert – mit «Hintergründe speichern» übernehmen.'; }
 $('#hgApps').addEventListener('change', e => { const c = hgEdit(); if (e.target.checked) delete c.apps; else c.apps = false; hgDirty(); renderHg(); });
-$('#hgList').addEventListener('change', e => {
-  const li = e.target.closest('li[data-k]'), a = e.target.dataset.a; if (!li || !a) return;
-  const c = hgEdit(), k = li.dataset.k, o = c.m[k] = c.m[k] || {};
-  if (a === 'an') { if (e.target.checked) delete o.aus; else o.aus = true; }
-  if (a === 'art') {
-    if (e.target.value === 'eigen') { o.von = o.von || '12-01'; o.bis = o.bis || '12-31'; }
-    else { delete o.von; delete o.bis; }
-  }
-  if (a === 'von' || a === 'bis') { const v = date2mmtt(e.target.value); if (v) o[a] = v; }
-  if (a === 'tn') { if (e.target.value === 'sonne') delete o.tn; else o.tn = e.target.value; }
-  if (!Object.keys(o).length) delete c.m[k];
-  hgDirty(); renderHg();
-});
+// Auf-/zugeklappt merken (sonst klappt beim Neuzeichnen alles wieder zu)
+for (const id of ['#hgBilder', '#hgVorl']) $(id).addEventListener('toggle', e => { const d = e.target; if (!d.dataset || !d.dataset.k || !d.isConnected) return; S.hgOpen[d.open ? 'add' : 'delete'](d.dataset.k);
+  if (id === '#hgBilder') $('#hgAuf').textContent = (hgCfg().b || []).some(b => S.hgOpen.has(b.id)) ? 'Alle zuklappen' : 'Alle aufklappen'; }, true);
+$('#hgAuf').onclick = () => { const B = hgCfg().b || [], zu = B.some(b => S.hgOpen.has(b.id)); for (const b of B) S.hgOpen[zu ? 'delete' : 'add'](b.id); renderHg(); };
+{ let o = {}; try { o = JSON.parse(localStorage.getItem('es-hgs')) || {}; } catch (e) {}
+  for (const d of document.querySelectorAll('.hgs')) { if (d.dataset.s in o) d.open = !!o[d.dataset.s]; d.addEventListener('toggle', e => { if (e.target !== d) return; o[d.dataset.s] = d.open; try { localStorage.setItem('es-hgs', JSON.stringify(o)); } catch (x) {} }); } }
 $('#hgBilder').addEventListener('change', e => {
-  const li = e.target.closest('li[data-id]'), a = e.target.dataset.a; if (!li || !a) return;
-  const b = hgEdit().b.find(x => x.id === li.dataset.id); if (!b) return;
+  const li = e.target.closest('[data-id]'), a = e.target.dataset.a; if (!li || !a) return;
+  const c = hgEdit(), b = c.b.find(x => x.id === li.dataset.id); if (!b) return;
   if (a === 'an') { if (e.target.checked) delete b.an; else b.an = false; }
+  if (a === 't') { if (e.target.value) b.t = e.target.value; else { hgAbgleich(c); delete b.t; } }
   if (a === 'n') b.n = e.target.value.trim().slice(0, 40);
   if (a === 'von' || a === 'bis') { const v = date2mmtt(e.target.value); if (v) b[a] = v; }
   if (a === 's') b.s = +e.target.value || 1;
   if (a === 'tn') { if (e.target.value === 'sonne') delete b.tn; else b.tn = e.target.value; }
-  hgDirty(); if (a !== 'n') renderHg();
+  hgDirty(); if (a === 'n' || a === 'von' || a === 'bis') hgKopf(li, b, c); else renderHg();
 });
+// Nur die Kopfzeile nachführen, damit das nächste Feld den Cursor behält
+function hgKopf(li, z, c) { li.querySelector('summary b').textContent = z.n || 'Ohne Titel'; const sm = li.querySelector('summary small'), r = sm.textContent.split(' · ').slice(1); sm.textContent = [hgZeit(z), ...r].join(' · '); $('#hgSave').disabled = !S.user; }
 $('#hgBilder').addEventListener('click', e => {
   const btn = e.target.closest('button[data-a]'); if (!btn) return;
-  const id = btn.closest('li').dataset.id, b = hgEdit().b.find(x => x.id === id), a = btn.dataset.a; if (!b) return;
-  if (a === 'nacht') { S.hgZiel = id; $('#hgFile').click(); return; }
-  if (a === 'nachtdel') return confirmBox('Nachtbild löschen?', `Bei «${b.n || 'Bild'}» kommt dann Tag und Nacht das gleiche Bild.`, async () => {
-    const n = b.idN; delete b.idN; delete b.uN; delete b.tn;
-    if (await hgSpeichern('✓ Nachtbild gelöscht')) { try { await F.deleteDoc(F.doc(fs, 'config', 'hgbild-' + n)); } catch (x) {} }
+  const id = btn.closest('[data-id]').dataset.id, a = btn.dataset.a;
+  if (a === 'vor') { Object.assign(V0, { b: id, nacht: false }); hgVorschau(); $('#dV').showModal(); return; }
+  const b = hgEdit().b.find(x => x.id === id); if (!b) return; const name = HG().titel(b, hgCfg()) || 'Bild';
+  if (a === 'nacht') { S.hgZiel = id; S.hgVor = null; $('#hgFile').click(); return; }
+  if (a === 'nachtdel') return confirmBox('Nachtbild löschen?', `Bei «${name}» kommt dann Tag und Nacht das gleiche Bild.`, async () => {
+    const c = hgEdit(), x = c.b.find(y => y.id === id); if (!x) return; const n = x.idN; delete x.idN; delete x.uN; delete x.tn;
+    if (await hgSpeichern('✓ Nachtbild gelöscht')) { try { await F.deleteDoc(F.doc(fs, 'config', 'hgbild-' + n)); } catch (y) {} }
   }, 'Löschen');
   if (a !== 'del') return;
-  confirmBox('Bild löschen?', `«${b.n || 'Bild'}» wird auf allen Geräten entfernt${b.idN ? ', mit seinem Nachtbild' : ''}.`, async () => {
-    const c = hgEdit(); c.b = c.b.filter(x => x.id !== id);
+  confirmBox('Bild löschen?', `«${name}» wird auf allen Geräten entfernt${b.idN ? ', mit seinem Nachtbild' : ''}. Der Titel bleibt als Vorlage.`, async () => {
+    const c = hgEdit(); c.b = c.b.filter(x => x.id !== id); S.hgOpen.delete(id);
     if (await hgSpeichern('✓ Bild gelöscht')) for (const i of [id, b.idN].filter(Boolean)) { try { await F.deleteDoc(F.doc(fs, 'config', 'hgbild-' + i)); } catch (x) {} }
   }, 'Löschen');
 });
-$('#hgAdd').onclick = () => { S.hgZiel = null; $('#hgFile').click(); };
+/* Titel mit Datum (Vorlagen) */
+// Titel und Datum der Vorlage auch beim Bild ablegen: für Geräte mit älterem Stand und falls der Titel gelöscht wird
+function hgAbgleich(c) { for (const b of c.b) { const v = b.t && c.v.find(x => x.id === b.t); if (!v) { delete b.t; continue; } b.n = v.n; if (v.a) { const d = hgAuto(v.a); b.von = dmm(d.von); b.bis = dmm(d.bis); } else { b.von = v.von; b.bis = v.bis; } } }
+$('#hgVAdd').onclick = () => {
+  const c = hgEdit(), id = uid('v'), h = dmm(new Date()); c.v.push({ id, n: '', von: h, bis: h }); S.hgOpen.add('v:' + id); hgDirty('Titel und Datum eintragen, dann speichern.'); renderHg();
+  const el = document.querySelector(`#hgVorl [data-v="${id}"] input[data-a=n]`); if (el) el.focus();
+};
+$('#hgVorl').addEventListener('change', e => {
+  const li = e.target.closest('[data-v]'), a = e.target.dataset.a; if (!li || !a) return;
+  const c = hgEdit(), v = c.v.find(x => x.id === li.dataset.v); if (!v) return;
+  if (a === 'n') v.n = e.target.value.trim().slice(0, 40);
+  if (a === 'von' || a === 'bis') { const d = date2mmtt(e.target.value); if (d) v[a] = d; }
+  if (a === 'art') { if (e.target.value) { v.a = e.target.value; delete v.von; delete v.bis; } else { const d = hgAuto(v.a); delete v.a; v.von = dmm(d.von); v.bis = dmm(d.bis); } }
+  hgDirty(); if (a === 'art') renderHg(); else hgKopf(li, v, c);
+});
+$('#hgVorl').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-a]'); if (!btn) return; const id = btn.closest('[data-v]').dataset.v;
+  if (btn.dataset.a === 'bild') { S.hgZiel = null; S.hgVor = id; $('#hgFile').click(); return; }
+  const v = hgEdit().v.find(x => x.id === id); if (!v) return; const n = hgCfg().b.filter(b => b.t === id).length;
+  confirmBox('Titel löschen?', `«${v.n || 'Ohne Titel'}» verschwindet aus den Vorlagen.` + (n ? ` ${n === 1 ? 'Ein Bild behält' : n + ' Bilder behalten'} Titel und Datum${v.a ? ' von diesem Jahr (danach nicht mehr automatisch berechnet)' : ''}.` : ''), async () => {
+    const c = hgEdit(); hgAbgleich(c); for (const b of c.b) if (b.t === id) delete b.t; c.v = c.v.filter(x => x.id !== id); S.hgOpen.delete('v:' + id);
+    await hgSpeichern('✓ Titel gelöscht');
+  }, 'Löschen');
+});
+$('#hgAdd').onclick = () => { S.hgZiel = null; S.hgVor = null; $('#hgFile').click(); };
 async function hgKlein(file) {   // längste Seite höchstens 1920 px, JPEG, höchstens ~600 KB
   const url = URL.createObjectURL(file), img = new Image();
   try { await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; }); } finally { setTimeout(() => URL.revokeObjectURL(url), 0); }
@@ -753,19 +800,20 @@ $('#hgFile').addEventListener('change', async e => {
   const ziel = S.hgZiel && hgEdit().b.find(x => x.id === S.hgZiel); S.hgZiel = null;
   if (ziel) {   // Nachtbild zu einem vorhandenen Bild
     const alt = ziel.idN; ziel.idN = id; ziel.uN = u;
-    if (await hgSpeichern('✓ Nachtbild hochgeladen. Standard: Tag von Sonnenaufgang bis Sonnenuntergang – unten änderbar.') && alt) { try { await F.deleteDoc(F.doc(fs, 'config', 'hgbild-' + alt)); } catch (x) {} }
+    if (await hgSpeichern('✓ Nachtbild hochgeladen. Standard: Tag von Sonnenaufgang bis Sonnenuntergang – beim Bild änderbar.') && alt) { try { await F.deleteDoc(F.doc(fs, 'config', 'hgbild-' + alt)); } catch (x) {} }
     return;
   }
-  const t = new Date(), mm = n => String(n).padStart(2, '0'), von = `${mm(t.getMonth() + 1)}-${mm(t.getDate())}`, t2 = new Date(t.getTime() + 6 * 864e5);
-  hgEdit().b.push({ id, n: (file.name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 40), von, bis: `${mm(t2.getMonth() + 1)}-${mm(t2.getDate())}`, s: 1, u });
-  await hgSpeichern('✓ Bild hochgeladen. Es läuft ab heute eine Woche lang – Zeitraum und Stärke unten anpassen und speichern.');
+  const c = hgEdit(), t = new Date(), vor = S.hgVor && c.v.find(x => x.id === S.hgVor); S.hgVor = null;
+  c.b.push(vor ? { id, t: vor.id, s: 1, u } : { id, n: (file.name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 40), von: dmm(t), bis: dmm(new Date(t.getTime() + 6 * 864e5)), s: 1, u });
+  S.hgOpen.add(id); document.querySelector('.hgs[data-s=b]').open = true;
+  await hgSpeichern(vor ? `✓ Bild hochgeladen zu «${vor.n}»` : '✓ Bild hochgeladen. Es läuft ab heute eine Woche lang – beim Bild einen Titel wählen oder das Datum anpassen und speichern.');
 });
 async function hgSpeichern(okText) {
   const el = $('#hgErr'); el.style.color = '';
   if (!fs || !S.user) { el.textContent = 'Nicht gespeichert: bitte zuerst anmelden.'; return false; }
   if (!S.pfSrv) { el.textContent = 'Bitte kurz warten, die Daten werden noch geladen …'; return false; }
-  const c = hgEdit(); for (const b of c.b) if (!b.von || !b.bis) { el.textContent = 'Bitte bei jedem Bild «von» und «bis» angeben.'; return false; }
-  if (!Object.keys(c.m).length) delete c.m; if (!c.b.length) delete c.b;
+  const c = hgEdit(), leer = c.v.find(v => !v.n); if (leer) { el.textContent = 'Nicht gespeichert: Bei den Vorlagen fehlt ein Titel.'; S.hgOpen.add('v:' + leer.id); document.querySelector('.hgs[data-s=v]').open = true; renderHg(); return false; }
+  hgAbgleich(c); for (const b of c.b) if (!b.von || !b.bis) { el.textContent = 'Bitte bei jedem Bild «von» und «bis» angeben.'; return false; }
   const hg = JSON.stringify(c); el.textContent = 'Speichert …';
   try { await F.setDoc(DP, { hg, upd: Date.now(), by: S.user.email }, { merge: true }); }
   catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); S.hgE = null; renderHg(); return false; }
@@ -793,6 +841,32 @@ $('#fWiki').addEventListener('submit', async e => {
   const neu = { ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), wiki }; if (!wiki) delete neu.wiki;
   FWPlattform.write(neu); S.pf = FWPlattform.get(); S.wikiDirty = false; renderWiki();
   el.textContent = '✓ Gespeichert: das Wiki heisst jetzt «' + FWPlattform.wiki() + '» (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)'; el.style.color = 'var(--ok)'; msg('Gespeichert');
+});
+/* Schadenmeldung: Empfänger pro Rubrik (Bastian 2026-12-29). Firestore config/schaden { mail: { fz, al, pa }, upd, by }, nur für angemeldete Konten lesbar.
+   Bestehende Regel «config», keine Änderung nötig. Die App Schadenmeldung liest es beim Öffnen. */
+const SM_RUB = { fz: 'Fahrzeug', al: 'Allgemein', pa: 'Persönliche Ausrüstung' };
+function renderSchaden() {
+  const f = $('#fSchaden').elements;
+  if (!S.smDirty) for (const k of Object.keys(SM_RUB)) f[k].value = (S.smSrv && S.smSrv[k]) || '';
+  $('#bSchaden').disabled = !S.user || !S.smSrv;
+}
+$('#fSchaden').addEventListener('input', () => { S.smDirty = true; $('#smErr').textContent = ''; });
+$('#fSchaden').addEventListener('submit', async e => {
+  e.preventDefault(); const el = $('#smErr'), f = e.target.elements, mail = {}; el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Nicht gespeichert: bitte zuerst anmelden.'; return; }
+  if (!S.smSrv) { el.textContent = 'Bitte kurz warten, die Daten werden noch geladen …'; return; }
+  if (!navigator.onLine) { el.textContent = 'Nicht gespeichert: keine Internetverbindung.'; return; }
+  for (const [k, t] of Object.entries(SM_RUB)) {
+    const l = f[k].value.split(/[,;\s]+/).filter(Boolean), falsch = l.find(a => !/^[^@<>"'?&]+@[^@<>"'?&]+\.[a-z]{2,}$/i.test(a));
+    if (falsch) { el.textContent = `«${t}»: «${falsch}» ist keine gültige E-Mail-Adresse.`; f[k].focus(); return; }
+    mail[k] = l.join(',');
+  }
+  el.textContent = 'Speichert …';
+  try { await F.setDoc(F.doc(fs, 'config', 'schaden'), { mail, upd: Date.now(), by: S.user.email }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  S.smSrv = mail; S.smDirty = false; renderSchaden();
+  const leer = Object.keys(SM_RUB).filter(k => !mail[k]).map(k => SM_RUB[k]);
+  el.textContent = '✓ Gespeichert' + (leer.length ? '. Noch ohne Empfänger: ' + leer.join(', ') : ''); el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 /* Einsatzpläne: Standard-Distanz (Firestore config/plaene, Recht «Einsatzpläne › Pläne hinzufügen und bearbeiten») */
 let fbEd = null;   // Fahrtenbuch: Fragen + Grenzen (shared/fwfbfragen.js), einmal erstellt, bleibt live
