@@ -82,7 +82,7 @@ function start() {
     S.pfUpd = v && v.upd; S.pfBy = v && v.by; render();
   }, e => console.warn('config/plattform', e));
   // Werkleitungen: Anmeldung fürs Geoportal (config/werkleitungen, shared/fwwerk.js)
-  F.onSnapshot(F.doc(fs, 'config', 'werkleitungen'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.wk = d.exists() ? d.data() : {}; if (S.tab === 'werk') renderWerk(); },
+  F.onSnapshot(F.doc(fs, 'config', 'werkleitungen'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.wk = d.exists() ? d.data() : {}; S.wkErr = ''; if (!S.wkDirty) S.wkE = null; if (S.tab === 'werk') renderWerk(); },
     e => { S.wk = null; S.wkErr = e && e.code === 'permission-denied' ? 'Kein Recht, die Anmeldung zu lesen.' : 'Lädt nicht: ' + (e && (e.code || e.message)); if (S.tab === 'werk') renderWerk(); });
   // Standard-Distanz der Einsatzpläne (gleicher Wert wie App Einsatzpläne › Einstellungen)
   F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => {
@@ -815,46 +815,75 @@ $('#fPlanR').addEventListener('submit', async e => {
   el.textContent = `✓ Gespeichert: Pläne ohne eigenen Radius gelten bis ${r} m`; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 addEventListener('fw-zugriff', renderPlanR);
-/* Werkleitungen (Bastian 2026-12-29): Adresse des WMS-Dienstes + Benutzer/Passwort fürs Geoportal in config/werkleitungen.
-   Das Passwort wird nie ins Feld zurückgeschrieben; leer lassen = gespeichertes behalten. Ändern nur der Administrator (Regel). */
-function renderWerk() {
-  if (!$('#fWerk')) return; const w = S.wk, ok = !!S.user && !!F;
-  const u = $('#wkUrl'); if (!S.wkDirty) { u.value = (w && w.url) || (window.FWWerk ? FWWerk.STD_URL : ''); $('#wkUser').value = (w && w.user) || ''; }
-  $('#wkStand').textContent = S.wkErr ? S.wkErr : w === undefined ? 'Lädt …'
-    : w && w.user && w.pw ? `Gespeichert: Benutzer «${w.user}», Passwort ●●●●●●${w.upd ? ' · ' + new Date(w.upd).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' }) : ''}${w.by ? ' · ' + w.by : ''}`
-    : 'Noch keine Anmeldung gespeichert. Ohne Anmeldung zeigt das Geoportal nur einen Teil (Gas ja, Wasser nur teilweise).';
-  for (const id of ['wkUrl', 'wkUser', 'wkPw', 'bWkTest', 'bWkSave', 'bWkDel']) $('#' + id).disabled = !ok;
-  $('#bWkDel').hidden = !(w && (w.user || w.pw));
+/* Werkleitungen und Karten (Bastian 2026-12-29): Liste von Kartendiensten (WMS) in config/werkleitungen { dienste, upd, by }
+   (shared/fwwerk.js). Pro Dienst Name, Adresse, Benutzer, Passwort und die angehakten Ebenen. «Ebenen laden» holt die Liste
+   des Dienstes. Das Passwort wird nie ins Feld zurückgeschrieben; leer lassen = gespeichertes behalten. Ändern nur der Administrator. */
+const wkNeuId = () => 'd' + Date.now().toString(36);
+function wkStart() {   // Bearbeitungs-Kopie aus dem Server-Stand
+  S.wkE = (window.FWWerk ? FWWerk.dienste(S.wk && (S.wk.dienste || S.wk.url) ? S.wk : null) : []).map(d => ({ ...d, pwNeu: '', hatPw: !!d.pw, verf: null, alt: d.ebenen.slice(), info: '' }));
+  S.wkDirty = false;
 }
-const wkForm = () => { const w = S.wk || {}, pw = $('#wkPw').value; return { url: $('#wkUrl').value.trim(), user: $('#wkUser').value.trim(), pw: pw || ($('#wkUser').value.trim() === (w.user || '') ? w.pw || '' : '') }; };
-for (const id of ['wkUrl', 'wkUser', 'wkPw']) $('#' + id).addEventListener('input', () => { S.wkDirty = true; $('#wkErr').textContent = ''; });
-$('#bWkTest').addEventListener('click', async () => {
-  const el = $('#wkErr'); el.style.color = ''; const c = wkForm();
-  if (c.url && !FWWerk.okUrl(c.url)) { el.textContent = 'Die Adresse muss mit https:// beginnen.'; return; }
-  el.textContent = 'Prüft …';
+function renderWerk() {
+  const box = $('#wkList'); if (!box) return; const ok = !!S.user && !!F;
+  if (S.wkErr) { box.innerHTML = `<p class="err">${esc(S.wkErr)}</p>`; return; }
+  if (S.wk === undefined) { box.innerHTML = '<p class="mute">Lädt …</p>'; return; }
+  if (!S.wkE) wkStart();
+  box.innerHTML = S.wkE.map((d, i) => {
+    const gew = new Set(d.ebenen.map(e => e.layer));
+    const liste = d.verf ? d.verf : d.ebenen.map(e => ({ ...e, titel: e.t }));
+    return `<div class="wkD" data-wi="${i}" style="border:2px solid #44546a;border-radius:12px;padding:12px;margin-bottom:12px">
+      <div class="bar" style="margin:0 0 6px"><b style="flex:1">${esc(d.name || 'Kartendienst')}</b><button type="button" class="danger" data-wk="del">Entfernen</button></div>
+      <label>Name<input data-wf="name" value="${esc(d.name)}" maxlength="60"></label>
+      <label>Adresse (WMS)<input data-wf="url" type="url" inputmode="url" spellcheck="false" autocapitalize="off" value="${esc(d.url)}" maxlength="400"></label>
+      <label>Benutzer<input data-wf="user" autocomplete="off" spellcheck="false" autocapitalize="off" value="${esc(d.user)}" maxlength="120"></label>
+      <label>Passwort<input data-wf="pwNeu" type="password" autocomplete="new-password" maxlength="200" placeholder="${d.hatPw ? 'gespeichert – leer lassen = behalten' : 'ohne Anmeldung leer lassen'}"></label>
+      <div class="bar" style="margin:8px 0 4px"><button type="button" class="btn" data-wk="laden">Ebenen laden</button><span class="mute" style="font-size:14px">${esc(d.info)}</span></div>
+      ${liste.length ? `<div class="sec" style="margin-top:6px">EBENEN (angehakt = in den Apps wählbar)</div>` + liste.map(e => `<label class="chk"><input type="checkbox" data-wl="${esc(e.layer)}"${gew.has(e.layer) ? ' checked' : ''}> <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${e.farbe};margin-right:4px"></span>${esc(e.t)}${e.titel && e.titel !== e.t ? ` <small class="mute">(${esc(e.titel)})</small>` : ''}</label>`).join('') : '<p class="mute" style="font-size:14px;margin:4px 0">Noch keine Ebenen. «Ebenen laden» antippen.</p>'}
+    </div>`;
+  }).join('') || '<p class="mute">Noch kein Kartendienst. «＋ Kartendienst» antippen.</p>';
+  for (const el of box.querySelectorAll('input,button')) el.disabled = !ok;
+  $('#bWkAdd').disabled = !ok || S.wkE.length >= 10; $('#bWkSave').disabled = !ok; $('#bWkUndo').hidden = !S.wkDirty;
+}
+$('#wkList').addEventListener('input', e => {
+  const c = e.target.closest('.wkD'); if (!c) return; const d = S.wkE[+c.dataset.wi]; S.wkDirty = true; $('#bWkUndo').hidden = false; $('#wkErr').textContent = '';
+  if (e.target.dataset.wf) d[e.target.dataset.wf] = e.target.value;
+  if (e.target.dataset.wf === 'user' && e.target.value.trim() !== (FWWerk.dienste(S.wk).find(x => x.id === d.id) || {}).user) d.hatPw = false;
+});
+$('#wkList').addEventListener('change', e => {
+  const c = e.target.closest('.wkD'), l = e.target.dataset.wl; if (!c || l == null) return; const d = S.wkE[+c.dataset.wi]; S.wkDirty = true; $('#bWkUndo').hidden = false;
+  if (e.target.checked) { const v = (d.verf || d.alt || []).find(x => x.layer === l); if (v && !d.ebenen.some(x => x.layer === l)) d.ebenen.push({ layer: v.layer, t: v.t, farbe: v.farbe }); }
+  else d.ebenen = d.ebenen.filter(x => x.layer !== l);
+});
+const wkPw = d => d.pwNeu || (d.hatPw ? (FWWerk.dienste(S.wk).find(x => x.id === d.id) || {}).pw || '' : '');
+$('#wkList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-wk]'); if (!b) return; const c = b.closest('.wkD'), i = +c.dataset.wi, d = S.wkE[i];
+  if (b.dataset.wk === 'del') { S.wkE.splice(i, 1); S.wkDirty = true; renderWerk(); return; }
+  if (!FWWerk.okUrl(d.url)) { d.info = 'Die Adresse muss mit https:// beginnen.'; renderWerk(); return; }
+  d.info = 'Lädt …'; renderWerk();
   try {
-    const r = await FWWerk.pruefen(c);
-    if (!r.ebenen.length) { el.textContent = 'Verbindung klappt, aber die Ebenen Wasser und Gas fehlen in diesem Dienst.'; return; }
-    el.textContent = '✓ Verbindung klappt' + (c.user ? ' mit Anmeldung' : ' (ohne Anmeldung)') + ': ' + r.ebenen.map(e => e.t).join(', ') + (r.fehlen.length ? ' · fehlt: ' + r.fehlen.map(e => e.t).join(', ') : '');
-    el.style.color = 'var(--ok)';
-  } catch (x) { el.textContent = x && x.status === 401 ? 'Das Geoportal lehnt ab: Benutzer oder Passwort falsch.' : 'Keine Antwort vom Geoportal (' + ((x && x.message) || 'Fehler') + '). Adresse und Internet prüfen.'; }
+    const l = await FWWerk.ebenenLaden({ url: d.url, user: (d.user || '').trim(), pw: wkPw(d) });
+    // Reihenfolge: zuerst die schon angehakten, dann der Rest wie im Dienst
+    d.verf = l; d.info = l.length ? `✓ ${l.length} Ebenen gefunden` + ((d.user || '').trim() ? ' (mit Anmeldung)' : '') : 'Dienst antwortet, aber ohne Ebenen.';
+    if (!(d.name || '').trim() || d.name === 'Kartendienst') d.name = 'Kartendienst ' + (i + 1);
+  } catch (x) { d.info = x && x.status === 401 ? 'Abgelehnt: Benutzer oder Passwort falsch.' : 'Keine Antwort (' + ((x && x.message) || 'Fehler') + '). Adresse und Internet prüfen.'; }
+  renderWerk();
 });
-$('#fWerk').addEventListener('submit', async e => {
-  e.preventDefault(); const el = $('#wkErr'); el.style.color = ''; const c = wkForm();
-  if (!S.user) return;
-  if (c.url && !FWWerk.okUrl(c.url)) { el.textContent = 'Die Adresse muss mit https:// beginnen.'; return; }
-  if (c.user && !c.pw) { el.textContent = 'Bitte auch das Passwort eingeben.'; return; }
-  if (c.user.length > 120 || c.pw.length > 200 || c.url.length > 400) { el.textContent = 'Eingabe zu lang.'; return; }
+$('#bWkAdd').addEventListener('click', () => { if (!S.wkE) wkStart(); S.wkE.push({ id: wkNeuId(), name: 'Kartendienst', url: '', user: '', pw: '', pwNeu: '', hatPw: false, ebenen: [], verf: null, info: '' }); S.wkDirty = true; renderWerk(); });
+$('#bWkUndo').addEventListener('click', () => { wkStart(); $('#wkErr').textContent = ''; renderWerk(); });
+$('#bWkSave').addEventListener('click', async () => {
+  const el = $('#wkErr'); el.style.color = ''; if (!S.user || !S.wkE) return;
+  const out = [];
+  for (const d of S.wkE) {
+    const url = (d.url || '').trim(), user = (d.user || '').trim(), pw = user ? wkPw(d) : '';
+    if (!FWWerk.okUrl(url)) { el.textContent = `«${d.name}»: Die Adresse muss mit https:// beginnen.`; return; }
+    if (user && !pw) { el.textContent = `«${d.name}»: Bitte auch das Passwort eingeben.`; return; }
+    out.push({ id: d.id, name: (d.name || 'Kartendienst').trim().slice(0, 60), url, user, pw, ebenen: d.ebenen.slice(0, 30).map(e => ({ layer: e.layer, t: e.t, farbe: e.farbe })) });
+  }
   el.textContent = 'Speichert …';
-  try { await F.setDoc(F.doc(fs, 'config', 'werkleitungen'), { url: c.url, user: c.user, pw: c.user ? c.pw : '', upd: Date.now(), by: S.user.email }); }
+  const neu = { dienste: out, upd: Date.now(), by: S.user.email };
+  try { await F.setDoc(F.doc(fs, 'config', 'werkleitungen'), neu); S.wk = neu; }
   catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
-  $('#wkPw').value = ''; S.wkDirty = false; renderWerk(); el.textContent = '✓ Gespeichert. Gilt sofort auf allen angemeldeten Geräten.'; el.style.color = 'var(--ok)'; msg('Gespeichert');
-});
-$('#bWkDel').addEventListener('click', async () => {
-  const el = $('#wkErr'); el.style.color = ''; if (!S.user) return;
-  try { await F.setDoc(F.doc(fs, 'config', 'werkleitungen'), { url: $('#wkUrl').value.trim(), user: '', pw: '', upd: Date.now(), by: S.user.email }); }
-  catch (x) { el.textContent = 'Nicht gelöscht: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator).' : 'Fehler ' + (x && (x.code || x.message))); return; }
-  $('#wkPw').value = ''; S.wkDirty = false; renderWerk(); el.textContent = '✓ Anmeldung gelöscht.'; el.style.color = 'var(--ok)';
+  S.wkE = null; el.textContent = '✓ Gespeichert. Gilt sofort auf allen angemeldeten Geräten.'; el.style.color = 'var(--ok)'; msg('Gespeichert'); renderWerk();
 });
 /* Führungsrhythmus: Standard-Intervall für neue Einsätze (Firestore config/einsatzleiter { rh: Minuten, 0 = aus }), ohne Dokument 10 Min.
    Bastian 2026-12-23: «fixieren welcher Wert Standard sein soll». Gelesen vom Einsatzleiter und FU-Dashboard (einsatzleiter/app.js). */

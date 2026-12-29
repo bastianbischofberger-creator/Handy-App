@@ -360,7 +360,7 @@
   <script src="shared/lagetypen.js?v=4"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=1"></script>
-<script src="shared/fwwerk.js?v=1"></script>
+<script src="shared/fwwerk.js?v=2"></script>
   <script>
   (function () {
     // ---------- Einstellungen ----------
@@ -2404,12 +2404,12 @@
       extra.appendChild(label);
       extra.appendChild(seg);
       // Werkleitungen: jede Ebene einzeln ein- und ausblenden (nur angemeldet, nie bei geteilten Lagen)
-      if (WERK && elSync.user && !viewOnly) {
+      if (WERK && elSync.user && !viewOnly && FWWerk.EBENEN.length) {
         const wLabel = document.createElement('div');
         wLabel.className = 'optLabel';
-        wLabel.textContent = 'Werkleitungen (Geoportal)';
+        wLabel.textContent = 'Werkleitungen und weitere Karten';
         const wSeg = document.createElement('div');
-        wSeg.className = 'segment werk';
+        wSeg.className = 'segment tools werk';
         FWWerk.EBENEN.forEach((e) => {
           const b = document.createElement('button');
           b.textContent = (WERK.an(e.k) ? '✓ ' : '') + e.t;
