@@ -2,7 +2,7 @@
    Route ab Depot(s) zum Einsatzort. Berücksichtigt zeitlich begrenzte Strassensperren (mit optionaler Umleitung)
    und die Vorgabe «Bahnübergänge meiden». Routing: Valhalla (valhalla1.openstreetmap.de, FOSSGIS),
    Bahnübergänge: OpenStreetMap über die Overpass-API. Gemeinsame Daten: Firestore config/routing. */
-const VERSION = '1.3.3';
+const VERSION = '1.3.4';
 // Navi zum Auftrag: route/?nav=lat,lng&n=Bezeichnung – nur die Navigation, ab eigenem Standort, ohne Anmeldung (Handy-Seite Mehrfachereignis)
 const NAVQ = (() => { const q = new URLSearchParams(location.search), m = (q.get('nav') || '').match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
   // von=ma: aus der App Maschinist (Einsatzort des aktuellen Einsatzes), sonst Handy-Seite des Mehrfachereignisses
@@ -445,7 +445,7 @@ function nvShow() {
     NVM.sp === 'ohne' && r && '<p class="small mute" style="margin:0">Strassensperren und Bahnübergänge konnten nicht geladen werden – Route ohne diese Vorgaben.</p>'].filter(Boolean).join('');
   c.innerHTML = `<span class="mute small">${NAVQ.ma ? 'Navigation zum Einsatzort' : 'Navigation zum Auftrag'}</span><h2>${esc(NAVQ.label)}</h2>${st}${notes}
     ${NVM.err || NVM.gpsErr ? '<button type="button" class="big" id="nvNeu">↻ Nochmals versuchen</button>' : ''}
-    <button type="button" class="pri big" id="nvGo" ${r ? '' : 'disabled'}>▶ Navigation starten</button>
+    <button type="button" class="pri big" id="nvGo" ${r ? '' : 'disabled'}>${r ? '▶ Navigation starten' : NVM.err || NVM.gpsErr ? 'Keine Route' : 'Route wird berechnet …'}</button>
     <div class="btns"><button type="button" id="nvBack">${NAVQ.ma ? 'Zurück zum Maschinisten' : 'Zurück zum Auftrag'}</button><a class="btn" id="nvExt" href="${nvExtern()}" target="_blank" rel="noopener">Andere Karten-App</a></div>`;
   c.hidden = false;
   $('#nvGo').onclick = () => { c.hidden = true; navStart(NVM.r); };
