@@ -24,57 +24,66 @@
   }
   // Variante B (Bastian 2026-12-28): Kreis in der Ampelfarbe mit Fahrzeugsymbol (shared/fwfzsym.js, Wahl in Einstellungen beim Fahrzeug),
   // darunter Kurzbezeichnung aus den Grunddaten und Alter. Einsatzleiter: Raute «EL» in der Ampelfarbe.
-  function symbol(x, col) {
-    if (x.el) return `<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 40 40"><path d="M20 2L38 20L20 38L2 20Z" fill="${col}" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><text x="20" y="25" font-size="13" font-family="Arial, Helvetica, sans-serif" font-weight="800" text-anchor="middle" fill="#fff">EL</text></svg>`;
-    const inner = window.FWFzSym ? FWFzSym.svg(x.sym || 'tlf', col, 26) : '';
-    return `<div style="width:36px;height:36px;border-radius:50%;background:${col};border:2.5px solid #fff;box-sizing:border-box;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.45)">${inner}</div>`;
+  function symbol(x, col, k) {
+    k = k || 1; const d = Math.round(36 * k), e = Math.round(38 * k);
+    if (x.el) return `<svg xmlns="http://www.w3.org/2000/svg" width="${e}" height="${e}" viewBox="0 0 40 40"><path d="M20 2L38 20L20 38L2 20Z" fill="${col}" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/><text x="20" y="25" font-size="13" font-family="Arial, Helvetica, sans-serif" font-weight="800" text-anchor="middle" fill="#fff">EL</text></svg>`;
+    const inner = window.FWFzSym ? FWFzSym.svg(x.sym || 'tlf', col, Math.round(26 * k)) : '';
+    return `<div style="width:${d}px;height:${d}px;border-radius:50%;background:${col};border:2.5px solid #fff;box-sizing:border-box;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.45)">${inner}</div>`;
   }
-  /* Mehrere Zeichen am gleichen Punkt (Bastian 2026-12-29): nebeneinander, höchstens 4 pro Reihe, weitere darunter.
-     Gruppiert wird nach Abstand auf dem Bildschirm; beim Hineinzoomen stehen getrennte Fahrzeuge wieder an ihrem Ort.
-     lagen(map, liste) → { id: [dx, dy] } Verschiebung in Pixeln gegenüber dem echten Standort. */
-  const ZELLE_W = 68, ZELLE_H = 66, NAH = 54, PRO_REIHE = 4;
-  function lagen(map, l) {
-    const out = {}, gr = [];
-    for (const x of l) {
-      const p = map.latLngToLayerPoint([x.lat, x.lng]);
-      const g = gr.find(g => g.some(y => Math.abs(y.p.x - p.x) < NAH && Math.abs(y.p.y - p.y) < NAH));
-      if (g) g.push({ x, p }); else gr.push([{ x, p }]);
-    }
-    for (const g of gr) {
-      if (g.length < 2) continue;
-      const mx = g.reduce((a, y) => a + y.p.x, 0) / g.length, my = g.reduce((a, y) => a + y.p.y, 0) / g.length;
-      const reihen = Math.ceil(g.length / PRO_REIHE);
-      g.forEach((y, i) => {
-        const r = Math.floor(i / PRO_REIHE), inR = Math.min(PRO_REIHE, g.length - r * PRO_REIHE), c = i % PRO_REIHE;
-        const px = mx + (c - (inR - 1) / 2) * ZELLE_W, py = my + (r - (reihen - 1) / 2) * ZELLE_H;
-        out[y.x.id] = [Math.round(px - y.p.x), Math.round(py - y.p.y)];
-      });
-    }
-    return out;
-  }
-  function html(x, c, off) {
-    const s = stufe(x.t, c), col = FARBE[s], o = off || [0, 0];
-    return `<div class="fwok fwok-${s}" style="position:relative;transform:translate(calc(-50% + ${o[0]}px),${o[1] - 19}px);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none">`
+  // Einzelnes Fahrzeug: Zeichen genau auf dem Standort
+  function html(x, c) {
+    const s = stufe(x.t, c), col = FARBE[s];
+    return `<div class="fwok fwok-${s}" style="position:relative;transform:translate(-50%,-19px);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none">`
       + `<div style="line-height:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))">${symbol(x, col)}</div>`
       + `<div style="font:800 12px/1.15 Arial,Helvetica,sans-serif;color:#16181a;background:#fff;border:1.5px solid ${col};border-radius:4px;padding:1px 5px;white-space:nowrap;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.35)">${esc(x.el ? 'EL' : x.name)}`
       + `<div style="font-weight:700;font-size:10.5px;color:${col}">${alter(x.t)}</div></div></div>`;
   }
+  /* Mehrere Zeichen, die sich auf dem Bildschirm überdecken (Bastian 2026-12-29: nebeneinander, höchstens 4 pro Reihe):
+     ein gemeinsames Feld mit Spitze auf die Mitte der Gruppe; jedes Fahrzeug zusätzlich als kleiner Punkt genau auf seinem Standort.
+     So zeigt kein Zeichen auf einen falschen Ort, auch weit herausgezoomt. Beim Hineinzoomen trennen sich die Fahrzeuge wieder. */
+  const NAH_X = 62, NAH_Y = 58, PRO_REIHE = 4;
+  function gruppen(map, l) {
+    const P = l.map(x => ({ x, p: map.latLngToLayerPoint([x.lat, x.lng]) })), gr = [];
+    for (const a of P) {   // zusammenhängende Gruppen (alles, was sich direkt oder über andere überdeckt)
+      const treffer = gr.filter(g => g.some(b => Math.abs(b.p.x - a.p.x) < NAH_X && Math.abs(b.p.y - a.p.y) < NAH_Y));
+      if (!treffer.length) { gr.push([a]); continue; }
+      const g0 = treffer[0]; g0.push(a);
+      for (const g of treffer.slice(1)) { g0.push(...g); gr.splice(gr.indexOf(g), 1); }
+    }
+    return gr;
+  }
+  function htmlGruppe(g, c) {
+    const n = g.length, sp = Math.min(PRO_REIHE, n);
+    const zellen = g.map(({ x }) => { const s = stufe(x.t, c), col = FARBE[s];
+      return `<div style="display:flex;flex-direction:column;align-items:center;gap:1px;min-width:46px"><div style="line-height:0">${symbol(x, col, .72)}</div>`
+        + `<div style="font:800 11px/1.1 Arial,Helvetica,sans-serif;color:#16181a;white-space:nowrap">${esc(x.el ? 'EL' : x.name)}</div>`
+        + `<div style="font:700 9.5px/1.1 Arial,Helvetica,sans-serif;color:${col};white-space:nowrap">${alter(x.t)}</div></div>`; }).join('');
+    return `<div class="fwok fwok-gr" style="position:absolute;left:0;bottom:12px;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.45))">`
+      + `<div style="display:grid;grid-template-columns:repeat(${sp},auto);gap:4px 6px;background:#fff;border:2px solid #16181a;border-radius:10px;padding:5px 7px">${zellen}</div>`
+      + `<div style="position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-top:11px solid #16181a"></div></div>`;
+  }
+  const htmlPunkt = (x, c) => `<div style="position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:${FARBE[stufe(x.t, c)]};border:2px solid #fff;box-sizing:border-box;box-shadow:0 0 0 1px rgba(0,0,0,.5);pointer-events:none"></div>`;
+  /* Alle Zeichen für die Karte: [{ ll: [lat, lng], html, z }] (Lagekarte, Alarmdisplay, ELW) */
+  function zeichen(map, l, c) {
+    const out = [];
+    for (const g of gruppen(map, l)) {
+      if (g.length === 1) { const x = g[0].x; out.push({ ll: [x.lat, x.lng], html: html(x, c), z: 900 }); continue; }
+      const mx = g.reduce((a, y) => a + y.p.x, 0) / g.length, my = g.reduce((a, y) => a + y.p.y, 0) / g.length, m = map.layerPointToLatLng([mx, my]);
+      for (const { x } of g) out.push({ ll: [x.lat, x.lng], html: htmlPunkt(x, c), z: 950 });
+      out.push({ ll: [m.lat, m.lng], html: htmlGruppe(g, c), z: 900 });
+    }
+    return out;
+  }
   function schicht(L, map) {
-    const lay = L.layerGroup().addTo(map), mk = {}; let last = { pos: null, cfg: null };
+    const lay = L.layerGroup().addTo(map); let last = { pos: null, cfg: null }, l = [];
     function set(pos, cfg) {
-      last = { pos, cfg }; const l = liste(pos), ids = new Set(l.map(x => x.id));
-      for (const id of Object.keys(mk)) if (!ids.has(id)) { lay.removeLayer(mk[id]); delete mk[id]; }
-      const off = lagen(map, l);
-      for (const x of l) {
-        const icon = L.divIcon({ className: '', html: html(x, cfg, off[x.id]), iconSize: [0, 0] });
-        if (mk[x.id]) { mk[x.id].setLatLng([x.lat, x.lng]); mk[x.id].setIcon(icon); }
-        else mk[x.id] = L.marker([x.lat, x.lng], { icon, interactive: false, keyboard: false, zIndexOffset: 900 }).addTo(lay);
-      }
+      last = { pos, cfg }; l = liste(pos); lay.clearLayers();
+      for (const z of zeichen(map, l, cfg)) L.marker(z.ll, { icon: L.divIcon({ className: '', html: z.html, iconSize: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: z.z }).addTo(lay);
       return l;
     }
     const iv = setInterval(() => { if (last.pos) set(last.pos, last.cfg); }, 30000);
     const zoom = () => { if (last.pos) set(last.pos, last.cfg); }; map.on('zoomend', zoom);
-    return { set, clear: () => { lay.clearLayers(); for (const k of Object.keys(mk)) delete mk[k]; last = { pos: null, cfg: null }; },
+    return { set, clear: () => { lay.clearLayers(); last = { pos: null, cfg: null }; l = []; },
       remove: () => { clearInterval(iv); map.off('zoomend', zoom); map.removeLayer(lay); }, liste: () => liste(last.pos) };
   }
   function watch(F, fs, cb) {
@@ -83,5 +92,5 @@
     const b = F.onSnapshot(F.doc(fs, 'ad_state', 'ma-cfg'), d => { S.cfg = d.exists() ? d.data() : {}; cb(S); }, () => {});
     return () => { a(); b(); };
   }
-  window.FWOrtKarte = { STD, FARBE, grenzen, stufe, alter, liste, lagen, html, schicht, watch };
+  window.FWOrtKarte = { STD, FARBE, grenzen, stufe, alter, liste, gruppen, zeichen, html, schicht, watch };
 })();
