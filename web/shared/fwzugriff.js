@@ -104,8 +104,7 @@
     // Maschinist (Bastian 2026-12-28): Handy im Fahrzeug – Fahrzeugdaten, Einsatz, Status, Beladeplan, Checklisten, Ortung.
     // Anfangs hat keine Rolle die App (nur Administratoren); Bastian gibt sie über die Rollen frei.
     { id: 'maschinist', name: 'Maschinist', path: 'maschinist', rechte: [
-      { id: 'status', name: 'Status melden (Ausgerückt, Vor Ort, Einsatzbereit) mit Eintrag ins Journal', standard: true },
-      { id: 'ortung', name: 'Ortung des Fahrzeugs ein- und ausschalten', standard: true },
+      { id: 'status', name: 'Status melden (Ausgerückt, Vor Ort) mit Eintrag ins Journal', standard: true },
       { id: 'checklisten', name: 'Checklisten der Fahrzeuge erstellen, ändern und löschen', standard: false }
     ] },
     { id: 'bilder', name: 'Einsatzbilder', path: 'bilder' },
