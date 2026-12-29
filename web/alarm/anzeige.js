@@ -212,7 +212,7 @@ addEventListener('online', () => stat()); addEventListener('offline', () => stat
 /* ---------- Firebase ---------- */
 async function boot() {
   let appM, Au, F;
-  try { [appM, Au, F] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')])); }
+  try { [appM, Au, F] = await (window.FWDemo && FWDemo.mods ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')])); }
   catch (e) { $('#off').hidden = false; stat('err'); setTimeout(() => location.reload(), 60000); return; }
   // Vorschau auf einem Gerät mit Konto: Standard-App (gleiches Login wie die Verwaltung); TV: eigene anonyme App-Instanz
   const app = VORSCHAU ? (appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase)) : appM.initializeApp(CFG.firebase, 'alarmdisplay');

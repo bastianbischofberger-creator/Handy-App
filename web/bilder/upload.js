@@ -40,7 +40,7 @@ $('#org').textContent = CFG.feuerwehr || 'Feuerwehr';
 async function boot() {
   if (!eid) return msg('Ungültiger Link – bitte den QR-Code nochmals scannen.');
   try {
-    const [appM, Au, Fm] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
+    const [appM, Au, Fm] = await (window.FWDemo && FWDemo.tester ? FWDemo.modules() : Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]));
     F = Fm; const app = appM.initializeApp(CFG.firebase, 'bi-upload'); const auth = Au.getAuth(app);
     await Au.setPersistence(auth, Au.browserLocalPersistence).catch(() => {});
     await new Promise(r => { const u = Au.onAuthStateChanged(auth, () => { u(); r(); }); });

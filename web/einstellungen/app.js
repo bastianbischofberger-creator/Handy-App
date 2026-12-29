@@ -44,7 +44,7 @@ addEventListener('online', () => { if (!F) location.reload(); });
 async function boot() {
   render();
   try {
-    const [appM, Au, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
+    const [appM, Au, Fm] = await (window.FWDemo && FWDemo.mods ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
     F = Fm; A = Au; AM = appM;
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
@@ -1314,7 +1314,7 @@ function renderBenutzer() {
   for (const b of document.querySelectorAll('#lArt [data-la]')) { b.classList.toggle('on', b.dataset.la === la); b.querySelector('small').textContent = S.benutzer.filter(x => artVon(x) === b.dataset.la).length || ''; }
   $('#laInfo').textContent = LART[la].info; $('#bBAdd').textContent = LART[la].neu;
   const knoepfe = b => `<button type="button" data-bp="${esc(b.id)}" title="Schickt eine E-Mail zum Passwort neu setzen">Passwort-Mail</button><button type="button" data-be="${esc(b.id)}">Bearbeiten</button><button type="button" class="danger" data-bd="${esc(b.id)}" aria-label="Löschen">✕</button>`;
-  const gesp = b => b.aktiv === false ? ' · <b>gesperrt</b>' : '';
+  const gesp = b => (b.aktiv === false ? ' · <b>gesperrt</b>' : '') + (b.demozugang === true ? ' · <b>Demozugang</b>' : '');
   if (la === 'gemeinschaft') {
     const opt = v => `<option value="">Rolle wählen …</option>` + S.rollen.map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name || 'Ohne Name')}</option>`).join('');
     $('#bList').innerHTML = L.map(b => { const F2 = fkVon(b).map((f, i) => [f, i]).sort((x, y) => (x[0].stufe || 1) - (y[0].stufe || 1) || x[1] - y[1]), ohne = F2.filter(([f]) => !(f.rolle && rolle(f.rolle))).length;
@@ -1461,6 +1461,7 @@ function openBenutzer(id) {
   $('#bMehr').hidden = !mehr; $('#bMehr').textContent = mehr ? `Hat heute ${mine.length} Rollen: «${mine.map(x => rolle(x).name).join('», «')}». Das bleibt so, bis du hier eine Rolle wählst.` : '';
   $('#bRollen').innerHTML = S.rollen.length ? S.rollen.map(r => `<label class="chk"><input type="radio" name="brolle" value="${esc(r.id)}"${!mehr && !ipad && (mine[0] === r.id || (!b && S.rollen.length === 1)) ? ' checked' : ''}> ${esc(r.name)}</label>`).join('')
     : '<p class="mute" style="margin:0">Noch keine Rollen. Zuerst unter «Rollen» eine anlegen.</p>';
+  f.elements.bdz.checked = !!(b && b.demozugang === true);
   f.elements.bname.value = b ? b.name || '' : ''; f.elements.bemail.value = b ? b.id : ''; f.elements.bemail.disabled = !!b;
   $('#bPwL').hidden = !!b;
   const zu = !!(b && b.aktiv === false);
@@ -1478,7 +1479,7 @@ $('#bSperr').onclick = () => {
 $('#bBAdd').onclick = () => openBenutzer(null);
 // Neues Firebase-Konto anlegen, ohne dass der Administrator dabei abgemeldet wird (zweite App-Instanz)
 async function createAccount(email, pw) {
-  if (window.FWDemo && FWDemo.on) return 'demo';
+  if (window.FWDemo && (FWDemo.on || FWDemo.tester)) return 'demo';
   const app2 = AM.getApps().find(x => x.name === 'fw-konto-neu') || AM.initializeApp(CFG.firebase, 'fw-konto-neu');
   const a2 = A.getAuth(app2); await A.setPersistence(a2, A.inMemoryPersistence).catch(() => {});
   try { await A.createUserWithEmailAndPassword(a2, email, pw); return 'neu'; }
@@ -1526,7 +1527,7 @@ $('#fB').addEventListener('submit', async e => {
     }
     const old = S.benutzer.find(b => b.id === id) || {};
     const { id: _i, ...keep } = old;
-    await F.setDoc(F.doc(fs, 'benutzer', id), { ...keep, name, email: id, rolle: rid, rollen: rids, aktiv, funktionen, art, ...(fkt ? { fkt } : {}), upd: Date.now(), by: S.user.email, t: old.t || Date.now() });
+    await F.setDoc(F.doc(fs, 'benutzer', id), { ...keep, name, email: id, rolle: rid, rollen: rids, aktiv, funktionen, art, demozugang: !!f.bdz.checked, ...(fkt ? { fkt } : {}), upd: Date.now(), by: S.user.email, t: old.t || Date.now() });
     $('#dB').close(); msg(info);
   } catch (x) {
     err(x.code === 'auth/weak-password' ? 'Das Passwort ist zu schwach.' : x.code === 'auth/invalid-email' ? 'Die E-Mail ist ungültig.' : x.code === 'auth/operation-not-allowed' ? 'In Firebase ist die Anmeldung mit E-Mail/Passwort ausgeschaltet.' : x.code === 'permission-denied' ? 'Kein Zugriff – sind die neuen Firebase-Regeln veröffentlicht?' : 'Fehler: ' + (x.code || x.message));

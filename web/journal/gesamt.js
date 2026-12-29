@@ -55,7 +55,7 @@ async function cloud(key) {
   if (own && own.F && own.fs) FB = own;
   else if (!FB) {
     const B = 'https://www.gstatic.com/firebasejs/10.12.2/';
-    const [appM, A, F] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]));
+    const [appM, A, F] = await (window.FWDemo && FWDemo.mods ? FWDemo.modules() : Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]));
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(cfg);
     const auth = A.getAuth(app);
     const user = await new Promise(r => { const u = A.onAuthStateChanged(auth, x => { u(); r(x); }); });

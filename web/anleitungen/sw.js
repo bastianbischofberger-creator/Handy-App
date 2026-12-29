@@ -2,7 +2,7 @@
    Nach jedem Update der App-Dateien hier die Versionsnummer erhöhen. */
 importScripts('../shared/fwoffline-sw.js'); // Offlinemodus: Kartenkacheln aus dem Gerät
 const CACHE = 'anleitungen-1.1.12';
-const SHELL = ['../shared/fwdemo.js', '../shared/fwdemo-szenario.js', '../shared/fwcl.js', '../shared/fwmusterplaene.js', '../shared/fwmusterwiki.js', '../shared/fwstamm.js', './', './index.html', './app.js', './inhalt.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', '../wiki/config.js'];
+const SHELL = ['../shared/fwdemo.js', '../shared/fwsandbox.js', '../shared/fwdemo-szenario.js', '../shared/fwcl.js', '../shared/fwmusterplaene.js', '../shared/fwmusterwiki.js', '../shared/fwstamm.js', './', './index.html', './app.js', './inhalt.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', '../wiki/config.js'];
 // Bildschirmfotos (bilder/) werden beim ersten Ansehen gespeichert und sind danach auch offline da.
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const EXTRA = [];

@@ -27,10 +27,37 @@ const rrem = k => { try { RAW.rem.call(LS, k); } catch (e) {} };
 const K = { on: 'fw-demo', db: 'fw-demo-db', lock: 'fw-demo-lock', skip: 'fw-demo-skip', note: 'fw-demo-note', ueb: 'fw-demo-uebwechsel' }, NS = 'demo:';
 const KEEP = [K.skip, K.note, K.ueb];          // bleiben beim Beenden stehen
 const DAUER = 4 * 3600e3;                       // vergessene Demo endet von selbst
+// Seiten, die nur den Demozugang kennen (QR-Seiten ohne Login, Schichtplanung …): nie im Demo, kein Wächter
+const NUR_DZ = !!(document.currentScript && document.currentScript.hasAttribute('data-dz'));
 let cfg = null; try { cfg = JSON.parse(rget(K.on)); } catch (e) {}
-const ON = !!(cfg && cfg.t0) && !(window.LAGE_CFG && window.LAGE_CFG.privat);   // Polizei-Lagekarte nie im Demo
+const ON = !NUR_DZ && !!(cfg && cfg.t0) && !(window.LAGE_CFG && window.LAGE_CFG.privat);   // Polizei-Lagekarte nie im Demo
 const here = document.currentScript ? document.currentScript.src : location.href;
 const base = new URL('./', here).href;          // …/shared/
+
+/* ---------- Demozugang (Bastian 2026-12-29) ----------
+   Konto mit Häkchen «Demozugang» (Einstellungen › Benutzer): sieht alle echten Daten, Änderungen bleiben nur auf diesem Gerät
+   (shared/fwsandbox.js). fwzugriff.js setzt «fw-demozugang» nach der Anmeldung. Ein mit «?dz=1» geöffneter Link
+   (QR-Code vom Gerät mit Demozugang) läuft auf diesem Gerät für diese Sitzung ebenfalls im Demozugang. */
+const DZK = 'fw-demozugang', DZDB = 'fw-demozugang-db', DZS = 'fw-demozugang-sitzung';
+let dzCfg = null; try { dzCfg = JSON.parse(rget(DZK)); } catch (e) {}
+try { if (/[?&]dz=1\b/.test(location.search)) sessionStorage.setItem(DZS, '1'); } catch (e) {}
+let dzSitzung = false; try { dzSitzung = !dzCfg && sessionStorage.getItem(DZS) === '1'; } catch (e) {}
+const DZ = !ON && !(window.LAGE_CFG && window.LAGE_CFG.privat) && !!(dzCfg && dzCfg.email || dzSitzung);
+if (DZ && LS) {
+  // eigener Speicher auf dem Gerät («dz:»), damit nach dem Abmelden alles wieder wie vorher ist; Anmeldung und Plattform bleiben echt
+  const ECHT = ['fw-plattform', 'fw-plattform-t', 'fw-hgbild', 'fw-anmeldebild', 'fw-zugriff', 'fw-rolle-wahl', 'fw-name-merk'];
+  const ns = k => { k = String(k); return k.startsWith('fw-demo') || k.startsWith('firebase') || ECHT.includes(k) ? k : 'dz:' + k; };
+  SP.getItem = function (k) { return this === LS ? RAW.get.call(this, ns(k)) : RAW.get.call(this, k); };
+  SP.setItem = function (k, v) { return this === LS ? RAW.set.call(this, ns(k), v) : RAW.set.call(this, k, v); };
+  SP.removeItem = function (k) { return this === LS ? RAW.rem.call(this, ns(k)) : RAW.rem.call(this, k); };
+}
+// alle Spuren des Demozugangs auf diesem Gerät löschen (Abmelden / Konto ohne Demozugang)
+function dzClean(alles) {
+  if (!LS) return;
+  const del = [];
+  try { for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (k && (k.startsWith('dz:') || k === DZDB || (alles && k === DZK))) del.push(k); } } catch (e) {}
+  del.forEach(rrem);
+}
 
 /* ---------- 1. Speicher trennen ---------- */
 if (ON && LS) {
@@ -353,6 +380,7 @@ function beitreten(d) {
   toStart();
 }
 async function endeAlle(grund, bez) {
+  if (DZ || (cfg && cfg.dz)) return false;
   if (W.fs && cfg && cfg.grp) { try { await withTimeout(W.F.setDoc(W.F.doc(W.fs, 'config', 'demo'), { on: false, id: cfg.id, ende: Date.now(), grund, bez: String(bez || '').slice(0, 120), by: (W.user && W.user.email) || '' }), 5000); return true; } catch (e) { console.warn('Demo beenden', e); } }
   return false;
 }
@@ -379,7 +407,7 @@ function onEinsaetze(docs) {
 const schliesse = new Set();
 const pause = ms => new Promise(r => setTimeout(r, ms));
 async function uebungenSchliessen(docs) {
-  if (ON || NOJOIN || !W.fs || !W.absOk) return;
+  if (ON || DZ || NOJOIN || !W.fs || !W.absOk) return;   // Demozugang: schreibt nie etwas
   const abs = W.abs || {}, echte = echteOffen(docs); if (!echte.length) return;
   const neuE = echte.reduce((a, b) => b.t > a.t ? b : a);
   const ueb = docs.filter(x => x.uebung === true && /^fw\d+$/.test(x.id) && x.t && !x.closed && !abs['k' + x.t] && !abs['a' + x.t] && !abs['d' + x.t]
@@ -503,6 +531,7 @@ async function zufall() {
 async function startAll(opt, status) {
   opt = opt || {}; const say = status || (() => {});
   say('Verbindung wird geprüft …');
+  if (DZ) opt = { ...opt, lokal: true };          // Demozugang: Demo nur auf diesem Gerät, nichts an den Server
   const w = await verbunden(opt.lokal ? 2500 : 5000);
   say('Ort wird gewählt …');
   if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=8');
@@ -545,13 +574,71 @@ if (abgelaufen()) { endeHier('Die Demo ist nach 4 Std. von selbst beendet worden
 else {
   if (ON) { if (document.body) decorate(); else document.addEventListener('DOMContentLoaded', decorate); boot(); setInterval(() => { if (abgelaufen()) endeHier('Die Demo ist nach 4 Std. von selbst beendet worden.'); }, 60000); }
   { const n = rget(K.note); if (n) { rrem(K.note); toast(n); } }
-  setTimeout(waechter, 800);
+  if (!NUR_DZ) setTimeout(waechter, 800);
+}
+
+/* ---------- 7. Demozugang: echte Daten lesen, nur ins Gerät schreiben ---------- */
+let dzP = null;
+function dzModules() {
+  if (dzP) return dzP;
+  dzP = (async () => {
+    if (!window.FWSandbox) await loadScript(base + 'fwsandbox.js?v=1');
+    const m = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]);
+    if (!window.FWSandbox) throw new Error('Demozugang: fwsandbox.js fehlt');
+    return FWSandbox.wrap(...m);
+  })();
+  return dzP;
+}
+const DZCSS = `
+#fwDzFrame{position:fixed;inset:0;z-index:2147483646;pointer-events:none;border:5px solid transparent;border-image:repeating-linear-gradient(-45deg,#0e7490 0 14px,#ffffff 14px 28px) 5}
+#fwDzBtn{position:fixed;z-index:2147483647;left:50%;transform:translateX(-50%);top:calc(1px + env(safe-area-inset-top));border:2px solid #fff;background:#0e7490;color:#fff;font:800 12px/1 Barlow,system-ui,sans-serif;letter-spacing:.04em;padding:4px 12px;min-height:0!important;height:auto;margin:0;border-radius:0 0 12px 12px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
+#fwDzBtn small{font-weight:600;letter-spacing:0;margin-left:5px}
+@media print{#fwDzFrame,#fwDzBtn{display:none}}`;
+function dzDecorate() {
+  if (document.getElementById('fwDzFrame')) return;
+  const st = document.createElement('style'); st.textContent = DZCSS; document.head.appendChild(st);
+  const f = document.createElement('div'); f.id = 'fwDzFrame'; document.body.appendChild(f);
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'fwDzBtn'; b.innerHTML = 'DEMOZUGANG<small>· nichts wird gespeichert</small>';
+  b.title = 'Demozugang: echte Daten, deine Änderungen bleiben nur auf diesem Gerät'; b.onclick = dzAsk; document.body.appendChild(b);
+  if (!/^DEMOZUGANG/.test(document.title)) document.title = 'DEMOZUGANG · ' + document.title;
+}
+function dzAsk() {
+  const n = window.FWSandbox ? FWSandbox.anzahl() : (() => { try { return Object.keys((JSON.parse(rget(DZDB)) || {}).d || {}).length; } catch (e) { return 0; } })();
+  const wer = dzCfg && dzCfg.email ? `Angemeldet als <b>${String(dzCfg.email).replace(/[&<>"']/g, '')}</b>. ` : 'Dieser Link wurde von einem Gerät mit Demozugang geöffnet. ';
+  dialog('Demozugang', wer + 'Du siehst die echten Daten und kannst alles ausprobieren. <b>Deine Änderungen bleiben nur auf diesem Gerät</b>, im System wird nichts gespeichert.<br><br>' +
+    (n ? `Bisher <b>${n}</b> ${n === 1 ? 'Änderung' : 'Änderungen'} auf diesem Gerät.` : 'Noch keine Änderungen auf diesem Gerät.'),
+    [{ t: 'Meine Änderungen löschen', pri: true, run: async () => { dzClean(false); if (window.FWSandbox) FWSandbox.verwerfen(); rset(K.note, 'Deine Änderungen im Demozugang sind gelöscht. Du siehst wieder den echten Stand.'); location.reload(); } }]);
+}
+// QR-Codes vom Gerät mit Demozugang: Links auf unsere Seiten bekommen «dz=1», damit das scannende Gerät ebenfalls nichts speichert
+function dzQr() {
+  let orig = window.qrcode;
+  const tag = d => {
+    if (typeof d !== 'string') return d;
+    try { const u = new URL(d); if (u.origin === location.origin && !u.searchParams.has('dz')) { u.searchParams.set('dz', '1'); return u.href; } } catch (e) {}
+    return d;
+  };
+  const wrapQ = f => typeof f !== 'function' || f.__dz ? f : new Proxy(f, { apply(t, th, a) { const q = Reflect.apply(t, th, a); if (q && typeof q.addData === 'function') { const ad = q.addData; q.addData = function (d, m) { return ad.call(this, tag(d), m); }; } return q; }, get(t, k) { return k === '__dz' ? true : t[k]; } });
+  try {
+    Object.defineProperty(window, 'qrcode', { configurable: true, get: () => orig, set: v => { orig = wrapQ(v); } });
+    if (orig) orig = wrapQ(orig);
+  } catch (e) {}
+}
+if (DZ) {
+  if (document.body) dzDecorate(); else document.addEventListener('DOMContentLoaded', dzDecorate);
+  dzQr();
+  addEventListener('fw-demozugang-voll', () => toast('Der Speicher auf diesem Gerät ist voll. Lösche deine Änderungen über den Knopf «DEMOZUGANG» oben.'));
 }
 
 window.FWDemo = {
   on: ON, t0: ON ? cfg.t0 : 0, grp: !!(ON && cfg.grp), ort: () => ON && cfg.plan && window.FWMuster ? FWMuster.alarm(cfg.plan) : null,
   /* Ersatz für die drei Firebase-Module: [firebase-app, firebase-auth, firebase-firestore] */
-  modules: () => boot().then(() => [AppMock, Amock, Fmock]),
+  modules: () => DZ ? dzModules() : boot().then(() => [AppMock, Amock, Fmock]),
+  // echte Module ohne Hülle – NUR für Meldungen aus dem Demozugang, die wirklich an den Server gehen sollen
+  echt: () => Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]),
+  tester: DZ, mods: ON || DZ, dzEmail: DZ ? (dzCfg && dzCfg.email) || '' : '',
+  dzSetzen: email => { if (rget(DZK)) { try { if (JSON.parse(rget(DZK)).email === email) return false; } catch (e) {} } dzClean(true); rset(DZK, JSON.stringify({ email, t: Date.now() })); return true; },
+  dzWeg: () => { const war = !!rget(DZK); dzClean(true); return war; },
+  dzAnzahl: () => window.FWSandbox ? FWSandbox.anzahl() : 0, dzVerwerfen: () => { dzClean(false); location.reload(); },
   ready: () => ON ? boot() : Promise.resolve(),
   start, startAll, stop, askStart, askStop,
   _db: () => db(), _flush: flush, _run: runDue, _w: W

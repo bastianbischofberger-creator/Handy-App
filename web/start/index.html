@@ -3,7 +3,7 @@
 <head>
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
-<script src="../shared/fwdemo.js?v=8"></script>
+<script src="../shared/fwdemo.js?v=9"></script>
 <script>
 /* Anmeldeseite: vor dem Anmelden nur Logo, E-Mail und Passwort. Wer auf diesem Gerät schon angemeldet war (oder das Demo läuft), sieht sofort alles – auch ohne Netz. */
 (function () { let z = null; try { z = JSON.parse(localStorage.getItem('fw-zugriff') || 'null'); } catch (e) {}
@@ -520,7 +520,7 @@ html.gate .gatebox.bild{background:var(--red) center/cover no-repeat}
 <script src="../shared/fwarchiv.js?v=17"></script>
 <script src="../shared/fwmittel.js?v=8"></script>
 <script src="../shared/fwfuehrung.js?v=4"></script>
-<script src="../shared/fwzugriff.js?v=43" data-app="start"></script>
+<script src="../shared/fwzugriff.js?v=44" data-app="start"></script>
 <script src="../shared/fwschnell.js?v=20" data-app="start" defer></script>
 <script src="../shared/fwplattform.js?v=14"></script>
 <script>
@@ -861,7 +861,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     if (FS || fbStart.busy) return; const cfg = window.ASUE_CONFIG && ASUE_CONFIG.firebase; if (!cfg) return; fbStart.busy = 1;
     try {
       const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
-      const [appM, Au, F] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
+      const [appM, Au, F] = await (window.FWDemo && FWDemo.mods ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
       const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(cfg), auth = Au.getAuth(app);
       Au.onAuthStateChanged(auth, u => {
         if (!u || u.isAnonymous || FS) return;

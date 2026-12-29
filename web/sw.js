@@ -8,7 +8,7 @@ const CACHE = 'lk-1.0.11';
 const SHELL = ['./', './index.html', './logo.png', './favicon.png', './icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest',
   './vendor/leaflet/leaflet.js', './vendor/leaflet/leaflet.css', './vendor/leaflet-rotate/leaflet-rotate.js', './vendor/qrcode-generator/qrcode.js',
   './vendor/maplibre-gl/maplibre-gl.js', './vendor/maplibre-gl/maplibre-gl.css', './privat/schadenplatz.webp',
-  './shared/fwdemo.js', './shared/fwform.js', './shared/fwplattform.js', './shared/fwschnell.js', './shared/fwzugriff.js', './shared/fwappcheck.js', './shared/lagetypen.js',
+  './shared/fwdemo.js', './shared/fwsandbox.js', './shared/fwform.js', './shared/fwplattform.js', './shared/fwschnell.js', './shared/fwzugriff.js', './shared/fwappcheck.js', './shared/lagetypen.js',
   './shared/fwoffline.js', './shared/fwfzsym.js', './shared/fwortkarte.js'];
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FBMODS = [FB + 'firebase-app.js', FB + 'firebase-auth.js', FB + 'firebase-firestore.js'];
