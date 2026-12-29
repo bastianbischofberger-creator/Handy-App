@@ -58,7 +58,7 @@ async function run() {
 }
 /* Startseite: alle Apps dieses Geräts auf einmal synchronisieren.
    Jede App hat ihren eigenen Firebase-Speicher (Name) – hier wird jeder kurz geöffnet und abgeglichen. */
-const APPS = [['[DEFAULT]', 'Atemschutzüberwachung, Einsatzbilder, Einsatzpläne'], ['journal', 'Einsatzjournal'], ['mehrfach', 'Mehrfachereignisse'], ['schicht', 'Schichtplanung']];
+const APPS = [['[DEFAULT]', 'Atemschutzüberwachung, Einsatzbilder, Einsatzpläne'], ['journal', 'Einsatzjournal'], ['mehrfach', 'Mehrfachereignisse'], ['schicht', 'Brandwache']];
 let allBusy = false;
 async function runAll(cfg) {
   const res = dlg.querySelector('.res'), dl = dlg.querySelector('dl');

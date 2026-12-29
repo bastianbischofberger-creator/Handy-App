@@ -4,7 +4,7 @@
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
 <script src="../shared/fwdemo.js?v=9"></script>
-<script src="../shared/fwzugriff.js?v=48" data-app="einstellungen"></script>
+<script src="../shared/fwzugriff.js?v=49" data-app="einstellungen"></script>
 <script src="../shared/fwfs.js?v=5"></script>
 <script src="../shared/fwplattform.js?v=14"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -271,7 +271,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <button type="button" data-t="teilen">Einsatzdaten teilen</button>
       <button type="button" data-t="alarmstufen">Alarmstufe <small id="cA"></small></button>
       <button type="button" data-t="schaden">Schadenmeldung</button>
-      <button type="button" data-t="schicht">Schichtplanung</button>
+      <button type="button" data-t="schicht">Brandwache</button>
       <button type="button" data-t="fahrtenbuch">Fahrtenbuch</button>
     </div></div>
     <div class="grp"><span class="gl">5 · Muster / Demo</span><div class="gb">
@@ -495,7 +495,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     </form>
   </section>
   <section class="card" id="pSchicht" hidden>
-    <div class="apph"><span class="appico" style="--c:#0f7b8a" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/schicht.svg" alt=""></span><h2>Schichtplanung</h2><a class="btn" href="../schicht/">Zur App ›</a></div>
+    <div class="apph"><span class="appico" style="--c:#0f7b8a" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/schicht.svg" alt=""></span><h2>Brandwache</h2><a class="btn" href="../schicht/">Zur App ›</a></div>
     <p class="info">Vorgabe für jede neue Brandwache. Im Plan selbst lässt sich alles noch ändern, bestehende Pläne bleiben, wie sie sind.</p>
     <form id="fSchicht" autocomplete="off">
       <label>AdF pro Schicht<input name="adf" type="number" min="1" max="20" step="1" inputmode="numeric"></label>
@@ -615,7 +615,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <summary style="cursor:pointer;font-weight:600">Mehr zu den Grunddaten: wo sie genutzt werden, übernehmen</summary>
       <div class="sec" style="margin-top:14px">WO DIE GRUNDDATEN GENUTZT WERDEN</div>
       <ul class="uses">
-        <li><b>Personen</b>: Atemschutzüberwachung (Namen beim Trupp erfassen, Atemschutz-Nr. im QR-Code), Mehrfachereignisse (Personal disponieren), Handy-Alarm (Handys anmelden, wer kommt), als Vorschläge beim Tippen: Startseite (Einsatzleiter), Einsatzjournal (Name, Einsatzleiter, Journalführer), Schichtplanung (Verantwortlich, Eintragen), Schadenmeldung (Gemeldet von)</li>
+        <li><b>Personen</b>: Atemschutzüberwachung (Namen beim Trupp erfassen, Atemschutz-Nr. im QR-Code), Mehrfachereignisse (Personal disponieren), Handy-Alarm (Handys anmelden, wer kommt), als Vorschläge beim Tippen: Startseite (Einsatzleiter), Einsatzjournal (Name, Einsatzleiter, Journalführer), Brandwache (Verantwortlich, Eintragen), Schadenmeldung (Gemeldet von)</li>
         <li><b>Fahrzeuge und Geräte</b>: Mehrfachereignisse (Mittel), Einsatzleiter (Mittel-Übersicht), Schadenmeldung (Vorschläge bei «Fahrzeug» und «Gegenstand / Gerät»)</li>
       </ul>
       <div class="sec" style="margin-top:18px">AUS DEN APPS ÜBERNEHMEN</div>
@@ -739,7 +739,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 </form></div>
 <div id="msg"></div>
 <script src="config.js?v=1"></script>
-<script src="../shared/fwsync.js?v=6"></script>
+<script src="../shared/fwsync.js?v=7"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwfzsym.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=10"></script>
@@ -757,7 +757,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwfbfragen.js?v=2"></script>
 <script src="../shared/fwwerk.js?v=4"></script>
 <script src="personenimport.js?v=4"></script>
-<script type="module" src="app.js?v=1.56.0&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.56.1&amp;fs=1"></script>
 <script src="../shared/fwtel.js?v=1"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>

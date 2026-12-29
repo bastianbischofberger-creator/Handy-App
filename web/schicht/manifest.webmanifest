@@ -1,6 +1,6 @@
 {
-  "name": "Schichtplanung FW RTL",
-  "short_name": "Schichtplan",
+  "name": "Brandwache FW RTL",
+  "short_name": "Brandwache",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
