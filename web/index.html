@@ -360,6 +360,7 @@
   <script src="shared/lagetypen.js?v=4"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=1"></script>
+<script src="shared/fwwerk.js?v=1"></script>
   <script>
   (function () {
     // ---------- Einstellungen ----------
@@ -671,6 +672,8 @@
     });
 
     let tileLayer = null;
+    // Werkleitungen (Wasser / Hydranten, Gas) vom Geoportal: nur Feuerwehr, nur angemeldet, nie bei geteilten Lagen (werkStart)
+    let WERK = null;
     // Polizei Lagekarte: Offline-Karten für gewählte Gebiete (privat/offline.js, Service Worker privat/sw.js)
     let offlineKarte = null;
     if (CFG.privat) {
@@ -1246,6 +1249,8 @@
 
     function onMapClick(e) {
       const ll = e.latlng;
+      // Werkleitungen eingeblendet: Antippen zeigt die Angaben des Geoportals zum Hydranten / zur Leitung (shared/fwwerk.js)
+      if (mode.kind === 'ansehen' && WERK && WERK.aktiv().length) { WERK.info(ll); return; }
       if (mode.kind === 'startpunkt') { setStartPos({ lat: ll.lat, lng: ll.lng, zoom: startPos().zoom, name: 'Punkt auf der Karte' }); return; }
       if (mode.kind === 'symbol' && mode.typeId) {
         drawing.symbols.push({ id: newId(), typeId: mode.typeId, coordinate: { latitude: ll.lat, longitude: ll.lng }, z: map.getZoom() });
@@ -2398,6 +2403,31 @@
       }
       extra.appendChild(label);
       extra.appendChild(seg);
+      // Werkleitungen: jede Ebene einzeln ein- und ausblenden (nur angemeldet, nie bei geteilten Lagen)
+      if (WERK && elSync.user && !viewOnly) {
+        const wLabel = document.createElement('div');
+        wLabel.className = 'optLabel';
+        wLabel.textContent = 'Werkleitungen (Geoportal)';
+        const wSeg = document.createElement('div');
+        wSeg.className = 'segment werk';
+        FWWerk.EBENEN.forEach((e) => {
+          const b = document.createElement('button');
+          b.textContent = (WERK.an(e.k) ? '✓ ' : '') + e.t;
+          b.setAttribute('aria-pressed', WERK.an(e.k) ? 'true' : 'false');
+          if (WERK.an(e.k)) { b.className = 'active'; b.style.background = e.farbe; }
+          b.onclick = () => { WERK.set(e.k, !WERK.an(e.k)); document.getElementById('dialog').classList.remove('open'); };
+          wSeg.appendChild(b);
+        });
+        extra.appendChild(wLabel);
+        extra.appendChild(wSeg);
+        if (WERK.aktiv().length) {
+          const h = document.createElement('div');
+          h.className = 'optLabel';
+          h.style.cssText = 'font-weight:normal;font-size:12px';
+          h.textContent = 'Im Modus «Ansehen» zeigt Antippen eines Hydranten oder einer Leitung die Angaben des Geoportals.';
+          extra.appendChild(h);
+        }
+      }
       // Polizei: Strassen und Strassennamen im Luftbild ein- und ausblenden
       if (CFG.privat) {
         const sLabel = document.createElement('div');
@@ -2886,7 +2916,7 @@
         dialog('Lage übernommen', 'Du kannst diese Lagekarte jetzt verändern. Die Änderungen gelten nur für dich; der Absender sieht sie nicht. Wenn andere sie sehen sollen, teile die Lage wieder.', [{ label: 'OK', primary: true }]);
       };
       if (!lage.editable) {
-        viewOnly = true;
+        viewOnly = true; if (WERK) WERK.sync();
         drawing = lage.drawing;
       } else if (false) {
         dialog('Geteilte Lage übernehmen?', '', [
@@ -2899,7 +2929,7 @@
     }
     function leaveViewOnly() {
       if (LIVE && LIVE.active) { LIVE.leave(); return; }
-      viewOnly = false;
+      viewOnly = false; if (WERK) WERK.sync();
       drawing = load();
       setMode({ kind: 'ansehen' });
       showDash();
@@ -3374,7 +3404,7 @@
       return FW ? FW.bez : 'Einsatzkarte';
     }
     function startPrintOnly() {
-      printOnly = true;
+      printOnly = true; if (WERK) WERK.sync();
       document.title = 'Kartendruck';
       history.replaceState(null, '', location.pathname + location.search);
       firstFix = false;
@@ -3876,7 +3906,7 @@
     }
     function openSketch(id) {
       const sk = findSketch(id); if (!sk) return;
-      viewOnly = false; activeId = id; saveIndex();
+      viewOnly = false; if (WERK) WERK.sync(); activeId = id; saveIndex();
       drawing = normalize(lsGet(SK(id), null));
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(drawing)); } catch (e) {}
       setMode({ kind: 'ansehen' }); renderDrawing();
@@ -3943,8 +3973,16 @@
         // Sync-Status + Kreispfeil im roten Kopf wie in allen Apps (Bastian 2026-12-27); nur Feuerwehr, nie Privat/Polizei
         // Grün, sobald angemeldet und verbunden – auch ohne Einsatz (Bastian 2026-12-29: grauer Punkt bei «Synchronisiert» verwirrt)
         if (window.FWSyncKopf) FWSyncKopf.verbinde({ F: Fm, fs: elSync.fs, Au, auth });
-        Au.onAuthStateChanged(auth, (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; apWatch(); zWatch(); ortWatch(); abschWatch(); elSyncPush(); });
+        Au.onAuthStateChanged(auth, (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; werkStart(); apWatch(); zWatch(); ortWatch(); abschWatch(); elSyncPush(); });
       } catch (e) { elSync.ready = true; elSync.offline = true; elSyncPush(); if (window.FWSyncKopf) FWSyncKopf.kaputt(); }
+    }
+    // Werkleitungen: Anmeldung fürs Geoportal aus config/werkleitungen (Einstellungen), Ebenen-Wahl pro Gerät
+    function werkStart() {
+      if (CFG.privat || !window.FWWerk) return;
+      if (!WERK) WERK = FWWerk.attach(map, { app: 'lagekarte', darf: () => !!elSync.user && !viewOnly && !printOnly,
+        onChange: (st) => { if (st.fehler) elWarn('werk', st.fehler, 'Hydranten und Gas werden nicht geladen'); else if (elSync.warned === 'werk') elSync.warned = ''; } });
+      if (elSync.user && elSync.fs) FWWerk.connect(elSync.F, elSync.fs);
+      WERK.sync();
     }
     // Zentrale Liste der geschlossenen Einsätze mitlesen: Skizzen abgeschlossener Einsätze verschwinden aus der Übersicht
     let abschUnsub = null;
