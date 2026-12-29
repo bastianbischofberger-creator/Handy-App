@@ -98,7 +98,7 @@
       { id: 'qr', name: 'QR-Codes erstellen und drucken', standard: true },
       { id: 'geraete', name: 'Geräte hinzufügen, ändern und löschen', standard: true }
     ] },
-    { id: 'schicht', name: 'Schichtplanung', path: 'schicht' },
+    { id: 'schicht', name: 'Brandwache', path: 'schicht' },
     { id: 'schaden', name: 'Schadenmeldung', path: 'schaden' },
     { id: 'wasser', name: 'Wassertransport', path: 'wasser' },
     // Maschinist (Bastian 2026-12-28): Handy im Fahrzeug – Fahrzeugdaten, Einsatz, Status, Beladeplan, Checklisten, Ortung.
@@ -404,7 +404,7 @@
 
   /* ---------- Eine Anmeldung für alle Apps ----------
      Firebase merkt sich das Konto pro «App-Name». Die meisten Apps nutzen [DEFAULT]; Journal, Mehrfachereignisse und
-     Schichtplanung haben eigene Namen (eigener Offline-Speicher) und hätten sonst eine eigene Anmeldung gebraucht.
+     Brandwache haben eigene Namen (eigener Offline-Speicher) und hätten sonst eine eigene Anmeldung gebraucht.
      verbinden() übernimmt das angemeldete Konto in alle Namen – und meldet man sich irgendwo an, gilt es überall. */
   const FAMILIE = ['[DEFAULT]', 'journal', 'mehrfach', 'schicht'];
   const echt = u => !!(u && !u.isAnonymous && u.email);

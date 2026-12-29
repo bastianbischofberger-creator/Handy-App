@@ -1,4 +1,4 @@
-/* Schichtplanung (Brandwache) – Feuerwehr RTL
+/* Brandwache (bis 2026-12-29 «Schichtplanung»; Ordner und Datenbank heissen weiter schicht / sp_) – Feuerwehr RTL
    Angemeldet: alle Pläne liegen in Firebase (sp_plaene) und erscheinen auf allen Geräten gleich (Bastian 2026-12-29:
    «Links sehe ich Brandwache, rechts nicht»). Pläne, die nur auf einem Gerät liegen (früher oder ohne Anmeldung erstellt),
    lädt das Gerät beim nächsten Verbinden hoch – es geht nichts verloren. Ohne Anmeldung: nur dieses Gerät.
@@ -157,9 +157,9 @@ function preview() {
     (SP.req(f).length ? `<br><span class="mute" style="font-weight:500">Pro Schicht: ${esc(reqText(f))}</span>` : '') +
     (short ? `<br><span class="mute" style="font-weight:500">Letzte Schicht ist kürzer: ${hm(last.a)}–${hm(last.b)} (${dur((last.b - last.a) / 60000)})</span>` : '');
 }
-/* Standard der Feuerwehr (Einstellungen › Schichtplanung, config/schicht { fkt: [{ f, n }], adf }; Bastian 2026-12-29), auf dem Gerät gemerkt für offline */
+/* Standard der Feuerwehr (Einstellungen › Brandwache, config/schicht { fkt: [{ f, n }], adf }; Bastian 2026-12-29), auf dem Gerät gemerkt für offline */
 let stdCfg = {}; try { stdCfg = JSON.parse(localStorage.getItem('schicht-std')) || {}; } catch (e) {}
-// Zur Auswahl stehen die Gruppen aus Einstellungen › Personen (Bastian: «direkt im Schichtplan als Vorlagen, gespiegelt»), die Anzahl kommt aus Einstellungen › Schichtplanung
+// Zur Auswahl stehen die Gruppen aus Einstellungen › Personen (Bastian: «direkt im Schichtplan als Vorlagen, gespiegelt»), die Anzahl kommt aus Einstellungen › Brandwache
 const stdFkt = () => { const st = window.FWStamm && FWStamm.read(), n = {}, k = f => String(f).trim().toLowerCase(); (Array.isArray(stdCfg.fkt) ? stdCfg.fkt : []).forEach(r => { if (r && r.f) n[k(r.f)] = Math.max(0, +r.n || 0); });
   return (window.FWStamm ? FWStamm.adfGruppen(st) : SP.FKT).map(f => ({ f, n: n[k(f)] || 0 })); };
 function openForm(id) {
@@ -175,7 +175,7 @@ function openForm(id) {
   $('#fNote').value = p ? p.note : '';
   renderEin();
   $('#fStart').value = toLocal(p ? p.start : nextHour); $('#fEnd').value = toLocal(p ? p.end : nextHour + TAG24); fDur = p ? p.end - p.start : TAG24;
-  fReq = p ? stdFkt().map(r => ({ f: r.f, n: 0 })) : stdFkt().map(r => ({ ...r }));   // Vorgabe: Einstellungen › Schichtplanung
+  fReq = p ? stdFkt().map(r => ({ f: r.f, n: 0 })) : stdFkt().map(r => ({ ...r }));   // Vorgabe: Einstellungen › Brandwache
   for (const r of SP.req(p)) { const x = fReq.find(y => y.f === r.f); if (x) x.n = r.n; else fReq.push({ f: r.f, n: r.n }); }
   $('#fReqNeu').value = '';
   fLen = p ? p.len : 180; fLenOther = !LENS.includes(fLen); $('#fAdf').value = p ? p.adf : stdCfg.adf || 2; $('#fErr').textContent = '';
@@ -533,7 +533,7 @@ function syncAll() {
    Nicht bei zentral geschlossenen/archivierten Einsätzen. */
 const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
   if (z) { const rolle = z.admin ? 'Administrator' : (z.rolle || ''), name = (z.name || '').trim(), r = (name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle); if (r) return r; }
-  return cloud.user && cloud.user.email ? cloud.user.email.split('@')[0] : 'Schichtplanung'; };
+  return cloud.user && cloud.user.email ? cloud.user.email.split('@')[0] : 'Brandwache'; };
 const jrAm = {};
 async function journalEintrag(id) {
   const p = DB.plaene[id], E = p && p.einsatz; if (!E || !E.t || p.jr || !cloud.user || jrAm[id]) return;
@@ -546,7 +546,7 @@ async function journalEintrag(id) {
     // Journal des Einsatzes anlegen, falls es noch keines gibt (wie Einsatzleiter/Alarmstufe)
     try { const d = await Promise.race([F.getDoc(ref), new Promise((_, r) => setTimeout(() => r(new Error('t')), 6000))]);
       if (!d.exists()) await F.setDoc(ref, { title: E.bez, ort: p.ort || '', el: '', fu: '', start: E.t, end: null, closed: false, createdBy: who(), fw: 'fw-' + E.t }, { merge: true }); } catch (e) {}
-    await F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Schichtplanung', created: t });
+    await F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Brandwache', created: t });
     p.jr = Date.now(); save(); cloudMeta(id);
   } catch (e) { fail(e); } finally { delete jrAm[id]; }
 }
@@ -554,7 +554,7 @@ async function journalEintrag(id) {
 async function jNotiz(id, p, art, text) {
   const jid = eidVon(p); if (!jid || !cloud.user) return; const { F, fs } = cloud, t = Date.now(), eid = `sp-${id}-${art}`;
   const J = await Promise.race([F.getDoc(F.doc(fs, 'journale', jid)).then(d => d.exists() ? d.data() : null), new Promise(r => setTimeout(() => r({}), 4000))]).catch(() => ({})); if (!J || J.closed) return;
-  F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Schichtplanung', created: t }).catch(fail);
+  F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Brandwache', created: t }).catch(fail);
 }
 /* Plan abschliessen (Bastian 2026-12-29: «sobald Plan abgeschlossen, Journaleintrag»): schliesst auch das Eintragen per QR, wieder öffnen ist möglich */
 function fertig(v) { needLogin(() => {
