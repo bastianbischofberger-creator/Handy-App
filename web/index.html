@@ -2414,14 +2414,16 @@
       }
       extra.appendChild(label);
       extra.appendChild(seg);
-      // Werkleitungen: jede Ebene einzeln ein- und ausblenden (nur angemeldet, nie bei geteilten Lagen)
-      if (WERK && elSync.user && !viewOnly && FWWerk.EBENEN.length) {
+      // Weitere Karten ohne runden Knopf (z. B. Abwasser): einzeln ein- und ausblenden. Wasser und Gas haben die runden Knöpfe rechts
+      // (Bastian 2026-12-29: «dafür kann das weg»). Nur angemeldet, nie bei geteilten Lagen.
+      const wkMehr = WERK && elSync.user && !viewOnly ? FWWerk.EBENEN.filter((e) => !Object.values(WK_ART).some((f) => f(e))) : [];
+      if (wkMehr.length) {
         const wLabel = document.createElement('div');
         wLabel.className = 'optLabel';
-        wLabel.textContent = 'Werkleitungen und weitere Karten';
+        wLabel.textContent = 'Weitere Karten';
         const wSeg = document.createElement('div');
         wSeg.className = 'segment tools werk';
-        FWWerk.EBENEN.forEach((e) => {
+        wkMehr.forEach((e) => {
           const b = document.createElement('button');
           b.textContent = (WERK.an(e.k) ? '✓ ' : '') + (e.label || e.t);
           b.setAttribute('aria-pressed', WERK.an(e.k) ? 'true' : 'false');
@@ -2431,13 +2433,6 @@
         });
         extra.appendChild(wLabel);
         extra.appendChild(wSeg);
-        if (WERK.aktiv().length) {
-          const h = document.createElement('div');
-          h.className = 'optLabel';
-          h.style.cssText = 'font-weight:normal;font-size:12px';
-          h.textContent = 'Im Modus «Ansehen» zeigt Antippen eines Hydranten oder einer Leitung die Angaben des Geoportals.';
-          extra.appendChild(h);
-        }
       }
       // Polizei: Strassen und Strassennamen im Luftbild ein- und ausblenden
       if (CFG.privat) {
