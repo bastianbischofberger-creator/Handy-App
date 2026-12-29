@@ -117,8 +117,17 @@ function reqNeu() {
 $('#bReqNeu').onclick = reqNeu;
 $('#fReqNeu').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reqNeu(); } });
 
+/* Verantwortlich aus der Personenliste: Telefonnummer kommt von selbst (Einstellungen › Personen), kann überschrieben werden.
+   Name und Nummer stehen auf dem Zettel (Ausdruck, Text); auf der QR-Seite nur der Name. */
+let verAuto = '';
+const verText = p => p.ver + (p.verTel ? ' · Tel. ' + p.verTel : '');
+function verHolen() {
+  const el = $('#fVerTel'), x = perVon($('#fVer').value), t = x ? telVon(x.n) : ''; if (el.value.trim() && el.value !== verAuto) return;   // von Hand eingetippte Nummer nie überschreiben
+  el.value = verAuto = t ? FWTel.fmt(t) : ''; el.placeholder = x && cloud.tel && !t ? 'keine Nummer hinterlegt' : x && !cloud.tel ? 'zuerst anmelden oder von Hand' : 'kommt aus der Personenliste';
+}
+$('#fVer').addEventListener('input', verHolen);
 function readForm() {
-  return { title: $('#fName').value.trim(), ort: $('#fOrt').value.trim(), ver: $('#fVer').value.trim(), note: $('#fNote').value.trim(),
+  return { title: $('#fName').value.trim(), ort: $('#fOrt').value.trim(), ver: $('#fVer').value.trim(), verTel: $('#fVer').value.trim() ? $('#fVerTel').value.trim() : '', note: $('#fNote').value.trim(),
     start: fromLocal($('#fStart').value), end: fromLocal($('#fEnd').value), len: fLen, adf: Math.round(+$('#fAdf').value) || 0, req: fReq.filter(r => r.n > 0).map(r => ({ f: r.f, n: r.n })),
     einsatz: fEinsatz ? { t: fEinsatz.t, bez: fEinsatz.bez, ...(fEinsatz.el_id ? { el_id: fEinsatz.el_id } : {}) } : null };
 }
@@ -151,7 +160,8 @@ function openForm(id) {
   // Neue Brandwache: offenen Einsatz direkt übernehmen (änderbar); Bearbeiten: Verknüpfung des Plans behalten
   const E = p ? null : einsatz(); fEinsatz = p ? (p.einsatz || null) : E;
   $('#fName').value = p ? p.title : E ? brandwacheName(E.bez) : ''; $('#fOrt').value = p ? p.ort : E ? (E.adr || '') : '';
-  $('#fVer').value = p ? p.ver : '';   // immer selbst eintragen, nicht vom Einsatzleiter übernehmen (Bastian 2026-12-29)
+  $('#fVer').value = p ? p.ver : '';   // immer selbst auswählen, nicht vom Einsatzleiter übernehmen (Bastian 2026-12-29)
+  $('#fVerTel').value = p ? p.verTel || '' : ''; verAuto = ''; if (p && p.ver && !p.verTel) verHolen();
   $('#fNote').value = p ? p.note : '';
   renderEin();
   $('#fStart').value = toLocal(p ? p.start : nextHour); $('#fEnd').value = toLocal(p ? p.end : nextHour + TAG24); fDur = p ? p.end - p.start : TAG24;
@@ -205,7 +215,7 @@ function renderPlan() {
   $('#pTitle').textContent = p.title;
   $('#pMeta').innerHTML = [
     `<span><b>${dm(p.start)} ${hm(p.start)}</b> bis <b>${dayKey(p.start) === dayKey(p.end) ? '' : dm(p.end) + ' '}${hm(p.end)}</b></span>`,
-    p.ort && `<span>Ort: <b>${esc(p.ort)}</b></span>`, p.ver && `<span>Verantwortlich: <b>${esc(p.ver)}</b></span>`, p.einsatz && `<span>Einsatz: <b>${esc(p.einsatz.bez)}</b></span>`,
+    p.ort && `<span>Ort: <b>${esc(p.ort)}</b></span>`, p.ver && `<span>Verantwortlich: <b>${esc(verText(p))}</b></span>`, p.einsatz && `<span>Einsatz: <b>${esc(p.einsatz.bez)}</b></span>`,
     SP.req(p).length && `<span style="flex-basis:100%">Pro Schicht: <b>${esc(reqText(p))}</b></span>`,
     p.note && `<span style="flex-basis:100%">Hinweis: <b>${esc(p.note)}</b></span>`].filter(Boolean).join('');
   $('#pStats').innerHTML = [['Schichten', `${s.sl.length} × ${dur(p.len)}`], ['AdF pro Schicht', p.adf], ['Besetzt', `${s.n} / ${s.tot}`],
@@ -304,7 +314,7 @@ $('#fAs').addEventListener('submit', e => {
 
 /* ---------- Teilen als Text ---------- */
 function planText(p) {
-  const L = [`BRANDWACHE: ${p.title}`, p.einsatz && `Einsatz: ${p.einsatz.bez}`, p.ort && `Ort: ${p.ort}`, `${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)}`, p.ver && `Verantwortlich: ${p.ver}`, p.note && `Hinweis: ${p.note}`].filter(Boolean);
+  const L = [`BRANDWACHE: ${p.title}`, p.einsatz && `Einsatz: ${p.einsatz.bez}`, p.ort && `Ort: ${p.ort}`, `${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)}`, p.ver && `Verantwortlich: ${verText(p)}`, p.note && `Hinweis: ${p.note}`].filter(Boolean);
   if (SP.req(p).length) L.push('Pro Schicht: ' + reqText(p));
   L.push('');
   const FK = fkts(p); let lastDay = null;
@@ -339,13 +349,13 @@ function drPlan() {
   const qr = p.published && p.offen && window.qrcode ? `<div class="qr">${qrSvg(adfUrl(cur), 4)}<p>Selbst eintragen:<br>QR-Code scannen</p></div>` : '';
   return `<header><img src="logo.png" data-fw-logo alt=""><div><h1>Brandwache: ${esc(p.title)}</h1>
     <p>${dm(p.start).slice(0, 2)} ${dmy(p.start)} ${hm(p.start)} – ${dm(p.end).slice(0, 2)} ${dmy(p.end)} ${hm(p.end)} · ${s.sl.length} Schichten à ${dur(p.len)} · ${p.adf} AdF</p>
-    ${p.einsatz ? `<p>Einsatz: <b>${esc(p.einsatz.bez)}</b></p>` : ''}${p.ort ? `<p>Ort: <b>${esc(p.ort)}</b></p>` : ''}${p.ver ? `<p>Verantwortlich: <b>${esc(p.ver)}</b></p>` : ''}${p.note ? `<p>Hinweis: ${esc(p.note)}</p>` : ''}</div>${qr}</header>
+    ${p.einsatz ? `<p>Einsatz: <b>${esc(p.einsatz.bez)}</b></p>` : ''}${p.ort ? `<p>Ort: <b>${esc(p.ort)}</b></p>` : ''}${p.ver ? `<p>Verantwortlich: <b>${esc(verText(p))}</b></p>` : ''}${p.note ? `<p>Hinweis: ${esc(p.note)}</p>` : ''}</div>${qr}</header>
     <table><thead><tr><th class="t">Zeit</th>${FK.map((f, i) => `<th>${f ? esc(f) : 'AdF ' + (i + 1)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
     <p class="fuss">${esc(CFG.feuerwehr || '')} · Stand ${dmy(Date.now())} ${hm(Date.now())} · Besetzt ${s.n}/${s.tot}</p>`;
 }
 function drQr() {
   const p = P(), u = adfUrl(cur);
-  return `<div class="qrb"><img src="logo.png" data-fw-logo alt=""><h1>Brandwache: ${esc(p.title)}</h1><p>${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)}${p.ort ? ' · ' + esc(p.ort) : ''}</p>${SP.req(p).length ? `<p>Pro Schicht: <b>${esc(reqText(p))}</b></p>` : ''}${qrSvg(u, 10)}
+  return `<div class="qrb"><img src="logo.png" data-fw-logo alt=""><h1>Brandwache: ${esc(p.title)}</h1><p>${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)}${p.ort ? ' · ' + esc(p.ort) : ''}</p>${SP.req(p).length ? `<p>Pro Schicht: <b>${esc(reqText(p))}</b></p>` : ''}${p.ver ? `<p>Verantwortlich: <b>${esc(verText(p))}</b></p>` : ''}${qrSvg(u, 10)}
     <p><b>1.</b> QR-Code mit dem Handy scannen &nbsp; <b>2.</b> Name wählen &nbsp; <b>3.</b> Schichten wählen und speichern</p><p class="fuss">${esc(u)}</p></div>`;
 }
 const drQuer = () => DR.q != null ? DR.q : drArt === 'plan' && P().adf > 3;
@@ -408,7 +418,7 @@ function initCloud() {
 }
 function telWatch() {
   const { F, fs } = cloud;
-  F.onSnapshot(F.doc(fs, 'config', 'telefone'), d => { cloud.tel = (d.exists() && d.data().nr) || {}; namenNeu(); if (cur && P()) { if (cloud.merge) cloud.merge(); else renderPlan(); } }, () => { cloud.tel = cloud.tel || {}; });
+  F.onSnapshot(F.doc(fs, 'config', 'telefone'), d => { cloud.tel = (d.exists() && d.data().nr) || {}; namenNeu(); if (!$('#vForm').hidden) verHolen(); if (cur && P()) { if (cloud.merge) cloud.merge(); else renderPlan(); } }, () => { cloud.tel = cloud.tel || {}; });
   F.onSnapshot(F.doc(fs, 'config', 'schaden'), d => { cloud.mailTel = String((d.exists() && d.data().mail && d.data().mail.tel) || ''); }, () => {});
 }
 // Höchstens 3 Sek. auf die Nummern warten, bevor die Namensliste veröffentlicht wird

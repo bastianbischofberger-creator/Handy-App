@@ -153,11 +153,12 @@ dialog h2{margin-bottom:6px}
   <!-- Neu / Bearbeiten -->
   <section id="vForm" class="card" hidden>
     <h2 id="fTitle">Neue Brandwache</h2>
-    <div class="einbox" id="fEin" hidden><div>Für den offenen Einsatz <b id="fEinBez"></b><br><span class="mute">Bezeichnung und Ort sind übernommen und können geändert werden. Verantwortlich bitte selbst eintragen.</span></div><button type="button" class="ghost" id="bEinWeg">Ohne Einsatz planen</button></div>
+    <div class="einbox" id="fEin" hidden><div>Für den offenen Einsatz <b id="fEinBez"></b><br><span class="mute">Bezeichnung und Ort sind übernommen und können geändert werden. Verantwortlich bitte selbst auswählen.</span></div><button type="button" class="ghost" id="bEinWeg">Ohne Einsatz planen</button></div>
     <div class="row">
       <label>Bezeichnung *<input id="fName" placeholder="z. B. Brandwache Scheune Buriet"></label>
       <label>Ort / Objekt<input id="fOrt" placeholder="Adresse"></label>
-      <label>Verantwortlich<input id="fVer" placeholder="z. B. Lt Muster, 079 …"></label>
+      <label>Verantwortlich<input id="fVer" autocomplete="off" placeholder="Name tippen und auswählen"></label>
+      <label>Telefon Verantwortlich<input id="fVerTel" type="tel" autocomplete="off" maxlength="24" placeholder="kommt aus der Personenliste"></label>
     </div>
     <div class="row">
       <label>Startzeit *<input id="fStart" type="datetime-local" step="900"></label>
@@ -257,7 +258,7 @@ dialog h2{margin-bottom:6px}
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=9"></script>
 <script src="../shared/fwtel.js?v=1"></script>
-<script src="app.js?v=1.4.1"></script>
+<script src="app.js?v=1.5.0"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
 </html>
