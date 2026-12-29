@@ -29,9 +29,32 @@
     const inner = window.FWFzSym ? FWFzSym.svg(x.sym || 'tlf', col, 26) : '';
     return `<div style="width:36px;height:36px;border-radius:50%;background:${col};border:2.5px solid #fff;box-sizing:border-box;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.45)">${inner}</div>`;
   }
-  function html(x, c) {
-    const s = stufe(x.t, c), col = FARBE[s];
-    return `<div class="fwok fwok-${s}" style="position:relative;transform:translate(-50%,-19px);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none">`
+  /* Mehrere Zeichen am gleichen Punkt (Bastian 2026-12-29): nebeneinander, höchstens 4 pro Reihe, weitere darunter.
+     Gruppiert wird nach Abstand auf dem Bildschirm; beim Hineinzoomen stehen getrennte Fahrzeuge wieder an ihrem Ort.
+     lagen(map, liste) → { id: [dx, dy] } Verschiebung in Pixeln gegenüber dem echten Standort. */
+  const ZELLE_W = 68, ZELLE_H = 66, NAH = 54, PRO_REIHE = 4;
+  function lagen(map, l) {
+    const out = {}, gr = [];
+    for (const x of l) {
+      const p = map.latLngToLayerPoint([x.lat, x.lng]);
+      const g = gr.find(g => g.some(y => Math.abs(y.p.x - p.x) < NAH && Math.abs(y.p.y - p.y) < NAH));
+      if (g) g.push({ x, p }); else gr.push([{ x, p }]);
+    }
+    for (const g of gr) {
+      if (g.length < 2) continue;
+      const mx = g.reduce((a, y) => a + y.p.x, 0) / g.length, my = g.reduce((a, y) => a + y.p.y, 0) / g.length;
+      const reihen = Math.ceil(g.length / PRO_REIHE);
+      g.forEach((y, i) => {
+        const r = Math.floor(i / PRO_REIHE), inR = Math.min(PRO_REIHE, g.length - r * PRO_REIHE), c = i % PRO_REIHE;
+        const px = mx + (c - (inR - 1) / 2) * ZELLE_W, py = my + (r - (reihen - 1) / 2) * ZELLE_H;
+        out[y.x.id] = [Math.round(px - y.p.x), Math.round(py - y.p.y)];
+      });
+    }
+    return out;
+  }
+  function html(x, c, off) {
+    const s = stufe(x.t, c), col = FARBE[s], o = off || [0, 0];
+    return `<div class="fwok fwok-${s}" style="position:relative;transform:translate(calc(-50% + ${o[0]}px),${o[1] - 19}px);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none">`
       + `<div style="line-height:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))">${symbol(x, col)}</div>`
       + `<div style="font:800 12px/1.15 Arial,Helvetica,sans-serif;color:#16181a;background:#fff;border:1.5px solid ${col};border-radius:4px;padding:1px 5px;white-space:nowrap;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.35)">${esc(x.el ? 'EL' : x.name)}`
       + `<div style="font-weight:700;font-size:10.5px;color:${col}">${alter(x.t)}</div></div></div>`;
@@ -41,16 +64,18 @@
     function set(pos, cfg) {
       last = { pos, cfg }; const l = liste(pos), ids = new Set(l.map(x => x.id));
       for (const id of Object.keys(mk)) if (!ids.has(id)) { lay.removeLayer(mk[id]); delete mk[id]; }
+      const off = lagen(map, l);
       for (const x of l) {
-        const icon = L.divIcon({ className: '', html: html(x, cfg), iconSize: [0, 0] });
+        const icon = L.divIcon({ className: '', html: html(x, cfg, off[x.id]), iconSize: [0, 0] });
         if (mk[x.id]) { mk[x.id].setLatLng([x.lat, x.lng]); mk[x.id].setIcon(icon); }
         else mk[x.id] = L.marker([x.lat, x.lng], { icon, interactive: false, keyboard: false, zIndexOffset: 900 }).addTo(lay);
       }
       return l;
     }
     const iv = setInterval(() => { if (last.pos) set(last.pos, last.cfg); }, 30000);
+    const zoom = () => { if (last.pos) set(last.pos, last.cfg); }; map.on('zoomend', zoom);
     return { set, clear: () => { lay.clearLayers(); for (const k of Object.keys(mk)) delete mk[k]; last = { pos: null, cfg: null }; },
-      remove: () => { clearInterval(iv); map.removeLayer(lay); }, liste: () => liste(last.pos) };
+      remove: () => { clearInterval(iv); map.off('zoomend', zoom); map.removeLayer(lay); }, liste: () => liste(last.pos) };
   }
   function watch(F, fs, cb) {
     const S = { pos: {}, cfg: {} };
@@ -58,5 +83,5 @@
     const b = F.onSnapshot(F.doc(fs, 'ad_state', 'ma-cfg'), d => { S.cfg = d.exists() ? d.data() : {}; cb(S); }, () => {});
     return () => { a(); b(); };
   }
-  window.FWOrtKarte = { STD, FARBE, grenzen, stufe, alter, liste, html, schicht, watch };
+  window.FWOrtKarte = { STD, FARBE, grenzen, stufe, alter, liste, lagen, html, schicht, watch };
 })();
