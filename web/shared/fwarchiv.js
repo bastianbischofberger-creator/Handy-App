@@ -8,6 +8,7 @@
 'use strict';
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const JSPDF = '../journal/vendor/jspdf.umd.min.js', JSZIP = '../vendor/jszip/jszip.min.js';
+const LTYP = '../shared/lagetypen.js?v=4', LPDF = '../shared/fwlagepdf.js?v=1', PLAN = '../schicht/plan.js?v=1.1.0';
 const KEY = 'fw-einsatz';
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -48,6 +49,8 @@ async function fill(D, step) {
   }
   step('Atemschutz …');
   for (const e of D.asue) { e.teams = await sub(['einsaetze', e.id, 'teams']); e.log = (await sub(['einsaetze', e.id, 'log'])).sort((a, b) => a.t - b.t); }
+  // Schichtpläne der Brandwache (App Schichtplanung); fehlt das Recht, geht der Rest trotzdem
+  D.wache = []; if (/^fw-\d+$/.test(D.key || '')) try { const { F, fs } = FB; step('Brandwache …'); D.wache = (await F.getDocs(F.query(F.collection(fs, 'sp_plaene'), F.where('eid', '==', D.key.replace('fw-', 'fw'))))).docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.start - b.start); for (const p of D.wache) p.eintraege = await sub(['sp_plaene', p.id, 'eintraege']); } catch (e) { D.wache = D.wache.filter(p => p.eintraege); }
   step('Einsatzbilder …');
   for (const e of D.bilder) e.fotos = (await sub(['bi_einsaetze', e.id, 'fotos'])).sort((a, b) => a.t - b.t);
   return D;
@@ -153,6 +156,17 @@ function asuePdf(e, foot) {
   return P.done(foot);
 }
 
+/* Schichtplan Brandwache: Stand beim Herunterladen, freie Plätze als «frei», keine Telefonnummern */
+async function wachePdf(p, foot) {
+  if (!window.SP) await load(PLAN); const { slots, fkts, req, reqText, dayKey, dur } = window.SP, SL = slots(p), FK = fkts(p), es = p.eintraege || [], hat = (s, i) => es.find(e => e.slot === s.a && e.pos === i);
+  let n = 0; SL.forEach(s => { for (let i = 1; i <= p.adf; i++) if (hat(s, i)) n++; });
+  const P = pdfDoc('Schichtplan Brandwache', [p.title || '', `${dt(p.start)} bis ${dt(p.end)}  -  ${SL.length} Schichten à ${dur(p.len)}  -  ${p.adf} AdF pro Schicht`]);
+  P.kv([['Status', p.geloescht ? 'gelöscht ' + dt(p.geloescht) : p.fertig ? 'abgeschlossen ' + dt(p.fertig) : 'nicht abgeschlossen'], ['Besetzt', `${n} von ${SL.length * p.adf} Plätzen`], ['Verantwortlich', p.ver], ['Ort', p.ort], ...(req(p).length ? [['Pro Schicht', reqText(p).replace(/×/g, 'x')]] : []), ...(p.note ? [['Hinweis', p.note]] : [])]);
+  let tag = null; for (const s of SL) { if (dayKey(s.a) !== tag) { tag = dayKey(s.a); P.h(dmy(s.a)); }
+    P.kv([[`${hm(s.a)} - ${hm(s.b)}`, Array.from({ length: p.adf }, (_, i) => { const e = hat(s, i + 1), f = FK[i]; return (f ? f + ': ' : '') + (e ? e.name : 'frei'); }).join('   |   ')]]); }
+  return P.done(foot);
+}
+
 /* ---------- Lageskizze: Link zum Öffnen in der Lagekarte («Nur ansehen», gleiches Format wie «Lage teilen») ---------- */
 function lageLink(lk) {
   let d; try { d = typeof lk.d === 'string' ? JSON.parse(lk.d) : lk.d; } catch (e) { return null; }
@@ -219,14 +233,19 @@ function fileList(D, E) {
       L.push(it); return; }
     L.push({ path: `Bilder/${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}_${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}_${slug(f.name)}.jpg`, grp: 'Bilder', label: `Foto «${f.name || ''}»`, t: f.t, by: f.by, thumb: f.thumb,
       make: async () => { const b = await chunks(['bi_einsaetze', e.id, 'fotos', f.id, 'chunks']); return b ? b64bin(b) : null; } }); }));
+  (D.wache || []).forEach((p, i) => L.push({ path: `Brandwache/Schichtplan_${pad(i + 1)}_${slug(p.title)}.pdf`, grp: 'Übersicht', label: `Schichtplan «${p.title || 'Brandwache'}»${p.geloescht ? ' (gelöscht)' : ''}`, make: async () => wachePdf(p, foot) }));
   if (D.lk) { const url = lageLink(D.lk);
-    if (url) L.push({ path: 'Lageskizze/Lageskizze_oeffnen.html', grp: 'Lageskizze', label: `Lageskizze (Stand ${hm(D.lk.t)}, öffnet in der Lagekarte)`, url, make: async () => new TextEncoder().encode(lageHtml(url, E, D.lk)) }); }
+    if (url) L.push({ path: 'Lageskizze/Lageskizze_oeffnen.html', grp: 'Lageskizze', label: `Lageskizze (Stand ${hm(D.lk.t)}, öffnet in der Lagekarte)`, url, make: async () => new TextEncoder().encode(lageHtml(url, E, D.lk)) });
+    // Lageskizze als PDF: nah (Luftbild) und weit (Landeskarte), je mit und ohne Fahrzeuge (shared/fwlagepdf.js)
+    let sk = null; try { sk = typeof D.lk.d === 'string' ? JSON.parse(D.lk.d) : D.lk.d; } catch (e) {}
+    if (window.FWLagePdf) FWLagePdf.varianten(sk).forEach(v => L.push({ path: `Lageskizze/Lageskizze_${v.name.replace(/ /g, '_')}.pdf`, grp: 'Lageskizze', label: `Lageskizze ${v.name} (PDF, Stand ${hm(D.lk.t)})`,
+      make: async () => FWLagePdf.pdf(sk, v, { titel: clean(E.bez), zeile: clean([E.adr, 'Stand ' + dt(D.lk.t)].filter(Boolean).join('  -  ')), fuss: clean(foot) }) })); }
   // eindeutige Pfade (gleiche Fotonamen in derselben Sekunde)
   const seen = new Map(); L.forEach(f => { const n = seen.get(f.path) || 0; seen.set(f.path, n + 1); if (n) f.path = f.path.replace(/(\.[a-z]+)$/i, `_${n + 1}$1`); });
   return L;
 }
 const rootName = (D, E) => { const d = new Date(D.t0 || Date.now()); return `Einsatz_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${slug(E.bez)}`; };
-async function libs() { await Promise.all([load(JSPDF), load(JSZIP)]); }
+async function libs() { await Promise.all([load(JSPDF), load(JSZIP)]); if (!window.LAGE_TYPEN) await load(LTYP).catch(() => {}); if (!window.FWLagePdf) await load(LPDF).catch(() => {}); if (!window.SP) await load(PLAN).catch(() => {}); }
 // Dateien eines Einsatzes in einen ZIP-Ordner legen; keep(path) wählt aus (ohne = alles)
 async function addZip(zip, D, E, step, keep) {
   await libs(); step = step || (() => {});

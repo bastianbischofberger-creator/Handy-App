@@ -194,7 +194,7 @@ async function loadData(g) {
   if (!sieht('el')) D.el = null; if (!sieht('lk')) D.lk = null;
   if (!sieht('mittel')) D.journale.forEach(j => { delete j.mittel; });
   if (!sieht('fuehrung')) D.journale.forEach(j => { delete j.fuehrung; });
-  await A.fill(D);
+  await A.fill(D); if (!sieht('journale')) D.wache = [];   // Namen der Brandwache nur mit dem Journal
   // Einträge, die ASÜ oder Mehrfachereignis ins Journal gespiegelt haben
   D.journale.forEach(j => { j.eintraege = (j.eintraege || []).filter(e => !(e.src === 'asue' && !sieht('asue')) && !(e.src === 'mf' && !sieht('mf'))); });
   return D;

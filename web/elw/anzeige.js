@@ -143,9 +143,13 @@ const TEILE = {
       <div class="d">${W.boe != null ? 'Böen ' + Math.round(W.boe) + ' km/h · ' : ''}${W.temp != null ? Math.round(W.temp) + ' °C' : ''}${W.regen ? ' · Niederschlag ' + W.regen + ' mm' : ''}</div><div class="d mute">Stand ${hm(W.t)}</div></div></div>`, null); }
 };
 /* QR-Code für die Einsatzbilder (Bastian 2026-12-23): nur solange das Hochladen offen ist */
-TEILE.qrbilder = d => { const Q = d.qrb; if (!Q || !Q.url || !window.qrcode) return null;
-  let svg = ''; try { const q = qrcode(0, 'M'); q.addData(Q.url); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return null; }
+const qrSvg = url => { if (!url || !window.qrcode) return ''; try { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; } };
+TEILE.qrbilder = d => { const svg = d.qrb && qrSvg(d.qrb.url); if (!svg) return null;
   return box('qrbilder', 'Bilder hochladen', `<div class="qrb"><div class="qrc">${svg}</div><ol><li>Mit der Handy-Kamera scannen</li><li>Name eingeben</li><li>Fotografieren oder Bilder wählen</li></ol></div>`); };
+/* QR-Code Brandwache (Bastian 2026-12-29): AdF tragen sich selbst in den Schichtplan ein; nur solange das Eintragen offen ist */
+const TG = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], tagHm = t => TG[new Date(t).getDay()] + ' ' + hm(t);
+TEILE.qrwache = d => { const W = d.qrw, svg = W && qrSvg(W.url); if (!svg) return null;
+  return box('qrwache', 'Brandwache', `<div class="qrb"><div class="qrc">${svg}</div><div class="qrw"><b>${esc(W.title)}</b><span>${tagHm(W.start)} – ${tagHm(W.end)}</span>${W.frei == null ? '' : `<em class="${W.frei ? '' : 'voll'}">${W.frei ? W.frei + (W.frei === 1 ? ' Platz frei' : ' Plätze frei') : 'Alles besetzt'}</em>`}<span class="sc">Code scannen und freie Schicht wählen</span></div></div>`); };
 TEILE.jprio = TEILE.journal;
 /* Journal: was seit dem letzten Bild neu ist, gleitet oben hinein und leuchtet kurz */
 let jTop = null; const jNeu = new Map();
@@ -191,9 +195,10 @@ function render() {
   if (d.z && d.z.feld) return einzelZeigen(d);
   einzelAus();
   // Rechte Spalte (Bastian 2026-12-23): Pendenzen oben, Journal darunter. Die übrigen Felder in der gewählten Reihenfolge dazwischen.
-  const mid = [], right = { pend: null, journal: null, qrbilder: null }; const seen = new Set();
+  const mid = [], right = { pend: null, journal: null, qrbilder: null, qrwache: null }; const seen = new Set();
   for (const f of felder) { const id = f === 'jprio' ? 'journal' : f; if (seen.has(id) || !TEILE[f]) continue; seen.add(id); const h = TEILE[f](d); if (!h) continue; if (id === 'wetter' && mitKarte) continue; if (id in right) right[id] = h; else mid.push(h); }
-  const rechts = [right.pend, right.journal, right.qrbilder].filter(Boolean);   // QR-Code Bilder unten rechts unter dem Journal (Bastian 2026-12-23)
+  const zweiQr = right.qrbilder && right.qrwache ? `<div class="qr2">${right.qrbilder}${right.qrwache}</div>` : right.qrbilder || right.qrwache;   // beide Codes nebeneinander
+  const rechts = [right.pend, right.journal, zweiQr].filter(Boolean);   // QR-Code Bilder unten rechts unter dem Journal (Bastian 2026-12-23)
   const nm = mid.length, nmc = nm ? (mitKarte ? 1 : (nm > 3 ? 2 : 1)) : 0, mcols = Array.from({ length: nmc }, () => []);
   mid.forEach((p, i) => mcols[Math.min(nmc - 1, Math.floor(i / Math.ceil(nm / nmc)))].push(p));
   const cols = mcols.concat(rechts.length ? [rechts] : []);
@@ -241,13 +246,13 @@ function einzelZeigen(d) {
       !p ? leer('Zu diesem Einsatz gibt es noch keine Bilder.') : src ? `<img alt="" src="${esc(src)}">` : leer('Bild wird geladen …')}</div></section>`;
   } else {
     const f = z.feld === 'journal' && !(d.journal) ? null : TEILE[z.feld];
-    h = f && f(d) || box('leer', (FWLIST[z.feld] || 'Feld'), leer(z.feld === 'qrbilder' ? 'Das Hochladen ist geschlossen.' : 'Dazu gibt es noch keine Daten.'));
+    h = f && f(d) || box('leer', (FWLIST[z.feld] || 'Feld'), leer(z.feld === 'qrbilder' ? 'Das Hochladen ist geschlossen.' : z.feld === 'qrwache' ? 'Zurzeit ist kein Schichtplan zum Eintragen offen.' : 'Dazu gibt es noch keine Daten.'));
   }
   g.innerHTML = `<div class="col">${h}</div>`;
   g.querySelectorAll('.box .bd').forEach(b => b.classList.toggle('nomask', b.scrollHeight <= b.clientHeight + 2));
   if (z.feld === 'pend') pendBlaettern();
 }
-const FWLIST = { skizze: 'Lage', asue: 'Atemschutz', ap: 'Absprachepunkte', pend: 'Pendenzen', journal: 'Journal', mittel: 'Mittel im Einsatz', wetter: 'Wind und Wetter', qrbilder: 'Bilder hochladen' };
+const FWLIST = { skizze: 'Lage', asue: 'Atemschutz', ap: 'Absprachepunkte', pend: 'Pendenzen', journal: 'Journal', mittel: 'Mittel im Einsatz', wetter: 'Wind und Wetter', qrbilder: 'Bilder hochladen', qrwache: 'Brandwache' };
 
 /* Rapport (App «Rapporte», von Hand gestartet): Karte bleibt links, rechts die Folie statt der Felder; ohne Karte über die ganze Breite */
 let rpSig = '';
@@ -339,6 +344,7 @@ function beispiel() {
   if (f.has('journal') || f.has('jprio')) d.journal = [{ t: now - 2 * M, text: 'Person aus 2. OG gerettet, an Rettungsdienst übergeben', prio: true }, { t: now - 6 * M, text: 'ADL in Stellung, Wasserbezug ab Hydrant Hauptstrasse' }, { t: now - 12 * M, text: 'Alarmstufe 2 – FW Thal aufgeboten', prio: true }, { t: now - 18 * M, text: 'Trupp 1 geht vor zur Menschenrettung' }, { t: now - 30 * M, text: 'Eintreffen TLF, Rauch aus Fenster 2. OG' }].filter(e => f.has('journal') || e.prio);
   if (f.has('wetter')) d.wx = { temp: 4, wind: 14, boe: 27, dir: 225, regen: 0, t: now - 4 * M };
   if (f.has('qrbilder')) d.qrb = { url: new URL('../bilder/upload.html?e=beispiel', location.href).href };
+  if (f.has('qrwache')) d.qrw = { url: new URL('../schicht/eintragen.html?p=beispiel', location.href).href, title: 'Brandwache – Mehrfamilienhaus', start: Math.ceil(now / 3600000) * 3600000, end: Math.ceil(now / 3600000) * 3600000 + 24 * 3600000, frei: 11 };
   // ?rp=1&i=2: Beispiel eines laufenden Rapports (Vorschau in der App «Rapporte»)
   if (Q.get('rp') === '1' && window.FWRapport) d.rp = { id: 'bsp', art: '1. Lagerapport', t: now - 2 * M, ort: 'ELW', idx: +Q.get('i') || 0, e: d.e, wx: d.wx || { temp: 4, wind: 14, boe: 27, dir: 225, t: now },
     folien: FWRapport.neu('1. Lagerapport').map(x => ({ typ: x.typ, titel: x.titel, text: x.titel === 'Beurteilung' ? 'Brand in Wohnung 2. OG ist unter Kontrolle\nTreppenhaus verraucht, wird belüftet\nKeine weiteren Personen vermisst' : x.titel === 'Entschluss und Aufträge' ? 'Trupp 2: Nachlöscharbeiten\nHLF: Belüften Treppenhaus\nPolizei: Sperrung Hauptstrasse bleibt' : x.text })),

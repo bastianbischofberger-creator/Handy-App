@@ -100,7 +100,7 @@
      markiert ist (el_einsaetze.uebung === true bzw. Merker u<Zeit>), nie nach dem Namen. Das Einsatzleiter-Dokument
      (die Markierung) wird zuletzt gelöscht, damit ein halb gelöschter Rest nie wie ein echter Einsatz aussieht. */
   const SUB = { journale: ['eintraege', 'lage', 'notizen', 'pendenzen', 'rpbild', 'vermisste'], einsaetze: ['teams', 'log'],
-    mf_ereignisse: ['auftraege', 'res', 'log', 'checkin', 'files', 'inbox'], bi_einsaetze: ['fotos'] };
+    mf_ereignisse: ['auftraege', 'res', 'log', 'checkin', 'files', 'inbox'], bi_einsaetze: ['fotos'], sp_plaene: ['eintraege', 'kontakte'] };
   const CHUNKS = { files: 1, fotos: 1 };
   async function loescheDoc(F, fs, coll, did) {
     for (const s of SUB[coll] || []) {
@@ -120,6 +120,7 @@
       if (c === 'journale' && !docs.includes('fw' + t)) { try { if ((await F.getDoc(F.doc(fs, 'journale', 'fw' + t))).exists()) docs.push('fw' + t); } catch (e) {} }
       for (const did of docs) await del(c, did);
     }
+    try { for (const d of (await F.getDocs(F.query(F.collection(fs, 'sp_plaene'), F.where('eid', '==', 'fw' + t)))).docs) await del('sp_plaene', d.id); } catch (e) { err++; }   // Brandwache-Pläne der Übung
     try { await F.deleteDoc(F.doc(fs, 'lk_skizzen', 'fw' + t)); } catch (e) { err++; }
     if (err) return err;   // Rest beim nächsten Mal; die Markierung bleibt bis alles weg ist
     try { await F.deleteDoc(F.doc(fs, 'el_einsaetze', 'fw' + t)); await F.setDoc(F.doc(fs, 'config', 'fw_abschluss'), { ['d' + t]: Date.now() }, { merge: true }); } catch (e) { return 1; }

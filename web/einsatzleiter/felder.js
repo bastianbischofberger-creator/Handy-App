@@ -24,7 +24,8 @@
     { id: 'fkt', name: 'Namen zu Funktionen', app: null, w: 2, h: 2 },   // Standardlogin: FU gibt den Funktionen (FU 1 …) die Namen (Bastian 2026-12-26)
     { id: 'pendenzen', name: 'Pendenzen', app: null, w: 2, h: 2 },
     { id: 'notizen', name: 'Notizen', app: null, w: 2, h: 2 },
-    { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 2 }
+    { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 2 },
+    { id: 'wache', name: 'Brandwache', app: 'schicht', w: 2, h: 3 }   // Schichtplan, von Anfang an zugeklappt (Bastian 2026-12-29)
     // «Journal Checklisten» entfernt (Bastian 2026-12-27): jedes Häkchen steht mit Zeit im Journal und in der Checkliste selbst
   ];
   const BASIS = FELDER.map(f => ({ ...f }));   // eingebaute Grössen (für Einstellungen › Einsatzleiter › Felder)
@@ -42,11 +43,11 @@
     { id: 'merk', name: 'Merkblätter', app: 'gefahrgut', w: 2, h: 3 }];
   if (CW) FELDER.splice(0, FELDER.length, ...CW_FELDER.map(f => ({ ...f })));
   // Journal ganz oben über die ganze Breite, Höhe 2 = die letzten drei Einträge (Bastian 2026-12-27)
-  const FU_STD = { journal: [6, 2], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], fkt: [2, 2], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1] };
+  const FU_STD = { journal: [6, 2], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], fkt: [2, 2], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1], wache: [2, 3] };
   if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
   const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
   // Rapporte (Bastian 2026-12-23): Feld für die Führungsunterstützung; im Einsatzleiter steht der nächste Rapport im Kopf, das Feld ist dort ausgeblendet (einblendbar)
-  const STD_HIDE = CW ? [] : FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte', 'elwz', 'fkt'], STD_ZU = [];
+  const STD_HIDE = CW ? [] : FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte', 'elwz', 'fkt'], ZU0 = CW ? [] : ['wache'], STD_ZU = [...ZU0];   // ZU0: von Anfang an zugeklappt
   const WS = [1, 2, 3, 4, 6], WN = { 1: 'Sehr schmal', 2: 'Schmal', 3: 'Halb', 4: 'Breit', 6: 'Ganz' }, HMAX = 6;
   /* Eingebaute Anordnung, auch für Einstellungen › Apps › Einsatzleiter › «Felder: Standard der Feuerwehr» (Bastian 2026-12-27).
      Dort lädt die Seite dieses Skript mit data-def="1": nur diese Angaben, keine Felder, kein Knopf. */
@@ -55,7 +56,7 @@
     grund(m) { if (m === 'cw') return { order: CW_FELDER.map(f => f.id), w: Object.fromEntries(CW_FELDER.map(f => [f.id, f.w])), h: Object.fromEntries(CW_FELDER.map(f => [f.id, f.h])), hide: [], zu: [] };
       const fu = m === 'fu', order = fu ? [...Object.keys(FU_STD), ...BASIS.map(f => f.id).filter(x => !FU_STD[x])] : BASIS.map(f => f.id), w = {}, h = {};
       BASIS.forEach(f => { const d = fu && FU_STD[f.id]; w[f.id] = d ? d[0] : f.w; h[f.id] = d ? d[1] : f.h; });
-      return { order, w, h, hide: fu ? order.filter(x => !FU_STD[x]) : [...EL_HIDE], zu: [] }; } };
+      return { order, w, h, hide: fu ? order.filter(x => !FU_STD[x]) : [...EL_HIDE], zu: ['wache'] }; } };
   if (document.currentScript && document.currentScript.dataset.def) return;
   const KEY = CW ? 'cw-felder' : FU ? 'fu-felder' : 'el-felder';
   const $ = s => document.querySelector(s);
@@ -70,7 +71,8 @@
     for (const x of ids) { if (L.w && WS.includes(L.w[x])) w[x] = L.w[x]; if (L.h && L.h[x] >= 1 && L.h[x] <= HMAX) h[x] = Math.round(L.h[x]); }
     const hide = (Array.isArray(L.hide) ? L.hide : []).filter(x => ids.includes(x));
     if (Array.isArray(L.order) && L.order.length) neu.forEach(x => { if (STD_HIDE.includes(x) && !hide.includes(x)) hide.push(x); });   // neues Feld, das im Standard ausgeblendet ist
-    return { order, w, h, hide, zu: (Array.isArray(L.zu) ? L.zu : []).filter(x => ids.includes(x)), pin: (Array.isArray(L.pin) ? L.pin : []).filter(x => ids.includes(x)), t: +L.t || 0 };
+    const zu = (Array.isArray(L.zu) ? L.zu : []).filter(x => ids.includes(x)); neu.forEach(x => { if (STD_ZU.includes(x) && !zu.includes(x)) zu.push(x); });   // neues Feld, das im Standard zugeklappt ist
+    return { order, w, h, hide, zu, pin: (Array.isArray(L.pin) ? L.pin : []).filter(x => ids.includes(x)), t: +L.t || 0 };
   }
   let LAY = (() => { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return std(); } })();
   let edit = false, cloud = null, bereit = false;   // cloud = { save(L) } vom app.js
@@ -85,7 +87,7 @@
     FELDER.forEach(f => { f.w = ok && o.w && WS.includes(o.w[f.id]) ? o.w[f.id] : ORG0.w[f.id]; f.h = ok && o.h && o.h[f.id] >= 1 && o.h[f.id] <= HMAX ? Math.round(o.h[f.id]) : ORG0.h[f.id]; });
     STD_ORDER.splice(0, STD_ORDER.length, ...order);
     STD_HIDE.splice(0, STD_HIDE.length, ...(ok && Array.isArray(o.hide) ? o.hide.filter(x => ids.includes(x)) : ORG0.hide));
-    STD_ZU.splice(0, STD_ZU.length, ...(ok && Array.isArray(o.zu) ? o.zu.filter(x => ids.includes(x)) : []));
+    STD_ZU.splice(0, STD_ZU.length, ...(ok && Array.isArray(o.zu) ? [...o.zu.filter(x => ids.includes(x)), ...ZU0.filter(x => !o.order.includes(x))] : ZU0));
     if (merk) try { if (ok) localStorage.setItem(KEY + '-std', JSON.stringify(o)); else localStorage.removeItem(KEY + '-std'); } catch (e) {}
     const reset = ok && +o.reset > LAY.t ? +o.reset : 0;
     if (!LAY.t || reset) { LAY = std(); LAY.t = reset; try { localStorage.setItem(KEY, JSON.stringify(LAY)); } catch (e) {} }
@@ -409,7 +411,7 @@ body.wg-anq:has(#wgAnord:not([hidden])) .fwq.zeile{flex:0 1 calc(100% - 46px + v
     remote(L) { const c = clean(L); if (c.t > LAY.t && !drag && !rz) { LAY = c; try { localStorage.setItem(KEY, JSON.stringify(LAY)); } catch (e) {} apply(); } },
     cloud(c) { cloud = c; },
     org(o) { if (!drag && !rz) orgSet(o, true); },
-    mark, toggle, kurz,
+    mark, toggle, kurz, gesehen(id, sig) { SEEN[id] = String(sig ?? ''); paint(id); }, zu: id => LAY.zu.includes(id),
     // Feld sichtbar machen, aufklappen und hinscrollen (z. B. Schnellwahl «ELW» → fu/#elw)
     zeige(id) { if (!fd(id)) return; let ch = false; if (LAY.hide.includes(id)) { LAY.hide = LAY.hide.filter(x => x !== id); ch = true; } if (LAY.zu.includes(id)) { LAY.zu = LAY.zu.filter(x => x !== id); ch = true; }
       if (ch) { save(); apply(); } const s = document.querySelector(`[data-feld="${id}"]`); if (!s || s.hidden) return;

@@ -40,6 +40,10 @@ Alles hier wird beim nächsten Update gemeinsam aufgeschaltet (Zweig `naechstes-
 
 - [x] Endzeit = Startzeit + 24 Stunden (von Hand änderbar); Anforderungen pro Schicht (Kader, Maschinist, Atemschutz, eigene Funktionen) mit Anzahl, auch auf der QR-Seite, im Text und im Ausdruck. Keine neuen Firestore-Regeln nötig.
 - [x] 1.3.0: Druckvorschau in der App mit «Zurück», Blattgrösse A4/A3, Hoch-/Querformat (vorher neues Fenster, auf dem iPad ohne Rückweg)
+- [x] Einsatzdisplay ELW: Feld «QR-Code: Brandwache» (freiwillig, standardmässig aus), zeigt den offenen Schichtplan zum Einsatz mit freien Plätzen, ohne Namen; auch einzeln gross über die zentrale Steuerung
+- [x] Schichtplanung 1.4.0 / Einstellungen 1.50.0: Telefonnummer bei den Personen (config/telefone); QR-Seite Brandwache mit Namensliste, verdeckter Nummer, «Nummer ändern», Schichten wählen und am Schluss «Speichern und abschliessen»; gemeldete Nummern im Plan übernehmen oder per Mail melden
+- [ ] Neue Telefonnummer automatisch als Schadenmeldung mailen, sobald der E-Mail-Versand auf dem Server läuft (Auslöser: sp_plaene/{Plan}/kontakte/{uid} mit neuer Nummer; Empfänger config/schaden.mail.tel)
+- [ ] Firestore-Regeln neu veröffentlichen (config/telefone nicht für den Demozugang lesbar)
 - [ ] Gleiches Fenster-Problem beim Drucken noch in Wassertransport, Einsatzbilder und Mehrfachereignisse (Einchecken-Blatt)
 
 ## Geplant

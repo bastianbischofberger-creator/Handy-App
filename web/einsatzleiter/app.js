@@ -161,8 +161,12 @@ function fwSetzen() {
   try { localStorage.setItem('fw-einsatz', JSON.stringify({ bez: E.bez, adr: E.adr || '', el: E.el || '', lat: E.lat ?? null, lng: E.lng ?? null, t: E.t, quelle: 'Einsatzleiter', el_id: S.key })); } catch (e) {}
   try { window.dispatchEvent(new Event('fw-einsatz')); } catch (e) {}
 }
+/* Feld «Brandwache»: Schichtplan zu diesem Einsatz (shared/fwwache.js) */
+let BW = null;
+function bwOpen() { if (!BW && window.FWWache && window.SP && $('#wache')) BW = FWWache.mount($('#wache'), { F, fs, countEl: $('#waN'), soft }); if (BW) BW.open(S.key); }
 /* ASÜ-Einsatz und Mehrfachereignis zum gleichen Einsatz */
 function watchOthers() {
+  bwOpen();
   const fwk = S.E.fw || 'fw-' + S.E.t;
   S.lade.add('asue'); S.lade.add('bi');
   subs.asue = F.onSnapshot(F.query(F.collection(fs, 'einsaetze'), F.where('fw', '==', fwk), F.limit(1)), { includeMetadataChanges: true }, q => {
@@ -214,7 +218,7 @@ function einzigAuf() {
 }
 const istFw = k => { const FW = fwRead(); return !!FW && (FW.el_id === k || 'fw' + FW.t === k); };
 const neuster = () => S.list.find(e => e.id !== S.key && frisch(e)) || null;
-function zu() { ntOpen(null); ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF', 'ap'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.ap = null; S.key = null; LP.set('cur', null); $('#elNeu').hidden = true; }
+function zu() { ntOpen(null); if (BW) BW.close(); ['E', 'jl', 'jm', 'asue', 'teams', 'mf', 'mfRes', 'lk', 'bi', 'biF', 'ap'].forEach(k => unsub(k)); S.E = null; S.lk = null; S.ap = null; S.key = null; LP.set('cur', null); $('#elNeu').hidden = true; }
 function beendetWeg() {
   if (!S.E || !S.E.closed || S.E._key !== S.key) return false;
   // Der beendete Einsatz ist auf diesem Gerät nicht mehr der aktive Einsatz (Lagekarte, Journal, Atemschutz … folgen ihm nicht mehr)
@@ -1682,6 +1686,7 @@ function kurzAll() {
   { const n = $('#pzN'), r = document.querySelector('#pz .fwpz-r:not(.ok)'); K('pendenzen', n && !n.hidden ? kz(tx(n).replace(/\D.*$/, '') || '0', tx(n).replace(/^\d+\s*/, '') + (r ? ' · ' + tx(r.querySelector('.x span')) : ''), n.classList.contains('rot')) : $('#pz') ? kz('0', 'offen · keine Pendenzen') : ''); }
   { const t = $('.ntx') ? $('.ntx').value.trim() : ''; K('notizen', t ? `<div class="kt">${esc(t.split('\n').filter(Boolean).slice(0, 2).join(' · '))}</div>` : ''); }
   K('journal', kLi($('#jLog li')));
+  { const w = BW && BW.kurz(); K('wache', w ? kz(w.n, w.t, w.rot) : ''); }
   K('fkt', fkInfo.alle ? kz(fkInfo.offen ? fkInfo.offen : '✓', fkInfo.text, fkInfo.offen > 0) : '');
 }
 setInterval(kurzAll, 1500); addEventListener('el-felder', () => setTimeout(kurzAll, 50));

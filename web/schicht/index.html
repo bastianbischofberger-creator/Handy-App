@@ -88,8 +88,15 @@ input[type=datetime-local]::-webkit-date-and-time-value{text-align:left}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .stat{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .stat small{display:block;font-size:13px;color:var(--mute);font-weight:600}.stat b{font:700 28px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+/* Knöpfe und Zahlenfelder besser sichtbar, «Plan löschen» leicht rot (Bastian 2026-12-29) */
+.phead .btns button,.phead .qrbox button:not(.ok){background:light-dark(#e4ebf3,#2b3642);border-color:light-dark(#8fa3b8,#5d7084)}
+.phead .btns button:hover,.phead .qrbox button:not(.ok):hover{background:light-dark(#d5e0ec,#354353)}
+.phead .btns #bDel{background:light-dark(#fbe6e8,#43201f);border-color:light-dark(#dc8a94,#96494f);color:light-dark(#a30d25,#ffb3b9);min-height:36px;padding:4px 10px;font-size:14px;align-self:center}.phead .btns #bDel:hover{background:light-dark(#f6d3d7,#552826)}
+.phead .stat{background:light-dark(#edf1f5,#262d34);border-color:light-dark(#b3bfcb,#4a5560)}.phead .stat small{color:light-dark(#46505a,#b3bbc2)}
+#pSlots.fertig [data-del]{display:none}#pSlots.fertig [data-add]{pointer-events:none;opacity:.6}
 .qrbox{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--field);border:2px solid var(--ok);border-radius:10px;padding:10px 14px;margin-bottom:14px}
 .qrbox div{flex:1 1 220px}.qrbox.off{border-color:var(--mute)}
+#pTel{border:2px solid var(--or);border-radius:10px;padding:10px 14px;margin-bottom:14px}#pTel .tz{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}#pTel .tz span{flex:1 1 220px}#pTel .tz small{display:block;color:var(--mute)}
 .day{font:700 18px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:16px 0 6px}
 .day:first-child{margin-top:0}
 .slot{display:grid;grid-template-columns:110px 1fr;gap:8px 14px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -152,11 +159,12 @@ dialog h2{margin-bottom:6px}
   <!-- Neu / Bearbeiten -->
   <section id="vForm" class="card" hidden>
     <h2 id="fTitle">Neue Brandwache</h2>
-    <div class="einbox" id="fEin" hidden><div>Für den offenen Einsatz <b id="fEinBez"></b><br><span class="mute">Bezeichnung, Ort und Verantwortlich sind übernommen und können geändert werden.</span></div><button type="button" class="ghost" id="bEinWeg">Ohne Einsatz planen</button></div>
+    <div class="einbox" id="fEin" hidden><div>Für den offenen Einsatz <b id="fEinBez"></b><br><span class="mute">Bezeichnung und Ort sind übernommen und können geändert werden. Verantwortlich bitte selbst auswählen.</span></div><button type="button" class="ghost" id="bEinWeg">Ohne Einsatz planen</button></div>
     <div class="row">
       <label>Bezeichnung *<input id="fName" placeholder="z. B. Brandwache Scheune Buriet"></label>
       <label>Ort / Objekt<input id="fOrt" placeholder="Adresse"></label>
-      <label>Verantwortlich<input id="fVer" placeholder="z. B. Lt Muster, 079 …"></label>
+      <label>Verantwortlich<input id="fVer" autocomplete="off" placeholder="Name tippen und auswählen"></label>
+      <label>Telefon Verantwortlich<input id="fVerTel" type="tel" autocomplete="off" maxlength="24" placeholder="kommt aus der Personenliste"></label>
     </div>
     <div class="row">
       <label>Startzeit *<input id="fStart" type="datetime-local" step="900"></label>
@@ -189,8 +197,10 @@ dialog h2{margin-bottom:6px}
       <div class="meta" id="pMeta"></div>
       <div class="stats" id="pStats"></div>
       <div class="qrbox" id="pQr"></div>
+      <div id="pTel" hidden></div>
       <div class="btns">
         <button id="bEdit">Bearbeiten</button>
+        <button id="bFertig">Plan abschliessen</button>
         <button id="bShare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v14"/></svg>Als Text teilen</button>
         <button id="bPrint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z"/></svg>Drucken / PDF</button>
         <button id="bDel" class="ghost">Plan löschen</button>
@@ -253,8 +263,9 @@ dialog h2{margin-bottom:6px}
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
 <script src="../shared/fwsync.js?v=6"></script>
 <script src="../shared/fwui.js?v=1"></script>
-<script src="../shared/fwstamm.js?v=9"></script>
-<script src="app.js?v=1.4.0"></script>
+<script src="../shared/fwstamm.js?v=10"></script>
+<script src="../shared/fwtel.js?v=1"></script>
+<script src="app.js?v=1.8.0"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
 </html>

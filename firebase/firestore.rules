@@ -115,7 +115,8 @@ service cloud.firestore {
       // der Mehrfachereignis-Seite (anonym angemeldet) für das Navi zum Auftrag (Bastian 2026-12-26). Ändern nur Konten.
       // config/werkleitungen (Einstellungen › Werkleitungen: Kartendienste mit Adresse + Benutzer/Passwort, shared/fwwerk.js):
       // lesen alle Konten ausser dem Demozugang (die Geräte holen die Kartenbilder selbst damit), ändern nur der Administrator.
-      allow get: if (staff() && (doc != 'werkleitungen' || notDemo())) || doc == 'plattform' || doc.matches('hgbild-[a-z0-9]+') || (doc == 'routing' && request.auth != null);
+      // config/telefone (Telefonnummern der Personen, shared/fwtel.js): wie Werkleitungen nie für den Demozugang
+      allow get: if (staff() && (!(doc in ['werkleitungen', 'telefone']) || notDemo())) || doc == 'plattform' || doc.matches('hgbild-[a-z0-9]+') || (doc == 'routing' && request.auth != null);
       allow list: if staff() && notDemo();
       // config/plaene (Standard-Distanz der Einsatzpläne): nur wer Einsatzpläne bearbeiten darf (Recht «bearbeiten»)
       // (ohne gespeicherte Häkchen gilt der Standard = erlaubt, solange die Rolle die App hat), Wert 20–500 m.

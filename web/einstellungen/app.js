@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.49.0';
+const VERSION = '1.56.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -66,7 +66,7 @@ function start() {
   F.onSnapshot(D, { includeMetadataChanges: true }, d => {
     const v = d.exists() ? d.data() : null;
     // Erstes Öffnen: bestehende Listen aus ASÜ und Mehrfachereignissen einmalig übernehmen
-    if (!d.metadata.fromCache) S.srv = true; // Grunddaten wirklich vom Server geladen → erst jetzt darf gespeichert werden
+    if (!d.metadata.fromCache) { S.srv = true; setTimeout(musterTel, 0); } // Grunddaten wirklich vom Server geladen → erst jetzt darf gespeichert werden
     if ((!v || !v.init) && !d.metadata.fromCache && !migrating) { migrating = true; migrate(v); return; }
     if (!v || !v.init) return;
     S.d = { ...EMPTY(), ...v }; S.err = ''; FWStamm.write(S.d); sync(); render();
@@ -90,6 +90,10 @@ function start() {
     if (window.FWPlattform) FWPlattform.setPlanDef(d.exists() ? d.data().radius : null);
     S.planDirty = false; renderPlanR();
   }, e => console.warn('config/plaene', e));
+  // Telefonnummern der Personen (config/telefone, shared/fwtel.js)
+  F.onSnapshot(F.doc(fs, 'config', 'telefone'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.tel = (d.exists() && d.data().nr) || {}; S.telSrv = !d.metadata.fromCache; musterTel(); if (S.tab === 'personen') render(); }, e => console.warn('config/telefone', e));
+  F.onSnapshot(F.doc(fs, 'config', 'schicht'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.spSrv = d.exists() ? d.data() : {}; if (S.tab === 'schicht') renderSchicht(); },
+    e => { $('#spErr').textContent = 'Lädt nicht: ' + (e && e.code === 'permission-denied' ? 'kein Recht dazu.' : (e && (e.code || e.message))); });
   // Schadenmeldung: Empfänger pro Rubrik (config/schaden { mail: { fz, al, pa } })
   F.onSnapshot(F.doc(fs, 'config', 'schaden'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.smSrv = (d.exists() && d.data().mail) || {}; if (S.tab === 'schaden') renderSchaden(); },
     e => { console.warn('config/schaden', e); $('#smErr').textContent = 'Adressen laden nicht: ' + (e && e.code === 'permission-denied' ? 'kein Recht dazu.' : (e && (e.code || e.message))); });
@@ -200,7 +204,7 @@ function save(d, ok) {
 
 /* ---------- Anzeige ---------- */
 const TAB = {
-  personen: { t: 'Personen', one: 'Person', info: 'Name, Grad und Funktion. Bitte keine Telefonnummern oder Adressen. Die Atemschutz-Nr. braucht die Atemschutzüberwachung für den QR-Code.' },
+  personen: { t: 'Personen', one: 'Person', info: 'Name, Grad und Funktion. Bitte keine Adressen. Die Telefonnummer braucht nur die Schichtplanung (Brandwache). Die Atemschutz-Nr. braucht die Atemschutzüberwachung für den QR-Code.' },
   fahrzeuge: { t: 'Fahrzeuge', one: 'Fahrzeug', info: 'Erscheinen bei den Mehrfachereignissen als Mittel, beim Einsatzleiter und als Vorschlag in der Schadenmeldung.' },
   geraete: { t: 'Geräte', one: 'Gerät', info: 'Z. B. Wassersauger, Tauchpumpe, Motorsäge, Notstromaggregat.' },
   partner: { t: 'Partner & Externe', one: 'Eintrag', info: 'Nachbarwehren (z. B. «Feuerwehr XY»), Blaulicht (Rettung, Polizei), Spezialisten, Behörden und Partner. Erscheinen in der Mittelübersicht (Einsatzjournal, Einsatzleiter) zum Abhaken. Gruppe: Nachbarwehr, Blaulicht, Spezialisten, Behörden oder Partner.' }
@@ -212,7 +216,7 @@ function render() {
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pWerk').hidden = S.tab !== 'werk'; $('#pStart').hidden = S.tab !== 'start'; $('#pHg').hidden = S.tab !== 'hg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
   $('#pWorte').hidden = S.tab !== 'worte'; if (window.FWDiktat) $('#cW').textContent = FWDiktat.parseList(FWDiktat.words()).length || '';
-  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pFb').hidden = S.tab !== 'fahrtenbuch'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pSchaden').hidden = S.tab !== 'schaden'; $('#pEL').hidden = S.tab !== 'el'; $('#pMa').hidden = S.tab !== 'maschinist'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
+  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pFb').hidden = S.tab !== 'fahrtenbuch'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pSchaden').hidden = S.tab !== 'schaden'; $('#pSchicht').hidden = S.tab !== 'schicht'; $('#pEL').hidden = S.tab !== 'el'; $('#pMa').hidden = S.tab !== 'maschinist'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
   $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
   $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
   if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
@@ -230,6 +234,7 @@ function render() {
   if (S.tab === 'teilen') return renderTeilen();
   if (S.tab === 'wiki') return renderWiki();
   if (S.tab === 'schaden') return renderSchaden();
+  if (S.tab === 'schicht') return renderSchicht();
   if (S.tab === 'el') { renderFl(); renderVo(); return renderRh(); }
   if (S.tab === 'maschinist') { renderMa(); if (!S.okDirty) renderOk(); return; }
   if (S.tab === 'rapport') return renderRap();
@@ -251,14 +256,15 @@ function render() {
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
-  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#qBar').hidden = l.length < 8;
+  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#qBar').hidden = l.length < 8; $('#bPImp').hidden = S.tab !== 'personen'; renderGr(); renderAs();
   /* Geräte werden in der Materialverwaltung geführt (Bastian 2026-12-23); hier nur der Link dorthin. Gleiche Liste (config/stammdaten.geraete). */
   const GE = S.tab === 'geraete';
   $('#geLink').hidden = !GE; $('#list').hidden = GE; $('#bAdd').hidden = GE; if (GE) { $('#qBar').hidden = true; $('#geN').textContent = l.length ? `${l.length} Gerät${l.length === 1 ? '' : 'e'} erfasst. Hinzufügen, ändern und löschen dort.` : 'Noch keine Geräte erfasst. Hinzufügen dort.'; return; }
   const q = norm(S.q);
   const hit = x => !q || norm(Object.values(x).join(' ')).includes(q);
-  const rows = l.filter(hit).map(x => S.tab === 'personen'
-    ? `<li><span class="gr">${esc(x.grad || '')}</span><span class="tx"><b>${esc(x.name)} ${esc(x.vorname)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.fkt || x.nr ? `<small>${esc([x.fkt, x.nr ? 'Atemschutz-Nr. ' + x.nr : ''].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`
+  const grF = x => S.tab !== 'personen' || !S.gr || (S.gr === '-' ? !gruppen().some(g => inGr(x, g)) : inGr(x, S.gr));
+  const rows = l.filter(x => hit(x) && grF(x)).map(x => S.tab === 'personen'
+    ? `<li><span class="gr">${esc(x.grad || '')}</span><span class="tx"><b>${esc(x.name)} ${esc(x.vorname)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.fkt || x.nr || (S.tel && S.tel[x.id]) ? `<small>${esc([x.fkt, x.nr ? 'Atemschutz-Nr. ' + x.nr : '', S.tel && S.tel[x.id] ? '☎ ' + FWTel.fmt(S.tel[x.id]) : ''].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`
     : S.tab === 'fahrzeuge'
     ? `<li>${x.bild ? `<img class="fzt" data-fzt="${esc(x.id)}" alt="">` : ''}<span class="tx"><b>${esc(x.name)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.typ || x.info || x.fz ? `<small>${esc([x.typ, x.info].filter(Boolean).join(' · '))}</small>` : ''}${x.fz && FWStamm.fzKurz(x) ? `<small>${esc(FWStamm.fzKurz(x))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`
     : `<li><span class="tx"><b>${esc(x.name)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.typ || x.info || x.mail ? `<small>${esc([x.typ, x.info, x.mail ? '✉ ' + x.mail : ''].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`);
@@ -842,9 +848,32 @@ $('#fWiki').addEventListener('submit', async e => {
   FWPlattform.write(neu); S.pf = FWPlattform.get(); S.wikiDirty = false; renderWiki();
   el.textContent = '✓ Gespeichert: das Wiki heisst jetzt «' + FWPlattform.wiki() + '» (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)'; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
+/* Schichtplanung: Standard für neue Brandwachen (Bastian 2026-12-29: «Wer darf sich melden sollen die Standards in den Einstellungen gewählt und
+   eingerichtet werden können»). Firestore config/schicht { fkt: [{ f, n }], adf, upd, by }; gelesen von schicht/app.js. */
+function renderSchicht() {
+  const el = $('#fSchicht').elements, c = S.spSrv || {}, n = {}; if (!S.spDirty) { S.spN = null; el.adf.value = c.adf || 2; }
+  (S.spN || (Array.isArray(c.fkt) ? c.fkt : [])).forEach(r => { n[norm(r.f)] = +r.n || 0; }); S.spL = gruppen().map(f => ({ f, n: n[norm(f)] || 0 }));   // Gruppen gespiegelt aus Einstellungen › Personen
+  const L = S.spL, sum = L.reduce((a, r) => a + r.n, 0), adf = +el.adf.value || 0, st = 'min-width:44px;min-height:44px;margin:0';
+  $('#spFkt').innerHTML = L.map((r, i) => `<div class="bar" data-i="${i}" style="align-items:center;flex-wrap:nowrap"><b style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(r.f)}</b>
+    <button type="button" data-a="-" style="${st}" aria-label="${esc(r.f)} weniger"${r.n ? '' : ' disabled'}>−</button><b style="min-width:22px;text-align:center">${r.n}</b><button type="button" data-a="+" style="${st}" aria-label="${esc(r.f)} mehr"${sum < adf ? '' : ' disabled'}>+</button></div>`).join('') || '<p class="mute">Noch keine Gruppen: Alle AdF dürfen sich melden.</p>';
+  const T = L.filter(r => r.n).map(r => r.n + ' × ' + r.f); $('#spInfo').textContent = sum > adf ? `${sum - adf} zu viel: Anzahl AdF erhöhen oder Gruppen senken.` : !sum ? 'Ohne Vorgabe dürfen sich alle AdF melden.' : `Pro Schicht: ${T.concat(adf > sum ? [`${adf - sum} × ohne Anforderung`] : []).join(', ')}.`;
+}
+const spAend = () => { S.spDirty = true; S.spN = S.spL; $('#spErr').textContent = ''; renderSchicht(); };
+$('#spFkt').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const r = S.spL[+b.closest('[data-i]').dataset.i]; r.n = Math.max(0, r.n + (b.dataset.a === '+' ? 1 : -1)); spAend(); });
+$('#fSchicht').elements.adf.addEventListener('input', spAend);
+$('#spGr').onclick = () => { S.tab = 'personen'; S.q = ''; render(); $('#grBox').open = true; $('#grBox').scrollIntoView({ block: 'center' }); };
+$('#fSchicht').addEventListener('submit', async e => {
+  e.preventDefault(); const er = $('#spErr'), adf = Math.round(+e.target.elements.adf.value) || 0; er.style.color = '';
+  if (adf < 1 || adf > 20) { er.textContent = 'AdF pro Schicht: 1 bis 20.'; return; }
+  if (S.spL.reduce((a, r) => a + r.n, 0) > adf) { er.textContent = 'Mehr Plätze verteilt als AdF pro Schicht.'; return; }
+  try { await F.setDoc(F.doc(fs, 'config', 'schicht'), { fkt: S.spL, adf, upd: Date.now(), by: S.user.email }); }
+  catch (x) { er.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : (x && (x.code || x.message))); return; }
+  S.spDirty = false; er.style.color = 'var(--ok,#1d7a46)'; er.textContent = '✓ Gespeichert';
+});
+
 /* Schadenmeldung: Empfänger pro Rubrik (Bastian 2026-12-29). Firestore config/schaden { mail: { fz, al, pa }, upd, by }, nur für angemeldete Konten lesbar.
    Bestehende Regel «config», keine Änderung nötig. Die App Schadenmeldung liest es beim Öffnen. */
-const SM_RUB = { fz: 'Fahrzeug', al: 'Allgemein', pa: 'Persönliche Ausrüstung' };
+const SM_RUB = { fz: 'Fahrzeug', al: 'Allgemein', pa: 'Persönliche Ausrüstung', tel: 'Neue Telefonnummer' };
 function renderSchaden() {
   const f = $('#fSchaden').elements;
   if (!S.smDirty) for (const k of Object.keys(SM_RUB)) f[k].value = (S.smSrv && S.smSrv[k]) || '';
@@ -1208,12 +1237,43 @@ $('#bGps').onclick = () => {
   navigator.geolocation.getCurrentPosition(p => { setOrt(p.coords.latitude, p.coords.longitude, 15); $('#qOrt').value = 'Mein Standort'; S.ortGewaehlt = 'Mein Standort'; orgStatus('Standort übernommen – jetzt «Speichern» tippen.', true); }, () => msg('Standort nicht freigegeben.'), { enableHighAccuracy: true, timeout: 15000 });
 };
 
+/* ---------- Gruppen (Übertitel) ----------
+   Bastian 2026-12-29: «müsste einfach Übertitel in den Einstellungen geben, wo ich vorgeben kann». Vorgabe von ihm. In den Grunddaten als gruppen: [Name].
+   Eine Person gehört dazu, wenn der Name in ihrer Funktion steht (Text mit Komma, z. B. «Offiziere, Maschinisten») – so sehen ihn alle Apps ohne Änderung. */
+const gruppen = () => FWStamm.adfGruppen(S.d);
+const fkTeile = t => String(t || '').split(/\s*[,;]\s*/).map(x => x.trim()).filter(Boolean), inGr = (p, g) => fkTeile(p.fkt).some(x => norm(x) === norm(g));
+function renderGr() {
+  const an = S.tab === 'personen'; $('#grBox').hidden = $('#grF').hidden = !an; if (!an) return; const G = gruppen(), P = S.d.personen || [], n = g => P.filter(p => inGr(p, g)).length;
+  $('#grN').textContent = `${G.length}`; const st = 'min-width:44px;min-height:44px;margin:0';
+  if (!$('#grL').contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') $('#grL').innerHTML = G.map((g, i) => `<div class="bar" data-i="${i}" style="align-items:center;flex-wrap:nowrap;margin:4px 0"><input value="${esc(g)}" maxlength="30" aria-label="Gruppe umbenennen" style="flex:1;min-width:0;margin:0"><span class="mute" style="min-width:26px;text-align:right">${n(g)}</span><button type="button" data-a="hoch" style="${st}" aria-label="${esc(g)} nach oben"${i ? '' : ' disabled'}>↑</button><button type="button" data-a="weg" style="${st}" aria-label="${esc(g)} löschen">×</button></div>`).join('');
+  const da = G.filter(n), ohne = P.filter(p => !G.some(g => inGr(p, g))).length; if (S.gr && S.gr !== '-' && !da.includes(S.gr)) S.gr = ''; if (S.gr === '-' && !ohne) S.gr = '';
+  $('#grF').hidden = !da.length; $('#grF').innerHTML = [['', 'Alle', P.length], ...da.map(g => [g, g, n(g)]), ...(ohne ? [['-', 'Ohne Gruppe', ohne]] : [])].map(([v, t, z]) => `<button type="button" data-g="${esc(v)}" aria-pressed="${(S.gr || '') === v}"${(S.gr || '') === v ? ' class="pri"' : ''}>${esc(t)} ${z}</button>`).join('');
+}
+const grDarf = () => { if (!fs || !S.user) return 'Bitte zuerst anmelden.'; return S.srv ? '' : 'Die Grunddaten werden noch geladen.'; };
+const grFehl = t => { $('#grErr').textContent = t; return true; };
+const grPruef = (v, i) => !v ? 'Name fehlt.' : /[,;]/.test(v) ? 'Kein Komma und kein Strichpunkt im Namen.' : gruppen().some((g, j) => j !== i && norm(g) === norm(v)) ? `«${v}» gibt es schon.` : '';
+$('#grF').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { S.gr = b.dataset.g; render(); } });
+function grNeu() { const v = $('#grNeu').value.trim(), f = grDarf() || grPruef(v, -1); $('#grErr').textContent = f; if (f) return; $('#grNeu').value = ''; save({ ...S.d, gruppen: [...gruppen(), v] }, 'Gespeichert'); }
+$('#grAdd').onclick = grNeu; $('#grNeu').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); grNeu(); } });
+$('#grL').addEventListener('change', e => { const z = e.target.closest('[data-i]'); if (!z) return; const i = +z.dataset.i, G = [...gruppen()], alt = G[i], v = e.target.value.trim(); if (v === alt) return;
+  const f = grDarf() || grPruef(v, i); $('#grErr').textContent = f; if (f) { e.target.value = alt; return; } G[i] = v; e.target.blur(); if (S.gr === alt) S.gr = v;
+  save({ ...S.d, gruppen: G, personen: S.d.personen.map(p => inGr(p, alt) ? { ...p, fkt: fkTeile(p.fkt).map(x => norm(x) === norm(alt) ? v : x).join(', ') } : p) }, 'Umbenannt');
+  const c = S.spSrv && S.spSrv.fkt; if (Array.isArray(c) && c.some(r => norm(r.f) === norm(alt))) F.setDoc(F.doc(fs, 'config', 'schicht'), { fkt: c.map(r => norm(r.f) === norm(alt) ? { ...r, f: v } : r) }, { merge: true }).catch(fail); });   // Vorgabe im Schichtplan zieht mit
+$('#grL').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const f = grDarf(); if (f) return grFehl(f); const i = +b.closest('[data-i]').dataset.i, G = [...gruppen()], g = G[i], n = S.d.personen.filter(p => inGr(p, g)).length;
+  if (b.dataset.a === 'hoch') { G.splice(i - 1, 0, G.splice(i, 1)[0]); return save({ ...S.d, gruppen: G }); }
+  confirmBox('Gruppe löschen?', n ? `«${g}» wird auch bei ${n === 1 ? '1 Person' : n + ' Personen'} entfernt. Die Personen selbst bleiben.` : `«${g}» steht danach nicht mehr zur Auswahl.`, () => save({ ...S.d, gruppen: gruppen().filter(x => x !== g), personen: S.d.personen.map(p => inGr(p, g) ? { ...p, fkt: fkTeile(p.fkt).filter(x => norm(x) !== norm(g)).join(', ') } : p) }, 'Gelöscht')); });
+function edGr() { const f = $('#fEd').elements.fkt; $('#edGr').innerHTML = gruppen().map(g => { const on = inGr({ fkt: f.value }, g); return `<button type="button" data-g="${esc(g)}" aria-pressed="${on}"${on ? ' class="pri"' : ''}>${esc(g)}</button>`; }).join(''); }
+$('#edGr').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const f = $('#fEd').elements.fkt, g = b.dataset.g, L = fkTeile(f.value); f.value = (inGr({ fkt: f.value }, g) ? L.filter(x => norm(x) !== norm(g)) : [...L, g]).join(', '); edGr(); });
+$('#fEd').elements.fkt.addEventListener('input', edGr);
+
 /* ---------- Bearbeiten ---------- */
 function openEd(id) {
   const P = S.tab === 'personen', l = S.d[S.tab] || [], x = l.find(y => y.id === id) || null, f = $('#fEd'); f.reset();
   S.edit = { tab: S.tab, id: x ? x.id : null };
   $('#edTitle').textContent = (x ? '' : 'Neu: ') + TAB[S.tab].one; $('#edP').hidden = !P; $('#edM').hidden = P; $('#edErr').textContent = '';
   if (x && P) for (const k of ['vorname', 'name', 'grad', 'nr', 'fkt']) f.elements[k].value = x[k] || '';
+  if (P) edGr();
+  if (P) { f.elements.tel.value = x && S.tel && S.tel[x.id] ? FWTel.fmt(S.tel[x.id]) : ''; f.elements.tel.disabled = !S.tel; }
   if (x && !P) { f.elements.mname.value = x.name || ''; f.elements.typ.value = x.typ || ''; f.elements.info.value = x.info || ''; f.elements.mail.value = x.mail || ''; }
   // Weitere Mittel: «Typ» = Gruppe (Vorschläge), Name z. B. «Feuerwehr Rorschach»
   const X = S.tab === 'partner'; $('#edTypL').textContent = X ? 'Gruppe' : 'Typ / Gattung';
@@ -1230,11 +1290,27 @@ function openEd(id) {
   $('#dEd').showModal(); setTimeout(() => (P ? f.elements.vorname : f.elements.mname).focus(), 50);
 }
 $('#bAdd').onclick = () => openEd(null);
+// Mannschaftsliste aus Excel/CSV (personenimport.js): Grunddaten und Telefonnummern je in einem Zug speichern
+$('#bPImp').onclick = () => { if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
+  if (!S.srv) return msg('Bitte warten, die Grunddaten werden noch geladen …');
+  FWPersImport.start({ personen: () => S.d.personen || [], tel: () => S.tel || null, uid: () => uid('p'), gruppen, daten: () => S.d, sichern(l, nr, text, asFrei) {
+    if (!fs || !S.user) return 'Bitte zuerst anmelden.'; if (!S.srv) return 'Die Grunddaten werden noch geladen.';
+    save({ ...S.d, personen: l, asFrei: asFrei || S.d.asFrei || [] }, text); telViele(nr); } }); };
+/* Atemschutz-Nummern: Sperrfrist und frei gewordene Nummern (Bastian 2026-12-29: «kannst auch 1 Jahr sperren … oder ein halbes Jahr, gehört in die Einstellungen») */
+const asFrei = () => Array.isArray(S.d.asFrei) ? S.d.asFrei : [], frPlus = p => p && p.nr && !p.muster ? [...asFrei().filter(x => String(x.nr) !== String(p.nr)), { nr: String(p.nr), seit: Date.now(), von: `${p.name} ${p.vorname}` }] : asFrei();
+function renderAs() {
+  const an = S.tab === 'personen'; $('#asBox').hidden = !an; if (!an) return; const m = FWPersImport.sperre(S.d), L = [...asFrei()].sort((a, b) => cmp(String(a.nr), String(b.nr))), P = S.d.personen.filter(p => p.nr && !p.muster).length;
+  $('#asN').textContent = `${P} vergeben${L.length ? `, ${L.length} frei geworden` : ''}`; $('#asSp').value = String(m); if (document.activeElement !== $('#asSt')) $('#asSt').value = S.d.asStart || 101;
+  $('#asL').innerHTML = L.map(x => { const ab = FWPersImport.freiAb(x.seit, m), zu = ab > Date.now(); return `<li><span class="tx"><b>Nr. ${esc(x.nr)}</b><small>${x.von ? 'früher ' + esc(x.von) + ' · ' : ''}${zu ? 'gesperrt bis ' + FWPersImport.datum(ab) : 'frei für neue AdF'}</small></span>${zu ? `<button type="button" data-n="${esc(x.nr)}">Jetzt freigeben</button>` : ''}</li>`; }).join('') || '<li class="empty">Keine frei gewordenen Nummern.</li>';
+}
+$('#asSp').addEventListener('change', e => { const f = grDarf(); if (f) { msg(f); return renderAs(); } save({ ...S.d, asSperre: +e.target.value }, 'Gespeichert'); });
+$('#asSt').addEventListener('change', e => { const f = grDarf(), n = Math.round(+e.target.value); if (f || !(n >= 1 && n <= 9999)) { msg(f || 'Zahl von 1 bis 9999.'); e.target.value = S.d.asStart || 101; return; } save({ ...S.d, asStart: n }, 'Gespeichert'); });
+$('#asL').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; const f = grDarf(); if (f) return msg(f); save({ ...S.d, asFrei: asFrei().map(x => String(x.nr) === b.dataset.n ? { ...x, seit: 0 } : x) }, 'Freigegeben'); });
 $('#list').addEventListener('click', e => {
   const ed = e.target.closest('[data-e]'), dl = e.target.closest('[data-d]');
   if (ed) openEd(ed.dataset.e);
   if (dl) { const x = (S.d[S.tab] || []).find(y => y.id === dl.dataset.d); if (!x) return; const tab = S.tab;
-    confirmBox(TAB[tab].one + ' löschen?', `«${S.tab === 'personen' ? x.name + ' ' + x.vorname : x.name}» wird in allen Apps entfernt.`, () => { save({ ...S.d, [tab]: S.d[tab].filter(y => y.id !== x.id) }, 'Gelöscht'); if (tab === 'fahrzeuge' && x.bild && fs) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(x.id))).catch(() => {}); if (tab === 'fahrzeuge' && fs) for (const f of x.bp || []) if (f.bild) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.bpBildDoc(x.id, f.id))).catch(() => {}); }); }
+    confirmBox(TAB[tab].one + ' löschen?', `«${S.tab === 'personen' ? x.name + ' ' + x.vorname : x.name}» wird in allen Apps entfernt.`, () => { save({ ...S.d, ...(tab === 'personen' ? { asFrei: frPlus(x) } : {}), [tab]: S.d[tab].filter(y => y.id !== x.id) }, 'Gelöscht'); if (tab === 'personen' && S.tel && S.tel[x.id]) telSetzen(x.id, ''); if (tab === 'fahrzeuge' && x.bild && fs) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(x.id))).catch(() => {}); if (tab === 'fahrzeuge' && fs) for (const f of x.bp || []) if (f.bild) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.bpBildDoc(x.id, f.id))).catch(() => {}); }); }
 });
 $('#fEd').addEventListener('submit', e => {
   if (!e.submitter || e.submitter.value !== 'ok') return;
@@ -1244,6 +1320,9 @@ $('#fEd').addEventListener('submit', e => {
     o = { vorname: f.vorname.value.trim(), name: f.name.value.trim(), grad: f.grad.value.trim(), nr: f.nr.value.trim(), fkt: f.fkt.value.trim() };
     if (!o.vorname || !o.name) { e.preventDefault(); $('#edErr').textContent = 'Vorname und Name sind nötig.'; return; }
     if (o.nr && l.some(y => y.nr === o.nr && y.id !== E.id)) { e.preventDefault(); $('#edErr').textContent = `Die Atemschutz-Nr. ${o.nr} ist schon vergeben.`; return; }
+    { const alt = l.find(y => y.id === E.id), z = o.nr && (!alt || String(alt.nr) !== o.nr) ? asFrei().find(x => String(x.nr) === o.nr) : null, ab = z ? FWPersImport.freiAb(z.seit, FWPersImport.sperre(S.d)) : 0;
+      if (ab > Date.now() && norm(z.von) !== norm(o.name + ' ' + o.vorname)) { e.preventDefault(); $('#edErr').textContent = `Die Atemschutz-Nr. ${o.nr} ist gesperrt bis ${FWPersImport.datum(ab)}. Freigeben unter «Atemschutz-Nummern».`; return; } }
+    if (f.tel.value.trim() && !FWTel.norm(f.tel.value)) { e.preventDefault(); $('#edErr').textContent = 'Die Telefonnummer stimmt nicht (z. B. 079 123 45 67).'; return; }
   } else {
     o = { name: f.mname.value.trim(), typ: f.typ.value.trim(), info: f.info.value.trim() };
     if (!o.name) { e.preventDefault(); $('#edErr').textContent = 'Bitte einen Namen eingeben.'; return; }
@@ -1257,9 +1336,24 @@ $('#fEd').addEventListener('submit', e => {
   if (!fs || !S.user) { e.preventDefault(); $('#edErr').textContent = 'Bitte zuerst anmelden.'; return; }
   if (!S.srv) { e.preventDefault(); $('#edErr').textContent = 'Bitte kurz warten, die Grunddaten werden noch vom Server geladen.'; return; }
   if (E.tab === 'fahrzeuge' && (E.bildNeu !== undefined || E.bpF.fotos)) return fzSpeichern(e, E, l, o);
-  if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o, { muster: false }); else l.push({ id: uid(P ? 'p' : 'm'), ...o });
-  save({ ...S.d, [E.tab]: l }, 'Gespeichert');
+  const nid = E.id || uid(P ? 'p' : 'm');
+  if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o, { muster: false }); else l.push({ id: nid, ...o });
+  if (P && S.tel) telSetzen(nid, f.tel.value);
+  const vor = P && E.id ? (S.d.personen || []).find(y => y.id === E.id) : null, fr = P ? (vor && vor.nr && String(vor.nr) !== o.nr ? frPlus(vor) : asFrei()).filter(x => String(x.nr) !== o.nr) : null;   // geänderte Nummer wird frei, verwendete ist nicht mehr frei
+  save({ ...S.d, ...(P ? { asFrei: fr } : {}), [E.tab]: l }, 'Gespeichert');
 });
+// Mehrere Nummern in einem Zug
+function telViele(nr) { if (!Object.keys(nr).length || !fs || !S.user) return; S.tel = { ...S.tel, ...nr }; F.setDoc(F.doc(fs, 'config', 'telefone'), { nr, upd: Date.now(), by: S.user.email }, { merge: true }).catch(fail); }
+// Musterpersonen ohne Eintrag bekommen eine erfundene Nummer (Bastian 2026-12-29), zum Ausprobieren der Brandwache
+function musterTel() {
+  if (!S.srv || !S.tel || !S.telSrv || !fs || !S.user) return; const M = (S.d.personen || []).filter(p => p.muster), da = new Set(Object.values(S.tel)), nr = {}; let i = 1;
+  M.forEach(p => { if (S.tel[p.id] !== undefined && S.tel[p.id] !== '') return; while (da.has(FWStamm.musterTel(i))) i++; nr[p.id] = FWStamm.musterTel(i); da.add(nr[p.id]); }); telViele(nr);
+}
+// Telefonnummer ablegen (leer = entfernt)
+function telSetzen(id, v) {
+  const t = FWTel.norm(v) ? FWTel.fmt(v) : ''; if (!S.tel || (S.tel[id] || '') === t) return;
+  S.tel = { ...S.tel, [id]: t }; F.setDoc(F.doc(fs, 'config', 'telefone'), { nr: { [id]: t }, upd: Date.now(), by: S.user.email }, { merge: true }).catch(fail);
+}
 /* Symbol auf der Karte der georteten Fahrzeuge (Bastian 2026-12-28, Variante B): leer = passend zu Name/Typ (FWFzSym.vorgabe) */
 function symZeigen() {
   const w = $('#symWahl'); if (!w || !window.FWFzSym || !S.edit) return;
@@ -1297,7 +1391,7 @@ function musterEinfuegen(tab, bleiben) {
     add = (tab === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : tab === 'partner' ? FWStamm.musterPartner() : FWStamm.musterGeraete()).filter(m => !have.has(norm(m.name))).map(m => ({ ...m, id: ids.has(m.id) ? uid('m') : m.id }));
   }
   if (!add.length) return msg('Nichts einzufügen – alles schon da.');
-  save({ ...S.d, [tab]: [...own, ...add] }, `${add.length} Muster-${TAB[tab].t} eingefügt`); if (!bleiben) S.tab = tab; render();
+  save({ ...S.d, [tab]: [...own, ...add] }, `${add.length} Muster-${TAB[tab].t} eingefügt`); if (tab === 'personen') musterTel(); if (!bleiben) S.tab = tab; render();
 }
 /* ---------- 4 · Muster / Demo ---------- */
 const MU = [
@@ -1404,7 +1498,7 @@ async function funkMuster(weg, quiet) {
   } catch (e) { fail(e); }
   S.muBusy = false; render();
 }
-function stammLoeschen(keys, ok) { const d = { ...S.d }; for (const k of keys) d[k] = (S.d[k] || []).filter(x => !x.muster); return save(d, ok); }
+function stammLoeschen(keys, ok) { const nr = {}; if (keys.includes('personen') && S.tel) S.d.personen.forEach(p => { if (p.muster && S.tel[p.id]) nr[p.id] = ''; }); const d = { ...S.d }; for (const k of keys) d[k] = (S.d[k] || []).filter(x => !x.muster); const r = save(d, ok); if (r !== false) telViele(nr); return r; }
 $('#muList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (!fs || !S.user) return msg('Bitte zuerst anmelden.');

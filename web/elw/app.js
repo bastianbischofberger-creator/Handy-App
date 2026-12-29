@@ -74,9 +74,10 @@ function renderFelder() {
   const sel = aktFelder(), rest = EL.FELDER.filter(f => !sel.includes(f.id)).map(f => f.id), order = sel.concat(rest);
   const st = S.st || {}, bi = st.bi, qrInfo = !st.cur ? '' : bi && bi.offen && !bi.closed ? '<span class="qok">● Hochladen ist offen – der Code steht auf dem Bildschirm.</span>'
     : '<button type="button" class="pri" id="bQrOpen">Hochladen öffnen</button> <span class="mute" style="font-size:13.5px">Erst dann erscheint der Code auf dem Bildschirm.</span>';
-  const sig = JSON.stringify([sel, order, qrInfo]); if (sig === flSig) return; flSig = sig;
+  const w = st.wache, wInfo = !st.cur ? '' : w ? `<span class="qok">● Eintragen ist offen: «${esc(w.title || 'Brandwache')}»</span>` : '<a href="../schicht/">Zur Schichtplanung ›</a> <span class="mute" style="font-size:13.5px">Dort einen Plan öffnen und «QR-Code erstellen» tippen. Erst dann erscheint der Code.</span>';
+  const sig = JSON.stringify([sel, order, qrInfo, wInfo]); if (sig === flSig) return; flSig = sig;
   $('#fl').innerHTML = order.map((id, i) => { const f = EL.FELDER.find(x => x.id === id), on = sel.includes(id);
-    return `<li class="${on ? '' : 'off'}"><label><input type="checkbox" data-f="${id}"${on ? ' checked' : ''}><span>${esc(f.name)}<small>${esc(f.info)}</small>${id === 'qrbilder' && on && qrInfo ? `<span class="qri">${qrInfo}</span>` : ''}</span></label>
+    return `<li class="${on ? '' : 'off'}"><label><input type="checkbox" data-f="${id}"${on ? ' checked' : ''}><span>${esc(f.name)}<small>${esc(f.info)}</small>${id === 'qrbilder' && on && qrInfo ? `<span class="qri">${qrInfo}</span>` : ''}${id === 'qrwache' && on && wInfo ? `<span class="qri">${wInfo}</span>` : ''}</span></label>
       ${on ? `<span class="mv"><button type="button" data-up="${id}" aria-label="${esc(f.name)} nach oben"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-dn="${id}" aria-label="${esc(f.name)} nach unten"${i === sel.length - 1 ? ' disabled' : ''}>▼</button></span>` : ''}</li>`; }).join('');
 }
 function setFelder(l) {
