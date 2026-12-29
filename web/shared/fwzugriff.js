@@ -244,7 +244,8 @@
   const ALIAS = { chemiewehr: 'gefahrgut' };   // eigene Seite, gleiches Recht
   // Demozugang (shared/fwdemo.js, FWDemo.tester): Apps mit «tester: true» immer offen (z. B. Meldungen)
   const fuerTester = app => !!(window.FWDemo && window.FWDemo.tester) && APPS.some(a => a.id === app && a.tester);
-  const allows = (z, app) => (app = ALIAS[app] || app, !z || z.admin || frei(app) || fuerTester(app) || (z.adminAls && app === 'einstellungen') || (z.aktiv !== false && Array.isArray(z.apps) && z.apps.includes(app)));
+  const nurAdm = app => APPS.some(a => a.id === app && a.nurAdmin);
+  const allows = (z, app) => (app = ALIAS[app] || app, !z || z.admin || frei(app) || fuerTester(app) || (z.dzAlle && z.aktiv !== false && !nurAdm(app)) || (z.adminAls && app === 'einstellungen') || (z.aktiv !== false && Array.isArray(z.apps) && z.apps.includes(app)));
   const me = document.currentScript;
   // Kreispfeil «Neu laden» neben dem Online-/Sync-Status, in jeder App (Bastian 2026-12-27), shared/fwneuladen.js
   try { if (!window.FWNeuladen) { const sc = document.createElement('script'); sc.src = new URL('fwneuladen.js?v=1', me && me.src ? me.src : location.href).href; sc.defer = true; document.head.appendChild(sc); } } catch (e) {}
@@ -331,6 +332,8 @@
         z = { email, name: b.name || '', alle: docs.filter(Boolean), aktiv: b.aktiv !== false, ...(b.demozugang === true ? { demozugang: true } : {}) };
         if (fkt) { z.fktLogin = true; z.fkt = fkt; }
         if (!z.alle.length) Object.assign(z, { rolle: '', apps: [], rechte: {} });
+        // Demozugang ohne Rolle (Bastian 2026-12-29: «wenn nichts angehakt bekommt er alle»): alle Apps mit allen Rechten, gespeichert wird trotzdem nichts
+        if (b.demozugang === true && !ids.length && b.funktionen !== true) Object.assign(z, { dzAlle: true, rolle: 'Demozugang' });
       }
       z.t = Date.now(); write(z); dzSync(z); return eff(z);
     } catch (e) {
@@ -666,7 +669,7 @@
   // Einzelne Rechte innerhalb einer App (z. B. darf('journal', 'loeschen')). Eine App bekommt ihre Rechte-Liste in APPS[].rechte;
   // solange sie keine hat, gilt: wer die App öffnen darf, darf darin alles. Ohne Anmeldung / Administrator: alles.
   const darf = (app, recht, z = read()) => {
-    if (!z || z.admin) return true; if (!allows(z, app)) return false;
+    if (!z || z.admin) return true; if (!allows(z, app)) return false; if (z.dzAlle) return app !== 'meldungen';   // Meldungen bearbeiten nur der Administrator
     const a = APPS.find(x => x.id === app); if (!a || !a.rechte || !a.rechte.length) return true;
     // Bereiche mit Stufen: darf('mehrfach', 'personal:sehen') gilt auch bei «bearbeiten»
     const [id, stufe] = String(recht).split(':'), want = stufe === 'sehen' ? [id + ':sehen', id + ':bearbeiten'] : [recht];

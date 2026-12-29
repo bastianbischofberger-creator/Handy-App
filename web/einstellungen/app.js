@@ -1430,7 +1430,7 @@ $('#rList').addEventListener('click', e => {
 // Funktionen eines Gemeinschaftslogins im Fenster bearbeiten (Kürzel, Name, Zeile im Organigramm); die Rolle wählt man in der Liste
 function bArt(v) {
   S.bart = v; const g = v === 'gemeinschaft';
-  $('#bIpadH').hidden = !g; $('#bRolleF').hidden = g; $('#bFkF').hidden = !g;
+  $('#bIpadH').hidden = !g; $('#bRolleF').hidden = g; $('#bFkF').hidden = !g; $('#bDzF').hidden = g;
   $('#bNameL').textContent = g ? 'Name des Gemeinschaftslogins (z. B. «iPads im Einsatz»)' : v === 'funktion' ? 'Name des Logins (z. B. «Materialwart», steht im Journal)' : 'Name (Vorname Name)';
   // Person: Name aus den Grunddaten vorschlagen. Er steht im Journal; nach dem Login wird nicht mehr danach gefragt (Bastian 2026-12-28)
   const inp = $('#fB').elements.bname, pers = v !== 'gemeinschaft' && v !== 'funktion';
@@ -1451,6 +1451,14 @@ function bFkZeichnen() {
 $('#bFk').addEventListener('input', e => { const k = e.target.dataset.k, row = e.target.closest('[data-i]'); if (!k || !row) return; const f = S.bfk[+row.dataset.i]; if (f) f[k] = k === 'stufe' ? Math.max(1, Math.min(9, parseInt(e.target.value, 10) || 1)) : e.target.value; });
 $('#bFk').addEventListener('click', e => { const b = e.target.closest('[data-fx]'); if (b) { S.bfk.splice(+b.dataset.fx, 1); bFkZeichnen(); } });
 $('#bFkPlus').onclick = () => { S.bfk.push({ id: uid('f'), kurz: '', name: '', stufe: Math.max(1, ...S.bfk.map(f => f.stufe || 1)), rolle: '' }); bFkZeichnen(); const l = $('#bFk').querySelectorAll('input[data-k=kurz]'); if (l.length) l[l.length - 1].focus(); };
+// «Keine Rolle: alle Apps» nur zeigen, solange «Demozugang» angehakt ist
+function dzOhne() {
+  const f = $('#fB'), l = f.querySelector('[data-dz-ohne]'); if (!l) return;
+  l.hidden = !f.elements.bdz.checked; const r = l.querySelector('input');
+  if (l.hidden && r.checked) r.checked = false;
+}
+// Häkchen neu gesetzt: «Keine Rolle» vorwählen (ohne Rolle = alle Apps, Bastian 2026-12-29)
+$('#fB').elements.bdz.addEventListener('change', () => { dzOhne(); const l = $('#fB').querySelector('[data-dz-ohne] input'); if ($('#fB').elements.bdz.checked && l) l.checked = true; });
 function openBenutzer(id) {
   if (!need()) return;
   const b = id ? S.benutzer.find(x => x.id === id) : null, f = $('#fB'); f.reset(); S.bedit = b ? b.id : null; $('#bErr').textContent = '';
@@ -1459,9 +1467,11 @@ function openBenutzer(id) {
   // neues Gemeinschaftslogin: beim ersten die bekannte Startliste (EL, FU 1 …), sonst leer
   S.bfk = (b ? fkVon(b) : S.benutzer.some(x => x.funktionen === true) ? [] : fkListe()).map(x => ({ ...x })); bFkZeichnen();
   $('#bMehr').hidden = !mehr; $('#bMehr').textContent = mehr ? `Hat heute ${mine.length} Rollen: «${mine.map(x => rolle(x).name).join('», «')}». Das bleibt so, bis du hier eine Rolle wählst.` : '';
-  $('#bRollen').innerHTML = S.rollen.length ? S.rollen.map(r => `<label class="chk"><input type="radio" name="brolle" value="${esc(r.id)}"${!mehr && !ipad && (mine[0] === r.id || (!b && S.rollen.length === 1)) ? ' checked' : ''}> ${esc(r.name)}</label>`).join('')
-    : '<p class="mute" style="margin:0">Noch keine Rollen. Zuerst unter «Rollen» eine anlegen.</p>';
-  f.elements.bdz.checked = !!(b && b.demozugang === true);
+  // Demozugang ohne Rolle = alle Apps (Bastian 2026-12-29); wählbar nur zusammen mit dem Häkchen «Demozugang»
+  const ohne = !!(b && b.demozugang === true && !ipad && !rollenVon(b).filter(rolle).length);
+  $('#bRollen').innerHTML = `<label class="chk" data-dz-ohne><input type="radio" name="brolle" value=""${ohne ? ' checked' : ''}> Keine Rolle: alle Apps <small class="mute">(nur mit Demozugang)</small></label>` + (S.rollen.length ? S.rollen.map(r => `<label class="chk"><input type="radio" name="brolle" value="${esc(r.id)}"${!mehr && !ipad && (mine[0] === r.id || (!b && S.rollen.length === 1)) ? ' checked' : ''}> ${esc(r.name)}</label>`).join('')
+    : '<p class="mute" style="margin:0">Noch keine Rollen. Zuerst unter «Rollen» eine anlegen.</p>');
+  f.elements.bdz.checked = !!(b && b.demozugang === true); dzOhne();
   f.elements.bname.value = b ? b.name || '' : ''; f.elements.bemail.value = b ? b.id : ''; f.elements.bemail.disabled = !!b;
   $('#bPwL').hidden = !!b;
   const zu = !!(b && b.aktiv === false);
@@ -1508,10 +1518,14 @@ $('#fB').addEventListener('submit', async e => {
     if (fkt.some(x => !x.kurz)) return err('Jede Funktion braucht ein Kürzel (z. B. «FU 1»).');
     if (new Set(fkt.map(x => norm(x.kurz))).size !== fkt.length) return err('Zwei Funktionen haben dasselbe Kürzel.');
     rids = [glKey(S.bedit || email)];
-  } else if (sel && rolle(sel.value)) rids = [sel.value];
+  } else if (sel && sel.value === '') {
+    if (!f.bdz.checked) return err('«Keine Rolle» geht nur mit dem Häkchen «Demozugang». Sonst bitte eine Rolle wählen.');
+    rids = [];
+  } else if (!sel && f.bdz.checked && !(S.bedit && rollenVon(altB).filter(rolle).length > 1)) rids = [];   // Demozugang ohne Rolle: alle Apps
+  else if (sel && rolle(sel.value)) rids = [sel.value];
   else if (S.bedit && altB.funktionen !== true && rollenVon(altB).filter(rolle).length > 1) rids = rollenVon(altB).filter(rolle);   // bisherige mehreren Rollen bleiben
   else return err('Bitte eine Rolle wählen.');
-  const rid = rids[0]; // «rolle» = Hauptrolle (für ältere Geräte)
+  const rid = rids[0] || ''; // «rolle» = Hauptrolle (für ältere Geräte); leer = Demozugang ohne Rolle
   const id = S.bedit || email, ok = $('#bOk'); ok.disabled = true;
   try {
     let info = 'Benutzer gespeichert';
@@ -1527,7 +1541,7 @@ $('#fB').addEventListener('submit', async e => {
     }
     const old = S.benutzer.find(b => b.id === id) || {};
     const { id: _i, ...keep } = old;
-    await F.setDoc(F.doc(fs, 'benutzer', id), { ...keep, name, email: id, rolle: rid, rollen: rids, aktiv, funktionen, art, demozugang: !!f.bdz.checked, ...(fkt ? { fkt } : {}), upd: Date.now(), by: S.user.email, t: old.t || Date.now() });
+    await F.setDoc(F.doc(fs, 'benutzer', id), { ...keep, name, email: id, rolle: rid, rollen: rids, aktiv, funktionen, art, demozugang: !funktionen && !!f.bdz.checked, ...(fkt ? { fkt } : {}), upd: Date.now(), by: S.user.email, t: old.t || Date.now() });
     $('#dB').close(); msg(info);
   } catch (x) {
     err(x.code === 'auth/weak-password' ? 'Das Passwort ist zu schwach.' : x.code === 'auth/invalid-email' ? 'Die E-Mail ist ungültig.' : x.code === 'auth/operation-not-allowed' ? 'In Firebase ist die Anmeldung mit E-Mail/Passwort ausgeschaltet.' : x.code === 'permission-denied' ? 'Kein Zugriff – sind die neuen Firebase-Regeln veröffentlicht?' : 'Fehler: ' + (x.code || x.message));
