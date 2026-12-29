@@ -60,6 +60,7 @@
 .fwpz-u em{font-style:normal;color:var(--ink,#16181a)}
 .fwpz-ch button.on{background:var(--c,#44546a);border-color:var(--c,#44546a);color:#fff}
 .fwpz-n{font:700 13px Barlow,sans-serif;padding:3px 9px;border-radius:999px;background:var(--field,#f7f6f4);border:1px solid var(--line,#d8d4ce);color:var(--mute,#5b6166);vertical-align:middle}
+.fwpz-n:not(.rot){background:none;border-color:transparent;padding:0;font-size:14px;white-space:nowrap;color:var(--red,#c8102e)}.fwpz-n.ok:not(.rot){color:var(--ok,#1d7a46)}
 .fwpz-n.rot{background:var(--red,#c8102e);border-color:var(--red,#c8102e);color:#fff}
 .fwpz-dlg{border:0;border-radius:14px;padding:18px;width:min(460px,92vw);background:var(--card,#fff);color:var(--ink,#16181a);box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .fwpz-dlg::backdrop{background:rgba(0,0,0,.55)}
@@ -76,7 +77,7 @@
   function mount(root, o) {
     addCss();
     const { F, fs } = o;
-    let jid = null, unsub = null, L = [], zu = false, bis = 0, bisAbs = null, openDone = false, cur = null, eBis, eAbs = null;
+    let jid = null, unsub = null, L = [], zu = false, bis = 0, bisAbs = null, openDone = false, geladen = false, cur = null, eBis, eAbs = null;
     root.classList.add('fwpz');
     root.innerHTML = `<div class="fwpz-l ${o.scrollCls || ''}"></div>
       <div class="fwpz-in"><div class="fwpz-q"><input class="fwpz-t" placeholder="Pendenz eintragen …" autocomplete="off" enterkeyhint="done" maxlength="300" aria-label="Neue Pendenz"><button type="button" class="pri fwpz-a" title="Pendenz hinzufügen" aria-label="Pendenz hinzufügen">+</button></div>
@@ -106,7 +107,8 @@
       return m < 0 ? `<b>seit ${m <= -60 ? Math.floor(-m / 60) + ' Std.' : -m + ' Min.'}</b>` : 'bis ' + hmB(p.bis); }
     function render() {
       const of = offen(), r = of.filter(rot), done = L.filter(p => p.done).sort((a, b) => b.done.t - a.done.t);
-      if (o.countEl) { o.countEl.textContent = of.length ? (r.length ? r.length + ' überfällig · ' : '') + of.length + ' offen' : ''; o.countEl.hidden = !of.length; o.countEl.classList.add('fwpz-n'); o.countEl.classList.toggle('rot', r.length > 0); }
+      if (o.countEl) { o.countEl.textContent = (r.length ? r.length + ' überfällig · ' : '') + of.length + ' offen'; o.countEl.hidden = !jid || !geladen; o.countEl.classList.toggle('ok', !of.length);   // immer eine Zahl, auch «0 offen» (Bastian 2026-12-29)
+        o.countEl.classList.add('fwpz-n'); o.countEl.classList.toggle('rot', r.length > 0); }
       lst.innerHTML = ([...r, ...of.filter(p => !rot(p))].map(row).join('') || '<p class="fwpz-e">Keine offenen Pendenzen.</p>')
         + (done.length ? `<details class="fwpz-d"${openDone ? ' open' : ''}><summary>Erledigt (${done.length})</summary>${done.map(row).join('')}</details>` : '');
       root.classList.toggle('zu', zu || !may());
@@ -163,9 +165,9 @@
       open(id, st) {
         if (st) zu = !!st.closed;
         if (id === jid) return render();
-        if (unsub) unsub(); unsub = null; jid = id; L = []; render();
+        if (unsub) unsub(); unsub = null; jid = id; L = []; geladen = false; render();
         if (!id) return;
-        unsub = F.onSnapshot(F.collection(fs, 'journale', id, 'pendenzen'), qq => { L = qq.docs.map(d => d.data()).filter(p => p && p.id && p.txt); render(); }, e => o.fail && o.fail(e));
+        unsub = F.onSnapshot(F.collection(fs, 'journale', id, 'pendenzen'), qq => { geladen = true; L = qq.docs.map(d => d.data()).filter(p => p && p.id && p.txt); render(); }, e => o.fail && o.fail(e));
       },
       closed(v) { if (zu !== !!v) { zu = !!v; render(); } },
       render,

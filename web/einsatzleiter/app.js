@@ -437,7 +437,7 @@ $('#qAdd').onclick = qAdd; $('#qTxt').addEventListener('keydown', e => { if (e.k
 let PZ = null;
 function pzStart() {
   if (PZ || !window.FWPend) return;
-  PZ = FWPend.mount($('#pz'), { F, fs, who, log: t => jEntry(t, 'pendenz'), msg, fail, countEl: $('#pzN'), scrollCls: 'wgb', onChange: () => { if (window.FWFelder) FWFelder.mark('pendenzen', $('#pzN').hidden ? '' : $('#pzN').textContent); } });
+  PZ = FWPend.mount($('#pz'), { F, fs, who, log: t => jEntry(t, 'pendenz'), msg, fail, countEl: $('#pzN'), scrollCls: 'wgb', onChange: () => { if (window.FWFelder) FWFelder.mark('pendenzen', $('#pzN').hidden || $('#pzN').textContent === '0 offen' ? '' : $('#pzN').textContent); } });
   if (S.E) PZ.open(S.key, { closed: !!S.E.closed });
 }
 const pzText = () => PZ ? PZ.text() : [];
@@ -458,6 +458,8 @@ function ntStatus(d) {
   const el = $('#ntS'); if (!el) return;
   el.textContent = d && d.t ? `gespeichert ${hm(d.t)}${tagD(d.t) ? ' ' + tagD(d.t) : ''}${d.by ? ' · ' + d.by : ''}` : '';
 }
+// Neben dem Titel, wenn das Feld zugeklappt ist (Bastian 2026-12-29)
+function ntKurz() { const n = $('#ntK'); if (!n) return; const t = $('#ntTxt').value.split('\n').map(x => x.trim()).filter(Boolean).join(' · '); n.hidden = !NT.da; n.textContent = t || 'Keine Notizen'; }
 function ntSave() {
   clearTimeout(NT.tm); NT.tm = null; if (!NT.ref) return;
   const txt = $('#ntTxt').value; if (txt === NT.sav) return;
@@ -467,18 +469,18 @@ function ntSave() {
 function ntOpen(key) {
   if (!F || NT.key === key) return;
   if (NT.tm) ntSave(); if (NT.sub) { NT.sub(); NT.sub = null; }
-  const ta = $('#ntTxt'); NT.key = key; NT.sav = ''; ta.value = ''; ntStatus(null);
+  const ta = $('#ntTxt'); NT.key = key; NT.sav = ''; NT.da = false; ta.value = ''; ntStatus(null); ntKurz();
   if (!key) { NT.ref = null; return; }
   NT.ref = F.doc(fs, 'journale', key, 'notizen', FU ? 'fu' : 'el');   // Führungsunterstützung: eigene Notizen
   NT.sub = F.onSnapshot(NT.ref, d => {
     const v = d.exists() ? d.data() : null, txt = v && typeof v.txt === 'string' ? v.txt : '';
     // Was gerade getippt (und noch nicht gespeichert) wird, nicht überschreiben
     if (!(document.activeElement === ta && ta.value !== NT.sav)) { ta.value = txt; NT.sav = txt; }
-    ntStatus(v);
+    NT.da = true; ntStatus(v); ntKurz();
     if (window.FWFelder) FWFelder.mark('notizen', v && v.txt ? v.t : '');
   }, soft);
 }
-$('#ntTxt').addEventListener('input', () => { clearTimeout(NT.tm); NT.tm = setTimeout(ntSave, 1200); $('#ntS').textContent = 'wird gespeichert …'; });
+$('#ntTxt').addEventListener('input', () => { ntKurz(); clearTimeout(NT.tm); NT.tm = setTimeout(ntSave, 1200); $('#ntS').textContent = 'wird gespeichert …'; });
 $('#ntTxt').addEventListener('blur', () => { if (NT.tm) ntSave(); });
 addEventListener('pagehide', () => { if (NT.tm) ntSave(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && NT.tm) ntSave(); });
@@ -1090,12 +1092,14 @@ addEventListener('keydown', e => { if (!BIL.lb) return; if (e.key === 'ArrowLeft
 /* ---------- Mittel ----------
    Läuft ein Mehrfachereignis: dessen Stand (Status pro Fahrzeug, AdF verfügbar/im Einsatz).
    Sonst: Mittelübersicht aus dem Einsatzjournal (shared/fwmittel.js) – Fahrzeuge abgehakt + eingerückte AdF. */
+// Zahlen neben dem Titel, sichtbar wenn das Feld zugeklappt ist; «–» = eingerückte AdF noch nicht erfasst
+function miZahl(adf, fz) { const n = $('#miN'); if (!n) return; n.hidden = false; n.innerHTML = `<i>${adf == null ? '–' : adf} AdF /</i> <i>${fz} ${fz === 1 ? 'Fahrzeug' : 'Fahrzeuge'}</i>`; }
 function renderMittel() {
   const el = $('#mittel'); if (!S.E) return;
   $('#aMf').hidden = !S.mf; $('#bMi').hidden = false;   // Partner & Externe bleiben auch bei Mehrfachereignis erfassbar
   if (!S.mf) {
     if (!window.FWMittel) { el.innerHTML = '<p class="empty">Mittelübersicht nicht verfügbar.</p>'; return; }
-    const m = S.jm || {}, L = FWMittel.liste(m), s = FWMittel.sum(m);
+    const m = S.jm || {}, L = FWMittel.liste(m), s = FWMittel.sum(m); miZahl(s.adf, s.n);
     el.innerHTML = `<button type="button" class="mib" id="miOpen" title="Antippen: Fahrzeuge abhaken, eingerückte AdF eintragen"><div class="sums"><div><span>AdF eingerückt</span><b>${s.adf == null ? '–' : s.adf}</b></div><div><span>Fahrzeuge im Einsatz</span><b>${s.n}${s.total ? '/' + s.total : ''}</b></div></div>
       <div class="mtl">${L.length ? L.map(f => `<span class="${f.ein ? 'ein' : 'frei'}" title="${f.ein ? 'im Einsatz' : 'nicht im Einsatz'}${f.st ? ' · Status vom Maschinisten' : ''}">${f.ein ? '✓ ' : ''}${esc(f.name)}${f.st && FWMittel.stLab && (f.ein || f.st === 'bereit') ? ` · ${esc(FWMittel.stLab(f.st))} ${hm(f.stT)}` : ''}</span>`).join('') : '<span class="frei">Keine Fahrzeuge in den Einstellungen erfasst</span>'}</div>${miEx(s)}</button>`;
     FWMittel.render();
@@ -1105,6 +1109,7 @@ function renderMittel() {
   const r = id => S.mfRes.find(x => x.id === id) || { status: 'verfuegbar' };
   const pc = s => S.mfRes.filter(x => x.kind === 'p' && x.status === s).length;
   const lab = x => x.status === 'verfuegbar' && x.unterwegs ? 'rueck' : x.status;
+  miZahl(pc('einsatz'), ms.filter(m => r(m.id).status === 'einsatz').length);
   el.innerHTML = `<p class="mute" style="margin:0 0 6px">${esc(S.mf.name || 'Mehrfachereignis')}</p><div class="sums"><div><span>AdF verfügbar</span><b>${pc('verfuegbar')}</b></div><div><span>Im Einsatz</span><b>${pc('einsatz')}</b></div><div><span>Fahrzeuge frei</span><b>${ms.filter(m => r(m.id).status === 'verfuegbar').length}/${ms.length}</b></div></div>
     <div class="mtl">${ms.map(m => { const x = r(m.id); return `<span class="${lab(x)}" title="${esc({ verfuegbar: 'verfügbar', einsatz: 'im Einsatz', rueck: 'Rückfahrt', belassen: 'vor Ort belassen', ausser: 'ausser Betrieb' }[lab(x)] || x.status)}">${esc(m.name)}</span>`; }).join('')}</div>${window.FWMittel ? miEx(FWMittel.sum(S.jm || {})) : ''}${mfVor()}`;
   $('#aMf').href = '../mehrfach/';

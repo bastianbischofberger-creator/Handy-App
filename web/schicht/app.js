@@ -1,4 +1,4 @@
-/* Brandwache (bis 2026-12-29 «Schichtplanung»; Ordner und Datenbank heissen weiter schicht / sp_) – Feuerwehr RTL
+/* Schichtplanung / Brandwache (Name offen für weitere Funktionen, Bastian 2026-12-29; Ordner und Datenbank heissen weiter schicht / sp_) – Feuerwehr RTL
    Angemeldet: alle Pläne liegen in Firebase (sp_plaene) und erscheinen auf allen Geräten gleich (Bastian 2026-12-29:
    «Links sehe ich Brandwache, rechts nicht»). Pläne, die nur auf einem Gerät liegen (früher oder ohne Anmeldung erstellt),
    lädt das Gerät beim nächsten Verbinden hoch – es geht nichts verloren. Ohne Anmeldung: nur dieses Gerät.
@@ -157,9 +157,9 @@ function preview() {
     (SP.req(f).length ? `<br><span class="mute" style="font-weight:500">Pro Schicht: ${esc(reqText(f))}</span>` : '') +
     (short ? `<br><span class="mute" style="font-weight:500">Letzte Schicht ist kürzer: ${hm(last.a)}–${hm(last.b)} (${dur((last.b - last.a) / 60000)})</span>` : '');
 }
-/* Standard der Feuerwehr (Einstellungen › Brandwache, config/schicht { fkt: [{ f, n }], adf }; Bastian 2026-12-29), auf dem Gerät gemerkt für offline */
+/* Standard der Feuerwehr (Einstellungen › Schichtplanung / Brandwache, config/schicht { fkt: [{ f, n }], adf }; Bastian 2026-12-29), auf dem Gerät gemerkt für offline */
 let stdCfg = {}; try { stdCfg = JSON.parse(localStorage.getItem('schicht-std')) || {}; } catch (e) {}
-// Zur Auswahl stehen die Gruppen aus Einstellungen › Personen (Bastian: «direkt im Schichtplan als Vorlagen, gespiegelt»), die Anzahl kommt aus Einstellungen › Brandwache
+// Zur Auswahl stehen die Gruppen aus Einstellungen › Personen (Bastian: «direkt im Schichtplan als Vorlagen, gespiegelt»), die Anzahl kommt aus Einstellungen › Schichtplanung / Brandwache
 const stdFkt = () => { const st = window.FWStamm && FWStamm.read(), n = {}, k = f => String(f).trim().toLowerCase(); (Array.isArray(stdCfg.fkt) ? stdCfg.fkt : []).forEach(r => { if (r && r.f) n[k(r.f)] = Math.max(0, +r.n || 0); });
   return (window.FWStamm ? FWStamm.adfGruppen(st) : SP.FKT).map(f => ({ f, n: n[k(f)] || 0 })); };
 function openForm(id) {
@@ -175,7 +175,7 @@ function openForm(id) {
   $('#fNote').value = p ? p.note : '';
   renderEin();
   $('#fStart').value = toLocal(p ? p.start : nextHour); $('#fEnd').value = toLocal(p ? p.end : nextHour + TAG24); fDur = p ? p.end - p.start : TAG24;
-  fReq = p ? stdFkt().map(r => ({ f: r.f, n: 0 })) : stdFkt().map(r => ({ ...r }));   // Vorgabe: Einstellungen › Brandwache
+  fReq = p ? stdFkt().map(r => ({ f: r.f, n: 0 })) : stdFkt().map(r => ({ ...r }));   // Vorgabe: Einstellungen › Schichtplanung / Brandwache
   for (const r of SP.req(p)) { const x = fReq.find(y => y.f === r.f); if (x) x.n = r.n; else fReq.push({ f: r.f, n: r.n }); }
   $('#fReqNeu').value = '';
   fLen = p ? p.len : 180; fLenOther = !LENS.includes(fLen); $('#fAdf').value = p ? p.adf : stdCfg.adf || 2; $('#fErr').textContent = '';
@@ -226,7 +226,7 @@ function renderPlan() {
   $('#pTitle').textContent = p.title;
   $('#pMeta').innerHTML = [
     `<span><b>${dm(p.start)} ${hm(p.start)}</b> bis <b>${dayKey(p.start) === dayKey(p.end) ? '' : dm(p.end) + ' '}${hm(p.end)}</b></span>`,
-    p.ort && `<span>Ort: <b>${esc(p.ort)}</b></span>`, p.ver && `<span>Verantwortlich: <b>${esc(verText(p))}</b></span>`, p.einsatz && `<span>Einsatz: <b>${esc(p.einsatz.bez)}</b></span>`,
+    p.ort && `<span>Ort: <b>${esc(p.ort)}</b></span>`, p.ver && `<span>Verantwortlich: <b>${esc(verText(p))}</b></span>`, p.einsatz ? `<span>Einsatz: <b>${esc(p.einsatz.bez)}</b></span>` : einsatz() && `<span style="flex-basis:100%">Gehört zu keinem Einsatz. <button type="button" id="bEinDazu" style="min-height:36px;padding:4px 10px;font-size:14px;white-space:normal">Zum offenen Einsatz «${esc(einsatz().bez)}» hinzufügen</button></span>`,
     SP.req(p).length && `<span style="flex-basis:100%">Pro Schicht: <b>${esc(reqText(p))}</b></span>`,
     p.note && `<span style="flex-basis:100%">Hinweis: <b>${esc(p.note)}</b></span>`].filter(Boolean).join('');
   $('#pStats').innerHTML = [['Schichten', `${s.sl.length} × ${dur(p.len)}`], ['AdF pro Schicht', p.adf], ['Besetzt', `${s.n} / ${s.tot}`],
@@ -515,7 +515,7 @@ function syncAll() {
       for (const k of META) if (x[k] !== undefined) p[k] = x[k];
       if (!p.einsatz) p.einsatz = null; p.published = true; watchPlan(d.id);
       // Pläne aus Version 1.4.0 kennen das Feld eid noch nicht: einmal ergänzen
-      if (!q.metadata.fromCache && x.eid === undefined && eidVon(p)) F.setDoc(PD(d.id), { eid: eidVon(p) }, { merge: true }).catch(() => {});
+      if (!q.metadata.fromCache && x.eid === undefined && eidVon(p)) F.setDoc(PD(d.id), { eid: eidVon(p), einsatz: p.einsatz }, { merge: true }).catch(() => {});
     }
     if (!q.metadata.fromCache && !demo()) for (const [id, p] of Object.entries(DB.plaene)) {
       if (da.has(id)) { journalEintrag(id); continue; }
@@ -533,7 +533,7 @@ function syncAll() {
    Nicht bei zentral geschlossenen/archivierten Einsätzen. */
 const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
   if (z) { const rolle = z.admin ? 'Administrator' : (z.rolle || ''), name = (z.name || '').trim(), r = (name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle); if (r) return r; }
-  return cloud.user && cloud.user.email ? cloud.user.email.split('@')[0] : 'Brandwache'; };
+  return cloud.user && cloud.user.email ? cloud.user.email.split('@')[0] : 'Schichtplanung'; };
 const jrAm = {};
 async function journalEintrag(id) {
   const p = DB.plaene[id], E = p && p.einsatz; if (!E || !E.t || p.jr || !cloud.user || jrAm[id]) return;
@@ -546,7 +546,7 @@ async function journalEintrag(id) {
     // Journal des Einsatzes anlegen, falls es noch keines gibt (wie Einsatzleiter/Alarmstufe)
     try { const d = await Promise.race([F.getDoc(ref), new Promise((_, r) => setTimeout(() => r(new Error('t')), 6000))]);
       if (!d.exists()) await F.setDoc(ref, { title: E.bez, ort: p.ort || '', el: '', fu: '', start: E.t, end: null, closed: false, createdBy: who(), fw: 'fw-' + E.t }, { merge: true }); } catch (e) {}
-    await F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Brandwache', created: t });
+    await F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Schichtplanung', created: t });
     p.jr = Date.now(); save(); cloudMeta(id);
   } catch (e) { fail(e); } finally { delete jrAm[id]; }
 }
@@ -554,7 +554,7 @@ async function journalEintrag(id) {
 async function jNotiz(id, p, art, text) {
   const jid = eidVon(p); if (!jid || !cloud.user) return; const { F, fs } = cloud, t = Date.now(), eid = `sp-${id}-${art}`;
   const J = await Promise.race([F.getDoc(F.doc(fs, 'journale', jid)).then(d => d.exists() ? d.data() : null), new Promise(r => setTimeout(() => r({}), 4000))]).catch(() => ({})); if (!J || J.closed) return;
-  F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Brandwache', created: t }).catch(fail);
+  F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Schichtplanung', created: t }).catch(fail);
 }
 /* Plan abschliessen (Bastian 2026-12-29: «sobald Plan abgeschlossen, Journaleintrag»): schliesst auch das Eintragen per QR, wieder öffnen ist möglich */
 function fertig(v) { needLogin(() => {
@@ -599,6 +599,8 @@ document.addEventListener('click', e => {
   if (e.target.closest('#bLock')) setOffen(false);
   if (e.target.closest('#bUnlock')) setOffen(true);
   if (e.target.closest('#bAuf')) fertig(false);
+  // Plan ohne Einsatz (z. B. vor 1.4.0 erstellt) nachträglich zuordnen: erscheint dann im Widget, im Journal und im Einsatzarchiv
+  if (e.target.closest('#bEinDazu')) needLogin(() => { const id = cur, p = P(), E = einsatz(); if (!p || p.einsatz || !E) return; p.einsatz = { t: E.t, bez: E.bez, ...(E.el_id ? { el_id: E.el_id } : {}) }; save(); if (p.published) cloudMeta(id); else hochladen(id); journalEintrag(id); renderPlan(); msg('Zum Einsatz hinzugefügt.'); });
 });
 function setOffen(v) { needLogin(() => { P().offen = v; save(); cloudMeta(cur); renderPlan(); msg(v ? 'Eintragen per QR wieder offen.' : 'Eintragen per QR geschlossen.'); }); }
 function openQR() {

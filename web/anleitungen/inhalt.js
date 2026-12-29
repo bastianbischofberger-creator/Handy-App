@@ -12,7 +12,7 @@ window.ANLEITUNGEN_BILDER = '2026-12-29';   // Stand der Fotos (nach neuen Fotos
 // Startseite im Demo: Knöpfe wie im echten Einsatz zeigen (im Demo steht dort nur «Demo beenden»)
 const ST_ECHT = { js: 'document.getElementById("eArch").hidden=false' };
 // Fenster «Synchronisation» so zeigen, wie es nach einem erfolgreichen Abgleich aussieht (im Demo wird nichts abgeglichen)
-const SYNC_OK = { js: 'FWSync.openAll({});setTimeout(()=>{const d=document.querySelector("dialog.fws"),u=new Date(),t=String(u.getHours()).padStart(2,"0")+":"+String(u.getMinutes()).padStart(2,"0");d.querySelector(".res").textContent="✓ Alle Apps synchronisiert "+t;d.querySelector(".res").className="res ok";d.querySelector("dl").innerHTML=["Atemschutzüberwachung, Einsatzbilder, Einsatzpläne","Einsatzjournal","Mehrfachereignisse","Brandwache"].map(n=>"<dt>"+n+"</dt><dd>✓ "+t+"</dd>").join("")},2000)', warte: 2600 };
+const SYNC_OK = { js: 'FWSync.openAll({});setTimeout(()=>{const d=document.querySelector("dialog.fws"),u=new Date(),t=String(u.getHours()).padStart(2,"0")+":"+String(u.getMinutes()).padStart(2,"0");d.querySelector(".res").textContent="✓ Alle Apps synchronisiert "+t;d.querySelector(".res").className="res ok";d.querySelector("dl").innerHTML=["Atemschutzüberwachung, Einsatzbilder, Einsatzpläne","Einsatzjournal","Mehrfachereignisse","Schichtplanung / Brandwache"].map(n=>"<dt>"+n+"</dt><dd>✓ "+t+"</dd>").join("")},2000)', warte: 2600 };
 const LK_OK = { js: 'document.querySelectorAll("#dialog.open button").forEach(b=>/OK/.test(b.textContent)&&b.click())' };
 window.ANLEITUNGEN = [
   {

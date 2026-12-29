@@ -30,7 +30,8 @@ function mount(el, o) {
   function render() {
     const html = !key ? '' : L.length ? L.map(eine).join('') : lad ? '<p class="empty">Wird geladen …</p>' : '<p class="empty">Noch kein Plan zu diesem Einsatz. Mit «Öffnen» planst du eine Brandwache.</p>';
     if (html !== el._h) { el._h = html; el.innerHTML = html; }
-    const c = o.countEl; if (c) { const fr = L.filter(p => da(p) && !p.fertig).reduce((s, p) => s + zahl(p).frei, 0), ok = L.length && L.every(da); c.hidden = !ok; c.textContent = !ok ? '' : fr ? `${fr} frei` : L.every(p => p.fertig) ? 'abgeschlossen' : 'komplett'; c.style.color = fr ? 'var(--red,#c8102e)' : ''; }
+    // Neben dem Titel, auch zugeklappt: «0 von 10 besetzt», rot bis alle Plätze besetzt sind, dann grün (Bastian 2026-12-29)
+    const c = o.countEl; if (c) { const ok = L.length && L.every(da), Z = L.map(zahl), n = Z.reduce((x, z) => x + z.n, 0), t = Z.reduce((x, z) => x + z.t, 0); c.hidden = !ok; c.textContent = ok ? `${n} von ${t} besetzt` : ''; c.style.cssText = `font-size:14px;font-weight:700;white-space:nowrap;color:${n >= t ? 'var(--ok,#1d7a46)' : 'var(--red,#c8102e)'}`; }
     // leuchtet auf: Plan eröffnet, abgeschlossen oder wieder geöffnet (nicht bei jedem einzelnen Eintrag)
     const W = window.FWFelder; if (W && key && !lad) { const sig = L.map(p => p.id + (p.fertig ? '-zu' : '-auf')).sort().join('|'); if (!L.length) { W.gesehen('wache', ''); merk.set(key, ''); } W.mark('wache', sig); sehen(sig); }
     kz = !L.length || !L.every(da) ? null : { p: L[0], z: zahl(L[0]) };
