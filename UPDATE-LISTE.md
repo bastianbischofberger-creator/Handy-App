@@ -39,6 +39,8 @@ Alles hier wird beim nächsten Update gemeinsam aufgeschaltet (Zweig `naechstes-
 ## Schichtplanung 1.2.0 (29.12.2026)
 
 - [x] Endzeit = Startzeit + 24 Stunden (von Hand änderbar); Anforderungen pro Schicht (Kader, Maschinist, Atemschutz, eigene Funktionen) mit Anzahl, auch auf der QR-Seite, im Text und im Ausdruck. Keine neuen Firestore-Regeln nötig.
+- [x] 1.3.0: Druckvorschau in der App mit «Zurück», Blattgrösse A4/A3, Hoch-/Querformat (vorher neues Fenster, auf dem iPad ohne Rückweg)
+- [ ] Gleiches Fenster-Problem beim Drucken noch in Wassertransport, Einsatzbilder und Mehrfachereignisse (Einchecken-Blatt)
 
 ## Geplant
 

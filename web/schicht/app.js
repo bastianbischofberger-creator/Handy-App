@@ -300,10 +300,14 @@ $('#bShare').onclick = async () => {
   try { await navigator.clipboard.writeText(t); msg('Plan als Text kopiert – z. B. in WhatsApp einfügen.'); } catch (e) { msg('Kopieren nicht möglich.'); }
 };
 
-/* ---------- Drucken / PDF ---------- */
-$('#bPrint').onclick = () => {
-  const p = P(), w = window.open('', '_blank'); if (!w) return msg('Pop-up wurde blockiert.');
-  const s = stats(p); let lastDay = null, rows = '';
+/* ---------- Drucken / PDF ----------
+   Vorschau in der App statt in einem neuen Fenster (Bastian 2026-12-29: auf dem iPad kam man nicht mehr zurück).
+   Blattgrösse A4/A3 und Hoch-/Querformat wählbar, auf diesem Gerät gemerkt; A3 druckt alles 1,4-mal grösser. */
+const FORM = { A4: [210, 297], A3: [297, 420] };
+let DR = { g: 'A4', q: null }; try { DR = { ...DR, ...JSON.parse(localStorage.getItem('schicht-druck') || '{}') }; } catch (e) {}
+let drArt = 'plan';
+function drPlan() {
+  const p = P(), s = stats(p), FK = fkts(p); let lastDay = null, rows = '';
   for (const x of s.sl) {
     if (dayKey(x.a) !== lastDay) { rows += `<tr class="d"><td colspan="${p.adf + 1}">${dm(x.a)} ${new Date(x.a).getFullYear()}</td></tr>`; lastDay = dayKey(x.a); }
     rows += `<tr><td class="t">${hm(x.a)}–${hm(x.b)}</td>`;
@@ -311,20 +315,44 @@ $('#bPrint').onclick = () => {
     rows += '</tr>';
   }
   const qr = p.published && p.offen && window.qrcode ? `<div class="qr">${qrSvg(adfUrl(cur), 4)}<p>Selbst eintragen:<br>QR-Code scannen</p></div>` : '';
-  w.document.write(`<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><title>Schichtplan ${esc(p.title)}</title><style>
-    @page{size:A4 ${p.adf > 3 ? 'landscape' : 'portrait'};margin:14mm}body{font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#111;margin:0}
-    header{display:flex;gap:14px;align-items:center;border-bottom:3px solid #c8102e;padding-bottom:8px;margin-bottom:10px}header img{width:60px}header div{flex:1}
-    h1{font-size:22px;margin:0}p{margin:2px 0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 7px;text-align:left;vertical-align:top;height:30px}
-    th{background:#eee}td.t{white-space:nowrap;font-weight:bold;width:95px}tr.d td{background:#c8102e;color:#fff;font-weight:bold;height:auto}small{color:#444}
-    .qr{text-align:center;font-size:11px}.qr svg{width:90px;height:90px}tr{page-break-inside:avoid}</style></head><body>
-    <header><img src="${new URL('logo.png', location.href).href}" alt=""><div><h1>Brandwache: ${esc(p.title)}</h1>
-    <p>${dm(p.start)} ${dmy(p.start)} ${hm(p.start)} – ${dmy(p.end)} ${hm(p.end)} · ${s.sl.length} Schichten à ${dur(p.len)} · ${p.adf} AdF</p>
+  return `<header><img src="logo.png" data-fw-logo alt=""><div><h1>Brandwache: ${esc(p.title)}</h1>
+    <p>${dm(p.start).slice(0, 2)} ${dmy(p.start)} ${hm(p.start)} – ${dm(p.end).slice(0, 2)} ${dmy(p.end)} ${hm(p.end)} · ${s.sl.length} Schichten à ${dur(p.len)} · ${p.adf} AdF</p>
     ${p.einsatz ? `<p>Einsatz: <b>${esc(p.einsatz.bez)}</b></p>` : ''}${p.ort ? `<p>Ort: <b>${esc(p.ort)}</b></p>` : ''}${p.ver ? `<p>Verantwortlich: <b>${esc(p.ver)}</b></p>` : ''}${p.note ? `<p>Hinweis: ${esc(p.note)}</p>` : ''}</div>${qr}</header>
-    <table><thead><tr><th>Zeit</th>${Array.from({ length: p.adf }, (_, i) => `<th>${fkts(p)[i] ? esc(fkts(p)[i]) : 'AdF ' + (i + 1)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
-    <p style="margin-top:8px;color:#666;font-size:10px">${esc(CFG.feuerwehr || '')} · Stand ${dmy(Date.now())} ${hm(Date.now())} · Besetzt ${s.n}/${s.tot}</p>
-    </body></html>`);
-  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 500);
-};
+    <table><thead><tr><th class="t">Zeit</th>${FK.map((f, i) => `<th>${f ? esc(f) : 'AdF ' + (i + 1)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+    <p class="fuss">${esc(CFG.feuerwehr || '')} · Stand ${dmy(Date.now())} ${hm(Date.now())} · Besetzt ${s.n}/${s.tot}</p>`;
+}
+function drQr() {
+  const p = P(), u = adfUrl(cur);
+  return `<div class="qrb"><img src="logo.png" data-fw-logo alt=""><h1>Brandwache: ${esc(p.title)}</h1><p>${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)}${p.ort ? ' · ' + esc(p.ort) : ''}</p>${SP.req(p).length ? `<p>Pro Schicht: <b>${esc(reqText(p))}</b></p>` : ''}${qrSvg(u, 10)}
+    <p><b>1.</b> QR-Code mit dem Handy scannen &nbsp; <b>2.</b> Name und Telefon eingeben &nbsp; <b>3.</b> Freien Slot antippen</p><p class="fuss">${esc(u)}</p></div>`;
+}
+const drQuer = () => DR.q != null ? DR.q : drArt === 'plan' && P().adf > 3;
+function renderDruck() {
+  const quer = drQuer(), [k, l] = FORM[DR.g] || FORM.A4, B = quer ? l : k, H = quer ? k : l, bl = $('#drBlatt');
+  document.querySelectorAll('#vDruck [data-g]').forEach(b => { b.classList.toggle('on', b.dataset.g === DR.g); b.setAttribute('aria-pressed', b.dataset.g === DR.g); });
+  document.querySelectorAll('#vDruck [data-q]').forEach(b => { const on = !!b.dataset.q === quer; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $('#drSeite').textContent = `@page{size:${DR.g} ${quer ? 'landscape' : 'portrait'};margin:12mm}`;
+  bl.style.cssText = `width:${B - 24}mm;font-size:${DR.g === 'A3' ? 17 : 12}px`; $('#drPapier').style.cssText = `width:${B}mm;min-height:${H}mm;padding:12mm`;
+  if (window.FWPlattform && FWPlattform.logo && FWPlattform.logo()) bl.querySelectorAll('img[data-fw-logo]').forEach(i => { i.src = FWPlattform.logo(); });
+  const mm = 96 / 25.4, z = Math.min(1, ($('#drFl').clientWidth - 24) / (B * mm)), n = Math.max(1, Math.ceil((bl.offsetHeight / mm - 1) / (H - 24)));
+  const pp = $('#drPapier'); pp.style.transform = `scale(${z})`; pp.style.marginBottom = `${-(1 - z) * pp.offsetHeight}px`; pp.style.marginLeft = `${Math.max(0, ($('#drFl').clientWidth - 24 - B * mm * z) / 2)}px`;
+  $('#drInfo').textContent = `${DR.g} ${quer ? 'quer' : 'hoch'} · ${n === 1 ? '1 Seite' : 'ca. ' + n + ' Seiten'}`;
+}
+function openDruck(art) { drArt = art; $('#drBlatt').innerHTML = art === 'qr' ? drQr() : drPlan(); $('#vDruck').hidden = false; document.documentElement.classList.add('druck'); $('#drFl').scrollTop = 0; renderDruck(); $('#drZu').focus();
+  history.pushState({ druck: 1 }, '', location.href); }
+function zuDruck() { $('#vDruck').hidden = true; $('#drBlatt').innerHTML = ''; document.documentElement.classList.remove('druck'); }
+// «Zurück» in der App, Wischen/Zurück-Taste und Esc schliessen nur die Vorschau
+$('#drZu').onclick = () => { if (history.state && history.state.druck) history.back(); else zuDruck(); };
+addEventListener('popstate', () => { if (!$('#vDruck').hidden) zuDruck(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#vDruck').hidden) $('#drZu').click(); });
+addEventListener('resize', () => { if (!$('#vDruck').hidden) renderDruck(); });
+$('#vDruck').addEventListener('click', e => {
+  const b = e.target.closest('[data-g],[data-q]'); if (!b) return;
+  if (b.dataset.g) DR.g = b.dataset.g; else DR.q = !!b.dataset.q;
+  try { localStorage.setItem('schicht-druck', JSON.stringify(DR)); } catch (x) {} renderDruck();
+});
+$('#drGo').onclick = () => window.print();
+$('#bPrint').onclick = () => openDruck('plan');
 
 /* ---------- Löschen ---------- */
 $('#bDel').onclick = () => confirmBox('Plan löschen?', `«${P().title}» mit allen Einträgen löschen? Das kann nicht rückgängig gemacht werden.`, async () => {
@@ -433,15 +461,7 @@ function openQR() {
 }
 $('#bQrClose').onclick = () => $('#dQR').close();
 $('#bQrCopy').onclick = async () => { try { await navigator.clipboard.writeText(adfUrl(cur)); msg('Link kopiert.'); } catch (e) { msg('Kopieren nicht möglich.'); } };
-$('#bQrPrint').onclick = () => {
-  const p = P(), u = adfUrl(cur), w = window.open('', '_blank'); if (!w || !window.qrcode) return;
-  w.document.write(`<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><title>Brandwache eintragen</title><style>body{font-family:Helvetica,Arial,sans-serif;text-align:center;margin:40px}
-    h1{font-size:32px;margin:10px 0}p{font-size:18px}svg{width:340px;height:340px}img{width:110px}</style></head><body>
-    <img src="${new URL('logo.png', location.href).href}" alt=""><h1>Brandwache: ${esc(p.title)}</h1><p>${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)}${p.ort ? ' · ' + esc(p.ort) : ''}</p>${qrSvg(u, 10)}
-    <p><b>1.</b> QR-Code mit dem Handy scannen &nbsp; <b>2.</b> Name und Telefon eingeben &nbsp; <b>3.</b> Freien Slot antippen</p><p style="font-size:13px;color:#555">${esc(u)}</p>
-    </body></html>`);
-  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 500);
-};
+$('#bQrPrint').onclick = () => { if (!window.qrcode) return; $('#dQR').close(); openDruck('qr'); };
 
 /* ---------- Sync-Anzeige ---------- */
 function renderSync() {
