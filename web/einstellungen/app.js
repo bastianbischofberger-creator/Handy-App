@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.50.0';
+const VERSION = '1.52.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -256,7 +256,7 @@ function render() {
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
-  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#qBar').hidden = l.length < 8;
+  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#qBar').hidden = l.length < 8; $('#bPImp').hidden = S.tab !== 'personen';
   /* Geräte werden in der Materialverwaltung geführt (Bastian 2026-12-23); hier nur der Link dorthin. Gleiche Liste (config/stammdaten.geraete). */
   const GE = S.tab === 'geraete';
   $('#geLink').hidden = !GE; $('#list').hidden = GE; $('#bAdd').hidden = GE; if (GE) { $('#qBar').hidden = true; $('#geN').textContent = l.length ? `${l.length} Gerät${l.length === 1 ? '' : 'e'} erfasst. Hinzufügen, ändern und löschen dort.` : 'Noch keine Geräte erfasst. Hinzufügen dort.'; return; }
@@ -1263,6 +1263,13 @@ function openEd(id) {
   $('#dEd').showModal(); setTimeout(() => (P ? f.elements.vorname : f.elements.mname).focus(), 50);
 }
 $('#bAdd').onclick = () => openEd(null);
+// Mannschaftsliste aus Excel/CSV (personenimport.js): Grunddaten und Telefonnummern je in einem Zug speichern
+$('#bPImp').onclick = () => { if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
+  if (!S.srv) return msg('Bitte warten, die Grunddaten werden noch geladen …');
+  FWPersImport.start({ personen: () => S.d.personen || [], tel: () => S.tel || null, uid: () => uid('p'), sichern(l, nr, text) {
+    if (!fs || !S.user) return 'Bitte zuerst anmelden.'; if (!S.srv) return 'Die Grunddaten werden noch geladen.';
+    if (Object.keys(nr).length) { S.tel = { ...S.tel, ...nr }; F.setDoc(F.doc(fs, 'config', 'telefone'), { nr, upd: Date.now(), by: S.user.email }, { merge: true }).catch(fail); }
+    save({ ...S.d, personen: l }, text); } }); };
 $('#list').addEventListener('click', e => {
   const ed = e.target.closest('[data-e]'), dl = e.target.closest('[data-d]');
   if (ed) openEd(ed.dataset.e);

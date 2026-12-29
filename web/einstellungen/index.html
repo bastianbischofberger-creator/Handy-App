@@ -282,7 +282,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     </div></div>
   </nav>
   <section class="card" id="pList">
-    <div class="bar"><h2 id="lTitle" style="margin:0;flex:1 1 140px">Personen</h2><button type="button" class="pri" id="bAdd">+ Hinzufügen</button></div>
+    <div class="bar"><h2 id="lTitle" style="margin:0;flex:1 1 140px">Personen</h2><button type="button" id="bPImp" hidden>Excel importieren</button><button type="button" class="pri" id="bAdd">+ Hinzufügen</button></div>
     <p class="info" id="lInfo"></p>
     <div class="bar" id="qBar"><input id="q" type="search" placeholder="Suchen …" autocomplete="off" style="margin:0"></div>
     <div id="geLink" hidden style="border:2px solid #b3541e;border-radius:12px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
@@ -745,7 +745,8 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../einsatzleiter/felder.js?v=39" data-def="1"></script>
 <script src="../shared/fwfbfragen.js?v=2"></script>
 <script src="../shared/fwwerk.js?v=4"></script>
-<script type="module" src="app.js?v=1.51.0&amp;fs=1"></script>
+<script src="personenimport.js?v=1"></script>
+<script type="module" src="app.js?v=1.52.0&amp;fs=1"></script>
 <script src="../shared/fwtel.js?v=1"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
