@@ -278,7 +278,7 @@ async function boot() {
   if (!darfM('sehen')) { render('Deine Rolle darf die Merkblätter nicht ansehen.'); return; }
   render('Wird geladen …');
   try {
-    const [appM, Au, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
+    const [appM, Au, Fm] = await (window.FWDemo && FWDemo.mods ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
     const app = appM.getApps().find(x => x.name === '[DEFAULT]') || appM.initializeApp(CFG.firebase);
     const auth = Au.getAuth(app);
     let db; try { db = (window.FWFs ? FWFs.init(Fm, app) : Fm.getFirestore(app)); } catch (e) { db = Fm.getFirestore(app); }

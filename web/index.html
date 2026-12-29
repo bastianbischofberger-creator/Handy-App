@@ -3,8 +3,8 @@
 <head>
 <script src="shared/fwappcheck.js?v=1"></script>
   <meta charset="utf-8" />
-  <script src="shared/fwdemo.js?v=8"></script>
-<script src="shared/fwzugriff.js?v=44" data-app="lagekarte"></script>
+  <script src="shared/fwdemo.js?v=9"></script>
+<script src="shared/fwzugriff.js?v=45" data-app="lagekarte"></script>
 <script src="shared/fwschnell.js?v=20" data-app="lagekarte" defer></script>
 <script src="shared/fwplattform.js?v=14"></script>
 <script src="shared/fwoffline.js?v=11" defer></script>
@@ -3934,7 +3934,7 @@
       if (CFG.privat || viewOnly) return;
       try {
         const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
-        const [appM, Au, Fm] = await (window.FWDemo && FWDemo.on ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
+        const [appM, Au, Fm] = await (window.FWDemo && FWDemo.mods ? FWDemo.modules() : Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]));
         const app = appM.getApps().find((x) => x.name === '[DEFAULT]') || appM.initializeApp(LK_FB);
         elSync.F = Fm;
         // Gerätespeicher wie in den anderen Apps: eine Änderung geht auch dann noch raus, wenn man die Lagekarte sofort verlässt

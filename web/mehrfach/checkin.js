@@ -17,7 +17,7 @@ $('#org').textContent = CFG.feuerwehr || 'Feuerwehr';
 async function boot() {
   if (!CFG.firebase || !CFG.firebase.apiKey) { msg('Die Anmeldung per QR-Code ist noch nicht eingerichtet (Synchronisation fehlt).'); return; }
   try {
-    const [appM, Au, Fm] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
+    const [appM, Au, Fm] = await (window.FWDemo && FWDemo.tester ? FWDemo.modules() : Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]));
     F = Fm; const app = appM.initializeApp(CFG.firebase, 'mf-checkin'); const auth = Au.getAuth(app);
     await Au.setPersistence(auth, Au.browserLocalPersistence).catch(() => {});
     const cred = auth.currentUser ? { user: auth.currentUser } : await withTimeout(Au.signInAnonymously(auth), 15000);

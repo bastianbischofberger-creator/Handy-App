@@ -37,7 +37,7 @@ function schluss() {
 async function boot() {
   if (!/^[A-Za-z0-9_-]{16,40}$/.test(code)) return msg('Bitte den QR-Code im Fahrzeug scannen.');
   try {
-    const [appM, Au, Fm] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
+    const [appM, Au, Fm] = await (window.FWDemo && FWDemo.tester ? FWDemo.modules() : Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]));
     F = Fm; const app = appM.initializeApp(CFG.firebase, 'fb-fahrt'); const auth = Au.getAuth(app);
     await Au.setPersistence(auth, Au.browserLocalPersistence).catch(() => {});
     await new Promise(r => { const u = Au.onAuthStateChanged(auth, () => { u(); r(); }); });
