@@ -7,7 +7,7 @@
      Kartenbilder selbst mit dieser Anmeldung beim Geoportal holt. Der Demozugang und geteilte Links bekommen sie nie.
    - Bilder per fetch mit «Authorization: Basic …» (geoportal.ch erlaubt das für unsere Seite, CORS geprüft 2026-12-29), als blob:.
      Nie im geteilten Bild der Lagekarte (dort zählt nur die Grundkarte).
-   - Antippen der Karte bei eingeschalteter Ebene: Angaben zum Objekt (GetFeatureInfo) in einem kleinen Fenster.
+   - Nur anzeigen: Antippen öffnet bewusst KEIN Infofenster (Bastian 2026-12-29).
    Wahl pro Gerät und App: localStorage «fw-werk-<app>» = { '<dienst>|<layer>': true }. */
 (function () {
   'use strict';
@@ -107,44 +107,10 @@
     st.an = k => !!st.wahl[k];
     st.set = (k, on) => { st.wahl = { ...st.wahl, [k]: !!on }; schreib(key, st.wahl); st.fehler = ''; st.sync(); st.onChange(st); };
     st.aktiv = () => aktiv(st);
-    st.info = ll => info(st, ll);
     maps.add(st); st.sync();
     return st;
   }
   const aktiv = st => EBENEN.filter(e => st.lay[e.k]);
-
-  /* ---------- Antippen: Angaben zum Objekt ---------- */
-  const SKIP = /^(geom|geometry|the_geom|shape|bbox|gid|fid|objectid|oid|id|t_id|uuid|guid)$/i;
-  function zeile(k, v) {
-    if (v == null || v === '' || typeof v === 'object' || SKIP.test(k)) return '';
-    const s = String(v); if (!s.trim() || s.length > 300) return '';
-    const lab = k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
-    return `<tr><th style="text-align:left;padding:2px 8px 2px 0;color:#555;font-weight:600;vertical-align:top">${esc(lab)}</th><td style="padding:2px 0">${esc(s)}</td></tr>`;
-  }
-  async function info(st, ll) {
-    const L0 = aktiv(st); if (!L0.length || !window.L) return false;
-    const map = st.map, z = map.getZoom(), p = L.CRS.EPSG3857.project(ll);
-    const res = 40075016.686 / (256 * Math.pow(2, z)), half = 25 * res, W = 51;
-    const bbox = [p.x - half, p.y - half, p.x + half, p.y + half].map(n => n.toFixed(2)).join(',');
-    const pop = L.popup({ maxWidth: 320, autoPan: true, className: 'fwWerkPop' }).setLatLng(ll).setContent('<div style="font:14px system-ui,sans-serif">Werkleitungen: lädt …</div>').openOn(map);
-    const teile = await Promise.all(L0.map(async e => {
-      const q = new URLSearchParams({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetFeatureInfo', LAYERS: e.layer, QUERY_LAYERS: e.layer, STYLES: '',
-        CRS: 'EPSG:3857', BBOX: bbox, WIDTH: W, HEIGHT: W, I: 25, J: 25, INFO_FORMAT: 'application/json', FEATURE_COUNT: 5 });
-      try {
-        const j = await (await holen(mitQ(e.dienst.url) + q, e.dienst)).json();
-        const fs = (j && Array.isArray(j.features) ? j.features : []).map(f => {
-          const pr = (f && f.properties) || {};
-          const rows = Object.keys(pr).map(k => zeile(k, pr[k])).filter(Boolean).slice(0, 14).join('');
-          const tit = pr.layerName || pr.layer || f.layerName || f.layerLabel || '';
-          return rows ? `<div style="margin-top:6px">${tit ? `<div style="font-weight:700">${esc(tit)}</div>` : ''}<table style="border-collapse:collapse;font-size:13px">${rows}</table></div>` : '';
-        }).filter(Boolean);
-        return { e, html: fs.join('') };
-      } catch (x) { return { e, err: x && x.status === 401 ? 'Anmeldung beim Geoportal fehlt oder ist falsch' : 'Geoportal antwortet nicht' }; }
-    }));
-    const html = teile.map(t => `<div style="margin-bottom:6px"><div style="font-weight:700;color:${t.e.farbe}">${esc(t.e.label)}</div>${t.err ? `<div style="color:#b71c1c">${esc(t.err)}</div>` : t.html || '<div style="color:#666">Hier nichts gefunden. Genau auf das Symbol oder die Leitung tippen.</div>'}</div>`).join('');
-    pop.setContent(`<div style="font:14px system-ui,sans-serif;max-height:50vh;overflow:auto">${html}<div style="color:#888;font-size:11px;margin-top:4px">Quelle: ${esc([...new Set(L0.map(e => e.dienst.name))].join(', '))}</div></div>`);
-    return true;
-  }
 
   /* ---------- Firestore ---------- */
   function connect(F, fs) {
@@ -160,32 +126,57 @@
     } catch (e) { cfgOk = true; }
   }
 
-  /* ---------- Kleiner Knopf auf Karten (Einsatzleiter, FU) ---------- */
+  /* ---------- Kleine runde Knöpfe auf Karten (Einsatzleiter, FU, Maschinist) ----------
+     Wie in der Lagekarte: Hydrant = alle Wasser-Ebenen, Gasflasche = alle Gas-Ebenen. Gibt es weitere Ebenen
+     (z. B. Abwasser), klappt ein dritter Knopf sie auf. Nur Anzeige, Antippen der Karte öffnet nichts (Bastian 2026-12-29). */
+  const ART = { wasser: e => /wasser|hydrant/i.test(e.layer + ' ' + e.t) && !/abwasser/i.test(e.layer + ' ' + e.t), gas: e => /gas/i.test(e.layer + ' ' + e.t) };
+  const SYM = { wasser: '<svg width="28" height="28" viewBox="0 0 40 40" aria-hidden="true"><path d="M7 13a7 7 0 0 1 14 0z" fill="#d32f2f"/><rect x="12.5" y="4" width="3" height="3" rx="1" fill="#d32f2f"/><rect x="5" y="13" width="18" height="3" rx="1" fill="#b71c1c"/><rect x="7.5" y="16" width="13" height="11" fill="#d32f2f"/><rect x="4" y="18.5" width="3.5" height="5" rx="1" fill="#b71c1c"/><rect x="20.5" y="18.5" width="3.5" height="5" rx="1" fill="#b71c1c"/><circle cx="14" cy="21.5" r="3" fill="#fff"/><circle cx="14" cy="21.5" r="1.3" fill="#b71c1c"/><rect x="6.5" y="27" width="15" height="8" fill="#d32f2f"/><rect x="4" y="35" width="20" height="2.5" rx="1" fill="#b71c1c"/><path d="M24 20c5-1.5 9-1 12 1.5-2 .2-3.5.8-4.5 2 1.5.5 2.8 1.6 3.5 3-3-1.6-6-2.2-11-2.5z" fill="#29b6f6"/><circle cx="37" cy="17.5" r="1.4" fill="#29b6f6"/><circle cx="34" cy="29" r="1.2" fill="#29b6f6"/></svg>', gas: '<svg width="26" height="26" viewBox="0 0 40 40" aria-hidden="true"><rect x="11" y="3" width="18" height="3" rx="1.5" fill="#e64a19"/><rect x="13" y="6" width="2" height="5" fill="#e64a19"/><rect x="25" y="6" width="2" height="5" fill="#e64a19"/><rect x="17.5" y="6" width="5" height="5" fill="#d84315"/><path d="M14 11h12a6 6 0 0 1 6 6v15a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V17a6 6 0 0 1 6-6z" fill="#ff7043"/><rect x="11" y="34" width="18" height="3" rx="1" fill="#e64a19"/><rect x="7" y="15.5" width="26" height="1.6" rx=".8" fill="#eceff1"/><rect x="7" y="27.5" width="26" height="1.6" rx=".8" fill="#eceff1"/><text x="20" y="25.2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="7.5" fill="#fff">GAS</text></svg>',
+    mehr: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5z" fill="#5E35B1"/><path d="m2 12 10 5 10-5M2 16l10 5 10-5" fill="none" stroke="#5E35B1" stroke-width="2" stroke-linejoin="round"/></svg>' };
+  const FARBE = { wasser: '#1565C0', gas: '#E65100', mehr: '#5E35B1' };
+  const TITEL = { wasser: 'Wasser / Hydranten ein/aus', gas: 'Gas ein/aus', mehr: 'Weitere Karten' };
   function control(map, opts = {}) {
     let box = null, panel = null;
     const st = attach(map, { ...opts, onChange: () => render() });
+    const gruppe = a => EBENEN.filter(ART[a]);
+    const mehr = () => EBENEN.filter(e => !ART.wasser(e) && !ART.gas(e));
+    function knopf(a, on, sichtbar) {
+      const b = box.querySelector('[data-art="' + a + '"]'); if (!b) return;
+      b.style.display = sichtbar ? 'flex' : 'none'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.style.boxShadow = on ? '0 0 0 3px ' + FARBE[a] + ', 0 1px 5px rgba(0,0,0,.35)' : '0 1px 5px rgba(0,0,0,.35)';
+      b.firstElementChild.style.opacity = on ? '1' : '.5';
+    }
     function render() {
       if (!box) return;
-      const n = EBENEN.filter(e => st.an(e.k)).length;
-      box.hidden = !EBENEN.length; box.querySelector('.fwWerkBtn').textContent = n ? '🗺 Ebenen (' + n + ')' : '🗺 Ebenen';
-      if (panel) panel.innerHTML = EBENEN.map(e => `<button type="button" data-werk="${e.k}" aria-pressed="${st.an(e.k)}" style="display:block;width:100%;margin:4px 0;padding:8px 10px;border-radius:8px;font:600 14px system-ui,sans-serif;text-align:left;cursor:pointer;border:2px solid ${e.farbe};background:${st.an(e.k) ? e.farbe : '#fff'};color:${st.an(e.k) ? '#fff' : e.farbe}">${st.an(e.k) ? '✓ ' : ''}${esc(e.label)}</button>`).join('')
-        + (st.fehler ? `<div style="color:#b71c1c;font-size:12px;max-width:200px">${esc(st.fehler)}</div>` : '')
-        + (st.aktiv().length ? '<div style="color:#666;font-size:12px;max-width:200px">Antippen eines Hydranten oder einer Leitung zeigt die Angaben.</div>' : '');
+      box.style.display = EBENEN.length ? 'flex' : 'none';
+      for (const a of ['wasser', 'gas']) { const l = gruppe(a); knopf(a, l.some(e => st.an(e.k)), l.length > 0); }
+      const m = mehr(); knopf('mehr', m.some(e => st.an(e.k)) || !panel.hidden, m.length > 0);
+      if (!m.length) panel.hidden = true;
+      panel.innerHTML = m.map(e => `<button type="button" data-werk="${e.k}" aria-pressed="${st.an(e.k)}" style="display:block;width:100%;margin:3px 0;padding:6px 9px;border-radius:8px;font:600 13px system-ui,sans-serif;text-align:left;cursor:pointer;border:2px solid ${e.farbe};background:${st.an(e.k) ? e.farbe : '#fff'};color:${st.an(e.k) ? '#fff' : e.farbe}">${st.an(e.k) ? '✓ ' : ''}${esc(e.label)}</button>`).join('');
+      const f = box.querySelector('.fwWerkErr'); f.textContent = st.fehler || ''; f.style.display = st.fehler ? 'block' : 'none';
     }
     const C = L.Control.extend({
       onAdd() {
-        box = L.DomUtil.create('div', 'fwWerk leaflet-bar');
-        box.style.cssText = 'background:#fff;border-radius:8px;padding:0;font:600 13px system-ui,sans-serif';
-        box.innerHTML = '<button type="button" class="fwWerkBtn" style="border:0;background:#fff;border-radius:8px;padding:6px 9px;font:600 13px system-ui,sans-serif;cursor:pointer;color:#1565C0"></button>';
-        panel = document.createElement('div'); panel.hidden = true; panel.style.cssText = 'padding:4px 8px 8px;max-height:260px;overflow:auto;min-width:190px'; box.appendChild(panel);
+        box = L.DomUtil.create('div', 'fwWerk');
+        box.style.cssText = 'display:none;flex-direction:column;align-items:flex-start;gap:8px';
+        box.innerHTML = ['wasser', 'gas', 'mehr'].map(a => `<button type="button" data-art="${a}" title="${TITEL[a]}" aria-label="${TITEL[a]}" style="display:none;width:40px;height:40px;border-radius:20px;border:0;padding:0;background:#fff;cursor:pointer;align-items:center;justify-content:center">${SYM[a]}</button>`).join('')
+          + '<div class="fwWerkErr" style="display:none;background:#fff;border-radius:8px;padding:4px 8px;color:#b71c1c;font:12px system-ui,sans-serif;max-width:200px"></div>';
+        panel = document.createElement('div'); panel.hidden = true;
+        panel.style.cssText = 'background:#fff;border-radius:10px;padding:4px 8px;max-height:220px;overflow:auto;min-width:170px;box-shadow:0 1px 5px rgba(0,0,0,.35)';
+        box.insertBefore(panel, box.querySelector('.fwWerkErr'));
         L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
-        box.querySelector('.fwWerkBtn').addEventListener('click', () => { panel.hidden = !panel.hidden; render(); });
-        panel.addEventListener('click', ev => { const b = ev.target.closest('[data-werk]'); if (b) st.set(b.dataset.werk, !st.an(b.dataset.werk)); });
+        box.addEventListener('click', ev => {
+          const w = ev.target.closest('[data-werk]'); if (w) { st.set(w.dataset.werk, !st.an(w.dataset.werk)); return; }
+          const b = ev.target.closest('[data-art]'); if (!b) return;
+          const a = b.dataset.art;
+          if (a === 'mehr') { panel.hidden = !panel.hidden; render(); return; }
+          const l = gruppe(a), an = !l.some(e => st.an(e.k));
+          st.wahl = { ...st.wahl }; for (const e of l) st.wahl[e.k] = an;
+          st.set(l[0].k, an);   // speichert + zeichnet neu
+        });
         render(); return box;
       }
     });
     new C({ position: opts.position || 'topleft' }).addTo(map);
-    map.on('click', ev => { if (st.aktiv().length && (!opts.klick || opts.klick(ev))) st.info(ev.latlng); });
     return st;
   }
 

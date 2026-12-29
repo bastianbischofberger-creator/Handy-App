@@ -13,7 +13,7 @@
    - wiki_artikel               Unterlagen = Artikel/PDF mit Kategorie «Maschinisten» (abgelegt nur im Wiki)
    Häkchen der Checklisten bleiben auf dem Gerät (localStorage fw-ma-cl), bis man sie zurücksetzt.
    Recht «checklisten» (Einstellungen › Rollen): Checklisten erstellen, ändern, löschen. Recht «ortung»: Ortung ein-/ausschalten. Recht «status»: Statusknöpfe. */
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const ST = window.FWStamm;
@@ -156,7 +156,7 @@ function renderEinsatz() {
 }
 /* Kleine Karte vom Einsatzort mit Wasser / Hydranten aus den Kartendiensten (Einstellungen › Werkleitungen, shared/fwwerk.js).
    Bastian 2026-12-29: der Maschinist sieht schon bei der Alarmierung, wo der nächste Wasserbezug ist. Wasser ist von Anfang an an,
-   über «🗺 Ebenen» änderbar (pro Gerät gemerkt); Antippen eines Hydranten zeigt die Angaben. */
+   über die runden Knöpfe änderbar (pro Gerät gemerkt). Nur anzeigen, Antippen öffnet kein Fenster. */
 let eMap = null, eMk = null, eWerk = null, eOrt = '';
 const istWasser = e => /wasser|hydrant/i.test(e.layer + ' ' + e.t) && !/abwasser/i.test(e.layer + ' ' + e.t);
 function renderKarte() {
@@ -177,7 +177,7 @@ function renderKarte() {
     if (eMk) eMk.setLatLng([E.lat, E.lng]); else eMk = L.marker([E.lat, E.lng], { icon: ic, interactive: false, zIndexOffset: 1000 }).addTo(eMap); }
   const w = window.FWWerk ? FWWerk.EBENEN.filter(istWasser) : [];
   h.textContent = !window.FWWerk || (FWWerk.bereit() && !w.length) ? 'Rote Nadel = Einsatzort. Für Hydranten ist noch kein Kartendienst eingetragen (Einstellungen › Plattform › Werkleitungen).'
-    : 'Rote Nadel = Einsatzort, blau = Wasserleitungen und Hydranten. Hydrant antippen zeigt die Angaben. Mit zwei Fingern verschieben.';
+    : 'Rote Nadel = Einsatzort, blau = Wasserleitungen und Hydranten. Mit zwei Fingern verschieben.';
 }
 // Wasser / Hydranten beim ersten Mal einschalten (danach gilt die Wahl auf dem Gerät)
 function wasserStd() {

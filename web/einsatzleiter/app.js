@@ -1191,7 +1191,7 @@ function drawMap() {
     L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, maxNativeZoom: 20 }).addTo(map); // Luftbild (Bastian 2026-12-22)
     lay = L.layerGroup().addTo(map);
     if (window.FWKarte) FWKarte.wisch(map);   // iPad: ein Finger scrollt die Seite, zwei Finger bewegen die Lage (Bastian 2026-12-25)
-    // Werkleitungen (Wasser / Hydranten, Gas) vom Geoportal, einzeln einblendbar; Antippen zeigt die Angaben (shared/fwwerk.js)
+    // Werkleitungen (Wasser / Hydranten, Gas) vom Geoportal, einzeln einblendbar, nur anzeigen (shared/fwwerk.js)
     if (window.FWWerk) FWWerk.control(map, { app: document.documentElement.dataset.modus === 'fu' ? 'fu' : 'einsatzleiter',
       klick: ev => !(ev.originalEvent && ev.originalEvent.target && ev.originalEvent.target.closest && ev.originalEvent.target.closest('path,.leaflet-marker-icon,.leaflet-control')) });
     if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe($('#map'));   // Feld grösser / kleiner
