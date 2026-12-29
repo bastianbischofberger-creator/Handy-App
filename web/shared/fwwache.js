@@ -42,7 +42,7 @@ function mount(el, o) {
     if (k === key) return; close(); if (!k) return; key = k; lad = true; if (window.FWFelder) FWFelder.gesehen('wache', merk.get(k)); render();
     off = F.onSnapshot(F.query(F.collection(fs, 'sp_plaene'), F.where('eid', '==', k)), { includeMetadataChanges: true }, q => {
       if (q.metadata.fromCache && !q.docs.length && navigator.onLine) return;   // noch keine Antwort vom Server
-      lad = false; L = q.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.start - b.start); const ids = new Set(L.map(p => p.id));
+      lad = false; L = q.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => !p.geloescht).sort((a, b) => a.start - b.start); const ids = new Set(L.map(p => p.id));
       for (const id of Object.keys(sub)) if (!ids.has(id)) { sub[id](); delete sub[id]; delete E[id]; }
       L.forEach(p => { if (sub[p.id]) return; const x = E[p.id] = { l: [], tel: '', da: false };
         const a = F.onSnapshot(F.collection(fs, 'sp_plaene', p.id, 'eintraege'), e => { x.l = e.docs.map(d => d.data()); x.da = true; render(); }, soft);

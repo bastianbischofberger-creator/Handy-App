@@ -193,7 +193,8 @@ function liste() {
   const LL = listen(); $('#impE').textContent = ''; if (!LL.some(b => bereit(b.W))) { R = null; $('#impL').innerHTML = ''; $('#impOk').hidden = true; return; }
   const ul0 = $('#impL ul.pl'), sc = ul0 ? ul0.scrollTop : 0; R = rechnen(); const Z = a => R.out.filter(x => x.art === a).length, L = R.out.filter(x => x.art !== 'gl' || x.hin.length), viele = LL.length > 1, hak = (o, t) => `<label class="k" style="display:flex;gap:10px;align-items:center;margin:10px 0 0;font-weight:600"><input type="checkbox" data-o="${o}"${OP[o] ? ' checked' : ''}>${t}</label>`;
   const N = R.out.filter(x => x.wie && !aus.has(x.k)), zuViel = R.weg.length > 5 && R.weg.length > .3 * (H.personen().length - R.muster.length);
-  $('#impL').innerHTML = `${hak('ganz', 'Das ist die ganze Mannschaft (jährlicher Import)')}
+  const nM = H.personen().filter(p => p.muster).length;
+  $('#impL').innerHTML = `${nM ? hak('mweg', `Die ${nM} Musterpersonen entfernen`) : ''}${hak('ganz', 'Das ist die ganze Mannschaft (jährlicher Import)')}
     ${!R.fehlt.length ? '' : !OP.ganz ? `<p class="mute" style="margin:2px 0">${R.fehlt.length === 1 ? '1 Person aus der App steht' : R.fehlt.length + ' Personen aus der App stehen'} in keiner Liste. Solange das Häkchen fehlt, bleiben alle.</p>`
     : `<p class="sum">Nicht mehr auf der Liste: ${R.fehlt.length}</p>${zuViel ? '<p class="err" style="margin:2px 0">Das sind sehr viele. Ist die Liste wirklich vollständig?</p>' : ''}<p class="mute" style="margin:2px 0">Mit Häkchen wird die Person aus der App entfernt und ihre Nummer frei. Häkchen weg = behalten.</p><ul>${R.fehlt.map(p => `<li><label><input type="checkbox" data-w="${esc(p.id)}"${OP.behalten.has(p.id) ? '' : ' checked'}><span><b>${esc(p.name)} ${esc(p.vorname)}</b><small>${esc([p.grad, p.fkt].filter(Boolean).join(' · '))}</small></span>${p.nr ? `<em class="ae">Nr. ${esc(p.nr)}${OP.behalten.has(p.id) ? '' : ' wird frei'}</em>` : ''}</label></li>`).join('')}</ul>`}
     <p class="sum">Atemschutz-Nummern</p><p class="mute" style="margin:2px 0">${H.personen().filter(p => p.nr && !p.muster).length - R.weg.filter(p => p.nr).length} behalten ihre Nummer · ${N.length} neu zugeteilt${R.zu ? ` · ${R.zu} noch gesperrt` : ''}${R.ohne.length ? ` · <b>${R.ohne.length} ohne Nummer</b>` : ''}</p>
@@ -203,18 +204,19 @@ function liste() {
       ${x.sim ? `<div class="fr">Gleiche Person wie <b>${esc(x.sim.n)}</b>?<button type="button" data-a="eins" data-k="${esc(x.k)}" data-z="${esc(x.sim.k)}">Ja, vereinen</button></div>` : [...gl.values()].includes(x.k) ? `<div class="fr">Vereint.<button type="button" data-a="trenn" data-k="${esc(x.k)}">Wieder trennen</button></div>` : ''}</li>`).join('')}</ul>` : ''}
     ${R.raus.length ? `<details><summary>${R.raus.length} ausgelassene Zeilen</summary><ul>${R.raus.map(t => `<li style="padding:6px 12px">${esc(t)}</li>`).join('')}</ul></details>` : ''}`; if (sc && $('#impL ul.pl')) $('#impL ul.pl').scrollTop = sc; knopf();
 }
-const rechnen = () => abgleich(listen(), H.personen(), H.tel(), gl, { ...OP, aus, d: H.daten() });
+const leute = () => H.personen().filter(p => !(OP.mweg && p.muster));   // Musterpersonen, die entfernt werden, zählen nirgends mit
+const rechnen = () => abgleich(listen(), leute(), H.tel(), gl, { ...OP, aus, d: H.daten() });
 const wahl = () => R ? R.out.filter(x => x.art !== 'gl' && !aus.has(x.k)) : [];
 function knopf() { const n = wahl().length, w = R ? R.weg.length : 0, b = $('#impOk'); b.hidden = !n && !w; b.textContent = [n && (n === 1 ? '1 Person übernehmen' : `${n} Personen übernehmen`), w && `${w} entfernen`].filter(Boolean).join(', '); }
 function fertig() {
   // Nochmals gegen den aktuellen Stand abgleichen: vielleicht hat inzwischen jemand anders etwas geändert
   R = rechnen(); const X = wahl(), weg = new Set(R.weg.map(p => p.id)); if (!X.length && !weg.size) return liste();
   if (weg.size && !confirm(`${weg.size === 1 ? 'Diese Person wird' : `Diese ${weg.size} Personen werden`} aus der App entfernt:\n\n${R.weg.slice(0, 25).map(p => `${p.name} ${p.vorname}${p.nr ? `, Nr. ${p.nr}` : ''}`).join('\n')}${weg.size > 25 ? '\n…' : ''}`)) return;
-  const l = H.personen().filter(p => !weg.has(p.id)).map(p => ({ ...p })), nr = {}; let n = 0; weg.forEach(id => { nr[id] = ''; });
+  const l = leute().filter(p => !weg.has(p.id)).map(p => ({ ...p })), nr = {}; let n = 0; if (OP.mweg) H.personen().forEach(p => { if (p.muster && (H.tel() || {})[p.id]) nr[p.id] = ''; }); weg.forEach(id => { nr[id] = ''; });
   for (const x of X) { const w = Object.fromEntries(x.ae.filter(a => a[0] !== 'tel').map(a => [a[0], a[2]])), t = x.ae.find(a => a[0] === 'tel'); let id = x.x && x.x.id;
     if (id) Object.assign(l.find(p => p.id === id), w, { muster: false }); else { id = H.uid(); n++; l.push({ id, ...x.o, grad: '', nr: '', fkt: '', ...w }); } if (t) nr[id] = t[2]; }
   l.forEach(p => { if (p.muster && p.nr && R.vergeben.has(String(p.nr))) p.nr = ''; });   // Musterperson darf keine echte Nummer belegen
   const g = X.length - n, e = H.sichern(l, nr, `Importiert: ${n} neu, ${g} geändert${weg.size ? `, ${weg.size} entfernt` : ''}`, R.lager); if (e) { $('#impE').textContent = e; return; } dlg.close();
 }
-window.FWPersImport = { sperre, freiAb, datum, start(host) { H = host; B = []; OP = { ganz: false, neu: !host.personen().some(p => p.nr && !p.muster), behalten: new Set() }; bauen(); aus.clear(); gl.clear(); anfang(); dlg.showModal(); }, _t: { lesen, spalten, abgleich, nummer, teilen, raten, fast, key } };
+window.FWPersImport = { sperre, freiAb, datum, start(host) { H = host; B = []; OP = { ganz: false, mweg: true, neu: !host.personen().some(p => p.nr && !p.muster), behalten: new Set() }; bauen(); aus.clear(); gl.clear(); anfang(); dlg.showModal(); }, _t: { lesen, spalten, abgleich, nummer, teilen, raten, fast, key } };
 })();

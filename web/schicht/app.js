@@ -60,7 +60,7 @@ addEventListener('storage', ev => { if ((ev.key === 'fw-einsatz' || ev.key === '
 
 /* ---------- Dashboard ---------- */
 function renderDash() {
-  const list = Object.entries(DB.plaene).sort((a, b) => b[1].start - a[1].start);
+  const list = Object.entries(DB.plaene).filter(([, p]) => !p.geloescht).sort((a, b) => b[1].start - a[1].start);
   const now = Date.now();
   const E = einsatz();
   $('#dash').innerHTML = `<button class="tile new" id="bNew"><b>+ Neue Brandwache</b>${E ? `<span class="ein">Für den offenen Einsatz «${esc(E.bez)}»</span>` : ''}<span class="mute">Startzeit, Schichtlänge, Anzahl AdF und Endzeit festlegen</span></button>` +
@@ -402,11 +402,15 @@ $('#drGo').onclick = () => window.print();
 $('#bPrint').onclick = () => openDruck('plan');
 
 /* ---------- Löschen ---------- */
-$('#bDel').onclick = () => confirmBox('Plan löschen?', `«${P().title}» mit allen Einträgen löschen? Das kann nicht rückgängig gemacht werden.`, async () => {
-  const id = cur, p = P();
-  if (p.published) { if (!cloud.user) return needLogin(() => $('#bDel').click()); try { await cloudDelPlan(id); if (p.jr) jNotiz(id, p, 'weg', `Brandwache gelöscht: ${p.title}`); } catch (e) { return msg('Löschen in der Synchronisation fehlgeschlagen.'); } }
-  delete DB.plaene[id]; save(); go('dash'); msg('Plan gelöscht.');
-}, 'Löschen');
+/* Plan zu einem Einsatz: verschwindet aus Liste und Widget, bleibt aber beim Einsatz gespeichert (Schichtplan-PDF im Einsatzarchiv, mit Vermerk «gelöscht»;
+   Bastian 2026-12-29). Plan ohne Einsatz: wird ganz gelöscht. */
+$('#bDel').onclick = () => { const mit = !!eidVon(P());
+  confirmBox('Plan löschen?', mit ? `«${P().title}» verschwindet aus der Liste. Beim Einsatz «${P().einsatz.bez}» bleibt der Plan mit allen Einträgen gespeichert (Einsatzarchiv).` : `«${P().title}» mit allen Einträgen löschen? Der Plan gehört zu keinem Einsatz und ist danach ganz weg.`, async () => {
+    const id = cur, p = P();
+    if (mit) return needLogin(() => { p.geloescht = Date.now(); p.offen = false; save(); if (p.published) cloudMeta(id); else hochladen(id); jNotiz(id, p, 'weg', `Brandwache gelöscht: ${p.title}`); go('dash'); msg('Plan gelöscht. Beim Einsatz bleibt er gespeichert.'); });
+    if (p.published) { if (!cloud.user) return needLogin(() => $('#bDel').click()); try { await cloudDelPlan(id); } catch (e) { return msg('Löschen in der Synchronisation fehlgeschlagen.'); } }
+    delete DB.plaene[id]; save(); go('dash'); msg('Plan gelöscht.');
+  }, 'Löschen'); };
 $('#bEdit').onclick = () => openForm(cur);
 $('#bBack').onclick = () => go('dash');
 
@@ -455,10 +459,10 @@ $('#fLogin').addEventListener('submit', async e => {
 const fail = e => { cloud.err = e && e.code === 'permission-denied' ? 'Kein Zugriff – Firestore-Regeln prüfen' : 'Sync-Fehler: ' + (e && (e.code || e.message)); renderSync(); };
 const PD = id => cloud.F.doc(cloud.fs, 'sp_plaene', id);
 const pubMeta = p => ({ title: p.title, ort: p.ort || '', ver: p.ver || '', note: p.note || '', start: p.start, end: p.end, len: p.len, adf: p.adf, req: SP.req(p), offen: !!p.offen, namen: p.offen ? namenListe() : [],
-  qr: !!(p.qr || p.offen), einsatz: p.einsatz || null, created: p.created || Date.now(), jr: p.jr || 0, fertig: p.fertig || 0, eid: eidVon(p), org: CFG.feuerwehr || '', upd: Date.now() });
+  qr: !!(p.qr || p.offen), einsatz: p.einsatz || null, created: p.created || Date.now(), jr: p.jr || 0, fertig: p.fertig || 0, geloescht: p.geloescht || 0, eid: eidVon(p), org: CFG.feuerwehr || '', upd: Date.now() });
 // Einsatz des Plans als eigenes Feld: Widget «Brandwache» (shared/fwwache.js), Einsatzdisplay ELW und Archiv suchen danach
 const eidVon = p => p.einsatz && p.einsatz.t ? p.einsatz.el_id || 'fw' + p.einsatz.t : '';
-const META = ['title', 'ort', 'ver', 'note', 'start', 'end', 'len', 'adf', 'req', 'offen', 'qr', 'einsatz', 'created', 'jr', 'fertig'];
+const META = ['title', 'ort', 'ver', 'note', 'start', 'end', 'len', 'adf', 'req', 'offen', 'qr', 'einsatz', 'created', 'jr', 'fertig', 'geloescht'];
 // Telefon von Hand eingetragener AdF: in «kontakte» (nur Konten lesen es), nach Name – so bleibt es beim Verschieben erhalten
 const telId = name => 'n_' + String(name || '').trim().toLowerCase().replace(/[^a-z0-9äöüéèàç]+/g, '-').slice(0, 60);
 const entDat = e => ({ slot: e.slot, pos: e.pos, name: e.name, src: e.src || 'manuell', t: e.t || Date.now(), ...(e.uid ? { uid: e.uid } : {}) });
@@ -466,7 +470,8 @@ const entDat = e => ({ slot: e.slot, pos: e.pos, name: e.name, src: e.src || 'ma
 /* ---------- Alle Pläne auf allen Geräten ---------- */
 const W = {};   // Plan-ID → Abos auf Einträge und Telefone
 let rT = 0;
-function rerender() { clearTimeout(rT); rT = setTimeout(() => { if (!$('#vDash').hidden) renderDash(); else if (cur && !$('#vPlan').hidden && P()) renderPlan(); else if (cur && !P() && !$('#vPlan').hidden) go('dash'); renderSync(); }, 60); }
+function rerender() { clearTimeout(rT); rT = setTimeout(() => { if (!$('#vDash').hidden) renderDash(); else if (cur && !$('#vPlan').hidden && P()) renderPlan(); else if (cur && !P() && !$('#vPlan').hidden) go('dash');
+  if (cur && P() && P().geloescht) { go('dash'); msg('Der Plan wurde auf einem anderen Gerät gelöscht.'); } renderSync(); }, 60); }
 function watchPlan(id) {
   if (W[id] || !cloud.user || hoch[id]) return; const { F } = cloud, w = W[id] = { ents: null, tels: {}, kont: {}, un: [] };
   // Telefon: selbst gemeldete Nummer dieses AdF, von Hand eingetragene, sonst aus der Liste (Einstellungen › Personen)
@@ -519,7 +524,7 @@ function syncAll() {
     }
     if (q.docs.length || !q.metadata.fromCache) save();
     cloud.err = ''; rerender();
-    if (wantP && DB.plaene[wantP]) { const w = wantP; wantP = null; if (!cur) go('plan', w); }
+    if (wantP && DB.plaene[wantP] && !DB.plaene[wantP].geloescht) { const w = wantP; wantP = null; if (!cur) go('plan', w); }
   }, fail);
 }
 
@@ -628,7 +633,7 @@ renderSync();
 
 /* ---------- Start ---------- */
 const m = location.hash.match(/p=([\w-]+)/);
-if (m && DB.plaene[m[1]]) go('plan', m[1]); else { wantP = m ? m[1] : null; go('dash'); }
+if (m && DB.plaene[m[1]] && !DB.plaene[m[1]].geloescht) go('plan', m[1]); else { wantP = m ? m[1] : null; go('dash'); }
 /* Logo: in einer Unterseite → Dashboard, im Dashboard → Startseite */
 $('#aHome').onclick = e => { if ($('#vDash').hidden) { e.preventDefault(); go('dash'); } };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

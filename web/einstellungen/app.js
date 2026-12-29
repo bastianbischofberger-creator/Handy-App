@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.55.0';
+const VERSION = '1.56.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -66,7 +66,7 @@ function start() {
   F.onSnapshot(D, { includeMetadataChanges: true }, d => {
     const v = d.exists() ? d.data() : null;
     // Erstes Öffnen: bestehende Listen aus ASÜ und Mehrfachereignissen einmalig übernehmen
-    if (!d.metadata.fromCache) S.srv = true; // Grunddaten wirklich vom Server geladen → erst jetzt darf gespeichert werden
+    if (!d.metadata.fromCache) { S.srv = true; setTimeout(musterTel, 0); } // Grunddaten wirklich vom Server geladen → erst jetzt darf gespeichert werden
     if ((!v || !v.init) && !d.metadata.fromCache && !migrating) { migrating = true; migrate(v); return; }
     if (!v || !v.init) return;
     S.d = { ...EMPTY(), ...v }; S.err = ''; FWStamm.write(S.d); sync(); render();
@@ -91,7 +91,7 @@ function start() {
     S.planDirty = false; renderPlanR();
   }, e => console.warn('config/plaene', e));
   // Telefonnummern der Personen (config/telefone, shared/fwtel.js)
-  F.onSnapshot(F.doc(fs, 'config', 'telefone'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.tel = (d.exists() && d.data().nr) || {}; if (S.tab === 'personen') render(); }, e => console.warn('config/telefone', e));
+  F.onSnapshot(F.doc(fs, 'config', 'telefone'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.tel = (d.exists() && d.data().nr) || {}; S.telSrv = !d.metadata.fromCache; musterTel(); if (S.tab === 'personen') render(); }, e => console.warn('config/telefone', e));
   F.onSnapshot(F.doc(fs, 'config', 'schicht'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.spSrv = d.exists() ? d.data() : {}; if (S.tab === 'schicht') renderSchicht(); },
     e => { $('#spErr').textContent = 'Lädt nicht: ' + (e && e.code === 'permission-denied' ? 'kein Recht dazu.' : (e && (e.code || e.message))); });
   // Schadenmeldung: Empfänger pro Rubrik (config/schaden { mail: { fz, al, pa } })
@@ -1342,6 +1342,13 @@ $('#fEd').addEventListener('submit', e => {
   const vor = P && E.id ? (S.d.personen || []).find(y => y.id === E.id) : null, fr = P ? (vor && vor.nr && String(vor.nr) !== o.nr ? frPlus(vor) : asFrei()).filter(x => String(x.nr) !== o.nr) : null;   // geänderte Nummer wird frei, verwendete ist nicht mehr frei
   save({ ...S.d, ...(P ? { asFrei: fr } : {}), [E.tab]: l }, 'Gespeichert');
 });
+// Mehrere Nummern in einem Zug
+function telViele(nr) { if (!Object.keys(nr).length || !fs || !S.user) return; S.tel = { ...S.tel, ...nr }; F.setDoc(F.doc(fs, 'config', 'telefone'), { nr, upd: Date.now(), by: S.user.email }, { merge: true }).catch(fail); }
+// Musterpersonen ohne Eintrag bekommen eine erfundene Nummer (Bastian 2026-12-29), zum Ausprobieren der Brandwache
+function musterTel() {
+  if (!S.srv || !S.tel || !S.telSrv || !fs || !S.user) return; const M = (S.d.personen || []).filter(p => p.muster), da = new Set(Object.values(S.tel)), nr = {}; let i = 1;
+  M.forEach(p => { if (S.tel[p.id] !== undefined && S.tel[p.id] !== '') return; while (da.has(FWStamm.musterTel(i))) i++; nr[p.id] = FWStamm.musterTel(i); da.add(nr[p.id]); }); telViele(nr);
+}
 // Telefonnummer ablegen (leer = entfernt)
 function telSetzen(id, v) {
   const t = FWTel.norm(v) ? FWTel.fmt(v) : ''; if (!S.tel || (S.tel[id] || '') === t) return;
@@ -1384,7 +1391,7 @@ function musterEinfuegen(tab, bleiben) {
     add = (tab === 'fahrzeuge' ? FWStamm.musterFahrzeuge() : tab === 'partner' ? FWStamm.musterPartner() : FWStamm.musterGeraete()).filter(m => !have.has(norm(m.name))).map(m => ({ ...m, id: ids.has(m.id) ? uid('m') : m.id }));
   }
   if (!add.length) return msg('Nichts einzufügen – alles schon da.');
-  save({ ...S.d, [tab]: [...own, ...add] }, `${add.length} Muster-${TAB[tab].t} eingefügt`); if (!bleiben) S.tab = tab; render();
+  save({ ...S.d, [tab]: [...own, ...add] }, `${add.length} Muster-${TAB[tab].t} eingefügt`); if (tab === 'personen') musterTel(); if (!bleiben) S.tab = tab; render();
 }
 /* ---------- 4 · Muster / Demo ---------- */
 const MU = [
@@ -1491,7 +1498,7 @@ async function funkMuster(weg, quiet) {
   } catch (e) { fail(e); }
   S.muBusy = false; render();
 }
-function stammLoeschen(keys, ok) { const d = { ...S.d }; for (const k of keys) d[k] = (S.d[k] || []).filter(x => !x.muster); return save(d, ok); }
+function stammLoeschen(keys, ok) { if (keys.includes('personen') && S.tel) { const nr = {}; S.d.personen.forEach(p => { if (p.muster && S.tel[p.id]) nr[p.id] = ''; }); telViele(nr); } const d = { ...S.d }; for (const k of keys) d[k] = (S.d[k] || []).filter(x => !x.muster); return save(d, ok); }
 $('#muList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (!fs || !S.user) return msg('Bitte zuerst anmelden.');

@@ -161,7 +161,7 @@ async function wachePdf(p, foot) {
   if (!window.SP) await load(PLAN); const { slots, fkts, req, reqText, dayKey, dur } = window.SP, SL = slots(p), FK = fkts(p), es = p.eintraege || [], hat = (s, i) => es.find(e => e.slot === s.a && e.pos === i);
   let n = 0; SL.forEach(s => { for (let i = 1; i <= p.adf; i++) if (hat(s, i)) n++; });
   const P = pdfDoc('Schichtplan Brandwache', [p.title || '', `${dt(p.start)} bis ${dt(p.end)}  -  ${SL.length} Schichten à ${dur(p.len)}  -  ${p.adf} AdF pro Schicht`]);
-  P.kv([['Status', p.fertig ? 'abgeschlossen ' + dt(p.fertig) : 'nicht abgeschlossen'], ['Besetzt', `${n} von ${SL.length * p.adf} Plätzen`], ['Verantwortlich', p.ver], ['Ort', p.ort], ...(req(p).length ? [['Pro Schicht', reqText(p).replace(/×/g, 'x')]] : []), ...(p.note ? [['Hinweis', p.note]] : [])]);
+  P.kv([['Status', p.geloescht ? 'gelöscht ' + dt(p.geloescht) : p.fertig ? 'abgeschlossen ' + dt(p.fertig) : 'nicht abgeschlossen'], ['Besetzt', `${n} von ${SL.length * p.adf} Plätzen`], ['Verantwortlich', p.ver], ['Ort', p.ort], ...(req(p).length ? [['Pro Schicht', reqText(p).replace(/×/g, 'x')]] : []), ...(p.note ? [['Hinweis', p.note]] : [])]);
   let tag = null; for (const s of SL) { if (dayKey(s.a) !== tag) { tag = dayKey(s.a); P.h(dmy(s.a)); }
     P.kv([[`${hm(s.a)} - ${hm(s.b)}`, Array.from({ length: p.adf }, (_, i) => { const e = hat(s, i + 1), f = FK[i]; return (f ? f + ': ' : '') + (e ? e.name : 'frei'); }).join('   |   ')]]); }
   return P.done(foot);
@@ -233,7 +233,7 @@ function fileList(D, E) {
       L.push(it); return; }
     L.push({ path: `Bilder/${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}_${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}_${slug(f.name)}.jpg`, grp: 'Bilder', label: `Foto «${f.name || ''}»`, t: f.t, by: f.by, thumb: f.thumb,
       make: async () => { const b = await chunks(['bi_einsaetze', e.id, 'fotos', f.id, 'chunks']); return b ? b64bin(b) : null; } }); }));
-  (D.wache || []).forEach((p, i) => L.push({ path: `Brandwache/Schichtplan_${pad(i + 1)}_${slug(p.title)}.pdf`, grp: 'Übersicht', label: `Schichtplan «${p.title || 'Brandwache'}»`, make: async () => wachePdf(p, foot) }));
+  (D.wache || []).forEach((p, i) => L.push({ path: `Brandwache/Schichtplan_${pad(i + 1)}_${slug(p.title)}.pdf`, grp: 'Übersicht', label: `Schichtplan «${p.title || 'Brandwache'}»${p.geloescht ? ' (gelöscht)' : ''}`, make: async () => wachePdf(p, foot) }));
   if (D.lk) { const url = lageLink(D.lk);
     if (url) L.push({ path: 'Lageskizze/Lageskizze_oeffnen.html', grp: 'Lageskizze', label: `Lageskizze (Stand ${hm(D.lk.t)}, öffnet in der Lagekarte)`, url, make: async () => new TextEncoder().encode(lageHtml(url, E, D.lk)) });
     // Lageskizze als PDF: nah (Luftbild) und weit (Landeskarte), je mit und ohne Fahrzeuge (shared/fwlagepdf.js)
