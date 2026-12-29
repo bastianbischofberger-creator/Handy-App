@@ -31,6 +31,11 @@ Alles hier wird beim nächsten Update gemeinsam aufgeschaltet (Zweig `naechstes-
 - [ ] **E-Mail-Versand auf dem Server einrichten** – Meldung samt Fotos direkt vom Server verschicken statt über die Mail-App des Geräts (in `web/schaden/config.js` ist `sendUrl` dafür vorbereitet; der Server soll die Empfänger selbst aus `config/schaden` lesen, nicht vom Gerät übernehmen).
 - [x] Schadenmeldung 1.2.0: Telefon und Kilometerstand entfernt, Empfänger pro Rubrik in den Einstellungen (1.48.0, Firestore `config/schaden`, keine neuen Regeln nötig)
 
+## Hintergründe und Karte (29.12.2026)
+
+- [x] Einstellungen 1.49.0: Hintergründe nur noch mit eigenen Bildern, gezeichnete Motive entfernt; Titel mit Datum als Vorlagen (Silvester, Halloween …, änder- und löschbar, Ostern/Advent jedes Jahr berechnet); Vorschau pro Bild; Felder auf-/zuklappbar
+- [x] Geortete Fahrzeuge: Gruppe auf der Karte ohne weissen Kasten
+
 ## Geplant
 
 - **Neue Kachel «Einsatzpläne» auf der Startseite** – Testversion aufgeschaltet 26.11. ✓ (nur Testdaten; Firestore-Regeln «Einsatzpläne» müssen in der Konsole veröffentlicht werden)
