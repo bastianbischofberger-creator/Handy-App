@@ -17,6 +17,15 @@ const SP = window.SP = {
     for (let a = p.start; a < p.end && out.length < SP.MAX_SLOTS; a += p.len * 60000) out.push({ a, b: Math.min(a + p.len * 60000, p.end) });
     return out;
   },
+  /* Anforderungen (Bastian 2026-12-29): plan.req = [{ f: 'Maschinist', n: 1 }, …], pro Schicht. Die Positionen 1…adf werden der Reihe nach vergeben:
+     zuerst die Anforderungen, der Rest ist frei für alle (''). So steckt die Funktion in der Position, der Eintrag selbst braucht kein neues Feld. */
+  FKT: ['Kader', 'Maschinist', 'Atemschutz'],
+  req: p => (Array.isArray(p && p.req) ? p.req : []).filter(r => r && r.f && r.n > 0),
+  fkts(p) {
+    const out = []; for (const r of SP.req(p)) for (let i = 0; i < r.n; i++) out.push(String(r.f));
+    while (out.length < p.adf) out.push(''); return out.slice(0, p.adf);
+  },
+  reqText: p => { const R = SP.req(p), n = R.reduce((s, r) => s + r.n, 0); return R.map(r => `${r.n} × ${r.f}`).concat(R.length && p.adf > n ? [`${p.adf - n} × ohne Anforderung`] : []).join(', '); },
   key: (slotA, pos) => `${slotA}_${pos}`
 };
 })();

@@ -73,6 +73,11 @@ input[type=datetime-local]::-webkit-date-and-time-value{text-align:left}
 .prev.bad{border-color:var(--red);color:var(--red)}
 .step{display:flex;align-items:center;gap:6px;margin-top:4px}
 .step button{width:52px;font-size:22px;padding:0}.step input{text-align:center;font:700 22px "Barlow Condensed",sans-serif;margin:0}
+.req{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 14px}.req>b{display:block}.req>.mute{font-size:14.5px}
+.reqz{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.reqz>span{flex:1;font-weight:600;overflow-wrap:anywhere}.reqz .step{margin:0}
+.reqz .step b{min-width:34px;text-align:center;font:700 22px "Barlow Condensed",sans-serif}.reqz.an>span{color:var(--red)}
+.reqneu{display:flex;gap:8px;margin-top:10px}.reqneu input{margin:0;flex:1}
+.p .fk{font-size:12px;font-weight:700;border:1px solid currentColor;border-radius:4px;padding:0 5px;color:var(--mute)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .chips button{min-height:42px;padding:6px 12px;font-weight:500}
 .chips button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
@@ -146,6 +151,10 @@ dialog h2{margin-bottom:6px}
     <label>Anzahl AdF pro Schicht *
       <div class="step"><button type="button" id="fAdfM">−</button><input id="fAdf" type="number" min="1" max="20" value="2" style="max-width:90px"><button type="button" id="fAdfP">+</button></div>
     </label>
+    <div class="req"><b>Wer darf sich melden?</b><span class="mute" id="fReqInfo"></span>
+      <div id="fReq"></div>
+      <div class="reqneu"><input id="fReqNeu" maxlength="24" placeholder="Andere Funktion, z. B. Sanität" aria-label="Andere Funktion"><button type="button" id="bReqNeu">Hinzufügen</button></div>
+    </div>
     <label>Hinweis für die AdF<textarea id="fNote" placeholder="z. B. Treffpunkt Depot, Ausrüstung, Verpflegung …"></textarea></label>
     <div class="prev" id="fPrev"></div>
     <p class="err" id="fErr"></p>
@@ -213,12 +222,12 @@ dialog h2{margin-bottom:6px}
 </form></dialog>
 
 <script src="config.js?v=1.0.0"></script>
-<script src="plan.js?v=1.0.0"></script>
+<script src="plan.js?v=1.1.0"></script>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
 <script src="../shared/fwsync.js?v=6"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=9"></script>
-<script src="app.js?v=1.1.1"></script>
+<script src="app.js?v=1.2.0"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
 </html>

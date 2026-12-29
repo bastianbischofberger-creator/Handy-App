@@ -36,6 +36,10 @@ Alles hier wird beim nächsten Update gemeinsam aufgeschaltet (Zweig `naechstes-
 - [x] Einstellungen 1.49.0: Hintergründe nur noch mit eigenen Bildern, gezeichnete Motive entfernt; Titel mit Datum als Vorlagen (Silvester, Halloween …, änder- und löschbar, Ostern/Advent jedes Jahr berechnet); Vorschau pro Bild; Felder auf-/zuklappbar
 - [x] Geortete Fahrzeuge: Gruppe auf der Karte ohne weissen Kasten
 
+## Schichtplanung 1.2.0 (29.12.2026)
+
+- [x] Endzeit = Startzeit + 24 Stunden (von Hand änderbar); Anforderungen pro Schicht (Kader, Maschinist, Atemschutz, eigene Funktionen) mit Anzahl, auch auf der QR-Seite, im Text und im Ausdruck. Keine neuen Firestore-Regeln nötig.
+
 ## Geplant
 
 - **Neue Kachel «Einsatzpläne» auf der Startseite** – Testversion aufgeschaltet 26.11. ✓ (nur Testdaten; Firestore-Regeln «Einsatzpläne» müssen in der Konsole veröffentlicht werden)

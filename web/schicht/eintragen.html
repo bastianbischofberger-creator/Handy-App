@@ -39,6 +39,8 @@ button:disabled{opacity:.5}
 .slot.past{opacity:.45}
 .slot button{flex:none;min-width:110px}
 .err{color:var(--red);font-weight:600;margin:8px 0}.err:empty{display:none}
+#qBox{margin-bottom:12px}#qList label{display:flex;align-items:center;gap:12px;min-height:50px;margin:0;color:var(--ink);font-size:17px;font-weight:600;border-bottom:1px solid var(--line)}#qList input{width:26px;height:26px;min-height:0;margin:0;flex:none;accent-color:var(--ok)}
+.slot.rq{flex-wrap:wrap}.slot.rq .n{min-width:0}.slot .bs{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%}.slot .bs button{flex:1 1 130px;min-width:0;overflow-wrap:anywhere}.slot .nix{flex:1 1 100%;font-size:14px;color:var(--mute)}
 .note{background:var(--field);border-radius:10px;padding:8px 12px;font-size:15px;margin-bottom:10px}
 </style>
 </head>
@@ -51,6 +53,7 @@ button:disabled{opacity:.5}
     <p class="mute" style="margin-top:0">Einmal ausfüllen – bleibt auf diesem Handy gespeichert.</p>
     <label>Grad und Name *<input id="nm" autocomplete="name" placeholder="z. B. Sdt Muster Hans"></label>
     <label>Telefon (nur für den Verantwortlichen sichtbar)<input id="tel" type="tel" autocomplete="tel" placeholder="079 …"></label>
+    <div id="qBox" hidden><p class="mute" style="margin:4px 0 6px"><b style="color:var(--ink)">Was trifft auf dich zu?</b><br>Für diese Brandwache werden bestimmte Funktionen gesucht.</p><div id="qList"></div></div>
     <p class="err" id="pErr"></p>
     <button class="pri" id="bSave">Weiter</button>
   </section>
@@ -65,7 +68,7 @@ button:disabled{opacity:.5}
   </section>
 </div>
 <script src="config.js?v=1.0.0"></script>
-<script src="plan.js?v=1.0.0"></script>
-<script type="module" src="eintragen.js?v=1.0.0"></script>
+<script src="plan.js?v=1.1.0"></script>
+<script type="module" src="eintragen.js?v=1.1.0"></script>
 </body>
 </html>
