@@ -155,7 +155,9 @@ function preview() {
 }
 /* Standard der Feuerwehr (Einstellungen › Schichtplanung, config/schicht { fkt: [{ f, n }], adf }; Bastian 2026-12-29), auf dem Gerät gemerkt für offline */
 let stdCfg = {}; try { stdCfg = JSON.parse(localStorage.getItem('schicht-std')) || {}; } catch (e) {}
-const stdFkt = () => { const L = (Array.isArray(stdCfg.fkt) ? stdCfg.fkt : []).filter(r => r && r.f).map(r => ({ f: String(r.f), n: Math.max(0, +r.n || 0) })); return Array.isArray(stdCfg.fkt) ? L : SP.FKT.map(f => ({ f, n: 0 })); };
+// Zur Auswahl stehen die Gruppen aus Einstellungen › Personen (Bastian: «direkt im Schichtplan als Vorlagen, gespiegelt»), die Anzahl kommt aus Einstellungen › Schichtplanung
+const stdFkt = () => { const st = window.FWStamm && FWStamm.read(), n = {}, k = f => String(f).trim().toLowerCase(); (Array.isArray(stdCfg.fkt) ? stdCfg.fkt : []).forEach(r => { if (r && r.f) n[k(r.f)] = Math.max(0, +r.n || 0); });
+  return (window.FWStamm ? FWStamm.adfGruppen(st) : SP.FKT).map(f => ({ f, n: n[k(f)] || 0 })); };
 function openForm(id) {
   editId = id; const p = id ? DB.plaene[id] : null;
   $('#fTitle').textContent = p ? 'Brandwache bearbeiten' : 'Neue Brandwache';
@@ -289,10 +291,12 @@ $('#pSlots').addEventListener('click', e => {
 let asTarget = null;
 // Passt die Person (Grunddaten: Grad, Funktion, Atemschutz-Nr.) zur Anforderung? Nur für die Reihenfolge der Vorschläge, nichts wird gesperrt
 function passt(x, f) {
-  const t = String(x.fkt || '').toLowerCase();
-  if (f === 'Kader') return !!x.grad && !['Rekr', 'Sdt', 'Gfr'].includes(x.grad);
-  if (f === 'Atemschutz') return !!x.nr || t.includes('atemschutz');
-  return t.includes(f.toLowerCase());
+  const t = String(x.fkt || '').toLowerCase(), g = String(f).toLowerCase(), T = t.split(/\s*[,;]\s*/);
+  if (T.includes(g)) return true;   // Person gehört zur Gruppe
+  const L = ['Kpl', 'Wm', 'Fw', 'Four', 'Adj', 'Lt', 'Oblt', 'Hptm', 'Maj'], i = L.indexOf(x.grad);
+  if (/^unteroffizier/.test(g)) return i >= 0 && i < 5; if (/^offizier/.test(g)) return i >= 5; if (g === 'kader') return i >= 0 || /kader|offizier|kommando/.test(t);
+  if (/atemschutz|^adf-as$/.test(g)) return !!x.nr || t.includes('atemschutz') || T.includes('adf-as');
+  return g.length > 3 && t.includes(g.replace(/(en|e)$/, ''));
 }
 function openAssign(slotA, pos) {
   const p = P(), s = slots(p).find(x => x.a === slotA);

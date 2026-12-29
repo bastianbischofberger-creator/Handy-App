@@ -31,6 +31,8 @@ Oliver|Dörig|Wm|Gruppenführer|132;Karin|Signer|Sdt|Atemschutz|133;Luca|Nef|Sdt
       } catch (e) { cb(null); return () => {}; }
     },
     personen: d => arr(d && d.personen),
+    // Gruppen der AdF (Übertitel; Einstellungen › Personen › Gruppen). Auch die Funktionen im Schichtplan der Brandwache (Bastian 2026-12-29)
+    adfGruppen: d => d && Array.isArray(d.gruppen) ? d.gruppen : ['Kommando', 'Offiziere', 'Unteroffiziere', 'AdF mit Atemschutz', 'Maschinist', 'Führungsunterstützung', 'ADL-Pilot', 'AdF-Strassenrettung'],
     /* ASÜ: { id, vorname, name, rang, nr } */
     asuePersonal: d => S.personen(d).map(p => ({ id: p.id, vorname: p.vorname || '', name: p.name || '', rang: p.grad || '', nr: p.nr || '' })),
     /* Mehrfachereignisse: { id, vorname, name, rang, fkt } */

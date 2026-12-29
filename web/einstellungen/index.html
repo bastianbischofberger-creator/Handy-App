@@ -282,8 +282,14 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     </div></div>
   </nav>
   <section class="card" id="pList">
-    <div class="bar"><h2 id="lTitle" style="margin:0;flex:1 1 140px">Personen</h2><button type="button" id="bPImp" hidden>Excel importieren</button><button type="button" class="pri" id="bAdd">+ Hinzufügen</button></div>
+    <div class="bar"><h2 id="lTitle" style="margin:0;flex:1 1 140px">Personen</h2><button type="button" id="bPImp" hidden>Listen importieren</button><button type="button" class="pri" id="bAdd">+ Hinzufügen</button></div>
     <p class="info" id="lInfo"></p>
+    <details id="grBox" hidden style="border:1px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;margin:0 0 12px"><summary><b>Gruppen (Übertitel)</b> <span class="mute" id="grN"></span></summary>
+      <p class="mute" style="margin:6px 0">Diese Gruppen stehen beim Import und beim Bearbeiten einer Person zur Auswahl. Sie gelten auch im Schichtplan der Brandwache. Umbenennen gilt auch bei allen Personen.</p>
+      <div id="grL"></div>
+      <div class="bar" style="margin-top:8px"><input id="grNeu" maxlength="30" placeholder="Neue Gruppe, z. B. Sanität" aria-label="Neue Gruppe" style="margin:0;flex:1"><button type="button" id="grAdd">Hinzufügen</button></div>
+      <p class="err" id="grErr" role="status"></p></details>
+    <div class="bar" id="grF" hidden role="group" aria-label="Nach Gruppe anzeigen"></div>
     <div class="bar" id="qBar"><input id="q" type="search" placeholder="Suchen …" autocomplete="off" style="margin:0"></div>
     <div id="geLink" hidden style="border:2px solid #b3541e;border-radius:12px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
       <span class="appico" style="--c:#b3541e;width:46px;height:46px;border-radius:10px;flex:none" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/material.svg" alt=""></span>
@@ -489,9 +495,9 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <form id="fSchicht" autocomplete="off">
       <label>AdF pro Schicht<input name="adf" type="number" min="1" max="20" step="1" inputmode="numeric"></label>
       <div class="sec" style="margin-top:14px">WER DARF SICH MELDEN?</div>
-      <p class="help" style="margin:0 0 8px">Anzahl pro Schicht. Bei 0 steht die Funktion nur zur Auswahl bereit. Plätze ohne Funktion sind für alle AdF offen.</p>
+      <p class="help" style="margin:0 0 8px">Anzahl pro Schicht. Bei 0 steht die Gruppe nur zur Auswahl bereit. Plätze ohne Gruppe sind für alle AdF offen.</p>
       <div id="spFkt"></div>
-      <div class="bar"><input id="spNeu" maxlength="24" placeholder="Andere Funktion, z. B. Sanität" aria-label="Neue Funktion" style="margin:0;flex:1"><button type="button" id="spAdd">Hinzufügen</button></div>
+      <div class="bar" style="margin-top:6px"><button type="button" id="spGr">Gruppen bearbeiten ›</button><span class="mute" style="flex:1">Die Gruppen kommen aus «Personen».</span></div>
       <p class="mute" id="spInfo"></p>
       <p class="err" id="spErr" role="status"></p>
       <div class="bar"><button class="pri">Speichern</button></div>
@@ -619,7 +625,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   <div id="edP">
     <div class="row"><label>Vorname<input name="vorname"></label><label>Name<input name="name"></label></div>
     <div class="row"><label>Grad<input name="grad" list="grade" placeholder="z. B. Kpl"></label><label>Atemschutz-Nr. (freiwillig)<input name="nr" inputmode="numeric" placeholder="z. B. 104"></label></div>
-    <div class="row"><label>Funktion (freiwillig)<input name="fkt" placeholder="z. B. Gruppenführer, Maschinist"></label><label>Telefon (freiwillig)<input name="tel" type="tel" inputmode="tel" maxlength="24" placeholder="z. B. 079 123 45 67"></label></div>
+    <div class="row"><div style="flex:1 1 100%"><span style="font-weight:600;font-size:14.5px">Gruppen (antippen)</span><div class="bar" id="edGr" style="margin:4px 0 8px"></div></div><label>Gruppen und weitere Funktionen (freiwillig)<input name="fkt" placeholder="z. B. Offiziere, Gerätewart"></label><label>Telefon (freiwillig)<input name="tel" type="tel" inputmode="tel" maxlength="24" placeholder="z. B. 079 123 45 67"></label></div>
   </div>
   <div id="edM">
     <label>Name<input name="mname" placeholder="z. B. TLF"></label>
@@ -731,7 +737,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwsync.js?v=6"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwfzsym.js?v=1"></script>
-<script src="../shared/fwstamm.js?v=9"></script>
+<script src="../shared/fwstamm.js?v=10"></script>
 <script src="../shared/fwmusterplaene.js?v=8"></script>
 <script src="../shared/fwmusterwiki.js?v=1"></script>
 <script src="../shared/fwoffline.js?v=11"></script>
@@ -745,8 +751,8 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../einsatzleiter/felder.js?v=39" data-def="1"></script>
 <script src="../shared/fwfbfragen.js?v=2"></script>
 <script src="../shared/fwwerk.js?v=4"></script>
-<script src="personenimport.js?v=1"></script>
-<script type="module" src="app.js?v=1.52.0&amp;fs=1"></script>
+<script src="personenimport.js?v=2"></script>
+<script type="module" src="app.js?v=1.54.0&amp;fs=1"></script>
 <script src="../shared/fwtel.js?v=1"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>

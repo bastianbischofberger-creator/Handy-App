@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.52.0';
+const VERSION = '1.54.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -256,13 +256,14 @@ function render() {
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
-  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#qBar').hidden = l.length < 8; $('#bPImp').hidden = S.tab !== 'personen';
+  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#qBar').hidden = l.length < 8; $('#bPImp').hidden = S.tab !== 'personen'; renderGr();
   /* Geräte werden in der Materialverwaltung geführt (Bastian 2026-12-23); hier nur der Link dorthin. Gleiche Liste (config/stammdaten.geraete). */
   const GE = S.tab === 'geraete';
   $('#geLink').hidden = !GE; $('#list').hidden = GE; $('#bAdd').hidden = GE; if (GE) { $('#qBar').hidden = true; $('#geN').textContent = l.length ? `${l.length} Gerät${l.length === 1 ? '' : 'e'} erfasst. Hinzufügen, ändern und löschen dort.` : 'Noch keine Geräte erfasst. Hinzufügen dort.'; return; }
   const q = norm(S.q);
   const hit = x => !q || norm(Object.values(x).join(' ')).includes(q);
-  const rows = l.filter(hit).map(x => S.tab === 'personen'
+  const grF = x => S.tab !== 'personen' || !S.gr || (S.gr === '-' ? !gruppen().some(g => inGr(x, g)) : inGr(x, S.gr));
+  const rows = l.filter(x => hit(x) && grF(x)).map(x => S.tab === 'personen'
     ? `<li><span class="gr">${esc(x.grad || '')}</span><span class="tx"><b>${esc(x.name)} ${esc(x.vorname)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.fkt || x.nr || (S.tel && S.tel[x.id]) ? `<small>${esc([x.fkt, x.nr ? 'Atemschutz-Nr. ' + x.nr : '', S.tel && S.tel[x.id] ? '☎ ' + FWTel.fmt(S.tel[x.id]) : ''].filter(Boolean).join(' · '))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`
     : S.tab === 'fahrzeuge'
     ? `<li>${x.bild ? `<img class="fzt" data-fzt="${esc(x.id)}" alt="">` : ''}<span class="tx"><b>${esc(x.name)}</b>${x.muster ? '<span class="mu">Muster</span>' : ''}${x.typ || x.info || x.fz ? `<small>${esc([x.typ, x.info].filter(Boolean).join(' · '))}</small>` : ''}${x.fz && FWStamm.fzKurz(x) ? `<small>${esc(FWStamm.fzKurz(x))}</small>` : ''}</span><button type="button" data-e="${esc(x.id)}">Bearbeiten</button><button type="button" class="danger" data-d="${esc(x.id)}" aria-label="Löschen">✕</button></li>`
@@ -849,26 +850,22 @@ $('#fWiki').addEventListener('submit', async e => {
 });
 /* Schichtplanung: Standard für neue Brandwachen (Bastian 2026-12-29: «Wer darf sich melden sollen die Standards in den Einstellungen gewählt und
    eingerichtet werden können»). Firestore config/schicht { fkt: [{ f, n }], adf, upd, by }; gelesen von schicht/app.js. */
-const SP_STD = ['Kader', 'Maschinist', 'Atemschutz'];
 function renderSchicht() {
-  const el = $('#fSchicht').elements;
-  if (!S.spDirty) { const c = S.spSrv || {}; S.spL = (Array.isArray(c.fkt) ? c.fkt : SP_STD.map(f => ({ f, n: 0 }))).map(r => ({ f: String(r.f), n: +r.n || 0 })); el.adf.value = c.adf || 2; }
+  const el = $('#fSchicht').elements, c = S.spSrv || {}, n = {}; if (!S.spDirty) { S.spN = null; el.adf.value = c.adf || 2; }
+  (S.spN || (Array.isArray(c.fkt) ? c.fkt : [])).forEach(r => { n[norm(r.f)] = +r.n || 0; }); S.spL = gruppen().map(f => ({ f, n: n[norm(f)] || 0 }));   // Gruppen gespiegelt aus Einstellungen › Personen
   const L = S.spL, sum = L.reduce((a, r) => a + r.n, 0), adf = +el.adf.value || 0, st = 'min-width:44px;min-height:44px;margin:0';
   $('#spFkt').innerHTML = L.map((r, i) => `<div class="bar" data-i="${i}" style="align-items:center;flex-wrap:nowrap"><b style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(r.f)}</b>
-    <button type="button" data-a="-" style="${st}" aria-label="${esc(r.f)} weniger"${r.n ? '' : ' disabled'}>−</button><b style="min-width:22px;text-align:center">${r.n}</b><button type="button" data-a="+" style="${st}" aria-label="${esc(r.f)} mehr"${sum < adf ? '' : ' disabled'}>+</button>
-    <button type="button" data-a="hoch" style="${st}" aria-label="${esc(r.f)} nach oben"${i ? '' : ' disabled'}>↑</button><button type="button" data-a="weg" style="${st}" aria-label="${esc(r.f)} löschen">×</button></div>`).join('') || '<p class="mute">Keine Funktionen: Alle AdF dürfen sich melden.</p>';
-  $('#spInfo').textContent = sum > adf ? `${sum - adf} zu viel: Anzahl AdF erhöhen oder Funktionen senken.` : !sum ? 'Ohne Vorgabe dürfen sich alle AdF melden.' : adf > sum ? `Pro Schicht: ${L.filter(r => r.n).map(r => r.n + ' × ' + r.f).join(', ')}, ${adf - sum} × ohne Anforderung.` : `Pro Schicht: ${L.filter(r => r.n).map(r => r.n + ' × ' + r.f).join(', ')}.`;
+    <button type="button" data-a="-" style="${st}" aria-label="${esc(r.f)} weniger"${r.n ? '' : ' disabled'}>−</button><b style="min-width:22px;text-align:center">${r.n}</b><button type="button" data-a="+" style="${st}" aria-label="${esc(r.f)} mehr"${sum < adf ? '' : ' disabled'}>+</button></div>`).join('') || '<p class="mute">Noch keine Gruppen: Alle AdF dürfen sich melden.</p>';
+  const T = L.filter(r => r.n).map(r => r.n + ' × ' + r.f); $('#spInfo').textContent = sum > adf ? `${sum - adf} zu viel: Anzahl AdF erhöhen oder Gruppen senken.` : !sum ? 'Ohne Vorgabe dürfen sich alle AdF melden.' : `Pro Schicht: ${T.concat(adf > sum ? [`${adf - sum} × ohne Anforderung`] : []).join(', ')}.`;
 }
-const spAend = () => { S.spDirty = true; $('#spErr').textContent = ''; renderSchicht(); };
-$('#spFkt').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const i = +b.closest('[data-i]').dataset.i, L = S.spL, a = b.dataset.a;
-  if (a === '+') L[i].n++; else if (a === '-') L[i].n = Math.max(0, L[i].n - 1); else if (a === 'hoch' && i) L.splice(i - 1, 0, L.splice(i, 1)[0]); else if (a === 'weg') L.splice(i, 1); spAend(); });
+const spAend = () => { S.spDirty = true; S.spN = S.spL; $('#spErr').textContent = ''; renderSchicht(); };
+$('#spFkt').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const r = S.spL[+b.closest('[data-i]').dataset.i]; r.n = Math.max(0, r.n + (b.dataset.a === '+' ? 1 : -1)); spAend(); });
 $('#fSchicht').elements.adf.addEventListener('input', spAend);
-$('#spAdd').onclick = () => { const f = $('#spNeu').value.trim(); if (!f) return $('#spNeu').focus(); if (!S.spL) renderSchicht(); if (S.spL.some(r => r.f.toLowerCase() === f.toLowerCase())) { $('#spErr').style.color = ''; $('#spErr').textContent = `«${f}» steht schon in der Liste.`; return; } S.spL.push({ f, n: 0 }); $('#spNeu').value = ''; spAend(); };
-$('#spNeu').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#spAdd').click(); } });
+$('#spGr').onclick = () => { S.tab = 'personen'; S.q = ''; render(); $('#grBox').open = true; $('#grBox').scrollIntoView({ block: 'center' }); };
 $('#fSchicht').addEventListener('submit', async e => {
   e.preventDefault(); const er = $('#spErr'), adf = Math.round(+e.target.elements.adf.value) || 0; er.style.color = '';
   if (adf < 1 || adf > 20) { er.textContent = 'AdF pro Schicht: 1 bis 20.'; return; }
-  if (S.spL.reduce((a, r) => a + r.n, 0) > adf) { er.textContent = 'Mehr Funktionen als AdF pro Schicht.'; return; }
+  if (S.spL.reduce((a, r) => a + r.n, 0) > adf) { er.textContent = 'Mehr Plätze verteilt als AdF pro Schicht.'; return; }
   try { await F.setDoc(F.doc(fs, 'config', 'schicht'), { fkt: S.spL, adf, upd: Date.now(), by: S.user.email }); }
   catch (x) { er.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : (x && (x.code || x.message))); return; }
   S.spDirty = false; er.style.color = 'var(--ok,#1d7a46)'; er.textContent = '✓ Gespeichert';
@@ -1240,12 +1237,42 @@ $('#bGps').onclick = () => {
   navigator.geolocation.getCurrentPosition(p => { setOrt(p.coords.latitude, p.coords.longitude, 15); $('#qOrt').value = 'Mein Standort'; S.ortGewaehlt = 'Mein Standort'; orgStatus('Standort übernommen – jetzt «Speichern» tippen.', true); }, () => msg('Standort nicht freigegeben.'), { enableHighAccuracy: true, timeout: 15000 });
 };
 
+/* ---------- Gruppen (Übertitel) ----------
+   Bastian 2026-12-29: «müsste einfach Übertitel in den Einstellungen geben, wo ich vorgeben kann». Vorgabe von ihm. In den Grunddaten als gruppen: [Name].
+   Eine Person gehört dazu, wenn der Name in ihrer Funktion steht (Text mit Komma, z. B. «Offiziere, Maschinisten») – so sehen ihn alle Apps ohne Änderung. */
+const gruppen = () => FWStamm.adfGruppen(S.d);
+const fkTeile = t => String(t || '').split(/\s*[,;]\s*/).map(x => x.trim()).filter(Boolean), inGr = (p, g) => fkTeile(p.fkt).some(x => norm(x) === norm(g));
+function renderGr() {
+  const an = S.tab === 'personen'; $('#grBox').hidden = $('#grF').hidden = !an; if (!an) return; const G = gruppen(), P = S.d.personen || [], n = g => P.filter(p => inGr(p, g)).length;
+  $('#grN').textContent = `${G.length}`; const st = 'min-width:44px;min-height:44px;margin:0';
+  if (!$('#grL').contains(document.activeElement) || document.activeElement.tagName !== 'INPUT') $('#grL').innerHTML = G.map((g, i) => `<div class="bar" data-i="${i}" style="align-items:center;flex-wrap:nowrap;margin:4px 0"><input value="${esc(g)}" maxlength="30" aria-label="Gruppe umbenennen" style="flex:1;min-width:0;margin:0"><span class="mute" style="min-width:26px;text-align:right">${n(g)}</span><button type="button" data-a="hoch" style="${st}" aria-label="${esc(g)} nach oben"${i ? '' : ' disabled'}>↑</button><button type="button" data-a="weg" style="${st}" aria-label="${esc(g)} löschen">×</button></div>`).join('');
+  const da = G.filter(n), ohne = P.filter(p => !G.some(g => inGr(p, g))).length; if (S.gr && S.gr !== '-' && !da.includes(S.gr)) S.gr = ''; if (S.gr === '-' && !ohne) S.gr = '';
+  $('#grF').hidden = !da.length; $('#grF').innerHTML = [['', 'Alle', P.length], ...da.map(g => [g, g, n(g)]), ...(ohne ? [['-', 'Ohne Gruppe', ohne]] : [])].map(([v, t, z]) => `<button type="button" data-g="${esc(v)}" aria-pressed="${(S.gr || '') === v}"${(S.gr || '') === v ? ' class="pri"' : ''}>${esc(t)} ${z}</button>`).join('');
+}
+const grDarf = () => { if (!fs || !S.user) return 'Bitte zuerst anmelden.'; return S.srv ? '' : 'Die Grunddaten werden noch geladen.'; };
+const grFehl = t => { $('#grErr').textContent = t; return true; };
+const grPruef = (v, i) => !v ? 'Name fehlt.' : /[,;]/.test(v) ? 'Kein Komma und kein Strichpunkt im Namen.' : gruppen().some((g, j) => j !== i && norm(g) === norm(v)) ? `«${v}» gibt es schon.` : '';
+$('#grF').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { S.gr = b.dataset.g; render(); } });
+function grNeu() { const v = $('#grNeu').value.trim(), f = grDarf() || grPruef(v, -1); $('#grErr').textContent = f; if (f) return; $('#grNeu').value = ''; save({ ...S.d, gruppen: [...gruppen(), v] }, 'Gespeichert'); }
+$('#grAdd').onclick = grNeu; $('#grNeu').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); grNeu(); } });
+$('#grL').addEventListener('change', e => { const z = e.target.closest('[data-i]'); if (!z) return; const i = +z.dataset.i, G = [...gruppen()], alt = G[i], v = e.target.value.trim(); if (v === alt) return;
+  const f = grDarf() || grPruef(v, i); $('#grErr').textContent = f; if (f) { e.target.value = alt; return; } G[i] = v; e.target.blur(); if (S.gr === alt) S.gr = v;
+  save({ ...S.d, gruppen: G, personen: S.d.personen.map(p => inGr(p, alt) ? { ...p, fkt: fkTeile(p.fkt).map(x => norm(x) === norm(alt) ? v : x).join(', ') } : p) }, 'Umbenannt');
+  const c = S.spSrv && S.spSrv.fkt; if (Array.isArray(c) && c.some(r => norm(r.f) === norm(alt))) F.setDoc(F.doc(fs, 'config', 'schicht'), { fkt: c.map(r => norm(r.f) === norm(alt) ? { ...r, f: v } : r) }, { merge: true }).catch(fail); });   // Vorgabe im Schichtplan zieht mit
+$('#grL').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const f = grDarf(); if (f) return grFehl(f); const i = +b.closest('[data-i]').dataset.i, G = [...gruppen()], g = G[i], n = S.d.personen.filter(p => inGr(p, g)).length;
+  if (b.dataset.a === 'hoch') { G.splice(i - 1, 0, G.splice(i, 1)[0]); return save({ ...S.d, gruppen: G }); }
+  confirmBox('Gruppe löschen?', n ? `«${g}» wird auch bei ${n === 1 ? '1 Person' : n + ' Personen'} entfernt. Die Personen selbst bleiben.` : `«${g}» steht danach nicht mehr zur Auswahl.`, () => save({ ...S.d, gruppen: gruppen().filter(x => x !== g), personen: S.d.personen.map(p => inGr(p, g) ? { ...p, fkt: fkTeile(p.fkt).filter(x => norm(x) !== norm(g)).join(', ') } : p) }, 'Gelöscht')); });
+function edGr() { const f = $('#fEd').elements.fkt; $('#edGr').innerHTML = gruppen().map(g => { const on = inGr({ fkt: f.value }, g); return `<button type="button" data-g="${esc(g)}" aria-pressed="${on}"${on ? ' class="pri"' : ''}>${esc(g)}</button>`; }).join(''); }
+$('#edGr').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const f = $('#fEd').elements.fkt, g = b.dataset.g, L = fkTeile(f.value); f.value = (inGr({ fkt: f.value }, g) ? L.filter(x => norm(x) !== norm(g)) : [...L, g]).join(', '); edGr(); });
+$('#fEd').elements.fkt.addEventListener('input', edGr);
+
 /* ---------- Bearbeiten ---------- */
 function openEd(id) {
   const P = S.tab === 'personen', l = S.d[S.tab] || [], x = l.find(y => y.id === id) || null, f = $('#fEd'); f.reset();
   S.edit = { tab: S.tab, id: x ? x.id : null };
   $('#edTitle').textContent = (x ? '' : 'Neu: ') + TAB[S.tab].one; $('#edP').hidden = !P; $('#edM').hidden = P; $('#edErr').textContent = '';
   if (x && P) for (const k of ['vorname', 'name', 'grad', 'nr', 'fkt']) f.elements[k].value = x[k] || '';
+  if (P) edGr();
   if (P) { f.elements.tel.value = x && S.tel && S.tel[x.id] ? FWTel.fmt(S.tel[x.id]) : ''; f.elements.tel.disabled = !S.tel; }
   if (x && !P) { f.elements.mname.value = x.name || ''; f.elements.typ.value = x.typ || ''; f.elements.info.value = x.info || ''; f.elements.mail.value = x.mail || ''; }
   // Weitere Mittel: «Typ» = Gruppe (Vorschläge), Name z. B. «Feuerwehr Rorschach»
@@ -1266,7 +1293,7 @@ $('#bAdd').onclick = () => openEd(null);
 // Mannschaftsliste aus Excel/CSV (personenimport.js): Grunddaten und Telefonnummern je in einem Zug speichern
 $('#bPImp').onclick = () => { if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
   if (!S.srv) return msg('Bitte warten, die Grunddaten werden noch geladen …');
-  FWPersImport.start({ personen: () => S.d.personen || [], tel: () => S.tel || null, uid: () => uid('p'), sichern(l, nr, text) {
+  FWPersImport.start({ personen: () => S.d.personen || [], tel: () => S.tel || null, uid: () => uid('p'), gruppen, sichern(l, nr, text) {
     if (!fs || !S.user) return 'Bitte zuerst anmelden.'; if (!S.srv) return 'Die Grunddaten werden noch geladen.';
     if (Object.keys(nr).length) { S.tel = { ...S.tel, ...nr }; F.setDoc(F.doc(fs, 'config', 'telefone'), { nr, upd: Date.now(), by: S.user.email }, { merge: true }).catch(fail); }
     save({ ...S.d, personen: l }, text); } }); };
