@@ -51,14 +51,19 @@ service cloud.firestore {
       let l = r.get('rechte', {}).get(app, null);
       return l == null ? (app in r.get('apps', []) && fb) : l.hasAny(list);
     }
+    // Demozugang ohne Rolle (Bastian 2026-12-29): darf alles ANSEHEN wie mit allen Häkchen; schreiben verhindert notDemo()
+    function demoAlle() {
+      let b = get(/databases/$(database)/documents/benutzer/$(myMail())).data;
+      return b.get('demozugang', false) == true && b.get('funktionen', false) != true && b.get('rollen', []).size() == 0 && b.get('rolle', '') == '';
+    }
     function rollenHas(app, list, fb) {
       let ids = rollenIds();
-      return rolHas(rol(ids, 0), app, list, fb) || rolHas(rol(ids, 1), app, list, fb) || rolHas(rol(ids, 2), app, list, fb);
+      return demoAlle() || rolHas(rol(ids, 0), app, list, fb) || rolHas(rol(ids, 1), app, list, fb) || rolHas(rol(ids, 2), app, list, fb);
     }
     // Standardlogin (benutzer.funktionen == true, gemeinsames Konto für die iPads): nie Administrator, auch wenn eine Rolle «Einstellungen» hat
     function admin() {
       let ids = rollenIds();
-      return owner() || (member() && get(/databases/$(database)/documents/benutzer/$(myMail())).data.get('funktionen', false) != true && ('einstellungen' in rol(ids, 0).get('apps', []) || 'einstellungen' in rol(ids, 1).get('apps', []) || 'einstellungen' in rol(ids, 2).get('apps', [])));
+      return owner() || (member() && get(/databases/$(database)/documents/benutzer/$(myMail())).data.get('funktionen', false) != true && (demoAlle() || 'einstellungen' in rol(ids, 0).get('apps', []) || 'einstellungen' in rol(ids, 1).get('apps', []) || 'einstellungen' in rol(ids, 2).get('apps', [])));
     }
 
     // Einzelrecht einer Rolle in einer App (Einstellungen › Rollen, Häkchen unter der App)
