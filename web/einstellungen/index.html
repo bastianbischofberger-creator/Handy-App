@@ -289,6 +289,10 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <div id="grL"></div>
       <div class="bar" style="margin-top:8px"><input id="grNeu" maxlength="30" placeholder="Neue Gruppe, z. B. Sanität" aria-label="Neue Gruppe" style="margin:0;flex:1"><button type="button" id="grAdd">Hinzufügen</button></div>
       <p class="err" id="grErr" role="status"></p></details>
+    <details id="asBox" hidden style="border:1px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;margin:0 0 12px"><summary><b>Atemschutz-Nummern</b> <span class="mute" id="asN"></span></summary>
+      <p class="mute" style="margin:6px 0">Wer in der Mannschaft bleibt, behält seine Nummer und seinen QR-Code. Tritt jemand aus, wird die Nummer nach der Sperre an einen neuen AdF mit Atemschutz vergeben.</p>
+      <label>Frei gewordene Nummern sperren<select id="asSp"><option value="0">Keine Sperre</option><option value="6">6 Monate</option><option value="12">1 Jahr</option><option value="24">2 Jahre</option></select></label>
+      <ul class="lst" id="asL"></ul></details>
     <div class="bar" id="grF" hidden role="group" aria-label="Nach Gruppe anzeigen"></div>
     <div class="bar" id="qBar"><input id="q" type="search" placeholder="Suchen …" autocomplete="off" style="margin:0"></div>
     <div id="geLink" hidden style="border:2px solid #b3541e;border-radius:12px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
@@ -751,8 +755,8 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../einsatzleiter/felder.js?v=39" data-def="1"></script>
 <script src="../shared/fwfbfragen.js?v=2"></script>
 <script src="../shared/fwwerk.js?v=4"></script>
-<script src="personenimport.js?v=2"></script>
-<script type="module" src="app.js?v=1.54.0&amp;fs=1"></script>
+<script src="personenimport.js?v=3"></script>
+<script type="module" src="app.js?v=1.55.0&amp;fs=1"></script>
 <script src="../shared/fwtel.js?v=1"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>

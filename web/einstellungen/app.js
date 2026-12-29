@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.54.0';
+const VERSION = '1.55.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -256,7 +256,7 @@ function render() {
     return;
   }
   const T = TAB[S.tab], l = d[S.tab] || [];
-  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#qBar').hidden = l.length < 8; $('#bPImp').hidden = S.tab !== 'personen'; renderGr();
+  $('#lTitle').textContent = T.t; $('#lInfo').textContent = T.info; $('#qBar').hidden = l.length < 8; $('#bPImp').hidden = S.tab !== 'personen'; renderGr(); renderAs();
   /* Geräte werden in der Materialverwaltung geführt (Bastian 2026-12-23); hier nur der Link dorthin. Gleiche Liste (config/stammdaten.geraete). */
   const GE = S.tab === 'geraete';
   $('#geLink').hidden = !GE; $('#list').hidden = GE; $('#bAdd').hidden = GE; if (GE) { $('#qBar').hidden = true; $('#geN').textContent = l.length ? `${l.length} Gerät${l.length === 1 ? '' : 'e'} erfasst. Hinzufügen, ändern und löschen dort.` : 'Noch keine Geräte erfasst. Hinzufügen dort.'; return; }
@@ -1293,15 +1293,24 @@ $('#bAdd').onclick = () => openEd(null);
 // Mannschaftsliste aus Excel/CSV (personenimport.js): Grunddaten und Telefonnummern je in einem Zug speichern
 $('#bPImp').onclick = () => { if (!fs || !S.user) return msg('Bitte zuerst anmelden.');
   if (!S.srv) return msg('Bitte warten, die Grunddaten werden noch geladen …');
-  FWPersImport.start({ personen: () => S.d.personen || [], tel: () => S.tel || null, uid: () => uid('p'), gruppen, sichern(l, nr, text) {
+  FWPersImport.start({ personen: () => S.d.personen || [], tel: () => S.tel || null, uid: () => uid('p'), gruppen, daten: () => S.d, sichern(l, nr, text, asFrei) {
     if (!fs || !S.user) return 'Bitte zuerst anmelden.'; if (!S.srv) return 'Die Grunddaten werden noch geladen.';
     if (Object.keys(nr).length) { S.tel = { ...S.tel, ...nr }; F.setDoc(F.doc(fs, 'config', 'telefone'), { nr, upd: Date.now(), by: S.user.email }, { merge: true }).catch(fail); }
-    save({ ...S.d, personen: l }, text); } }); };
+    save({ ...S.d, personen: l, asFrei: asFrei || S.d.asFrei || [] }, text); } }); };
+/* Atemschutz-Nummern: Sperrfrist und frei gewordene Nummern (Bastian 2026-12-29: «kannst auch 1 Jahr sperren … oder ein halbes Jahr, gehört in die Einstellungen») */
+const asFrei = () => Array.isArray(S.d.asFrei) ? S.d.asFrei : [], frPlus = p => p && p.nr && !p.muster ? [...asFrei().filter(x => String(x.nr) !== String(p.nr)), { nr: String(p.nr), seit: Date.now(), von: `${p.name} ${p.vorname}` }] : asFrei();
+function renderAs() {
+  const an = S.tab === 'personen'; $('#asBox').hidden = !an; if (!an) return; const m = FWPersImport.sperre(S.d), L = [...asFrei()].sort((a, b) => cmp(String(a.nr), String(b.nr))), P = S.d.personen.filter(p => p.nr && !p.muster).length;
+  $('#asN').textContent = `${P} vergeben${L.length ? `, ${L.length} frei geworden` : ''}`; $('#asSp').value = String(m);
+  $('#asL').innerHTML = L.map(x => { const ab = FWPersImport.freiAb(x.seit, m), zu = ab > Date.now(); return `<li><span class="tx"><b>Nr. ${esc(x.nr)}</b><small>${x.von ? 'früher ' + esc(x.von) + ' · ' : ''}${zu ? 'gesperrt bis ' + FWPersImport.datum(ab) : 'frei für neue AdF'}</small></span>${zu ? `<button type="button" data-n="${esc(x.nr)}">Jetzt freigeben</button>` : ''}</li>`; }).join('') || '<li class="empty">Keine frei gewordenen Nummern.</li>';
+}
+$('#asSp').addEventListener('change', e => { const f = grDarf(); if (f) { msg(f); return renderAs(); } save({ ...S.d, asSperre: +e.target.value }, 'Gespeichert'); });
+$('#asL').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; const f = grDarf(); if (f) return msg(f); save({ ...S.d, asFrei: asFrei().map(x => String(x.nr) === b.dataset.n ? { ...x, seit: 0 } : x) }, 'Freigegeben'); });
 $('#list').addEventListener('click', e => {
   const ed = e.target.closest('[data-e]'), dl = e.target.closest('[data-d]');
   if (ed) openEd(ed.dataset.e);
   if (dl) { const x = (S.d[S.tab] || []).find(y => y.id === dl.dataset.d); if (!x) return; const tab = S.tab;
-    confirmBox(TAB[tab].one + ' löschen?', `«${S.tab === 'personen' ? x.name + ' ' + x.vorname : x.name}» wird in allen Apps entfernt.`, () => { save({ ...S.d, [tab]: S.d[tab].filter(y => y.id !== x.id) }, 'Gelöscht'); if (tab === 'personen' && S.tel && S.tel[x.id]) telSetzen(x.id, ''); if (tab === 'fahrzeuge' && x.bild && fs) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(x.id))).catch(() => {}); if (tab === 'fahrzeuge' && fs) for (const f of x.bp || []) if (f.bild) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.bpBildDoc(x.id, f.id))).catch(() => {}); }); }
+    confirmBox(TAB[tab].one + ' löschen?', `«${S.tab === 'personen' ? x.name + ' ' + x.vorname : x.name}» wird in allen Apps entfernt.`, () => { save({ ...S.d, ...(tab === 'personen' ? { asFrei: frPlus(x) } : {}), [tab]: S.d[tab].filter(y => y.id !== x.id) }, 'Gelöscht'); if (tab === 'personen' && S.tel && S.tel[x.id]) telSetzen(x.id, ''); if (tab === 'fahrzeuge' && x.bild && fs) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.fzBildDoc(x.id))).catch(() => {}); if (tab === 'fahrzeuge' && fs) for (const f of x.bp || []) if (f.bild) F.deleteDoc(F.doc(fs, 'ad_state', FWStamm.bpBildDoc(x.id, f.id))).catch(() => {}); }); }
 });
 $('#fEd').addEventListener('submit', e => {
   if (!e.submitter || e.submitter.value !== 'ok') return;
@@ -1311,6 +1320,8 @@ $('#fEd').addEventListener('submit', e => {
     o = { vorname: f.vorname.value.trim(), name: f.name.value.trim(), grad: f.grad.value.trim(), nr: f.nr.value.trim(), fkt: f.fkt.value.trim() };
     if (!o.vorname || !o.name) { e.preventDefault(); $('#edErr').textContent = 'Vorname und Name sind nötig.'; return; }
     if (o.nr && l.some(y => y.nr === o.nr && y.id !== E.id)) { e.preventDefault(); $('#edErr').textContent = `Die Atemschutz-Nr. ${o.nr} ist schon vergeben.`; return; }
+    { const alt = l.find(y => y.id === E.id), z = o.nr && (!alt || String(alt.nr) !== o.nr) ? asFrei().find(x => String(x.nr) === o.nr) : null, ab = z ? FWPersImport.freiAb(z.seit, FWPersImport.sperre(S.d)) : 0;
+      if (ab > Date.now() && norm(z.von) !== norm(o.name + ' ' + o.vorname)) { e.preventDefault(); $('#edErr').textContent = `Die Atemschutz-Nr. ${o.nr} ist gesperrt bis ${FWPersImport.datum(ab)}. Freigeben unter «Atemschutz-Nummern».`; return; } }
     if (f.tel.value.trim() && !FWTel.norm(f.tel.value)) { e.preventDefault(); $('#edErr').textContent = 'Die Telefonnummer stimmt nicht (z. B. 079 123 45 67).'; return; }
   } else {
     o = { name: f.mname.value.trim(), typ: f.typ.value.trim(), info: f.info.value.trim() };
@@ -1328,7 +1339,8 @@ $('#fEd').addEventListener('submit', e => {
   const nid = E.id || uid(P ? 'p' : 'm');
   if (E.id) Object.assign(l.find(y => y.id === E.id) || {}, o, { muster: false }); else l.push({ id: nid, ...o });
   if (P && S.tel) telSetzen(nid, f.tel.value);
-  save({ ...S.d, [E.tab]: l }, 'Gespeichert');
+  const vor = P && E.id ? (S.d.personen || []).find(y => y.id === E.id) : null, fr = P ? (vor && vor.nr && String(vor.nr) !== o.nr ? frPlus(vor) : asFrei()).filter(x => String(x.nr) !== o.nr) : null;   // geänderte Nummer wird frei, verwendete ist nicht mehr frei
+  save({ ...S.d, ...(P ? { asFrei: fr } : {}), [E.tab]: l }, 'Gespeichert');
 });
 // Telefonnummer ablegen (leer = entfernt)
 function telSetzen(id, v) {
