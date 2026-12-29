@@ -2,7 +2,7 @@
    Route ab Depot(s) zum Einsatzort. Berücksichtigt zeitlich begrenzte Strassensperren (mit optionaler Umleitung)
    und die Vorgabe «Bahnübergänge meiden». Routing: Valhalla (valhalla1.openstreetmap.de, FOSSGIS),
    Bahnübergänge: OpenStreetMap über die Overpass-API. Gemeinsame Daten: Firestore config/routing. */
-const VERSION = '1.3.2';
+const VERSION = '1.3.3';
 // Navi zum Auftrag: route/?nav=lat,lng&n=Bezeichnung – nur die Navigation, ab eigenem Standort, ohne Anmeldung (Handy-Seite Mehrfachereignis)
 const NAVQ = (() => { const q = new URLSearchParams(location.search), m = (q.get('nav') || '').match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
   // von=ma: aus der App Maschinist (Einsatzort des aktuellen Einsatzes), sonst Handy-Seite des Mehrfachereignisses
@@ -274,8 +274,12 @@ $('#sug').addEventListener('click', e => { const b = e.target.closest('[data-i]'
 /* ---------- Routing ---------- */
 async function valhalla(locs, excl) {
   const body = { locations: locs.map(p => ({ lat: p[0], lon: p[1], type: p[2] || 'break' })), costing: 'auto', exclude_polygons: excl, directions_options: { language: 'de-DE', units: 'kilometers' } };
-  const r = await fetch(VALHALLA, { method: 'POST', body: JSON.stringify(body) });
-  const j = await r.json().catch(() => ({}));
+  // Höchstens 20 Sek. warten (Bastian 2026-12-29: Navi blieb bei «Route wird berechnet …» stehen)
+  const ac = window.AbortController ? new AbortController() : null, to = setTimeout(() => ac && ac.abort(), 20000);
+  let r, j;
+  try { r = await fetch(VALHALLA, { method: 'POST', body: JSON.stringify(body), signal: ac ? ac.signal : undefined }); j = await r.json().catch(() => ({})); }
+  catch (e) { const x = new Error(e && e.name === 'AbortError' ? 'timeout' : 'netz'); x.code = x.message; throw x; }
+  finally { clearTimeout(to); }
   if (!r.ok || !j.trip) { const e = new Error(j.error || ('HTTP ' + r.status)); e.code = j.error_code; throw e; }
   const path = [], man = [];
   for (const l of j.trip.legs) { const off = path.length, s = decode6(l.shape); path.push(...s);
@@ -440,25 +444,36 @@ function nvShow() {
     ...(r ? r.warn : []).map(w => `<div class="warnl">${esc(w)}</div>`),
     NVM.sp === 'ohne' && r && '<p class="small mute" style="margin:0">Strassensperren und Bahnübergänge konnten nicht geladen werden – Route ohne diese Vorgaben.</p>'].filter(Boolean).join('');
   c.innerHTML = `<span class="mute small">${NAVQ.ma ? 'Navigation zum Einsatzort' : 'Navigation zum Auftrag'}</span><h2>${esc(NAVQ.label)}</h2>${st}${notes}
+    ${NVM.err || NVM.gpsErr ? '<button type="button" class="big" id="nvNeu">↻ Nochmals versuchen</button>' : ''}
     <button type="button" class="pri big" id="nvGo" ${r ? '' : 'disabled'}>▶ Navigation starten</button>
     <div class="btns"><button type="button" id="nvBack">${NAVQ.ma ? 'Zurück zum Maschinisten' : 'Zurück zum Auftrag'}</button><a class="btn" id="nvExt" href="${nvExtern()}" target="_blank" rel="noopener">Andere Karten-App</a></div>`;
   c.hidden = false;
   $('#nvGo').onclick = () => { c.hidden = true; navStart(NVM.r); };
   $('#nvBack').onclick = nvBack;
+  if ($('#nvNeu')) $('#nvNeu').onclick = () => { NVM.err = ''; NVM.r = null; if (NVM.gpsErr || !NVM.gps) { NVM.gpsErr = ''; nvGps(); } else nvRoute(); };
 }
 function nvReady() { if (NVM.sp == null) NVM.sp = 'ohne'; nvRoute(); }
 async function nvRoute() {
   if (!NVM.gps || NVM.sp == null || NVM.busy || NVM.r) return nvShow();
   NVM.busy = true; NVM.err = ''; nvShow();
   try { NVM.r = await routeFrom({ lat: NVM.gps[0], lng: NVM.gps[1], name: 'Standort' }); routes = [NVM.r]; selR = 0; drawRoutes(); drawBase(); }
-  catch (e) { NVM.err = !navigator.onLine ? 'Kein Internet – Route kann nicht berechnet werden. «Andere Karten-App» benutzen.' : e.code === 442 || /No path/i.test(e.message || '') ? 'Kein Weg gefunden. «Andere Karten-App» benutzen.' : 'Route konnte nicht berechnet werden. «Andere Karten-App» benutzen.'; }
+  catch (e) { NVM.err = !navigator.onLine ? 'Kein Internet – Route kann nicht berechnet werden. «Andere Karten-App» benutzen.' : e.code === 'timeout' ? 'Der Routendienst antwortet nicht. «Nochmals versuchen» oder «Andere Karten-App» benutzen.' : e.code === 442 || /No path/i.test(e.message || '') ? 'Kein Weg gefunden. «Andere Karten-App» benutzen.' : 'Route konnte nicht berechnet werden. «Andere Karten-App» benutzen.'; }
   NVM.busy = false; nvShow();
 }
 function nvInit() {
   ziel = { lat: NAVQ.lat, lng: NAVQ.lng, label: NAVQ.label }; map.setView([ziel.lat, ziel.lng], 15); drawBase(); nvShow();
   setTimeout(() => map.invalidateSize(), 60);
   if (!navigator.geolocation) { NVM.gpsErr = 'Dieses Gerät liefert keinen Standort. «Andere Karten-App» benutzen.'; return nvShow(); }
-  navigator.geolocation.getCurrentPosition(p => { NVM.gps = [p.coords.latitude, p.coords.longitude]; nvRoute(); },
+  // Sperren nicht ewig abwarten: nach 10 Sek. ohne Antwort vom Server ohne Sperren rechnen (die Route kommt später nicht doppelt)
+  setTimeout(() => { if (NVM.sp == null) { NVM.sp = 'ohne'; nvRoute(); } }, 10000);
+  nvGps();
+}
+let nvMe = null;
+function nvGps() {
+  nvShow();
+  navigator.geolocation.getCurrentPosition(p => { NVM.gps = [p.coords.latitude, p.coords.longitude];
+    try { if (nvMe) nvMe.setLatLng(NVM.gps); else nvMe = L.circleMarker(NVM.gps, { radius: 9, color: '#fff', weight: 3, fillColor: '#1565c0', fillOpacity: 1 }).addTo(map); } catch (e) {}
+    nvRoute(); },
     e => { NVM.gpsErr = e.code === 1 ? 'Standort nicht erlaubt. In den Einstellungen freigeben oder «Andere Karten-App» benutzen.' : 'Kein GPS-Empfang. Nochmals versuchen oder «Andere Karten-App» benutzen.'; nvShow(); },
     { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
 }
