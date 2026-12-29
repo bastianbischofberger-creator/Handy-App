@@ -38,6 +38,9 @@
   function neuLesen() {
     DIENSTE = dienste(cfg);
     EBENEN = DIENSTE.flatMap(d => d.ebenen.map(e => ({ ...e, k: d.id + '|' + e.layer, dienst: d })));
+    // Gleicher Name in mehreren Diensten (z. B. Gas in zwei Gebieten): Name des Dienstes dazuschreiben
+    const n = {}; EBENEN.forEach(e => { n[e.t] = (n[e.t] || 0) + 1; });
+    EBENEN.forEach(e => { e.label = n[e.t] > 1 ? e.t + ' · ' + e.dienst.name : e.t; });
   }
   neuLesen();
 
@@ -138,7 +141,7 @@
         return { e, html: fs.join('') };
       } catch (x) { return { e, err: x && x.status === 401 ? 'Anmeldung beim Geoportal fehlt oder ist falsch' : 'Geoportal antwortet nicht' }; }
     }));
-    const html = teile.map(t => `<div style="margin-bottom:6px"><div style="font-weight:700;color:${t.e.farbe}">${esc(t.e.t)}</div>${t.err ? `<div style="color:#b71c1c">${esc(t.err)}</div>` : t.html || '<div style="color:#666">Hier nichts gefunden. Genau auf das Symbol oder die Leitung tippen.</div>'}</div>`).join('');
+    const html = teile.map(t => `<div style="margin-bottom:6px"><div style="font-weight:700;color:${t.e.farbe}">${esc(t.e.label)}</div>${t.err ? `<div style="color:#b71c1c">${esc(t.err)}</div>` : t.html || '<div style="color:#666">Hier nichts gefunden. Genau auf das Symbol oder die Leitung tippen.</div>'}</div>`).join('');
     pop.setContent(`<div style="font:14px system-ui,sans-serif;max-height:50vh;overflow:auto">${html}<div style="color:#888;font-size:11px;margin-top:4px">Quelle: ${esc([...new Set(L0.map(e => e.dienst.name))].join(', '))}</div></div>`);
     return true;
   }
@@ -165,7 +168,7 @@
       if (!box) return;
       const n = EBENEN.filter(e => st.an(e.k)).length;
       box.hidden = !EBENEN.length; box.querySelector('.fwWerkBtn').textContent = n ? '🗺 Ebenen (' + n + ')' : '🗺 Ebenen';
-      if (panel) panel.innerHTML = EBENEN.map(e => `<button type="button" data-werk="${e.k}" aria-pressed="${st.an(e.k)}" style="display:block;width:100%;margin:4px 0;padding:8px 10px;border-radius:8px;font:600 14px system-ui,sans-serif;text-align:left;cursor:pointer;border:2px solid ${e.farbe};background:${st.an(e.k) ? e.farbe : '#fff'};color:${st.an(e.k) ? '#fff' : e.farbe}">${st.an(e.k) ? '✓ ' : ''}${esc(e.t)}</button>`).join('')
+      if (panel) panel.innerHTML = EBENEN.map(e => `<button type="button" data-werk="${e.k}" aria-pressed="${st.an(e.k)}" style="display:block;width:100%;margin:4px 0;padding:8px 10px;border-radius:8px;font:600 14px system-ui,sans-serif;text-align:left;cursor:pointer;border:2px solid ${e.farbe};background:${st.an(e.k) ? e.farbe : '#fff'};color:${st.an(e.k) ? '#fff' : e.farbe}">${st.an(e.k) ? '✓ ' : ''}${esc(e.label)}</button>`).join('')
         + (st.fehler ? `<div style="color:#b71c1c;font-size:12px;max-width:200px">${esc(st.fehler)}</div>` : '')
         + (st.aktiv().length ? '<div style="color:#666;font-size:12px;max-width:200px">Antippen eines Hydranten oder einer Leitung zeigt die Angaben.</div>' : '');
     }

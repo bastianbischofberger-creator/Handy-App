@@ -845,7 +845,7 @@ function renderWerk() {
       <label>Name<input data-wf="name" value="${esc(d.name)}" maxlength="60"></label>
       <label>Adresse (WMS)<input data-wf="url" type="url" inputmode="url" spellcheck="false" autocapitalize="off" value="${esc(d.url)}" maxlength="400"></label>
       <label>Benutzer<input data-wf="user" autocomplete="off" spellcheck="false" autocapitalize="off" value="${esc(d.user)}" maxlength="120"></label>
-      <label>Passwort<input data-wf="pwNeu" type="password" autocomplete="new-password" maxlength="200" placeholder="${d.hatPw ? 'gespeichert – leer lassen = behalten' : 'ohne Anmeldung leer lassen'}"></label>
+      <label>Passwort<input data-wf="pwNeu" type="password" autocomplete="new-password" maxlength="200" value="${esc(d.pwNeu || '')}" placeholder="${d.hatPw ? 'gespeichert – leer lassen = behalten' : 'ohne Anmeldung leer lassen'}"></label>
       <div class="bar" style="margin:8px 0 4px"><button type="button" class="btn" data-wk="laden">Ebenen laden</button><span class="mute" style="font-size:14px">${esc(d.info)}</span></div>
       ${liste.length ? `<div class="sec" style="margin-top:6px">EBENEN (angehakt = in den Apps wählbar)</div>` + liste.map(e => `<label class="chk"><input type="checkbox" data-wl="${esc(e.layer)}"${gew.has(e.layer) ? ' checked' : ''}> <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${e.farbe};margin-right:4px"></span>${esc(e.t)}${e.titel && e.titel !== e.t ? ` <small class="mute">(${esc(e.titel)})</small>` : ''}</label>`).join('') : '<p class="mute" style="font-size:14px;margin:4px 0">Noch keine Ebenen. «Ebenen laden» antippen.</p>'}
     </div>`;
