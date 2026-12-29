@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.32.2';
+const VERSION = '0.32.3';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -263,7 +263,7 @@ async function journalSync() {
     JS.busy = false; if (JS.key !== jid) return; }
   for (const l of S.log) { if (!l || !l.t || !l.text) continue;
     const id = 'mf-' + l.t + '-' + jHash(l.text); if (JS.ids.has(id)) continue; JS.ids.add(id);
-    BE.putJournal(jid, { id, t: l.t, text: l.text, src: 'mf', who: 'Mehrfachereignisse' + (l.dev ? ' (' + l.dev + ')' : ''), created: l.t, ...(l.prio ? { prio: true } : {}) }); }
+    BE.putJournal(jid, { id, t: l.t, text: l.text, src: 'mf', who: l.dev === 'System' ? 'System' : 'Mehrfachereignisse' + (l.dev ? ' (' + l.dev + ')' : ''), created: l.t, ...(l.prio ? { prio: true } : {}) }); }
 }
 const newCode = () => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);   // 6-stellig, nicht durchprobierbar wie 4 Ziffern
 /* Öffentliche Angaben für die Anmeldeseite (nur mit Synchronisation) */
@@ -462,7 +462,8 @@ setTimeout(applyRechte, 0); setInterval(applyRechte, 5000);
 const ACT_RECHT = { edit: 'erfassung:bearbeiten', disp: 'personal:bearbeiten', reko: 'bewaeltigung:bearbeiten', ohne: 'bewaeltigung:bearbeiten', rekoEnd: 'bewaeltigung:bearbeiten', lage: 'bewaeltigung:bearbeiten', rekoVor: 'bewaeltigung:bearbeiten', zw: 'bewaeltigung:bearbeiten', bedarf: 'bewaeltigung:bearbeiten', abg: 'bewaeltigung:bearbeiten', rekoCancel: 'bewaeltigung:bearbeiten', vorort: 'bewaeltigung:bearbeiten', back: 'bewaeltigung:bearbeiten', reopen: 'bewaeltigung:bearbeiten' };
 function saveA(a) { BE.put(S.eid, 'auftraege', a.id, a); }
 function saveMeta() { BE.putMeta(S.eid, S.meta); }
-function log(text, id, prio) { if (S.eid) BE.put(S.eid, 'log', id || uid(), { t: Date.now(), text, dev: who(), ...(prio ? { prio: true } : {}) }); }
+// dev: wer schreibt; automatische Einträge (ohne Tipp einer Person) mit dev 'System' (Bastian 2026-12-29)
+function log(text, id, prio, dev) { if (S.eid) BE.put(S.eid, 'log', id || uid(), { t: Date.now(), text, dev: dev || who(), ...(prio ? { prio: true } : {}) }); }
 // Wer schreibt: angemeldete Rolle und Name (wie Atemschutz), sonst früherer Gerätename
 function who() {
   let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
@@ -781,9 +782,9 @@ function auftragAus(x, nr) {
 }
 const elDocs = x => x.ids.filter(i => i.startsWith('el:')).map(i => i.slice(3));
 function markEls(x) { if (BE.markEl) elDocs(x).forEach(d => BE.markEl(d, { eid: S.eid, name: S.meta.name || '', t: Date.now() })); }
-function endAD(ids) {
+function endAD(ids, dev) {
   const adT = ids.filter(i => i.startsWith('ad:')).map(i => +i.slice(3));
-  if (adT.length && BE.endADAlarm) BE.endADAlarm(adT).then(ok => { if (ok) log('Alarm auf dem Bildschirm im Depot beendet (ins Ereignis übernommen)'); });
+  if (adT.length && BE.endADAlarm) BE.endADAlarm(adT).then(ok => { if (ok) log('Alarm auf dem Bildschirm im Depot beendet (ins Ereignis übernommen)', null, false, dev); });
 }
 /* angehakte Einsätze als Aufträge ins frisch eröffnete Ereignis */
 function uebernehmen(L) {
@@ -819,8 +820,8 @@ function autoUeb() {
   const neu = autoNeu(); if (!neu.length) return;
   const ids = [];
   neu.forEach(x => { const a = auftragAus(x, nextNr()); S.A.push(a); saveA(a); ids.push(...x.ids); markEls(x);
-    log(`Auftrag ${a.nr} automatisch übernommen aus ${[...new Set(x.srcs)].join(' + ')} ${hm(a.tEin)}: ${a.art} · ${a.adresse}`); });
-  S.meta.alarme = [...new Set([...(S.meta.alarme || []), ...ids])]; saveMeta(); endAD(ids); render();
+    log(`Auftrag ${a.nr} automatisch übernommen aus ${[...new Set(x.srcs)].join(' + ')} ${hm(a.tEin)}: ${a.art} · ${a.adresse}`, null, false, 'System'); });
+  S.meta.alarme = [...new Set([...(S.meta.alarme || []), ...ids])]; saveMeta(); endAD(ids, 'System'); render();
 }
 
 /* ---------- 1 Dashboard ---------- */

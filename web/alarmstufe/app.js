@@ -3,7 +3,7 @@
    wie im Feld «Alarmstufe» des Einsatzleiters und im Fenster im Einsatzjournal (shared/fwnach.js).
    Die App alarmiert nicht selbst: das Aufgebot macht die Notrufzentrale. Stufen und Telefonnummer: Einstellungen › Apps › Alarmstufe.
    Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), ohne aktiven Einsatz ein Hinweis (keine eigene Einsatzwahl, der Einsatzleiter gibt den Einsatz vor). */
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -112,7 +112,7 @@ function render() {
   // Rückmeldungen auf «Einsatzdaten teilen»: aufgeboten → Auftrag erhalten → unterwegs (shared/fwrueck.js)
   if (window.FWRueck) FWRueck.start({ F, fs, fw: j.fw || 'fw-' + jid.slice(2), mittel: () => (S.jid === jid && S.meta && S.meta.mittel) || {},
     putMittel: p => F.setDoc(F.doc(fs, 'journale', jid), { mittel: p }, { merge: true }).catch(fail), may: () => FWNach.darf() && !j.closed,
-    entry: (id, t, text) => F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', id), { id, t, text, src: 'teilen', who: 'Einsatzdaten teilen', dev: 'Alarmstufe', created: t }) });
+    entry: (id, t, text, wer) => F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', id), { id, t, text, src: 'teilen', who: wer || 'Einsatzdaten teilen', dev: 'Alarmstufe', created: t }) });
 }
 addEventListener('fw-zugriff', render);
 boot();

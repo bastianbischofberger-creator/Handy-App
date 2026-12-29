@@ -360,6 +360,16 @@ service cloud.firestore {
         && request.resource.data.k is string && id == request.resource.data.k + '_' + request.auth.uid
         && shOffen(request.resource.data.k, 'ok') && shBasis(request.resource.data, request.resource.data.k);
     }
+    //  sh_auf/{Schlüssel}_{uid}  Seite geöffnet (nur fürs Journal «… hat Auftrag geöffnet», Bastian 2026-12-29), einmal pro Gerät, nicht änderbar
+    match /sh_auf/{id} {
+      allow get: if staff() || (request.auth != null && id.matches('[a-z0-9]{20,40}_' + request.auth.uid));
+      allow list, delete: if staff();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['k', 'fw', 'emp', 't', 'uid'])
+        && request.resource.data.keys().hasAll(['k', 'fw', 'emp', 't', 'uid'])
+        && request.resource.data.k is string && id == request.resource.data.k + '_' + request.auth.uid
+        && shOffen(request.resource.data.k, 'ok') && shBasis(request.resource.data, request.resource.data.k);
+    }
     match /sh_rueck/{k} {
       allow get: if staff() || (request.auth != null && shOffen(k, 'rueck'));
       allow list, delete: if staff();
