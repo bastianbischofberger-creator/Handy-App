@@ -3,7 +3,7 @@
 <head>
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
-<script src="../shared/fwzugriff.js?v=47" data-app="schaden"></script>
+<script src="../shared/fwzugriff.js?v=48" data-app="schaden"></script>
 <script src="../shared/fwplattform.js?v=14"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
@@ -109,10 +109,7 @@ textarea{resize:vertical;min-height:110px}
       <h2 id="fTitle"></h2>
 
       <div id="gFz">
-        <div class="row">
-          <label>Fahrzeug *<input id="fzName" list="fzList" placeholder="z. B. TLF, Pio, MTF"></label>
-          <label>Kilometerstand<input id="fzKm" inputmode="numeric" placeholder="optional"></label>
-        </div>
+        <label>Fahrzeug *<input id="fzName" list="fzList" placeholder="z. B. TLF, Pio, MTF"></label>
         <datalist id="fzList"></datalist>
         <label>Fahrzeug einsatzbereit? *<div class="chips" id="fzBereit" data-name="bereit"><button type="button" data-v="Ja">Ja</button><button type="button" data-v="Eingeschränkt">Eingeschränkt</button><button type="button" data-v="Nein">Nein</button></div></label>
       </div>
@@ -141,10 +138,7 @@ textarea{resize:vertical;min-height:110px}
       </label>
       <input id="file" type="file" accept="image/*" multiple hidden>
 
-      <div class="row">
-        <label>Gemeldet von *<input id="who" autocomplete="name" placeholder="Grad, Name, Vorname"></label>
-        <label>Telefon<input id="tel" type="tel" autocomplete="tel"></label>
-      </div>
+      <label>Gemeldet von *<input id="who" autocomplete="name" placeholder="Grad, Name, Vorname"></label>
 
       <div class="to">Geht an: <b id="toAddr"></b></div>
       <p class="err" id="fErr"></p>
@@ -168,9 +162,9 @@ textarea{resize:vertical;min-height:110px}
 </main>
 <div id="msg"></div>
 
-<script src="config.js?v=1.0.0"></script>
+<script src="config.js?v=1.1.0"></script>
 <script src="../shared/fwstamm.js?v=9"></script>
-<script src="app.js?v=1.1.1"></script>
+<script src="app.js?v=1.2.0"></script>
 <script src="../shared/fwhintergrund.js?v=11"></script>
 </body>
 </html>

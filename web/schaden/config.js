@@ -1,8 +1,7 @@
 /* ===== Konfiguration Schadenmeldung ===== */
 window.SM_CONFIG = {
   feuerwehr: 'Feuerwehr Rheineck-Thal-Lutzenberg',
-  /* Empfänger der Schadenmeldungen (mehrere mit Komma trennen) */
-  empfaenger: 'bastian.bischofberger@bluewin.ch',
+  /* Empfänger: pro Rubrik in Einstellungen › Schadenmeldung (Firestore config/schaden), nicht hier. Das Repo ist öffentlich. */
   /* Vorschläge im Feld «Fahrzeug» – Liste nach Belieben anpassen */
   fahrzeuge: [],
   /* Später: Adresse der Server-Lösung. Ist sie gesetzt, wird die Meldung samt Fotos direkt

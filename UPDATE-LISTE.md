@@ -25,6 +25,12 @@ Alles hier wird beim nächsten Update gemeinsam aufgeschaltet (Zweig `naechstes-
   - Läuft nur auf dem eigenen Gerät, nichts geht an den Server; echte Daten bleiben unverändert; gelb-schwarzer Rahmen + «DEMO beenden»
 - **Musterpläne** in der Kachel «Einsatzpläne» (6 erfundene Objekte mit PDF), auch im Demo verwendet
 
+## Merkliste Schadenmeldung (29.12.2026)
+
+- [ ] **Klären, wohin die Schadenmeldungen gehen** – E-Mail-Adresse pro Rubrik (Fahrzeug, Allgemein, Persönliche Ausrüstung) festlegen und in Einstellungen › Schadenmeldung eintragen. Bis dahin leer.
+- [ ] **E-Mail-Versand auf dem Server einrichten** – Meldung samt Fotos direkt vom Server verschicken statt über die Mail-App des Geräts (in `web/schaden/config.js` ist `sendUrl` dafür vorbereitet; der Server soll die Empfänger selbst aus `config/schaden` lesen, nicht vom Gerät übernehmen).
+- [x] Schadenmeldung 1.2.0: Telefon und Kilometerstand entfernt, Empfänger pro Rubrik in den Einstellungen (1.48.0, Firestore `config/schaden`, keine neuen Regeln nötig)
+
 ## Geplant
 
 - **Neue Kachel «Einsatzpläne» auf der Startseite** – Testversion aufgeschaltet 26.11. ✓ (nur Testdaten; Firestore-Regeln «Einsatzpläne» müssen in der Konsole veröffentlicht werden)

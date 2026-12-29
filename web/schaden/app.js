@@ -10,14 +10,29 @@ const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.
 const dmy = t => { const d = new Date(t); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
-const TO = CFG.empfaenger || '';
+/* Empfänger pro Rubrik: Einstellungen › Schadenmeldung (Firestore config/schaden { mail: { fz, al, pa } }), auf dem Gerät gemerkt für offline.
+   Leer = noch nicht festgelegt: die Mail öffnet sich ohne Empfänger. */
+const MKEY = 'schaden-mail';
+let MAIL = {}; try { MAIL = JSON.parse(localStorage.getItem(MKEY)) || {}; } catch (e) {}
+const toFor = k => typeof MAIL[k] === 'string' ? MAIL[k].trim() : '';
+let mailBusy = false;
+async function mailLaden(n) {
+  if (mailBusy || !window.FWZugriff || !FWZugriff.dok || (window.FWDemo && FWDemo.on)) return;
+  mailBusy = true; let ok = false;
+  try { const d = await FWZugriff.dok('config/schaden'); MAIL = (d && d.mail) || {}; ok = true; try { localStorage.setItem(MKEY, JSON.stringify(MAIL)); } catch (e) {} zeigeAn(); }
+  catch (e) { /* noch nicht angemeldet oder offline: gemerkter Stand bleibt */ }
+  mailBusy = false;
+  if (!ok && n > 0) setTimeout(() => mailLaden(n - 1), 1500);
+}
+addEventListener('online', () => mailLaden(3));
 const KAT = { fz: { t: 'Fahrzeug', c: '#c8102e' }, al: { t: 'Allgemein', c: '#0f7b8a' }, pa: { t: 'Persönliche Ausrüstung', c: '#1557c0' } };
 const URG = ['Normal', 'Dringend', 'Sofort – nicht einsatzbereit'];
 const TEILE = ['Helm', 'Brandschutzjacke', 'Brandschutzhose', 'Stiefel', 'Handschuhe', 'Flammschutzhaube', 'Atemschutzmaske', 'Lampe', 'Funkgerät', 'Andere'];
 
-/* Gerät: Name, Telefon, Verlauf */
+/* Gerät: Name, Verlauf */
 const LP = (() => { let o = {}; try { o = JSON.parse(localStorage.getItem('schaden-prefs')) || {}; } catch (e) {} return { o, save: () => { try { localStorage.setItem('schaden-prefs', JSON.stringify(o)); } catch (e) {} } }; })();
 if (!LP.o.hist) LP.o.hist = [];
+if ('tel' in LP.o) { delete LP.o.tel; LP.save(); }   // Telefon wird nicht mehr erfasst (Bastian 2026-12-29)
 
 /* Uhr */
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
@@ -39,15 +54,19 @@ function openForm(k) {
   $('#fCard').style.setProperty('--tc', KAT[k].c);
   $('#fTitle').textContent = 'Schaden / Mangel: ' + KAT[k].t;
   $('#gFz').hidden = k !== 'fz'; $('#gAl').hidden = k !== 'al'; $('#gPa').hidden = k !== 'pa';
-  for (const id of ['fzName', 'fzKm', 'alWas', 'alWo', 'paAnder', 'paGr', 'besch']) $('#' + id).value = '';
+  for (const id of ['fzName', 'alWas', 'alWo', 'paAnder', 'paGr', 'besch']) $('#' + id).value = '';
   $('#paAnder').hidden = true;
   /* Fahrzeuge aus der Kachel «Einstellungen» (auf diesem Gerät zwischengespeichert) + config.js */
   const st = window.FWStamm && FWStamm.read();
   $('#fzList').innerHTML = [...new Set([...(window.FWStamm && FWStamm.active(st) ? FWStamm.fahrzeugNamen(st) : []), ...(CFG.fahrzeuge || [])])].map(f => `<option value="${esc(f)}">`).join('');
   $('#paTeil').innerHTML = TEILE.map(t => `<button type="button" data-v="${t}">${t}</button>`).join('');
-  $('#who').value = LP.o.who || ''; $('#tel').value = LP.o.tel || '';
-  $('#toAddr').textContent = CFG.sendUrl ? TO + ' (direkt)' : TO;
+  $('#who').value = LP.o.who || '';
+  zeigeAn(); mailLaden(0);
   $('#fErr').textContent = ''; sel.urg = '0'; renderChips(); renderPhotos(); show('vForm');
+}
+function zeigeAn() {
+  if (!K) return; const to = toFor(K), el = $('#toAddr');
+  el.textContent = to ? to.replace(/,/g, ', ') + (CFG.sendUrl ? ' (direkt)' : '') : 'noch nicht festgelegt'; el.classList.toggle('mute', !to);
 }
 function renderChips() { document.querySelectorAll('#vForm .chips').forEach(c => c.querySelectorAll('button').forEach(b => b.classList.toggle('on', sel[c.dataset.name] === b.dataset.v))); }
 $('#vForm').addEventListener('click', e => {
@@ -82,29 +101,29 @@ async function shrink(file) {
 /* ---------- Meldung zusammenstellen ---------- */
 function build() {
   const v = id => $('#' + id).value.trim(), t = Date.now();
-  const who = v('who'), tel = v('tel'), besch = v('besch'), urg = +sel.urg;
+  const who = v('who'), besch = v('besch'), urg = +sel.urg;
   let obj, lines = [], miss = [];
   if (K === 'fz') { obj = v('fzName'); if (!obj) miss.push('Fahrzeug'); if (!sel.bereit) miss.push('Einsatzbereit');
-    lines = [['Fahrzeug', obj], ['Kilometerstand', v('fzKm')], ['Einsatzbereit', sel.bereit]]; }
+    lines = [['Fahrzeug', obj], ['Einsatzbereit', sel.bereit]]; }
   if (K === 'al') { obj = v('alWas'); if (!obj) miss.push('Gegenstand'); lines = [['Gegenstand / Gerät', obj], ['Standort', v('alWo')]]; }
   if (K === 'pa') { obj = sel.teil === 'Andere' ? v('paAnder') : sel.teil; if (!obj) miss.push('Ausrüstungsteil');
     lines = [['Ausrüstungsteil', obj], ['Grösse', v('paGr')], ['Ersatz nötig', sel.ersatz]]; }
   if (!besch) miss.push('Beschreibung'); if (!who) miss.push('Gemeldet von');
   if (miss.length) return { err: 'Bitte ausfüllen: ' + miss.join(', ') };
   const subject = `Schadenmeldung ${KAT[K].t}: ${obj}${urg ? ' – ' + URG[urg].toUpperCase() : ''}`;
-  const all = [['Art', KAT[K].t], ...lines, ['Dringlichkeit', URG[urg]], ['Gemeldet von', who], ['Telefon', tel], ['Datum / Zeit', `${dmy(t)} ${hm(t)}`], ['Fotos', photos.length ? `${photos.length} (im Anhang)` : 'keine']].filter(x => x[1]);
+  const all = [['Art', KAT[K].t], ...lines, ['Dringlichkeit', URG[urg]], ['Gemeldet von', who], ['Datum / Zeit', `${dmy(t)} ${hm(t)}`], ['Fotos', photos.length ? `${photos.length} (im Anhang)` : 'keine']].filter(x => x[1]);
   const text = `SCHADENMELDUNG – ${(CFG.feuerwehr || 'Feuerwehr').toUpperCase()}\n\n` + all.map(([a, b]) => `${a}: ${b}`).join('\n') + `\n\nBeschreibung:\n${besch}\n`;
   const stamp = `${new Date(t).getFullYear()}${pad(new Date(t).getMonth() + 1)}${pad(new Date(t).getDate())}-${pad(new Date(t).getHours())}${pad(new Date(t).getMinutes())}`;
   const files = photos.map((p, i) => new File([p.blob], `Schaden_${stamp}_${i + 1}.jpg`, { type: 'image/jpeg' }));
-  return { t, k: K, obj, urg, who, tel, subject, text, files, fields: Object.fromEntries(all), besch };
+  return { t, k: K, to: toFor(K), obj, urg, who, subject, text, files, fields: Object.fromEntries(all), besch };
 }
 
 /* ---------- Senden ---------- */
-const mailto = r => `mailto:${TO}?subject=${encodeURIComponent(r.subject)}&body=${encodeURIComponent(r.text)}`;
+const mailto = r => `mailto:${r.to.split(',').map(a => encodeURIComponent(a.trim()).replace(/%40/g, '@')).join(',')}?subject=${encodeURIComponent(r.subject)}&body=${encodeURIComponent(r.text)}`;
 const canShareFiles = r => r.files.length && navigator.canShare && navigator.canShare({ files: r.files });
 $('#bSend').onclick = async () => {
   const r = build(); $('#fErr').textContent = r.err || ''; if (r.err) return;
-  LP.o.who = r.who; LP.o.tel = r.tel; LP.save(); last = r;
+  LP.o.who = r.who; LP.save(); last = r;
   if (CFG.sendUrl) return sendServer(r);
   openMail(r);
 };
@@ -112,7 +131,7 @@ $('#bSend').onclick = async () => {
 async function openMail(r) {
   let via;
   if (canShareFiles(r)) {
-    try { navigator.clipboard && navigator.clipboard.writeText(TO).catch(() => {}); } catch (e) {}
+    if (r.to) try { navigator.clipboard && navigator.clipboard.writeText(r.to).catch(() => {}); } catch (e) {}
     try { await navigator.share({ files: r.files, title: r.subject, text: r.subject + '\n\n' + r.text }); via = 'share'; }
     catch (e) { if (e && e.name === 'AbortError') return msg('Abgebrochen – die Meldung ist noch nicht gesendet.'); via = 'mailto'; location.href = mailto(r); }
   } else {
@@ -122,10 +141,11 @@ async function openMail(r) {
   done(r, 'mail', via);
 }
 async function sendServer(r) {
+  if (!r.to) { $('#fErr').textContent = 'Für diese Rubrik ist noch keine E-Mail-Adresse festgelegt (Einstellungen › Schadenmeldung).'; return; }
   const b = $('#bSend'); b.disabled = true; b.lastChild.textContent = 'Wird gesendet …';
   try {
     const toData = f => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res({ name: f.name, type: f.type, data: String(fr.result).split(',')[1] }); fr.onerror = rej; fr.readAsDataURL(f); });
-    const body = { to: TO, subject: r.subject, text: r.text, kategorie: KAT[r.k].t, felder: r.fields, beschreibung: r.besch, fotos: await Promise.all(r.files.map(toData)) };
+    const body = { to: r.to, subject: r.subject, text: r.text, kategorie: KAT[r.k].t, felder: r.fields, beschreibung: r.besch, fotos: await Promise.all(r.files.map(toData)) };
     const res = await fetch(CFG.sendUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
     if (!res.ok) throw new Error(res.status);
     done(r, 'server');
@@ -135,22 +155,22 @@ async function sendServer(r) {
 function done(r, via, how) {
   LP.o.hist.unshift({ t: r.t, k: r.k, title: r.obj, urg: r.urg, n: r.files.length, via }); LP.o.hist = LP.o.hist.slice(0, 50); LP.save();
   $('#bAgain').hidden = via === 'server';
-  if (via === 'server') { $('#dTitle').textContent = 'Meldung gesendet'; $('#dText').innerHTML = `<p>Die Meldung ging an <b>${esc(TO)}</b>.</p>`; }
+  if (via === 'server') { $('#dTitle').textContent = 'Meldung gesendet'; $('#dText').innerHTML = `<p>Die Meldung ging an <b>${esc(r.to)}</b>.</p>`; }
   else if (how === 'share') {
     $('#dTitle').textContent = 'Fast fertig';
-    $('#dText').innerHTML = `<ol class="steps"><li>Im Teilen-Menü <b>Mail</b> wählen.</li><li>Bei «An» die Adresse einfügen: <b>${esc(TO)}</b> (ist schon kopiert).</li><li>In der Mail auf <b>Senden</b> tippen.</li></ol><button id="bCopy">Adresse kopieren</button>`;
+    $('#dText').innerHTML = `<ol class="steps"><li>Im Teilen-Menü <b>Mail</b> wählen.</li><li>${r.to ? `Bei «An» die Adresse einfügen: <b>${esc(r.to)}</b> (ist schon kopiert).` : 'Bei «An» den Empfänger eintragen.'}</li><li>In der Mail auf <b>Senden</b> tippen.</li></ol>${r.to ? '<button id="bCopy">Adresse kopieren</button>' : ''}`;
   } else {
     $('#dTitle').textContent = 'Fast fertig';
-    $('#dText').innerHTML = `<p>Die Mail-App ist mit Empfänger, Betreff und Text vorbereitet – dort nur noch auf <b>Senden</b> tippen.</p>` +
+    $('#dText').innerHTML = `<p>${r.to ? 'Die Mail-App ist mit Empfänger, Betreff und Text vorbereitet – dort nur noch auf <b>Senden</b> tippen.' : 'Die Mail-App ist mit Betreff und Text vorbereitet – dort bei «An» den Empfänger eintragen und auf <b>Senden</b> tippen.'}</p>` +
       (r.files.length ? `<p class="mute">Die Fotos wurden heruntergeladen – bitte in der Mail anhängen.</p>` : '');
   }
   show('vDone');
 }
-$('#vDone').addEventListener('click', async e => { if (e.target.closest('#bCopy')) { try { await navigator.clipboard.writeText(TO); msg('Adresse kopiert.'); } catch (err) { msg(TO); } } });
+$('#vDone').addEventListener('click', async e => { if (e.target.closest('#bCopy') && last) { try { await navigator.clipboard.writeText(last.to); msg('Adresse kopiert.'); } catch (err) { msg(last.to); } } });
 $('#bAgain').onclick = () => { if (last) { LP.o.hist.shift(); openMail(last); } };
 $('#bHome').onclick = () => { photos.forEach(p => URL.revokeObjectURL(p.url)); photos = []; home(); };
 
-home();
+home(); mailLaden(8);
 /* Logo: in einer Unterseite → Dashboard, im Dashboard → Startseite */
 $('#aHome').onclick = e => {
   if (!$('#vDash').hidden) return; e.preventDefault();

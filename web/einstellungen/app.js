@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.45.2';
+const VERSION = '1.48.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -90,6 +90,9 @@ function start() {
     if (window.FWPlattform) FWPlattform.setPlanDef(d.exists() ? d.data().radius : null);
     S.planDirty = false; renderPlanR();
   }, e => console.warn('config/plaene', e));
+  // Schadenmeldung: Empfänger pro Rubrik (config/schaden { mail: { fz, al, pa } })
+  F.onSnapshot(F.doc(fs, 'config', 'schaden'), { includeMetadataChanges: true }, d => { if (!d.exists() && d.metadata.fromCache) return; S.smSrv = (d.exists() && d.data().mail) || {}; if (S.tab === 'schaden') renderSchaden(); },
+    e => { console.warn('config/schaden', e); $('#smErr').textContent = 'Adressen laden nicht: ' + (e && e.code === 'permission-denied' ? 'kein Recht dazu.' : (e && (e.code || e.message))); });
   // Maschinist: Umkreis und «nur ein Eintrag» (config/maschinist.auto)
   F.onSnapshot(F.doc(fs, 'ad_state', 'ma-cfg'), d => { if (!d.exists() && d.metadata.fromCache) return; S.okSrv = d.exists() ? d.data() : {}; if (!S.okDirty) renderOk(); }, e => console.warn('ad_state/ma-cfg', e));
   F.onSnapshot(F.doc(fs, 'config', 'maschinist'), d => { if (!d.exists() && d.metadata.fromCache) return; S.maSrv = d.exists() ? d.data().auto || {} : {}; if (!S.maDirty) renderMa(); }, e => console.warn('config/maschinist', e));
@@ -209,7 +212,7 @@ function render() {
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pWerk').hidden = S.tab !== 'werk'; $('#pStart').hidden = S.tab !== 'start'; $('#pHg').hidden = S.tab !== 'hg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
   $('#pWorte').hidden = S.tab !== 'worte'; if (window.FWDiktat) $('#cW').textContent = FWDiktat.parseList(FWDiktat.words()).length || '';
-  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pFb').hidden = S.tab !== 'fahrtenbuch'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pEL').hidden = S.tab !== 'el'; $('#pMa').hidden = S.tab !== 'maschinist'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
+  $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pFb').hidden = S.tab !== 'fahrtenbuch'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pSchaden').hidden = S.tab !== 'schaden'; $('#pEL').hidden = S.tab !== 'el'; $('#pMa').hidden = S.tab !== 'maschinist'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
   $('#pAlarm').hidden = S.tab !== 'alarmstufen'; $('#cA').textContent = window.FWNach ? FWNach.cfg().stufen.length || '' : '';
   $('#pList').hidden = !TAB[S.tab]; $('#pStammMehr').hidden = !TAB[S.tab]; $('#pMuster').hidden = S.tab !== 'muster'; $('#pOffline').hidden = S.tab !== 'offline';
   if (window.FWOffline) { const o = FWOffline.get(); $('#cOff').textContent = o.on ? 'an' : ''; }
@@ -226,6 +229,7 @@ function render() {
   if (S.tab === 'plaene') return renderPlanR();
   if (S.tab === 'teilen') return renderTeilen();
   if (S.tab === 'wiki') return renderWiki();
+  if (S.tab === 'schaden') return renderSchaden();
   if (S.tab === 'el') { renderFl(); renderVo(); return renderRh(); }
   if (S.tab === 'maschinist') { renderMa(); if (!S.okDirty) renderOk(); return; }
   if (S.tab === 'rapport') return renderRap();
@@ -793,6 +797,32 @@ $('#fWiki').addEventListener('submit', async e => {
   const neu = { ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), wiki }; if (!wiki) delete neu.wiki;
   FWPlattform.write(neu); S.pf = FWPlattform.get(); S.wikiDirty = false; renderWiki();
   el.textContent = '✓ Gespeichert: das Wiki heisst jetzt «' + FWPlattform.wiki() + '» (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)'; el.style.color = 'var(--ok)'; msg('Gespeichert');
+});
+/* Schadenmeldung: Empfänger pro Rubrik (Bastian 2026-12-29). Firestore config/schaden { mail: { fz, al, pa }, upd, by }, nur für angemeldete Konten lesbar.
+   Bestehende Regel «config», keine Änderung nötig. Die App Schadenmeldung liest es beim Öffnen. */
+const SM_RUB = { fz: 'Fahrzeug', al: 'Allgemein', pa: 'Persönliche Ausrüstung' };
+function renderSchaden() {
+  const f = $('#fSchaden').elements;
+  if (!S.smDirty) for (const k of Object.keys(SM_RUB)) f[k].value = (S.smSrv && S.smSrv[k]) || '';
+  $('#bSchaden').disabled = !S.user || !S.smSrv;
+}
+$('#fSchaden').addEventListener('input', () => { S.smDirty = true; $('#smErr').textContent = ''; });
+$('#fSchaden').addEventListener('submit', async e => {
+  e.preventDefault(); const el = $('#smErr'), f = e.target.elements, mail = {}; el.style.color = '';
+  if (!fs || !S.user) { el.textContent = 'Nicht gespeichert: bitte zuerst anmelden.'; return; }
+  if (!S.smSrv) { el.textContent = 'Bitte kurz warten, die Daten werden noch geladen …'; return; }
+  if (!navigator.onLine) { el.textContent = 'Nicht gespeichert: keine Internetverbindung.'; return; }
+  for (const [k, t] of Object.entries(SM_RUB)) {
+    const l = f[k].value.split(/[,;\s]+/).filter(Boolean), falsch = l.find(a => !/^[^@<>"'?&]+@[^@<>"'?&]+\.[a-z]{2,}$/i.test(a));
+    if (falsch) { el.textContent = `«${t}»: «${falsch}» ist keine gültige E-Mail-Adresse.`; f[k].focus(); return; }
+    mail[k] = l.join(',');
+  }
+  el.textContent = 'Speichert …';
+  try { await F.setDoc(F.doc(fs, 'config', 'schaden'), { mail, upd: Date.now(), by: S.user.email }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  S.smSrv = mail; S.smDirty = false; renderSchaden();
+  const leer = Object.keys(SM_RUB).filter(k => !mail[k]).map(k => SM_RUB[k]);
+  el.textContent = '✓ Gespeichert' + (leer.length ? '. Noch ohne Empfänger: ' + leer.join(', ') : ''); el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 /* Einsatzpläne: Standard-Distanz (Firestore config/plaene, Recht «Einsatzpläne › Pläne hinzufügen und bearbeiten») */
 let fbEd = null;   // Fahrtenbuch: Fragen + Grenzen (shared/fwfbfragen.js), einmal erstellt, bleibt live
