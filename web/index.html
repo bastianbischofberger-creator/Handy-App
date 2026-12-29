@@ -3799,7 +3799,15 @@
       return b;
     }
     function fwRead() { if (CFG.privat) return null; try { const e = JSON.parse(localStorage.getItem('fw-einsatz')); return e && e.bez ? e : null; } catch (e) { return null; } }
+    // Skizze eines geschlossenen, archivierten oder gelöschten Einsatzes (zentrale Liste config/fw_abschluss, Kopie «fw-abschluss»
+    // auf dem Gerät). Regel Bastian 2026-12-28/29: abgeschlossene Einsätze nur noch im Einsatzarchiv, nicht mehr in den Apps.
+    function fwZu(fw) {
+      if (CFG.privat || !/^fw-\d+$/.test(fw || '')) return false;
+      let abs = {}; try { abs = JSON.parse(localStorage.getItem('fw-abschluss') || '{}') || {}; } catch (e) {}
+      const t = fw.slice(3); return !!(abs['k' + t] || abs['a' + t] || abs['d' + t]);
+    }
     function renderDash() {
+      if (activeId) { const a = findSketch(activeId); if (a && fwZu(a.fw)) { activeId = null; drawing = { symbols: [], lines: [] }; try { localStorage.setItem(STORAGE_KEY, JSON.stringify(drawing)); } catch (e) {} saveIndex(); renderDrawing(); } }   // nicht mehr «aktiv», Karte leer
       const act = activeId && findSketch(activeId), FW = fwRead(), key = FW && 'fw-' + FW.t;
       const fwSk = key && sketches.filter((x) => x.fw === key).sort((a, b) => b.updated - a.updated)[0];
       const tiles = document.getElementById('dTiles'); tiles.innerHTML = '';
@@ -3824,7 +3832,7 @@
           [['Weiterarbeiten →', () => openSketch(act.id)], ['Teilen / Export', () => { openSketch(act.id); shareMenu(); }, true]]);
       }
       const list = document.getElementById('dList');
-      const ss = [...sketches].sort((a, b) => b.updated - a.updated);
+      const ss = sketches.filter((x) => !fwZu(x.fw)).sort((a, b) => b.updated - a.updated), nZu = sketches.length - ss.length;
       list.innerHTML = ss.length ? '' : '<div class="dEmpty">Noch keine Skizzen gespeichert.</div>';
       ss.forEach((x) => {
         const r = document.createElement('div');
@@ -3835,6 +3843,11 @@
         const del = document.createElement('button'); del.className = 'dBtn ghost'; del.textContent = 'Löschen'; del.onclick = () => deleteSketch(x.id);
         r.append(o, rn, del); list.appendChild(r);
       });
+      if (nZu) {
+        const h = document.createElement('div'); h.className = 'dEmpty';
+        h.innerHTML = (nZu === 1 ? 'Die Skizze eines abgeschlossenen Einsatzes ist' : nZu + ' Skizzen abgeschlossener Einsätze sind') + ' nur noch im <a href="archiv/">Einsatzarchiv</a>.';
+        list.appendChild(h);
+      }
     }
     // Neue Skizze direkt für den Einsatz der Startseite
     function startFwSketch(FW) {
@@ -3928,10 +3941,22 @@
         try { elSync.fs = Fm.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(Fm) : Fm.persistentLocalCache({ tabManager: navigator.onLine !== false && Fm.persistentSingleTabManager ? Fm.persistentSingleTabManager({}) : Fm.persistentMultipleTabManager() })) }); } catch (e) { elSync.fs = Fm.getFirestore(app); }
         const auth = Au.getAuth(app);
         // Sync-Status + Kreispfeil im roten Kopf wie in allen Apps (Bastian 2026-12-27); nur Feuerwehr, nie Privat/Polizei
-        if (window.FWSyncKopf) FWSyncKopf.verbinde({ F: Fm, fs: elSync.fs, Au, auth, lokal: () => fwRead() ? '' : 'Nur auf diesem Gerät' });   // ohne Einsatz geht keine Skizze an den Server
-        Au.onAuthStateChanged(auth, (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; apWatch(); zWatch(); ortWatch(); elSyncPush(); });
+        // Grün, sobald angemeldet und verbunden – auch ohne Einsatz (Bastian 2026-12-29: grauer Punkt bei «Synchronisiert» verwirrt)
+        if (window.FWSyncKopf) FWSyncKopf.verbinde({ F: Fm, fs: elSync.fs, Au, auth });
+        Au.onAuthStateChanged(auth, (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; apWatch(); zWatch(); ortWatch(); abschWatch(); elSyncPush(); });
       } catch (e) { elSync.ready = true; elSync.offline = true; elSyncPush(); if (window.FWSyncKopf) FWSyncKopf.kaputt(); }
     }
+    // Zentrale Liste der geschlossenen Einsätze mitlesen: Skizzen abgeschlossener Einsätze verschwinden aus der Übersicht
+    let abschUnsub = null;
+    function abschWatch() {
+      if (abschUnsub || !elSync.user || !elSync.fs || (window.FWDemo && FWDemo.on)) return;
+      const F = elSync.F;
+      abschUnsub = F.onSnapshot(F.doc(elSync.fs, 'config', 'fw_abschluss'), (d) => {
+        try { localStorage.setItem('fw-abschluss', JSON.stringify(d.exists() ? d.data() : {})); } catch (e) {}
+        if (dash.classList.contains('open')) renderDash();
+      }, () => {});
+    }
+    window.addEventListener('storage', (e) => { if ((e.key === 'fw-abschluss' || e.key === 'fw-einsatz') && dash.classList.contains('open')) renderDash(); });
     // Hinweis oben links (gleiches Feld wie die Adresse); jede Art nur einmal, bis das Senden wieder klappt
     function elWarn(kind, main, sub) {
       if (elSync.warned === kind) return; elSync.warned = kind;
