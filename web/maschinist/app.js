@@ -7,13 +7,13 @@
    - config/ma-pos              { <Fahrzeug-ID>: { lat, lng, acc, t, name, by, aus? } } – Ortung, nur solange die Seite offen ist
    - el_einsaetze               aktueller Einsatz (shared/fweinsatz.js, «Der Einsatzleiter gibt den Einsatz vor»)
    - fb_codes                   QR-Code des Fahrzeugs (gleicher Code für Fahrtenbuch und Schadenmeldung)
-   - journale/{Einsatz}.mittel.fz.<Fahrzeug-ID> { ein, war, st, stT, auto } – Statusknöpfe (Ausgerückt / Vor Ort / Einsatzbereit) und
+   - journale/{Einsatz}.mittel.fz.<Fahrzeug-ID> { ein, war, st, stT, auto } – Statusknöpfe (Ausgerückt / Vor Ort) und
                                 automatisch «am Einsatzort» per Ortung (shared/fwmaort.js); Einsatzleiter sieht den Stand in «Mittel», Eintrag mit Zeit ins Journal
    - fahrzeuge[].bp + ad_state/bp-<Fz>-<Fach>   Beladeplan (erfasst in Einstellungen › Fahrzeug bearbeiten)
    - wiki_artikel               Unterlagen = Artikel/PDF mit Kategorie «Maschinisten» (abgelegt nur im Wiki)
    Häkchen der Checklisten bleiben auf dem Gerät (localStorage fw-ma-cl), bis man sie zurücksetzt.
    Recht «checklisten» (Einstellungen › Rollen): Checklisten erstellen, ändern, löschen. Recht «ortung»: Ortung ein-/ausschalten. Recht «status»: Statusknöpfe. */
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const ST = window.FWStamm;
@@ -44,7 +44,7 @@ const VORSCHLAG = [
   { id: 'v-retab', titel: 'Retablierung', fz: [], vorschlag: true, punkte: [
     'Pumpe entleeren (Frostgefahr)', 'Tank füllen', 'Schläuche zählen und ersetzen, nasse Schläuche abgeben',
     'Kupplungen und Armaturen reinigen und prüfen', 'Treibstoff und AdBlue auffüllen', 'Material vollständig? Fehlendes ersetzen',
-    'Schäden melden (Schadenmeldung)', 'Fahrt im Fahrtenbuch erfassen', 'Fahrzeug einsatzbereit melden' ] }
+    'Schäden melden (Schadenmeldung)', 'Fahrt im Fahrtenbuch erfassen', 'Fahrzeug wieder einsatzbereit' ] }
 ];
 
 let F, fs, A, auth;
@@ -166,7 +166,8 @@ function renderLinks() {
 
 /* ---------- Statusknöpfe (Bastian 2026-12-28) ----------
    Schreiben in die Mittelübersicht des Einsatzes (gleich wie Einsatzleiter/Journal, shared/fwmittel.js) und als Eintrag ins Einsatzjournal. */
-const STATI = [['ausgerueckt', 'Ausgerückt'], ['vorort', 'Vor Ort'], ['bereit', 'Einsatzbereit']];
+// Knopf «Einsatzbereit» entfernt (Bastian 2026-12-29); der Status endet mit dem Einsatz
+const STATI = [['ausgerueckt', 'Ausgerückt'], ['vorort', 'Vor Ort']];
 let unJ = null;
 function jWatch(id) {
   if (unJ) { unJ(); unJ = null; } S.jm = null;
