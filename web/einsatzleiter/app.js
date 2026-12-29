@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.69.1';
+const VERSION = '1.69.2';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -1514,11 +1514,13 @@ function renderRap() {
   rpJournal();
 }
 // Erreichte Rapporte ins Journal (Zeit = geplante Uhrzeit). Nur einmal: feste ID + Merker j im Einsatz.
+// Autor (Bastian 2026-12-29): wer auf «Rapport starten» tippt (rpStartJ, Merker js). Startet ihn niemand von Hand,
+// kommt der Eintrag zur Uhrzeit von selbst mit «System»; ein späterer Start von Hand ersetzt ihn (gleiche ID).
 function rpJournal() {
   if (!S.E || S.E.closed || !S.key) return;
-  const now = Date.now(), faellig = rapList().filter(r => r.t <= now && !r.j); if (!faellig.length) return;
+  const now = Date.now(), faellig = rapList().filter(r => r.t <= now && !r.j && !r.js); if (!faellig.length) return;
   jEnsure();
-  faellig.forEach(r => F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', 'rap-' + r.id), { id: 'rap-' + r.id, t: r.t, text: 'Rapport: ' + rpJText(r), src: 'rapport', who: r.by || who(), dev: NAME, created: r.t }).catch(soft));
+  faellig.forEach(r => F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', 'rap-' + r.id), { id: 'rap-' + r.id, t: r.t, text: 'Rapport: ' + rpJText(r), src: 'rapport', who: 'System', dev: NAME, created: r.t }).catch(soft));
   const ids = new Set(faellig.map(r => r.id));
   upd({ rap: (S.E.rap || []).map(r => r && ids.has(r.id) ? { ...r, j: true } : r) });
 }
@@ -1576,6 +1578,9 @@ $('#elwz') && $('#elwz').addEventListener('click', e => {
   if (r === 'start') {
     const R = rapList().find(x => x.id === (ezWahl || ($('#ezSel') || {}).value)); if (!R) return;
     const args = ['rplive', { id: R.id, idx: 0, start: now, by: who(), upd: now }, 'elwz', F.deleteField()];
+    // Erster Start von Hand: Journaleintrag mit dem Namen dieser Person (ersetzt einen schon gekommenen «System»-Eintrag)
+    if (!R.js) { jEnsure(); F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', 'rap-' + R.id), { id: 'rap-' + R.id, t: now, text: 'Rapport: ' + rpJText(R), src: 'rapport', who: who(), dev: NAME, created: now }).catch(soft);
+      args.push('rap', (S.E.rap || []).map(x => x && x.id === R.id ? { ...x, j: true, js: true } : x)); }
     // Noch keine Folien vorbereitet: Vorschlag aus der Vorlage (wie in der App «Rapporte»)
     if (!ezFolien(R.id).length && window.FWRapport) args.push(new F.FieldPath('rpf', R.id), { folien: FWRapport.neu(R.art), upd: now, by: who() });
     return ezSet(args);
@@ -1630,7 +1635,7 @@ $('#dRp').querySelector('form').addEventListener('submit', e => {
   if (t <= Date.now() && !confirm(`${hm(t)} ist schon vorbei. Den Rapport trotzdem eintragen? Er kommt dann sofort ins Journal.`)) { e.preventDefault(); return; }
   const L = (S.E.rap || []).filter(r => r && r.id), alt = RP.id && L.find(r => r.id === RP.id);
   if (alt && alt.t <= Date.now()) { e.preventDefault(); return; }   // schon vorbei: nicht mehr verschieben
-  const neu = { id: alt ? alt.id : uid(), art, t, ort, by: who() };
+  const neu = { id: alt ? alt.id : uid(), art, t, ort, by: who(), ...(alt && alt.js ? { j: true, js: true } : {}) };   // schon von Hand gestartet: bleibt so (kein zweiter Journaleintrag)
   upd({ rap: alt ? L.map(r => r.id === alt.id ? neu : r) : [...L, neu] });
   msg(alt ? 'Rapport geändert ✓' : 'Rapport geplant ✓');
 });
