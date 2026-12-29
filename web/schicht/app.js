@@ -1,6 +1,8 @@
 /* Schichtplanung (Brandwache) – Feuerwehr RTL
-   Pläne werden auf diesem Gerät gespeichert. Optional: Plan per QR-Code freigeben,
-   dann tragen sich AdF auf eintragen.html selbst in einen Slot ein (Firebase). */
+   Angemeldet: alle Pläne liegen in Firebase (sp_plaene) und erscheinen auf allen Geräten gleich (Bastian 2026-12-29:
+   «Links sehe ich Brandwache, rechts nicht»). Pläne, die nur auf einem Gerät liegen (früher oder ohne Anmeldung erstellt),
+   lädt das Gerät beim nächsten Verbinden hoch – es geht nichts verloren. Ohne Anmeldung: nur dieses Gerät.
+   Optional: Eintragen per QR-Code öffnen, dann tragen sich AdF auf eintragen.html selbst in einen Slot ein. */
 (function () {
 'use strict';
 const CFG = window.SP_CONFIG || {};
@@ -17,6 +19,8 @@ $('#cNo').onclick = () => $('#dC').close();
 const KEY = 'schicht-db-v1';
 let DB; try { DB = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!DB || !DB.plaene) DB = { plaene: {}, names: [] };
+// Früher hiess «published» = QR-Code erstellt; jetzt = liegt in Firebase. Den QR-Zustand separat merken.
+for (const p of Object.values(DB.plaene)) if (p.published && p.qr === undefined) p.qr = true;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { msg('Speicher auf diesem Gerät ist voll.'); } };
 let cur = null; // aktive Plan-ID
 let wantP = null; // Plan aus dem Link (#p=…), der auf diesem Gerät noch nicht da ist
@@ -29,8 +33,8 @@ tick(); setInterval(() => { tick(); if (cur && !$('#vPlan').hidden) renderSlots(
 /* ---------- Ansichten ---------- */
 function show(v) { for (const id of ['vDash', 'vForm', 'vPlan']) $('#' + id).hidden = id !== v; scrollTo(0, 0); }
 function go(v, id) {
-  if (v === 'plan') { cur = id; location.hash = 'p=' + id; show('vPlan'); renderPlan(); if (P().published) cloudWatch(id); }
-  else { cur = null; cloudUnwatch(); history.replaceState(null, '', location.pathname); show('vDash'); renderDash(); }
+  if (v === 'plan') { cur = id; location.hash = 'p=' + id; show('vPlan'); renderPlan(); namenNeu(); }
+  else { cur = null; history.replaceState(null, '', location.pathname); show('vDash'); renderDash(); }
   renderSync();
 }
 
@@ -190,7 +194,7 @@ $('#bFSave').onclick = () => {
   const f = readForm(); const err = !f.title ? 'Bezeichnung fehlt.' : check(f);
   $('#fErr').textContent = err; if (err) return;
   if (!editId) {
-    const id = uid(); DB.plaene[id] = { ...f, created: Date.now(), eintraege: {}, published: false, offen: false, qr: false, jn: 1 }; save(); hochladen(id); go('plan', id); return;
+    const id = uid(); DB.plaene[id] = { ...f, created: Date.now(), eintraege: {}, published: false, offen: false, qr: false }; save(); if (cloud.user) hochladen(id); go('plan', id); return;
   }
   const p = DB.plaene[editId], test = { ...p, ...f };
   const { next, lost } = umsetzen(p, test);
@@ -237,7 +241,7 @@ const personen = () => { const st = window.FWStamm && FWStamm.read(); return st 
 const perVon = name => { const k = String(name || '').trim().toLowerCase(); return personen().find(x => x.n.toLowerCase() === k) || null; };
 const telVon = name => { const x = perVon(name); return x && cloud.tel && cloud.tel[x.id] || ''; };
 function namenListe() { const s = new Set(); return personen().filter(x => x.n.length > 1 && !s.has(x.n) && s.add(x.n)).slice(0, 500).map(x => ({ n: x.n, x: FWTel.verdeckt(cloud.tel && cloud.tel[x.id]) })); }
-function telNeu() { return Object.values(cloud.kont || {}).map(k => ({ ...k, p: perVon(k.name) })).filter(k => k.p && cloud.tel && FWTel.norm(k.tel) && FWTel.norm(k.tel) !== FWTel.norm(cloud.tel[k.p.id])); }
+function telNeu() { return Object.values((W[cur] || {}).kont || {}).map(k => ({ ...k, p: perVon(k.name) })).filter(k => k.p && cloud.tel && FWTel.norm(k.tel) && FWTel.norm(k.tel) !== FWTel.norm(cloud.tel[k.p.id])); }
 function renderTel() {
   const L = P() && P().published ? telNeu() : [], el = $('#pTel'); el.hidden = !L.length;
   el.innerHTML = L.length ? `<b>Neue Telefonnummern gemeldet</b>` + L.map(k => `<div class="tz"><span><b>${esc(k.p.n)}</b><small>${cloud.tel[k.p.id] ? 'bisher ' + esc(FWTel.fmt(cloud.tel[k.p.id])) + ' → ' : 'neu: '}<b>${esc(FWTel.fmt(k.tel))}</b></small></span><button type="button" class="ok" data-tn="${esc(k.p.id)}">In die Liste übernehmen</button><button type="button" data-tm="${esc(k.p.id)}">Per Mail melden</button></div>`).join('') : '';
@@ -252,14 +256,13 @@ $('#pTel').addEventListener('click', async e => {
 let nlT = null; const nlSig = {};
 function namenNeu() { clearTimeout(nlT); nlT = setTimeout(() => { const id = cur, p = P(); if (!p || !p.published || !p.offen || !cloud.user || !cloud.tel) return; if (nlSig[id] !== JSON.stringify(namenListe())) cloudMeta(id); }, 800); }
 
-const hatQr = p => p.qr !== undefined ? !!p.qr : !!p.published;   // Pläne von vor 1.6.0: veröffentlicht = QR-Code erstellt
 function renderQrBox() {
   $('#bFertig').hidden = !!P().fertig; $('#pSlots').classList.toggle('fertig', !!P().fertig); $('#bEdit').hidden = !!P().fertig;
   const p = P(), el = $('#pQr');
   if (!CFG.firebase) { el.hidden = true; return; } el.hidden = false;
   el.classList.toggle('off', !(p.published && p.offen));
   if (p.fertig) el.innerHTML = `<div><b>Plan abgeschlossen</b><br><span class="mute">${dm(p.fertig)} ${hm(p.fertig)} · Eintragen per QR ist geschlossen.</span></div><button id="bAuf">Wieder öffnen</button>`;
-  else if (!hatQr(p)) el.innerHTML = `<div><b>Optional: AdF tragen sich selbst ein</b><br><span class="mute">QR-Code erstellen – AdF scannen und wählen einen freien Slot.</span></div><button class="ok" id="bPub">QR-Code erstellen</button>`;
+  else if (!p.qr && !p.offen) el.innerHTML = `<div><b>Optional: AdF tragen sich selbst ein</b><br><span class="mute">QR-Code erstellen – AdF scannen und wählen einen freien Slot.</span></div><button class="ok" id="bPub">QR-Code erstellen</button>`;
   else if (p.offen) el.innerHTML = `<div><b>Eintragen per QR ist offen</b><br><span class="mute">Neue Einträge erscheinen hier automatisch.</span></div><button class="ok" id="bQR">QR-Code zeigen</button><button id="bLock">Eintragen schliessen</button>`;
   else el.innerHTML = `<div><b>Eintragen per QR ist geschlossen</b><br><span class="mute">Der QR-Code zeigt den Plan nicht mehr an.</span></div><button id="bUnlock">Wieder öffnen</button>`;
 }
@@ -401,14 +404,14 @@ $('#bPrint').onclick = () => openDruck('plan');
 /* ---------- Löschen ---------- */
 $('#bDel').onclick = () => confirmBox('Plan löschen?', `«${P().title}» mit allen Einträgen löschen? Das kann nicht rückgängig gemacht werden.`, async () => {
   const id = cur, p = P();
-  if (p.published) { if (!cloud.user) return needLogin(() => $('#bDel').click()); try { await cloudDelPlan(id); if (p.jn) journal(p, 'weg', `Brandwache-Plan gelöscht: ${p.title}`); } catch (e) { return msg('Löschen in der Synchronisation fehlgeschlagen.'); } }
+  if (p.published) { if (!cloud.user) return needLogin(() => $('#bDel').click()); try { await cloudDelPlan(id); if (p.jr) jNotiz(id, p, 'weg', `Brandwache gelöscht: ${p.title}`); } catch (e) { return msg('Löschen in der Synchronisation fehlgeschlagen.'); } }
   delete DB.plaene[id]; save(); go('dash'); msg('Plan gelöscht.');
 }, 'Löschen');
 $('#bEdit').onclick = () => openForm(cur);
 $('#bBack').onclick = () => go('dash');
 
 /* ================= QR / Firebase (optional) ================= */
-const cloud = { ready: null, user: null, F: null, fs: null, Au: null, auth: null, unsubs: [], err: '', pending: false };
+const cloud = { ready: null, user: null, F: null, fs: null, Au: null, auth: null, err: '', pending: false };
 const adfUrl = id => new URL('eintragen.html?p=' + encodeURIComponent(id), location.href).href;
 function qrSvg(text, cell) { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag(cell || 8, 2); }
 
@@ -423,14 +426,14 @@ function initCloud() {
     if (window.FWZugriff && FWZugriff.verbinden) await FWZugriff.verbinden(appM, Au).catch(() => {});
     let fs; try { fs = (window.FWFs ? FWFs.init(F, app) : F.initializeFirestore(app, { localCache: (window.FWFs ? FWFs.cache(F) : F.persistentLocalCache({ tabManager: navigator.onLine !== false && F.persistentSingleTabManager ? F.persistentSingleTabManager({}) : F.persistentMultipleTabManager() })) })); } catch (e) { fs = F.getFirestore(app); }
     Object.assign(cloud, { F, fs, Au, auth });
-    await new Promise(res => { let first = true; Au.onAuthStateChanged(auth, u => { cloud.user = u && !u.isAnonymous ? u : null; renderSync(); if (cloud.user && window.FWStamm && !cloud.stamm) { cloud.stamm = FWStamm.watch(F, fs, () => namenNeu()); telWatch(); } if (cloud.user) alleWatch(); if (first) { first = false; res(); } }); });
+    await new Promise(res => { let first = true; Au.onAuthStateChanged(auth, u => { cloud.user = u && !u.isAnonymous ? u : null; renderSync(); if (cloud.user && window.FWStamm && !cloud.stamm) { cloud.stamm = FWStamm.watch(F, fs, () => namenNeu()); telWatch(); } if (cloud.user && cloud.F) setTimeout(syncAll, 0); if (first) { first = false; res(); } }); });
   })();
   cloud.ready.catch(() => { cloud.ready = null; });
   return cloud.ready;
 }
 function telWatch() {
   const { F, fs } = cloud;
-  F.onSnapshot(F.doc(fs, 'config', 'telefone'), d => { cloud.tel = (d.exists() && d.data().nr) || {}; namenNeu(); if (!$('#vForm').hidden) verHolen(); if (cur && P()) { if (cloud.merge) cloud.merge(); else renderPlan(); } }, () => { cloud.tel = cloud.tel || {}; });
+  F.onSnapshot(F.doc(fs, 'config', 'telefone'), d => { cloud.tel = (d.exists() && d.data().nr) || {}; namenNeu(); if (!$('#vForm').hidden) verHolen(); if (cur && P()) { if (W[cur] && W[cur].merge) W[cur].merge(); else renderPlan(); } }, () => { cloud.tel = cloud.tel || {}; });
   F.onSnapshot(F.doc(fs, 'config', 'schaden'), d => { cloud.mailTel = String((d.exists() && d.data().mail && d.data().mail.tel) || ''); }, () => {});
 }
 // Höchstens 3 Sek. auf die Nummern warten, bevor die Namensliste veröffentlicht wird
@@ -445,109 +448,145 @@ $('#bLoginX').onclick = () => { afterLogin = null; $('#dLogin').close(); };
 $('#fLogin').addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target; $('#lErr').textContent = '';
   try { await cloud.Au.signInWithEmailAndPassword(cloud.auth, f.email.value.trim(), f.pw.value); f.pw.value = ''; $('#dLogin').close();
-    const t = afterLogin; afterLogin = null; if (cur && P() && P().published) cloudWatch(cur); t && t(); }
+    const t = afterLogin; afterLogin = null; syncAll(); t && t(); }
   catch (err) { $('#lErr').textContent = /invalid|wrong|user-not-found/.test(err.code || '') ? 'E-Mail oder Passwort falsch.' : 'Anmeldung fehlgeschlagen (' + (err.code || err.message) + ').'; }
 });
 
 const fail = e => { cloud.err = e && e.code === 'permission-denied' ? 'Kein Zugriff – Firestore-Regeln prüfen' : 'Sync-Fehler: ' + (e && (e.code || e.message)); renderSync(); };
 const PD = id => cloud.F.doc(cloud.fs, 'sp_plaene', id);
 const pubMeta = p => ({ title: p.title, ort: p.ort || '', ver: p.ver || '', note: p.note || '', start: p.start, end: p.end, len: p.len, adf: p.adf, req: SP.req(p), offen: !!p.offen, namen: p.offen ? namenListe() : [],
-  eid: p.einsatz ? p.einsatz.el_id || 'fw' + p.einsatz.t : '',   // für das Einsatzdisplay ELW: QR-Code beim richtigen Einsatz (shared/fwelw.js)
-  qr: hatQr(p), fertig: p.fertig || 0, eT: p.einsatz ? p.einsatz.t : 0, eBez: p.einsatz ? p.einsatz.bez || '' : '', jn: p.jn || 0, created: p.created || 0,
-  org: CFG.feuerwehr || '', upd: p.upd || Date.now() });
+  qr: !!(p.qr || p.offen), einsatz: p.einsatz || null, created: p.created || Date.now(), jr: p.jr || 0, fertig: p.fertig || 0, eid: eidVon(p), org: CFG.feuerwehr || '', upd: Date.now() });
+// Einsatz des Plans als eigenes Feld: Widget «Brandwache» (shared/fwwache.js), Einsatzdisplay ELW und Archiv suchen danach
+const eidVon = p => p.einsatz && p.einsatz.t ? p.einsatz.el_id || 'fw' + p.einsatz.t : '';
+const META = ['title', 'ort', 'ver', 'note', 'start', 'end', 'len', 'adf', 'req', 'offen', 'qr', 'einsatz', 'created', 'jr', 'fertig'];
+// Telefon von Hand eingetragener AdF: in «kontakte» (nur Konten lesen es), nach Name – so bleibt es beim Verschieben erhalten
+const telId = name => 'n_' + String(name || '').trim().toLowerCase().replace(/[^a-z0-9äöüéèàç]+/g, '-').slice(0, 60);
+const entDat = e => ({ slot: e.slot, pos: e.pos, name: e.name, src: e.src || 'manuell', t: e.t || Date.now(), ...(e.uid ? { uid: e.uid } : {}) });
 
-/* Seit 1.6.0 ist jeder Plan ab dem Erstellen auf allen Geräten (Bastian 2026-12-29: Widget «Brandwache» im Einsatzleiter und bei der FU).
-   Der QR-Code bleibt freiwillig: erst «QR-Code erstellen» setzt offen = true, vorher sieht ihn ohne Anmeldung niemand. */
-const eint = e => ({ slot: e.slot, pos: e.pos, name: e.name, src: e.src || 'manuell', t: e.t || Date.now(), ...(e.uid ? { uid: e.uid } : {}) });
-function hochladen(id) {
-  const p = DB.plaene[id]; if (!p || p.published || !cloud.user) return; const { F } = cloud;
-  p.published = true; p.upd = Date.now(); if (p.qr === undefined) p.qr = false; save(); nlSig[id] = '';
-  const nein = e => { if (e && e.code === 'permission-denied') { p.published = false; save(); } fail(e); };
-  F.setDoc(PD(id), pubMeta(p)).catch(nein); verWeg(id);
-  for (const [k, e] of Object.entries(p.eintraege)) F.setDoc(F.doc(PD(id), 'eintraege', k), eint(e)).catch(fail);
-  if (p.jn) journal(p, 'auf', `Brandwache-Plan eröffnet: ${dm(p.start)} ${hm(p.start)} bis ${dm(p.end)} ${hm(p.end)}, ${slots(p).length} Schichten à ${dur(p.len)}, ${p.adf} AdF${p.ver ? ', verantwortlich ' + p.ver : ''}`, p.created);
-  if (cur === id) { cloudWatch(id); renderPlan(); }
+/* ---------- Alle Pläne auf allen Geräten ---------- */
+const W = {};   // Plan-ID → Abos auf Einträge und Telefone
+let rT = 0;
+function rerender() { clearTimeout(rT); rT = setTimeout(() => { if (!$('#vDash').hidden) renderDash(); else if (cur && !$('#vPlan').hidden && P()) renderPlan(); else if (cur && !P() && !$('#vPlan').hidden) go('dash'); renderSync(); }, 60); }
+function watchPlan(id) {
+  if (W[id] || !cloud.user || hoch[id]) return; const { F } = cloud, w = W[id] = { ents: null, tels: {}, kont: {}, un: [] };
+  // Telefon: selbst gemeldete Nummer dieses AdF, von Hand eingetragene, sonst aus der Liste (Einstellungen › Personen)
+  const telE = e => { const k = e.uid && w.kont[e.uid]; return (k && k.tel && (!k.name || k.name === e.name) && k.tel) || w.tels[telId(e.name)] || telVon(e.name); };
+  const merge = () => {
+    const p = DB.plaene[id]; if (!p || !w.ents) return; const next = {};
+    for (const d of w.ents) { const e = d.data(), old = p.eintraege[d.id]; next[d.id] = { ...e, tel: telE(e) || (old && old.name === e.name && old.tel) || '' }; }
+    p.eintraege = next; save(); rerender();
+  };
+  w.merge = merge;
+  w.un.push(F.onSnapshot(F.collection(PD(id), 'eintraege'), { includeMetadataChanges: true }, q => { w.ents = q.docs; if (id === cur) cloud.pending = q.metadata.hasPendingWrites; cloud.err = ''; merge(); }, fail));
+  w.un.push(F.onSnapshot(F.collection(PD(id), 'kontakte'), q => { w.tels = {}; w.kont = {}; q.docs.forEach(d => { const k = d.data(), p = DB.plaene[id]; if (d.id === '_ver') { if (p && k.name === p.ver) p.verTel = k.tel || ''; } else if (d.id.startsWith('n_')) w.tels[d.id] = k.tel || ''; else w.kont[d.id] = k; }); merge(); }, fail));
 }
+function unwatchPlan(id) { if (W[id]) { W[id].un.forEach(u => u()); delete W[id]; } }
+const hoch = {}, demo = () => !!(window.FWDemo && FWDemo.on);   // Demo: eigene Pläne weder hochladen noch entfernen
 // Telefon des Verantwortlichen nur im geschützten Teil (kontakte/_ver, nur für angemeldete Konten lesbar), nie im öffentlichen Plan
-function verWeg(id) { const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; cloud.F.setDoc(cloud.F.doc(PD(id), 'kontakte', '_ver'), { name: p.ver || '', tel: p.verTel || '', t: Date.now() }).catch(fail); }
-async function publish() {
-  const id = cur, p = P();
-  await needLogin(async () => { hochladen(id); await telBereit(); p.qr = true; p.offen = true; save(); cloudMeta(id); renderPlan(); openQR(); });
+const verDat = p => ({ name: p.ver || '', tel: p.verTel || '', t: Date.now() });
+function verWeg(id) { const p = DB.plaene[id]; if (p && p.published && cloud.user) cloud.F.setDoc(cloud.F.doc(PD(id), 'kontakte', '_ver'), verDat(p)).catch(fail); }
+// Plan, der nur auf diesem Gerät liegt, mit allen Einträgen und Telefonen hochladen
+async function hochladen(id) {
+  const p = DB.plaene[id]; if (!p || !cloud.user || hoch[id]) return; hoch[id] = 1;
+  const { F, fs } = cloud, ents = Object.entries(clone(p.eintraege || {}));   // Einträge vorher festhalten: das Abo darf sie nicht leeren
+  try {
+    // alles in einem Zug: Plan, Einträge, Telefone (erst danach hört das Gerät auf die Einträge in Firebase)
+    const ops = [[PD(id), pubMeta(p)]];
+    for (const [k, e] of ents) { ops.push([F.doc(PD(id), 'eintraege', k), entDat(e)]); if (e.tel && !e.uid) ops.push([F.doc(PD(id), 'kontakte', telId(e.name)), { name: e.name, tel: e.tel, t: Date.now() }]); }
+    if (p.ver) ops.push([F.doc(PD(id), 'kontakte', '_ver'), verDat(p)]);
+    for (let i = 0; i < ops.length; i += 400) { const b = F.writeBatch(fs); for (const [r, d] of ops.slice(i, i + 400)) b.set(r, d); await b.commit(); }
+    p.published = true; save(); delete hoch[id]; watchPlan(id); journalEintrag(id);
+  } catch (e) { fail(e); } finally { delete hoch[id]; }
 }
-/* Einträge im Journal des Einsatzes: eröffnet, abgeschlossen, wieder geöffnet, gelöscht. Feste Nummer pro Ereignis = nie doppelt. */
-const wer = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
-  if (z) { const ro = z.admin ? 'Administrator' : (z.rolle || ''), n = (z.name || '').trim(), r = n && n !== ro ? (ro ? `${ro} (${n})` : n) : ro; if (r) return r; } return cloud.user ? cloud.user.email.split('@')[0] : 'Schichtplanung'; };
-async function journal(p, art, text, t) {
-  const E = p.einsatz; if (!E || !E.t || !cloud.user) return; const { F, fs } = cloud, eid = E.el_id || 'fw' + E.t, id = `bw-${Object.keys(DB.plaene).find(k => DB.plaene[k] === p) || p._id || cur}-${art}`, ref = F.doc(fs, 'journale', eid), jetzt = Date.now();
-  const holen = r => Promise.race([F.getDoc(r).then(d => d.exists() ? d.data() : {}), new Promise(x => setTimeout(() => x(null), 4000))]).catch(() => null);
-  const J = await holen(ref); if (J && J.closed) return;   // geschlossenes Journal bleibt unverändert
-  if (J && !J.start) F.setDoc(ref, { title: E.bez || '', ort: p.ort || '', el: '', fu: wer(), start: E.t, end: null, closed: false, createdBy: wer(), fw: 'fw-' + E.t }, { merge: true }).catch(() => {});
-  F.setDoc(F.doc(fs, 'journale', eid, 'eintraege', id), { id, t: t || jetzt, text, src: 'schicht', who: wer(), dev: 'Schichtplanung', created: jetzt }).catch(fail);
-}
-function fertig(v) { needLogin(() => {
-  const id = cur, p = P(), s = stats(p); hochladen(id); p.fertig = v ? Date.now() : 0; if (v) p.offen = false; save(); cloudMeta(id); renderPlan();
-  journal(p, (v ? 'zu-' : 'wieder-') + Date.now(), v ? `Brandwache-Plan abgeschlossen: ${s.n} von ${s.tot} Plätzen besetzt` : 'Brandwache-Plan wieder geöffnet'); msg(v ? 'Plan abgeschlossen.' : 'Plan wieder geöffnet.'); }); }
-$('#bFertig').onclick = () => { const s = stats(P()), n = s.tot - s.n; confirmBox('Plan abschliessen?', (n ? `Noch ${n === 1 ? '1 Platz ist' : n + ' Plätze sind'} frei. ` : 'Alle Plätze sind besetzt. ') + 'Danach kann sich niemand mehr eintragen. Wieder öffnen ist möglich.', () => fertig(true), 'Abschliessen'); };
-
-/* Pläne der anderen Geräte: alle, die laufen, kommen oder vor höchstens 3 Tagen zu Ende gingen */
-const TAGE3 = 3 * 86400000, planSubs = {}; let planOff = null;
-const demo = () => !!(window.FWDemo && FWDemo.on);
-function ausCloud(id, d) {
-  const p = DB.plaene[id], t = d.eT || +(/^fw(\d+)$/.exec(d.eid || '') || [])[1] || 0;
-  if (p && !((d.upd || 0) > (p.upd || 0))) { if (!p.published) { p.published = true; } return; }
-  const n = { title: d.title || '', ort: d.ort || '', ver: d.ver || '', note: d.note || '', start: d.start, end: d.end, len: d.len, adf: d.adf, req: d.req || [], offen: !!d.offen, qr: d.qr !== undefined ? !!d.qr : true, fertig: d.fertig || 0, jn: d.jn || 0, upd: d.upd || 0, published: true, created: d.created || d.upd || 0,
-    einsatz: t ? { t, bez: d.eBez || (p && p.einsatz && p.einsatz.bez) || d.title || '', ...(d.eid !== 'fw' + t ? { el_id: d.eid } : {}) } : null };
-  if (!p) DB.plaene[id] = { ...n, verTel: '', eintraege: {} }; else { if (p.ver !== n.ver) p.verTel = ''; Object.assign(p, n); }
-}
-function alleWatch() {
-  if (planOff || !cloud.user) return; const { F, fs } = cloud;
-  if (!demo()) for (const [id, p] of Object.entries(DB.plaene)) if (!p.published && p.end > Date.now()) hochladen(id);
-  planOff = F.onSnapshot(F.query(F.collection(fs, 'sp_plaene'), F.where('end', '>', Date.now() - TAGE3)), { includeMetadataChanges: true }, q => {
-    const da = new Set(); q.docs.forEach(d => { da.add(d.id); if (!d.metadata.hasPendingWrites) ausCloud(d.id, d.data()); });
-    // auf einem anderen Gerät gelöscht (nur mit Antwort vom Server, sonst wäre «offline» = gelöscht)
-    if (!q.metadata.fromCache && !demo()) for (const [id, p] of Object.entries(DB.plaene)) if (p.published && p.upd && !da.has(id) && p.end > Date.now() - TAGE3 + 3600000) { delete DB.plaene[id]; if (cur === id) { go('dash'); msg('Der Plan wurde auf einem anderen Gerät gelöscht.'); } }
-    save();
-    for (const id of Object.keys(planSubs)) if (!da.has(id)) { planSubs[id](); delete planSubs[id]; }
-    da.forEach(id => { if (!planSubs[id] && DB.plaene[id]) planSubs[id] = F.onSnapshot(F.collection(PD(id), 'eintraege'), e => { const p = DB.plaene[id]; if (!p || cur === id) return; const n = {}; e.docs.forEach(x => { const o = p.eintraege[x.id]; n[x.id] = { ...x.data(), tel: (o && o.name === x.data().name && o.tel) || '' }; }); p.eintraege = n; save(); if (!$('#vDash').hidden) renderDash(); }, () => {}); });
-    if (!$('#vDash').hidden) renderDash(); else if (cur && !$('#vPlan').hidden && DB.plaene[cur]) renderPlan();
+function syncAll() {
+  if (!cloud.user || cloud.unAll) return; const { F } = cloud;
+  F.onSnapshot(F.doc(cloud.fs, 'config', 'schicht'), d => { if (!d.exists() && d.metadata.fromCache) return; stdCfg = d.exists() ? { fkt: d.data().fkt, adf: d.data().adf } : {}; try { localStorage.setItem('schicht-std', JSON.stringify(stdCfg)); } catch (e) {} }, () => {});
+  cloud.unAll = F.onSnapshot(F.collection(cloud.fs, 'sp_plaene'), { includeMetadataChanges: true }, q => {
+    const da = new Set();
+    for (const d of q.docs) {
+      const x = d.data(); da.add(d.id); let p = DB.plaene[d.id];
+      if (!p) p = DB.plaene[d.id] = { eintraege: {} };
+      if (x.ver !== undefined && p.ver !== x.ver && p.ver !== undefined) p.verTel = '';
+      for (const k of META) if (x[k] !== undefined) p[k] = x[k];
+      if (!p.einsatz) p.einsatz = null; p.published = true; watchPlan(d.id);
+      // Pläne aus Version 1.4.0 kennen das Feld eid noch nicht: einmal ergänzen
+      if (!q.metadata.fromCache && x.eid === undefined && eidVon(p)) F.setDoc(PD(d.id), { eid: eidVon(p) }, { merge: true }).catch(() => {});
+    }
+    if (!q.metadata.fromCache && !demo()) for (const [id, p] of Object.entries(DB.plaene)) {
+      if (da.has(id)) { journalEintrag(id); continue; }
+      if (p.published) { unwatchPlan(id); delete DB.plaene[id]; }   // auf einem anderen Gerät gelöscht
+      else hochladen(id);                                            // liegt nur hier → hochladen
+    }
+    if (q.docs.length || !q.metadata.fromCache) save();
+    cloud.err = ''; rerender();
     if (wantP && DB.plaene[wantP]) { const w = wantP; wantP = null; if (!cur) go('plan', w); }
   }, fail);
-  F.onSnapshot(F.doc(fs, 'config', 'schicht'), d => { if (!d.exists() && d.metadata.fromCache) return; stdCfg = d.exists() ? { fkt: d.data().fkt, adf: d.data().adf } : {}; try { localStorage.setItem('schicht-std', JSON.stringify(stdCfg)); } catch (e) {} }, () => {});
 }
-async function cloudMeta(id) { const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; await telBereit(); if (DB.plaene[id] !== p) return; nlSig[id] = p.offen ? JSON.stringify(namenListe()) : ''; p.upd = Date.now(); save(); cloud.F.setDoc(PD(id), pubMeta(p)).catch(fail); }
-function cloudPut(id, k, e) { const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; cloud.F.setDoc(cloud.F.doc(PD(id), 'eintraege', k), { slot: e.slot, pos: e.pos, name: e.name, src: 'manuell', t: e.t }).catch(fail); }
+
+/* ---------- Journal: Brandwache zu einem offenen Einsatz eröffnet (Bastian 2026-12-29) ----------
+   Ein Eintrag pro Brandwache (feste ID sp-<Plan>), Autor = wer sie eröffnet (Funktion/Rolle und Name), Zeit = Eröffnung.
+   Nicht bei zentral geschlossenen/archivierten Einsätzen. */
+const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
+  if (z) { const rolle = z.admin ? 'Administrator' : (z.rolle || ''), name = (z.name || '').trim(), r = (name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle); if (r) return r; }
+  return cloud.user && cloud.user.email ? cloud.user.email.split('@')[0] : 'Schichtplanung'; };
+const jrAm = {};
+async function journalEintrag(id) {
+  const p = DB.plaene[id], E = p && p.einsatz; if (!E || !E.t || p.jr || !cloud.user || jrAm[id]) return;
+  let abs = {}; try { abs = JSON.parse(localStorage.getItem('fw-abschluss') || '{}') || {}; } catch (x) {}
+  if (abs['k' + E.t] || abs['a' + E.t]) return;
+  jrAm[id] = 1; const { F, fs } = cloud, jid = E.el_id || 'fw' + E.t, eid = 'sp-' + id, t = p.created || Date.now(), n = slots(p).length;
+  const text = `Brandwache eröffnet: ${p.title} · ${dm(p.start)} ${hm(p.start)} – ${dm(p.end)} ${hm(p.end)} · ${n} Schichten à ${dur(p.len)}, ${p.adf} AdF pro Schicht${p.ver ? ' · verantwortlich ' + p.ver : ''}${p.ort ? ' · ' + p.ort : ''}`;
+  try {
+    const ref = F.doc(fs, 'journale', jid);
+    // Journal des Einsatzes anlegen, falls es noch keines gibt (wie Einsatzleiter/Alarmstufe)
+    try { const d = await Promise.race([F.getDoc(ref), new Promise((_, r) => setTimeout(() => r(new Error('t')), 6000))]);
+      if (!d.exists()) await F.setDoc(ref, { title: E.bez, ort: p.ort || '', el: '', fu: '', start: E.t, end: null, closed: false, createdBy: who(), fw: 'fw-' + E.t }, { merge: true }); } catch (e) {}
+    await F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Schichtplanung', created: t });
+    p.jr = Date.now(); save(); cloudMeta(id);
+  } catch (e) { fail(e); } finally { delete jrAm[id]; }
+}
+// Weitere Einträge zum gleichen Einsatz: abgeschlossen, wieder geöffnet, gelöscht. Ein geschlossenes Journal bleibt unverändert.
+async function jNotiz(id, p, art, text) {
+  const jid = eidVon(p); if (!jid || !cloud.user) return; const { F, fs } = cloud, t = Date.now(), eid = `sp-${id}-${art}`;
+  const J = await Promise.race([F.getDoc(F.doc(fs, 'journale', jid)).then(d => d.exists() ? d.data() : null), new Promise(r => setTimeout(() => r({}), 4000))]).catch(() => ({})); if (!J || J.closed) return;
+  F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Schichtplanung', created: t }).catch(fail);
+}
+/* Plan abschliessen (Bastian 2026-12-29: «sobald Plan abgeschlossen, Journaleintrag»): schliesst auch das Eintragen per QR, wieder öffnen ist möglich */
+function fertig(v) { needLogin(() => {
+  const id = cur, p = P(), s = stats(p); p.fertig = v ? Date.now() : 0; if (v) p.offen = false; save(); if (p.published) cloudMeta(id); else hochladen(id); renderPlan();
+  jNotiz(id, p, (v ? 'zu-' : 'wieder-') + Date.now(), v ? `Brandwache abgeschlossen: ${p.title} · ${s.n} von ${s.tot} Plätzen besetzt` : `Brandwache wieder geöffnet: ${p.title}`); msg(v ? 'Plan abgeschlossen.' : 'Plan wieder geöffnet.'); }); }
+$('#bFertig').onclick = () => { const s = stats(P()), n = s.tot - s.n; confirmBox('Plan abschliessen?', (n ? `Noch ${n === 1 ? '1 Platz ist' : n + ' Plätze sind'} frei. ` : 'Alle Plätze sind besetzt. ') + 'Danach kann sich niemand mehr eintragen. Wieder öffnen ist möglich.', () => fertig(true), 'Abschliessen'); };
+
+/* Plan freigeben: Plan + bisherige Einträge hochladen */
+async function publish() {
+  const id = cur, p = P();
+  await needLogin(async () => {
+    const { F } = cloud; p.offen = true; p.qr = true;
+    try {
+      await telBereit(); nlSig[id] = JSON.stringify(namenListe());
+      await F.setDoc(PD(id), pubMeta(p));
+      if (!p.published) await Promise.all(Object.entries(p.eintraege).map(([k, e]) => F.setDoc(F.doc(PD(id), 'eintraege', k), entDat(e))));
+    } catch (e) { p.offen = false; fail(e); return msg(cloud.err); }
+    p.published = true; save(); verWeg(id); syncAll(); watchPlan(id); renderPlan(); openQR();
+  });
+}
+async function cloudMeta(id) { const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; if (p.offen) await telBereit(); if (DB.plaene[id] !== p) return; nlSig[id] = p.offen ? JSON.stringify(namenListe()) : ''; cloud.F.setDoc(PD(id), pubMeta(p)).catch(fail); }
+function cloudPut(id, k, e) { const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; cloud.F.setDoc(cloud.F.doc(PD(id), 'eintraege', k), { slot: e.slot, pos: e.pos, name: e.name, src: 'manuell', t: e.t }).catch(fail);
+  if (e.tel) cloud.F.setDoc(cloud.F.doc(PD(id), 'kontakte', telId(e.name)), { name: e.name, tel: e.tel, t: Date.now() }).catch(fail); }
 function cloudDel(id, k) { const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; cloud.F.deleteDoc(cloud.F.doc(PD(id), 'eintraege', k)).catch(fail); }
 // Einträge nach einer Planänderung in einem Zug verschieben/entfernen (Selbsteintrag behält uid, damit sich der AdF weiter austragen kann)
 function cloudUmsetzen(id, alt, next) {
   const p = DB.plaene[id]; if (!p || !p.published || !cloud.user) return; const { F, fs } = cloud, R = k => F.doc(PD(id), 'eintraege', k);
   const weg = Object.keys(alt).filter(k => !next[k]), neu = Object.entries(next).filter(([k, e]) => alt[k] !== e && JSON.stringify(alt[k]) !== JSON.stringify(e));
   if (!weg.length && !neu.length) return;
-  const dat = e => ({ slot: e.slot, pos: e.pos, name: e.name, src: e.src || 'manuell', t: e.t || Date.now(), ...(e.uid ? { uid: e.uid } : {}) });
+  const dat = entDat;
   if (F.writeBatch && weg.length + neu.length <= 450) { const b = F.writeBatch(fs); for (const k of weg) b.delete(R(k)); for (const [k, e] of neu) b.set(R(k), dat(e)); b.commit().catch(fail); return; }
   for (const k of weg) F.deleteDoc(R(k)).catch(fail); for (const [k, e] of neu) F.setDoc(R(k), dat(e)).catch(fail);
 }
 async function cloudDelPlan(id) {
   await initCloud(); const { F } = cloud;
   for (const sub of ['eintraege', 'kontakte']) { const q = await F.getDocs(F.collection(PD(id), sub)); await Promise.all(q.docs.map(d => F.deleteDoc(d.ref))); }
-  await F.deleteDoc(PD(id));
-}
-function cloudUnwatch() { cloud.unsubs.forEach(u => u()); cloud.unsubs = []; cloud.kont = {}; cloud.merge = null; }
-async function cloudWatch(id) {
-  cloudUnwatch(); try { await initCloud(); } catch (e) { renderSync(); return; }
-  if (!cloud.user || cur !== id) { renderSync(); return; }
-  const { F } = cloud; let ents = null; namenNeu();
-  // Telefon: von Hand gemeldete Nummer dieses AdF, sonst aus der Liste
-  const tel = e => { const k = e.uid && cloud.kont[e.uid]; return (k && k.tel && (!k.name || k.name === e.name) && k.tel) || telVon(e.name); };
-  const merge = () => {
-    const p = DB.plaene[id]; if (!p || !ents) return;
-    const next = {};
-    for (const d of ents) { const e = d.data(), old = p.eintraege[d.id]; next[d.id] = { ...e, tel: tel(e) || (old && old.name === e.name && old.tel) || '' }; }
-    p.eintraege = next; save(); cloud.err = ''; if (cur === id) renderPlan(); renderSync();
-  };
-  cloud.merge = merge;
-  const o = { includeMetadataChanges: true };
-  cloud.unsubs.push(F.onSnapshot(F.collection(PD(id), 'eintraege'), o, q => { ents = q.docs; cloud.pending = q.metadata.hasPendingWrites; merge(); }, fail));
-  cloud.unsubs.push(F.onSnapshot(F.collection(PD(id), 'kontakte'), q => { cloud.kont = {}; q.docs.forEach(d => { if (d.id !== '_ver') cloud.kont[d.id] = d.data(); else { const p = DB.plaene[id], v = d.data(); if (p && v.name === p.ver && !d.metadata.hasPendingWrites) p.verTel = v.tel || ''; } }); merge(); }, fail));
+  await F.deleteDoc(PD(id)); unwatchPlan(id);
 }
 document.addEventListener('click', e => {
   if (e.target.closest('#bPub')) publish();
@@ -584,7 +623,7 @@ function renderSync() {
 $('#sync').onclick = () => { if (!cloud.user) return needLogin(); if (window.FWSync) FWSync.open({ F: cloud.F, fs: cloud.fs, user: cloud.user.email, onDone: () => { cloud.err = ''; renderSync(); } }); };
 addEventListener('online', renderSync); addEventListener('offline', renderSync);
 // Verbindung gleich beim Öffnen aufbauen, damit der Status stimmt (gemeinsame Anmeldung der Startseite)
-initCloud().then(renderSync, () => { cloud.fail = true; renderSync(); });
+initCloud().then(() => { syncAll(); renderSync(); }, () => { cloud.fail = true; renderSync(); });
 renderSync();
 
 /* ---------- Start ---------- */
