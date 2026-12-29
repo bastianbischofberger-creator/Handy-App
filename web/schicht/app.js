@@ -151,7 +151,8 @@ function openForm(id) {
   // Neue Brandwache: offenen Einsatz direkt übernehmen (änderbar); Bearbeiten: Verknüpfung des Plans behalten
   const E = p ? null : einsatz(); fEinsatz = p ? (p.einsatz || null) : E;
   $('#fName').value = p ? p.title : E ? brandwacheName(E.bez) : ''; $('#fOrt').value = p ? p.ort : E ? (E.adr || '') : '';
-  $('#fVer').value = p ? p.ver : E ? (E.el || '') : ''; $('#fNote').value = p ? p.note : '';
+  $('#fVer').value = p ? p.ver : '';   // immer selbst eintragen, nicht vom Einsatzleiter übernehmen (Bastian 2026-12-29)
+  $('#fNote').value = p ? p.note : '';
   renderEin();
   $('#fStart').value = toLocal(p ? p.start : nextHour); $('#fEnd').value = toLocal(p ? p.end : nextHour + TAG24); fDur = p ? p.end - p.start : TAG24;
   fReq = SP.FKT.map(f => ({ f, n: 0 })); for (const r of SP.req(p)) { const x = fReq.find(y => y.f === r.f); if (x) x.n = r.n; else fReq.push({ f: r.f, n: r.n }); }
@@ -165,7 +166,6 @@ $('#bEinWeg').onclick = () => {
   const E = fEinsatz; fEinsatz = null; renderEin(); if (!E || !E.t || editId) return;
   if ($('#fName').value === brandwacheName(E.bez)) $('#fName').value = '';
   if ($('#fOrt').value === (E.adr || '')) $('#fOrt').value = '';
-  if ($('#fVer').value === (E.el || '')) $('#fVer').value = '';
   $('#fName').focus();
 };
 $('#bFCancel').onclick = () => editId ? go('plan', editId) : go('dash');
