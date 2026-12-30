@@ -2,12 +2,17 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.71.0';
+const VERSION = '1.72.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
-const NAME = FU ? 'Führungsunterstützung' : 'Einsatzleiter', SUB = FU ? 'Dashboard Führungsunterstützer' : 'Übersicht für den Einsatzleiter', ZURUECK = FU ? 'Zurück zur Übersicht' : 'Zurück zum Einsatzleiter';
-if (FU) { const zb = document.querySelector('#dPv [data-v="klein"]'), zf = document.querySelector('#dBi form button'); if (zb) zb.textContent = ZURUECK; if (zf) zf.textContent = ZURUECK;
+/* Ansicht «Offizier» der App Atemschutzüberwachung (web/aso, <html data-modus="aso">, Bastian 2026-12-30): gleiches Programm, KEINE eigene Kachel
+   (Umschalter Überwacher/Offizier oben, shared/fwasansicht.js, Recht asue › offizier), eigene Feld-Anordnung und Notizen. Kein «Einsatz beenden». Trupp antippen = Details + neuer Auftrag (Druck erfassen bleibt beim Überwacher). */
+const ASO = document.documentElement.dataset.modus === 'aso';
+const NEBEN = FU || ASO;   // Dashboard neben dem Einsatzleiter (nicht der Einsatzleiter selbst)
+const NAME = FU ? 'Führungsunterstützung' : ASO ? 'Atemschutzoffizier' : 'Einsatzleiter', SUB = FU ? 'Dashboard Führungsunterstützer' : ASO ? 'Dashboard Atemschutzoffizier' : 'Übersicht für den Einsatzleiter', ZURUECK = NEBEN ? 'Zurück zur Übersicht' : 'Zurück zum Einsatzleiter';
+if (ASO) { const be = document.getElementById('bEnd'); if (be) be.parentNode.hidden = true; }
+if (NEBEN) { const zb = document.querySelector('#dPv [data-v="klein"]'), zf = document.querySelector('#dBi form button'); if (zb) zb.textContent = ZURUECK; if (zf) zf.textContent = ZURUECK;
   /* «Einsatz beenden» können seit 2026-12-26 auch die FU (Bastian): Schritt 1 = beenden, Schritt 2 «Abschliessen & archivieren» macht danach jemand im System */ }
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -92,13 +97,14 @@ function start() {
   if (window.FWOffline && !(window.FWDemo && FWDemo.on)) FWOffline.auto({ F, fs });   // Offlinemodus: Vorrat alle 12 Std. nachladen
   // Einsatzdisplay ELW: solange der Einsatzleiter offen ist, bekommt der Bildschirm im ELW die angewählten Felder (shared/fwelw.js)
   // Auch im FU-Dashboard (Bastian 2026-12-23: die FU steuert den Bildschirm über das Feld «ELW-Bildschirm»)
-  if (window.FWElw && !(window.FWDemo && FWDemo.on)) try { FWElw.sender({ F, fs, onState: st => { S.elwCfg = st.cfg; } }); } catch (e) {}
+  if (window.FWElw && !ASO && !(window.FWDemo && FWDemo.on)) try { FWElw.sender({ F, fs, onState: st => { S.elwCfg = st.cfg; } }); } catch (e) {}
   // Führungsrhythmus: Standard-Intervall aus den Einstellungen
   F.onSnapshot(F.doc(fs, 'config', 'einsatzleiter'), d => { if (!d.exists() && d.metadata.fromCache) return; S.vorOrt = d.exists() ? d.data().vorOrt || null : null; elOrt(); const v = d.exists() ? d.data().rh : null; LP.set('rhdef', [...RH, 0].includes(v) ? String(v) : null);
     // Standard-Anordnung der Felder für die ganze Feuerwehr (Einstellungen › Apps › Einsatzleiter › Felder, Bastian 2026-12-27)
-    if (window.FWFelder && FWFelder.org) { const j = d.exists() ? d.data()[FU ? 'felderFu' : 'felder'] : null; let o = null; try { o = typeof j === 'string' ? JSON.parse(j) : null; } catch (e) {} FWFelder.org(o); } }, soft);
+    if (window.FWFelder && FWFelder.org) { const j = d.exists() ? d.data()[FU ? 'felderFu' : ASO ? 'felderAso' : 'felder'] : null; let o = null; try { o = typeof j === 'string' ? JSON.parse(j) : null; } catch (e) {} FWFelder.org(o); } }, soft);
   // ASÜ-Standard-Stockwerke
-  F.onSnapshot(F.doc(fs, 'config', 'settings'), d => { S.floorsDef = (d.exists() && d.data().floors) || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach'; renderBau(); }, soft);
+  F.onSnapshot(F.doc(fs, 'config', 'settings'), d => { S.floorsDef = (d.exists() && d.data().floors) || 'UG -1, EG, 1. OG, 2. OG, 3. OG, Dach'; S.asSet = d.exists() ? d.data() : {}; renderBau(); }, soft);
+  if (window.FWFunk && $('#funk')) FWFunk.watch(F, fs, v => { S.funk = v; renderFunk(); });
   const FW = fwRead();
   S.auto = true;   // gemerkter Einsatz: nur zeigen, wenn er noch frisch ist (siehe frisch())
   // Der Einsatz, der auf der Startseite dieses Geräts gewählt ist, geht immer direkt auf – auch wenn er älter als 12 Std. ist (Bastian 2026-12-27)
@@ -355,7 +361,7 @@ function elSetzen(n, vorher) {
 }
 // Persönliches Login (nicht Standardlogin): Wer den Einsatz im Einsatzleiter öffnet und noch kein EL eingetragen ist, wird Einsatzleiter
 function elAusKonto() {
-  if (FU || !S.E || S.E.closed || S.E.el || (window.FWDemo && FWDemo.on)) return;
+  if (NEBEN || !S.E || S.E.closed || S.E.el || (window.FWDemo && FWDemo.on)) return;
   let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
   if (z && !z.fktLogin && !z.test && z.name && z.name !== 'Administrator') elSetzen(String(z.name).slice(0, 60), '');
 }
@@ -396,7 +402,7 @@ function elOrt() {
   if (window.FWMaOrt && !EL_ORT.cfgW && F && fs) EL_ORT.cfgW = FWMaOrt.watchCfg(F, fs, () => elOrt());
   const E = elOffen(), cfg = S.vorOrt || {};
   const ank = !!(E && cfg.an !== false && !E.elVorOrt && typeof E.lat === 'number' && typeof E.lng === 'number');
-  const ok = !FU && 'geolocation' in navigator && istEl() && (ank || elPosOk());
+  const ok = !NEBEN && 'geolocation' in navigator && istEl() && (ank || elPosOk());
   if (!ok) { if (EL_ORT.sent && window.FWMaOrt && F && fs) { EL_ORT.sent = false; FWMaOrt.aus(F, fs, 'el', who()); } return elOrtStop(); }
   const wk = S.key || '-';
   if (EL_ORT.watch != null && EL_ORT.key === wk) return;
@@ -471,7 +477,7 @@ function ntOpen(key) {
   if (NT.tm) ntSave(); if (NT.sub) { NT.sub(); NT.sub = null; }
   const ta = $('#ntTxt'); NT.key = key; NT.sav = ''; NT.da = false; ta.value = ''; ntStatus(null); ntKurz();
   if (!key) { NT.ref = null; return; }
-  NT.ref = F.doc(fs, 'journale', key, 'notizen', FU ? 'fu' : 'el');   // Führungsunterstützung: eigene Notizen
+  NT.ref = F.doc(fs, 'journale', key, 'notizen', FU ? 'fu' : ASO ? 'aso' : 'el');   // Führungsunterstützung: eigene Notizen
   NT.sub = F.onSnapshot(NT.ref, d => {
     const v = d.exists() ? d.data() : null, txt = v && typeof v.txt === 'string' ? v.txt : '';
     // Was gerade getippt (und noch nicht gespeichert) wird, nicht überschreiben
@@ -491,7 +497,7 @@ function tBadge(T) {
   const ps = (T.members || []).map(m => m.readings && m.readings.length ? m.readings[m.readings.length - 1].p : null).filter(p => p != null);
   const p = ps.length ? Math.min(...ps) : null, min = T.tIn ? Math.floor((Date.now() - T.tIn) / 60000) : null;
   const M = mayAkt(), drin = T.status === 'innen' || T.status === 'rueckzug', cls = `tb ${T.status}${T.vb ? ' vb' : ''}${T.rett ? ' rett' : ''}${p != null && p < 100 ? ' low' : ''}${drin && ((M && M.tid && M.tid === T.id) || T.inNot) ? ' may' : ''}`;
-  if (FU) return `<span class="${cls}"${T.vb ? ' title="VB-Atemschutz"' : ''}>${T.rett ? '🪓 ' : ''}${T.vb ? '<i class="vbi">VB</i>' : ''}${esc(T.nr)}${p != null ? ` <small>${p} bar</small>` : ''}${min != null && T.status !== 'bereit' ? ` <small>${min}'</small>` : ''}</span>`;
+  if (NEBEN) return `<span class="${cls}"${T.vb ? ' title="VB-Atemschutz"' : ''}>${T.rett ? '🪓 ' : ''}${T.vb ? '<i class="vbi">VB</i>' : ''}${esc(T.nr)}${p != null ? ` <small>${p} bar</small>` : ''}${min != null && T.status !== 'bereit' ? ` <small>${min}'</small>` : ''}</span>`;
   // Einsatzleiter (Bastian 2026-12-25): statt Minuten seit Eingang den Funkkanal und, falls erfasst, den Auftrag
   const auf = [T.auftrag, T.zusatz].filter(Boolean).join(' – ');
   return `<span class="${cls}${auf ? ' mau' : ''}"${auf ? ` title="${esc(auf)}"` : ''}><span class="l1">${T.rett ? '🪓 ' : ''}${T.vb ? '<i class="vbi" title="VB-Atemschutz">VB</i>' : ''}${esc(T.nr)}${p != null ? ` <small>${p} bar</small>` : ''}${T.kanal ? ` <small class="k">${esc(T.kanal)}</small>` : ''}</span>${auf ? `<span class="au">${esc(auf)}</span>` : ''}</span>`;
@@ -514,7 +520,7 @@ function renderMay() {
 setInterval(() => { document.querySelectorAll('[data-may]').forEach(x => { x.textContent = FWMayday.uhr(Date.now() - +x.dataset.may); }); }, 1000);
 function renderBau() {
   const el = $('#bau'); if (!S.E) return;
-  renderMay();
+  renderMay(); renderTrupps(); renderFunk();
   // zugeklappt: neue Trupps / Wechsel blinken leicht; Rückzug oder Atemschutznotfall immer rot im Titel
   if (window.FWFelder) { const v = S.teams.filter(t => !t.hidden), al = v.filter(t => (t.status === 'rueckzug') || ((t.status === 'innen') && (t.inNot || t.fuer)));
     FWFelder.mark('bau', v.map(t => t.nr + ':' + t.status + ':' + (t.stock || '')).sort().join(',') + (mayAkt() ? ':may' : ''), mayAkt() ? 'MAYDAY · ' + FWMayday.wer(mayAkt()) : al.length ? (al.some(t => t.inNot || t.fuer) ? 'Atemschutznotfall' : 'Rückzug') + ' · Trupp ' + al.map(t => t.nr).join(', ') : ''); }
@@ -543,6 +549,117 @@ function renderBau() {
   el.innerHTML = h;
 }
 setInterval(() => { if (S.E && S.teams.length) renderBau(); }, 30000);
+
+/* ---------- Feld «Atemschutztrupps» (Dashboard Atemschutzoffizier, Bastian 2026-12-30) ----------
+   Alle Trupps klein in einer Zeile: Nummer (Farbe wie in der Atemschutzüberwachung), Ort, tiefster Druck, Rückzug in …, Auftrag, Funk.
+   Rückzug / Notfall / Mayday stehen zuoberst. Antippen = Details (Leute, letzte Drücke) und «Neuen Auftrag geben».
+   Gerechnet wie in der Atemschutzüberwachung (config/settings: Rückzugsdruck halber Anfangsdruck oder fest, Verbrauch geschätzt bis gemessen).
+   Den Druck erfasst nur der Atemschutzüberwacher. Der neue Auftrag geht in den Trupp und ins Journal der Atemschutzüberwachung (wie dort). */
+const AS_DEF = { interval: 10, rzMode: 'half', rzFixed: 150, pfeife: 55, defRate: 8, auftraege: 'Absuchen, Brandbekämpfung, Rettung' };
+const asSet = () => ({ ...AS_DEF, ...(S.asSet || {}) });
+const drin = T => T.status === 'innen' || T.status === 'rueckzug';
+const lastP = m => m.readings && m.readings.length ? m.readings[m.readings.length - 1] : null;
+function asCalc(T, now = Date.now()) {   // gleiche Rechnung wie asue/app.js mCalc/tCalc
+  const st = asSet(), ms = (T.members || []).filter(m => m.readings && m.readings.length);
+  if (!ms.length || !drin(T)) return null;
+  let best = null;
+  for (const m of ms) {
+    const r = m.readings, a = r[0], b = r[r.length - 1]; let rate = +st.defRate || 8;
+    if (r.length > 1) { const d = (b.t - a.t) / 60000; if (d >= 0.5 && a.p > b.p) rate = (a.p - b.p) / d; }
+    const rz = Math.max(Math.round(st.rzMode === 'fixed' ? +st.rzFixed : (m.p0 || a.p) / 2), +st.pfeife || 55);
+    const tRz = b.t + Math.max(0, b.p - rz) / rate * 60000;
+    const est = Math.max(0, Math.round(b.p - rate * (now - b.t) / 60000));
+    if (!best || tRz < best.tRz) best = { tRz }; best.min = Math.min(best.min ?? 1e9, est);
+  }
+  const lr = Math.max(...ms.map(m => lastP(m).t));
+  return { ...best, check: lr + (+st.interval || 10) * 60000 };
+}
+const tNot = T => drin(T) && (T.inNot || (mayAkt() && mayAkt().tid === T.id));
+const tName = T => (T.vb ? 'VB-Atemschutz ' : T.rett ? 'Rettungstrupp ' : 'Trupp ') + T.nr;
+const aufTx = T => [T.auftrag, T.zusatz].filter(Boolean).join(' – ');
+function tNr(T) { return `<span class="trn ${T.status}${T.vb ? ' vb' : ''}${T.rett ? ' rett' : ''}${tNot(T) ? ' may' : ''}">${T.rett ? '🪓' : ''}${T.vb ? '<i>VB</i>' : ''}${esc(T.nr)}</span>`; }
+function renderTrupps() {
+  const el = $('#trupps'); if (!el || !S.E) return;
+  const n = $('#trN');
+  if (!S.asue) { if (n) n.hidden = true; el.innerHTML = `<p class="empty">${S.lade.has('asue') ? 'Atemschutzüberwachung wird geladen …' : 'Noch keine Atemschutzüberwachung zu diesem Einsatz. Sie beginnt, sobald der Atemschutzüberwacher den Einsatz öffnet.'}</p>`; return; }
+  const now = Date.now(), vis = S.teams.filter(t => !t.hidden), nr = (a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true });
+  const rang = T => tNot(T) ? 0 : T.status === 'rueckzug' ? 1 : T.status === 'innen' ? 2 : 3;
+  const ein = vis.filter(drin).sort((a, b) => rang(a) - rang(b) || nr(a, b)), ber = vis.filter(t => t.status === 'bereit').sort(nr), dr = vis.filter(t => t.status === 'draussen').sort(nr);
+  if (n) { n.hidden = false; n.textContent = `${ein.length} im Einsatz · ${ber.length} bereit`; }
+  const zeile = T => {
+    const k = asCalc(T, now), ps = (T.members || []).map(lastP).filter(Boolean).map(x => x.p), p = k ? k.min : ps.length ? Math.min(...ps) : null;   // im Einsatz geschätzt wie in der Überwachung (≈)
+    const rz = !drin(T) ? '' : T.status === 'rueckzug' ? '<b class="trw">Rückzug läuft</b>' : k ? (k.tRz <= now ? '<b class="trw">Rückzug fällig</b>' : `<span>Rückzug in <b>${Math.max(0, Math.round((k.tRz - now) / 60000))}'</b></span>`) : '';
+    const seit = drin(T) && T.tIn ? `seit ${Math.floor((now - T.tIn) / 60000)}'` : '';
+    const fae = k && k.check <= now && T.status === 'innen' ? '<span class="trf">Druck fällig</span>' : '';
+    return `<button type="button" class="tr ${T.status}${tNot(T) ? ' not' : ''}" data-tr="${esc(T.id)}">${tNr(T)}<span class="tro">${esc(T.stock || (drin(T) ? 'ohne Ort' : T.status === 'bereit' ? 'bereit' : 'draussen'))}</span>`
+      + `<span class="trp${p != null && p < 100 ? ' low' : ''}">${p != null ? `${k ? '≈' : ''}<b>${p}</b> bar` : ''}</span><span class="trz">${rz}${seit ? `<small>${seit}</small>` : ''}${fae}</span>`
+      + `<span class="tra">${tNot(T) ? '<b class="trnot">NOTFALL</b> ' : ''}${esc(aufTx(T) || 'Kein Auftrag')}</span><span class="trk">${esc(T.kanal || '')}</span></button>`;
+  };
+  let h = '';
+  if (ein.length) h += `<div class="trg">Im Einsatz</div>` + ein.map(zeile).join('');
+  if (ber.length) h += `<div class="trg">Bereit</div>` + ber.map(zeile).join('');
+  if (dr.length) h += `<div class="trg">Draussen</div><div class="trdr">${dr.map(T => `<button type="button" class="trc" data-tr="${esc(T.id)}">${tNr(T)}</button>`).join('')}</div>`;
+  el.innerHTML = h || '<p class="empty">Noch keine Trupps erfasst.</p>';
+  if (window.FWFelder) FWFelder.mark('trupps', vis.map(t => t.nr + ':' + t.status + ':' + (t.stock || '') + ':' + aufTx(t)).sort().join(','), ein.some(tNot) ? 'Atemschutznotfall' : ein.some(t => t.status === 'rueckzug') ? 'Rückzug · Trupp ' + ein.filter(t => t.status === 'rueckzug').map(t => t.nr).join(', ') : '');
+  if ($('#dTr').open) trDetail();
+}
+setInterval(() => { if (S.E && $('#trupps') && S.teams.length) renderTrupps(); }, 15000);
+// Darf diese Rolle einen Auftrag geben? = Trupps bearbeiten in der Atemschutzüberwachung (das prüft auch der Server)
+const darfAuf = () => { try { return !window.FWZugriff || FWZugriff.darf('asue', 'trupps:bearbeiten'); } catch (e) { return true; } };
+const TR = { id: null, auf: '' };
+function trDetail() {
+  const T = S.teams.find(t => t.id === TR.id), d = $('#dTr'); if (!T) { d.close(); return; }
+  const now = Date.now(), k = asCalc(T, now), ST = { innen: 'im Einsatz', rueckzug: 'Rückzug', bereit: 'bereit', draussen: 'draussen' };
+  $('#trT').innerHTML = `${tNr(T)} ${esc(tName(T))} <small>${esc(ST[T.status] || T.status)}${tNot(T) ? ' · NOTFALL' : ''}</small>`;
+  const inf = [['Ort', T.stock || '–'], ['Funk', T.kanal || '–'], ['Eingang', T.tIn ? hm(T.tIn) + (drin(T) ? ` (seit ${Math.floor((now - T.tIn) / 60000)}')` : '') : '–'],
+    ['Rückzug', !drin(T) ? '–' : T.status === 'rueckzug' ? 'läuft' : k ? hm(k.tRz) + (k.tRz > now ? ` (in ${Math.round((k.tRz - now) / 60000)}')` : ' (fällig)') : '–'],
+    ['Nächste Druckkontrolle', k && T.status === 'innen' ? hm(k.check) + (k.check <= now ? ' (fällig)' : '') : '–']];
+  $('#trI').innerHTML = inf.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('');
+  const st = asSet(), schaetz = m => { const r = m.readings || [], a = r[0], b = r[r.length - 1]; if (!b || !drin(T)) return null; let rate = +st.defRate || 8; if (r.length > 1) { const d = (b.t - a.t) / 60000; if (d >= 0.5 && a.p > b.p) rate = (a.p - b.p) / d; } return Math.max(0, Math.round(b.p - rate * (now - b.t) / 60000)); };
+  $('#trM').innerHTML = (T.members || []).map(m => { const l = lastP(m), e = schaetz(m), v = e != null ? e : l ? l.p : null; return `<li><span>${esc(m.name || 'ohne Namen')}</span><b class="${v != null && v < 100 ? 'low' : ''}">${v != null ? (e != null ? '≈' : '') + v + ' bar' : '–'}</b><small>${l ? (e != null ? 'gemessen ' + l.p + ' um ' : 'gemessen ') + hm(l.t) : ''}</small></li>`; }).join('') || '<li class="empty">Keine Leute erfasst.</li>';
+  $('#trA').textContent = aufTx(T) || 'Kein Auftrag erfasst';
+  const kann = darfAuf() && !S.E.closed && T.status !== 'draussen';
+  $('#trNeu').hidden = !kann; $('#trNo').hidden = kann || T.status === 'draussen';
+  $('#trNo').textContent = S.E.closed ? 'Einsatz ist beendet.' : 'Deine Rolle darf keinen Auftrag geben (Recht in Einstellungen › Rollen).';
+}
+function trChips() {
+  const l = String(asSet().auftraege || '').split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+  $('#trC').innerHTML = l.map(a => `<button type="button" data-a="${esc(a)}" class="${TR.auf === a ? 'on' : ''}">${esc(a)}</button>`).join('');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-tr]'); if (!b || !b.closest('#trupps')) return;
+  const T = S.teams.find(t => t.id === b.dataset.tr); if (!T) return;
+  TR.id = T.id; TR.auf = ''; $('#trF').reset(); trChips(); trDetail(); $('#dTr').showModal();
+});
+$('#trC') && $('#trC').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; TR.auf = TR.auf === b.dataset.a ? '' : b.dataset.a; trChips(); });
+$('#trF') && $('#trF').addEventListener('submit', e => {
+  if (e.submitter && e.submitter.value === 'zu') return;
+  e.preventDefault();
+  const T = S.teams.find(t => t.id === TR.id); if (!T || !S.asue || !darfAuf()) return;
+  const frei = $('#trF').elements.frei.value.trim(), zusatz = $('#trF').elements.zusatz.value.trim().slice(0, 120);
+  const auftrag = (TR.auf || frei).slice(0, 120);
+  if (!auftrag) { msg('Zuerst einen Auftrag wählen oder schreiben'); return; }
+  if (auftrag === (T.auftrag || '') && zusatz === (T.zusatz || '')) { $('#dTr').close(); return; }
+  const alt = aufTx(T) || 'kein Auftrag', neu = [auftrag, zusatz].filter(Boolean).join(' – '), now = Date.now(), lid = uid();
+  F.updateDoc(F.doc(fs, 'einsaetze', S.asue.id, 'teams', T.id), { auftrag, zusatz }).catch(fail);
+  F.setDoc(F.doc(fs, 'einsaetze', S.asue.id, 'log', lid), { t: now, text: `${tName(T)}: Auftrag geändert von «${alt}» zu «${neu}»`, dev: who() || NAME }).catch(fail);
+  T.auftrag = auftrag; T.zusatz = zusatz; renderTrupps();
+  msg('Neuer Auftrag für ' + tName(T) + ' ✓'); $('#dTr').close();
+});
+
+/* ---------- Feld «Funkkanäle» (gemeinsame Liste aus der App Funkkanäle, shared/fwfunk.js) ----------
+   Zu jedem Kanal stehen die Trupps, die ihn gerade benutzen (Funk im Trupp gleich wie Kanalname oder -nummer). */
+function renderFunk() {
+  const el = $('#funk'); if (!el || !window.FWFunk) return;
+  const l = FWFunk.alle(S.funk || undefined), ein = S.teams.filter(t => !t.hidden && t.kanal && t.status !== 'draussen');
+  const norm = x => String(x || '').toLowerCase().replace(/^k(anal)?\s*/, '').replace(/\s+/g, '');
+  const trOf = c => ein.filter(t => [c.name, c.nr].filter(Boolean).some(v => norm(v) === norm(t.kanal)));
+  const frei = ein.filter(t => !l.some(c => trOf(c).includes(t)));
+  let h = l.map(c => { const ts = trOf(c); return `<li class="${ts.length ? 'on' : ''}"><span><b>${esc(c.name)}</b>${c.nr ? ` <small>${esc(c.nr)}</small>` : ''}<small class="fz">${esc([c.netzName, c.zweck].filter(Boolean).join(' · '))}</small></span><span class="ft">${ts.map(tNr).join('')}</span></li>`; }).join('');
+  const fk = [...new Set(frei.map(t => t.kanal))];
+  h += fk.map(k => `<li class="on"><span><b>${esc(k)}</b><small class="fz">Funk aus der Atemschutzüberwachung</small></span><span class="ft">${frei.filter(t => t.kanal === k).map(tNr).join('')}</span></li>`).join('');
+  el.innerHTML = h ? `<ul class="fkl">${h}</ul>` : '<p class="empty">Noch keine Funkkanäle eingetragen (App «Funkkanäle»).</p>';
+}
 
 /* ---------- Einsatzdokumente ---------- */
 /* Favoriten (Bastian 2026-12-23): Stern pro PDF, gilt nur für diesen Einsatz (Feld «fav» im Einsatz, alle Geräte, auch FU).
@@ -1203,7 +1320,7 @@ function drawMap() {
     lay = L.layerGroup().addTo(map);
     if (window.FWKarte) FWKarte.wisch(map);   // iPad: ein Finger scrollt die Seite, zwei Finger bewegen die Lage (Bastian 2026-12-25)
     // Werkleitungen (Wasser / Hydranten, Gas) vom Geoportal, einzeln einblendbar, nur anzeigen (shared/fwwerk.js)
-    if (window.FWWerk) FWWerk.control(map, { app: document.documentElement.dataset.modus === 'fu' ? 'fu' : 'einsatzleiter',
+    if (window.FWWerk) FWWerk.control(map, { app: FU ? 'fu' : ASO ? 'aso' : 'einsatzleiter',
       klick: ev => !(ev.originalEvent && ev.originalEvent.target && ev.originalEvent.target.closest && ev.originalEvent.target.closest('path,.leaflet-marker-icon,.leaflet-control')) });
     if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe($('#map'));   // Feld grösser / kleiner
     map.on('zoomend', () => { if (S.lk || S.ap) drawMap(); });   // Symbole der Skizze wachsen mit dem Zoom
@@ -1416,7 +1533,7 @@ $('#apUndo').onclick = () => { const p = AE.pend.rettungsachse; if (!p || !p.pts
 $('#apDel').onclick = () => { if (!AE.sel) return; AE.pend[AE.sel] = { t: Date.now(), by: who(), del: true }; AE.axNew = false; apUi(); };
 // «Zurück zum Einsatzleiter»: Ist noch etwas nicht gespeichert, zuerst nachfragen (Bastian 2026-12-23)
 function apZurueck() {
-  if (Object.keys(AE.pend).length && !confirm('Es gibt noch nicht gespeicherte Absprachepunkte.\n\nOK = verwerfen und ' + (FU ? 'zurück zur Übersicht' : 'zurück zum Einsatzleiter') + '\nAbbrechen = hier bleiben (dann «Speichern» antippen)')) return;
+  if (Object.keys(AE.pend).length && !confirm('Es gibt noch nicht gespeicherte Absprachepunkte.\n\nOK = verwerfen und ' + (NEBEN ? 'zurück zur Übersicht' : 'zurück zum Einsatzleiter') + '\nAbbrechen = hier bleiben (dann «Speichern» antippen)')) return;
   $('#dAp').close();
 }
 $('#apCancel').onclick = apZurueck;
@@ -1706,7 +1823,7 @@ if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.sty
 let felderSub = false;
 function felderCloud() {
   if (felderSub || !S.user || !S.user.email || !window.FWFelder) return; felderSub = true;
-  const ref = F.doc(fs, 'config', (FU ? 'fu_felder_' : 'el_felder_') + S.user.email.toLowerCase());
+  const ref = F.doc(fs, 'config', (FU ? 'fu_felder_' : ASO ? 'aso_felder_' : 'el_felder_') + S.user.email.toLowerCase());
   F.onSnapshot(ref, d => { if (d.exists()) { try { FWFelder.remote(JSON.parse(d.data().d)); } catch (e) {} } }, soft);
   let t = null;
   FWFelder.cloud({ save: L => { clearTimeout(t); t = setTimeout(() => F.setDoc(ref, { d: JSON.stringify(L), t: L.t }).catch(soft), 800); } });

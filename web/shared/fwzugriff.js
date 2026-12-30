@@ -34,7 +34,9 @@
       { id: 'trupps', name: 'Trupps und Überwachung (Bearbeiten: inkl. Stockwerke im Gebäude und Atemschutznotfall; Ansehen: inkl. Journal als PDF)', stufen: true, standard: 'bearbeiten' },
       { id: 'gebaeude', name: 'Gebäudeansicht ansehen (auch allein, z. B. für FU)', standard: true },
       { id: 'einsatz', name: 'Einsatz eröffnen und abschliessen', standard: true },
-      { id: 'einstellungen', name: 'Einstellungen der App ändern (Grunddaten, Personal)', standard: true } ] },
+      { id: 'einstellungen', name: 'Einstellungen der App ändern (Grunddaten, Personal)', standard: true },
+      // Ansicht «Offizier» (web/aso, Bastian 2026-12-30): Umschalter Überwacher / Offizier oben in der App. Neuer Auftrag braucht zusätzlich «Trupps … Bearbeiten».
+      { id: 'offizier', name: 'Atemschutzoffizier: Knopf zum Wechseln Überwacher / Offizier sehen (Dashboard mit Feldern; mit «Trupps» Bearbeiten auch Trupps einen neuen Auftrag geben)', standard: false } ] },
     // Rechte mit «stufen»: pro Bereich kein Zugriff / Ansehen / Bearbeiten (gespeichert als 'bereich:sehen' oder 'bereich:bearbeiten').
     // standard = was gilt, solange eine Rolle für diese App noch keine Häkchen gespeichert hat (und was bei neuen Häkchen vorgewählt ist).
     { id: 'mehrfach', name: 'Mehrfachereignisse', path: 'mehrfach', rechte: [
