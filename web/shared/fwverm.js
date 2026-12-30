@@ -3,7 +3,7 @@
    Gross die Zahl der noch Vermissten, darunter die vermuteten Orte mit Anzahl. − / + passt eine Gruppe schnell an,
    «Gefunden» hakt eine Gruppe (oder einen Teil davon) ab. «Noch nicht erfasst» ist etwas anderes als «0 vermisst»
    («Keine Vermissten» bestätigt das ausdrücklich). Bewusst keine Namen und keine Gesundheitsangaben.
-   Jede Änderung kommt ins Journal (opts.log); Prio nur, wenn neue Vermisste dazukommen.
+   Jede Änderung kommt ins Journal (opts.log(text, prio, pa)), immer als Prio-Meldung: pa 'verm' oder 'gef' (eigene Farben, Einstellungen › Plattform).
    Speicher: journale/{Journal-ID}/vermisste/{id} = { id, n, ort, t, by, upd, gef: { t, by } | null }
              journale/{Journal-ID}/vermisste/keine = { keine: true, t, by }   («Keine Vermissten» bestätigt)
    Wird nicht über «Einsatzdaten teilen» an Dritte gegeben.
@@ -111,7 +111,8 @@
     const offen = () => offenL().reduce((s, g) => s + g.n, 0);
     const gefN = () => gefL().reduce((s, g) => s + g.n, 0);
     const tot = () => { const n = offen(); return n ? ` – total ${n} vermisst` : ' – keine Vermissten mehr'; };
-    const log = (t, prio) => o.log(t, !!prio);
+    // Alle Einträge sind Prio-Meldungen (Bastian 2026-12-30), mit eigener Farbe: pa 'verm' (vermisst) oder 'gef' (gefunden / keine)
+    const log = (t, pa) => o.log(t, true, pa || 'verm');
     const nur = () => { if (o.msg) o.msg('Einsatz beendet – nur noch ansehen.'); };
 
     const GR = '<button type="button" class="gr" data-a="gross" aria-label="Vermisste erfassen und anpassen">Erfassen</button>';
@@ -143,7 +144,7 @@
       const g = { id: uid(), n: nVal(), ort: oIn.value.trim().slice(0, OMAX), t: Date.now(), by: o.who(), gef: null };
       L = [...L, g]; put(g);
       if (keine) { keine = null; F.deleteDoc(ref(KEINE)).catch(fail); }
-      log(`Vermisst: ${P(g.n)}${g.ort ? ' · vermutet: ' + g.ort : ''}${tot()}`, true);
+      log(`Vermisst: ${P(g.n)}${g.ort ? ' · vermutet: ' + g.ort : ''}${tot()}`);
       nIn.value = 1; oIn.value = ''; render(); if (o.msg) o.msg('Vermisste erfasst ✓');
     }
     q('[data-a="add"]').onclick = add;
@@ -153,14 +154,14 @@
       if (!e.target.closest('[data-a="keine"]')) { if (klein()) gross(false); return; }
       if (!jid) return; if (zu) return nur();
       keine = { keine: true, t: Date.now(), by: o.who() };
-      F.setDoc(ref(KEINE), keine).catch(fail); log('Keine vermissten Personen gemeldet'); render();
+      F.setDoc(ref(KEINE), keine).catch(fail); log('Keine vermissten Personen gemeldet', 'gef'); render();
     });
 
     // − / + : sofort speichern, Journal nach 4 s Ruhe (ein Eintrag «2 → 4»)
     function flush(id) {
       const p = pend[id]; if (!p) return; clearTimeout(p.tm); delete pend[id];
       const g = L.find(x => x.id === id); if (!g || g.n === p.von) return;
-      log(`Vermisste angepasst: ${ortT(g)} ${p.von} → ${g.n}${tot()}`, g.n > p.von);
+      log(`Vermisste angepasst: ${ortT(g)} ${p.von} → ${g.n}${tot()}`);
     }
     const flushAll = () => Object.keys(pend).forEach(flush);
     function step(g, d) {
@@ -184,7 +185,7 @@
       const f = { t: Date.now(), by: o.who() };
       if (k >= g.n) { g.gef = f; put(g); }
       else { g.n -= k; put(g); const h = { id: uid(), n: k, ort: g.ort, t: g.t, by: g.by, gef: f }; L = [...L, h]; put(h); }
-      log(`Gefunden: ${P(k)} · ${ortT(g)}${tot()}`); render(); if (o.msg) o.msg('Gefunden ✓');
+      log(`Gefunden: ${P(k)} · ${ortT(g)}${tot()}`, 'gef'); render(); if (o.msg) o.msg('Gefunden ✓');
     }
     lst.addEventListener('click', e => {
       const b = e.target.closest('[data-a]'), r = b && b.closest('[data-g]'); if (!r) return;
@@ -198,7 +199,7 @@
       if (a === 'gx') { wieviel = null; return render(); }
       if (a === 'wieder') {
         if (!confirm(`«${P(g.n)} · ${ortT(g)}» wieder als vermisst führen?`)) return;
-        g.gef = null; put(g); log(`Wieder vermisst: ${P(g.n)} · ${ortT(g)}${tot()}`, true); render();
+        g.gef = null; put(g); log(`Wieder vermisst: ${P(g.n)} · ${ortT(g)}${tot()}`); render();
       }
     });
     function edit(g) {
@@ -216,7 +217,7 @@
       const t = [];
       if (ort !== (alt.ort || '')) t.push(`vermuteter Ort ${ortT(alt)} → ${ortT(g)}`);
       if (n !== alt.n) t.push(`Anzahl ${alt.n} → ${n}`);
-      log(`Vermisste geändert: ${t.join(', ')}${tot()}`, n > alt.n); render();
+      log(`Vermisste geändert: ${t.join(', ')}${tot()}`); render();
     });
     addEventListener('pagehide', flushAll);
     document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll(); });

@@ -2,7 +2,7 @@
    Erstellt Freigaben (Firestore «sh_freigaben», ID = geheimer Schlüssel) mit ausgewählten Feldern.
    Live: Dieses Gerät liest laufend Einsatz (Startseite), Atemschutzüberwachung, Journal und Sperren und schreibt eine Kopie
    der gewählten Felder in die Freigabe. Momentaufnahme: einmalige Kopie. Empfänger: ansicht.html?k=… */
-const VERSION = '1.5.2';
+const VERSION = '1.5.3';
 const CFG = window.SH_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -140,7 +140,7 @@ function build(sh) {
   if (f.has('tel')) d.tel = sh.tel || '';
   if (f.has('lage')) d.lage = sh.lage || '';
   if (f.has('treff')) d.treff = sh.treff || '';
-  if (f.has('jprio') || f.has('jalle')) d.journal = (S.src.journal || []).filter(e => f.has('jalle') || e.prio).slice(-40).map(e => ({ t: e.t, text: e.text, prio: !!e.prio }));
+  if (f.has('jprio') || f.has('jalle')) d.journal = (S.src.journal || []).filter(e => f.has('jalle') || e.prio).slice(-40).map(e => ({ t: e.t, text: e.text, prio: !!e.prio, ...(e.prio && (e.pa === 'verm' || e.pa === 'gef') ? { pa: e.pa } : {}) }));
   if (f.has('asue') && S.src.asue) {
     const T = S.src.asue, inn = T.filter(t => t.status === 'innen' || t.status === 'rueckzug');
     d.asue = { innen: inn.length, total: T.length, notfall: inn.some(t => t.inNot), trupps: inn.map(t => ({ nr: t.nr, status: t.status === 'rueckzug' ? 'Rückzug' : 'im Einsatz', auftrag: [t.auftrag, t.zusatz].filter(Boolean).join(' – '), not: !!t.inNot })) };

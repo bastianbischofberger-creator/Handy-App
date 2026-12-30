@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.69.2';
+const VERSION = '1.70.8';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -418,13 +418,13 @@ function elOrt() {
     } catch (e) {} finally { EL_ORT.busy = false; }
   }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
 }
-function jEntry(text, src, prio, wer) {
+function jEntry(text, src, prio, wer, pa) {
   if (!S.key) return; jEnsure(); const now = Date.now(), id = uid();
-  F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', id), { id, t: now, text, src: src || 'text', who: wer || who(), dev: NAME, created: now, ...(prio ? { prio: true } : {}) }).catch(fail);
+  F.setDoc(F.doc(fs, 'journale', S.key, 'eintraege', id), { id, t: now, text, src: src || 'text', who: wer || who(), dev: NAME, created: now, ...(prio ? { prio: true } : {}), ...(prio && pa ? { pa } : {}) }).catch(fail);
 }
 function renderJ() {
   if (window.FWFelder) FWFelder.mark('journal', S.jl.length ? (S.jl[0].id || S.jl[0].t) : '');
-  $('#jLog').innerHTML = S.jl.slice(0, 8).map(e => `<li class="${e.prio ? 'prio' : ''}"><time>${hm(e.t)}${tagD(e.t) ? `<small class="d">${tagD(e.t)}</small>` : ''}</time><span>${esc(e.text)}${e.who ? `<small>${esc(e.who)}</small>` : ''}</span></li>`).join('') || `<li class="empty" style="display:block">${S.lade.has('jl') ? 'Journal wird geladen …' : 'Noch keine Einträge.'}</li>`;
+  $('#jLog').innerHTML = S.jl.slice(0, 8).map(e => `<li class="${e.prio ? 'prio' + (window.FWPlattform ? FWPlattform.prioCls(e) : '') : ''}"><time>${hm(e.t)}${tagD(e.t) ? `<small class="d">${tagD(e.t)}</small>` : ''}</time><span>${esc(e.text)}${e.who ? `<small>${esc(e.who)}</small>` : ''}</span></li>`).join('') || `<li class="empty" style="display:block">${S.lade.has('jl') ? 'Journal wird geladen …' : 'Noch keine Einträge.'}</li>`;
 }
 let qPrio = false;
 $('#qPrio').onclick = () => { qPrio = !qPrio; $('#qPrio').classList.toggle('on', qPrio); };
@@ -446,7 +446,7 @@ const pzText = () => PZ ? PZ.text() : [];
 let VM = null;
 function vmStart() {
   if (VM || !window.FWVerm) return;
-  VM = FWVerm.mount($('#vm'), { F, fs, who, log: (t, prio) => jEntry(t, 'vermisst', prio), msg, fail, countEl: $('#vmN'), scrollCls: 'wgb',
+  VM = FWVerm.mount($('#vm'), { F, fs, who, log: (t, prio, pa) => jEntry(t, 'vermisst', prio, null, pa), msg, fail, countEl: $('#vmN'), scrollCls: 'wgb',
     onChange: v => { if (window.FWFelder) FWFelder.mark('vermisst', v.erfasst() ? v.offen() + '|' + v.gefunden() : ''); } });
   if (S.E) VM.open(S.key, { closed: !!S.E.closed });
 }
@@ -1665,7 +1665,7 @@ $('#rpDel').onclick = () => {
 const tx = el => (el ? el.textContent : '').replace(/\s+/g, ' ').trim();
 const kz = (n, t, rot) => `<div class="kz${rot ? ' r' : ''}"><b>${esc(n)}</b><span>${esc(t)}</span></div>`;
 const kLi = li => { if (!li || li.classList.contains('empty')) return ''; const sp = li.querySelector('span'), wh = sp && sp.querySelector('small'), t = sp ? [...sp.childNodes].filter(n => n !== wh).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim() : '';
-  return `<div class="kt${li.classList.contains('prio') ? ' prio' : ''}"><time>${esc(tx(li.querySelector('time')).slice(0, 5))}</time>${esc(t)}${wh ? ` <small>· ${esc(tx(wh).replace(/^·\s*/, ''))}</small>` : ''}</div>`; };
+  return `<div class="kt${li.classList.contains('prio') ? ' prio' + [...li.classList].filter(c => c.startsWith('pa-')).map(c => ' ' + c).join('') : ''}"><time>${esc(tx(li.querySelector('time')).slice(0, 5))}</time>${esc(t)}${wh ? ` <small>· ${esc(tx(wh).replace(/^·\s*/, ''))}</small>` : ''}</div>`; };
 const sumsOf = sel => { const x = $(sel + ' .sums'); return x ? `<div class="sums">${x.innerHTML}</div>` : ''; };
 function kurzAll() {
   const K = window.FWFelder && FWFelder.kurz; if (!K || !S.E) return;

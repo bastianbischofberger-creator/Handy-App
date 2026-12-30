@@ -96,7 +96,7 @@ function pdfDoc(title, sub, landscape) {
       const L = P.wrap(r.text, wX - 6, 9, !!r.prio), h = L.length * 11.5 + 5; P.need(h);
       P.t(M, P.y, hm(r.t) + ':' + pad(new Date(r.t).getSeconds()), 9, 1, MUTE);
       if (withSrc) P.t(M + wT, P.y, r.srcL || '', 8, 1, r.srcC || MUTE);
-      const pc = (window.FWPlattform ? FWPlattform.prio() : { bg: '#ffe600', ink: '#16181a' });   // Prio-Meldung: in der Prio-Farbe (Einstellungen › Plattform) hinterlegt, fett (wie Journal-App)
+      const pc = (window.FWPlattform ? (FWPlattform.prioFor || FWPlattform.prio)(r) : { bg: '#ffe600', ink: '#16181a' });   // Prio-Meldung (vermisst/gefunden: eigene Farbe): in der Prio-Farbe (Einstellungen › Plattform) hinterlegt, fett (wie Journal-App)
       if (r.prio) { doc.setFillColor(pc.bg); doc.rect(M + wT + wS - 3, P.y - 2, wX, L.length * 11.5 + 3, 'F'); }
       L.forEach((ln, i) => P.t(M + wT + wS, P.y + i * 11.5, ln, 9, !!r.prio, r.prio ? pc.ink : INK));
       P.wrap(r.by || '', wB - 4, 8)[0] && P.t(M + wT + wS + wX, P.y, P.wrap(r.by || '', wB - 4, 8)[0], 8, 0, MUTE);
@@ -110,7 +110,7 @@ function pdfDoc(title, sub, landscape) {
 const SRC = { j: ['Journal', '#7a3db8'], asue: ['Atemschutz', '#c8102e'], mf: ['Mehrfachereignisse', '#1557c0'], bild: ['Einsatzbilder', '#b8860b'] };
 function gesamtRows(D) {
   const out = [];
-  D.journale.forEach(j => j.eintraege.filter(e => e.src !== 'bilder').forEach(e => out.push({ t: e.t, src: e.src === 'asue' ? 'asue' : e.src === 'mf' ? 'mf' : 'j', text: e.text, by: e.src === 'mf' ? String(e.who || '').replace(/^Mehrfachereignisse \(?|\)$/g, '') : (e.who || ''), prio: !!e.prio })));
+  D.journale.forEach(j => j.eintraege.filter(e => e.src !== 'bilder').forEach(e => out.push({ t: e.t, src: e.src === 'asue' ? 'asue' : e.src === 'mf' ? 'mf' : 'j', text: e.text, by: e.src === 'mf' ? String(e.who || '').replace(/^Mehrfachereignisse \(?|\)$/g, '') : (e.who || ''), prio: !!e.prio, pa: e.pa })));
   D.asue.forEach(e => e.log.forEach(l => out.push({ t: l.t, src: 'asue', text: l.text, by: l.dev, prio: !!l.prio })));
   D.mf.forEach(e => e.log.forEach(l => out.push({ t: l.t, src: 'mf', text: l.text, by: l.dev, prio: !!l.prio })));
   D.bilder.forEach(e => e.fotos.forEach(f => out.push({ t: f.t, src: 'bild', text: `Foto «${f.name}»${f.src === 'qr' ? ' (per QR)' : ''}`, by: f.by })));
@@ -203,7 +203,7 @@ function fileList(D, E) {
     L.push({ path: '01_Gesamtjournal.pdf', grp: 'Übersicht', label: 'Gesamtjournal (alles in einer Zeitreihe)', make: async () => { const P = pdfDoc('Gesamtjournal - ' + E.bez, sub); P.rows(gesamtRows(D), true); return P.done(foot); } });
   D.journale.forEach((j, i) => L.push({ path: `Journale/Journal_${pad(i + 1)}_${slug(j.title)}.pdf`, grp: 'Journale', label: `Journal «${j.title || 'ohne Titel'}» (${(j.eintraege || []).length} Einträge)`, make: async () => {
     const P = pdfDoc('Einsatzjournal - ' + (j.title || ''), [j.ort || '', `Einsatzleiter: ${j.el || '-'}  -  Journalführung: ${j.fu || '-'}  -  ${dt(j.start)} bis ${j.closed ? dt(j.end) : 'laufend'}`]);
-    P.rows(j.eintraege.map(e => ({ t: e.t, text: e.text, by: e.who, prio: !!e.prio }))); return P.done(foot); } }));
+    P.rows(j.eintraege.map(e => ({ t: e.t, text: e.text, by: e.who, prio: !!e.prio, pa: e.pa }))); return P.done(foot); } }));
   // Mittelübersicht: was im Einsatz war (eigene Fahrzeuge, höchste AdF-Zahl, Partner & Externe) – ohne Uhrzeiten
   if (window.FWMittel) D.journale.forEach((j, i) => { if (!j.mittel || FWMittel.bericht(j.mittel).leer) return;
     L.push({ path: `Mittel/Mittel_${pad(i + 1)}_${slug(j.title)}.pdf`, grp: 'Übersicht', label: `Mittelübersicht «${j.title || 'ohne Titel'}» (was im Einsatz war)`,

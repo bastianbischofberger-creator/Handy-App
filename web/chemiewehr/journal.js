@@ -24,7 +24,7 @@ function render() {
   const h = $('#cjH'), why = !S.U ? 'Nicht angemeldet: Journal gibt es nach dem Anmelden auf der Startseite.' : !S.id ? 'Kein laufender Einsatz. Das Journal kommt mit dem Einsatz des Einsatzleiters.' : S.E && S.E.closed ? 'Einsatz ist beendet.' : !darf('schreiben') ? 'Deine Rolle darf im Journal nur lesen.' : '';
   h.hidden = !why; h.textContent = why;
   if (window.FWFelder) FWFelder.mark('journal', S.jl.length ? (S.jl[0].id || S.jl[0].t) : '');
-  $('#jLog').innerHTML = S.jl.slice(0, 10).map(e => `<li class="${e.prio ? 'prio' : ''}"><time>${hm(e.t)}${tagD(e.t) ? `<small class="d">${tagD(e.t)}</small>` : ''}</time><span>${esc(e.text)}${e.who ? `<small>${esc(e.who)}</small>` : ''}</span></li>`).join('')
+  $('#jLog').innerHTML = S.jl.slice(0, 10).map(e => `<li class="${e.prio ? 'prio' + (window.FWPlattform ? FWPlattform.prioCls(e) : '') : ''}"><time>${hm(e.t)}${tagD(e.t) ? `<small class="d">${tagD(e.t)}</small>` : ''}</time><span>${esc(e.text)}${e.who ? `<small>${esc(e.who)}</small>` : ''}</span></li>`).join('')
     || (S.id ? `<li class="empty">${S.lade ? 'Journal wird geladen …' : 'Noch keine Einträge.'}</li>` : '');
 }
 function folgen(id, E) {

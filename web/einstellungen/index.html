@@ -6,7 +6,7 @@
 <script src="../shared/fwdemo.js?v=9"></script>
 <script src="../shared/fwzugriff.js?v=50" data-app="einstellungen"></script>
 <script src="../shared/fwfs.js?v=5"></script>
-<script src="../shared/fwplattform.js?v=14"></script>
+<script src="../shared/fwplattform.js?v=15"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
 <title>Einstellungen</title>
@@ -377,8 +377,15 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <p class="mute" style="margin:0 0 8px;font-size:14.5px">So werden Prio-Meldungen («!») in allen Apps, auf dem Einsatzdisplay und in allen PDFs hinterlegt. Gilt für die ganze Feuerwehr. Die Schrift wird automatisch schwarz oder weiss, damit sie gut lesbar bleibt.</p>
       <div class="prioW" id="prioWahl" role="radiogroup" aria-label="Farbe der Prio-Meldungen"></div>
       <div class="prioV" aria-hidden="true"><b>14:32</b><span><span class="hl" id="prioVTx">Person aus 2. OG gerettet, an Rettungsdienst übergeben</span><small>Einsatzleiter (Muster)</small></span><b>14:35</b><span>Wasserbezug ab Hydrant Hauptstrasse<small>Gruppenführer (Muster)</small></span></div>
+      <div class="sec" style="margin-top:14px">VERMISSTE PERSONEN</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">Einträge zur Anzahl vermisster Personen (erfasst, angepasst, wieder vermisst) sind immer Prio-Meldungen. Eigene Farbe dafür:</p>
+      <div class="prioW" id="prioWahlV" role="radiogroup" aria-label="Farbe für vermisste Personen"></div>
+      <div class="sec" style="margin-top:6px">PERSONEN GEFUNDEN</div>
+      <p class="mute" style="margin:0 0 8px;font-size:14.5px">Einträge «Gefunden» und «Keine vermissten Personen» sind ebenfalls Prio-Meldungen, mit dieser Farbe:</p>
+      <div class="prioW" id="prioWahlG" role="radiogroup" aria-label="Farbe für gefundene Personen"></div>
+      <div class="prioV" aria-hidden="true"><b>14:40</b><span><span class="hl" id="prioVTxV">Vermisst: 2 Personen · vermutet: 1. OG, Schlafzimmer – total 2 vermisst</span><small>Einsatzleiter (Muster)</small></span><b>14:52</b><span><span class="hl" id="prioVTxG">Gefunden: 1 Person · 1. OG, Schlafzimmer – total 1 vermisst</span><small>Einsatzleiter (Muster)</small></span></div>
       <p class="err" id="prioErr"></p>
-      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bPrio">Farbe speichern</button></div>
+      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bPrio">Farben speichern</button></div>
     </form>
     <p class="mute" id="meta" style="margin:16px 0 0;font-size:13px"></p>
   </section>
@@ -775,7 +782,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwwerk.js?v=4"></script>
 <script src="personenimport.js?v=4"></script>
 <script src="../shared/fwasue.js?v=1"></script>
-<script type="module" src="app.js?v=1.57.0&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.57.1&amp;fs=1"></script>
 <script src="../shared/fwtel.js?v=1"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>

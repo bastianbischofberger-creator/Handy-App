@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.16.3';
+const VERSION = '1.16.4';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -209,7 +209,7 @@ function renderEntries() {
   const es = [...S.entries].sort((a, b) => b.t - a.t), me = myName();
   $('#cnt').textContent = es.length ? `(${es.length})` : '';
   $('#list').innerHTML = es.length ? es.map(e => `
-    <li class="e${e.who && e.who === me ? ' mine' : ''}${e.prio ? ' prio' : ''}" data-id="${esc(e.id)}">
+    <li class="e${e.who && e.who === me ? ' mine' : ''}${e.prio ? ' prio' + (window.FWPlattform ? FWPlattform.prioCls(e) : '') : ''}" data-id="${esc(e.id)}">
       <div class="t">${hm(e.t)}<small>:${pad(new Date(e.t).getSeconds())}</small>${tagD(e.t) ? `<small class="d">${tagD(e.t)}</small>` : ''}</div>
       <div class="x">${e.prio ? `<span class="hl">${esc(e.text)}</span>` : esc(e.text)}</div>
       <div class="act">
@@ -513,7 +513,7 @@ async function exportPdf() {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor('#5b6166'); if (wl.length) doc.text(wl, M, y + 14, { baseline: 'top' });
     doc.setFontSize(10.5); doc.setTextColor(e.src === 'auto' ? '#5b6166' : '#16181a');
     // Prio-Meldung: in der Prio-Farbe (Einstellungen › Plattform) hinterlegt und fett, wie im Journal
-    if (e.prio) { const pc = (window.FWPlattform ? FWPlattform.prio() : { bg: '#ffe600', ink: '#16181a' }); doc.setTextColor(pc.ink); doc.setFillColor(pc.bg); doc.rect(TX - 3, y - 2, W - M - TX + 6, lines.length * 13.6 + 3, 'F'); }
+    if (e.prio) { const pc = (window.FWPlattform ? (FWPlattform.prioFor || FWPlattform.prio)(e) : { bg: '#ffe600', ink: '#16181a' }); doc.setTextColor(pc.ink); doc.setFillColor(pc.bg); doc.rect(TX - 3, y - 2, W - M - TX + 6, lines.length * 13.6 + 3, 'F'); }
     doc.setFont('helvetica', e.prio ? 'bold' : e.src === 'auto' ? 'italic' : 'normal'); doc.text(lines, TX, y, { baseline: 'top', lineHeightFactor: 1.29 });
     y += rowH + 4;
     doc.setDrawColor('#d8d4ce'); doc.setLineWidth(.5); doc.line(M, y, W - M, y); y += 6;
