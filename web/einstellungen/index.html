@@ -457,7 +457,24 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
   </section>
   <section class="card" id="pAsue" hidden>
     <div class="apph"><span class="appico" style="--c:#c8102e" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/asue.svg" alt=""></span><h2>Atemschutzüberwachung</h2><a class="btn" href="../asue/">Zur App ›</a></div>
-    <div class="sec">MAYDAY-CHECKLISTE</div>
+    <form id="fAsue" autocomplete="off" novalidate>
+      <p class="info">Gilt für alle Geräte, sofort auch in der Atemschutz-App. Von diesen Werten hängen die Alarme ab.</p>
+      <div class="sec">DRUCK UND KONTROLLE</div>
+      <div class="hgz"><label>Standard-Anfangsdruck (bar)<input name="defP0" type="number" min="100" max="350" inputmode="numeric"></label>
+      <label>Druckkontrolle alle (Min.)<input name="interval" type="number" min="1" max="30" inputmode="numeric"></label>
+      <label>Rückzugsdruck<select name="rzMode"><option value="half">Hälfte des Anfangsdrucks</option><option value="fixed">Fester Wert</option></select></label>
+      <label id="asRz">Fester Rückzugsdruck (bar)<input name="rzFixed" type="number" min="40" max="250" inputmode="numeric"></label>
+      <label>Warnsignal (bar, Untergrenze)<input name="pfeife" type="number" min="20" max="120" inputmode="numeric"></label>
+      <label>Verbrauch ohne Messung (bar/Min.)<input name="defRate" type="number" min="1" max="30" step="0.5" inputmode="decimal"></label></div>
+      <p class="mute" id="asInfo" style="margin:8px 0 0"></p>
+      <div class="sec" style="margin-top:16px">AUSWAHL BEIM TRUPP</div>
+      <div class="hgz"><label>Funkkanäle zur Auswahl<input name="kanaele" maxlength="200" placeholder="3, 4, 6, 8, 12"></label>
+      <label>Standard-Funkkanal<input name="kanalStd" maxlength="20" placeholder="6"></label></div>
+      <label>Aufträge zur Auswahl (mit Komma getrennt)<input name="auftraege" maxlength="500" placeholder="Absuchen, Brandbekämpfung, Rettung"></label>
+      <p class="err" id="asErr" role="status"></p>
+      <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bAsSave">Speichern</button></div>
+    </form>
+    <div class="sec" style="margin-top:22px">MAYDAY-CHECKLISTE</div>
     <p class="mute" style="margin:0 0 8px;font-size:14.5px">Diese Punkte zeigt die Atemschutzüberwachung nach dem Auslösen eines Mayday zum Abhaken. Jeder abgehakte Punkt kommt mit der Uhrzeit ins Journal. Ein Punkt mit dem Wort «Rettungstrupp» bekommt den Knopf, der den Rettungstrupp direkt einsetzt. «Einsatzleiter informiert» steht immer zuoberst und wird automatisch abgehakt. Gilt für jeden neuen Mayday.</p>
     <ol class="rpE" id="mdList"></ol>
     <div class="rpAdd"><button type="button" id="bMdAdd">＋ Punkt</button></div>
@@ -757,7 +774,8 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../shared/fwfbfragen.js?v=2"></script>
 <script src="../shared/fwwerk.js?v=4"></script>
 <script src="personenimport.js?v=4"></script>
-<script type="module" src="app.js?v=1.56.2&amp;fs=1"></script>
+<script src="../shared/fwasue.js?v=1"></script>
+<script type="module" src="app.js?v=1.57.0&amp;fs=1"></script>
 <script src="../shared/fwtel.js?v=1"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
