@@ -51,6 +51,6 @@ ASO = [e for e in ERSATZ if not e[0].startswith(('<html', 'data-app', '<title', 
     ('<link rel="manifest" href="manifest.webmanifest">', '<link rel="manifest" href="../asue/manifest.webmanifest">'),
     ('<link rel="apple-touch-icon" href="apple-touch-icon.png">', '<link rel="apple-touch-icon" href="../asue/apple-touch-icon.png">'),
     ('<link rel="icon" href="icon-192.png">', '<link rel="icon" href="../asue/icon-192.png">'),
-    ('</head>', '<script src="../shared/fwasansicht.js?v=2" data-ansicht="aso"></script>\n</head>'),
+    ('</head>', '<script src="../shared/fwasansicht.js?v=3" data-ansicht="aso"></script>\n</head>'),
 ]
 bauen(ASO, 'aso', 'Atemschutzoffizier')
