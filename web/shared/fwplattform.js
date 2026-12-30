@@ -8,6 +8,10 @@
    - FWPlattform.home([lat, lng]) → [lat, lng] und FWPlattform.zoom(z) für den Startort der Karten
    - Farbe der Prio-Meldungen (Feld «prio», eine Farbe aus PRIO_FARBEN): setzt die CSS-Variablen --fw-prio (Hintergrund),
      --fw-prio-ink (Schrift darauf) und --fw-prio-soft (zarter Ton, z. B. Eingabefeld) auf <html>; für PDFs FWPlattform.prio().
+   - Eigene Farben für Prio-Meldungen zu vermissten Personen (Bastian 2026-12-30): Journal-Eintrag mit pa:'verm' (vermisst) oder
+     pa:'gef' (gefunden / keine Vermissten). Felder «prioVerm» / «prioGef» (Standard Rot / Grün, 'prio' = wie die Prio-Farbe).
+     Darstellung: Klasse FWPlattform.prioCls(e) (« pa-verm» / « pa-gef») neben «prio» setzen – sie biegt --fw-prio* um;
+     PDFs: FWPlattform.prioFor(e).
    Ohne eigene Angaben bleibt alles wie bisher (Standard = Feuerwehr Rheineck-Thal-Lutzenberg). */
 (function () {
   'use strict';
@@ -26,6 +30,10 @@
   ];
   const WIKI_MAX = 18;   // Schnellwahl hat wenig Platz
   const prioOf = k => PRIO_FARBEN.find(f => f.k === k) || PRIO_FARBEN[0];
+  const PA_STD = { verm: 'rot', gef: 'gruen' }, PA_FELD = { verm: 'prioVerm', gef: 'prioGef' };
+  const paKey = pa => { const v = own[PA_FELD[pa]] || PA_STD[pa]; return v === 'prio' ? (own.prio || 'gelb') : v; };
+  const prioFor = e => { const pa = e && PA_FELD[e.pa] ? e.pa : null; return pa ? prioOf(paKey(pa)) : prioOf(own.prio); };
+  const prioCls = e => e && PA_FELD[e.pa] ? ' pa-' + e.pa : '';
   const num = v => typeof v === 'number' && isFinite(v);
   const clean = v => {
     const o = {};
@@ -40,6 +48,7 @@
     if (num(v.zoom) && v.zoom >= 5 && v.zoom <= 19) o.zoom = Math.round(v.zoom);
     if (typeof v.muster === 'boolean') o.muster = v.muster;
     if (typeof v.prio === 'string' && PRIO_FARBEN.some(f => f.k === v.prio)) o.prio = v.prio;
+    for (const k of ['prioVerm', 'prioGef']) if (typeof v[k] === 'string' && (v[k] === 'prio' || PRIO_FARBEN.some(f => f.k === v[k]))) o[k] = v[k];
     if (v.startkarte === 'karte' || v.startkarte === 'luftbild') o.startkarte = v.startkarte;
     // Einsatz wieder eröffnen: so viele Stunden nach dem Schliessen (Einstellungen › Plattform, Standard 24; shared/fwstatus.js)
     if (num(v.wiederStd) && v.wiederStd >= 1 && v.wiederStd <= 720) o.wiederStd = Math.round(v.wiederStd);
@@ -72,13 +81,15 @@
      in Einstellungen › Muster / Demo (Bastian 23.12.). Der Knopf/Banner zum Beenden eines laufenden Demos oder Tests ist davon nie betroffen. */
   function musterCss() {
     if (document.getElementById('fwMusterCss') || !document.head) return;
-    const st = document.createElement('style'); st.id = 'fwMusterCss'; st.textContent = '[data-fw-muster]{display:none !important}'; document.head.appendChild(st);
+    const st = document.createElement('style'); st.id = 'fwMusterCss'; st.textContent = '[data-fw-muster]{display:none !important}'
+      + ['verm', 'gef'].map(pa => `.pa-${pa}{--fw-prio:var(--fw-prio-${pa});--fw-prio-ink:var(--fw-prio-${pa}-ink);--fw-prio-soft:var(--fw-prio-${pa}-soft)}`).join(''); document.head.appendChild(st);
   }
   musterCss();
   /* Prio-Farbe als CSS-Variablen auf <html> (wirkt sofort, auch vor dem Laden der Seite) */
   function prioCss() {
     const f = prioOf(own.prio), st = document.documentElement && document.documentElement.style; if (!st) return;
     st.setProperty('--fw-prio', f.bg); st.setProperty('--fw-prio-ink', f.ink); st.setProperty('--fw-prio-soft', f.soft);
+    for (const pa of ['verm', 'gef']) { const g = prioOf(paKey(pa)); st.setProperty('--fw-prio-' + pa, g.bg); st.setProperty('--fw-prio-' + pa + '-ink', g.ink); st.setProperty('--fw-prio-' + pa + '-soft', g.soft); }
   }
   prioCss();
   function apply(root) {
@@ -115,7 +126,7 @@
     return null;
   }
   const DOC = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/config/plattform`;
-  const FELDER = ['name', 'kurz', 'wiki', 'logo', 'lat', 'lng', 'ort', 'zoom', 'muster', 'prio', 'startkarte', 'upd', 'bildUpd', 'hg', 'wiederStd', 'kacheln'];
+  const FELDER = ['name', 'kurz', 'wiki', 'logo', 'lat', 'lng', 'ort', 'zoom', 'muster', 'prio', 'prioVerm', 'prioGef', 'startkarte', 'upd', 'bildUpd', 'hg', 'wiederStd', 'kacheln'];
   async function refresh(force) {
     if (window.FWDemo && window.FWDemo.on) return;
     let t = 0; try { t = +localStorage.getItem(KEY + '-t') || 0; } catch (e) {}
@@ -212,7 +223,8 @@
     zoom: z => own.zoom != null ? own.zoom : (z != null ? z : DEF.zoom),
     muster: () => own.muster === true,
     /* Prio-Meldungen: { k, l, bg, ink, soft } der gewählten Farbe (für PDFs: doc.setFillColor(FWPlattform.prio().bg)) */
-    prio: () => prioOf(own.prio), PRIO_FARBEN,
+    prio: () => prioOf(own.prio), PRIO_FARBEN, prioFor, prioCls,
+    prioPa: pa => prioOf(paKey(pa)), prioPaWahl: pa => own[PA_FELD[pa]] || PA_STD[pa],
     /* Kartenart der Karte im Einsatz-Kasten der Startseite: 'karte' (Landeskarte, Standard) oder 'luftbild' (SWISSIMAGE).
        Standard der Feuerwehr aus Einstellungen › Plattform; jedes Gerät kann direkt auf der Karte umschalten (fw-start-karte). */
     startkarte: () => own.startkarte || 'karte',

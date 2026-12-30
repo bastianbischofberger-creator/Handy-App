@@ -4,7 +4,7 @@
    Dashboard pro Einsatz + Downloadcenter (alles oder Auswahl als ZIP, einzelne Dateien direkt).
    Zustand Offen → Geschlossen → Archiviert (shared/fwstatus.js): hier wieder eröffnen und archivieren, mit Rechten.
    Übungen: 24 Std. nach dem Beenden automatisch gelöscht. Nur mit Konto (staff). PDF/ZIP-Bausteine: shared/fwarchiv.js. */
-const VERSION = '1.6.0';
+const VERSION = '1.6.2';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -267,7 +267,7 @@ function renderE() {
   ].filter((x, i) => sieht(['journale', 'bilder', 'lk', 'asue', 'mf', 'el', 'shares'][i]) && (i !== 6 || mayDl())).join('');
   const rows = A.gesamtRows(D);
   const tl = (list) => { let day = ''; return list.map(r => { const d = dmy(r.t), h = d !== day ? `<li class="day">${d}</li>` : ''; day = d;
-    return h + `<li><span class="t">${hm(r.t)}</span><span class="s" style="--k:${r.srcC}">${esc(r.srcL)}</span><span class="x${r.prio ? ' p' : ''}">${esc(r.text)}${r.by ? `<span class="by">${esc(r.by)}</span>` : ''}</span></li>`; }).join(''); };
+    return h + `<li><span class="t">${hm(r.t)}</span><span class="s" style="--k:${r.srcC}">${esc(r.srcL)}</span><span class="x${r.prio ? ' p' + (window.FWPlattform ? FWPlattform.prioCls(r) : '') : ''}">${esc(r.text)}${r.by ? `<span class="by">${esc(r.by)}</span>` : ''}</span></li>`; }).join(''); };
   $('#eLast').innerHTML = rows.length ? tl(rows.slice(-8).reverse()) : '<li class="empty">Keine Einträge.</li>';
   $('#eTl').innerHTML = rows.length ? tl(rows) : '<li class="empty">Keine Einträge.</li>';
   const fotos = S.files.filter(f => f.grp === 'Bilder');

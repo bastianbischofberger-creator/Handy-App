@@ -23,7 +23,7 @@ let rows = [], note = '', loading = false;
 /* ---------- Daten sammeln ---------- */
 async function collect() {
   const S = J.S, key = S.meta && S.meta.fw, out = [];
-  (S.entries || []).filter(e => e.src !== 'bilder').forEach(e => out.push({ t: e.t, src: e.src === 'asue' ? 'asue' : e.src === 'mf' ? 'mf' : 'j', text: e.text, by: e.src === 'mf' ? (e.who || '').replace(/^Mehrfachereignisse \(?|\)$/g, '') : e.who, prio: !!e.prio }));
+  (S.entries || []).filter(e => e.src !== 'bilder').forEach(e => out.push({ t: e.t, src: e.src === 'asue' ? 'asue' : e.src === 'mf' ? 'mf' : 'j', text: e.text, by: e.src === 'mf' ? (e.who || '').replace(/^Mehrfachereignisse \(?|\)$/g, '') : e.who, prio: !!e.prio, pa: e.pa }));
   note = '';
   if (!key) { note = 'Dieses Journal gehört zu keinem Einsatz von der Startseite – darum nur die Journal-Einträge.'; rows = out; return; }
   // auf diesem Gerät gespeichert
@@ -91,7 +91,7 @@ function render() {
   let last = null;
   $('#gList').innerHTML = loading ? '<li class="empty">Wird geladen …</li>' : vis.length ? vis.map(r => {
     const day = dmy(r.t), head = day !== last ? `<li class="gday">${day}</li>` : ''; last = day;
-    return head + `<li class="g${r.prio ? ' prio' : ''}" style="--c:${SRC[r.src].c}"><div class="t">${hm(r.t)}<small>:${pad(new Date(r.t).getSeconds())}</small></div>
+    return head + `<li class="g${r.prio ? ' prio' + (window.FWPlattform ? FWPlattform.prioCls(r) : '') : ''}" style="--c:${SRC[r.src].c}"><div class="t">${hm(r.t)}<small>:${pad(new Date(r.t).getSeconds())}</small></div>
       <div class="x"><span class="gb">${SRC[r.src].l}</span>${r.prio ? `<span class="hl">${esc(r.text)}</span>` : esc(r.text)}</div><div class="by">${esc(r.by || '')}</div></li>`;
   }).join('') : '<li class="empty">Keine Einträge.</li>';
   $('#gNote').textContent = note; $('#gNote').hidden = !note;

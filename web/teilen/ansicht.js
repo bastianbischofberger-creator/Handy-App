@@ -181,7 +181,7 @@ function render() {
       ${[...G].map(([g, l]) => `<div class="sec">${esc(g.toUpperCase())}</div><div class="mtl">${l.map(x => `<span>${esc(x.name)}${x.bem ? ' · ' + esc(x.bem) : ''}</span>`).join('')}</div>`).join('')}
       ${!(M.fz || []).length && !(M.ex || []).length ? '<span class="mute">Noch nichts eingetragen.</span>' : ''}`));
   }
-  if (d.journal) out.push(card('journal', sh.felder.includes('jalle') ? 'Journal' : 'Wichtige Meldungen', d.journal.length ? `<ul class="log">${[...d.journal].reverse().map(e => `<li class="${e.prio ? 'p' : ''}"><time>${hm(e.t)}</time><span>${esc(e.text)}</span></li>`).join('')}</ul>` : '<span class="mute">Noch keine Einträge.</span>', '', d.journal.length ? String(d.journal.length) : ''));
+  if (d.journal) out.push(card('journal', sh.felder.includes('jalle') ? 'Journal' : 'Wichtige Meldungen', d.journal.length ? `<ul class="log">${[...d.journal].reverse().map(e => `<li class="${e.prio ? 'p' + (window.FWPlattform ? FWPlattform.prioCls(e) : '') : ''}"><time>${hm(e.t)}</time><span>${esc(e.text)}</span></li>`).join('')}</ul>` : '<span class="mute">Noch keine Einträge.</span>', '', d.journal.length ? String(d.journal.length) : ''));
   if (d.sperren) out.push(card('sperren', 'Strassensperren', d.sperren.length ? d.sperren.map(s => `<div class="tr"><span><b>${esc(s.name)}</b>${s.grund ? ' · ' + esc(s.grund) : ''}${s.uml ? ' · Umleitung signalisiert' : ''}</span><span class="mute">${s.bis ? 'bis ' + dhm(+new Date(s.bis)) : ''}</span></div>`).join('') : '<span class="mute">Keine aktiven Sperren.</span>'));
   if (!out.length) out.push(card('leer', 'Einsatzdaten', '<span class="mute">Die Feuerwehr hat noch keine Daten freigegeben.</span>'));
 

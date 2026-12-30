@@ -208,7 +208,7 @@
       if (ty.has('asue')) { const a = teilAsue(); if (a) rp.asue = a; }
       if (ty.has('mittel')) { const m = teilMittel(); if (m) rp.mittel = m; }
       if (ty.has('pend')) rp.pend = teilPend() || [];
-      if (ty.has('prio')) { rp.prio = (S.src.jl || []).filter(e => e && e.prio && e.text).slice(0, 10).map(e => ({ t: e.t, text: String(e.text).slice(0, 300) })); }
+      if (ty.has('prio')) { rp.prio = (S.src.jl || []).filter(e => e && e.prio && e.text).slice(0, 10).map(e => ({ t: e.t, text: String(e.text).slice(0, 300), ...(e.prio && (e.pa === 'verm' || e.pa === 'gef') ? { pa: e.pa } : {}) })); }
       if (ty.has('fuehrung')) { const u = S.src.fu, s = (v, n) => String(v || '').slice(0, n || 80);
         rp.fu = u && u.aktiv ? { aktiv: true, gel: s(u.gel), gelOrg: s(u.gelOrg, 60), bl: s(u.bl), blStv: s(u.blStv), blPol: s(u.blPol), blSan: s(u.blSan),
           ab: (Array.isArray(u.ab) ? u.ab : []).slice(0, 12).map(a => ({ name: s(a && a.name, 60), ao: s(a && a.ao), stv: (Array.isArray(a && a.stv) ? a.stv : []).slice(0, 4).map(x => s(x)) })) } : { aktiv: false }; }
@@ -248,7 +248,7 @@
       if (f.has('asue')) { const a = teilAsue(); if (a) d.asue = a; }
       if (f.has('pend')) { const p = teilPend(); if (p) d.pend = p; }
       if (f.has('mittel')) { const m = teilMittel(); if (m) d.mittel = m; }
-      if ((f.has('journal') || f.has('jprio')) && S.src.jl) d.journal = S.src.jl.filter(e => e && e.text && (f.has('journal') || e.prio)).slice(0, 25).map(e => ({ t: e.t, text: String(e.text).slice(0, 300), prio: !!e.prio }));
+      if ((f.has('journal') || f.has('jprio')) && S.src.jl) d.journal = S.src.jl.filter(e => e && e.text && (f.has('journal') || e.prio)).slice(0, 25).map(e => ({ t: e.t, text: String(e.text).slice(0, 300), prio: !!e.prio, ...(e.prio && (e.pa === 'verm' || e.pa === 'gef') ? { pa: e.pa } : {}) }));
       if (f.has('wetter') && S.wx) d.wx = S.wx;
       // QR-Code Bilder (Bastian 2026-12-23): für bisherige Einstellungen ohne dieses Feld automatisch an (cfg.qrb = schon entschieden)
       if (f.has('qrbilder')) { const b = S.src.bi; d.qrb = b && b.offen && !b.closed ? { url: new URL('../bilder/upload.html?e=' + encodeURIComponent(b.id), location.href).href } : { zu: true }; }

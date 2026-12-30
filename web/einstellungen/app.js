@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.57.0';
+const VERSION = '1.57.1';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -18,7 +18,7 @@ $('#grade').innerHTML = FWStamm.GRADE.map(g => `<option value="${g}">`).join('')
 
 let F, fs, A, AM, auth, D, DP;
 const EMPTY = () => ({ init: true, org: CFG.feuerwehr || '', personen: [], fahrzeuge: [], geraete: [], partner: [] });
-const S = { pf: window.FWPlattform ? FWPlattform.get() : {}, logo: window.FWPlattform ? FWPlattform.logo() : '', d: FWStamm.read() || EMPTY(), user: null, err: '', tab: 'personen', q: '', edit: null, rollen: [], benutzer: [], zErr: '' };
+const S = { pf: window.FWPlattform ? FWPlattform.get() : {}, logo: window.FWPlattform ? FWPlattform.logo() : '', d: FWStamm.read() || EMPTY(), user: null, err: '', tab: 'personen', q: '', edit: null, rollen: [], benutzer: [], zErr: '', paNeu: {} };
 // Technische Sammelrolle fürs iPad-Konto (siehe stdSync)
 const STD = (window.FWZugriff && FWZugriff.STD_ROLLE) || 'standardlogin';
 try { S.tab = localStorage.getItem('es-tab') || 'personen'; } catch (e) {}
@@ -449,6 +449,7 @@ fOrg.addEventListener('submit', async e => {
   if (zoom != null) v.zoom = Math.round(zoom);
   if (S.pf && typeof S.pf.muster === 'boolean') v.muster = S.pf.muster; // Schalter «Muster-Knöpfe» (Muster / Demo) behalten
   if (S.pf && S.pf.prio) v.prio = S.pf.prio; // Farbe der Prio-Meldungen behalten
+  if (S.pf && S.pf.prioVerm) v.prioVerm = S.pf.prioVerm; if (S.pf && S.pf.prioGef) v.prioGef = S.pf.prioGef; // Farben vermisst / gefunden behalten
   if (S.pf && S.pf.startkarte && S.pf.startkarte !== 'karte') v.startkarte = S.pf.startkarte; // Kartenart der Startseite behalten
   if (S.pf && S.pf.kacheln) v.kacheln = S.pf.kacheln; // Gruppen der Startseite behalten (Plattform › Startseite)
   if (S.pf && S.pf.hg) v.hg = S.pf.hg; // Hintergründe behalten (Plattform › Hintergründe)
@@ -486,18 +487,29 @@ function renderPrio() {
   const sel = prioSel(), F0 = FWPlattform.PRIO_FARBEN, f = F0.find(x => x.k === sel) || F0[0];
   box.innerHTML = F0.map(x => `<button type="button" role="radio" aria-checked="${x.k === sel}" data-pk="${x.k}" class="${x.k === sel ? 'on' : ''}"${S.user ? '' : ' disabled'}><i style="background:${x.bg};color:${x.ink}">!</i>${esc(x.l)}${x.k === 'gelb' ? ' <small class="mute">(Standard)</small>' : ''}</button>`).join('');
   const hl = $('#prioVTx'); hl.style.background = f.bg; hl.style.color = f.ink;
+  // Vermisste Personen / Personen gefunden (Bastian 2026-12-30): eigene Farbe oder «wie Prio-Meldungen»
+  for (const [pa, id, std] of [['verm', '#prioWahlV', 'rot'], ['gef', '#prioWahlG', 'gruen']]) {
+    const b = $(id); if (!b) continue; const w = paSel(pa), g = w === 'prio' ? f : (F0.find(x => x.k === w) || f);
+    b.innerHTML = `<button type="button" role="radio" aria-checked="${w === 'prio'}" data-pa="${pa}" data-pk="prio" class="${w === 'prio' ? 'on' : ''}"${S.user ? '' : ' disabled'}><i style="background:${f.bg};color:${f.ink}">!</i>Wie Prio-Meldungen</button>`
+      + F0.map(x => `<button type="button" role="radio" aria-checked="${x.k === w}" data-pa="${pa}" data-pk="${x.k}" class="${x.k === w ? 'on' : ''}"${S.user ? '' : ' disabled'}><i style="background:${x.bg};color:${x.ink}">!</i>${esc(x.l)}${x.k === std ? ' <small class="mute">(Standard)</small>' : ''}</button>`).join('');
+    const t = $(pa === 'verm' ? '#prioVTxV' : '#prioVTxG'); if (t) { t.style.background = g.bg; t.style.color = g.ink; }
+  }
   $('#bPrio').disabled = !S.user;
 }
+
+function paSel(pa) { const k = pa === 'verm' ? 'prioVerm' : 'prioGef'; return S.paNeu[pa] || (S.pf && S.pf[k]) || (pa === 'verm' ? 'rot' : 'gruen'); }
+['#prioWahlV', '#prioWahlG'].forEach(id => { const b = $(id); if (b) b.addEventListener('click', e => { const x = e.target.closest('[data-pa]'); if (!x) return; S.paNeu[x.dataset.pa] = x.dataset.pk; $('#prioErr').textContent = ''; renderPrio(); }); });
 $('#prioWahl').addEventListener('click', e => { const b = e.target.closest('[data-pk]'); if (!b) return; S.prioNeu = b.dataset.pk; $('#prioErr').textContent = ''; renderPrio(); });
 $('#fPrio').addEventListener('submit', async e => {
   e.preventDefault(); const el = $('#prioErr'); el.style.color = '';
   if (!fs || !S.user) { el.textContent = 'Nicht gespeichert: bitte zuerst anmelden.'; return; }
   if (!S.pfSrv) { el.textContent = 'Bitte kurz warten, die Daten werden noch geladen …'; return; }
   const k = prioSel(), f = FWPlattform.PRIO_FARBEN.find(x => x.k === k); el.textContent = 'Speichert …';
-  try { await F.setDoc(DP, { prio: k, upd: Date.now(), by: S.user.email }, { merge: true }); }
+  const pv = paSel('verm'), pg = paSel('gef');
+  try { await F.setDoc(DP, { prio: k, prioVerm: pv, prioGef: pg, upd: Date.now(), by: S.user.email }, { merge: true }); }
   catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu (nur der Administrator darf die Plattform ändern).' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
-  FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), prio: k }); S.pf = FWPlattform.get(); S.prioNeu = null; renderPrio();
-  el.textContent = `✓ Gespeichert: Prio-Meldungen sind jetzt ${f ? f.l : k} hinterlegt (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)`; el.style.color = 'var(--ok)'; msg('Gespeichert');
+  FWPlattform.write({ ...FWPlattform.get(), ...(S.pf || {}), logo: FWPlattform.logo(), prio: k, prioVerm: pv, prioGef: pg }); S.pf = FWPlattform.get(); S.prioNeu = null; S.paNeu = {}; renderPrio();
+  el.textContent = `✓ Gespeichert: Prio-Meldungen sind jetzt ${f ? f.l : k} hinterlegt, vermisst ${pv === 'prio' ? 'gleich' : (FWPlattform.PRIO_FARBEN.find(x => x.k === pv) || {}).l}, gefunden ${pg === 'prio' ? 'gleich' : (FWPlattform.PRIO_FARBEN.find(x => x.k === pg) || {}).l} (die anderen Geräte übernehmen es innert ca. 10 Minuten oder beim nächsten Öffnen)`; el.style.color = 'var(--ok)'; msg('Gespeichert');
 });
 /* Kartenart der Karte im Einsatz-Kasten der Startseite (config/plattform { startkarte: 'karte' | 'luftbild' }). Nur der Administrator. */
 const KARTEN_ART = [{ k: 'karte', l: 'Karte (Landeskarte)' }, { k: 'luftbild', l: 'Luftbild' }];
