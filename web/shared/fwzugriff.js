@@ -30,7 +30,7 @@
     { id: 'checkliste', name: 'Checkliste', path: 'checkliste', rechte: [
       { id: 'bearbeiten', name: 'Checklisten erstellen, ändern und löschen (auch Stichworte)', standard: true }
     ] },
-    { id: 'asue', name: 'Atemschutz (Überwacher und Atemschutzoffizier)', path: 'asue', rechte: [
+    { id: 'asue', name: 'Atemschutzüberwachung', path: 'asue', rechte: [
       { id: 'trupps', name: 'Trupps und Überwachung (Bearbeiten: inkl. Stockwerke im Gebäude und Atemschutznotfall; Ansehen: inkl. Journal als PDF)', stufen: true, standard: 'bearbeiten' },
       { id: 'gebaeude', name: 'Gebäudeansicht ansehen (auch allein, z. B. für FU)', standard: true },
       { id: 'einsatz', name: 'Einsatz eröffnen und abschliessen', standard: true },

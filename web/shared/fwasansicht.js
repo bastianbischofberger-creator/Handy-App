@@ -1,9 +1,9 @@
-/* Ansicht in der App Atemschutz wechseln (Bastian 2026-12-30: «die jetzige App … und darin gewechselt werden kann zwischen Überwacher und Atemschutzoffizier»).
+/* Ansicht in der App Atemschutzüberwachung wechseln (Bastian 2026-12-30: «die jetzige App … und darin gewechselt werden kann zwischen Überwacher und Atemschutzoffizier»).
    Eine Kachel, zwei Ansichten:
    - «Überwacher» = web/asue (grosse Knöpfe für Druck und Zeit, wie bisher)
    - «Offizier»   = web/aso (Dashboard mit Feldern wie FU: alle Trupps klein, Gebäude, Journal, Vermisste Personen, Funkkanäle …)
    Der Umschalter steht in beiden Ansichten oben im roten Kopf. Die App öffnet IMMER als «Überwacher» (Bastian 2026-12-30: «Standard ist immer Überwacher»),
-   es wird nichts gemerkt. Recht: App «Atemschutz» › «Atemschutzoffizier» (fwzugriff.js, Standard aus). Ohne dieses Recht kein Umschalter
+   es wird nichts gemerkt. Recht: App «Atemschutzüberwachung» › «Atemschutzoffizier» (fwzugriff.js, Standard aus). Ohne dieses Recht kein Umschalter
    (Bastian: «Als Atemschutzoffizier sehe ich den Wechselbutton, als Atemschutzüberwacher sieht man den Button nicht»).
    Einbinden: <script src="../shared/fwasansicht.js?v=1" data-ansicht="ue|aso" defer></script> und im Kopf ein <span id="asw"></span>. */
 (function () {

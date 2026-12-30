@@ -6,7 +6,7 @@ const VERSION = '1.72.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
-/* Ansicht «Offizier» der App Atemschutz (web/aso, <html data-modus="aso">, Bastian 2026-12-30): gleiches Programm, KEINE eigene Kachel
+/* Ansicht «Offizier» der App Atemschutzüberwachung (web/aso, <html data-modus="aso">, Bastian 2026-12-30): gleiches Programm, KEINE eigene Kachel
    (Umschalter Überwacher/Offizier oben, shared/fwasansicht.js, Recht asue › offizier), eigene Feld-Anordnung und Notizen. Kein «Einsatz beenden». Trupp antippen = Details + neuer Auftrag (Druck erfassen bleibt beim Überwacher). */
 const ASO = document.documentElement.dataset.modus === 'aso';
 const NEBEN = FU || ASO;   // Dashboard neben dem Einsatzleiter (nicht der Einsatzleiter selbst)

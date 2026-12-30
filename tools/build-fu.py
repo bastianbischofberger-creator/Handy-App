@@ -39,12 +39,12 @@ def bauen(ersatz, ordner, name):
 
 bauen(ERSATZ, 'fu', 'Führungsunterstützung')
 
-# Ansicht «Offizier» der App Atemschutz (Bastian 2026-12-30): keine eigene Kachel, Umschalter Überwacher / Offizier oben (shared/fwasansicht.js),
-# Recht = App «asue» (Atemschutz) › «offizier». Symbol und Manifest der App Atemschutz.
+# Ansicht «Offizier» der App Atemschutzüberwachung (Bastian 2026-12-30): keine eigene Kachel, Umschalter Überwacher / Offizier oben (shared/fwasansicht.js),
+# Recht = App «asue» (Atemschutz) › «offizier». Symbol und Manifest der App Atemschutzüberwachung.
 ASO = [e for e in ERSATZ if not e[0].startswith(('<html', 'data-app', '<title', '<meta name="apple-mobile', '<span id="hT"'))] + [
     ('<html lang="de-CH">', '<html lang="de-CH" data-modus="aso">'),
     ('data-app="einsatzleiter"', 'data-app="asue"'),
-    ('<title>Einsatzleiter</title>', '<title>Atemschutz</title>'),
+    ('<title>Einsatzleiter</title>', '<title>Atemschutzüberwachung</title>'),
     ('<meta name="apple-mobile-web-app-title" content="Einsatzleiter">', '<meta name="apple-mobile-web-app-title" content="Atemschutz">'),
     ('<span id="hT">Einsatzleiter</span><small id="sub">Übersicht für den Einsatzleiter</small></h1>',
      '<span id="hT">Atemschutzoffizier</span><small id="sub">Dashboard Atemschutzoffizier</small></h1><span id="asw" hidden></span>'),
