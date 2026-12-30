@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.27.0';
+const VERSION = '3.28.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -483,7 +483,7 @@ function openTeam(id, again) {
   for (let i = 0; i < 3; i++) { const inp = f.elements['n' + i], pick = personal().length > 0; inp.readOnly = pick; inp.classList.toggle('np', pick); }
   f.elements.kanal.hidden = true; renderPick('kChips', 'kanal', presets(), 'Anderer …');
   fillSel('aufSel', 'auftrag', auftraege(), f.elements.auftrag.value.trim(), 'Freitext …', '– Auftrag wählen –'); syncZusatz();
-  f.elements.stock.hidden = true; renderPick('sChips', 'stock', [...floors()].reverse(), 'Anderer Ort …', 'Bereit');
+  f.elements.stock.hidden = true; renderPick('sChips', 'stock', [...floors()].reverse().concat(AUSSEN), 'Anderer Ort …', 'Bereit');
   $('#dTeam').showModal();
 }
 $('#fTeam').addEventListener('submit', e => {
@@ -505,7 +505,7 @@ $('#fTeam').addEventListener('submit', e => {
       if (t) { e.preventDefault(); $('#tErr').textContent = `${m.name} ist bereits in Trupp ${t.nr} (${STL[t.status]}).`; return; } } }
   const T0 = editId && team(editId), wasVb = !!(T0 && T0.vb), T = T0, kanal = f.elements.kanal.value.trim(), auftrag = f.elements.auftrag.value.trim(), zusatz = f.elements.zusatz.hidden ? '' : f.elements.zusatz.value.trim(), stock = f.elements.stock.value.trim(), rett = f.elements.rett.checked, vb = !rett && f.elements.vb.checked;
   if (T) {
-    const ch = []; if ((T.kanal || '') !== kanal) ch.push('Funk ' + (kanal || '–')); if ((T.auftrag || '') !== auftrag || (T.zusatz || '') !== zusatz) ch.push(`Auftrag geändert von «${aufText(T) || 'kein Auftrag'}» zu «${aufText({ auftrag, zusatz }) || 'kein Auftrag'}»`); if ((T.stock || '') !== stock) ch.push('Stockwerk ' + (stock || '–')); if (!!T.rett !== rett) ch.push(rett ? 'als Rettungstrupp markiert' : 'nicht mehr Rettungstrupp'); if (!!T.vb !== vb) ch.push(vb ? 'als VB-Atemschutz markiert' : 'nicht mehr VB-Atemschutz'); { const a = (T.equip || []).slice().sort().join(), b = eqSel.slice().sort().join(); if (a !== b) ch.push('Ausrüstung: ' + (eqSel.map(k => EQUIP.find(e => e.k === k).l).join(', ') || 'keine')); }
+    const ch = []; if ((T.kanal || '') !== kanal) ch.push('Funk ' + (kanal || '–')); if ((T.auftrag || '') !== auftrag || (T.zusatz || '') !== zusatz) ch.push(`Auftrag geändert von «${aufText(T) || 'kein Auftrag'}» zu «${aufText({ auftrag, zusatz }) || 'kein Auftrag'}»`); if ((T.stock || '') !== stock) ch.push(stock === AUSSEN ? 'neu im ' + AUSSEN : 'Stockwerk ' + (stock || '–')); if (!!T.rett !== rett) ch.push(rett ? 'als Rettungstrupp markiert' : 'nicht mehr Rettungstrupp'); if (!!T.vb !== vb) ch.push(vb ? 'als VB-Atemschutz markiert' : 'nicht mehr VB-Atemschutz'); { const a = (T.equip || []).slice().sort().join(), b = eqSel.slice().sort().join(); if (a !== b) ch.push('Ausrüstung: ' + (eqSel.map(k => EQUIP.find(e => e.k === k).l).join(', ') || 'keine')); }
     T.nr = f.elements.nr.value.trim(); T.kanal = kanal; T.auftrag = auftrag; T.zusatz = zusatz; T.stock = stock; T.rett = rett; if (vb) T.vb = true; else delete T.vb; T.equip = [...eqSel];
     if (T.status === 'bereit') T.members = mem; else T.members.forEach((m, i) => { const n = f.elements['n' + i].value.trim(); if (n) m.name = n; });
     saveTeam(T); if (ch.length && (T.status !== 'bereit' || ch.some(c => c.includes('Rettungstrupp') || c.includes('VB-Atemschutz') || c.startsWith('Auftrag')))) log(`${wasVb && !vb ? 'VB-Atemschutz ' + T.nr : tn(T)}: ${ch.join(', ')}`);
@@ -576,7 +576,9 @@ function psBusy(p) { const t = S.teams.find(t => t.id !== editId && !t.hidden &&
 function renderPicker() {
   const lab = ['Truppführer', 'Name 2', 'Name 3'];
   $('#psT').textContent = (lab[psIdx] || 'Person') + ' wählen';
-  $('#psSlots').innerHTML = [0, 1, 2].filter(psSlotOk).map(i => `<button type="button" data-slot="${i}" class="${i === psIdx ? 'on' : ''}">${lab[i]}: ${esc(nameInp(i).value || '–')}</button>`).join('');
+  // Bastian 2026-12-30: gewählte Namen sofort sichtbar – besetzt = grün mit Haken, gerade am Wählen = gelb «jetzt wählen …»
+  $('#psSlots').innerHTML = [0, 1, 2].filter(psSlotOk).map(i => { const v = nameInp(i).value.trim(), on = i === psIdx;
+    return `<button type="button" data-slot="${i}" class="${v ? 'full' : ''}${on ? ' on' : ''}"><small>${lab[i]}</small><b>${v ? '✓ ' + esc(v) : on ? 'jetzt wählen …' : '–'}</b></button>`; }).join('');
   const chosen = [0, 1, 2].map(i => nrm(nameInp(i).value));
   const list = [...personal()].sort((a, b) => pName(a).localeCompare(pName(b), 'de'));
   const inE = new Set(S.teams.flatMap(t => t.members.map(m => nrm(m.name))));
@@ -696,7 +698,9 @@ $('#dQR').addEventListener('close', stopScan);
 
 
 /* ---------- Stockwerke / Gebäude ---------- */
-const floors = () => String(S.meta.floors || S.settings.floors || '').split(',').map(f => f.trim()).filter(Boolean);
+/* Aussenbereich (Bastian 2026-12-30): feste Zone zwischen Gebäude und «Bereit», wird wie ein Stockwerk gewählt */
+const AUSSEN = 'Aussenbereich';
+const floors = () => String(S.meta.floors || S.settings.floors || '').split(',').map(f => f.trim()).filter(f => f && f !== AUSSEN);
 const genFloors = (og, ug) => [...Array(ug)].map((_, i) => 'UG -' + (ug - i)).concat(['EG'], [...Array(og)].map((_, i) => (i + 1) + '. OG'), ['Dach']);
 const countOG = fl => fl.filter(f => /^\d+\. ?OG$/i.test(f)).length, countUG = fl => fl.filter(f => /^UG/i.test(f)).length;
 const isEG = f => /^(eg|erdgeschoss|parterre)$/i.test(f.replace(/\s+/g, ''));
@@ -709,7 +713,7 @@ function renderBau() {
   const byNr = (a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true });
   const egI = fl.findIndex(isEG);
   const og = countOG(fl), ug = countUG(fl), opt = (n, sel, sign) => [...Array(n + 1)].map((_, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${i ? sign + i : '0'}</option>`).join('');
-  const other = inside.filter(t => t.stock && !fl.includes(t.stock)).sort(byNr), none = inside.filter(t => !t.stock).sort(byNr), ready = vis.filter(t => t.status === 'bereit' && !t.rett).sort(byNr), rready = vis.filter(t => t.status === 'bereit' && t.rett).sort(byNr);
+  const aussen = inside.filter(t => t.stock === AUSSEN).sort(byNr), other = inside.filter(t => t.stock && t.stock !== AUSSEN && !fl.includes(t.stock)).sort(byNr), none = inside.filter(t => !t.stock).sort(byNr), ready = vis.filter(t => t.status === 'bereit' && !t.rett).sort(byNr), rready = vis.filter(t => t.status === 'bereit' && t.rett).sort(byNr);
   let h = `<div class="bau-h"><b>Gebäude</b></div><div class="bau-sel"><label>OG<select id="selOG">${opt(20, og, '+')}</select></label><label>UG<select id="selUG">${opt(5, ug, '-')}</select></label></div>`;
   el.classList.toggle('many', fl.length > 10);
   // Ist das oberste Stockwerk «Dach», wird es als Dach (Dreieck) gezeichnet, sonst nur als Zierde
@@ -722,6 +726,7 @@ function renderBau() {
     if (i === egI) h += '<div class="ground"></div>';
   }
   if (egI < 0) h += '<div class="ground"></div>';
+  h += `<div class="zone aus${aussen.length ? ' on' : ''}"><span class="an">${AUSSEN}</span><div class="tm">${aussen.map(t => badge(t)).join('')}</div></div>`;
   if (rready.length) h += `<div class="zone rz">${AXE} Rettungstrupp bereit<div class="tm">${rready.map(t => badge(t)).join('')}</div></div>`;
   if (other.length) h += `<div class="zone">Anderer Ort<div class="tm">${other.map(t => badge(t, t.stock)).join('')}</div></div>`;
   if (none.length) h += `<div class="zone">Ohne Stockwerk<div class="tm">${none.map(t => badge(t)).join('')}</div></div>`;
@@ -923,8 +928,9 @@ function openStock(id, mode) {
   $('#stTitle').textContent = mode === 'in' ? `${tn(T)}: Wohin geht der Trupp?` : `${tn(T)}: Stockwerk wechseln`;
   const fl = floors(), egI = fl.findIndex(isEG);
   const many = fl.length > 10; $('#stPick').classList.toggle('many', many);
-  $('#stPick').innerHTML = fl.map((f, i) => `<button type="button" data-f="${esc(f)}" class="${f === T.stock ? 'on' : ''}">${esc(f)}</button>` + (!many && i === egI - 1 ? '<div class="gl"></div>' : '')).reverse().join('');
-  $('#stOther').value = T.stock && !fl.includes(T.stock) ? T.stock : '';
+  $('#stPick').innerHTML = fl.map((f, i) => `<button type="button" data-f="${esc(f)}" class="${f === T.stock ? 'on' : ''}">${esc(f)}</button>` + (!many && i === egI - 1 ? '<div class="gl"></div>' : '')).reverse().join('')
+    + `<div class="gl"></div><button type="button" data-f="${AUSSEN}" class="aus${T.stock === AUSSEN ? ' on' : ''}">${AUSSEN}</button>`;
+  $('#stOther').value = T.stock && T.stock !== AUSSEN && !fl.includes(T.stock) ? T.stock : '';
   $('#stSkip').textContent = mode === 'in' ? 'Ohne Angabe' : 'Kein Stockwerk';
   $('#dStock').showModal();
 }
@@ -932,7 +938,7 @@ function applyStock(val) {
   const ctx = stCtx; $('#dStock').close(); if (!ctx) return; const T = team(ctx.id); if (!T) return;
   if (ctx.mode === 'in') return enter(T, val);
   if ((T.stock || '') === val) return;
-  T.stock = val; saveTeam(T); log(`${tn(T)}: Stockwerk ${val || '–'}`);
+  T.stock = val; saveTeam(T); log(`${tn(T)}: ${val === AUSSEN ? 'neu im ' + AUSSEN : 'Stockwerk ' + (val || '–')}`);
 }
 $('#stPick').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) applyStock(b.dataset.f); });
 $('#stOk').onclick = () => applyStock($('#stOther').value.trim());

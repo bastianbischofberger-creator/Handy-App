@@ -118,7 +118,7 @@ const TEILE = {
     // Haus wie im Einsatzleiter (Bastian 2026-12-25): Druck, Funkkanal, Auftrag; ohne Minuten. Alter Sender ohne Stockwerke → bisherige Liste
     if (window.FWRapport && FWRapport.bau) FWRapport.css();
     const haus = window.FWRapport && FWRapport.bau ? FWRapport.bau(A) : null;
-    if (haus) return box('asue', 'Atemschutz', `<div class="sums"><div><span>Im Gebäude</span><b>${A.innen}</b></div><div><span>Bereit</span><b>${A.bereit || 0}</b></div><div>${nf}</div></div><div class="bauw">${haus}</div>`, null, MY ? 'may' : A.notfall ? 'alarm' : '');
+    if (haus) return box('asue', 'Atemschutz', `<div class="sums"><div><span>Im Einsatz</span><b>${A.innen}</b></div><div><span>Bereit</span><b>${A.bereit || 0}</b></div><div>${nf}</div></div><div class="bauw">${haus}</div>`, null, MY ? 'may' : A.notfall ? 'alarm' : '');
     return box('asue', 'Atemschutz', `<div class="sums"><div><span>Im Einsatz</span><b>${A.innen}</b></div><div><span>Trupps total</span><b>${A.total}</b></div><div>${nf}</div></div>${rows || leer('Kein Trupp im Einsatz.')}`, null, MY ? 'may' : A.notfall ? 'alarm' : ''); },
   ap: d => { if (!d.ap || !window.LAGE_TYPEN) return null; const LT = LAGE_TYPEN; let n = 0;
     // Rettungsachse: Anfang/Ende als p0/p1 (Firestore nimmt keine Liste in einer Liste); alte Daten mit pts gehen auch

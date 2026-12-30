@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.70.8';
+const VERSION = '1.71.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -524,7 +524,7 @@ function renderBau() {
   const vis = S.teams.filter(t => !t.hidden), inside = vis.filter(t => t.status === 'innen' || t.status === 'rueckzug'), nr = (a, b) => String(a.nr).localeCompare(String(b.nr), 'de', { numeric: true });
   const cnt = s => vis.filter(t => t.status === s).length, egI = fl.findIndex(isEG);
   const M = mayAkt();
-  let h = (M ? `<div class="mline"><span>MAYDAY ${esc(FWMayday.wer(M))}</span><b data-may="${+M.t}">${FWMayday.uhr(Date.now() - M.t)}</b></div>` : '') + `<div class="sums"><div><span>im Gebäude</span><b>${inside.length}</b></div><div><span>bereit</span><b>${cnt('bereit')}</b></div><div><span>draussen</span><b>${cnt('draussen')}</b></div></div><div class="bau">`;
+  let h = (M ? `<div class="mline"><span>MAYDAY ${esc(FWMayday.wer(M))}</span><b data-may="${+M.t}">${FWMayday.uhr(Date.now() - M.t)}</b></div>` : '') + `<div class="sums"><div><span>im Einsatz</span><b>${inside.length}</b></div><div><span>bereit</span><b>${cnt('bereit')}</b></div><div><span>draussen</span><b>${cnt('draussen')}</b></div></div><div class="bau">`;
   // Haus wie in der Atemschutzüberwachung (Bastian 2026-12-23 «Dach als Dach»): oberstes Stockwerk «Dach» = Giebel mit den Trupps darin, sonst ein leeres Dach
   const hasDach = /^dach/i.test(fl[fl.length - 1] || '');
   if (!hasDach) h += '<div class="roof"></div>';
@@ -535,7 +535,9 @@ function renderBau() {
     if (i === egI) h += '<div class="ground"></div>';
   }
   h += '</div>';
-  const other = inside.filter(t => !fl.includes(t.stock)).sort(nr), ready = vis.filter(t => t.status === 'bereit').sort(nr);
+  // Aussenbereich (Bastian 2026-12-30): eigene Zone zwischen Haus und «Bereit», sobald ein Trupp dort ist
+  const aus = inside.filter(t => t.stock === 'Aussenbereich').sort(nr), other = inside.filter(t => t.stock !== 'Aussenbereich' && !fl.includes(t.stock)).sort(nr), ready = vis.filter(t => t.status === 'bereit').sort(nr);
+  if (aus.length) h += `<div class="zone aus">Aussenbereich<div class="tm">${aus.map(tBadge).join('')}</div></div>`;
   if (other.length) h += `<div class="zone">Anderer Ort / ohne Stockwerk<div class="tm">${other.map(tBadge).join('')}</div></div>`;
   if (ready.length) h += `<div class="zone">Bereit<div class="tm">${ready.map(tBadge).join('')}</div></div>`;
   el.innerHTML = h;
