@@ -20,11 +20,12 @@
     box.innerHTML = [['ue', 'Überwacher'], ['aso', 'Offizier']].map(([k, t]) => `<a href="${ZIEL[k]}" data-asw="${k}" class="${k === HIER ? 'on' : ''}"${k === HIER ? ' aria-current="page"' : ''}>${t}</a>`).join('');
   }
   document.addEventListener('click', e => { const a = e.target.closest('[data-asw]'); if (a && a.dataset.asw === HIER) e.preventDefault(); });
-  // Aussehen: zwei Knöpfe nebeneinander, gewählt = weiss mit roter Schrift (im roten Kopf beider Ansichten gleich)
+  // Aussehen (Bastian 2026-12-30: «muss gut unterschieden werden können, was man jetzt angewählt hat … grünen Haken»):
+  // gewählt = grün gefüllt mit ✓, die andere Ansicht blass. Gleich in beiden Ansichten.
   const st = document.createElement('style');
-  st.textContent = '.asw{display:inline-flex;flex:none;border:2px solid rgba(255,255,255,.85);border-radius:9px;overflow:hidden;margin:0 4px}'
-    + '.asw a{display:inline-flex;align-items:center;min-height:34px;padding:3px 12px;font:600 14px/1 Barlow,sans-serif;color:#fff;text-decoration:none;background:transparent;-webkit-tap-highlight-color:transparent}'
-    + '.asw a+a{border-left:2px solid rgba(255,255,255,.85)}.asw a.on{background:#fff;color:#c8102e}'
+  st.textContent = '.asw{display:inline-flex;flex:none;gap:3px;padding:3px;border-radius:11px;background:rgba(0,0,0,.22);margin:0 4px}'
+    + '.asw a{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:3px 12px;border-radius:8px;font:600 14px/1 Barlow,sans-serif;color:rgba(255,255,255,.72);text-decoration:none;background:transparent;-webkit-tap-highlight-color:transparent}'
+    + '.asw a.on{background:#1d7a46;color:#fff;font-weight:700;box-shadow:0 0 0 2px #fff}.asw a.on::before{content:"✓";font-size:15px;font-weight:800}'
     + '@media(max-width:600px){.asw a{padding:3px 8px;font-size:13px}}';
   document.head.appendChild(st);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', zeichnen); else zeichnen();
