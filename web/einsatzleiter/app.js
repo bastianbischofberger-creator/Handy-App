@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.72.0';
+const VERSION = '1.73.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -176,9 +176,9 @@ function watchOthers() {
   const fwk = S.E.fw || 'fw-' + S.E.t;
   S.lade.add('asue'); S.lade.add('bi');
   subs.asue = F.onSnapshot(F.query(F.collection(fs, 'einsaetze'), F.where('fw', '==', fwk), F.limit(1)), { includeMetadataChanges: true }, q => {
-    leer('asue', q); const d = q.docs[0]; if (d && S.asue && S.asue.id === d.id) { S.asue = { id: d.id, ...d.data() }; renderBau(); return; } unsub('teams'); S.asue = d ? { id: d.id, ...d.data() } : null; S.teams = [];
+    leer('asue', q); const d = q.docs[0]; if (d && S.asue && S.asue.id === d.id) { S.asue = { id: d.id, ...d.data() }; renderBau(); if (FK) FK.setAtem(S.asue); return; } unsub('teams'); S.asue = d ? { id: d.id, ...d.data() } : null; S.teams = [];
     if (d) subs.teams = F.onSnapshot(F.collection(fs, 'einsaetze', d.id, 'teams'), qq => { S.teams = qq.docs.map(x => x.data()); renderBau(); }, soft);
-    renderBau();
+    renderBau(); if (FK) FK.setAtem(S.asue);
   }, () => { S.lade.delete('asue'); renderBau(); });
   subs.mf = F.onSnapshot(F.query(F.collection(fs, 'mf_ereignisse'), F.orderBy('created', 'desc'), F.limit(5)), q => {
     const d = q.docs.find(x => !x.data().closed && (x.data().created || 0) > (S.E.t || 0) - 12 * 3600e3); unsub('mfRes');   // gleiche Regel wie FWMittel.mfPick (Einsatzjournal)
@@ -367,11 +367,16 @@ function elAusKonto() {
 }
 function fkSet(key) {
   if (!window.FWFkt || !$('#fkt')) return;
-  if (!FK) FK = FWFkt.mount($('#fkt'), { F, fs, ensure: () => jEnsure(), onEl: elSetzen, onChange: v => {
+  if (!FK) FK = FWFkt.mount($('#fkt'), { F, fs, ensure: () => jEnsure(), onEl: elSetzen, onAtem: atemSetzen, onChange: v => {
     fkInfo = v; const sec = document.querySelector('[data-feld="fkt"]'); if (sec) sec.classList.toggle('fktOffen', v.offen > 0);
     const n = $('#fkN'); if (n) { n.hidden = !v.offen; n.textContent = v.offen ? v.offen + ' offen' : ''; }
     if (window.FWFelder) FWFelder.mark('fkt', v.text); } });
-  FK.setKey(key, S.E && S.E.t, S.E && S.E.closed);
+  FK.setKey(key, S.E && S.E.t, S.E && S.E.closed); FK.setAtem(S.asue && S.E && S.asue.fw === (S.E.fw || 'fw-' + S.E.t) ? S.asue : null);
+}
+// Name aus «Namen zu Funktionen» auch in der Atemschutz-App (Kopf «Atemschutzüberwacher» / «Atemschutzoffizier»); ohne Recht dort bleibt er im Journal
+function atemSetzen(feld, n) {
+  if (!S.asue || !S.asue.id || (window.FWDemo && FWDemo.on) || S.asue[feld] === n) return;
+  F.setDoc(F.doc(fs, 'einsaetze', S.asue.id), { [feld]: n }, { merge: true }).catch(e => console.warn('Atemschutz-Name', e && e.code));
 }
 async function jEnsure() {
   if (jMetaOk || !S.E) return; jMetaOk = true;

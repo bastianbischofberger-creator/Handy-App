@@ -11,22 +11,29 @@
   const hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const FRISCH = 12 * 60000;
   const def = () => { try { return window.FWZugriff && FWZugriff.fktListe ? FWZugriff.fktListe() : []; } catch (e) { return []; } };
+  /* Atemschutz (Bastian 2026-12-30): zwei feste Zeilen, auch ohne Gerät mit dieser Funktion. Der Name gilt auch in der
+     Atemschutz-App (einsaetze/{id}.asue / .aso). Ohne Atemschutz-Einsatz freiwillig (blinkt nicht, keine Pflicht vor dem Beenden). */
+  const FEST = [{ id: 'x_asue', kurz: 'Atemschutzüberwacher', feld: 'asue' }, { id: 'x_aso', kurz: 'Atemschutzoffizier', feld: 'aso' }];
+  const norm = s => String(s || '').toLowerCase().replace(/[\s.]/g, '');
+  // Funktion eines Gemeinschaftslogins, die schon für Atemschutzoffizier bzw. -überwacher steht
+  const atemArt = x => { const k = norm(x.kurz), n = norm(x.name);
+    return k === 'asof' || n.includes('atemschutzoffizier') ? 'aso' : k.startsWith('asü') || k.startsWith('asue') || n.includes('atemschutzüberwach') ? 'asue' : ''; };
 
   // Alle Funktionen eines Einsatzes, sortiert wie im Organigramm
   function liste(doc) {
     const a = (doc && doc.fktAktiv) || {}, nm = (doc && doc.fktNamen) || {}, D = def();
     const ids = [...new Set([...Object.keys(a), ...Object.keys(nm)])];
-    const pos = id => { const i = D.findIndex(f => f.id === id); return i < 0 ? 99 : i; };
+    const pos = id => { const i = D.findIndex(f => f.id === id), k = FEST.findIndex(f => f.id === id); return i >= 0 ? i : k >= 0 ? 200 + k : 99; };
     return ids.sort((x, y) => pos(x) - pos(y)).map(id => {
-      const d = D.find(f => f.id === id) || {}, x = a[id] || {};
+      const d = D.find(f => f.id === id) || FEST.find(f => f.id === id) || {}, x = a[id] || {};
       return { id, kurz: x.kurz || d.kurz || id, name: x.name || d.name || '', seit: Number(x.seit) || 0,
         namen: (Array.isArray(nm[id]) ? nm[id] : []).filter(e => e && e.n).map(e => ({ n: String(e.n).slice(0, 60), ab: Number(e.ab) || 0, t: Number(e.t) || 0 })) };
     });
   }
   const istEl = x => x.id === 'el' || String(x.kurz || '').replace(/[\s.]/g, '').toUpperCase() === 'EL';
-  const offen = x => { const l = x.namen[x.namen.length - 1]; return !l || (x.seit > 0 && l.ab < x.seit); };
+  const offen = x => { if (x.opt) return false; const l = x.namen[x.namen.length - 1]; return !l || (x.seit > 0 && l.ab < x.seit); };
   // «FU 1: Hans Muster» – bei Wechsel beide Namen mit Uhrzeit
-  const zeile = x => x.kurz + ': ' + (x.namen.length ? x.namen.map(e => e.n + (x.namen.length > 1 ? ' (ab ' + hm(e.ab || e.t) + ')' : '')).join(', ') : '–');
+  const zeile = x => x.kurz + ': ' + (x.namen.length ? x.namen.map(e => e.n + (x.namen.length > 1 && (e.ab || e.t) ? ' (ab ' + hm(e.ab || e.t) + ')' : '')).join(', ') : '–');
 
   function personen() {
     let d = null; try { d = JSON.parse(localStorage.getItem('fw-stammdaten') || 'null'); } catch (e) {}
@@ -52,9 +59,22 @@
      api.setKey(key, start) beim Wechsel des Einsatzes, api.zu = Einsatz beendet (nur lesen). */
   function mount(box, o) {
     if (!document.getElementById('fwFktCss')) { const s = document.createElement('style'); s.id = 'fwFktCss'; s.textContent = CSS; document.head.appendChild(s); }
-    const S = { key: null, start: 0, doc: null, unsub: null, skip: new Set(), edit: null, q: '', zu: false, belegt: null };
+    const S = { key: null, start: 0, doc: null, unsub: null, skip: new Set(), edit: null, q: '', zu: false, belegt: null, atem: null };
     const ref = () => o.F.doc(o.fs, 'journale', S.key);
-    const L = () => liste(S.doc);
+    // Liste mit den festen Atemschutz-Zeilen (fehlen nur, wenn eine Funktion eines Gemeinschaftslogins schon dafür steht)
+    const L = () => {
+      const l = liste(S.doc).filter(x => !FEST.some(f => f.id === x.id)), A = S.atem, roh = liste(S.doc);
+      if (!S.key) return l;
+      for (const f of FEST) {
+        const j = roh.find(x => x.id === f.id) || { id: f.id, kurz: f.kurz, name: '', seit: 0, namen: [] };
+        if (!j.namen.length && l.some(x => atemArt(x) === f.feld)) continue;
+        const m = A && String(A[f.feld] || '').trim();
+        const namen = m && !j.namen.length ? [{ n: m.slice(0, 60), ab: 0, t: 0 }] : j.namen;
+        // Pflicht nur für den Überwacher, sobald zum Einsatz eine Atemschutzüberwachung läuft
+        l.push({ ...j, kurz: f.kurz, namen, opt: !(A && f.feld === 'asue'), fest: f.feld });
+      }
+      return l;
+    };
     const frage = () => {
       const l = L();
       if (S.edit) { const x = l.find(y => y.id === S.edit); if (x) return x; S.edit = null; }
@@ -64,7 +84,7 @@
       if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return renderVorschlag();
       const l = L(), f = S.zu ? null : frage(), nOff = l.filter(offen).length;
       if (!S.key) { box.innerHTML = '<p class="mute">Kein Einsatz offen.</p>'; return melde(); }
-      if (!l.length) { box.innerHTML = '<p class="mute">Noch keine Funktion im Einsatz. Hier erscheinen die Funktionen der iPads mit Gemeinschaftslogin (z. B. «FU 1»), damit du ihnen die Namen geben kannst.</p>'; return melde(); }
+      if (!l.length) { box.innerHTML = '<p class="mute">Noch keine Funktion im Einsatz. Hier erscheinen die Funktionen der Gemeinschaftslogins (z. B. «FU 1»), damit du ihnen die Namen geben kannst.</p>'; return melde(); }
       let h = '';
       if (f) {
         const neu = f.namen.length && offen(f);
@@ -73,7 +93,7 @@
           <button type="button" class="pri" data-ok>OK</button><button type="button" data-skip title="Später fragen">${S.edit ? 'Abbrechen' : 'Später ›'}</button></div>
           <div class="fks" data-vs hidden></div></div>`;
       }
-      h += `<ul class="fkl">${l.map(x => `<li><button type="button" data-ed="${esc(x.id)}" title="Name ändern"${S.zu ? ' disabled' : ''}><b>${esc(x.kurz)}:</b> ${offen(x) && !x.namen.length ? '<span class="of">noch offen</span>' : esc(zeile(x).slice(x.kurz.length + 2)) + (offen(x) ? ' <span class="of">· neu?</span>' : '')}</button></li>`).join('')}</ul>`;
+      h += `<ul class="fkl">${l.map(x => `<li><button type="button" data-ed="${esc(x.id)}" title="Name ändern"${S.zu ? ' disabled' : ''}><b>${esc(x.kurz)}:</b> ${x.opt && !x.namen.length ? '<span class="mute">–</span>' : offen(x) && !x.namen.length ? '<span class="of">noch offen</span>' : esc(zeile(x).slice(x.kurz.length + 2)) + (offen(x) ? ' <span class="of">· neu?</span>' : '')}</button></li>`).join('')}</ul>`;
       if (!f && !nOff) h = h.replace('<ul class="fkl">', '<ul class="fkl" style="opacity:.85">');
       box.innerHTML = `<div class="fkb">${h}</div>`;
       renderVorschlag(); melde();
@@ -85,7 +105,7 @@
       vs.innerHTML = hit.map(p => `<button type="button" data-p="${esc(p.n)}">${esc(p.n)}${p.g ? `<small>${esc(p.g)}</small>` : ''}</button>`).join(''); vs.hidden = !hit.length;
     }
     function melde() {
-      const l = L(), off = l.filter(offen);
+      const l = L().filter(x => !x.opt || x.namen.length), off = l.filter(offen);
       if (o.onChange) o.onChange({ offen: off.length, alle: l.length, text: off.length ? off.map(x => x.kurz).join(', ') + ' ohne Namen' : l.length ? 'Alle ' + l.length + ' mit Namen' : '' });
     }
     async function speichern(n) { const f = frage(); if (!f || S.zu) return; return speichernFuer(f, n); }
@@ -100,6 +120,13 @@
       o.F.setDoc(ref(), { fktNamen: { [f.id]: arr } }, { merge: true }).catch(e => console.warn('fktNamen', e));
       // Funktion «EL»: Name wird der Einsatzleiter des Einsatzes (Kopfzeile, Journal, Archiv, ELW, Teilen)
       if (istEl(f) && o.onEl) o.onEl(neu.n, arr.length > 1 ? arr[arr.length - 2].n : '');
+      // Atemschutz: Name auch in der Atemschutz-App (feste Zeile immer, Funktion eines Gemeinschaftslogins nur, wenn dort noch keiner steht
+      // oder noch der frühere Name dieser Funktion)
+      const art = f.fest || atemArt(f);
+      if (art && o.onAtem && S.atem) {
+        const jetzt = String(S.atem[art] || '').trim(), vorher = arr.length > 1 ? arr[arr.length - 2].n : '';
+        if (f.fest || !jetzt || jetzt === vorher) o.onAtem(art, neu.n);
+      }
     }
     box.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -120,7 +147,8 @@
       const D = def(), a = (S.doc && S.doc.fktAktiv) || {}, upd = {};
       for (const [id, b] of Object.entries(m)) {
         const t = Number(b.t) || 0, seit = Number(b.seit) || t; if (Date.now() - t > FRISCH || t < S.start) continue;
-        const d = D.find(f => f.id === id); if (!d) continue;
+        // Funktion eines anderen Gemeinschaftslogins: Kürzel aus der Belegung
+        const d = D.find(f => f.id === id) || (b.kurz ? { kurz: String(b.kurz).slice(0, 20), name: '' } : null); if (!d) continue;
         if (!a[id] || (Number(a[id].seit) || 0) < seit) upd[id] = { kurz: d.kurz || b.kurz || id, name: d.name || '', seit };
       }
       if (!Object.keys(upd).length) return;
@@ -173,10 +201,24 @@
       setKey(key, start, zu) {
         S.zu = !!zu;
         if (key === S.key) { render(); return; }
-        if (S.unsub) S.unsub(); S.key = key || null; S.start = Number(start) || 0; S.doc = null; S.skip.clear(); S.edit = null; S.q = '';
+        if (S.unsub) S.unsub(); S.key = key || null; S.start = Number(start) || 0; S.doc = null; S.atem = null; S.skip.clear(); S.edit = null; S.q = '';
         if (S.key) S.unsub = o.F.onSnapshot(ref(), d => { S.doc = d.exists() ? d.data() : {}; render(); }, e => console.warn('fkt', e));
         render(); setTimeout(pruefen, 1500);
       },
+      // Atemschutz-Einsatz zum gleichen Einsatz ({ id, asue, aso } aus einsaetze/{id}) oder null
+      setAtem(a) { const n = a ? { id: a.id, asue: String(a.asue || '').trim(), aso: String(a.aso || '').trim() } : null;
+        if (JSON.stringify(n) === JSON.stringify(S.atem)) return; const vor = S.atem; S.atem = n; render();
+        // In der Atemschutz-App eingetragen oder geändert: auch ins Journal (Ablösung mit Uhrzeit wie bei den Funktionen)
+        if (!n || !S.key || S.zu || !S.doc) return;
+        for (const f of FEST) {
+          const m = n[f.feld], arr = (liste(S.doc).find(x => x.id === f.id) || { namen: [] }).namen, last = arr.length ? arr[arr.length - 1].n : '';
+          if (!m || m === last) continue;
+          if (arr.length && !(vor && vor.id === n.id && vor[f.feld] !== m)) continue;   // nur echte Änderungen, nicht beim Öffnen
+          const neu = [...arr, { n: m.slice(0, 60), ab: Date.now(), t: Date.now() }];
+          S.doc = { ...S.doc, fktNamen: { ...(S.doc.fktNamen || {}), [f.id]: neu } };
+          o.F.setDoc(ref(), { fktNamen: { [f.id]: neu } }, { merge: true }).catch(e => console.warn('fktNamen', e));
+        }
+        render(); },
       stop() { clearInterval(iv); if (S.unsub) S.unsub(); },
       vorAbschluss
     };

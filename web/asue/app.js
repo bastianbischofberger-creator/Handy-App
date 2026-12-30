@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.29.0';
+const VERSION = '3.30.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -157,6 +157,8 @@ async function CloudBackend(fbConfig) {
       try { const d = await F.getDoc(J); if (!d.exists()) await F.setDoc(J, meta); } catch (x) {}
       w(F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', e.id), clone(e)));
     },
+    // Namen aus «Namen zu Funktionen» (Einsatzleiter/FU) im Journal des Einsatzes
+    async journal(jid) { try { const d = await F.getDoc(F.doc(fs, 'journale', jid)); return d.exists() ? d.data() : null; } catch (e) { return null; } },
     // geteilte Lage: Fehler hier stören die normale Synchronisation nicht
     putPublic(k, d) { return F.setDoc(F.doc(fs, 'asue_public', k), clone(d)).catch(() => {}); },
     delPublic(k) { F.deleteDoc(F.doc(fs, 'asue_public', k)).catch(() => {}); },
@@ -175,6 +177,14 @@ function openE(eid) {
 function newMeta() { return { created: Date.now(), start: null, end: null, closed: false, ereignis: '', ort: '', asue: '', aso: '', el: '' }; }
 function ensureE() { if (!S.eid) openE(BE.create(newMeta())); return S.eid; }
 function saveTeam(T) { BE.putTeam(ensureE(), T); }
+// Neuer Einsatz zu einem Einsatz der Startseite: Atemschutzüberwacher/-offizier aus «Namen zu Funktionen» übernehmen, falls dort schon zugeordnet
+async function atemNamen(eid, fw) {
+  if (!fw || !BE.journal) return; const j = await BE.journal(String(fw).replace(/^fw-/, 'fw')); const nm = j && j.fktNamen; if (!nm || S.eid !== eid) return;
+  const last = id => { const a = Array.isArray(nm[id]) ? nm[id].filter(x => x && x.n) : []; return a.length ? String(a[a.length - 1].n).slice(0, 60) : ''; };
+  let neu = false;
+  for (const [k, id] of [['asue', 'x_asue'], ['aso', 'x_aso']]) { const n = last(id); if (n && !String(S.meta[k] || '').trim()) { S.meta[k] = n; neu = true; } }
+  if (neu) { saveMeta(); render(); }
+}
 function saveMeta() { const m = { ...newMeta(), ...S.meta }; const id = ensureE(); S.meta = m; BE.putMeta(id, m); }
 // Wer schreibt: kommt aus der angemeldeten Rolle (Einstellungen → Benutzer/Rollen), nicht mehr frei wählbar
 function who() {
@@ -1296,7 +1306,7 @@ $('#dNew').onclick = async () => {
   const hit = r.fw && S.list.find(e => e.fw === r.fw && !e.closed);
   if (hit) { openE(hit.id); showBoard(); return; }
   const meta = { ...newMeta(), ereignis: r.bez, ort: r.adr, el: r.el, ...(r.fw ? { fw: r.fw } : {}) };
-  const go = () => { openE(BE.create(meta)); log('Einsatz eröffnet: ' + meta.ereignis); showBoard(); };
+  const go = () => { const id = BE.create(meta); openE(id); log('Einsatz eröffnet: ' + meta.ereignis); showBoard(); setTimeout(() => atemNamen(id, meta.fw), 500); };
   if (S.teams.some(t => t.status === 'innen' || t.status === 'rueckzug')) confirmBox('Neuen Einsatz starten?', 'Im geöffneten Einsatz sind noch Trupps drin. Der Einsatz bleibt gespeichert und ist im Dashboard weiter erreichbar.', go);
   else go();
 };
@@ -1379,7 +1389,7 @@ function start() {
     if (linked) return;
     const hit = l.find(e => e.fw === key);
     if (hit) { linked = true; if (S.eid !== hit.id) openE(hit.id); return; }
-    if (final) { linked = true; openE(BE.create({ ...newMeta(), ereignis: FW.bez, ort: FW.adr, el: FW.el, fw: key })); log('Einsatz von der Startseite übernommen'); }
+    if (final) { linked = true; const id = BE.create({ ...newMeta(), ereignis: FW.bez, ort: FW.adr, el: FW.el, fw: key }); openE(id); log('Einsatz von der Startseite übernommen'); setTimeout(() => atemNamen(id, key), 500); }
   };
   let known = null;
   BE.watchList((l, fromCache) => {
