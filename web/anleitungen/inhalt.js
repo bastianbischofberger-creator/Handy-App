@@ -7,7 +7,7 @@
    Neue Anleitung: Block kopieren, eigene id (klein, ohne Leerzeichen), Fotos erzeugen.
    WICHTIG: Wird eine App geändert (Knopf, Name, Ablauf), hier die Anleitung gleich mit nachführen und die Fotos erneuern.
    Die Texte benutzen genau die Wörter der Apps (Knopf- und Feldnamen im Code nachschauen). */
-window.ANLEITUNGEN_BILDER = '2026-12-30';   // Stand der Fotos (nach neuen Fotos erhöhen, damit die Geräte sie neu laden)
+window.ANLEITUNGEN_BILDER = '2026-12-30b';   // Stand der Fotos (nach neuen Fotos erhöhen, damit die Geräte sie neu laden)
 // Lagekarte: Hinweisfenster beim Start wegklicken
 // Startseite im Demo: Knöpfe wie im echten Einsatz zeigen (im Demo steht dort nur «Demo beenden»)
 const ST_ECHT = { js: 'document.getElementById("eArch").hidden=false' };
@@ -101,7 +101,7 @@ window.ANLEITUNGEN = [
   },
   {
     id: 'asue', titel: 'Atemschutzüberwachung', app: 'Atemschutz', link: '../asue/', farbe: '#c8102e', svg: '<circle cx="12" cy="13" r="7"/><path d="M12 13V9M10 2h4M12 2v4"/>',
-    kurz: 'Trupps erfassen, Eingang, Druckkontrolle, Rückzug, Erneut einsetzen und Mayday.',
+    kurz: 'Trupps erfassen, Eingang, Druckkontrolle, Rückzug, Erneut einsetzen, Mayday und die Ansicht Atemschutzoffizier.',
     schritte: [
       { titel: 'Die Tafel', text: 'Jeder Trupp hat eine Karte mit Namen, Druck und Zeiten: **Einsatz**, **Kontrolle** und **Rückzug**.\n\nLinks das **Gebäude**: Dort sieht man, in welchem Stockwerk welcher Trupp ist, und ob der Rettungstrupp bereit ist. Mit **OG** und **UG** stellt man ein, wie viele Stockwerke das Gebäude hat. Unter dem Gebäude steht der **Aussenbereich** (z. B. Vorplatz): Man wählt ihn wie ein Stockwerk, Druckkontrolle und Alarme laufen dort gleich weiter.\n\nOben im Kopf: **+ Trupp**, die Ansicht (**▦ Kompakt**, Mini oder Gross), **Journal** und das **Zahnrad** (Einstellungen).',
         foto: { url: 'asue/' } },
@@ -120,7 +120,13 @@ window.ANLEITUNGEN = [
       { titel: 'Mayday', text: 'Unter dem Gebäude liegt der Knopf **MAYDAY**. Zum Auslösen **2 Sekunden gedrückt halten**.\n\nDann läuft die Zeit, es kommt ein Prio-Eintrag ins Journal, und die Meldung erscheint beim Einsatzleiter, bei der FU und auf dem Bildschirm im ELW. Die Mayday-Checkliste stellt man in den Einstellungen ein.',
         foto: { url: 'asue/', mark: '#mdGo' } },
       { titel: 'Journal', text: 'Oben **Journal** antippen: Das Journal der Atemschutzüberwachung erscheint unter der Tafel. Eigene Meldungen eintippen, mit **!** als Prio-Meldung markieren und **Eintragen**.',
-        foto: { url: 'asue/', vor: [{ klick: '#bLog' }, { scroll: '#fLog' }], mark: '#bLog' } }
+        foto: { url: 'asue/', vor: [{ klick: '#bLog' }, { scroll: '#fLog' }], mark: '#bLog' } },
+      { titel: 'Ansicht Atemschutzoffizier', text: 'Oben im Kopf wechselt man zwischen **Überwacher** und **Offizier**. Die gewählte Ansicht ist grün mit Haken. Die App öffnet immer als **Überwacher**.\n\nDen Umschalter sieht nur, wessen Rolle das Recht **Atemschutzoffizier** hat (Einstellungen › Rollen › Atemschutzüberwachung).\n\nAls **Offizier** sieht man oben alle **Atemschutztrupps** klein: Ort, Druck, Rückzug in …, Auftrag und Funk. Rückzug und Notfall stehen zuoberst. Daneben das **Gebäude**, darunter **Journal**, **Vermisste Personen**, **Funkkanäle**, **Pendenzen**, **Lage** und **Notizen**. Die Felder lassen sich verschieben und ausblenden wie im Einsatzleiter.',
+        tipp: 'Den Druck erfasst weiterhin der Überwacher.',
+        foto: { url: 'aso/', mark: '#asw' } },
+      { titel: 'Neuen Auftrag geben', text: 'In der Ansicht **Offizier** einen Trupp antippen: Man sieht die Leute mit ihrem Druck, den Rückzug und die nächste Druckkontrolle.\n\nUnter **Neuen Auftrag geben** einen Auftrag wählen oder selbst schreiben, dazu einen **Zusatz** (Ort, Raum …), und **Auftrag geben** antippen. Der Auftrag erscheint beim Überwacher und im Journal.',
+        tipp: 'Dafür braucht die Rolle bei «Trupps» das Recht Bearbeiten.',
+        foto: { url: 'aso/', vor: [{ klick: '#trupps .tr.innen' }, { klick: '#trC button' }], mark: '#trNeu' } }
     ]
   },
   {
