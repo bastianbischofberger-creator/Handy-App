@@ -25,7 +25,11 @@
     { id: 'pendenzen', name: 'Pendenzen', app: null, w: 2, h: 2 },
     { id: 'notizen', name: 'Notizen', app: null, w: 2, h: 2 },
     { id: 'journal', name: 'Journal', app: 'journal', w: 2, h: 2 },
-    { id: 'wache', name: 'Brandwache', app: 'schicht', w: 2, h: 3 }   // Schichtplan, von Anfang an zugeklappt (Bastian 2026-12-29)
+    { id: 'wache', name: 'Brandwache', app: 'schicht', w: 2, h: 3 },   // Schichtplan, von Anfang an zugeklappt (Bastian 2026-12-29)
+    // Dashboard Atemschutzoffizier (Bastian 2026-12-30): alle Trupps klein, Trupp antippen = Details + neuer Auftrag; Funkkanäle der Feuerwehr.
+    // Im Einsatzleiter und in der FU ausgeblendet, lassen sich aber einblenden.
+    { id: 'trupps', name: 'Atemschutztrupps', app: 'asue', w: 4, h: 4 },
+    { id: 'funk', name: 'Funkkanäle', app: 'funk', w: 2, h: 3 }
     // «Journal Checklisten» entfernt (Bastian 2026-12-27): jedes Häkchen steht mit Zeit im Journal und in der Checkliste selbst
   ];
   const BASIS = FELDER.map(f => ({ ...f }));   // eingebaute Grössen (für Einstellungen › Einsatzleiter › Felder)
@@ -34,6 +38,9 @@
   const FU = document.documentElement.dataset.modus === 'fu';
   /* Dashboard «Chemiewehr» (web/chemiewehr, Bastian 2026-12-26 «wie Einsatzleiter / FU, als Widget»): eigene, kurze Feldliste */
   const CW = document.documentElement.dataset.modus === 'chemiewehr';
+  /* Dashboard «Atemschutzoffizier» (web/aso, gleiches Programm wie Einsatzleiter/FU, Bastian 2026-12-30): oben alle Trupps klein, daneben das Gebäude,
+     darunter Journal, Vermisste Personen, Funkkanäle, Pendenzen, Lage. Druck erfassen bleibt beim Atemschutzüberwacher. */
+  const ASO = document.documentElement.dataset.modus === 'aso';
   // Standard: drei Felder nebeneinander (je ein Drittel) auf PC und iPad quer, hochkant zwei (Bastian 2026-12-26)
   const CW_FELDER = [
     { id: 'gams', name: 'GAMS-Checkliste', app: null, w: 2, h: 6 },
@@ -44,21 +51,23 @@
   if (CW) FELDER.splice(0, FELDER.length, ...CW_FELDER.map(f => ({ ...f })));
   // Journal ganz oben über die ganze Breite, Höhe 2 = die letzten drei Einträge (Bastian 2026-12-27)
   const FU_STD = { journal: [6, 2], lage: [3, 3], rapporte: [2, 2], elwz: [2, 3], vermisst: [2, 1], fkt: [2, 2], pendenzen: [2, 3], mittel: [2, 2], alarm: [2, 1], wache: [2, 3] };
-  if (FU) FELDER.forEach(f => { const d = FU_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
-  const STD_ORDER = FU ? [...Object.keys(FU_STD), ...FELDER.map(f => f.id).filter(x => !FU_STD[x])] : FELDER.map(f => f.id);
+  const ASO_STD = { trupps: [4, 4], bau: [2, 4], journal: [6, 2], vermisst: [2, 2], funk: [2, 3], pendenzen: [2, 3], lage: [2, 3], notizen: [2, 2] };
+  const M_STD = FU ? FU_STD : ASO ? ASO_STD : null;
+  if (M_STD) FELDER.forEach(f => { const d = M_STD[f.id]; if (d) { f.w = d[0]; f.h = d[1]; } });
+  const STD_ORDER = M_STD ? [...Object.keys(M_STD), ...FELDER.map(f => f.id).filter(x => !M_STD[x])] : FELDER.map(f => f.id);
   // Rapporte (Bastian 2026-12-23): Feld für die Führungsunterstützung; im Einsatzleiter steht der nächste Rapport im Kopf, das Feld ist dort ausgeblendet (einblendbar)
-  const STD_HIDE = CW ? [] : FU ? FELDER.map(f => f.id).filter(x => !FU_STD[x]) : ['rapporte', 'elwz', 'fkt'], ZU0 = CW ? [] : ['wache'], STD_ZU = [...ZU0];   // ZU0: von Anfang an zugeklappt
+  const STD_HIDE = CW ? [] : M_STD ? FELDER.map(f => f.id).filter(x => !M_STD[x]) : ['rapporte', 'elwz', 'fkt', 'trupps', 'funk'], ZU0 = CW ? [] : ['wache'], STD_ZU = [...ZU0];   // ZU0: von Anfang an zugeklappt
   const WS = [1, 2, 3, 4, 6], WN = { 1: 'Sehr schmal', 2: 'Schmal', 3: 'Halb', 4: 'Breit', 6: 'Ganz' }, HMAX = 6;
   /* Eingebaute Anordnung, auch für Einstellungen › Apps › Einsatzleiter › «Felder: Standard der Feuerwehr» (Bastian 2026-12-27).
      Dort lädt die Seite dieses Skript mit data-def="1": nur diese Angaben, keine Felder, kein Knopf. */
-  const EL_HIDE = ['rapporte', 'elwz', 'fkt'];
+  const EL_HIDE = ['rapporte', 'elwz', 'fkt', 'trupps', 'funk'];
   window.FWFelderDef = { WS, WN, HMAX, felder: [...BASIS, ...CW_FELDER.filter(f => f.id !== 'journal')].map(f => ({ id: f.id, name: f.name })),
     grund(m) { if (m === 'cw') return { order: CW_FELDER.map(f => f.id), w: Object.fromEntries(CW_FELDER.map(f => [f.id, f.w])), h: Object.fromEntries(CW_FELDER.map(f => [f.id, f.h])), hide: [], zu: [] };
-      const fu = m === 'fu', order = fu ? [...Object.keys(FU_STD), ...BASIS.map(f => f.id).filter(x => !FU_STD[x])] : BASIS.map(f => f.id), w = {}, h = {};
-      BASIS.forEach(f => { const d = fu && FU_STD[f.id]; w[f.id] = d ? d[0] : f.w; h[f.id] = d ? d[1] : f.h; });
-      return { order, w, h, hide: fu ? order.filter(x => !FU_STD[x]) : [...EL_HIDE], zu: ['wache'] }; } };
+      const MS = m === 'fu' ? FU_STD : m === 'aso' ? ASO_STD : null, order = MS ? [...Object.keys(MS), ...BASIS.map(f => f.id).filter(x => !MS[x])] : BASIS.map(f => f.id), w = {}, h = {};
+      BASIS.forEach(f => { const d = MS && MS[f.id]; w[f.id] = d ? d[0] : f.w; h[f.id] = d ? d[1] : f.h; });
+      return { order, w, h, hide: MS ? order.filter(x => !MS[x]) : [...EL_HIDE], zu: ['wache'] }; } };
   if (document.currentScript && document.currentScript.dataset.def) return;
-  const KEY = CW ? 'cw-felder' : FU ? 'fu-felder' : 'el-felder';
+  const KEY = CW ? 'cw-felder' : FU ? 'fu-felder' : ASO ? 'aso-felder' : 'el-felder';
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const std = () => ({ order: [...STD_ORDER], w: {}, h: {}, hide: [...STD_HIDE], zu: [...STD_ZU], pin: [], t: 0 });
@@ -88,7 +97,8 @@
     ids.forEach(x => { if (!order.includes(x)) order.push(x); });
     FELDER.forEach(f => { f.w = ok && o.w && WS.includes(o.w[f.id]) ? o.w[f.id] : ORG0.w[f.id]; f.h = ok && o.h && o.h[f.id] >= 1 && o.h[f.id] <= HMAX ? Math.round(o.h[f.id]) : ORG0.h[f.id]; });
     STD_ORDER.splice(0, STD_ORDER.length, ...order);
-    STD_HIDE.splice(0, STD_HIDE.length, ...(ok && Array.isArray(o.hide) ? o.hide.filter(x => ids.includes(x)) : ORG0.hide));
+    // Felder, die es beim Speichern des Standards noch nicht gab (z. B. «Atemschutztrupps»), bleiben so, wie sie eingebaut sind (meist ausgeblendet)
+    STD_HIDE.splice(0, STD_HIDE.length, ...(ok && Array.isArray(o.hide) ? [...o.hide.filter(x => ids.includes(x)), ...ORG0.hide.filter(x => !o.order.includes(x))] : ORG0.hide));
     STD_ZU.splice(0, STD_ZU.length, ...(ok && Array.isArray(o.zu) ? [...o.zu.filter(x => ids.includes(x)), ...ZU0.filter(x => !o.order.includes(x))] : ZU0));
     if (merk) try { if (ok) localStorage.setItem(KEY + '-std', JSON.stringify(o)); else localStorage.removeItem(KEY + '-std'); } catch (e) {}
     const reset = ok && +o.reset > LAY.t ? +o.reset : 0;
