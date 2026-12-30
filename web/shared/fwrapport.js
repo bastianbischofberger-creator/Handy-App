@@ -252,7 +252,7 @@
 .fwbau .fl.ug{background:#161d26}.fwbau .fl .fn{display:grid;place-items:center;font-size:.78em;font-weight:700;color:#9aa7b4;border-right:.08em solid #3a4654;text-align:center;line-height:1.05}
 .fwbau .fl .tm{display:flex;flex-wrap:wrap;gap:.25em;padding:.2em;min-width:0}
 .fwbau .gr{height:.25em;background:#6b4f2a;border-radius:.1em;margin:.05em -.2em}
-.fwbau .zo{font-size:.78em;font-weight:700;color:#9aa7b4;margin-top:.35em;text-transform:uppercase;letter-spacing:.05em}.fwbau .zo+.tm{display:flex;flex-wrap:wrap;gap:.25em;margin-top:.15em}
+.fwbau.aus{border:2px dashed #6b7885;border-radius:.4em;padding:.2em .4em;margin-top:.35em}.fwbau.aus .zo{margin-top:0}.fwbau .zo{font-size:.78em;font-weight:700;color:#9aa7b4;margin-top:.35em;text-transform:uppercase;letter-spacing:.05em}.fwbau .zo+.tm{display:flex;flex-wrap:wrap;gap:.25em;margin-top:.15em}
 .fwt{display:inline-flex;flex-direction:column;align-items:flex-start;max-width:100%;min-width:0;border-radius:.3em;padding:.12em .4em;background:#2c5f8f;color:#fff;font-weight:700;line-height:1.15}
 .fwt .l1{display:inline-flex;align-items:baseline;gap:.35em;white-space:nowrap}.fwt .l1 b{font-size:1.05em}.fwt small{font-size:.8em;font-weight:600;opacity:.92}.fwt small.k{border-left:.08em solid rgba(255,255,255,.55);padding-left:.35em}
 .fwt .au{font-size:.72em;font-weight:500;opacity:.95;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -280,7 +280,10 @@
       if (i === egI) h += '<div class="gr"></div>';
     }
     h += '</div>';
-    const other = T.filter(t => !fl.includes(t.stock)), ber = (A.bereitL || []).slice().sort(nr);
+    // Aussenbereich (Bastian 2026-12-30): eigene Zone zwischen Haus und «Bereit», sobald ein Trupp dort ist
+    const aus = T.filter(t => t.stock === 'Aussenbereich');
+    if (aus.length) h += `<div class="fwbau aus"><div class="zo">Aussenbereich</div><div class="tm">${aus.map(t => chip(t)).join('')}</div></div>`;
+    const other = T.filter(t => t.stock !== 'Aussenbereich' && !fl.includes(t.stock)), ber = (A.bereitL || []).slice().sort(nr);
     if (other.length) h += `<div class="fwbau"><div class="zo">Anderer Ort / ohne Stockwerk</div><div class="tm">${other.map(t => chip(t)).join('')}</div></div>`;
     if (ber.length) h += `<div class="fwbau"><div class="zo">Bereit</div><div class="tm">${ber.map(t => chip(t, true)).join('')}</div></div>`;
     return h;

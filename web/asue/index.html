@@ -152,8 +152,8 @@ input.np{cursor:pointer;caret-color:transparent}input.np.act{outline:4px solid v
 .az button:disabled{opacity:.3}
 .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;max-height:52vh;overflow:auto;padding:2px}
 .plist button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:62px;gap:0}.plist button small{font-size:13px;color:var(--mute);font-weight:500}
-.plist button.busy{opacity:.45}.plist button.sel{border:3px solid var(--warn)}.plist h4{grid-column:1/-1;margin:6px 0 0;font:600 18px 'Barlow Condensed',sans-serif;color:var(--mute)}
-.pslots{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.pslots button{min-height:40px;font-size:15px}.pslots button.on{background:var(--warn);color:#1a1a1a;border-color:var(--warn)}
+.plist button.busy{opacity:.45}.plist button.sel{border:3px solid var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--field))}.plist h4{grid-column:1/-1;margin:6px 0 0;font:600 18px 'Barlow Condensed',sans-serif;color:var(--mute)}
+.pslots{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.pslots button{display:flex;flex-direction:column;align-items:flex-start;gap:0;min-height:52px;min-width:150px;padding:5px 12px;font-size:15px;text-align:left;border:2px solid var(--line)}.pslots button small{font-size:12.5px;font-weight:600;opacity:.85}.pslots button b{font-size:18px;line-height:1.2}.pslots button.full{background:var(--ok);color:#fff;border-color:var(--ok)}.pslots button.on{background:var(--warn);color:#1a1a1a;border-color:var(--warn)}.pslots button.full.on{background:var(--ok);color:#fff;border-color:var(--warn);box-shadow:0 0 0 2px var(--warn)}
 .top button.sync{min-height:0;border:0;color:#fff;cursor:pointer;font:600 13.5px Barlow,sans-serif;padding:4px 10px}
 #dSync dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0 0 6px}#dSync dt{color:var(--mute)}#dSync dd{margin:0;font-weight:600}
 #syRes{font-size:20px;font-weight:700;margin:4px 0 12px}#syRes.ok{color:var(--ok)}#syRes.err{color:var(--red)}
@@ -231,6 +231,8 @@ input,select{display:block;width:100%;font:500 17px Barlow,sans-serif;min-height
 .fl.ug{background:color-mix(in srgb,var(--mute) 22%,var(--field))}
 .ground{height:7px;margin:0 -8px;background:repeating-linear-gradient(45deg,#7a5c3a 0 5px,#4e3820 5px 10px)}
 .zone{margin-top:10px;font-size:12.5px;color:var(--mute)}.zone .tm{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.zone.aus{border:2px dashed var(--line);border-radius:10px;padding:6px 8px;background:color-mix(in srgb,var(--ok) 7%,transparent);font-weight:600}.zone.aus .tm{min-height:30px}.zone.aus.on{border-color:var(--ok);color:var(--ink)}
+.stpick button.aus{border-style:dashed}
 .tbg{min-height:36px;min-width:40px;padding:2px 9px;font:700 19px "Barlow Condensed",sans-serif;border-radius:8px;background:var(--ink);color:var(--bg);border:0}
 .tbg small{font:500 11.5px Barlow,sans-serif;margin-left:5px}
 .nri{display:inline-flex;gap:2px;margin-left:6px;vertical-align:middle}.nri .ai{width:24px;height:24px}
@@ -611,7 +613,7 @@ label select+input{margin-top:6px}
 <script src="../shared/fwmayday.js?v=3"></script>
 <script src="../shared/fwstatus.js?v=4"></script>
 <script src="../shared/fwasue.js?v=1"></script>
-<script src="app.js?v=3.27.0&amp;fs=1"></script>
+<script src="app.js?v=3.28.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
 </html>
