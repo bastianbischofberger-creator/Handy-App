@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.56.2';
+const VERSION = '1.57.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -111,7 +111,7 @@ function start() {
   // Atemschutzüberwachung: Mayday-Checkliste (config/settings Feld «mayday», shared/fwmayday.js)
   F.onSnapshot(F.doc(fs, 'config', 'settings'), d => {
     if (!d.exists() && d.metadata.fromCache) return;
-    S.mdSrv = d.exists() ? d.data().mayday || null : null; if (!S.mdDirty) S.mdE = null; if (S.tab === 'asue') renderMd();
+    S.mdSrv = d.exists() ? d.data().mayday || null : null; if (!S.mdDirty) S.mdE = null; S.auSrv = d.exists() ? d.data() : {}; if (S.tab === 'asue') { renderMd(); renderAu(); }
   }, e => console.warn('config/settings', e));
   // Rapporte: Standard-Folien pro Rapportart (config/rapport, shared/fwrapport.js)
   if (window.FWRapport) FWRapport.watch(F, fs, () => { if (!S.rpDirty) S.rpE = null; renderRap(); });
@@ -238,7 +238,7 @@ function render() {
   if (S.tab === 'el') { renderFl(); renderVo(); return renderRh(); }
   if (S.tab === 'maschinist') { renderMa(); if (!S.okDirty) renderOk(); return; }
   if (S.tab === 'rapport') return renderRap();
-  if (S.tab === 'asue') return renderMd();
+  if (S.tab === 'asue') { renderAu(); return renderMd(); }
   if (S.tab === 'start') return renderKs();
   if (S.tab === 'hg') { renderHg(); renderBild(); return; }
   if (S.tab === 'allg') {
@@ -1164,6 +1164,22 @@ $('#bRpSave').onclick = async () => {
   R.setVorlagen({ vorlagen: v }); S.rpDirty = false; S.rpE = null; renderRap();
   el.textContent = '✓ Gespeichert: neue Rapporte bekommen diese Folien'; el.style.color = 'var(--ok)'; msg('Gespeichert');
 };
+/* Atemschutzüberwachung: Druck, Kontrolle, Funk, Aufträge – gespiegelt aus dem Adminbereich der ASÜ (gleiches Dokument config/settings; shared/fwasue.js) */
+const auLesen = () => { const f = $('#fAsue').elements, s = { rzMode: f.rzMode.value }; for (const k of Object.keys(FWAsue.ZAHL)) s[k] = f[k].value.trim() === '' ? NaN : +f[k].value; for (const k of ['kanaele', 'kanalStd', 'auftraege']) s[k] = f[k].value.trim(); return s; };
+function renderAu() {
+  const f = $('#fAsue').elements; if (!S.auDirty) for (const [k, v] of Object.entries(FWAsue.STD)) f[k].value = S.auSrv && S.auSrv[k] !== undefined ? S.auSrv[k] : v;
+  $('#bAsSave').disabled = !S.user || !S.auSrv; const s = auLesen(); $('#asRz').hidden = s.rzMode !== 'fixed'; const rz = Math.max(Math.round(s.rzMode === 'fixed' ? s.rzFixed : s.defP0 / 2), s.pfeife);
+  $('#asInfo').textContent = Number.isFinite(rz) && Number.isFinite(s.defP0) ? `Beispiel: volle Flasche ${s.defP0}+ bar, Rückzug bei ${rz} bar.` : '';
+}
+$('#fAsue').addEventListener('input', () => { S.auDirty = true; $('#asErr').textContent = ''; renderAu(); });
+$('#fAsue').addEventListener('submit', async e => {
+  e.preventDefault(); const el = $('#asErr'), s = auLesen(); el.style.color = ''; if (!fs || !S.user) { el.textContent = 'Bitte zuerst anmelden.'; return; } if (!S.auSrv) { el.textContent = 'Die Einstellungen werden noch geladen.'; return; }
+  if (s.rzMode !== 'fixed' && !(s.rzFixed >= 40 && s.rzFixed <= 250)) s.rzFixed = FWAsue.STD.rzFixed;
+  const er = FWAsue.pruef(s); if (er) { el.textContent = er; return; } el.textContent = 'Speichert …';
+  try { await F.setDoc(F.doc(fs, 'config', 'settings'), s, { merge: true }); }
+  catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
+  S.auDirty = false; S.auSrv = { ...S.auSrv, ...s }; renderAu(); el.style.color = 'var(--ok)'; el.textContent = '✓ Gespeichert, gilt sofort auf allen Geräten';
+});
 /* Atemschutzüberwachung: Mayday-Checkliste (Firestore config/settings { mayday: [Text, …] }, gelesen von der ASÜ).
    Bastian 2026-12-23: «die Checkliste für Mayday soll in den Einstellungen angepasst werden können». */
 function renderMd() {

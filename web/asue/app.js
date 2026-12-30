@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.26.2';
+const VERSION = '3.27.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -287,7 +287,7 @@ const SV = (d, t) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const EQUIP = [
   { k: 'wbk', l: 'Wärmebildkamera', s: 'WBK', d: '<rect x="4.5" y="2.5" width="15" height="11" rx="3"/><rect x="7.5" y="5" width="9" height="5" rx="1"/><path d="M10 13.5h4v6.5a2 2 0 0 1-4 0z"/>' },
   { k: 'haube', l: 'Fluchthaube', s: 'Haube', d: '<path d="M3.5 20v-8a6 6 0 0 1 12 0v8z"/><rect x="6" y="11" width="7" height="4" rx="1.3"/><path d="M17 12h5M19.5 9.5 22 12l-2.5 2.5"/>' },
-  { k: 'leine', l: 'Leine', s: 'Leine', d: '<circle cx="11" cy="12" r="8"/><circle cx="11" cy="12" r="4"/><path d="M19 12h3.5"/>' }
+  { k: 'leine', l: 'Führungsleine', s: 'Führungsleine', d: '<circle cx="11" cy="12" r="8"/><circle cx="11" cy="12" r="4"/><path d="M19 12h3.5"/>' }
 ];
 const eqIcons = T => (T.equip || []).map(k => EQUIP.find(e => e.k === k)).filter(Boolean);
 const eqHtml = T => { const l = eqIcons(T); return l.length ? `<span class="eqs">${l.map(e => SV(e.d, e.l)).join('')}</span>` : ''; };
@@ -631,7 +631,7 @@ $('#fP').addEventListener('submit', e => {
 function openSettings() {
   const f = $('#fS'), st = S.settings;
   for (const k of ['org', 'kanaele', 'kanalStd', 'auftraege', 'interval', 'defP0', 'rzMode', 'rzFixed', 'pfeife', 'defRate']) f.elements[k].value = st[k];
-  $('#sAdmin').hidden = true; $('#bAdmin').hidden = false;
+  $('#sAdmin').hidden = true; $('#bAdmin').hidden = false; $('#sErr').textContent = '';
   f.elements.ton.value = LP.get('mute') ? 'aus' : 'an'; f.elements.bau.value = LP.get('bau') === 'aus' ? 'aus' : 'an';
   segSync();
   $('#bLogout').hidden = SY.mode !== 'cloud' || !SY.user;
@@ -643,9 +643,10 @@ $('#fS').addEventListener('submit', e => {
   if (e.submitter && e.submitter.value === 'logout') { confirmBox('Abmelden?', 'Danach braucht dieses Gerät Internet, um sich wieder anzumelden.', () => BE.logout()); return; }
   if (e.submitter && e.submitter.value !== 'ok') return;
   if ($('#sAdmin').hidden || !may('einstellungen')) { render(); return; }
-  const s = { ...S.settings };
-  for (const k of ['interval', 'defP0', 'rzFixed', 'pfeife', 'defRate']) { const v = parseFloat(f.elements[k].value); if (v > 0 || (k === 'reserve' && v >= 0)) s[k] = v; }
+  const s = { ...S.settings }; delete s.adminPin;   // alte PIN-Funktion (ausgebaut 2026-12-30)
+  for (const k of ['interval', 'defP0', 'rzFixed', 'pfeife', 'defRate']) { const v = parseFloat(f.elements[k].value); if (v > 0) s[k] = v; }
   s.rzMode = f.elements.rzMode.value; s.org = f.elements.org.value.trim(); s.kanaele = f.elements.kanaele.value.trim(); s.kanalStd = f.elements.kanalStd.value.trim(); s.auftraege = f.elements.auftraege.value.trim();
+  const er = window.FWAsue ? FWAsue.pruef(s) : ''; $('#sErr').textContent = er; if (er) { e.preventDefault(); $('#sErr').scrollIntoView({ block: 'center' }); return; }
   BE.putSettings(s);
 });
 
@@ -946,19 +947,7 @@ $('#fFl').addEventListener('submit', e => {
 });
 
 
-/* ---------- Adminbereich (PIN) ---------- */
-async function hashPin(p) {
-  try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('asue:' + p)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
-  catch (e) { let h = 0; for (const c of 'asue:' + p) h = (h * 31 + c.charCodeAt(0)) | 0; return 'x' + h; }
-}
-let pinMode = null;
-function openPin(mode) {
-  pinMode = mode; const f = $('#fPin'); f.reset(); $('#pinErr').textContent = '';
-  $('#pinTitle').textContent = mode === 'set' ? (S.settings.adminPin ? 'Admin-PIN ändern' : 'Admin-PIN festlegen') : 'Adminbereich';
-  $('#pinHint').textContent = mode === 'set' ? 'Mindestens 4 Ziffern. Die PIN gilt für alle Geräte – gut aufbewahren.' : 'PIN eingeben, um Grunddaten zu ändern und Einsätze zu löschen.';
-  $('#pinL2').hidden = mode !== 'set';
-  $('#dPin').showModal(); setTimeout(() => f.elements.p1.focus(), 50);
-}
+/* ---------- Adminbereich ---------- */
 function unlockAdmin() { $('#sAdmin').hidden = false; $('#bAdmin').hidden = true; renderAdList(); renderPers(); }
 /* ---------- Personalstamm ---------- */
 let pEdit = null;
@@ -991,21 +980,7 @@ $('#pList').addEventListener('click', e => {
   if (dl) { const p = personal().find(x => x.id === dl.dataset.pd); if (!p) return; confirmBox('Person löschen?', `${p.rang || ''} ${p.name} ${p.vorname} wird aus dem Personalstamm entfernt.`, () => { savePers(personal().filter(x => x.id !== p.id)); setTimeout(renderPers, 50); }); }
 });
 function renderAdList() {}
-const ADMIN_PIN = false; /* auf true setzen, um den Adminbereich mit PIN zu schützen */
-$('#bAdmin').onclick = () => !may('einstellungen') ? nope('Einstellungen der App') : ADMIN_PIN ? openPin(S.settings.adminPin ? 'unlock' : 'set') : unlockAdmin();
-$('#bPinChg').hidden = !ADMIN_PIN;
-$('#bPinChg').onclick = () => openPin('set');
-$('#pinCancel').onclick = () => $('#dPin').close();
-$('#fPin').addEventListener('submit', async e => {
-  e.preventDefault(); const f = e.target, p1 = f.elements.p1.value.trim();
-  if (pinMode === 'set') {
-    if (!/^\d{4,}$/.test(p1)) { $('#pinErr').textContent = 'Bitte mindestens 4 Ziffern.'; return; }
-    if (p1 !== f.elements.p2.value.trim()) { $('#pinErr').textContent = 'Die beiden PIN stimmen nicht überein.'; return; }
-    BE.putSettings({ ...S.settings, adminPin: await hashPin(p1) }); $('#dPin').close(); unlockAdmin(); return;
-  }
-  if (await hashPin(p1) === S.settings.adminPin) { $('#dPin').close(); unlockAdmin(); }
-  else { $('#pinErr').textContent = 'PIN falsch.'; f.elements.p1.value = ''; }
-});
+$('#bAdmin').onclick = () => !may('einstellungen') ? nope('Einstellungen der App') : unlockAdmin();
 
 
 /* ---------- Namensvorschläge aus dem Personalstamm ---------- */
