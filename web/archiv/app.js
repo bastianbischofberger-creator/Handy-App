@@ -4,7 +4,7 @@
    Dashboard pro Einsatz + Downloadcenter (alles oder Auswahl als ZIP, einzelne Dateien direkt).
    Zustand Offen → Geschlossen → Archiviert (shared/fwstatus.js): hier wieder eröffnen und archivieren, mit Rechten.
    Übungen: 24 Std. nach dem Beenden automatisch gelöscht. Nur mit Konto (staff). PDF/ZIP-Bausteine: shared/fwarchiv.js. */
-const VERSION = '1.6.2';
+const VERSION = '1.7.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -188,7 +188,7 @@ $('#selZip').onclick = async () => {
 /* ---------- Einsatz-Daten laden ---------- */
 async function loadData(g) {
   const D = { key: g.key, t0: g.t0, journale: g.journale.map(x => ({ ...x })), mf: g.mf.map(x => ({ ...x })), asue: g.asue.map(x => ({ ...x })), bilder: g.bilder.map(x => ({ ...x })),
-    shares: g.shares, el: g.el, lk: g.lk };
+    shares: g.shares, el: g.el, lk: g.lk, abschluss: g.closed && g.closedAt > 1 ? g.closedAt : 0 };
   // was die Rolle nicht sehen darf, wird gar nicht geladen (also auch nicht im Zeitstrahl, in den Zahlen, PDFs und ZIPs)
   ['journale', 'asue', 'mf', 'bilder'].forEach(k => { if (!sieht(k)) D[k] = []; });
   if (!sieht('el')) D.el = null; if (!sieht('lk')) D.lk = null;
@@ -319,7 +319,7 @@ function renderOpen(g) {
       ? `<h2>Übung beendet</h2><p style="margin:0 0 6px">Beendet ${g.closedAt > 1 ? dt(g.closedAt) : ''}${I.zuVon ? ' von ' + esc(I.zuVon) : ''}. <b>Wird ab ${esc(dt(loeschAm(g)))} automatisch gelöscht</b>, sobald jemand mit Konto die Startseite oder das Einsatzarchiv öffnet.</p>`
       : `<h2>Geschlossen – wartet auf Archivierung</h2><p style="margin:0 0 6px">Geschlossen ${g.closedAt > 1 ? dt(g.closedAt) : ''}${I.zuVon ? ' von ' + esc(I.zuVon) : ''}. In allen Apps nur noch ansehen.
         ${I.frist ? (Date.now() < I.frist ? `Wieder eröffnen möglich bis <b>${esc(dt(I.frist))}</b>.` : `Die Frist zum Wiedereröffnen (${ST.fristStd()} Std.) ist abgelaufen: nur noch wer archivieren darf.`) : ''}</p>`;
-    h += noch + `<div class="bt" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${W.ok ? knopf('bWieder', g.ueb ? 'Übung wieder eröffnen' : 'Wieder eröffnen') : ''}
+    h += noch + `<div class="bt" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${ST.darfSchliessen() ? knopf('bTitel', 'Titelblatt ergänzen') : ''}${W.ok ? knopf('bWieder', g.ueb ? 'Übung wieder eröffnen' : 'Wieder eröffnen') : ''}
       ${!g.ueb && ST.darfArchivieren() ? knopf('bArch', 'Archivieren', 1) : ''}${o.length && ST.darfSchliessen() ? knopf('bClose', 'Rest auch schliessen') : ''}</div>
       ${!W.ok && W.warum ? `<p class="mute" style="margin:8px 0 0">${esc(W.warum)}</p>` : ''}${!g.ueb && !ST.darfArchivieren() ? '<p class="mute" style="margin:6px 0 0">Archivieren darf nur, wer das Recht «Einsatz archivieren» hat (z. B. Kommandant).</p>' : ''}`;
   } else {
@@ -328,11 +328,16 @@ function renderOpen(g) {
   box.innerHTML = h + '<p class="prog" id="cProg" style="margin:8px 0 0;min-height:0"></p>';
 }
 $('#eOpen').addEventListener('click', async e => {
-  const b = e.target.closest('#bClose, #bWieder, #bArch'); if (!b || S.busy) return;
+  const b = e.target.closest('#bClose, #bWieder, #bArch, #bTitel'); if (!b || S.busy) return;
   const g = S.cur; if (!g) return;
+  // Titelblatt: Zusammenfassung und fehlende Ankunftszeiten nachtragen (solange nicht archiviert)
+  if (b.id === 'bTitel') { if (!S.D) return msg('Daten werden noch geladen …');
+    if (await A.titelFrage(S.D, g.E, { titel: 'Titelblatt ergänzen', knopf: 'Speichern' })) { msg('✓ Titelblatt gespeichert'); const f = S.files.find(x => x.path === '00_Titelblatt.pdf'); if (f && confirm('Titelblatt jetzt als PDF ansehen?')) one(f); }
+    return; }
   const p = $('#cProg'), st = (t, c) => { p.textContent = t; p.className = 'prog' + (c ? ' ' + c : ''); };
   let job, ok;
   if (b.id === 'bClose') {
+    if (S.D && S.D.key === g.key && !(await A.titelFrage(S.D, g.E, { titel: (g.ueb ? 'Übung beenden' : 'Einsatz schliessen') + ': Titelblatt', knopf: 'Weiter', abbrechen: 'Zurück' }))) return;
     if (!confirm(`${g.ueb ? 'Übung' : 'Einsatz'} «${g.bez}» schliessen?\n\nAuf allen Geräten wird geschlossen:\n- ${(g.offen || []).map(p => p.name).join('\n- ') || 'alle Teile'}\n\nDie Daten bleiben gespeichert. ` +
       (g.ueb ? `Übungen werden ${ST.UEB_STD} Std. danach automatisch gelöscht.` : `Wieder eröffnen geht ${ST.fristStd()} Std. lang hier im Einsatzarchiv.`))) return;
     ok = '✓ Geschlossen';

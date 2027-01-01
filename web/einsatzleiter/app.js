@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.74.0';
+const VERSION = '1.75.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -1891,6 +1891,8 @@ async function zentralSchliessen() {
   try {
     FWArchiv.setFB({ F, fs, user: S.user });
     const D = await FWArchiv.collect(null, key, () => {}); D.el = { ...S.E, id: S.key, closed: false };
+    // Titelblatt (shared/fwtitel.js): Zusammenfassung und fehlende Ankunftszeiten, freiwillig; «Überspringen» schliesst trotzdem
+    if (FWArchiv.titelFrage) await FWArchiv.titelFrage(D, { bez: S.E.bez || '', adr: S.E.adr || '', t: S.E.t, uebung: S.E.uebung === true }, { titel: 'Titelblatt', knopf: 'Speichern', abbrechen: 'Überspringen' });
     const err = await FWArchiv.closeAll(D, { bez: S.E.bez || '' }, { src: S.modus === 'fu' || document.documentElement.dataset.modus === 'fu' ? 'FU' : 'Einsatzleiter' });
     msg(err ? `${err} Teil(e) konnten nicht geschlossen werden – im Einsatzarchiv nochmals schliessen.` : '✓ Einsatz in allen Apps geschlossen');
   } catch (e) { msg('Andere Apps nicht geschlossen (' + (e && (e.code || e.message)) + ') – im Einsatzarchiv nochmals schliessen.'); }
