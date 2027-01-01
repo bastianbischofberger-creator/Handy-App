@@ -1,0 +1,18 @@
+# systemd-Dienst für Linux. Ordner und Benutzer anpassen, dann:
+#   sudo cp ortung.service /etc/systemd/system/ && sudo systemctl enable --now ortung
+# Protokoll ansehen: journalctl -u ortung -f
+[Unit]
+Description=Feuerwehr Ortung (Positionen der Fahrzeug-Handys)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=feuerwehr
+WorkingDirectory=/opt/handy-app/server/ortung
+ExecStart=/usr/bin/node index.js
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

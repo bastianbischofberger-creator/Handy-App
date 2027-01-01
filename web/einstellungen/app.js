@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.60.1';
+const VERSION = '1.61.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -106,6 +106,8 @@ function start() {
     e => { console.warn('config/schaden', e); $('#smErr').textContent = 'Adressen laden nicht: ' + (e && e.code === 'permission-denied' ? 'kein Recht dazu.' : (e && (e.code || e.message))); });
   // Maschinist: Umkreis und «nur ein Eintrag» (config/maschinist.auto)
   F.onSnapshot(F.doc(fs, 'ad_state', 'ma-cfg'), d => { if (!d.exists() && d.metadata.fromCache) return; S.okSrv = d.exists() ? d.data() : {}; if (!S.okDirty) renderOk(); }, e => console.warn('ad_state/ma-cfg', e));
+  F.onSnapshot(F.doc(fs, 'ad_state', 'ortung_status'), d => { S.okStat = d.exists() ? d.data() : null; renderOkSt(); }, () => {});
+  setInterval(renderOkSt, 60000);
   F.onSnapshot(F.doc(fs, 'config', 'maschinist'), d => { if (!d.exists() && d.metadata.fromCache) return; S.maSrv = d.exists() ? d.data().auto || {} : {}; if (!S.maDirty) renderMa(); }, e => console.warn('config/maschinist', e));
   // Führungsrhythmus: Standard-Intervall (config/einsatzleiter { rh })
   F.onSnapshot(F.doc(fs, 'config', 'einsatzleiter'), d => {
@@ -1072,24 +1074,53 @@ function okGeraete() { return [{ id: 'el', name: 'Einsatzleiter (iPad)' }, ...((
 function renderOk() {
   const f = $('#fOk'); if (!f) return; const v = S.okSrv || {}, g = v.geraete || {};
   f.orange.value = v.orange || 5; f.rot.value = v.rot || 20;
-  $('#okTab').innerHTML = '<tr><th>Gerät</th>' + OK_SP.map(([, n]) => `<th>${n}</th>`).join('') + '</tr>' + okGeraete().map(x => {
+  $('#okTab').innerHTML = '<tr><th>Gerät</th>' + OK_SP.map(([, n]) => `<th>${n}</th>`).join('') + '<th>Handy-Kennung</th></tr>' + okGeraete().map(x => {
     const r = { ...OK_STD, ...(g[x.id] || {}) };
-    return `<tr data-g="${esc(x.id)}"><td>${esc(x.name)}</td>` + OK_SP.map(([k]) => `<td><input type="checkbox" data-k="${k}" aria-label="${esc(x.name)} ${k}"${r[k] ? ' checked' : ''}${k !== 'immer' && r.immer ? ' disabled' : ''}></td>`).join('') + '</tr>';
+    return `<tr data-g="${esc(x.id)}"><td>${esc(x.name)}</td>` + OK_SP.map(([k]) => `<td><input type="checkbox" data-k="${k}" aria-label="${esc(x.name)} ${k}"${r[k] ? ' checked' : ''}${k !== 'immer' && r.immer ? ' disabled' : ''}></td>`).join('')
+      + `<td><input class="okkn" data-kn maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="–" aria-label="${esc(x.name)} Handy-Kennung" value="${esc(typeof r.kennung === 'string' ? r.kennung : '')}"></td></tr>`;
   }).join('');
   $('#bOk').disabled = !S.user;
+  renderOkSt();
+}
+/* Handys mit der App «Traccar Client» (Bastian 2027-01-01: «Handyapps, die einfach das GPS-Signal senden»): Kennung pro Gerät.
+   Die Empfangsstelle server/ortung liest ad_state/ma-cfg.traccar { <Kennung>: { id, name, sym } } und meldet sich jede Minute
+   unter ad_state/ortung_status { t, version, unbekannt: { <Kennung>: Zeit }, geraete: { <Kennung>: { t, fz, name, acc, batt } } }. */
+const KN_RE = /^[A-Za-z0-9_.-]{1,40}$/;
+function okZeit(t) { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.floor(m / 60)} Std.` : new Date(t).toLocaleString('de-CH', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+function renderOkSt() {
+  const el = $('#okSt'); if (!el) return; const st = S.okStat;
+  if (!st || !st.t) { el.innerHTML = 'Empfangsstelle für Handys mit «Traccar Client»: <b>noch nie gemeldet</b> (läuft noch nicht).'; return; }
+  const ok = Date.now() - st.t < 3 * 60000, kn = ((S.okSrv || {}).traccar) || {};
+  let h = `Empfangsstelle für Handys mit «Traccar Client»: <b style="color:${ok ? 'var(--ok)' : 'var(--red)'}">${ok ? 'meldet sich' : 'meldet sich nicht mehr'}</b> (${esc(okZeit(st.t))})`;
+  for (const [k, g] of Object.entries(st.geraete || {})) h += `<br>· ${esc((g && g.name) || k)}: letzte Position ${esc(okZeit(g.t || 0))}` + (g.acc ? `, ±${Math.round(g.acc)} m` : '') + (g.batt != null ? `, Akku ${Math.round(g.batt)} %` : '');
+  const unb = Object.keys(st.unbekannt || {}).filter(k => !kn[k]);
+  if (unb.length) h += `<br><b>Unbekannte Kennung:</b> ${unb.map(esc).join(', ')} – beim richtigen Fahrzeug eintragen und speichern.`;
+  el.innerHTML = h;
 }
 $('#fOk').addEventListener('input', e => {
   S.okDirty = true; $('#okErr').textContent = '';
-  const c = e.target.closest('[data-k="immer"]'); if (c) for (const i of c.closest('tr').querySelectorAll('input:not([data-k="immer"])')) i.disabled = c.checked;
+  const c = e.target.closest('[data-k="immer"]'); if (c) for (const i of c.closest('tr').querySelectorAll('input[data-k]:not([data-k="immer"])')) i.disabled = c.checked;
 });
 $('#fOk').addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, el = $('#okErr'); el.style.color = '';
   const o = zahl(f.orange.value || 5, 1, 600), r = zahl(f.rot.value || 20, 1, 1440);
   if (o == null || r == null || r <= o) { el.textContent = 'Minuten: ganze Zahlen, «Rot ab» grösser als «Orange ab».'; return; }
   const geraete = {};
-  for (const tr of $('#okTab').querySelectorAll('tr[data-g]')) { const x = {}; for (const i of tr.querySelectorAll('[data-k]')) x[i.dataset.k] = i.checked; geraete[tr.dataset.g] = x; }
+  const traccar = {}, fzL = (S.d && S.d.fahrzeuge) || [];
+  for (const tr of $('#okTab').querySelectorAll('tr[data-g]')) {
+    const x = {}, id = tr.dataset.g; for (const i of tr.querySelectorAll('[data-k]')) x[i.dataset.k] = i.checked;
+    const kn = ((tr.querySelector('[data-kn]') || {}).value || '').trim();
+    if (kn) {
+      const nm = tr.cells[0].textContent;
+      if (!KN_RE.test(kn)) { el.textContent = `Handy-Kennung bei ${nm}: nur Buchstaben, Ziffern, Punkt, Strich (höchstens 40).`; return; }
+      if (traccar[kn]) { el.textContent = `Die Handy-Kennung ${kn} ist zweimal eingetragen.`; return; }
+      const f = fzL.find(z => z.id === id);
+      x.kennung = kn; traccar[kn] = { id, name: id === 'el' ? 'Einsatzleiter' : ((f && f.name) || nm), sym: f && window.FWFzSym ? FWFzSym.vorgabe(f) : '' };
+    }
+    geraete[id] = x;
+  }
   if (!fs || !S.user) { el.textContent = 'Bitte zuerst anmelden.'; return; }
-  const v = { orange: Math.round(o), rot: Math.round(r), geraete };
+  const v = { orange: Math.round(o), rot: Math.round(r), geraete, traccar };
   el.textContent = 'Speichert …';
   try { await F.setDoc(F.doc(fs, 'ad_state', 'ma-cfg'), { ...v, upd: Date.now(), by: S.user.email }); }
   catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
