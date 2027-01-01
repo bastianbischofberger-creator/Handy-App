@@ -1,4 +1,4 @@
-/* Führungsorganisation im Einsatz – Feuerwehr RTL (Bastian 2026-12-22: «Führungswechsel / Aufbauorganisationsänderung»).
+/* Führungsstruktur im Einsatz – Feuerwehr RTL (Bastian 2026-12-22: «Führungswechsel / Aufbauorganisationsänderung»).
    Vorerst eine eigene App (web/fuehrung). Der Baustein hier ist so gebaut, dass ihn später auch Einsatzleiter, Journal
    und die Rollen benutzen können (gleiche Daten, gleiche Anzeige).
 
@@ -62,7 +62,7 @@
     const c = clean(f); if (!c.aktiv) return '';
     return 'BL ' + (c.bl || '–') + ' · ' + c.ab.length + (c.ab.length === 1 ? ' Abschnitt' : ' Abschnitte');
   }
-  /* Recht: App «Führungsorganisation» › Bearbeiten (Ansehen = App öffnen dürfen) */
+  /* Recht: App «Führungsstruktur» › Bearbeiten (Ansehen = App öffnen dürfen) */
   function darf() {
     const Z = window.FWZugriff; if (!Z) return true;
     try { const z = Z.read(); if (!z || z.admin) return true; return Z.darf('fuehrung', 'bearbeiten'); } catch (e) { return true; }
@@ -149,7 +149,7 @@
   let O = null, box = null, ed = null;   // ed = Entwurf während «Bearbeiten» (Änderungen von aussen überschreiben ihn nicht)
   const inp = (k, v, ph, lab, list, j) => `<input data-k="${k}"${j != null ? ` data-j="${j}"` : ''} value="${esc(v)}" placeholder="${esc(ph)}" autocomplete="off" aria-label="${esc(lab)}"${list ? ` list="${list}"` : ''}>`;
   const nm = v => v ? `<b>${esc(v)}</b>` : '<b class="lee">nicht bestimmt</b>';
-  const nurSehen = () => `<p class="fwfo-hint">${O.closed() ? 'Einsatz abgeschlossen – nur ansehen.' : 'Deine Rolle darf die Führungsorganisation nur ansehen.'}</p>`;
+  const nurSehen = () => `<p class="fwfo-hint">${O.closed() ? 'Einsatz abgeschlossen – nur ansehen.' : 'Deine Rolle darf die Führungsstruktur nur ansehen.'}</p>`;
 
   /* Vorschläge: Personen (Einstellungen › Personen), Abschnittsnamen (eigene Feuerwehr + Nachbarwehren aus «Partner & Externe»), Organisation */
   function listen() {
@@ -178,16 +178,16 @@
           ${may ? '<div class="fwfo-bt" style="flex:0 0 auto"><button type="button" class="pri" data-fo="neu">Führungswechsel erfassen</button></div>' : ''}</div>
         ${!may ? nurSehen() : ''}
         ${liste(f)}
-        ${!leer(f) ? '<p class="fwfo-hint">Eine frühere Führungsorganisation ist gespeichert. «Führungswechsel erfassen» übernimmt sie als Vorschlag.</p>' : ''}</div>`;
+        ${!leer(f) ? '<p class="fwfo-hint">Eine frühere Führungsstruktur ist gespeichert. «Führungswechsel erfassen» übernimmt sie als Vorschlag.</p>' : ''}</div>`;
       return;
     }
     const neben = (t, v, lr) => v ? `<div class="fwfo-k ne ${lr}"><small>${t}</small>${nm(v)}</div>` : '';
     box.innerHTML = `<div class="fwfo">
-      <div class="fwfo-st"><div><small>FÜHRUNGSWECHSEL${f.seit ? ' · GILT AB ' + hm(f.seit) : ''}${f.gilt && f.gilt !== f.seit ? ' · LETZTE ÄNDERUNG GILT AB ' + hm(f.gilt) : ''}</small><b>Führungsorganisation mit ${f.ab.length} ${f.ab.length === 1 ? 'Abschnitt' : 'Abschnitten'}</b>
+      <div class="fwfo-st"><div><small>FÜHRUNGSWECHSEL${f.seit ? ' · GILT AB ' + hm(f.seit) : ''}${f.gilt && f.gilt !== f.seit ? ' · LETZTE ÄNDERUNG GILT AB ' + hm(f.gilt) : ''}</small><b>Führungsstruktur mit ${f.ab.length} ${f.ab.length === 1 ? 'Abschnitt' : 'Abschnitten'}</b>
         ${f.upd ? `<span>Zuletzt geändert ${hm(f.upd)}${f.by ? ' · ' + esc(f.by) : ''}</span>` : ''}</div>
         ${may ? '<div class="fwfo-bt" style="flex:0 0 auto"><button type="button" class="pri" data-fo="edit">Ändern</button><button type="button" data-fo="einfach">Zurück zur einfachen Führung</button></div>' : ''}</div>
       ${!may ? nurSehen() : ''}
-      <div class="fwfo-org" role="tree" aria-label="Führungsorganisation">
+      <div class="fwfo-org" role="tree" aria-label="Führungsstruktur">
         <div class="fwfo-lv"><div class="fwfo-k gel"><small>Gesamteinsatzleiter${f.gelOrg ? ' · ' + esc(f.gelOrg) : ''}</small>${nm(f.gel)}</div></div>
         <div class="fwfo-stem"></div>
         <div class="fwfo-lv bl">${neben('Bereichsleiter Polizei', f.blPol, 'l')}
@@ -267,10 +267,10 @@
       if (leer(n)) { O.msg('Bitte mindestens einen Namen eintragen.'); return; }
       const d = f.aktiv ? diff(f, n) : null;
       if (f.aktiv && !d.length) { ed = null; render(); O.msg('Nichts geändert'); return; }
-      const was = f.aktiv ? `Führungsorganisation geändert, gilt ab ${hm(ab)}: ${d.join('; ')}` : `Führungswechsel, gilt ab ${hm(ab)}: ${text(n)}`;
+      const was = f.aktiv ? `Führungsstruktur geändert, gilt ab ${hm(ab)}: ${d.join('; ')}` : `Führungswechsel, gilt ab ${hm(ab)}: ${text(n)}`;
       ed = null; O.put(mitFassung(f, n, was)); render();
       if (O.entry) O.entry(was);
-      O.msg(f.aktiv ? 'Führungsorganisation gespeichert' : 'Führungswechsel gespeichert');
+      O.msg(f.aktiv ? 'Führungsstruktur gespeichert' : 'Führungswechsel gespeichert');
     }
   }
 
@@ -292,14 +292,14 @@
       doc.setFillColor(RED); doc.rect(0, 0, W, 17, 'F');
       let tx = X; if (logo) { try { doc.addImage(logo, 'PNG', X, 1.5, 13.5, 14); tx = X + 17; } catch (e) {} }
       doc.setTextColor('#ffffff'); doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
-      doc.text(cl('Führungsorganisation' + (c.nr ? ' - Fassung ' + c.nr : '') + (fort ? ' (Fortsetzung)' : '')), tx, 11);
+      doc.text(cl('Führungsstruktur' + (c.nr ? ' - Fassung ' + c.nr : '') + (fort ? ' (Fortsetzung)' : '')), tx, 11);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(cl((c.gilt || c.seit ? 'Gilt ab ' + dmyhm(c.gilt || c.seit) + '   -   ' : '') + 'Stand ' + stand), W - X, 11, { align: 'right' });
       doc.setTextColor(INK); doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5);
       doc.text(doc.splitTextToSize(cl(M.title || 'Einsatz'), W - 2 * X)[0], X, 25);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(GREY);
       const z = [M.ort, c.nr ? 'Fassung ' + c.nr : '', c.seit ? 'Führungswechsel gilt ab ' + dmyhm(c.seit) : '', c.gilt && c.gilt !== c.seit ? (c.nr ? 'diese Fassung gilt ab ' : 'letzte Änderung gilt ab ') + dmyhm(c.gilt) : '', M.org].filter(Boolean).join('  -  ');
       if (z) doc.text(doc.splitTextToSize(cl(z), W - 2 * X)[0], X, 30.5);
-      doc.setFontSize(8); doc.text(cl(`${M.org || 'Feuerwehr'} - Führungsorganisation - Stand ${stand} - Seite ${seite}`), W / 2, H - 6, { align: 'center' });
+      doc.setFontSize(8); doc.text(cl(`${M.org || 'Feuerwehr'} - Führungsstruktur - Stand ${stand} - Seite ${seite}`), W / 2, H - 6, { align: 'center' });
       return 37;
     };
     /* Kasten: Zeilen [{t, size, bold, col}], gibt Höhe zurück (draw=false nur messen) */

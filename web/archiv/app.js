@@ -230,7 +230,7 @@ async function openE(g) {
       const t = [B.fz.length ? B.fz.join(', ') : '', B.adf != null ? B.adf + ' AdF' : '', ...B.ex.map(([g, l]) => g + ': ' + l.join(', '))].filter(Boolean).join(' · ');
       $('#eKv').insertAdjacentHTML('beforeend', `<dt>Mittel</dt><dd>${esc(t)}</dd>`);
       const T = B.total; if (T.exFz || T.exAdf || B.ex.length) $('#eKv').insertAdjacentHTML('beforeend', `<dt>Total im Einsatz</dt><dd><b>${T.fz} Fahrzeuge · ${T.adf} AdF</b> (eigene ${T.ownFz} Fz / ${T.ownAdf} AdF, Partner &amp; Externe ${T.exFz} Fz / ${T.exAdf} AdF)${T.offen.length ? ' · ohne Anzahl: ' + esc(T.offen.join(', ')) : ''}</dd>`); });
-    // Führungsorganisation (App «Führungsorganisation»): nur wenn beim Einsatz erfasst
+    // Führungsstruktur (App «Führungsstruktur»): nur wenn beim Einsatz erfasst
     if (window.FWFuehrung) D.journale.forEach(j => { if (!j.fuehrung || FWFuehrung.leer(j.fuehrung)) return;
       const f = FWFuehrung.clean(j.fuehrung), t = FWFuehrung.text({ ...f, aktiv: true });
       $('#eKv').insertAdjacentHTML('beforeend', `<dt>Führung</dt><dd>${esc(t)}${f.aktiv ? '' : ' (danach zurück zur einfachen Führung)'}</dd>`); });

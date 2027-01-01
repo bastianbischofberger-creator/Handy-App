@@ -67,9 +67,9 @@
     { id: 'alarmstufe', name: 'Alarmstufe (Nachaufgebot)', path: 'alarmstufe', rechte: [
       { id: 'aufbieten', name: 'Alarmstufe erhöhen, nachalarmieren, «vor Ort» und «abbestellt» eintragen', standard: true }
     ] },
-    // Führungsorganisation (Führungswechsel): Ansehen = App öffnen dürfen
-    { id: 'fuehrung', name: 'Führungsorganisation', path: 'fuehrung', rechte: [
-      { id: 'bearbeiten', name: 'Führungswechsel erfassen und Führungsorganisation ändern', standard: true }
+    // Führungsstruktur (Führungswechsel): Ansehen = App öffnen dürfen
+    { id: 'fuehrung', name: 'Führungsstruktur', path: 'fuehrung', rechte: [
+      { id: 'bearbeiten', name: 'Führungswechsel erfassen und Führungsstruktur ändern', standard: true }
     ] },
     // Rapporte (Absprache- und Lagerapport): Folien vorbereiten und von Hand auf dem ELW-Bildschirm zeigen
     { id: 'rapport', name: 'Absprache- und Lagerapport', path: 'rapport', rechte: [
@@ -143,7 +143,7 @@
       { id: 'lage', name: 'Lageskizze ansehen', standard: true },
       { id: 'el', name: 'Einsatzleiter-Angaben ansehen (Checkliste, Alarmstufe)', standard: true },
       { id: 'mittel', name: 'Mittelübersicht ansehen (was im Einsatz war)', standard: true },
-      { id: 'fuehrung', name: 'Führungsorganisation ansehen (Organigramm)', standard: true },
+      { id: 'fuehrung', name: 'Führungsstruktur ansehen (Organigramm)', standard: true },
       { id: 'download', name: 'Herunterladen (Downloadcenter und ZIP)', standard: true },
       // Regel Offen → Geschlossen → Archiviert (Bastian 2026-12-27, shared/fwstatus.js)
       { id: 'abschliessen', name: 'Einsatz schliessen und wieder eröffnen (zentral für alle Apps; wieder eröffnen während der Frist aus Einstellungen › Plattform)', standard: true },

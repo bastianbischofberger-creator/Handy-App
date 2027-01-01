@@ -21,7 +21,7 @@
     { id: 'naechster', name: 'Nächster Rapport', info: 'Art, Uhrzeit und Ort des folgenden Rapports' },
     { id: 'karte', name: 'Karte Einsatzort', info: 'Landeskarte mit dem Einsatzort (Nadel), ohne Zeichnung der Lagekarte' },
     { id: 'luftbild', name: 'Luftbild Einsatzort', info: 'Luftbild mit dem Einsatzort (Nadel), ohne Zeichnung der Lagekarte' },
-    { id: 'fuehrung', name: 'Führungsorganisation', info: 'Wer führt: Gesamteinsatzleiter, Bereichsleiter, Abschnitte (App «Führungsorganisation»)' },
+    { id: 'fuehrung', name: 'Führungsstruktur', info: 'Wer führt: Gesamteinsatzleiter, Bereichsleiter, Abschnitte (App «Führungsstruktur»)' },
     { id: 'bilder', name: 'Bilder', info: 'Bis zu 4 ausgewählte Einsatzbilder (beim Vorbereiten auswählen)' },
     { id: 'plan', name: 'Einsatzplan', info: 'Eine ausgewählte Seite aus einem Einsatzplan (beim Vorbereiten auswählen)' },
     { id: 'text', name: 'Eigene Folie', info: 'Titel und Stichworte, frei geschrieben' }
@@ -170,7 +170,7 @@
     },
     fuehrung(f, rp, o) {
       const U = rp.fu, E = rp.e || {};
-      if (!U || !U.aktiv) return `<dl class="rpkv"><dt>Einsatzleiter</dt><dd>${esc(E.el || '–')}</dd></dl>${o.klein ? '' : leer('Kein Führungswechsel erfasst (App «Führungsorganisation»).')}` + punkte(f.text);
+      if (!U || !U.aktiv) return `<dl class="rpkv"><dt>Einsatzleiter</dt><dd>${esc(E.el || '–')}</dd></dl>${o.klein ? '' : leer('Kein Führungswechsel erfasst (App «Führungsstruktur»).')}` + punkte(f.text);
       const kv = [];
       if (U.gel) kv.push(['Gesamteinsatzleiter', esc(U.gel) + (U.gelOrg ? ` <span class="rpm">(${esc(U.gelOrg)})</span>` : '')]);
       if (U.bl) kv.push(['BL Feuerwehr', esc(U.bl) + (U.blStv ? ` <span class="rpm">· Stv ${esc(U.blStv)}</span>` : '')]);

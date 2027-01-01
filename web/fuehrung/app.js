@@ -1,4 +1,4 @@
-/* Führungsorganisation – Feuerwehr RTL (Bastian 2026-12-22: «Führungswechsel / Aufbauorganisationsänderung, vorerst eine neue App»).
+/* Führungsstruktur – Feuerwehr RTL (Bastian 2026-12-22: «Führungswechsel / Aufbauorganisationsänderung, vorerst eine neue App»).
    Gesamteinsatzleiter > Bereichsleiter Feuerwehr (+ Stv, daneben BL Polizei / Sanität) > Abschnitte mit Abschnittsoffizier und Stv.
    Daten im Einsatzjournal-Dokument journale/{Journal-ID}.fuehrung (Baustein shared/fwfuehrung.js), damit Einsatzleiter,
    Journal und Rollen später daran anschliessen können. Journaleintrag beim Speichern mit «gilt ab» (Bastian 2026-12-23).
@@ -103,7 +103,7 @@ function render() {
   FWFuehrung.mount($('#box'), {
     get: () => (S.meta && S.meta.fuehrung) || {},
     put: p => F.setDoc(F.doc(fs, 'journale', S.jid), { fuehrung: p }, { merge: true }).catch(fail),
-    entry: text => { const jid = S.jid, now = Date.now(), id = uid(); F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', id), { id, t: now, text, src: 'fuehrung', who: who(), dev: 'Führungsorganisation', created: now }).catch(fail); },
+    entry: text => { const jid = S.jid, now = Date.now(), id = uid(); F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', id), { id, t: now, text, src: 'fuehrung', who: who(), dev: 'Führungsstruktur', created: now }).catch(fail); },
     pdf: x => pdfMachen(x),
     el: () => (S.meta && S.meta.el) || '', who, may: () => FWFuehrung.darf(), closed: () => !!(S.meta && S.meta.closed), msg });
 }
@@ -120,7 +120,7 @@ async function pdfMachen(f) {
   try {
     await loadPdf();
     const buf = FWFuehrung.pdf(f, { title: j.title, ort: j.ort, org: window.FWPlattform ? FWPlattform.kurz() : '' });
-    const blob = new Blob([buf], { type: 'application/pdf' }), d = new Date(), name = `Fuehrungsorganisation${f && f.nr ? '_Fassung' + f.nr : ''}_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}_${slug(j.title)}.pdf`;
+    const blob = new Blob([buf], { type: 'application/pdf' }), d = new Date(), name = `Fuehrungsstruktur${f && f.nr ? '_Fassung' + f.nr : ''}_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}_${slug(j.title)}.pdf`;
     const file = new File([blob], name, { type: 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
