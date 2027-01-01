@@ -8,7 +8,7 @@
 'use strict';
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const JSPDF = '../journal/vendor/jspdf.umd.min.js', JSZIP = '../vendor/jszip/jszip.min.js';
-const LTYP = '../shared/lagetypen.js?v=4', LPDF = '../shared/fwlagepdf.js?v=2', PLAN = '../schicht/plan.js?v=1.1.0', TITEL = '../shared/fwtitel.js?v=2';
+const LTYP = '../shared/lagetypen.js?v=4', LPDF = '../shared/fwlagepdf.js?v=2', PLAN = '../schicht/plan.js?v=1.1.0', TITEL = '../shared/fwtitel.js?v=3';
 const KEY = 'fw-einsatz';
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
