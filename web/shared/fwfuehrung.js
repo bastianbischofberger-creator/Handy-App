@@ -184,6 +184,8 @@
 .fwfo-a .r.vbz{border:2px solid #1557c0;border-radius:10px;padding:6px 10px;margin-top:6px}.fwfo-a .r.vbz>small{color:#1557c0}
 .fwfo-vs{display:block;color:var(--fo);font-size:15px}
 .fwfo-ed .row.vb{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.fwfo-kl{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.fwfo-kl button{min-height:40px;padding:6px 14px;font-weight:700}
+.fwfo-kl .pri{background:var(--fo);border-color:var(--fo);color:#fff}
 /* Fuss im Organigramm (Bastian 2027-01-01: eigenes Feld darüber überflüssig): Hinweis/Stand links, Knöpfe rechts */
 .fwfo-fuss{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid var(--line,#d8d4ce)}
 .fwfo-fuss>span{flex:1 1 260px;font-size:14px;color:var(--mute,#5b6166)}.fwfo-fuss>span b{color:var(--ink,#16181a)}
@@ -305,7 +307,7 @@
       <button type="button" class="pri" data-fo="inlok">OK</button><button type="button" data-fo="inlx" aria-label="Abbrechen" title="Abbrechen">✕</button></div></div></div>`;
   }
   const wert = (v, id, ph) => {
-    if (inl && inl.fid === id) return `<div class="fwfo-inl"><input data-inl value="${esc(inl.v)}" placeholder="Vorname Name" list="fwfo-pers" maxlength="60" autocomplete="off" aria-label="Name">
+    if (inl && inl.fid === id) return `<div class="fwfo-inl"><input data-inl value="${esc(inl.v)}" placeholder="Vorname Name"${id === 'k2:gel' && clean(O.get()).gelOrg !== 'Feuerwehr' ? '' : ' list="fwfo-pers"'} maxlength="60" autocomplete="off" aria-label="Name">
       <button type="button" class="pri" data-fo="inlok">OK</button><button type="button" data-fo="inlx" aria-label="Abbrechen" title="Abbrechen">✕</button></div>`;
     if (!mayFor(id)) return v ? `<b>${esc(v)}</b>` : '<b class="lee">nicht bestimmt</b>';
     return v ? `<button type="button" class="fwfo-nm" data-fo="inl" data-fid="${esc(id)}" data-val="${esc(v)}" title="Name ändern">${esc(v)}</button>`
@@ -329,7 +331,9 @@
     if (ue.length !== 1 || (!m && !f.asue2)) return rest;
     return [...rest, { id: ASUE2, kurz: 'Atemschutzüberwacher 2', name: '', stufe: 901, n: f.asue2 || '' }];
   }
-  function org1(L, elN, f, fuss) {
+  /* Knöpfe oben links im Organigramm (Bastian 2027-01-01 «Bearbeiten übersichtlicher hier als unten»; Drucken bleibt oben beim Einsatz) */
+  const kopfLeiste = edit => edit ? `<div class="fwfo-kl">${edit}</div>` : '';
+  function org1(L, elN, f, fuss, kopf) {
     const T = teile(L), R = reihen(mitAsue2(T.rest, f, may1())), V = (f && f.vb) || [];
     const stv = T.stv.map(x => `<div class="sv${zu(x, x.n)}"><small>${esc(x.name || 'Stellvertretung')}</small>${wert(x.n, x.id)}</div>`).join('');
     const k = x => `<div class="fwfo-k${zu(x, x.n)}"><small>${titel(x)}</small>${wert(x.n, x.id)}</div>`;
@@ -338,7 +342,7 @@
     const vneu = neuKarte('vbneu', 'Verantwortungsbereich', 'Überschrift, z. B. Verkehr', 'Name', 'fwfo-k vb', 'fwfo-vbn');
     const vbs = V.length || vneu ? `<div class="fwfo-sp"><div class="fwfo-vbt">Verantwortungsbereiche</div><div class="fwfo-lv fk">${V.map(v => `<div class="fwfo-k vb${v.n ? ' voll' : ' leer'}"><small>${esc(v.name || 'Verantwortungsbereich')}</small>${wert(v.n, 'vb:' + v.id)}</div>`).join('')}${vneu}</div></div>` : '';
     const zwei = atem && vbs, el = T.el;
-    return `<div class="fwfo-org" role="tree" aria-label="Führung mit Einsatzleitung">
+    return `<div class="fwfo-org" role="tree" aria-label="Führung mit Einsatzleitung">${kopf || ''}
       <div class="fwfo-lv e1">
         <div class="c"><div class="fwfo-k el"><small>Einsatzleitung</small><div class="r1${zu(el, elN)}"><small>Einsatzleiter</small>${wert(elN, el ? el.id : 'el')}</div>${stv}</div>${atem || vbs ? '<div class="fwfo-stem"></div>' : ''}</div>
         ${T.fu.length || T.so || f.stabOf ? `<div class="fwfo-stab"><small>Stab · Führungsunterstützung</small>${soZeile(T, f)}${T.fu.map(x => `<div class="r${zu(x, x.n)}"><small>${esc(x.kurz)}</small>${wert(x.n, x.id)}</div>`).join('')}</div>` : ''}</div>
@@ -372,18 +376,18 @@
       const L = fkt(), el = L.find(istEl), elN = (el && el.n) || O.el();
       box.innerHTML = `<div class="fwfo">${wahl(f, may)}
         ${!may ? nurSehen() : ''}
-        ${org1(L, elN, f, `<div class="fwfo-fuss"><span>${may && O.fkt ? 'Kasten antippen und den Namen direkt eintragen. ' : ''}Gleiche Namen wie im Feld «Namen zu Funktionen».</span>
-          ${may && O.fkt ? '<div class="fwfo-bt"><button type="button" data-fo="edit1" title="Alle Namen auf einmal, Verantwortungsbereiche hinzufügen">Alle bearbeiten</button></div>' : ''}</div>`)}
+        ${org1(L, elN, f, `<div class="fwfo-fuss"><span>${may && O.fkt ? 'Kasten antippen und den Namen direkt eintragen. ' : ''}Gleiche Namen wie im Feld «Namen zu Funktionen».</span></div>`,
+          kopfLeiste(may && O.fkt ? '<button type="button" class="pri" data-fo="edit1" title="Alle Namen auf einmal, Verantwortungsbereiche hinzufügen">✎ Bearbeiten</button>' : ''))}
         ${liste(f)}
         ${!leer(f) ? '<p class="fwfo-hint">Eine frühere Bereichsleitung mit Abschnitten ist gespeichert. Die Kachel «Führen mit Bereichsleitung und Abschnitten» übernimmt sie als Vorschlag.</p>' : ''}</div>`;
       return;
     }
     const neben = (t, v, lr) => v ? `<div class="fwfo-k ne ${lr}"><small>${t}</small>${nm(v)}</div>` : '';
     const fuss2 = `<div class="fwfo-fuss"><span><b>Führungswechsel${f.seit ? ' gilt ab ' + hm(f.seit) : ''}</b>${f.gilt && f.gilt !== f.seit ? ' · letzte Änderung gilt ab ' + hm(f.gilt) : ''}${f.upd ? ` · zuletzt geändert ${hm(f.upd)}${f.by ? ' · ' + esc(f.by) : ''}` : ''}</span>
-      ${may ? '<div class="fwfo-bt"><button type="button" class="pri" data-fo="edit">Ändern</button><button type="button" data-fo="einfach">Zurück zur Führung mit Einsatzleiter</button></div>' : ''}</div>`;
+      ${may ? '<div class="fwfo-bt"><button type="button" data-fo="einfach">Zurück zur Führung mit Einsatzleiter</button></div>' : ''}</div>`;
     box.innerHTML = `<div class="fwfo">${wahl(f, may)}
       ${!may ? nurSehen() : ''}
-      <div class="fwfo-org" role="tree" aria-label="Führungsstruktur">
+      <div class="fwfo-org" role="tree" aria-label="Führungsstruktur">${kopfLeiste(may ? '<button type="button" class="pri" data-fo="edit" title="Bereichsleitung und Abschnitte bearbeiten">✎ Bearbeiten</button>' : '')}
         <div class="fwfo-lv"><div class="fwfo-k gel${f.gel ? ' voll' : ' leer'}"><small>Gesamteinsatzleiter${f.gelOrg ? ' · ' + esc(f.gelOrg) : ''}</small>${wert(f.gel, 'k2:gel')}</div></div>
         <div class="fwfo-stem"></div>
         <div class="fwfo-lv bl">${neben('Bereichsleiter Polizei', f.blPol, 'l')}
@@ -432,7 +436,7 @@
         <span>${e.vor ? '<b class="fwfo-vs">Vorschlag aus «Führung mit Einsatzleiter»</b> Einsatzleiter → Abschnittsoffizier, Stellvertreter → Bereichsleiter Feuerwehr. Alle Namen prüfen und bei Bedarf ändern. Gilt erst mit «Führungswechsel speichern».' : 'Namen eintippen oder aus den Personen der Einstellungen wählen. Leere Felder bleiben einfach leer. Beim Speichern kommt ein Eintrag ins Journal.'}</span></div>
         <label style="flex:0 0 150px;margin:0">${e.neu ? 'Gilt ab' : 'Änderung gilt ab'}<input type="time" data-k="giltAb" value="${esc(e.giltAb)}" aria-label="Gilt ab (Uhrzeit)"></label></div>
       <section><h3>GESAMTEINSATZLEITUNG</h3><div class="g"><div class="box">
-        <label>Gesamteinsatzleiter${inp('gel', e.gel, 'Name', 'Gesamteinsatzleiter', P)}</label>
+        <label>Gesamteinsatzleiter${inp('gel', e.gel, 'Name', 'Gesamteinsatzleiter', e.gelOrg === 'Feuerwehr' ? P : '')}</label>
         <div class="fwfo-segl">Organisation</div><div class="fwfo-seg" role="radiogroup" aria-label="Organisation des Gesamteinsatzleiters">${[...new Set(['Polizei', 'Feuerwehr', e.gelOrg].filter(Boolean))].map(o => `<button type="button" role="radio" data-org="${esc(o)}" aria-checked="${o === e.gelOrg}"${o === e.gelOrg ? ' class="on"' : ''}>${esc(o)}</button>`).join('')}</div></div></div></section>
       <section><h3>BEREICHSLEITER</h3><div class="g">
         <div class="box fw"><label>Bereichsleiter Feuerwehr${inp('bl', e.bl, 'Name', 'Bereichsleiter Feuerwehr', P)}</label>
@@ -471,7 +475,9 @@
     else if (k === 'vbn' || k === 'vbv') { const v = a.vb[+i.dataset.j]; if (v) v[k === 'vbn' ? 'name' : 'n'] = i.value; } else a[k] = i.value;
   }
   function onClick(ev) {
-    { const g = ev.target.closest('[data-org]'); if (g && ed) { ed.gelOrg = g.dataset.org; g.parentNode.querySelectorAll('[data-org]').forEach(b => { const on = b === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); return; } }   // grosse Knöpfe statt Auswahlfeld (Bastian 2026-12-26)
+    { const g = ev.target.closest('[data-org]'); if (g && ed) { ed.gelOrg = g.dataset.org; g.parentNode.querySelectorAll('[data-org]').forEach(b => { const on = b === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+      // Polizei: keine Namensvorschläge (im Personalstamm ist nur die Feuerwehr, Bastian 2027-01-01)
+      const gi = box.querySelector('input[data-k="gel"]'); if (gi) { if (ed.gelOrg === 'Feuerwehr') gi.setAttribute('list', 'fwfo-pers'); else gi.removeAttribute('list'); } return; } }   // grosse Knöpfe statt Auswahlfeld (Bastian 2026-12-26)
     const b = ev.target.closest('[data-fo]'); if (!b || !O) return;
     const act = b.dataset.fo, f = clean(O.get());
     if (act === 'pdf') { const x = f.fassungen.find(y => y.nr === +b.dataset.nr); if (x && O.pdf) O.pdf(x); return; }
@@ -521,6 +527,7 @@
     if (act === 'inl') { const fid = b.dataset.fid || ''; if (!mayFor(fid)) return; inl = { fid, v: b.dataset.val || '', h: '' }; listen(); render();
       const i = box.querySelector('input[data-inlh]') || box.querySelector('input[data-inl]'); if (i) { i.focus(); i.select(); } return; }
     if (act === 'inlx') { inl = null; render(); return; }
+    if (act === 'druck') { if (O.druck) O.druck(); return; }
     if (act === 'nachab') { if (!mayFor('k2:')) return; inl = { fid: 'k2:abneu', v: '', h: b.dataset.n || '' }; listen(); render(); const i = box.querySelector('input[data-inl]'); if (i) i.focus(); return; }
     if (act === 'inlok') { inlSpeichern(); return; }
     if (act === 'edit1') {
