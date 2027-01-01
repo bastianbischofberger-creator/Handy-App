@@ -55,8 +55,9 @@ textarea{min-height:70px;resize:vertical}
 .chips button.on{background:var(--c);border-color:var(--c);color:#fff}
 @media(max-width:860px){.lay{grid-template-columns:1fr}}
 .empty{padding:20px;text-align:center;color:var(--mute)}
-.ein{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:3px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
-.ein div{flex:1 1 220px}.ein small{display:block;font-size:13px;color:var(--mute);font-weight:600}.ein b{display:block;font:700 22px/1.15 "Barlow Condensed",sans-serif}
+/* Einsatz hervorgehoben (Bastian 2027-01-01): roter Rahmen rundherum, leicht rot hinterlegt, Titel grösser */
+.ein{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:color-mix(in srgb,var(--red,#c8102e) 7%,var(--card,#fff));border:3px solid var(--red,#c8102e);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.ein div{flex:1 1 220px}.ein small{display:block;font-size:13px;color:var(--red,#c8102e);font-weight:800;letter-spacing:.04em}.ein b{display:block;font:700 27px/1.1 "Barlow Condensed",sans-serif}
 .ein .sum{font-size:15px;font-weight:600;color:var(--mute)}
 .jl{list-style:none;margin:0;padding:0}.jl li button{width:100%;justify-content:space-between;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:10px 6px;min-height:60px}
 .jl b{display:block;font-size:18px}.jl small{display:block;color:var(--mute);font-weight:500}
