@@ -54,6 +54,8 @@ const SIGN_TYPES = [
 ];
 // Zonen wie im FKS-Schema: Gefahrenzone rot, Sperrzone gelb (beide mit rot-weisser Absperrung),
 // Verkehrsumleitzone nur als Umriss. «order» bestimmt, was oben liegt.
+const WL_BLUE = '#1565C0';
+const okFarbe = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 const LINE_TYPES = [
   { id: 'rettungsachse', name: 'Rettungsachse', color: RA_GREEN, width: 6, closed: false, dashed: true, axis: true, casing: true, order: 3 },
   { id: 'gefahrenzone', name: 'Gefahrenzone', color: '#D32F2F', width: 4, closed: true, dashed: true, barrier: true, fill: '#E8603C', fillOpacity: 0.45, order: 2 },
@@ -61,10 +63,30 @@ const LINE_TYPES = [
   { id: 'verkehrsumleitung', name: 'Verkehrsumleitzone', color: '#F57C00', width: 4, closed: true, dashed: true, order: 0 },
   // Fassade: 4 Punkte, jede Seite in eigener Farbe (1 weiss, 2 grün, 3 schwarz, 4 rot)
   { id: 'fassade', name: 'Fassade', color: '#2E7D32', width: 7, closed: true, facade: true, order: 4 },
+  // Wasserleitungen (Bastian 2027-01-01): Farbe für alle gleich (Einstellungen › Lagekarte, Standard Blau), gespeichert pro Leitung
+  // (line.color), darum unterscheiden sie sich durch Dicke und Strich. Transportleitung mit 3er-Abgang: Verteiler am letzten Punkt.
+  { id: 'wl_zub', name: 'Zubringerleitung', color: WL_BLUE, width: 6, closed: false, wasser: true, casing: true, dash: [14, 8], order: 3.5 },
+  { id: 'wl_trans', name: 'Transportleitung', color: WL_BLUE, width: 7, closed: false, wasser: true, casing: true, order: 3.5 },
+  { id: 'wl_trans3', name: 'Transportleitung mit 3er-Abgang', color: WL_BLUE, width: 7, closed: false, wasser: true, casing: true, verteiler: true, order: 3.5 },
+  { id: 'wl_druck', name: 'Druckleitung', color: WL_BLUE, width: 4, closed: false, wasser: true, casing: true, order: 3.6 },
+  { id: 'wl_schnell', name: 'Schnellangriff', color: WL_BLUE, width: 3, closed: false, wasser: true, casing: true, dash: [1, 7], order: 3.7 },
   // Freihand mit dem Stift; Farbe pro Strich gespeichert
   { id: 'stift', name: 'Freihand', color: '#D32F2F', width: 4, closed: false, freehand: true, order: 5 },
 ];
 const FACADE_COLORS = ['#FFFFFF', '#2E7D32', '#000000', '#D32F2F'];
+/* Wasserleitung: Typ mit der Farbe der Leitung (line.color), sonst Standard */
+const wasserTyp = (t, line) => (t && t.wasser && line && okFarbe(line.color) ? Object.assign({}, t, { color: line.color }) : t);
+/* 3er-Abgang (Verteiler) am Ende einer Transportleitung: Kreis mit drei Abgängen nach rechts. Der Aufrufer dreht das umgebende
+   Element um angle (rad) in Richtung der Leitung; die «3» wird hier zurückgedreht, damit sie aufrecht bleibt. */
+function verteilerSvg(color, size, angle) {
+  const p = 'M20 20L33 8M20 20H36M20 20L33 32';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 40 40">'
+    + '<path d="' + p + '" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none"/><path d="' + p + '" stroke="' + color + '" stroke-width="4.5" stroke-linecap="round" fill="none"/>'
+    + '<circle cx="20" cy="20" r="8.5" fill="' + color + '" stroke="#fff" stroke-width="2.5"/>'
+    + '<text x="20" y="24.5" text-anchor="middle" font-size="12" font-weight="800" font-family="Arial, Helvetica, sans-serif" fill="#fff" transform="rotate(' + (-(angle || 0) * 180 / Math.PI) + ' 20 20)">3</text></svg>';
+}
+/* Richtung am letzten Punkt (Bildschirm), pts = [{x,y}, …] */
+const endWinkel = pts => { const a = pts[pts.length - 2], b = pts[pts.length - 1]; return Math.atan2(b.y - a.y, b.x - a.x); };
 function svgDoc(t, size, height) {
   if (t.sign) return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + (height || size) + '" viewBox="0 0 ' + t.w + ' ' + t.h + '">' + t.svg + '</svg>';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 40 40" fill="none" stroke="' + (t.stroke || FKS_BLUE) + '" stroke-width="4">' + t.svg + '</svg>';
@@ -121,7 +143,7 @@ function drawReadOnly(L, map, layer, d, opt) {
   const z = map.getZoom(), lt = id => LINE_TYPES.find(t => t.id === id) || LINE_TYPES[0];
   const items = PLACEABLE.concat(SIGN_TYPES);
   (d.lines || []).slice().sort((a, b) => lt(a.typeId).order - lt(b.typeId).order).forEach(line => {
-    const t = lt(line.typeId), pts = (line.points || []).map(p => [p.latitude, p.longitude]), k = line.scale || 1;
+    const t = wasserTyp(lt(line.typeId), line), pts = (line.points || []).map(p => [p.latitude, p.longitude]), k = line.scale || 1;
     if (pts.length < 2) return;
     const poly = (o) => (t.closed && pts.length >= 3 ? L.polygon(pts, o) : L.polyline(pts, o)).addTo(layer);
     const base = { interactive: false, lineJoin: 'round', lineCap: 'round' };
@@ -136,9 +158,13 @@ function drawReadOnly(L, map, layer, d, opt) {
     } else {
       if (t.barrier) poly({ ...base, color: '#fff', weight: (t.width + 2) * k, fill: false });
       if (t.casing) L.polyline(pts, { ...base, color: '#fff', weight: t.width * k + 5 }).addTo(layer);
-      const dash = t.dashed ? (t.axis ? [14, 10] : [12, 8]).map(x => x * k).join(' ') : null;
+      const dash = t.dash ? t.dash.map(x => x * k).join(' ') : t.dashed ? (t.axis ? [14, 10] : [12, 8]).map(x => x * k).join(' ') : null;
       poly({ ...base, color: t.color, weight: t.width * k, dashArray: dash, lineCap: t.barrier ? 'butt' : 'round', fill: !!t.fill, fillColor: t.fill || t.color, fillOpacity: t.fill ? t.fillOpacity : 0 });
       if (t.axis) axisDecor(L, map, layer, pts, t.color, k);   // Richtung der Rettungsachse
+      if (t.verteiler) {   // 3er-Abgang am Ende der Transportleitung
+        const sz = Math.round(38 * k), ang = endWinkel(pts.map(ll => map.latLngToContainerPoint(ll)));
+        L.marker(pts[pts.length - 1], { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: '<div style="width:' + sz + 'px;height:' + sz + 'px;transform:rotate(' + ang + 'rad)">' + verteilerSvg(t.color, sz, ang) + '</div>', iconSize: [sz, sz], iconAnchor: [sz / 2, sz / 2] }) }).addTo(layer);
+      }
     }
   });
   (d.symbols || []).forEach(s => {
@@ -252,5 +278,5 @@ function addressAt(lat, lng) {
   adrCache[k] = p; p.then(v => { if (v == null) delete adrCache[k]; });   // nichts gefunden / kein Netz: später nochmals fragen
   return p;
 }
-window.LAGE_TYPEN = { drawReadOnly, eigen, okImg, fmtM, ringPoint, axisDecor, bounds, applyAP, addressAt, AP_IDS,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
+window.LAGE_TYPEN = { drawReadOnly, eigen, okImg, WL_BLUE, okFarbe, wasserTyp, verteilerSvg, endWinkel, fmtM, ringPoint, axisDecor, bounds, applyAP, addressAt, AP_IDS,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
 })();
