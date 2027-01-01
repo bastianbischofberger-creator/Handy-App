@@ -159,19 +159,20 @@
 .fwfo-wahl button:disabled{opacity:1;cursor:default}
 .fwfo-wahl button:not(.on):not(:disabled){cursor:pointer}
 .fwfo-lv.fk .fwfo-k{border-color:var(--fo)}
-.fwfo-lv.fk .fwfo-k.vb{border-color:#0f6e4a}.fwfo-k.vb>small{color:#0f6e4a}
-.fwfo-ed .fwfo-a[data-v]{border-color:#0f6e4a}
+/* Verantwortungsbereich: gleiche Farbe wie VB-Atemschutz in der Atemschutzüberwachung (blau #1557c0, Bastian 2027-01-01) */
+.fwfo-lv.fk .fwfo-k.vb{background:#1557c0;border-color:#1557c0;color:#fff}.fwfo-k.vb>small,.fwfo-k.vb>b,.fwfo-k.vb .lee{color:#fff}.fwfo-k.vb .lee{opacity:.8}
+.fwfo-ed .fwfo-a[data-v]{border-color:#1557c0}
 .fwfo-zwei{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 .fwfo-zwei>.fwfo-sp{position:relative;padding-top:18px}
 .fwfo-zwei>.fwfo-sp::before{content:'';position:absolute;top:0;left:50%;height:18px;border-left:3px solid var(--fo)}
 .fwfo-zwei .fwfo-lv .fwfo-k{flex:1 1 200px;max-width:300px}
-.fwfo-vbt{text-align:center;font:700 16px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#0f6e4a;margin-bottom:8px}
+.fwfo-vbt{text-align:center;font:700 16px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#1557c0;margin-bottom:8px}
 @media(max-width:640px){.fwfo-zwei{grid-template-columns:1fr}.fwfo-zwei>.fwfo-sp::before{display:none}}
-@media (prefers-color-scheme:dark){.fwfo-lv.fk .fwfo-k.vb{border-color:#4fc08d}.fwfo-k.vb>small,.fwfo-vbt{color:#4fc08d}}
+@media (prefers-color-scheme:dark){.fwfo-vbt{color:#7ea2ea}}
 /* Einsatzleitung: EL in der Mitte, Stab (FU) seitlich mit Stablinie */
 .fwfo-lv.e1{display:grid;grid-template-columns:1fr minmax(260px,360px) 1fr;gap:0 24px;align-items:stretch}
 .fwfo-lv.e1>.c{grid-column:2;grid-row:1;min-width:0;display:flex;flex-direction:column}.fwfo-lv.e1>.c>.fwfo-k{flex:none}.fwfo-lv.e1>.c>.fwfo-stem{flex:1 0 18px}
-.fwfo-lv.e1>.fwfo-stab{align-self:start;grid-row:1}
+.fwfo-lv.e1>.fwfo-stab{align-self:start;grid-row:1;margin-bottom:24px}
 .fwfo-stab{grid-column:3;position:relative;max-width:320px;background:var(--card,#fff);border:2px solid var(--fo);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:6px}
 .fwfo-stab::before{content:'';position:absolute;left:-26px;top:30px;width:24px;border-top:3px dashed var(--fo)}
 .fwfo-stab>small{font-size:12.5px;font-weight:700;letter-spacing:.03em;color:var(--fo);text-transform:uppercase}
@@ -248,7 +249,7 @@
     const k = x => `<div class="fwfo-k"><small>${titel(x)}</small>${nm(x.n)}</div>`;
     // Unter der Einsatzleitung zwei eigene Linien: Atemschutz (Offizier → Überwacher) und die Verantwortungsbereiche
     const atem = R.length ? `<div class="fwfo-sp">${R.map((r, i) => `${i ? '<div class="fwfo-stem"></div>' : ''}<div class="fwfo-lv fk">${r.map(k).join('')}</div>`).join('')}</div>` : '';
-    const vbs = V.length ? `<div class="fwfo-sp"><div class="fwfo-vbt">Verantwortungsbereiche</div><div class="fwfo-lv fk">${V.map(v => `<div class="fwfo-k vb"><small>VB ${esc(v.name || 'ohne Name')}</small>${nm(v.n)}</div>`).join('')}</div></div>` : '';
+    const vbs = V.length ? `<div class="fwfo-sp"><div class="fwfo-vbt">Verantwortungsbereiche</div><div class="fwfo-lv fk">${V.map(v => `<div class="fwfo-k vb"><small>${esc(v.name || 'Verantwortungsbereich')}</small>${nm(v.n)}</div>`).join('')}</div></div>` : '';
     const zwei = atem && vbs;
     return `<div class="fwfo-org" role="tree" aria-label="Führung mit Einsatzleitung">
       <div class="fwfo-lv e1">
@@ -268,7 +269,7 @@
       ${T.fu.length ? `<section><h3>STAB · FÜHRUNGSUNTERSTÜTZUNG</h3><div class="g">${T.fu.map(x => `<div class="box">${feld(x)}</div>`).join('')}</div></section>` : ''}
       ${R.map(r => `<section><div class="g">${r.map(x => `<div class="box">${feld(x)}</div>`).join('')}</div></section>`).join('')}
       <section><h3>VERANTWORTUNGSBEREICHE (VB)</h3><div class="fwfo-ab" style="padding-top:0">${ed.vb.map((v, i) => `<div class="fwfo-a" data-v="${i}">
-        <div class="row"><label>Verantwortungsbereich<input data-vk="name" value="${esc(v.name)}" placeholder="z. B. Brandbekämpfung, Wasser" autocomplete="off" maxlength="60" list="fwfo-vbn" aria-label="Name Verantwortungsbereich ${i + 1}"></label>
+        <div class="row"><label>Überschrift (leer = «Verantwortungsbereich»)<input data-vk="name" value="${esc(v.name)}" placeholder="z. B. Brandbekämpfung, Wasser" autocomplete="off" maxlength="60" list="fwfo-vbn" aria-label="Name Verantwortungsbereich ${i + 1}"></label>
           <button type="button" class="x" data-fo="vbweg" title="Verantwortungsbereich entfernen" aria-label="Verantwortungsbereich ${i + 1} entfernen">✕</button></div>
         <div class="row"><label>Verantwortlich<input data-vk="n" value="${esc(v.n)}" placeholder="Name" autocomplete="off" maxlength="120" list="${P}" aria-label="Verantwortlich für Verantwortungsbereich ${i + 1}"></label></div></div>`).join('')}
         <button type="button" class="neu" data-fo="vb">+ Verantwortungsbereich hinzufügen</button></div></section>
@@ -373,11 +374,11 @@
       const neu = Object.keys(ed.n).map(id => [id, str(ed.n[id], 60)]).filter(([id, v]) => v && v !== str(ed.o[id], 60));
       // Verantwortungsbereiche: in der Führungsstruktur des Einsatzes, Änderungen als Journaleintrag
       const vb = clean({ vb: ed.vb }).vb, d = [];
-      vb.forEach(v => { const a = f.vb.find(x => x.id === v.id), n = 'VB ' + (v.name || 'ohne Name');
-        if (!a) return d.push(`neuer Verantwortungsbereich ${v.name || 'ohne Name'}: ${v.n || '–'}`);
-        if (a.name !== v.name) d.push(`VB ${a.name || 'ohne Name'} heisst neu ${v.name || 'ohne Name'}`);
+      vb.forEach(v => { const a = f.vb.find(x => x.id === v.id), n = v.name || 'Verantwortungsbereich';
+        if (!a) return d.push(`neuer Verantwortungsbereich${v.name ? ' ' + v.name : ''}: ${v.n || '–'}`);
+        if (a.name !== v.name) d.push(`${a.name || 'Verantwortungsbereich'} heisst neu ${v.name || 'Verantwortungsbereich'}`);
         if (a.n !== v.n) d.push(v.n ? `${n}: ${v.n}${a.n ? ` (bisher ${a.n})` : ''}` : `${n}: Verantwortlich entfernt (bisher ${a.n})`); });
-      f.vb.forEach(a => { if (!vb.some(v => v.id === a.id)) d.push(`Verantwortungsbereich ${a.name || 'ohne Name'} aufgehoben`); });
+      f.vb.forEach(a => { if (!vb.some(v => v.id === a.id)) d.push(`Verantwortungsbereich${a.name ? ' ' + a.name : ''} aufgehoben`); });
       ed = null;
       if (!neu.length && !d.length) { render(); O.msg('Nichts geändert'); return; }
       if (d.length) { O.put({ ...f, vb, upd: Date.now(), by: O.who() }); if (O.entry) O.entry('Verantwortungsbereiche: ' + d.join('; ')); }
