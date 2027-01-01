@@ -95,9 +95,10 @@ const KURZ = {
 const DEMO_TEXT = [
   'Du siehst alles echt und darfst alles ausprobieren, auch die Einstellungen.',
   'Im System wird nichts gespeichert: Deine Änderungen bleiben nur auf deinem Gerät. Die echten Daten der Feuerwehr bleiben unverändert.',
-  'Du erkennst den Demozugang am Knopf «DEMOZUGANG» oben. Dort löscht «Meine Änderungen löschen» alles, was du ausprobiert hast.',
-  'Fehler gefunden oder eine Idee? Oben in jeder App auf «Meldung» tippen, die Stelle einzeichnen und kurz beschreiben. Die Meldung kommt direkt beim Administrator an.'
+  'Du erkennst den Demozugang am Knopf «DEMOZUGANG» oben. Dort löscht «Meine Änderungen löschen» alles, was du ausprobiert hast.'
 ];
+// Rückmeldungen ausdrücklich erwünscht, nur beim Demozugang (Bastian 2027-01-01); persönliche Logins haben den Knopf «Meldung» nicht immer
+const RUECK_TEXT = 'Bitte teste die Apps und melde alles, was dir auffällt: Fehler, Unklares, Ideen. Dazu oben in jeder App auf «Meldung» tippen, die Stelle einzeichnen und kurz beschreiben. Die Meldung kommt direkt beim Administrator an.';
 
 /* ---------- PDF ---------- */
 function pdf(b, o) {
@@ -147,6 +148,15 @@ function pdf(b, o) {
   } catch (e) {}
   y += bh + 9;
 
+  // Rückmeldung erwünscht (Demozugang), gut sichtbar gleich unter den Logindaten
+  if (dz) {
+    const rl = wrap(RUECK_TEXT, CW - 12, 10.5, 0), rh = 14 + rl.length * 4.6;
+    doc.setDrawColor(RED); doc.setLineWidth(1); doc.setFillColor('#fff4f5'); doc.roundedRect(X, y, CW, rh, 3, 3, 'FD');
+    T('DEINE RÜCKMELDUNG IST ERWÜNSCHT: KNOPF «MELDUNG»', X + 6, y + 5, 10.5, 1, RED);
+    font(10.5, 0, INK); doc.text(rl, X + 6, y + 11.5, { baseline: 'top', lineHeightFactor: 1.25 });
+    y += rh + 8;
+  }
+
   // Anleitung
   T('SO GEHT\'S', X, y, 9, 1, BLUE); y += 6;
   schritte(b).forEach(([h, t], i) => {
@@ -180,11 +190,11 @@ function pdf(b, o) {
     platz(20); y += 2;
     T(A.length > 1 ? 'DEINE APPS' : 'DEINE APP', X, y, 9, 1, BLUE); y += 6;
     A.forEach(a => {
-      const nl = wrap(a.name, 52, 9.5, 1), tl = wrap(a.text || '', CW - 56, 9.5, 0), hh = Math.max(nl.length, tl.length, 1) * 3.9 + 2.2;
+      const nl = wrap(a.name, 48, 9, 1), tl = wrap(a.text || '', CW - 52, 9, 0), hh = Math.max(nl.length, tl.length, 1) * 3.6 + 1.7;
       platz(hh);
-      font(9.5, 1, INK); doc.text(nl, X, y, { baseline: 'top', lineHeightFactor: 1.15 });
-      font(9.5, 0, INK); doc.text(tl, X + 56, y, { baseline: 'top', lineHeightFactor: 1.15 });
-      y += hh; doc.setDrawColor('#e3e5e8'); doc.setLineWidth(.2); doc.line(X, y - 1.1, W - X, y - 1.1);
+      font(9, 1, INK); doc.text(nl, X, y, { baseline: 'top', lineHeightFactor: 1.15 });
+      font(9, 0, INK); doc.text(tl, X + 52, y, { baseline: 'top', lineHeightFactor: 1.15 });
+      y += hh; doc.setDrawColor('#e3e5e8'); doc.setLineWidth(.2); doc.line(X, y - 1, W - X, y - 1);
     });
   }
   fuss();
@@ -199,6 +209,7 @@ function mailText(b, o) {
       : 'du hast ein Login für die Apps der ' + org + ' bekommen.')
     + '\n\nIm Anhang ist das Zugangsblatt mit deinen Logindaten und einer kurzen Anleitung.'
     + (b.pw ? '' : '\nDein Passwort setzt du selbst: Dazu bekommst du eine separate E-Mail «Passwort setzen».')
+    + (b.demozugang ? '\n\nDeine Rückmeldung ist sehr erwünscht: Fehler, Unklares oder Ideen bitte direkt in der App über den Knopf «Meldung» oben melden. Die Meldung kommt direkt bei mir an.' : '')
     + '\n\nStartseite: ' + url + '\n\nBitte das Blatt vertraulich behandeln.\n\nFreundliche Grüsse';
 }
 const betreff = b => (b.demozugang ? 'Dein Demozugang' : 'Dein Login') + ' – ' + orgName();
