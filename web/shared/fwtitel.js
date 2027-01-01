@@ -171,7 +171,7 @@ function pdf(D, E, o) {
 
   // Personen | Zusammenfassung
   const wP = 50, wZ = CW - wP - 4, zus = str(h.zus, ZUS_MAX), zL = zus ? wrap(zus, wZ - 7, 10).slice(0, 8) : [];
-  const hZ = Math.max(19, 9 + Math.max(1, zL.length) * 4.5);
+  const hZ = Math.max(19, 11 + Math.max(1, zL.length) * 4.5);
   box(X, y, wP, hZ); box(X + wP + 4, y, wZ, hZ);
   { const x = X + 3.5; head('Vermisste Personen', x, y + 3.2);
     if (!P) T('nicht erfasst', x, y + 10, 9.5, 0, GREY);
@@ -188,7 +188,7 @@ function pdf(D, E, o) {
 
   // Wichtigste Ereignisse | Bild: so hoch wie nötig, höchstens bis zum Inhalt
   const bild = o.bild, wB = bild ? 72 : 0, wE = CW - (bild ? wB + 4 : 0);
-  const evH = PR.reduce((a, r) => a + wrap(r.text, wE - 24, 9.2, 1).slice(0, 3).length * 4 + 2.8, 0) + 11;
+  const evH = PR.reduce((a, r) => a + wrap(r.text, wE - 24, 9.2, 1).slice(0, 3).length * 4 + 2.8, 0) + 14;
   const bH = bild ? 9 + (wB - 7) * (bild.h || 700) / (bild.w || 1180) + 6 : 0;
   const hE = Math.min(yMax - 3 - y, Math.max(evH, bH, 22)), yI = y + hE + 3;
   box(X, y, wE, hE);
