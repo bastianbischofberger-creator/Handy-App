@@ -2380,10 +2380,13 @@
     function optionsMenu() {
       dialog('Optionen', '', [
         // bei «Nur ansehen» gibt es nur das Bild
-        { label: '📤  Teilen', primary: true, onClick: viewOnly ? shareSnapshot : shareMenu },
+        // Feuerwehr: Teilen und Drucken laufen zentral (App «Einsatzdaten teilen», Kachel «Kartendruck» mit Lageskizze),
+        // darum hier weg (Bastian 2027-01-01). Polizei/Privat und geteilte Lagen behalten «Teilen».
+        ...(CFG.privat || viewOnly ? [{ label: '📤  Teilen', primary: true, onClick: viewOnly ? shareSnapshot : shareMenu }] : []),
         { label: '🔍  Adresse suchen', primary: true, onClick: searchAddress },
         ...(LIVE && LIVE.on() ? [{ label: LIVE.label(), primary: true, onClick: () => setTimeout(LIVE.menu) }] : []),
-        ...(viewOnly || CFG.privat ? [] : [{ label: '🖨  Drucken (A1, A3, A4)', primary: true, onClick: startPrint }]),
+        // «Kartendruck» gespiegelt zur Kachel auf der Startseite, hier mit dieser Skizze vorausgewählt (Bastian 2027-01-01)
+        ...(viewOnly || CFG.privat ? [] : [{ label: '🖨  Kartendruck', primary: true, onClick: () => setTimeout(druckAusSkizze) }]),
         ...(viewOnly || CFG.privat ? [] : [{ label: '🏠  Dashboard (Skizzen)', primary: true, onClick: showDash }]),
         // Hilfsbild aus dem Wiki als Schnellansicht über der Skizze (Bastian 2027-01-01), nur Feuerwehr mit Konto
         ...(viewOnly || CFG.privat || !window.FWHilfsbild ? [] : [{ label: '🗺  Schadenplatzorganisation', primary: true, onClick: () => setTimeout(() => FWHilfsbild.oeffnen({ F: elSync.F, fs: elSync.fs, angemeldet: !!elSync.user, titel: FWHilfsbild.TITEL, wiki: 'wiki/' })) }]),
@@ -3410,14 +3413,47 @@
       const FW = fwRead();
       return FW ? FW.bez : 'Einsatzkarte';
     }
-    function startPrintOnly() {
+    // Kartendruck mit Lageskizze des laufenden Einsatzes (Bastian 2027-01-01: Drucken nur noch zentral).
+    // Quelle: lk_skizzen/fw<Zeit> (neuester Stand aller Geräte), sonst die Skizze auf diesem Gerät. Nur ansehen, nie speichern.
+    let druckSk = null, druckVonSkizze = false;
+    // Aus der Lagekarte: gleicher Kartendruck wie die Kachel, Skizze = die gerade offene, «Mit Lageskizze» vorgewählt
+    function druckAusSkizze() {
+      const d = JSON.parse(JSON.stringify(drawing));
+      save();
+      druckVonSkizze = true; druckSk = druckSkLeer(d) ? null : d; printOpts.skizze = true;
+      startPrintOnly(d.pin || null);
+    }
+    function druckSkLeer(d) { return !d || !((d.symbols || []).length || (d.lines || []).length || (d.circles || []).length || (d.measures || []).length); }
+    function druckSkZeigen() {
+      if (!printOnly) return;
+      const an = printOpts.skizze !== false && druckSk;
+      drawing = { symbols: an ? JSON.parse(JSON.stringify(druckSk.symbols || [])) : [], lines: an ? JSON.parse(JSON.stringify(druckSk.lines || [])) : [],
+        circles: an ? JSON.parse(JSON.stringify(druckSk.circles || [])) : [], measures: an ? JSON.parse(JSON.stringify(druckSk.measures || [])) : [], pin: drawing.pin || null };
+      renderDrawing(); if (mode.kind === 'druck') renderUI();
+    }
+    async function druckSkLaden() {
+      if (!printOnly || CFG.privat || druckVonSkizze) return;
+      const FW = fwRead(); if (!FW) return;
+      let d = null;
+      if (elSync.user && elSync.fs) {
+        try { const x = await elSync.F.getDoc(elSync.F.doc(elSync.fs, 'lk_skizzen', 'fw' + FW.t)); if (x.exists()) d = JSON.parse(x.data().d); } catch (e) { d = null; }
+      }
+      if (druckSkLeer(d)) { const l = elSkizze(); d = l ? l.d : d; }
+      if (druckSkLeer(d)) return;
+      druckSk = d; druckSkZeigen();
+    }
+    function startPrintOnly(skPin) {
       printOnly = true; if (WERK) { WERK.sync(); wkKnoepfe(); }
       document.title = 'Kartendruck';
       history.replaceState(null, '', location.pathname + location.search);
       firstFix = false;
       drawing = { symbols: [], lines: [] };
       const FW = fwRead();
-      if (FW && FW.lat != null) {
+      if (skPin) {   // aus der Skizze: deren Adress-Nadel ist der Einsatzort
+        drawing.pin = skPin;
+        map.setView([skPin.latitude, skPin.longitude], Math.max(map.getZoom(), 16), { animate: false });
+        startPrint();
+      } else if (FW && FW.lat != null) {
         drawing.pin = { latitude: FW.lat, longitude: FW.lng, label: FW.adr || '' };
         map.setView([FW.lat, FW.lng], 17, { animate: false });
         // Einsatz mit Adresse: Rahmen zeigen, PDF erst auf «PDF erstellen» (Bastian 2026-12-27)
@@ -3427,6 +3463,7 @@
         startPrint();
         searchAddress(FW && FW.adr ? FW.adr : '');
       }
+      if (druckVonSkizze) druckSkZeigen(); else druckSkLaden();
     }
     function fitPrintFrame() {
       const fit = () => {
@@ -3491,9 +3528,14 @@
       });
       mid.style.marginTop = '6px';
       panel.appendChild(mid);
+      if (printOnly && druckSk) {
+        const sk = seg([['✏️ Mit Lageskizze', true], ['Nur Karte', false]], (v) => (printOpts.skizze !== false) === v, (v) => { printOpts.skizze = v; lsSet(PRINT_KEY, printOpts); druckSkZeigen(); });
+        sk.style.marginTop = '6px';
+        panel.appendChild(sk);
+      }
       if (printOnly) panel.appendChild(row([button(e ? '🔍 Andere Adresse' : '🔍 Adresse suchen', '', () => searchAddress())]));
       panel.appendChild(row([
-        printOnly ? button('Zur Startseite', '', () => { location.href = 'start/'; }) : button('Abbrechen', '', () => setMode({ kind: 'ansehen' })),
+        printOnly ? (druckVonSkizze ? button('Zurück zur Skizze', '', () => { location.href = location.pathname + location.search; }) : button('Zur Startseite', '', () => { location.href = 'start/'; })) : button('Abbrechen', '', () => setMode({ kind: 'ansehen' })),
         button('PDF erstellen', 'primary', makePrintPdf),
       ]));
     }
@@ -3714,8 +3756,8 @@
         const e = printEinsatzort();
         const stamp = fmtDT(Date.now());
         const info = {
-          title: printOnly ? printTitle() : viewOnly ? 'Geteilte Lage' : sk ? sk.name : APP_NAME,
-          address: (mode.onOrt && e && e.label) || (!printOnly && sk && sk.ort) || '',
+          title: printOnly && !druckVonSkizze ? printTitle() : viewOnly ? 'Geteilte Lage' : sk ? sk.name : APP_NAME,
+          address: (mode.onOrt && e && e.label) || ((!printOnly || druckVonSkizze) && sk && sk.ort) || '',
           sub: (printOnly ? 'Feuerwehr' : APP_NAME) + ' · Druck ' + o.paper + ' ' + (o.quer ? 'quer' : 'hoch') + ' · ' + PRINT_ART[o.art] + ' · ' + (mode.onOrt ? 'Einsatzort in der Mitte' : 'Kartenmitte gewählt'),
           stamp, scale: o.scale, center: c, paper: o.paper, art: o.art,
         };
@@ -3980,7 +4022,7 @@
         // Sync-Status + Kreispfeil im roten Kopf wie in allen Apps (Bastian 2026-12-27); nur Feuerwehr, nie Privat/Polizei
         // Grün, sobald angemeldet und verbunden – auch ohne Einsatz (Bastian 2026-12-29: grauer Punkt bei «Synchronisiert» verwirrt)
         if (window.FWSyncKopf) FWSyncKopf.verbinde({ F: Fm, fs: elSync.fs, Au, auth });
-        Au.onAuthStateChanged(auth, (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; werkStart(); apWatch(); zWatch(); ortWatch(); abschWatch(); elSyncPush(); });
+        Au.onAuthStateChanged(auth, (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; werkStart(); druckSkLaden(); apWatch(); zWatch(); ortWatch(); abschWatch(); elSyncPush(); });
       } catch (e) { elSync.ready = true; elSync.offline = true; elSyncPush(); if (window.FWSyncKopf) FWSyncKopf.kaputt(); }
     }
     // Werkleitungen: Anmeldung fürs Geoportal aus config/werkleitungen (Einstellungen), Ebenen-Wahl pro Gerät
