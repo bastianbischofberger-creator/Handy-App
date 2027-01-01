@@ -152,6 +152,7 @@ dialog{width:min(620px,96vw)}
 .oktab th:first-child,.oktab td:first-child{text-align:left}
 .oktab input{width:22px;height:22px;min-height:0;margin:0}
 .oktab input:disabled{opacity:.35}
+.oktab input.okkn{width:110px;height:34px;padding:4px 6px;font-size:14px}
 .symw{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-bottom:6px}
 .symw button{overflow-wrap:anywhere;hyphens:auto;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;min-height:0;font-size:11.5px;line-height:1.2;font-weight:600;text-align:center;border:2px solid var(--line,#d6d9dc);border-radius:10px;background:#fff;color:inherit}
 .symw button[aria-checked="true"]{border-color:#2e7d32;background:#e8f5e9}
@@ -583,6 +584,8 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <div class="row" style="max-width:520px"><label>Orange ab (Minuten)<input name="orange" inputmode="numeric" maxlength="3" placeholder="5"></label><label>Rot ab (Minuten)<input name="rot" inputmode="numeric" maxlength="3" placeholder="20"></label></div>
       <p class="mute" style="margin:8px 0;font-size:14.5px">Wann wird geortet und gezeigt? Gilt pro Gerät (Fahrzeug-Handy bzw. iPad des Einsatzleiters).</p>
       <div style="overflow-x:auto"><table class="oktab" id="okTab"></table></div>
+      <p class="mute" style="margin:8px 0;font-size:14.5px"><b>Handy-Kennung:</b> Für ein Fahrzeug-Handy mit der Gratis-App «Traccar Client» (sendet auch im Hintergrund). Die Kennung steht in der App unter «Gerätekennung». Leer = kein solches Handy.</p>
+      <p class="mute" id="okSt" style="margin:0 0 8px;font-size:14.5px"></p>
       <p class="err" id="okErr"></p>
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bOk">Speichern</button></div>
     </form>
@@ -801,7 +804,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="personenimport.js?v=4"></script>
 <script src="../shared/fwasue.js?v=1"></script>
 <script src="../shared/fwzugang.js?v=7"></script>
-<script type="module" src="app.js?v=1.60.1&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.61.0&amp;fs=1"></script>
 <script src="../shared/fwtel.js?v=1"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>

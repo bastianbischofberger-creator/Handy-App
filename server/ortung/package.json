@@ -1,0 +1,16 @@
+{
+  "name": "fw-ortung",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nimmt die Positionen der Fahrzeug-Handys (App Traccar Client) an und zeigt sie auf Lagekarte, Depot- und ELW-Bildschirm (Firebase).",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "probe": "node index.js --trocken",
+    "test": "node test.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "firebase-admin": "^14.7.0"
+  }
+}
