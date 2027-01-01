@@ -4,7 +4,8 @@
    Gespeichert im Journal des Einsatzes (journale/{id}):
      fktAktiv: { fid: { kurz, name, seit } }   – Funktionen, die im Einsatz auf einem Gerät gewählt sind (seit = seit wann dieses Gerät sie hat)
      fktNamen: { fid: [{ n, ab, t }] }          – Namen; ab = «seit» der Belegung. Wird eine Funktion übernommen (neues «seit»), fragt das Feld neu.
-   Der Kopf des Journals (und das PDF) zeigt die Zuordnung: FWFkt.liste(doc) / FWFkt.zeile(x). */
+   Der Kopf des Journals (und das PDF) zeigt die Zuordnung: FWFkt.liste(doc) / FWFkt.zeile(x).
+   Die App «Führungsstruktur» (Kachel «Führung mit Einsatzleiter») zeigt und ändert dieselben Namen über api.alle() / api.setze(id, name). */
 (function () {
   'use strict';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -220,6 +221,13 @@
         }
         render(); },
       stop() { clearInterval(iv); if (S.unsub) S.unsub(); },
+      // Für das Organigramm in der App «Führungsstruktur» (Bastian 2027-01-01: «genau gespiegelt»): gleiche Liste, gleiches Speichern
+      alle: () => L(),
+      setze(id, n) {
+        if (!S.key || S.zu || !n) return;
+        const d = def().find(f => f.id === id) || FEST.find(f => f.id === id) || { id, kurz: id, name: '' };
+        return speichernFuer(L().find(x => x.id === id) || { id, kurz: d.kurz || id, name: d.name || '', seit: 0, namen: [], ...(d.feld ? { fest: d.feld } : {}) }, String(n).trim());
+      },
       vorAbschluss
     };
     render();

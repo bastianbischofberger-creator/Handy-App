@@ -3,7 +3,7 @@
    Daten im Einsatzjournal-Dokument journale/{Journal-ID}.fuehrung (Baustein shared/fwfuehrung.js), damit Einsatzleiter,
    Journal und Rollen später daran anschliessen können. Journaleintrag beim Speichern mit «gilt ab» (Bastian 2026-12-23).
    Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), ohne aktiven Einsatz ein Hinweis (keine eigene Einsatzwahl, der Einsatzleiter gibt den Einsatz vor). */
-const VERSION = '1.2.1';
+const VERSION = '1.3.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -14,7 +14,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function msg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => m.textContent = '', 4000); }
 const tick = () => $('#clock').textContent = hm(Date.now()); tick(); setInterval(tick, 10000);
-if (window.FWPlattform) $('#sub').textContent = FWPlattform.kurz() + ' · Führungswechsel im Einsatz';
+if (window.FWPlattform) $('#sub').textContent = FWPlattform.kurz() + ' · Wer führt im Einsatz';
 
 let F, fs, A, auth;
 const S = { user: null, err: '', jid: null, meta: null, list: [], wahl: false };
@@ -97,17 +97,51 @@ function render() {
   $('#eT').textContent = j ? (j.title || 'Einsatz') + (j.closed ? ' (abgeschlossen)' : '') : 'Wird geladen …';
   if (!j) return;
   const f = FWFuehrung.clean(j.fuehrung);
-  $('#eSum').textContent = f.aktiv ? FWFuehrung.kurz(f) : 'Einfache Führung · Einsatzleiter ' + (j.el || '–');
+  $('#eSum').textContent = f.aktiv ? FWFuehrung.kurz(f) : 'Führung mit Einsatzleiter · Einsatzleiter ' + (j.el || '–');
+  fktStart();
   $('#bPdf').hidden = !f.aktiv;
   if (FWFuehrung.editing()) return;   // während «Ändern» nichts neu aufbauen (sonst springt die Eingabe)
   FWFuehrung.mount($('#box'), {
     get: () => (S.meta && S.meta.fuehrung) || {},
     put: p => F.setDoc(F.doc(fs, 'journale', S.jid), { fuehrung: p }, { merge: true }).catch(fail),
     entry: text => { const jid = S.jid, now = Date.now(), id = uid(); F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', id), { id, t: now, text, src: 'fuehrung', who: who(), dev: 'Führungsstruktur', created: now }).catch(fail); },
-    pdf: x => pdfMachen(x),
+    pdf: x => pdfMachen(x), fkt: FK,
     el: () => (S.meta && S.meta.el) || '', who, may: () => FWFuehrung.darf(), closed: () => !!(S.meta && S.meta.closed), msg });
 }
 addEventListener('fw-zugriff', render);
+
+/* Kachel «Führung mit Einsatzleiter» (Bastian 2027-01-01): Namen zu den Funktionen genau gespiegelt mit dem Feld «Namen zu Funktionen»
+   (Einsatzleiter/FU). Der Baustein shared/fwfkt.js läuft unsichtbar mit und speichert wie dort (journale/{id}.fktNamen, Name EL →
+   Einsatzleiter des Einsatzes, Atemschutz-Namen → Atemschutz-App). */
+let FK = null, FKkey = null, FWt = 0;
+function fktStart() {
+  if (!window.FWFkt || !S.jid || !F) return;
+  if (!FK) {
+    const hid = document.createElement('div'); hid.hidden = true; document.body.appendChild(hid);
+    FK = FWFkt.mount(hid, { F, fs, onEl: elSetzen, onAtem: atemSetzen,
+      onChange: () => { if (window.FWFuehrung && !FWFuehrung.editing() && S.meta && !FWFuehrung.clean(S.meta.fuehrung).aktiv) FWFuehrung.render(); } });
+  }
+  const zu = !!(S.meta && S.meta.closed);
+  if (FKkey !== S.jid) {
+    FKkey = S.jid; FWt = +String(S.jid).replace(/^fw/, '') || 0;
+    unsub('asue'); FK.setAtem(null);
+    subs.asue = F.onSnapshot(F.query(F.collection(fs, 'einsaetze'), F.where('fw', '==', 'fw-' + FWt), F.limit(1)), q => {
+      const d = q.docs[0]; S.asue = d ? { id: d.id, ...d.data() } : null; if (FK) FK.setAtem(S.asue);
+    }, soft);
+  }
+  FK.setKey(S.jid, (S.meta && S.meta.start) || FWt, zu);
+}
+function elSetzen(n, vorher) {
+  const j = S.meta; if (!j || !n || n === j.el || (window.FWDemo && FWDemo.on)) return;
+  const alt = vorher || j.el || '', FW = fwRead(), eid = FW && 'fw' + FW.t === S.jid && FW.el_id ? FW.el_id : S.jid;
+  F.updateDoc(F.doc(fs, 'el_einsaetze', eid), { el: n, upd: Date.now() }).catch(soft);
+  F.setDoc(F.doc(fs, 'journale', S.jid), { el: n }, { merge: true }).catch(fail);
+  if (alt && alt !== n) { const now = Date.now(), id = uid(); F.setDoc(F.doc(fs, 'journale', S.jid, 'eintraege', id), { id, t: now, text: `Einsatzleitung: ${n} übernimmt von ${alt}`, src: 'text', who: who(), dev: 'Führungsstruktur', created: now }).catch(fail); }
+}
+function atemSetzen(feld, n) {
+  if (!S.asue || !S.asue.id || (window.FWDemo && FWDemo.on) || S.asue[feld] === n) return;
+  F.setDoc(F.doc(fs, 'einsaetze', S.asue.id), { [feld]: n }, { merge: true }).catch(soft);
+}
 
 /* Organigramm als PDF (A4 quer): herunterladen, teilen, drucken */
 const JSPDF = '../journal/vendor/jspdf.umd.min.js';
