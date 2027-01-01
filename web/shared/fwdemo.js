@@ -15,7 +15,7 @@
      die echten Daten (aktiver Einsatz, Einstellungen, Zwischenspeicher) bleiben unberührt.
    - Statt Firebase bekommen die Apps eine Nachbildung im Speicher (FWDemo.modules()),
      gefüllt mit Beispielfällen aus shared/fwdemo-szenario.js, die mit der Zeit weiterlaufen.
-   - Gelb-schwarzer Rahmen + Knopf «DEMO · beenden» auf jeder Seite.
+   - Knopf «DEMO · beenden» oben auf jeder Seite (Rahmen seit 2027-01-01 weg, Bastian).
    Muss als ERSTES Skript im <head> geladen werden (vor allem anderen, das localStorage liest). */
 (function () {
 'use strict';
@@ -280,9 +280,8 @@ function boot() {
   return ready;
 }
 
-/* ---------- 4. Sichtbar machen: Rahmen + Knopf ---------- */
+/* ---------- 4. Sichtbar machen: Knopf ---------- */
 const CSS = `
-#fwDemoFrame{position:fixed;inset:0;z-index:2147483646;pointer-events:none;border:6px solid transparent;border-image:repeating-linear-gradient(-45deg,#f2b705 0 14px,#16181a 14px 28px) 6}
 #fwDemoBtn{position:fixed;z-index:2147483647;left:50%;transform:translateX(-50%);top:calc(1px + env(safe-area-inset-top));border:2px solid #16181a;background:#f2b705;color:#16181a;font:800 12px/1 Barlow,system-ui,sans-serif;letter-spacing:.04em;padding:4px 12px;min-height:0!important;height:auto;margin:0;border-radius:0 0 12px 12px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
 #fwDemoBtn small{font-weight:600;letter-spacing:0;margin-left:5px}
 #fwDemoDlg{border:0;border-radius:14px;padding:18px 20px;width:min(440px,94vw);background:#fff;color:#16181a;box-shadow:0 20px 60px rgba(0,0,0,.4);font:16px/1.45 Barlow,system-ui,sans-serif}
@@ -291,7 +290,7 @@ const CSS = `
 #fwDemoDlg .bt{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
 #fwDemoDlg button{font:600 16px Barlow,sans-serif;min-height:46px;padding:8px 16px;border-radius:8px;border:1px solid #d8d4ce;background:#f7f6f4;color:#16181a;cursor:pointer}
 #fwDemoDlg button.pri{background:#c8102e;border-color:#c8102e;color:#fff}
-@media print{#fwDemoFrame,#fwDemoBtn{display:none}}`;
+@media print{#fwDemoBtn{display:none}}`;
 const CSS2 = `
 #fwDemoToast{position:fixed;z-index:2147483647;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));max-width:min(560px,92vw);background:#16181a;color:#fff;border:3px solid #f2b705;border-radius:12px;padding:12px 16px;font:600 16px/1.35 Barlow,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4);display:flex;gap:12px;align-items:center}
 #fwDemoToast button{flex:none;min-height:40px;border:0;border-radius:8px;background:#f2b705;color:#16181a;font:700 15px Barlow,sans-serif;padding:6px 14px;cursor:pointer}
@@ -559,9 +558,9 @@ function askStop() {
   ]);
 }
 function decorate() {
-  if (!ON || document.getElementById('fwDemoFrame')) return;
-  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-  const f = document.createElement('div'); f.id = 'fwDemoFrame'; document.body.appendChild(f);
+  if (!ON || document.getElementById('fwDemoCss')) return;
+  // Bastian 2027-01-01: kein gestreifter Rahmen mehr um den Bildschirm, nur noch der Knopf oben
+  const st = document.createElement('style'); st.id = 'fwDemoCss'; st.textContent = CSS; document.head.appendChild(st);
   // Startseite: Ort der Demo im gelben Hinweis
   boot().then(() => { const el = document.getElementById('demoOrt'), a = window.FWDemo && FWDemo.ort(); if (el && a) el.textContent = ` bei «${a.plan.replace(/^MUSTER\s+/, '')}»${a.echt ? ' (echter Einsatzplan)' : ''}`; });
   if (document.getElementById('demoBtn')) return;   // Startseite hat einen eigenen Knopf
