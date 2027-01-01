@@ -164,15 +164,17 @@
 .fwfo-lv.fk .fwfo-k{border-color:var(--fo)}
 .fwfo-lv.fk .fwfo-k.voll{border-width:3px}
 .fwfo-k.voll>b,.fwfo-k .voll>b{font-weight:800}
-.fwfo-lv.fk .fwfo-k.leer{background:#efede9;border:2px dashed #a9a39a}.fwfo-k.leer>small{color:#7a7f84}
-.fwfo-k .sv.leer,.fwfo-k .r1.leer,.fwfo-stab .r.leer{background:#efede9;border:1px dashed #a9a39a;border-radius:8px;padding:4px 8px}
+/* Leer (Bastian 2027-01-01 «gutes Feld, gestrichelt und blau»): überall hellblau gestrichelt wie beim leeren Verantwortungsbereich */
+.fwfo-lv.fk .fwfo-k.leer{background:#e6edf9;border:2px dashed var(--fo)}.fwfo-k.leer>small{color:var(--fo)}
+.fwfo-k .sv.leer,.fwfo-k .r1.leer,.fwfo-stab .r.leer{background:#e6edf9;border:2px dashed var(--fo);border-radius:8px;padding:4px 8px}
+.fwfo-stab .r.leer>small{color:var(--fo)}
 .fwfo-stab .r{padding:2px 8px;border:1px solid transparent}
 .fwfo-stab .r.so.voll{border:2px solid var(--fo);border-radius:8px;padding:4px 8px}.fwfo-stab .r.so.voll>small{color:var(--fo)}
 .fwfo-stab .r.opt .fwfo-add{font-size:14px;font-weight:600;opacity:.75;min-height:30px;line-height:30px}
 .fwfo-add{all:unset;cursor:pointer;display:block;min-height:32px;line-height:32px;color:var(--fo);font-weight:700;font-size:16px}
 .fwfo-add:focus-visible{outline:2px solid var(--fo);outline-offset:2px;border-radius:4px}
 .fwfo .off{animation:fwfoBl 2.4s ease-in-out infinite;border-color:#d9a400 !important;border-style:solid !important}
-@keyframes fwfoBl{0%,100%{background:#efede9}50%{background:#ffe27a}}
+@keyframes fwfoBl{0%,100%{background:#e6edf9}50%{background:#ffe27a}}
 @media (prefers-reduced-motion:reduce){.fwfo .off{animation:none;background:#ffe9a0}}
 /* Verantwortungsbereich: blauer Rahmen wie VB-Atemschutz (#1557c0), weiss, nicht gefüllt (Bastian 2027-01-01) */
 .fwfo-lv.fk .fwfo-k.vb{background:var(--card,#fff);border:3px solid #1557c0}.fwfo-k.vb>small{color:#1557c0}
