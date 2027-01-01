@@ -165,9 +165,14 @@
 .fwfo-lv.fk .fwfo-k.voll{border-width:3px}
 .fwfo-k.voll>b,.fwfo-k .voll>b{font-weight:800}
 /* Leer (Bastian 2027-01-01 «gutes Feld, gestrichelt und blau»): überall hellblau gestrichelt wie beim leeren Verantwortungsbereich */
-.fwfo-lv.fk .fwfo-k.leer{background:#e6edf9;border:2px dashed var(--fo)}.fwfo-k.leer>small{color:var(--fo)}
-.fwfo-k .sv.leer,.fwfo-k .r1.leer,.fwfo-stab .r.leer{background:#e6edf9;border:2px dashed var(--fo);border-radius:8px;padding:4px 8px}
-.fwfo-stab .r.leer>small{color:var(--fo)}
+.fwfo-org .fwfo-k.leer,.fwfo-org .fwfo-a.leer{background:#e6edf9;border:2px dashed var(--fo)}.fwfo-k.leer>small{color:var(--fo)}
+.fwfo-k .sv.leer,.fwfo-k .r1.leer,.fwfo-stab .r.leer,.fwfo-a .r.leer{background:#e6edf9;border:2px dashed var(--fo);border-radius:8px;padding:4px 8px}
+.fwfo-stab .r.leer>small,.fwfo-a .r.leer>small{color:var(--fo)}
+.fwfo-a .r.leer{margin-top:2px}
+.fwfo-k.neu,.fwfo-a.neu{display:flex;align-items:center;justify-content:center;min-height:74px}.fwfo-a.neu{min-height:120px}
+.fwfo-k.neu .fwfo-inl2,.fwfo-a.neu .fwfo-inl2{width:100%;display:flex;flex-direction:column;gap:6px}.fwfo-inl2>input{min-height:40px;font-size:16px;margin:0}
+/* Helles Feld hinter dem Organigramm: lesbar auch auf dem Startseiten-Foto (Bastian 2027-01-01) */
+.fwfo-org{background:color-mix(in srgb,var(--card,#fff) 90%,transparent);border:1px solid var(--line,#d8d4ce);border-radius:14px;padding:16px 14px}
 .fwfo-stab .r{padding:2px 8px;border:1px solid transparent}
 .fwfo-stab .r.so.voll{border:2px solid var(--fo);border-radius:8px;padding:4px 8px}.fwfo-stab .r.so.voll>small{color:var(--fo)}
 .fwfo-stab .r.opt .fwfo-add{font-size:14px;font-weight:600;opacity:.75;min-height:30px;line-height:30px}
@@ -273,11 +278,20 @@
      gewählt ist, der Name aber fehlt (wie im Feld «Namen zu Funktionen»). Bastian 2027-01-01 */
   const may1 = () => !!(O && O.fkt && O.may() && !O.closed());
   /* Direkt im Kasten eintragen (Bastian 2027-01-01 «warum muss ich Namen zuordnen anklicken»): Kasten antippen → Eingabe an Ort und Stelle */
-  let inl = null;   // { fid, v } = Kasten, der gerade bearbeitet wird
+  let inl = null;   // { fid, v, h } = Kasten, der gerade bearbeitet wird (h = Überschrift bei neuem VB / Abschnitt)
+  const mayFor = id => String(id).startsWith('k2:') ? !!(O && O.may() && !O.closed()) : may1();
+  /* Gestricheltes Feld «＋ …» am Ende der Verantwortungsbereiche / Abschnitte: Überschrift und Name direkt eintragen */
+  function neuKarte(fid, txt, lh, lv, cls, dl) {
+    if (!mayFor(fid)) return '';
+    if (!(inl && inl.fid === fid)) return `<div class="${cls} leer neu"><button type="button" class="fwfo-add" data-fo="inl" data-fid="${fid}">＋ ${txt}</button></div>`;
+    return `<div class="${cls} leer neu"><div class="fwfo-inl2"><input data-inlh value="${esc(inl.h || '')}" placeholder="${esc(lh)}" maxlength="60" autocomplete="off" list="${dl}" aria-label="${esc(lh)}">
+      <div class="fwfo-inl"><input data-inl value="${esc(inl.v)}" placeholder="${esc(lv)}" list="fwfo-pers" maxlength="60" autocomplete="off" aria-label="${esc(lv)}">
+      <button type="button" class="pri" data-fo="inlok">OK</button><button type="button" data-fo="inlx" aria-label="Abbrechen" title="Abbrechen">✕</button></div></div></div>`;
+  }
   const wert = (v, id, ph) => {
     if (inl && inl.fid === id) return `<div class="fwfo-inl"><input data-inl value="${esc(inl.v)}" placeholder="Vorname Name" list="fwfo-pers" maxlength="60" autocomplete="off" aria-label="Name">
       <button type="button" class="pri" data-fo="inlok">OK</button><button type="button" data-fo="inlx" aria-label="Abbrechen" title="Abbrechen">✕</button></div>`;
-    if (!may1()) return v ? `<b>${esc(v)}</b>` : '<b class="lee">nicht bestimmt</b>';
+    if (!mayFor(id)) return v ? `<b>${esc(v)}</b>` : '<b class="lee">nicht bestimmt</b>';
     return v ? `<button type="button" class="fwfo-nm" data-fo="inl" data-fid="${esc(id)}" data-val="${esc(v)}" title="Name ändern">${esc(v)}</button>`
       : `<button type="button" class="fwfo-add" data-fo="inl" data-fid="${esc(id)}">＋ ${ph || 'Name zuordnen'}</button>`;
   };
@@ -297,7 +311,8 @@
     const k = x => `<div class="fwfo-k${zu(x, x.n)}"><small>${titel(x)}</small>${wert(x.n, x.id)}</div>`;
     // Unter der Einsatzleitung zwei eigene Linien: Verantwortungsbereiche (links) und Atemschutz (Offizier → Überwacher)
     const atem = R.length ? `<div class="fwfo-sp">${R.map((r, i) => `${i ? '<div class="fwfo-stem"></div>' : ''}<div class="fwfo-lv fk">${r.map(k).join('')}</div>`).join('')}</div>` : '';
-    const vbs = V.length ? `<div class="fwfo-sp"><div class="fwfo-vbt">Verantwortungsbereiche</div><div class="fwfo-lv fk">${V.map(v => `<div class="fwfo-k vb${v.n ? ' voll' : ' leer'}"><small>${esc(v.name || 'Verantwortungsbereich')}</small>${wert(v.n, 'vb:' + v.id)}</div>`).join('')}</div></div>` : '';
+    const vneu = neuKarte('vbneu', 'Verantwortungsbereich', 'Überschrift, z. B. Verkehr', 'Name', 'fwfo-k vb', 'fwfo-vbn');
+    const vbs = V.length || vneu ? `<div class="fwfo-sp"><div class="fwfo-vbt">Verantwortungsbereiche</div><div class="fwfo-lv fk">${V.map(v => `<div class="fwfo-k vb${v.n ? ' voll' : ' leer'}"><small>${esc(v.name || 'Verantwortungsbereich')}</small>${wert(v.n, 'vb:' + v.id)}</div>`).join('')}${vneu}</div></div>` : '';
     const zwei = atem && vbs, el = T.el;
     return `<div class="fwfo-org" role="tree" aria-label="Führung mit Einsatzleitung">
       <div class="fwfo-lv e1">
@@ -348,15 +363,16 @@
         ${may ? '<div class="fwfo-bt" style="flex:0 0 auto"><button type="button" class="pri" data-fo="edit">Ändern</button><button type="button" data-fo="einfach">Zurück zur Führung mit Einsatzleiter</button></div>' : ''}</div>
       ${!may ? nurSehen() : ''}
       <div class="fwfo-org" role="tree" aria-label="Führungsstruktur">
-        <div class="fwfo-lv"><div class="fwfo-k gel"><small>Gesamteinsatzleiter${f.gelOrg ? ' · ' + esc(f.gelOrg) : ''}</small>${nm(f.gel)}</div></div>
+        <div class="fwfo-lv"><div class="fwfo-k gel${f.gel ? ' voll' : ' leer'}"><small>Gesamteinsatzleiter${f.gelOrg ? ' · ' + esc(f.gelOrg) : ''}</small>${wert(f.gel, 'k2:gel')}</div></div>
         <div class="fwfo-stem"></div>
         <div class="fwfo-lv bl">${neben('Bereichsleiter Polizei', f.blPol, 'l')}
-          <div class="fwfo-k fw"><small>Bereichsleiter Feuerwehr</small>${nm(f.bl)}<div class="sv"><small>Stellvertretung</small>${f.blStv ? `<b>${esc(f.blStv)}</b>` : '<b class="lee">keine</b>'}</div></div>
+          <div class="fwfo-k fw"><small>Bereichsleiter Feuerwehr</small><div class="r1${f.bl ? ' voll' : ' leer'}">${wert(f.bl, 'k2:bl')}</div><div class="sv${f.blStv ? ' voll' : ' leer'}"><small>Stellvertretung</small>${wert(f.blStv, 'k2:blStv', 'Stellvertretung zuordnen')}</div></div>
           ${neben('Bereichsleiter Sanität', f.blSan, 'r')}</div>
-        ${f.ab.length ? `<div class="fwfo-stem"></div>${f.ab.length > 1 ? '<div class="fwfo-bar2"></div>' : ''}<div class="fwfo-ab">${f.ab.map((a, i) => `<div class="fwfo-a"><h4>${esc(abName(a, i))}</h4>
-          <div class="r"><small>Abschnittsoffizier</small>${a.ao ? `<b>${esc(a.ao)}</b>` : '<b class="lee">nicht bestimmt</b>'}</div>
-          <div class="r sv"><small>${a.stv.length > 1 ? 'Stellvertretungen' : 'Stellvertretung'}</small>${a.stv.length ? a.stv.map(s => `<b>${esc(s)}</b>`).join('') : '<b class="lee">keine</b>'}</div></div>`).join('')}</div>`
-          : '<p class="fwfo-hint" style="text-align:center;margin-top:12px">Noch keine Abschnitte erfasst.</p>'}
+        ${(() => { const aneu = neuKarte('k2:abneu', 'Abschnitt', 'Name des Abschnitts, z. B. Nord', 'Abschnittsoffizier', 'fwfo-a', 'fwfo-abn');
+          return f.ab.length || aneu ? `<div class="fwfo-stem"></div>${f.ab.length + (aneu ? 1 : 0) > 1 ? '<div class="fwfo-bar2"></div>' : ''}<div class="fwfo-ab">${f.ab.map((a, i) => `<div class="fwfo-a"><h4>${esc(abName(a, i))}</h4>
+          <div class="r${a.ao ? ' voll' : ' leer'}"><small>Abschnittsoffizier</small>${wert(a.ao, `k2:ab:${a.id}:ao`)}</div>
+          <div class="r sv${a.stv.length ? ' voll' : ' leer'}"><small>${a.stv.length > 1 ? 'Stellvertretungen' : 'Stellvertretung'}</small>${a.stv.length ? a.stv.map((s, j) => wert(s, `k2:ab:${a.id}:stv:${j}`)).join('') : wert('', `k2:ab:${a.id}:stv:0`, 'Stellvertretung zuordnen')}</div></div>`).join('')}${aneu}</div>`
+          : '<p class="fwfo-hint" style="text-align:center;margin-top:12px">Noch keine Abschnitte erfasst.</p>'; })()}
       </div>${liste(f)}</div>`;
   }
 
@@ -390,6 +406,7 @@
   /* Eingaben laufend in den Entwurf übernehmen */
   function onInput(ev) {
     if (inl && ev.target.matches('input[data-inl]')) { inl.v = ev.target.value; return; }
+    if (inl && ev.target.matches('input[data-inlh]')) { inl.h = ev.target.value; return; }
     if (ed && ed.m === 1) {
       if (ev.target.matches('input[data-so]')) { ed.so = ev.target.value; return; }
       const v = ev.target.closest('input[data-vk]'), c = v && v.closest('[data-v]'); if (c && ed.vb[+c.dataset.v]) { ed.vb[+c.dataset.v][v.dataset.vk] = v.value; return; }
@@ -410,8 +427,26 @@
     return onAct(act === 'k2' ? (f.aktiv ? '' : 'neu') : act === 'k1' ? (f.aktiv ? 'einfach' : '') : act, b, f, a);
   }
   async function inlSpeichern() {
-    if (!inl) return; const fid = inl.fid, v = str(inl.v, 60); inl = null;
-    const f = clean(O.get()), by = O.who();
+    if (!inl) return; const fid = inl.fid, v = str(inl.v, 60), h = str(inl.h, 60); inl = null;
+    const f = clean(O.get()), by = O.who(), now = Date.now();
+    if (fid === 'vbneu') {
+      if (h || v) { O.put({ ...f, vb: [...f.vb, { id: uid(), name: h, n: v }], upd: now, by });
+        if (O.entry) O.entry(`Führung mit Einsatzleiter: neuer Verantwortungsbereich${h ? ' ' + h : ''}: ${v || '–'}`); O.msg('Verantwortungsbereich gespeichert'); }
+      render(); return;
+    }
+    if (fid.startsWith('k2:')) {
+      // Führen mit Bereichsleitung und Abschnitten: jede Änderung = neue Fassung, gilt ab jetzt, Journaleintrag (wie «Ändern»)
+      const n = JSON.parse(JSON.stringify(f)), p = fid.split(':');
+      if (fid === 'k2:abneu') { if (!h && !v) { render(); return; } n.ab.push({ id: uid(), name: h, ao: v, stv: [] }); }
+      else if (!v) { render(); return; }
+      else if (p[1] === 'ab') { const a = n.ab.find(x => x.id === p[2]); if (!a) { render(); return; } if (p[3] === 'ao') a.ao = v; else a.stv[+p[4] || 0] = v; }
+      else n[p[1]] = v;
+      const c = clean({ ...n, fassungen: f.fassungen }), d = diff(f, c);
+      if (!d.length) { render(); return; }
+      const was = `Führungsstruktur geändert, gilt ab ${hm(now)}: ${d.join('; ')}`;
+      O.put(mitFassung(f, { ...c, gilt: now, upd: now, by }, was)); if (O.entry) O.entry(was);
+      render(); O.msg('Gespeichert'); return;
+    }
     if (!v) { render(); return; }
     if (fid === 'so:') {
       if (v !== f.stabOf) { O.put({ ...f, stabOf: v, upd: Date.now(), by }); if (O.entry) O.entry(`Führung mit Einsatzleiter: Stabsoffizier ${v}${f.stabOf ? ` (bisher ${f.stabOf})` : ''}`); }
@@ -426,8 +461,8 @@
     render(); O.msg('Name gespeichert');
   }
   function onAct(act, b, f, a) {
-    if (act === 'inl') { if (!may1()) return; inl = { fid: b.dataset.fid || '', v: b.dataset.val || '' }; listen(); render();
-      const i = box.querySelector('input[data-inl]'); if (i) { i.focus(); i.select(); } return; }
+    if (act === 'inl') { const fid = b.dataset.fid || ''; if (!mayFor(fid)) return; inl = { fid, v: b.dataset.val || '', h: '' }; listen(); render();
+      const i = box.querySelector('input[data-inlh]') || box.querySelector('input[data-inl]'); if (i) { i.focus(); i.select(); } return; }
     if (act === 'inlx') { inl = null; render(); return; }
     if (act === 'inlok') { inlSpeichern(); return; }
     if (act === 'edit1') {
@@ -572,7 +607,10 @@
   function mount(el, o) {
     addCss(); O = o;
     if (box !== el) { box = el; ed = null; el.addEventListener('input', onInput); el.addEventListener('click', onClick);
-      el.addEventListener('keydown', ev => { if (!inl || !ev.target.matches('input[data-inl]')) return;
+      el.addEventListener('keydown', ev => {
+        if (inl && ev.target.matches('input[data-inlh]') && ev.key === 'Enter') { ev.preventDefault(); const i = el.querySelector('input[data-inl]'); if (i) i.focus(); return; }
+        if (inl && ev.target.matches('input[data-inlh]') && ev.key === 'Escape') { inl = null; render(); return; }
+        if (!inl || !ev.target.matches('input[data-inl]')) return;
         if (ev.key === 'Enter') { ev.preventDefault(); inlSpeichern(); } else if (ev.key === 'Escape') { inl = null; render(); } }); }
     render();
   }
