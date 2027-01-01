@@ -157,6 +157,16 @@
 .fwfo-wahl button:disabled{opacity:1;cursor:default}
 .fwfo-wahl button:not(.on):not(:disabled){cursor:pointer}
 .fwfo-lv.fk .fwfo-k{border-color:var(--fo)}
+/* Einsatzleitung: EL in der Mitte, Stab (FU) seitlich mit Stablinie */
+.fwfo-lv.e1{display:grid;grid-template-columns:1fr minmax(260px,360px) 1fr;gap:0 24px;align-items:stretch}
+.fwfo-lv.e1>.c{grid-column:2;grid-row:1;min-width:0;display:flex;flex-direction:column}.fwfo-lv.e1>.c>.fwfo-k{flex:none}.fwfo-lv.e1>.c>.fwfo-stem{flex:1 0 18px}
+.fwfo-lv.e1>.fwfo-stab{align-self:start;grid-row:1}
+.fwfo-stab{grid-column:3;position:relative;max-width:320px;background:var(--card,#fff);border:2px solid var(--fo);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:6px}
+.fwfo-stab::before{content:'';position:absolute;left:-26px;top:30px;width:24px;border-top:3px dashed var(--fo)}
+.fwfo-stab>small{font-size:12.5px;font-weight:700;letter-spacing:.03em;color:var(--fo);text-transform:uppercase}
+.fwfo-stab .r small{display:block;font-size:12.5px;font-weight:700;color:var(--mute,#5b6166)}.fwfo-stab .r b{display:block;font-size:16.5px;word-break:break-word}
+.fwfo-stab .r b.lee{color:var(--mute,#5b6166);font-weight:500}
+@media(max-width:640px){.fwfo-lv.e1{grid-template-columns:1fr;gap:12px}.fwfo-lv.e1>*{grid-column:1 !important;grid-row:auto !important;max-width:none}.fwfo-lv.e1>.c>.fwfo-stem{display:none}.fwfo-stab::before{display:none}}
 .fwfo-k.el{border:3px solid var(--red,#c8102e);flex-basis:360px}.fwfo-k.el>small{color:var(--red,#c8102e)}
 .fwfo-k .qu{display:block;font-size:13px;color:var(--mute,#5b6166);font-weight:500;margin-top:2px}
 .fwfo-fk{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding-top:12px}
@@ -210,21 +220,31 @@
   }
   const reihen = L => { const m = new Map(); L.forEach(x => { if (!m.has(x.stufe)) m.set(x.stufe, []); m.get(x.stufe).push(x); }); return [...m.values()]; };
   const titel = x => x.name && x.name !== x.kurz ? `${esc(x.name)} · ${esc(x.kurz)}` : esc(x.kurz);
+  /* Einsatzleitung = EL + Stellvertretung; die FU ist Stab und steht seitlich beim EL, nicht in der Linie darunter (Bastian 2027-01-01) */
+  const nk = x => String((x && x.kurz) || '').replace(/[\s.]/g, '').toLowerCase();
+  const istStv = x => x && (x.id === 'elstv' || nk(x).startsWith('elstv') || /einsatzleiter.*stellvertret/i.test(x.name || ''));
+  const istFu = x => x && (nk(x).startsWith('fu') || /führungsunterstützung/i.test(x.name || ''));
+  const teile = L => { const el = L.find(istEl), stv = L.filter(x => x !== el && istStv(x)), fu = L.filter(x => x !== el && !istStv(x) && istFu(x));
+    return { el, stv, fu, rest: L.filter(x => x !== el && !stv.includes(x) && !fu.includes(x)) }; };
   function org1(L, elN) {
-    const R = reihen(L.filter(x => !istEl(x)));
+    const T = teile(L), R = reihen(T.rest);
+    const stv = T.stv.length ? T.stv.map(x => `<div class="sv"><small>${esc(x.name || 'Stellvertretung')}</small>${x.n ? `<b>${esc(x.n)}</b>` : '<b class="lee">nicht bestimmt</b>'}</div>`).join('') : '';
     return `<div class="fwfo-org" role="tree" aria-label="Führung mit Einsatzleiter">
-      <div class="fwfo-lv"><div class="fwfo-k el"><small>Einsatzleiter</small>${nm(elN)}</div></div>
-      ${R.map(r => `<div class="fwfo-stem"></div><div class="fwfo-lv fk">${r.map(x => `<div class="fwfo-k"><small>${titel(x)}</small>${nm(x.n)}</div>`).join('')}</div>`).join('')}
+      <div class="fwfo-lv e1">
+        <div class="c"><div class="fwfo-k el"><small>Einsatzleiter</small>${nm(elN)}${stv}</div>${R.length ? '<div class="fwfo-stem"></div>' : ''}</div>
+        ${T.fu.length ? `<div class="fwfo-stab"><small>Stab · Führungsunterstützung</small>${T.fu.map(x => `<div class="r"><small>${esc(x.kurz)}</small>${x.n ? `<b>${esc(x.n)}</b>` : '<b class="lee">nicht bestimmt</b>'}</div>`).join('')}</div>` : ''}</div>
+      ${R.map((r, i) => `${i ? '<div class="fwfo-stem"></div>' : ''}<div class="fwfo-lv fk">${r.map(x => `<div class="fwfo-k"><small>${titel(x)}</small>${nm(x.n)}</div>`).join('')}</div>`).join('')}
       ${!O.fkt ? '<p class="fwfo-hint" style="text-align:center;margin-top:12px">Die Funktionen werden geladen …</p>' : ''}</div>`;
   }
   function renderEd1() {
     const L = fkt(), P = 'fwfo-pers'; listen();
-    const el = L.find(istEl) || { id: 'el', kurz: 'EL', name: 'Einsatzleiter', n: O.el() }, R = reihen(L.filter(x => x !== el));
+    const T = teile(L), el = T.el || { id: 'el', kurz: 'EL', name: 'Einsatzleiter', n: O.el() }, R = reihen(T.rest);
     const feld = x => `<label>${titel(x)}<input data-id="${esc(x.id)}" value="${esc(ed.n[x.id] ?? '')}" placeholder="Name" autocomplete="off" maxlength="60" list="${P}" aria-label="Name für ${esc(x.kurz)}"></label>`;
     box.innerHTML = `<div class="fwfo fwfo-ed">
       <div class="fwfo-st einfach"><div><small>NAMEN ZUORDNEN</small><b>Wer hat welche Funktion?</b>
         <span>Namen eintippen oder aus den Personen der Einstellungen wählen. Gilt genau gleich im Feld «Namen zu Funktionen». Wechselt jemand, bleibt der frühere Name mit Uhrzeit erhalten.</span></div></div>
-      <section><h3>EINSATZLEITER</h3><div class="g"><div class="box fw">${feld(el)}</div></div></section>
+      <section><h3>EINSATZLEITUNG</h3><div class="g"><div class="box fw">${feld(el)}</div>${T.stv.map(x => `<div class="box">${feld(x)}</div>`).join('')}</div></section>
+      ${T.fu.length ? `<section><h3>STAB · FÜHRUNGSUNTERSTÜTZUNG</h3><div class="g">${T.fu.map(x => `<div class="box">${feld(x)}</div>`).join('')}</div></section>` : ''}
       ${R.map(r => `<section><div class="g">${r.map(x => `<div class="box">${feld(x)}</div>`).join('')}</div></section>`).join('')}
       <div class="fwfo-bar"><button type="button" data-fo="abbr">Abbrechen</button><button type="button" class="pri" data-fo="save">Speichern</button></div></div>`;
   }
