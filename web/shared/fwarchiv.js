@@ -209,6 +209,11 @@ function fileList(D, E) {
     L.push({ path: `Mittel/Mittel_${pad(i + 1)}_${slug(j.title)}.pdf`, grp: 'Übersicht', label: `Mittelübersicht «${j.title || 'ohne Titel'}» (was im Einsatz war)`,
       make: async () => FWMittel.pdf(j.mittel, { title: j.title, ort: j.ort, el: j.el, start: j.start, org: window.FWPlattform ? FWPlattform.kurz() : '' }) }); });
   // Führungsstruktur (Organigramm A4 quer) – nur wenn beim Einsatz erfasst
+  // Kachel «Führung mit Einsatzleiter»: ein PDF, nur ausgefüllte Felder (Bastian 2027-01-01)
+  if (window.FWFuehrung && FWFuehrung.pdf1) D.journale.forEach((j, i) => { const at = (D.asue || []).find(a => a.fw === 'fw-' + String(j.id || '').replace(/^fw/, '')) || null;
+    if (FWFuehrung.leer1(FWFuehrung.daten1(j, null, at))) return;
+    L.push({ path: `Fuehrung/Fuehrungsstruktur_${pad(i + 1)}_Einsatzleiter_${slug(j.title)}.pdf`, grp: 'Übersicht', label: `Führungsstruktur «${j.title || 'ohne Titel'}» Führung mit Einsatzleiter (Organigramm)`,
+      make: async () => FWFuehrung.pdf1(j, { title: j.title, ort: j.ort, org: window.FWPlattform ? FWPlattform.kurz() : '' }, null, at) }); });
   if (window.FWFuehrung) D.journale.forEach((j, i) => { if (!j.fuehrung || FWFuehrung.leer(j.fuehrung)) return;
     // jede Fassung (gilt ab …) als eigenes PDF; «zurück zur einfachen Führung» hat kein Organigramm
     const meta = { title: j.title, ort: j.ort, org: window.FWPlattform ? FWPlattform.kurz() : '' }, FL = FWFuehrung.fassungen(j.fuehrung).filter(x => x.aktiv);

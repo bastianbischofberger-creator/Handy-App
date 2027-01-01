@@ -3,7 +3,7 @@
    Daten im Einsatzjournal-Dokument journale/{Journal-ID}.fuehrung (Baustein shared/fwfuehrung.js), damit Einsatzleiter,
    Journal und Rollen später daran anschliessen können. Journaleintrag beim Speichern mit «gilt ab» (Bastian 2026-12-23).
    Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), ohne aktiven Einsatz ein Hinweis (keine eigene Einsatzwahl, der Einsatzleiter gibt den Einsatz vor). */
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -99,7 +99,6 @@ function render() {
   const f = FWFuehrung.clean(j.fuehrung);
   $('#eSum').textContent = f.aktiv ? FWFuehrung.kurz(f) : 'Führung mit Einsatzleiter · Einsatzleiter ' + (j.el || '–');
   fktStart();
-  $('#bPdf').hidden = !f.aktiv;
   if (FWFuehrung.editing()) return;   // während «Ändern» nichts neu aufbauen (sonst springt die Eingabe)
   FWFuehrung.mount($('#box'), {
     get: () => (S.meta && S.meta.fuehrung) || {},
@@ -147,14 +146,32 @@ function atemSetzen(feld, n) {
 const JSPDF = '../journal/vendor/jspdf.umd.min.js';
 const loadPdf = () => window.jspdf ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = JSPDF; sc.onload = ok; sc.onerror = () => no(new Error('PDF-Modul nicht geladen')); document.head.appendChild(sc); });
 const slug = t => String(t || 'Einsatz').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'Einsatz';
-/* PDF der aktuellen Fassung (Knopf oben) oder einer früheren Fassung (Liste «Fassungen») */
-$('#bPdf').onclick = () => { const j = S.meta; if (!j) return; const L = FWFuehrung.fassungen(j.fuehrung), x = L[L.length - 1]; pdfMachen(x && x.aktiv ? x : j.fuehrung); };
-async function pdfMachen(f) {
+/* Drucken (Bastian 2027-01-01 «Druckfunktion mit Formatwahl und welches Organigramm»): Organigramm wählen (Führung mit Einsatzleiter
+   oder Bereichsleitung und Abschnitte, dort jede Fassung), Format A4 / A3 / A1 quer → PDF ansehen, teilen, drucken.
+   Vorausgewählt: was gerade gilt, A4. Gleiches PDF wie im Einsatzarchiv. */
+$('#bPdf').onclick = () => {
+  const j = S.meta; if (!j) return; loadPdf().catch(() => {});
+  const f = FWFuehrung.clean(j.fuehrung), FL = FWFuehrung.fassungen(j.fuehrung).filter(x => x.aktiv), wahl = [{ v: 'k1', t: 'Führung mit Einsatzleiter', s: 'Einsatzleitung, Stab, Verantwortungsbereiche, Atemschutz' }];
+  if (FL.length) FL.slice().reverse().forEach((x, i) => wahl.push({ v: 'f' + x.nr, t: 'Bereichsleitung und Abschnitte · Fassung ' + x.nr, s: 'gilt ab ' + hm(x.gilt || x.seit || x.upd) + (i === 0 && f.aktiv ? ' · gilt jetzt' : '') }));
+  else if (f.aktiv) wahl.push({ v: 'k2', t: 'Bereichsleitung und Abschnitte', s: 'gilt jetzt' });
+  const vor = f.aktiv ? wahl[1].v : 'k1';
+  const d = document.createElement('dialog'); d.id = 'dDruck';
+  d.innerHTML = `<form method="dialog"><h2>Drucken</h2><h3>WELCHES ORGANIGRAMM?</h3><div class="wl">${wahl.map(w => `<label><input type="radio" name="o" value="${w.v}"${w.v === vor ? ' checked' : ''}><span>${esc(w.t)}<small>${esc(w.s)}</small></span></label>`).join('')}</div>
+    <h3>FORMAT (QUER)</h3><div class="fm">${['A4', 'A3', 'A1'].map((x, i) => `<label><input type="radio" name="f" value="${x.toLowerCase()}"${i ? '' : ' checked'}>${x}</label>`).join('')}</div>
+    <div class="bt"><button type="button" data-x>Abbrechen</button><button type="submit" class="pri">PDF erstellen</button></div></form>`;
+  const zu = () => { d.close(); d.remove(); };
+  d.querySelector('[data-x]').onclick = zu; d.addEventListener('cancel', e => { e.preventDefault(); zu(); });
+  d.querySelector('form').onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target), o = fd.get('o'), fm = fd.get('f') || 'a4'; zu();
+    if (o === 'k1') pdfMachen(null, fm, true); else if (o === 'k2') pdfMachen(j.fuehrung, fm); else pdfMachen(FL.find(x => 'f' + x.nr === o) || j.fuehrung, fm); };
+  document.body.appendChild(d); d.showModal();
+};
+async function pdfMachen(f, fmt, k1) {
   const j = S.meta; if (!j) return;
   try {
     await loadPdf();
-    const buf = FWFuehrung.pdf(f, { title: j.title, ort: j.ort, org: window.FWPlattform ? FWPlattform.kurz() : '' });
-    const blob = new Blob([buf], { type: 'application/pdf' }), d = new Date(), name = `Fuehrungsstruktur${f && f.nr ? '_Fassung' + f.nr : ''}_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}_${slug(j.title)}.pdf`;
+    const meta = { title: j.title, ort: j.ort, org: window.FWPlattform ? FWPlattform.kurz() : '', format: fmt || 'a4' };
+    const buf = k1 ? FWFuehrung.pdf1(j, meta, FWFuehrung.liste1()) : FWFuehrung.pdf(f, meta);
+    const blob = new Blob([buf], { type: 'application/pdf' }), d = new Date(), name = `Fuehrungsstruktur${k1 ? '_Einsatzleiter' : f && f.nr ? '_Fassung' + f.nr : ''}_${String(fmt || 'a4').toUpperCase()}_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}_${slug(j.title)}.pdf`;
     const file = new File([blob], name, { type: 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPad|iPhone|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);

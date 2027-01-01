@@ -59,6 +59,17 @@ textarea{min-height:70px;resize:vertical}
 .ein{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:color-mix(in srgb,var(--red,#c8102e) 7%,var(--card,#fff));border:3px solid var(--red,#c8102e);border-radius:12px;padding:12px 14px;margin-bottom:14px}
 .ein div{flex:1 1 220px}.ein small{display:block;font-size:13px;color:var(--red,#c8102e);font-weight:800;letter-spacing:.04em}.ein b{display:block;font:700 27px/1.1 "Barlow Condensed",sans-serif}
 .ein .sum{font-size:15px;font-weight:600;color:var(--mute)}
+/* Drucken: Organigramm + Format wählen (Bastian 2027-01-01) */
+#dDruck{border:0;border-radius:14px;padding:0;width:min(520px,calc(100% - 24px));background:var(--card);color:var(--ink)}#dDruck::backdrop{background:rgba(0,0,0,.45)}
+#dDruck form{padding:16px 18px;display:flex;flex-direction:column;gap:10px}#dDruck h2{margin:0;font:700 22px/1.1 "Barlow Condensed",sans-serif}
+#dDruck h3{margin:6px 0 0;font-size:13px;letter-spacing:.04em;color:var(--mute)}
+#dDruck .wl{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow:auto}
+#dDruck .wl label,#dDruck .fm label{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;border:2px solid var(--line);border-radius:10px;cursor:pointer;font-weight:600}
+#dDruck .wl small{display:block;font-weight:500;color:var(--mute);font-size:12.5px}
+#dDruck label:has(input:checked){border-color:var(--c);background:color-mix(in srgb,var(--c) 9%,var(--card))}
+#dDruck input[type=radio]{width:20px;height:20px;margin:0;accent-color:var(--c)}
+#dDruck .fm{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#dDruck .fm label{justify-content:center;font-size:17px}
+#dDruck .bt{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}#dDruck .bt button{min-height:42px;padding:6px 16px}
 .jl{list-style:none;margin:0;padding:0}.jl li button{width:100%;justify-content:space-between;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:10px 6px;min-height:60px}
 .jl b{display:block;font-size:18px}.jl small{display:block;color:var(--mute);font-weight:500}
 #login{position:fixed;inset:0;z-index:3000;background:var(--bg);display:grid;place-items:center;padding:16px}
@@ -79,7 +90,7 @@ textarea{min-height:70px;resize:vertical}
 <main>
   <section class="ein" id="eBar" hidden>
     <div><small>EINSATZ</small><b id="eT">–</b><span class="sum" id="eSum"></span></div>
-    <button type="button" id="bPdf" hidden title="Organigramm als PDF (A4 quer) zum Herunterladen, Teilen und Drucken">Organigramm (PDF)</button>
+    <button type="button" id="bPdf" title="Organigramm und Format wählen, als PDF ansehen, teilen oder drucken">🖨 Drucken</button>
   </section>
   <section class="card" id="vWahl" hidden>
     <h2>Kein Einsatz offen</h2>
@@ -102,7 +113,7 @@ textarea{min-height:70px;resize:vertical}
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=10"></script>
 <script src="../shared/fwfkt.js?v=6"></script>
-<script src="../shared/fwfuehrung.js?v=16"></script>
+<script src="../shared/fwfuehrung.js?v=17"></script>
 <script type="module" src="app.js?v=1.3.0&amp;fs=1"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
