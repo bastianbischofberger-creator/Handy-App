@@ -178,6 +178,19 @@ window.ANLEITUNGEN = [
     ]
   },
   {
+    id: 'schicht', titel: 'Zeit- und Schichtplanung', app: 'Zeitplanung', link: '../schicht/', farbe: '#d96c00', svg: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+    kurz: 'Zeitachse des Einsatzes mit Rapporten, Pendenzen und Fixpunkten, dazu Brandwachen planen.',
+    schritte: [
+      { titel: 'Zwei Teile', text: 'Oben wählt man **Zeitachse** oder **Brandwachen**. Von der FU aus öffnet der Knopf **Zeitplanung** in der Schnellwahl direkt die Zeitachse.\n\nDie Zeitachse zeigt immer den offenen Einsatz, den der Einsatzleiter vorgibt. Sie beginnt beim Einsatzstart und zeigt 12 Stunden. **＋ 12 Std.** verlängert sie um 12 Stunden (auf allen Geräten gleich).' },
+      { titel: 'Was von selbst erscheint', text: 'Nichts muss doppelt erfasst werden. Von selbst erscheinen:\n\n- **Rapporte** aus dem Feld «Rapporte» (▲)\n- die **Lagebeurteilung** im Führungsrhythmus\n- **Pendenzen mit Frist** (◆)\n- **Nachaufgebot** aus der Alarmstufe (▼)\n- die **Schichten der Brandwache** dieses Einsatzes\n- **Sonnenuntergang und -aufgang**, berechnet aus dem Einsatzort; die Nacht ist grau hinterlegt\n\nDie rote Linie ist **jetzt**.' },
+      { titel: 'Fixpunkte eintragen', text: '**＋ Fixpunkt**, dann **Was** wählen (z. B. Verpflegung, Medieninformation, Ablösung, Beleuchtung für die Nacht), die **Uhrzeit** und eine kurze Beschreibung.\n\nWählt man **Rapport**, kommt er in die Rapport-Liste des Einsatzes, gleich wie im Feld «Rapporte».',
+        tipp: 'Fixpunkte eintragen braucht das Recht «Zeitachse bearbeiten» (Einstellungen › Rollen). Ansehen darf jede Rolle mit der App.' },
+      { titel: 'Fällig und erledigt', text: 'Zur Uhrzeit wird ein Fixpunkt **gelb** («fällig»), nach 30 Minuten **rot**. Punkt antippen und **✓ Erledigt**: Erst dann kommt er ins Journal, mit der echten Uhrzeit. **Ändern / Verschieben** setzt eine neue Zeit.\n\nPendenzen kann man hier ebenfalls abhaken. Es ist die gleiche Pendenz wie im Einsatzleiter und in der FU.' },
+      { titel: 'Ohne Einsatz', text: 'Ist kein Einsatz offen, kann man einen **Anlass** planen (z. B. einen Grossanlass): **＋ Neuer Anlass** mit Bezeichnung, Ort und Startzeit. Ohne Einsatz gibt es keine Journaleinträge.' },
+      { titel: 'Brandwachen', text: 'Unter **Brandwachen** plant man Schichten wie bisher: Startzeit, Schichtlänge, Anzahl AdF und Endzeit. AdF trägt man von Hand ein oder lässt sie sich per **QR-Code** selbst eintragen.' }
+    ]
+  },
+  {
     id: 'chemiewehr', titel: 'Chemiewehr', app: 'Chemiewehr', link: '../chemiewehr/', farbe: '#e07b00', svg: '<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4.5M12 17.5v.01"/>',
     kurz: 'Dashboard bei Gefahrgut: GAMS-Checkliste, orange Tafel, Absperrung, Journal und Merkblätter.',
     schritte: [

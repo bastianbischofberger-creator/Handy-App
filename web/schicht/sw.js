@@ -1,8 +1,8 @@
 /* Service Worker: macht die App offline verfügbar.
    Nach jedem Update der App-Dateien hier die Versionsnummer erhöhen. */
 importScripts('../shared/fwoffline-sw.js'); // Offlinemodus: Kartenkacheln aus dem Gerät
-const CACHE = 'schicht-1.8.4';
-const SHELL = ['./', './index.html', './app.js', './config.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './plan.js', './eintragen.html', './eintragen.js', '../vendor/qrcode-generator/qrcode.js', '../shared/fwsync.js', '../shared/fwui.js', '../shared/fwtel.js'];
+const CACHE = 'schicht-1.9.0';
+const SHELL = ['./', './index.html', './app.js', './zeit.js', './config.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './plan.js', './eintragen.html', './eintragen.js', '../vendor/qrcode-generator/qrcode.js', '../shared/fwsync.js', '../shared/fwui.js', '../shared/fwtel.js'];
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const EXTRA = [];
 const FBMODS = [FB + 'firebase-app.js', FB + 'firebase-auth.js', FB + 'firebase-firestore.js'];

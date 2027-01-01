@@ -100,7 +100,11 @@
       { id: 'qr', name: 'QR-Codes erstellen und drucken', standard: true },
       { id: 'geraete', name: 'Geräte hinzufügen, ändern und löschen', standard: true }
     ] },
-    { id: 'schicht', name: 'Schichtplanung / Brandwache', path: 'schicht' },
+    // Zeit- und Schichtplanung (bis 2027-01-02 «Schichtplanung / Brandwache»): Zeitachse + Brandwachen. Ansehen = App öffnen.
+    // Eigenes Häkchen für die Zeitachse (Bastian 2027-01-02: «eigenes häkchen!»); Brandwachen planen bleibt wie bisher mit der App.
+    { id: 'schicht', name: 'Zeit- und Schichtplanung', path: 'schicht', rechte: [
+      { id: 'zeit', name: 'Zeitachse bearbeiten: Fixpunkte eintragen, verschieben, erledigen und löschen, Pendenzen abhaken, Anlässe ohne Einsatz', standard: true }
+    ] },
     { id: 'schaden', name: 'Schadenmeldung', path: 'schaden' },
     { id: 'wasser', name: 'Wassertransport', path: 'wasser' },
     // Maschinist (Bastian 2026-12-28): Handy im Fahrzeug – Fahrzeugdaten, Einsatz, Status, Beladeplan, Checklisten, Ortung.
