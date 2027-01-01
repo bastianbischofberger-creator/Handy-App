@@ -4,6 +4,7 @@
 
    Daten: im Einsatzjournal-Dokument journale/{Journal-ID}.fuehrung (gleich wie die Mittel, gleiche ID «fw<Zeit>» wie Einsatzleiter):
      { aktiv: true|false,          // true = Kachel 2 «Führen mit Bereichsleitung und Abschnitten» (Führungswechsel), false = Kachel 1 «Führung mit Einsatzleiter» (Standard)
+       stabOf: 'Name',             // Kachel 1: Stabsoffizier (freiwillig, oben im Stab), wenn kein Login eine solche Funktion hat
        vb: [{ id, name, n }],       // Kachel 1: Verantwortungsbereiche (VB) mit Verantwortlichem, eigene Linie unter der Einsatzleitung (Bastian 2027-01-01)
        seit: Zeit,                 // ab wann der Führungswechsel gilt (Feld «Gilt ab», vorgeschlagen: jetzt)
        gilt: Zeit,                 // ab wann der aktuelle Stand gilt (letzte Änderung; beim Wechsel = seit)
@@ -41,7 +42,7 @@
       id: str(a && a.id, 30) || uid(), name: str(a && a.name, 60), ao: str(a && a.ao),
       stv: (Array.isArray(a && a.stv) ? a.stv : []).map(x => str(x)).filter(Boolean).slice(0, 10) }));
     const vb = (Array.isArray(f.vb) ? f.vb : []).slice(0, 20).map(v => ({ id: str(v && v.id, 30) || uid(), name: str(v && v.name, 60), n: str(v && v.n) })).filter(v => v.name || v.n);
-    return { aktiv: !!f.aktiv, vb, seit: +f.seit || 0, gilt: +f.gilt || +f.seit || 0, gel: str(f.gel), gelOrg: str(f.gelOrg, 60), blPol: str(f.blPol), blSan: str(f.blSan), bl: str(f.bl), blStv: str(f.blStv), ab, upd: +f.upd || 0, by: str(f.by, 160),
+    return { aktiv: !!f.aktiv, vb, stabOf: str(f.stabOf), seit: +f.seit || 0, gilt: +f.gilt || +f.seit || 0, gel: str(f.gel), gelOrg: str(f.gelOrg, 60), blPol: str(f.blPol), blSan: str(f.blSan), bl: str(f.bl), blStv: str(f.blStv), ab, upd: +f.upd || 0, by: str(f.by, 160),
       ...(ohneFassungen ? { nr: +f.nr || 0, was: str(f.was, 2000) } : { fassungen: (Array.isArray(f.fassungen) ? f.fassungen : []).slice(-60).map(x => clean(x, true)) }) };
   }
   /* Jede gespeicherte Fassung bleibt als eigener Stand (Bastian 2026-12-23: «1 Stunde später kommt ein Abschnitt dazu»),
@@ -166,6 +167,8 @@
 .fwfo-lv.fk .fwfo-k.leer{background:#efede9;border:2px dashed #a9a39a}.fwfo-k.leer>small{color:#7a7f84}
 .fwfo-k .sv.leer,.fwfo-k .r1.leer,.fwfo-stab .r.leer{background:#efede9;border:1px dashed #a9a39a;border-radius:8px;padding:4px 8px}
 .fwfo-stab .r{padding:2px 8px;border:1px solid transparent}
+.fwfo-stab .r.so.voll{border:2px solid var(--fo);border-radius:8px;padding:4px 8px}.fwfo-stab .r.so.voll>small{color:var(--fo)}
+.fwfo-stab .r.opt .fwfo-add{font-size:14px;font-weight:600;opacity:.75;min-height:30px;line-height:30px}
 .fwfo-add{all:unset;cursor:pointer;display:block;min-height:32px;line-height:32px;color:var(--fo);font-weight:700;font-size:16px}
 .fwfo-add:focus-visible{outline:2px solid var(--fo);outline-offset:2px;border-radius:4px}
 .fwfo .off{animation:fwfoBl 2.4s ease-in-out infinite;border-color:#d9a400 !important;border-style:solid !important}
@@ -254,14 +257,24 @@
   /* Einsatzleitung = EL + Stellvertretung; die FU ist Stab und steht seitlich beim EL, nicht in der Linie darunter (Bastian 2027-01-01) */
   const nk = x => String((x && x.kurz) || '').replace(/[\s.]/g, '').toLowerCase();
   const istStv = x => x && (x.id === 'elstv' || nk(x).startsWith('elstv') || /einsatzleiter.*stellvertret/i.test(x.name || ''));
-  const istFu = x => x && (nk(x).startsWith('fu') || /führungsunterstützung/i.test(x.name || ''));
-  const teile = L => { const el = L.find(istEl), stv = L.filter(x => x !== el && istStv(x)), fu = L.filter(x => x !== el && !istStv(x) && istFu(x));
-    return { el, stv, fu, rest: L.filter(x => x !== el && !stv.includes(x) && !fu.includes(x)) }; };
+  const istSo = x => x && (nk(x).startsWith('stabof') || nk(x) === 'sof' || /stabsoffizier/i.test(x.name || ''));
+  const istFu = x => x && (istSo(x) || nk(x).startsWith('fu') || /führungsunterstützung/i.test(x.name || ''));
+  const teile = L => { const el = L.find(istEl), stv = L.filter(x => x !== el && istStv(x)), so = L.find(x => x !== el && !istStv(x) && istSo(x)),
+      fu = L.filter(x => x !== el && x !== so && !istStv(x) && istFu(x));
+    return { el, stv, so, fu, rest: L.filter(x => x !== el && x !== so && !stv.includes(x) && !fu.includes(x)) }; };
   /* Ausgefüllt = kräftig; leer = grau gestrichelt mit «＋ Name zuordnen»; gelb blinkend nur, wenn die Funktion auf einem Gerät
      gewählt ist, der Name aber fehlt (wie im Feld «Namen zu Funktionen»). Bastian 2027-01-01 */
   const may1 = () => !!(O && O.fkt && O.may() && !O.closed());
   const wert = (v, id) => v ? `<b>${esc(v)}</b>` : may1() ? `<button type="button" class="fwfo-add" data-fo="edit1" data-fid="${esc(id)}">＋ Name zuordnen</button>` : '<b class="lee">nicht bestimmt</b>';
   const zu = (x, v) => v ? ' voll' : ' leer' + (x && x.off ? ' off' : '');
+  /* Stabsoffizier (Bastian 2027-01-01 «optional Stabsoffizier oben zur Auswahl»): Funktion eines Logins, sonst freies Feld fuehrung.stabOf.
+     Leer: nur ein kleiner blasser Hinweis (freiwillig, blinkt nie) */
+  function soZeile(T, f) {
+    const n = T.so ? T.so.n : f.stabOf;
+    if (n) return `<div class="r so voll"><small>Stabsoffizier</small><b>${esc(n)}</b></div>`;
+    if (T.so && T.so.off) return `<div class="r so leer off"><small>Stabsoffizier</small>${wert('', T.so.id)}</div>`;
+    return may1() ? `<div class="r so opt"><button type="button" class="fwfo-add" data-fo="edit1" data-fid="${T.so ? esc(T.so.id) : 'so:'}">＋ Stabsoffizier (freiwillig)</button></div>` : '';
+  }
   function org1(L, elN, f) {
     const T = teile(L), R = reihen(T.rest), V = (f && f.vb) || [];
     const stv = T.stv.map(x => `<div class="sv${zu(x, x.n)}"><small>${esc(x.name || 'Stellvertretung')}</small>${wert(x.n, x.id)}</div>`).join('');
@@ -273,7 +286,7 @@
     return `<div class="fwfo-org" role="tree" aria-label="Führung mit Einsatzleitung">
       <div class="fwfo-lv e1">
         <div class="c"><div class="fwfo-k el"><small>Einsatzleitung</small><div class="r1${zu(el, elN)}"><small>Einsatzleiter</small>${wert(elN, el ? el.id : 'el')}</div>${stv}</div>${atem || vbs ? '<div class="fwfo-stem"></div>' : ''}</div>
-        ${T.fu.length ? `<div class="fwfo-stab"><small>Stab · Führungsunterstützung</small>${T.fu.map(x => `<div class="r${zu(x, x.n)}"><small>${esc(x.kurz)}</small>${wert(x.n, x.id)}</div>`).join('')}</div>` : ''}</div>
+        ${T.fu.length || T.so || f.stabOf ? `<div class="fwfo-stab"><small>Stab · Führungsunterstützung</small>${soZeile(T, f)}${T.fu.map(x => `<div class="r${zu(x, x.n)}"><small>${esc(x.kurz)}</small>${wert(x.n, x.id)}</div>`).join('')}</div>` : ''}</div>
       ${zwei ? `<div class="fwfo-bar2" style="margin:0 25%"></div><div class="fwfo-zwei">${vbs}${atem}</div>` : atem || vbs}
       ${!O.fkt ? '<p class="fwfo-hint" style="text-align:center;margin-top:12px">Die Funktionen werden geladen …</p>' : ''}</div>`;
   }
@@ -285,7 +298,8 @@
       <div class="fwfo-st einfach"><div><small>NAMEN ZUORDNEN</small><b>Wer hat welche Funktion?</b>
         <span>Namen eintippen oder aus den Personen der Einstellungen wählen. Gilt genau gleich im Feld «Namen zu Funktionen». Wechselt jemand, bleibt der frühere Name mit Uhrzeit erhalten.</span></div></div>
       <section><h3>EINSATZLEITUNG</h3><div class="g"><div class="box fw">${feld(el)}</div>${T.stv.map(x => `<div class="box">${feld(x)}</div>`).join('')}</div></section>
-      ${T.fu.length ? `<section><h3>STAB · FÜHRUNGSUNTERSTÜTZUNG</h3><div class="g">${T.fu.map(x => `<div class="box">${feld(x)}</div>`).join('')}</div></section>` : ''}
+      <section><h3>STAB · FÜHRUNGSUNTERSTÜTZUNG</h3><div class="g">${T.so ? `<div class="box">${feld({ ...T.so, name: 'Stabsoffizier' })}</div>`
+        : `<div class="box"><label>Stabsoffizier (freiwillig)<input data-so value="${esc(ed.so)}" placeholder="Name" autocomplete="off" maxlength="120" list="${P}" aria-label="Stabsoffizier"></label></div>`}${T.fu.map(x => `<div class="box">${feld(x)}</div>`).join('')}</div></section>
       ${R.map(r => `<section><div class="g">${r.map(x => `<div class="box">${feld(x)}</div>`).join('')}</div></section>`).join('')}
       <section><h3>VERANTWORTUNGSBEREICHE (VB)</h3><div class="fwfo-ab" style="padding-top:0">${ed.vb.map((v, i) => `<div class="fwfo-a" data-v="${i}">
         <div class="row"><label>Überschrift (leer = «Verantwortungsbereich»)<input data-vk="name" value="${esc(v.name)}" placeholder="z. B. Brandbekämpfung, Wasser" autocomplete="off" maxlength="60" list="fwfo-vbn" aria-label="Name Verantwortungsbereich ${i + 1}"></label>
@@ -360,6 +374,7 @@
   /* Eingaben laufend in den Entwurf übernehmen */
   function onInput(ev) {
     if (ed && ed.m === 1) {
+      if (ev.target.matches('input[data-so]')) { ed.so = ev.target.value; return; }
       const v = ev.target.closest('input[data-vk]'), c = v && v.closest('[data-v]'); if (c && ed.vb[+c.dataset.v]) { ed.vb[+c.dataset.v][v.dataset.vk] = v.value; return; }
       const x = ev.target.closest('input[data-id]'); if (x) ed.n[x.dataset.id] = x.value; return; }
     const i = ev.target.closest('input[data-k], select[data-k]'); if (!i || !ed) return;
@@ -380,14 +395,14 @@
   function onAct(act, b, f, a) {
     if (act === 'edit1') {
       if (!O.may() || O.closed() || !O.fkt) return;
-      const L = fkt(), el = L.find(istEl); ed = { m: 1, n: {}, o: {}, vb: f.vb.map(v => ({ ...v })) };
+      const L = fkt(), el = L.find(istEl); ed = { m: 1, n: {}, o: {}, vb: f.vb.map(v => ({ ...v })), so: f.stabOf };
       L.forEach(x => { ed.n[x.id] = ed.o[x.id] = x.n || ''; });
       if (!el) ed.n.el = ed.o.el = O.el() || '';
       else if (!ed.n[el.id]) ed.n[el.id] = ed.o[el.id] = O.el() || '';
       render();
       // «＋ Name zuordnen» an einem Kasten: gleich in dieses Feld
       const fid = b.dataset.fid || '', vi = fid.startsWith('vb:') ? ed.vb.findIndex(v => v.id === fid.slice(3)) : -1;
-      const ziel = vi >= 0 ? box.querySelector(`[data-v="${vi}"] input[data-vk="n"]`) : fid ? [...box.querySelectorAll('input[data-id]')].find(i => i.dataset.id === fid) : null;
+      const ziel = fid === 'so:' ? box.querySelector('input[data-so]') : vi >= 0 ? box.querySelector(`[data-v="${vi}"] input[data-vk="n"]`) : fid ? [...box.querySelectorAll('input[data-id]')].find(i => i.dataset.id === fid) : null;
       const first = ziel || box.querySelector('input'); if (first) { first.focus(); if (ziel) first.scrollIntoView({ block: 'center' }); } return;
     }
     if (ed && ed.m === 1 && act === 'vb') { ed.vb.push({ id: uid(), name: '', n: '' }); render(); const l = box.querySelectorAll('[data-v] input[data-vk="name"]'); if (l.length) l[l.length - 1].focus(); return; }
@@ -401,10 +416,12 @@
         if (!a) return d.push(`neuer Verantwortungsbereich${v.name ? ' ' + v.name : ''}: ${v.n || '–'}`);
         if (a.name !== v.name) d.push(`${a.name || 'Verantwortungsbereich'} heisst neu ${v.name || 'Verantwortungsbereich'}`);
         if (a.n !== v.n) d.push(v.n ? `${n}: ${v.n}${a.n ? ` (bisher ${a.n})` : ''}` : `${n}: Verantwortlich entfernt (bisher ${a.n})`); });
+      const so = str(ed.so);
+      if (so !== f.stabOf) d.push(so ? `Stabsoffizier ${so}${f.stabOf ? ` (bisher ${f.stabOf})` : ''}` : `Stabsoffizier entfernt (bisher ${f.stabOf})`);
       f.vb.forEach(a => { if (!vb.some(v => v.id === a.id)) d.push(`Verantwortungsbereich${a.name ? ' ' + a.name : ''} aufgehoben`); });
       ed = null;
       if (!neu.length && !d.length) { render(); O.msg('Nichts geändert'); return; }
-      if (d.length) { O.put({ ...f, vb, upd: Date.now(), by: O.who() }); if (O.entry) O.entry('Verantwortungsbereiche: ' + d.join('; ')); }
+      if (d.length) { O.put({ ...f, vb, stabOf: so, upd: Date.now(), by: O.who() }); if (O.entry) O.entry('Führung mit Einsatzleiter: ' + d.join('; ')); }
       (async () => { for (const [id, v] of neu) { try { await O.fkt.setze(id, v); } catch (e) { console.warn('Name', e); } } render(); O.msg('Gespeichert'); })();
       return;
     }
