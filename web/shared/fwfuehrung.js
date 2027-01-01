@@ -218,7 +218,10 @@
     L.forEach(x => { if (!out.some(y => y.id === x.id)) out.push({ id: x.id, kurz: x.kurz, name: x.name || '', stufe: x.fest ? 99 : 50, n: last(x) }); });
     return out.sort((a, b) => a.stufe - b.stufe);
   }
-  const reihen = L => { const m = new Map(); L.forEach(x => { if (!m.has(x.stufe)) m.set(x.stufe, []); m.get(x.stufe).push(x); }); return [...m.values()]; };
+  /* Atemschutz (Bastian 2027-01-01): Atemschutzoffizier untersteht dem Einsatzleiter, ihm untersteht der Atemschutzüberwacher → je eine eigene Reihe */
+  const atemStufe = x => { const k = String(x.kurz || '').replace(/[\s.]/g, '').toLowerCase(), n = String(x.name || '').toLowerCase();
+    return k === 'asof' || n.includes('atemschutzoffizier') || /offizier/i.test(k) && k.startsWith('atem') ? 900 : k.startsWith('asü') || k.startsWith('asue') || n.includes('atemschutzüberwach') || k.startsWith('atemschutzüberwach') ? 901 : 0; };
+  const reihen = L => { const m = new Map(); L.map(x => ({ x, s: atemStufe(x) || x.stufe })).sort((a, b) => a.s - b.s).forEach(({ x, s }) => { if (!m.has(s)) m.set(s, []); m.get(s).push(x); }); return [...m.values()]; };
   const titel = x => x.name && x.name !== x.kurz ? `${esc(x.name)} · ${esc(x.kurz)}` : esc(x.kurz);
   /* Einsatzleitung = EL + Stellvertretung; die FU ist Stab und steht seitlich beim EL, nicht in der Linie darunter (Bastian 2027-01-01) */
   const nk = x => String((x && x.kurz) || '').replace(/[\s.]/g, '').toLowerCase();
