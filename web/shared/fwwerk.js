@@ -113,11 +113,30 @@
   const aktiv = st => EBENEN.filter(e => st.lay[e.k]);
 
   /* ---------- Firestore ---------- */
+  let echtLaeuft = false;
+  const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  async function demoEcht() {
+    const fertig = () => { cfgOk = true; neuLesen(); for (const st of maps) { st.sync(); st.onChange(st); } };
+    try {
+      const [appM, Au, F] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]);
+      let app = null;
+      for (let i = 0; i < 40 && !app; i++) { app = appM.getApps().find(a => a.name === 'fwdemo-w'); if (!app) await new Promise(r => setTimeout(r, 500)); }
+      if (!app) return fertig();
+      const fs = F.getFirestore(app);
+      Au.onAuthStateChanged(Au.getAuth(app), u => {
+        if (!u || u.isAnonymous || unsub) return;
+        unsub = F.onSnapshot(F.doc(fs, 'config', 'werkleitungen'), d => { cfg = d.exists() ? d.data() : null; fertig(); }, () => { cfg = null; fertig(); });
+      });
+    } catch (e) { fertig(); }
+  }
   function connect(F, fs) {
     if (unsub || !F || !fs) return;
     // Demozugang: nie die Anmeldung des Geoportals laden (Regel erlaubt es auch nicht)
     const demo = window.FWZugriff && FWZugriff.read && (FWZugriff.read() || {}).demozugang;
     if (demo) { cfg = null; cfgOk = true; neuLesen(); for (const st of maps) { st.sync(); st.onChange(st); } return; }
+    // Demo-Modus (Startseite «Demo»): die App arbeitet mit einer Nachbildung im Speicher, dort gibt es keine Anmeldung
+    // fürs Geoportal. Darum diese eine Einstellung echt lesen, über die echte Verbindung des Demo-Wächters (fwdemo.js, App «fwdemo-w»).
+    if (window.FWDemo && FWDemo.on && !FWDemo.tester && !echtLaeuft) { echtLaeuft = true; demoEcht(); return; }
     try {
       unsub = F.onSnapshot(F.doc(fs, 'config', 'werkleitungen'), d => {
         cfg = d.exists() ? d.data() : null; cfgOk = true; neuLesen();
