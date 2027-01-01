@@ -1,0 +1,17 @@
+{
+  "name": "fw-alarmeingang",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Liest das Alarm-Postfach der Feuerwehr und meldet die Alarm-Mails an die Kachel «Alarmeingang» (Firebase).",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node index.js --test beispiele/eAlarm-erfunden.txt"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "firebase-admin": "^14.7.0",
+    "imapflow": "^2.16.0",
+    "mailparser": "^3.15.17"
+  }
+}

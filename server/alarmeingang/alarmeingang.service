@@ -1,0 +1,18 @@
+# systemd-Dienst für Linux. Ordner und Benutzer anpassen, dann:
+#   sudo cp alarmeingang.service /etc/systemd/system/ && sudo systemctl enable --now alarmeingang
+# Protokoll ansehen: journalctl -u alarmeingang -f
+[Unit]
+Description=Feuerwehr Alarmeingang (liest Alarm-Postfach)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=feuerwehr
+WorkingDirectory=/opt/handy-app/server/alarmeingang
+ExecStart=/usr/bin/node index.js
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

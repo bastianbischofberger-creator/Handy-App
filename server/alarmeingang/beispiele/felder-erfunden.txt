@@ -1,0 +1,8 @@
+Stichwort: Brand Wohnhaus
+Alarmstufe: Alst 2
+Einsatzort: Musterweg 3
+9999 Musterdorf
+Bemerkung: Rauch aus dem Dach, Bewohner evtl. noch im Haus
+Meldender: Max Muster
+Telefon: 000 000 00 00
+Koordinaten: 47.466000, 9.558000

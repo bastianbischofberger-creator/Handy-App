@@ -157,6 +157,10 @@
       { id: 'melden', name: 'Knopf «Meldung» oben in allen Apps: Stelle einzeichnen und Meldung senden', standard: false },
       { id: 'bearbeiten', name: 'Meldungen bearbeiten (Stand, Antwort, löschen)', standard: false }
     ] },
+    // Alarmeingang (Bastian 2027-01-01): Überwachung des Server-Programms, das die Alarm-Mails liest; Testfeld. Ansehen + Testen = App öffnen.
+    { id: 'alarmeingang', name: 'Alarmeingang (Alarm-E-Mails)', path: 'alarmeingang', rechte: [
+      { id: 'einstellungen', name: 'Einstellungen ändern (Betrieb, erlaubte Absender, Stichwörter ohne Einsatz, Folgealarm)', standard: true }
+    ] },
     { id: 'einstellungen', name: 'Einstellungen (inkl. Rollen & Benutzer)', path: 'einstellungen' }
   ];
   const lc = s => String(s || '').trim().toLowerCase();
