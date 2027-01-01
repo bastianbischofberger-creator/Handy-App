@@ -171,6 +171,11 @@
 .fwfo-stab .r{padding:2px 8px;border:1px solid transparent}
 .fwfo-stab .r.so.voll{border:2px solid var(--fo);border-radius:8px;padding:4px 8px}.fwfo-stab .r.so.voll>small{color:var(--fo)}
 .fwfo-stab .r.opt .fwfo-add{font-size:14px;font-weight:600;opacity:.75;min-height:30px;line-height:30px}
+.fwfo-nm{all:unset;cursor:pointer;display:block;font-weight:800;font-size:18px;line-height:1.25;word-break:break-word;min-height:28px}
+.fwfo-nm:hover{text-decoration:underline dotted}.fwfo-nm:focus-visible{outline:2px solid var(--fo);outline-offset:2px;border-radius:4px}
+.fwfo-k.vb .fwfo-nm{font-size:19px}
+.fwfo-inl{display:flex;gap:6px;margin-top:4px}.fwfo-inl input{flex:1;min-width:0;min-height:40px;font-size:16px;margin:0}
+.fwfo-inl button{flex:none;min-height:40px;padding:4px 12px}.fwfo-inl .pri{background:var(--fo);border-color:var(--fo);color:#fff}
 .fwfo-add{all:unset;cursor:pointer;display:block;min-height:32px;line-height:32px;color:var(--fo);font-weight:700;font-size:16px}
 .fwfo-add:focus-visible{outline:2px solid var(--fo);outline-offset:2px;border-radius:4px}
 .fwfo .off{animation:fwfoBl 2.4s ease-in-out infinite;border-color:#d9a400 !important;border-style:solid !important}
@@ -267,15 +272,24 @@
   /* Ausgefüllt = kräftig; leer = grau gestrichelt mit «＋ Name zuordnen»; gelb blinkend nur, wenn die Funktion auf einem Gerät
      gewählt ist, der Name aber fehlt (wie im Feld «Namen zu Funktionen»). Bastian 2027-01-01 */
   const may1 = () => !!(O && O.fkt && O.may() && !O.closed());
-  const wert = (v, id) => v ? `<b>${esc(v)}</b>` : may1() ? `<button type="button" class="fwfo-add" data-fo="edit1" data-fid="${esc(id)}">＋ Name zuordnen</button>` : '<b class="lee">nicht bestimmt</b>';
+  /* Direkt im Kasten eintragen (Bastian 2027-01-01 «warum muss ich Namen zuordnen anklicken»): Kasten antippen → Eingabe an Ort und Stelle */
+  let inl = null;   // { fid, v } = Kasten, der gerade bearbeitet wird
+  const wert = (v, id, ph) => {
+    if (inl && inl.fid === id) return `<div class="fwfo-inl"><input data-inl value="${esc(inl.v)}" placeholder="Vorname Name" list="fwfo-pers" maxlength="60" autocomplete="off" aria-label="Name">
+      <button type="button" class="pri" data-fo="inlok">OK</button><button type="button" data-fo="inlx" aria-label="Abbrechen" title="Abbrechen">✕</button></div>`;
+    if (!may1()) return v ? `<b>${esc(v)}</b>` : '<b class="lee">nicht bestimmt</b>';
+    return v ? `<button type="button" class="fwfo-nm" data-fo="inl" data-fid="${esc(id)}" data-val="${esc(v)}" title="Name ändern">${esc(v)}</button>`
+      : `<button type="button" class="fwfo-add" data-fo="inl" data-fid="${esc(id)}">＋ ${ph || 'Name zuordnen'}</button>`;
+  };
   const zu = (x, v) => v ? ' voll' : ' leer' + (x && x.off ? ' off' : '');
   /* Stabsoffizier (Bastian 2027-01-01 «optional Stabsoffizier oben zur Auswahl»): Funktion eines Logins, sonst freies Feld fuehrung.stabOf.
      Leer: nur ein kleiner blasser Hinweis (freiwillig, blinkt nie) */
   function soZeile(T, f) {
     const n = T.so ? T.so.n : f.stabOf;
-    if (n) return `<div class="r so voll"><small>Stabsoffizier</small><b>${esc(n)}</b></div>`;
-    if (T.so && T.so.off) return `<div class="r so leer off"><small>Stabsoffizier</small>${wert('', T.so.id)}</div>`;
-    return may1() ? `<div class="r so opt"><button type="button" class="fwfo-add" data-fo="edit1" data-fid="${T.so ? esc(T.so.id) : 'so:'}">＋ Stabsoffizier (freiwillig)</button></div>` : '';
+    const id = T.so ? T.so.id : 'so:';
+    if (n) return `<div class="r so voll"><small>Stabsoffizier</small>${wert(n, id)}</div>`;
+    if ((T.so && T.so.off) || (inl && inl.fid === id)) return `<div class="r so leer${T.so && T.so.off ? ' off' : ''}"><small>Stabsoffizier</small>${wert('', id)}</div>`;
+    return may1() ? `<div class="r so opt">${wert('', id, 'Stabsoffizier (freiwillig)')}</div>` : '';
   }
   function org1(L, elN, f) {
     const T = teile(L), R = reihen(T.rest), V = (f && f.vb) || [];
@@ -319,8 +333,8 @@
       const L = fkt(), el = L.find(istEl), elN = (el && el.n) || O.el();
       box.innerHTML = `<div class="fwfo">${wahl(f, may)}
         <div class="fwfo-st einfach"><div><small>FÜHRUNG MIT EINSATZLEITER</small><b>Einsatzleiter: ${esc(elN || '–')}</b>
-          <span>Die Namen sind genau die gleichen wie im Feld «Namen zu Funktionen» im Einsatzleiter und in der FU. Was du hier zuordnest, steht auch dort.</span></div>
-          ${may && O.fkt ? '<div class="fwfo-bt" style="flex:0 0 auto"><button type="button" class="pri" data-fo="edit1">Namen zuordnen</button></div>' : ''}</div>
+          <span>${may && O.fkt ? 'Kasten antippen und den Namen direkt eintragen. ' : ''}Die Namen sind genau die gleichen wie im Feld «Namen zu Funktionen» im Einsatzleiter und in der FU.</span></div>
+          ${may && O.fkt ? '<div class="fwfo-bt" style="flex:0 0 auto"><button type="button" data-fo="edit1" title="Alle Namen auf einmal, Verantwortungsbereiche hinzufügen">Alle bearbeiten</button></div>' : ''}</div>
         ${!may ? nurSehen() : ''}
         ${org1(L, elN, f)}
         ${liste(f)}
@@ -375,6 +389,7 @@
 
   /* Eingaben laufend in den Entwurf übernehmen */
   function onInput(ev) {
+    if (inl && ev.target.matches('input[data-inl]')) { inl.v = ev.target.value; return; }
     if (ed && ed.m === 1) {
       if (ev.target.matches('input[data-so]')) { ed.so = ev.target.value; return; }
       const v = ev.target.closest('input[data-vk]'), c = v && v.closest('[data-v]'); if (c && ed.vb[+c.dataset.v]) { ed.vb[+c.dataset.v][v.dataset.vk] = v.value; return; }
@@ -394,9 +409,29 @@
     // Kachel antippen: 2 = Führungswechsel erfassen, 1 = zurück zur Führung mit Einsatzleiter
     return onAct(act === 'k2' ? (f.aktiv ? '' : 'neu') : act === 'k1' ? (f.aktiv ? 'einfach' : '') : act, b, f, a);
   }
+  async function inlSpeichern() {
+    if (!inl) return; const fid = inl.fid, v = str(inl.v, 60); inl = null;
+    const f = clean(O.get()), by = O.who();
+    if (!v) { render(); return; }
+    if (fid === 'so:') {
+      if (v !== f.stabOf) { O.put({ ...f, stabOf: v, upd: Date.now(), by }); if (O.entry) O.entry(`Führung mit Einsatzleiter: Stabsoffizier ${v}${f.stabOf ? ` (bisher ${f.stabOf})` : ''}`); }
+    } else if (fid.startsWith('vb:')) {
+      const a = f.vb.find(x => x.id === fid.slice(3));
+      if (a && a.n !== v) { O.put({ ...f, vb: f.vb.map(x => x === a ? { ...x, n: v } : x), upd: Date.now(), by });
+        if (O.entry) O.entry(`Führung mit Einsatzleiter: ${a.name || 'Verantwortungsbereich'}: ${v}${a.n ? ` (bisher ${a.n})` : ''}`); }
+    } else {
+      const x = fkt().find(y => y.id === fid), alt = x ? x.n || (istEl(x) ? O.el() : '') : (fid === 'el' ? O.el() : '');
+      if (v !== alt && O.fkt) { render(); try { await O.fkt.setze(fid, v); } catch (e) { console.warn('Name', e); } }
+    }
+    render(); O.msg('Name gespeichert');
+  }
   function onAct(act, b, f, a) {
+    if (act === 'inl') { if (!may1()) return; inl = { fid: b.dataset.fid || '', v: b.dataset.val || '' }; listen(); render();
+      const i = box.querySelector('input[data-inl]'); if (i) { i.focus(); i.select(); } return; }
+    if (act === 'inlx') { inl = null; render(); return; }
+    if (act === 'inlok') { inlSpeichern(); return; }
     if (act === 'edit1') {
-      if (!O.may() || O.closed() || !O.fkt) return;
+      if (!O.may() || O.closed() || !O.fkt) return; inl = null;
       const L = fkt(), el = L.find(istEl); ed = { m: 1, n: {}, o: {}, vb: f.vb.map(v => ({ ...v })), so: f.stabOf };
       L.forEach(x => { ed.n[x.id] = ed.o[x.id] = x.n || ''; });
       if (!el) ed.n.el = ed.o.el = O.el() || '';
@@ -536,12 +571,14 @@
 
   function mount(el, o) {
     addCss(); O = o;
-    if (box !== el) { box = el; ed = null; el.addEventListener('input', onInput); el.addEventListener('click', onClick); }
+    if (box !== el) { box = el; ed = null; el.addEventListener('input', onInput); el.addEventListener('click', onClick);
+      el.addEventListener('keydown', ev => { if (!inl || !ev.target.matches('input[data-inl]')) return;
+        if (ev.key === 'Enter') { ev.preventDefault(); inlSpeichern(); } else if (ev.key === 'Escape') { inl = null; render(); } }); }
     render();
   }
   /* Anderer Einsatz gewählt: Entwurf verwerfen */
-  const reset = () => { ed = null; render(); };
-  const editing = () => !!ed;
+  const reset = () => { ed = null; inl = null; render(); };
+  const editing = () => !!ed || !!inl;
 
   window.FWFuehrung = { diff, fassungen, clean, leer, text, kurz, darf, mount, render, reset, editing, pdf };
 })();
