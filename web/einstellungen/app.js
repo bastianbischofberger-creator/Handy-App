@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.57.3';
+const VERSION = '1.58.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -1593,7 +1593,7 @@ function renderBenutzer() {
   const la = S.lart = LART[S.lart] ? S.lart : 'person', L = S.benutzer.filter(b => artVon(b) === la);
   for (const b of document.querySelectorAll('#lArt [data-la]')) { b.classList.toggle('on', b.dataset.la === la); b.querySelector('small').textContent = S.benutzer.filter(x => artVon(x) === b.dataset.la).length || ''; }
   $('#laInfo').textContent = LART[la].info; $('#bBAdd').textContent = LART[la].neu;
-  const knoepfe = b => `<button type="button" data-bp="${esc(b.id)}" title="Schickt eine E-Mail zum Passwort neu setzen">Passwort-Mail</button><button type="button" data-be="${esc(b.id)}">Bearbeiten</button><button type="button" class="danger" data-bd="${esc(b.id)}" aria-label="Löschen">✕</button>`;
+  const knoepfe = b => `<button type="button" data-bz="${esc(b.id)}" title="PDF mit Logindaten und Anleitung erstellen und senden">📄 Zugangsblatt</button><button type="button" data-bp="${esc(b.id)}" title="Schickt eine E-Mail zum Passwort neu setzen">Passwort-Mail</button><button type="button" data-be="${esc(b.id)}">Bearbeiten</button><button type="button" class="danger" data-bd="${esc(b.id)}" aria-label="Löschen">✕</button>`;
   const gesp = b => (b.aktiv === false ? ' · <b>gesperrt</b>' : '') + (b.demozugang === true ? ' · <b>Demozugang</b>' : '');
   if (la === 'gemeinschaft') {
     const opt = v => `<option value="">Rolle wählen …</option>` + S.rollen.map(r => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name || 'Ohne Name')}</option>`).join('');
@@ -1823,11 +1823,14 @@ $('#fB').addEventListener('submit', async e => {
     const { id: _i, ...keep } = old;
     await F.setDoc(F.doc(fs, 'benutzer', id), { ...keep, name, email: id, rolle: rid, rollen: rids, aktiv, funktionen, art, demozugang: !funktionen && !!f.bdz.checked, ...(fkt ? { fkt } : {}), upd: Date.now(), by: S.user.email, t: old.t || Date.now() });
     $('#dB').close(); msg(info);
+    // Neues Login: gleich das Zugangsblatt anbieten, mit dem eben eingegebenen Passwort (es ist sonst nirgends gespeichert)
+    if (!S.bedit && !funktionen) zugangsblatt({ id, name, art, rollen: rids, rolle: rid, demozugang: !!f.bdz.checked }, pw);
   } catch (x) {
     err(x.code === 'auth/weak-password' ? 'Das Passwort ist zu schwach.' : x.code === 'auth/invalid-email' ? 'Die E-Mail ist ungültig.' : x.code === 'auth/operation-not-allowed' ? 'In Firebase ist die Anmeldung mit E-Mail/Passwort ausgeschaltet.' : x.code === 'permission-denied' ? 'Kein Zugriff – sind die neuen Firebase-Regeln veröffentlicht?' : 'Fehler: ' + (x.code || x.message));
   } finally { ok.disabled = false; }
 });
 $('#bList').addEventListener('click', e => {
+  const zb = e.target.closest('[data-bz]'); if (zb) { const b = S.benutzer.find(x => x.id === zb.dataset.bz); if (b) zugangsblatt({ ...b, art: artVon(b) }); return; }
   const ed = e.target.closest('[data-be]'), dl = e.target.closest('[data-bd]'), pw = e.target.closest('[data-bp]'), pv = e.target.closest('[data-bv]');
   if (ed) openBenutzer(ed.dataset.be);
   if (pv) { const b = S.benutzer.find(x => x.id === pv.dataset.bv); if (b && window.FWZugriff && FWZugriff.vorschau) FWZugriff.vorschau(S.rollen, n => msg(`Vorschau beendet – gewählt wäre «${n}». Nichts gespeichert.`), fkVon(b)); }
@@ -1836,6 +1839,17 @@ $('#bList').addEventListener('click', e => {
   if (dl) { const b = S.benutzer.find(x => x.id === dl.dataset.bd); if (!b || !need()) return;
     confirmBox('Benutzer löschen?', `«${b.name || b.id}» kann danach keine App mehr öffnen. (Das Konto selbst bleibt in Firebase und kann später wieder eine Rolle bekommen.)`, () => F.deleteDoc(F.doc(fs, 'benutzer', b.id)).then(() => msg('Gelöscht'), fail)); }
 });
+/* Zugangsblatt (shared/fwzugang.js): PDF mit Logindaten + Anleitung, per Teilen / Outlook / Mail senden (Bastian 2027-01-01) */
+function zugangsblatt(b, pw) {
+  if (!window.FWZugang) return msg('Zugangsblatt konnte nicht geladen werden. Seite neu laden.');
+  const demo = !!(window.FWDemo && (FWDemo.on || FWDemo.tester));
+  // Apps dieses Logins: Rollen (Gemeinschaftslogin: Rollen der Funktionen), Demozugang ohne Rolle = alle; dazu die für alle offenen
+  const art = b.art || artVon(b), dz = b.demozugang === true, RIDS = art === 'gemeinschaft' ? fkVon(b).map(f => f.rolle) : rollenVon(b);
+  const RS = RIDS.map(rolle).filter(Boolean), AP = (window.FWZugriff && FWZugriff.APPS) || [];
+  const ids = dz && !RS.length ? AP.filter(a => !a.nurAdmin).map(a => a.id) : [...RS.flatMap(r => r.apps || []), ...AP.filter(a => a.frei || (dz && a.tester)).map(a => a.id)];
+  FWZugang.oeffnen({ name: b.name || '', email: b.id || b.email, art, demozugang: dz, apps: FWZugang.apps(ids) },
+    { pw: pw || '', admin: S.user && S.user.email, passwortMail: demo ? null : email => A.sendPasswordResetEmail(auth, email) });
+}
 /* ---------- Funktionen fürs Gemeinschaftslogin (config/funktionen) ---------- */
 // Gespeicherte Liste, sonst die Startliste (Bastians neun Funktionen); S.fkE = Entwurf, solange nicht gespeichert
 const fkListe = () => S.fkE || (S.fkSrv && Array.isArray(S.fkSrv.liste) ? S.fkSrv.liste : (window.FWZugriff && FWZugriff.FKT_START) || []).map(x => ({ ...x }));
