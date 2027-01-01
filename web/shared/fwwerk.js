@@ -4,7 +4,7 @@
    - Firestore config/werkleitungen { dienste: [Dienst], upd, by }; Dienst = { id, name, url, user, pw, ebenen: [{ layer, t, farbe }] }.
      Älteres Format { url, user, pw } wird als ein Dienst mit Wasser + Gas gelesen. Ändern nur der Administrator.
      Benutzer und Passwort stehen NIE im Code (Repo ist öffentlich). Lesen dürfen angemeldete Konten, weil jedes Gerät die
-     Kartenbilder selbst mit dieser Anmeldung beim Geoportal holt. Der Demozugang und geteilte Links bekommen sie nie.
+     Kartenbilder selbst mit dieser Anmeldung beim Geoportal holt. Geteilte Links bekommen sie nie, der Demozugang seit 2027-01-01 schon.
    - Bilder per fetch mit «Authorization: Basic …» (geoportal.ch erlaubt das für unsere Seite, CORS geprüft 2026-12-29), als blob:.
      Nie im geteilten Bild der Lagekarte (dort zählt nur die Grundkarte).
    - Nur anzeigen: Antippen öffnet bewusst KEIN Infofenster (Bastian 2026-12-29).
@@ -131,9 +131,7 @@
   }
   function connect(F, fs) {
     if (unsub || !F || !fs) return;
-    // Demozugang: nie die Anmeldung des Geoportals laden (Regel erlaubt es auch nicht)
-    const demo = window.FWZugriff && FWZugriff.read && (FWZugriff.read() || {}).demozugang;
-    if (demo) { cfg = null; cfgOk = true; neuLesen(); for (const st of maps) { st.sync(); st.onChange(st); } return; }
+    // Demozugang (Tester): liest die Anmeldung auch, über die Hülle fwsandbox.js = echte Daten (Bastian 2027-01-01).
     // Demo-Modus (Startseite «Demo»): die App arbeitet mit einer Nachbildung im Speicher, dort gibt es keine Anmeldung
     // fürs Geoportal. Darum diese eine Einstellung echt lesen, über die echte Verbindung des Demo-Wächters (fwdemo.js, App «fwdemo-w»).
     if (window.FWDemo && FWDemo.on && !FWDemo.tester && !echtLaeuft) { echtLaeuft = true; demoEcht(); return; }
