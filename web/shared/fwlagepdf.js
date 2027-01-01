@@ -104,5 +104,10 @@ async function pdf(d, v, o) {
   txt(o.fuss || '', M, PH - 20, 7.5, 0, '#5b6166'); txt('Karte: \u00a9 swisstopo' + (fehlt ? ' - Kartenhintergrund unvollständig (kein Internet)' : ''), PW - M, PH - 20, 7.5, 0, fehlt ? '#c8102e' : '#5b6166', { align: 'right' });
   return doc.output('arraybuffer');
 }
-window.FWLagePdf = { varianten, pdf, _t: { flaeche, sicht } };
+/* Als Bild (JPEG) für das Titelblatt (shared/fwtitel.js): halbe Schärfe reicht, hält das PDF klein */
+async function alsBild(d, v) {
+  const { cv, fehlt } = await flaeche(d, v), k = document.createElement('canvas'); k.width = W; k.height = H; k.getContext('2d').drawImage(cv, 0, 0, W, H);
+  return { url: k.toDataURL('image/jpeg', .82), w: W, h: H, fehlt };
+}
+window.FWLagePdf = { varianten, pdf, bild: alsBild, _t: { flaeche, sicht } };
 })();

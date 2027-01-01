@@ -8,7 +8,7 @@
 'use strict';
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const JSPDF = '../journal/vendor/jspdf.umd.min.js', JSZIP = '../vendor/jszip/jszip.min.js';
-const LTYP = '../shared/lagetypen.js?v=4', LPDF = '../shared/fwlagepdf.js?v=1', PLAN = '../schicht/plan.js?v=1.1.0';
+const LTYP = '../shared/lagetypen.js?v=4', LPDF = '../shared/fwlagepdf.js?v=2', PLAN = '../schicht/plan.js?v=1.1.0', TITEL = '../shared/fwtitel.js?v=2';
 const KEY = 'fw-einsatz';
 const pad = n => String(n).padStart(2, '0');
 const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -199,6 +199,8 @@ function fileList(D, E) {
   const foot = `${E.bez} - ${E.adr || ''} - erstellt ${dt(Date.now())}`;
   const sub = [`${E.adr || ''}`, `Einsatzleiter: ${E.el || '-'}  -  eröffnet ${dt(D.t0)}  -  erstellt ${dt(Date.now())}`];
   const L = [];
+  // Titelblatt: immer das erste Blatt (Bastian 2027-01-01)
+  L.push({ path: '00_Titelblatt.pdf', grp: 'Übersicht', label: 'Titelblatt (die wichtigsten Angaben auf einer Seite)', make: async () => titelPdf(D, E) });
   if (D.journale.length || D.asue.length || D.mf.length || D.bilder.length)
     L.push({ path: '01_Gesamtjournal.pdf', grp: 'Übersicht', label: 'Gesamtjournal (alles in einer Zeitreihe)', make: async () => { const P = pdfDoc('Gesamtjournal - ' + E.bez, sub); P.rows(gesamtRows(D), true); return P.done(foot); } });
   D.journale.forEach((j, i) => L.push({ path: `Journale/Journal_${pad(i + 1)}_${slug(j.title)}.pdf`, grp: 'Journale', label: `Journal «${j.title || 'ohne Titel'}» (${(j.eintraege || []).length} Einträge)`, make: async () => {
@@ -249,8 +251,37 @@ function fileList(D, E) {
   const seen = new Map(); L.forEach(f => { const n = seen.get(f.path) || 0; seen.set(f.path, n + 1); if (n) f.path = f.path.replace(/(\.[a-z]+)$/i, `_${n + 1}$1`); });
   return L;
 }
+/* ---------- Titelblatt (shared/fwtitel.js) ---------- */
+async function titelPdf(D, E) {
+  if (!window.FWTitel) await load(TITEL); if (!window.jspdf) await load(JSPDF);
+  const J = window.FWTitel.haupt(D);
+  let verm = []; if (J && FB) try { verm = await sub(['journale', J.id, 'vermisste']); } catch (e) {}
+  // Bild: Lageskizze (Nahaufnahme), sonst das erste Foto der Einsatzbilder
+  let bild = null;
+  if (D.lk) try { if (!window.LAGE_TYPEN) await load(LTYP); if (!window.FWLagePdf || !FWLagePdf.bild) await load(LPDF);
+    const sk = typeof D.lk.d === 'string' ? JSON.parse(D.lk.d) : D.lk.d, v = FWLagePdf.varianten(sk)[0];
+    if (v) { const b = await FWLagePdf.bild(sk, v); bild = { ...b, art: 'lage', zeile: 'Stand ' + dt(D.lk.t) + '  -  Karte (c) swisstopo' }; } } catch (e) { console.warn('Titelblatt: Lageskizze', e); }
+  if (!bild) for (const e of D.bilder || []) { const f = (e.fotos || []).find(x => x.typ !== 'video'); if (!f) continue;
+    try { const b = await chunks(['bi_einsaetze', e.id, 'fotos', f.id, 'chunks']); if (!b) continue; const url = 'data:image/jpeg;base64,' + b;
+      const i = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+      bild = { url, w: i.naturalWidth, h: i.naturalHeight, art: 'foto', zeile: [f.name, f.t ? hm(f.t) : ''].filter(Boolean).join('  -  ') }; break; } catch (x) {} }
+  const dateien = fileList(D, E).map(f => f.path).filter(p => p !== '00_Titelblatt.pdf');
+  return window.FWTitel.pdf(D, E, { verm, bild, dateien });
+}
+/* Beim Schliessen: Zusammenfassung und fehlende Ankunftszeiten (freiwillig) → journale/fw<Zeit>.titel. false = abgebrochen */
+async function titelFrage(D, E, o) {
+  try { if (!window.FWTitel) await load(TITEL); } catch (e) { return true; }
+  const J = window.FWTitel.haupt(D);
+  if (J && !J.eintraege && FB) try { J.eintraege = await sub(['journale', J.id, 'eintraege']); } catch (e) {}
+  const r = await window.FWTitel.frage(D, E, o); if (!r) return false;
+  const { F, fs, user } = FB || {}; if (!F) return true;
+  const alt = window.FWTitel.titelDaten(D), neu = { ...alt, zus: r.zus, ank: r.ank || (window.FWTitel.autoAnkunft(D).erstes ? alt.ank || null : null), ankElw: r.ankElw || (window.FWTitel.autoAnkunft(D).elw ? alt.ankElw || null : null), upd: Date.now(), by: window.FWStatus ? FWStatus.wer(user) : (user && user.email || '') };
+  try { if (J) { await F.setDoc(F.doc(fs, 'journale', J.id), { titel: neu }, { merge: true }); J.titel = neu; }
+    else if (D.el && D.el.id) { await F.setDoc(F.doc(fs, 'el_einsaetze', D.el.id), { titel: neu }, { merge: true }); D.el.titel = neu; } } catch (e) { console.warn('Titelblatt speichern', e); }
+  return true;
+}
 const rootName = (D, E) => { const d = new Date(D.t0 || Date.now()); return `Einsatz_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${slug(E.bez)}`; };
-async function libs() { await Promise.all([load(JSPDF), load(JSZIP)]); if (!window.LAGE_TYPEN) await load(LTYP).catch(() => {}); if (!window.FWLagePdf) await load(LPDF).catch(() => {}); if (!window.SP) await load(PLAN).catch(() => {}); }
+async function libs() { await Promise.all([load(JSPDF), load(JSZIP)]); if (!window.FWTitel) await load(TITEL).catch(() => {}); if (!window.LAGE_TYPEN) await load(LTYP).catch(() => {}); if (!window.FWLagePdf) await load(LPDF).catch(() => {}); if (!window.SP) await load(PLAN).catch(() => {}); }
 // Dateien eines Einsatzes in einen ZIP-Ordner legen; keep(path) wählt aus (ohne = alles)
 async function addZip(zip, D, E, step, keep) {
   await libs(); step = step || (() => {});
@@ -351,7 +382,8 @@ function renderList(D) {
 }
 async function run(close) {
   const { D, E } = ctx; if (!D) return;
-  if (close && !confirm(`Einsatz «${E.bez}» wirklich auf allen Geräten schliessen?`)) return;
+  if (close && !(await titelFrage(D, E, { titel: E.uebung ? 'Übung beenden: Titelblatt' : 'Einsatz schliessen: Titelblatt', knopf: 'Weiter', abbrechen: 'Zurück' }))) return;
+  if (close && !confirm(`${E.uebung ? 'Übung' : 'Einsatz'} «${E.bez}» wirklich auf allen Geräten schliessen?`)) return;
   busy = true; btns(false);
   if (close) {   // Schliessen braucht keine ZIP-Datei mehr (herunterladen geht jederzeit im Einsatzarchiv)
     stat('Schliesse auf allen Geräten …'); let err = 0;
@@ -397,5 +429,5 @@ async function checkClosed(cfg, cb) {
   const E = fwGet(); if (!E || !navigator.onLine) return;
   try { const { F, fs } = await fb(cfg); const d = await F.getDoc(F.doc(fs, 'config', 'fw_abschluss')); if (d.exists() && d.data()['k' + E.t]) { try { localStorage.removeItem(KEY); } catch (e) {} cb && cb(E); } } catch (e) {}
 }
-window.FWArchiv = { open, checkClosed, collect, fill, fileList, addZip, zipBlob, buildZip, deliver, lageLink, libs, gesamtRows, SRC, closeAll, canClose, setFB: x => { FB = x; }, _t: { collect, buildZip, closeAll, gesamtRows, setFB: x => { FB = x; } } };
+window.FWArchiv = { open, titelPdf, titelFrage, checkClosed, collect, fill, fileList, addZip, zipBlob, buildZip, deliver, lageLink, libs, gesamtRows, SRC, closeAll, canClose, setFB: x => { FB = x; }, _t: { collect, buildZip, closeAll, gesamtRows, setFB: x => { FB = x; } } };
 })();
