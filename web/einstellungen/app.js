@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.59.0';
+const VERSION = '1.60.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -2096,12 +2096,18 @@ function lkStart() {
   const ord = (std, saved) => { const m = {}; saved.forEach((x, i) => { m[x.id] = { ...x, i }; });
     return std.map((x, i) => ({ id: x.id, name: (m[x.id] && m[x.id].name) || '', aus: !!(m[x.id] && m[x.id].aus), _i: m[x.id] ? m[x.id].i : 1000 + i })).sort((a, b) => a._i - b._i).map(({ _i, ...x }) => x); };
   const sigStd = (L ? L.SIGN_TYPES : []).map(t => ({ id: t.id })).concat(c.eig.map(e => ({ id: e.id })));
-  S.lkE = { karte: c.karte, gross: c.gross, rub: ord(FWLageCfg.RUB_STD, c.rub), sig: ord(sigStd, c.sig), eig: c.eig.map(e => ({ ...e })), hilf: c.hilf.slice() };
+  S.lkE = { karte: c.karte, gross: c.gross, wfarbe: c.wfarbe, rub: ord(FWLageCfg.RUB_STD, c.rub), sig: ord(sigStd, c.sig), eig: c.eig.map(e => ({ ...e })), hilf: c.hilf.slice() };
   S.lkDirty = false;
 }
 // Typ (für Vorschau, Standardname, Rubrik) einer Zeile der Signaturliste
 function lkTyp(id) { const L = LT(); if (!L) return null; const e = S.lkE.eig.find(x => x.id === id); return e ? L.eigen(e) : L.SIGN_TYPES.find(t => t.id === id) || null; }
 function lkVorschau(t) { if (!t) return ''; const f = Math.min(48 / t.w, 34 / t.h, 1.3); return LT().svgDoc(t, Math.round(t.w * f), Math.round(t.h * f)); }
+// Kleine Vorschau der 5 Leitungen in der gewählten Farbe
+function lkWasserVorschau(c) {
+  const L = LT(); if (!L) return '';
+  return L.LINE_TYPES.filter(t => t.wasser).map(t0 => { const t = L.wasserTyp(t0, { color: c });
+    return `<span style="display:inline-flex;align-items:center;gap:6px;margin:2px 12px 2px 0;font-size:13.5px"><svg width="46" height="20" viewBox="0 0 46 20"><path d="M3 10H${t.verteiler ? 32 : 43}" stroke="#ddd" stroke-width="${t.width + 5}" stroke-linecap="round"/><path d="M3 10H${t.verteiler ? 32 : 43}" stroke="${c}" stroke-width="${t.width}" stroke-linecap="round"${t.dash ? ` stroke-dasharray="${t.dash.join(' ')}"` : ''}/>${t.verteiler ? `<g transform="translate(28 0) scale(.5)">${L.verteilerSvg(c, 40, 0).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` : ''}</svg>${esc(t.name)}</span>`; }).join('');
+}
 const lkRubName = id => { const r = S.lkE.rub.find(x => x.id === id), s0 = FWLageCfg.RUB_STD.find(x => x.id === id); return (r && r.name) || (s0 && s0.name) || id; };
 function renderLk() {
   const box = $('#lkBox'); if (!box || !window.FWLageCfg) return; const ok = !!S.user && !!F;
@@ -2124,6 +2130,10 @@ function renderLk() {
     <div class="lkz"><label>Kartenart beim Öffnen<select data-lk="karte">${LK_KARTE.map(([v, n]) => `<option value="${v}"${E.karte === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
     <label>Grösse neuer Signaturen, Fahrzeuge und Texte<select data-lk="gross">${FWLageCfg.GROSS.map(g => `<option value="${g}"${E.gross === g ? ' selected' : ''}>${g} %${g === 100 ? ' (Standard)' : ''}</option>`).join('')}</select></label></div>
     <p class="mute" style="margin:6px 0 0;font-size:13.5px">Umschalten zwischen Luftbild und Vektor geht in der Lagekarte weiterhin jederzeit. Die Grösse gilt, bis man auf der Skizze selbst eine andere wählt.</p>
+    <div class="sec" style="margin-top:18px">${esc(lkRubName('wasser').toUpperCase())}</div>
+    <div class="lkz"><label>Farbe der Leitungen<select data-lk="wfarbe">${FWLageCfg.WFARBEN.map(([v, n]) => `<option value="${v}"${E.wfarbe === v ? ' selected' : ''}>${esc(n)}${v === FWLageCfg.WFARBEN[0][0] ? ' (Standard)' : ''}</option>`).join('')}</select></label>
+    <span class="lkw" aria-hidden="true">${lkWasserVorschau(E.wfarbe)}</span></div>
+    <p class="mute" style="margin:6px 0 0;font-size:13.5px">Gilt für neu gezeichnete Leitungen. Schon gezeichnete behalten ihre Farbe.</p>
     <div class="sec" style="margin-top:18px">RUBRIKEN IM MENÜ «＋ EINFÜGEN»</div>
     <p class="mute" style="margin:0 0 6px;font-size:14px">Name leer lassen = Standardname. Mit ▲ ▼ die Reihenfolge ändern.</p>
     <ul class="lst lkl">${rub}</ul>
@@ -2150,6 +2160,7 @@ $('#lkBox').addEventListener('input', e => {
   const el = e.target, li = el.closest('li'), E = S.lkE; if (!E) return;
   if (el.dataset.lk === 'karte') E.karte = el.value;
   else if (el.dataset.lk === 'gross') E.gross = +el.value;
+  else if (el.dataset.lk === 'wfarbe') { E.wfarbe = el.value; const v = $('#lkBox .lkw'); if (v) v.innerHTML = lkWasserVorschau(E.wfarbe); }
   else if (el.dataset.lk === 'hname' && li) E.hilf[+li.dataset.i] = el.value;
   else if (li && (el.dataset.lk === 'name' || el.dataset.lk === 'an')) {
     const x = E[li.dataset.l].find(y => y.id === li.dataset.id); if (!x) return;
@@ -2213,7 +2224,7 @@ async function lkSpeichern(neu, okText) {
   el.textContent = okText; el.style.color = 'var(--ok)'; msg('Gespeichert');
 }
 $('#bLkSave').addEventListener('click', () => { const E = S.lkE; if (!E) return;
-  lkSpeichern({ karte: E.karte, gross: E.gross, rub: E.rub, sig: E.sig, eig: E.eig, hilf: E.hilf.map(t => t.trim()).filter(Boolean) }, '✓ Gespeichert. Gilt beim nächsten Öffnen der Lagekarte, auf offenen Geräten sofort.'); });
+  lkSpeichern({ karte: E.karte, gross: E.gross, wfarbe: E.wfarbe, rub: E.rub, sig: E.sig, eig: E.eig, hilf: E.hilf.map(t => t.trim()).filter(Boolean) }, '✓ Gespeichert. Gilt beim nächsten Öffnen der Lagekarte, auf offenen Geräten sofort.'); });
 $('#bLkUndo').addEventListener('click', () => { S.lkE = null; S.lkDirty = false; $('#lkErr').textContent = ''; renderLk(); });
 // Zweimal tippen statt Rückfrage-Fenster: beim ersten Mal sagt der Knopf, was passiert
 $('#bLkStd').addEventListener('click', e => {
@@ -2222,5 +2233,5 @@ $('#bLkStd').addEventListener('click', e => {
     $('#lkErr').textContent = 'Eigene Namen, Ausblendungen und eigene Signaturen gehen verloren (schon gesetzte bleiben auf den Skizzen).'; $('#lkErr').style.color = '';
     clearTimeout(b._t); b._t = setTimeout(() => { delete b.dataset.sicher; b.textContent = 'Standard wiederherstellen'; b.classList.remove('danger'); }, 6000); return; }
   clearTimeout(b._t); delete b.dataset.sicher; b.textContent = 'Standard wiederherstellen'; b.classList.remove('danger');
-  lkSpeichern({ karte: '', gross: 100, rub: [], sig: [], eig: [], hilf: FWLageCfg.HILF_STD.slice() }, '✓ Standard wiederhergestellt');
+  lkSpeichern({ karte: '', gross: 100, wfarbe: FWLageCfg.WFARBEN[0][0], rub: [], sig: [], eig: [], hilf: FWLageCfg.HILF_STD.slice() }, '✓ Standard wiederhergestellt');
 });

@@ -3,6 +3,7 @@
    Firestore config/lagekarte {
      karte: '' | 'luftbild' | 'vektor'     Kartenart beim Öffnen ('' = jedes Gerät wie zuletzt gewählt)
      gross: 50–200                          Grösse neuer Signaturen, Fahrzeuge und Texte in Prozent (100 = wie bisher)
+     wfarbe: '#1565C0'                      Farbe neuer Wasserleitungen (jede Leitung speichert ihre Farbe selbst)
      rub:  [{ id, name, aus }]              Rubriken im Menü «＋ Einfügen»: Reihenfolge, eigener Name, ausgeblendet
      sig:  [{ id, name, aus }]              Signaturen und Fahrzeuge: Reihenfolge, eigener Name, ausgeblendet
      eig:  [{ id: 'eig_…', name, img, w, h, fz }]  eigene Signaturen (kleines Bild, fz = Rubrik Fahrzeuge)
@@ -16,8 +17,10 @@
   const HILF_STD = ['Schadenplatzorganisation'];
   // Rubriken der Feuerwehr-Lagekarte mit ihren Standardnamen, in der Standardreihenfolge (gleich wie web/index.html RUBRICS)
   const RUB_STD = [{ id: 'symbol', name: 'Absprachepunkte (1–6)' }, { id: 'signatur', name: 'Signaturen' }, { id: 'fahrzeug', name: 'Fahrzeuge' },
-    { id: 'zone', name: 'Zonen' }, { id: 'fassade', name: 'Fassaden' }, { id: 'werkzeug', name: '🧰 Werkzeug' }, { id: 'text', name: '🔤 Text' }, { id: 'stift', name: '✏️ Frei zeichnen' }];
+    { id: 'wasser', name: 'Wasserleitungen' }, { id: 'zone', name: 'Zonen' }, { id: 'fassade', name: 'Fassaden' }, { id: 'werkzeug', name: '🧰 Werkzeug' }, { id: 'text', name: '🔤 Text' }, { id: 'stift', name: '✏️ Frei zeichnen' }];
   const GROSS = [50, 75, 100, 125, 150, 200];
+  // Farbe der Wasserleitungen (Bastian 2027-01-01: «jetzt mal blau»)
+  const WFARBEN = [['#1565C0', 'Blau'], ['#0D47A1', 'Dunkelblau'], ['#0288D1', 'Hellblau'], ['#00838F', 'Türkis'], ['#6A1B9A', 'Violett'], ['#212121', 'Schwarz']];
   const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
   const liste = (a, n) => (Array.isArray(a) ? a : []).filter(x => x && typeof x.id === 'string' && /^[a-z0-9_]{1,40}$/.test(x.id)).slice(0, n)
     .map(x => ({ id: x.id, name: str(x.name, 40), aus: x.aus === true }));
@@ -30,6 +33,7 @@
     return {
       karte: v.karte === 'luftbild' || v.karte === 'vektor' ? v.karte : '',
       gross: GROSS.includes(v.gross) ? v.gross : 100,
+      wfarbe: typeof v.wfarbe === 'string' && /^#[0-9a-f]{6}$/i.test(v.wfarbe) ? v.wfarbe : WFARBEN[0][0],
       rub: liste(v.rub, 20), sig: liste(v.sig, 120), eig, hilf,
       upd: typeof v.upd === 'number' ? v.upd : 0, by: str(v.by, 120)
     };
@@ -45,5 +49,5 @@
       }, e => console.warn('config/lagekarte', e));
     } catch (e) { console.warn('config/lagekarte', e); return null; }
   }
-  window.FWLageCfg = { KEY, HILF_STD, RUB_STD, GROSS, norm, read, write, watch };
+  window.FWLageCfg = { KEY, HILF_STD, RUB_STD, GROSS, WFARBEN, norm, read, write, watch };
 })();
