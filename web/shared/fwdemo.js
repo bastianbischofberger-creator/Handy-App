@@ -270,7 +270,7 @@ function boot() {
   if (ready) return ready;
   ready = (async () => {
     if (!window.FWCL) await loadScript(base + 'fwcl.js?v=1');
-    if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=8');
+    if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=9');
     if (!window.FWMusterWiki) await loadScript(base + 'fwmusterwiki.js?v=1').catch(() => {});
     if (!window.FWStamm) await loadScript(base + 'fwstamm.js?v=4').catch(() => {});
     if (cfg.real && window.FWMuster && FWMuster.addReal) { FWMuster.addReal(cfg.real); planMin(cfg.real); }
@@ -510,7 +510,7 @@ async function waechter() {
 /* ---------- 6. Starten (zufälliger Ort, alle Geräte) und Beenden ---------- */
 // Ort zufällig: Musterpläne + echte Einsatzpläne (ohne Muster/Test/befristete)
 async function zufall() {
-  if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=8');
+  if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=9');
   const pool = (window.FWMuster ? FWMuster.list : []).map(o => ({ plan: o.id, real: null }));
   if (W.fs) {
     try {
@@ -533,7 +533,7 @@ async function startAll(opt, status) {
   if (DZ) opt = { ...opt, lokal: true };          // Demozugang: Demo nur auf diesem Gerät, nichts an den Server
   const w = await verbunden(opt.lokal ? 2500 : 5000);
   say('Ort wird gewählt …');
-  if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=8');
+  if (!window.FWMuster) await loadScript(base + 'fwmusterplaene.js?v=9');
   const pick = opt.plan ? { plan: opt.plan, real: null } : await zufall();
   const t0 = Date.now(), id = Math.random().toString(36).slice(2, 10), bis = t0 + DAUER;
   let grp = false;

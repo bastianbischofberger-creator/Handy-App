@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.75.0';
+const VERSION = '1.76.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -848,8 +848,18 @@ $('#docs').addEventListener('click', e => {
   if (b.dataset.pv === 'prev' || b.dataset.pv === 'next') fieldPage(b.dataset.pv === 'next' ? 1 : -1);
   if (b.dataset.pv === 'dprev' || b.dataset.pv === 'dnext') fieldPdf(b.dataset.pv === 'dnext' ? 1 : -1);
 });
-/* Im Feld blättern (Meldung Tester 2026-12-31, Bastian 2027-01-01): hoch/runter = Seiten im PDF, links/rechts = anderes PDF des Objekts.
-   Wischen links/rechts auf der Vorschau wechselt das PDF (hoch/runter scrollt die Seite wie gewohnt). */
+/* Im Feld blättern (Meldung Tester 2026-12-31, Bastian 2027-01-01): Knöpfe hoch/runter = Seiten im PDF, ‹ › = anderes PDF des Objekts.
+   Wischen links/rechts (Bastian 2027-01-01 abends): Seite für Seite, nach der letzten Seite das nächste PDF, rückwärts auf die letzte Seite
+   des vorigen PDF (bei «Nur Favoriten» nur durch die Favoriten). Hoch/runter wischen scrollt die Seite wie gewohnt. */
+async function fieldStep(dir) {
+  const pv = docPrev(), o = pv && (S.plans || []).find(x => x.id === pv.id); if (!o) return;
+  const di = pv.d || 0, page = (pv.page || 1) + dir; let doc;
+  try { doc = await pdfDoc(o, di); } catch (e) { return; }
+  if (page >= 1 && page <= doc.numPages) { LP.set(pvKey(), JSON.stringify({ id: o.id, d: di, page, t: Date.now() })); return renderDocs(); }
+  const ord = favOrder(o), j = ord.indexOf(di), d = ord[j + dir]; if (j < 0 || d == null) return;
+  let p = 1; if (dir < 0) try { p = (await pdfDoc(o, d)).numPages; } catch (e) {}
+  LP.set(pvKey(), JSON.stringify({ id: o.id, d, page: p, t: Date.now() })); renderDocs();
+}
 async function fieldPage(dir) {
   const pv = docPrev(), o = pv && (S.plans || []).find(x => x.id === pv.id); if (!o) return;
   let page = (pv.page || 1) + dir;
@@ -864,7 +874,7 @@ function fieldPdf(dir) {
 { let sx = 0, sy = 0, on = false;
   $('#docs').addEventListener('touchstart', e => { on = e.touches.length === 1 && !!e.target.closest('.pvc'); if (on) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
   $('#docs').addEventListener('touchend', e => { if (!on || e.touches.length) return; on = false; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) { e.preventDefault(); fieldPdf(dx < 0 ? 1 : -1); } }); }
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) { e.preventDefault(); fieldStep(dx < 0 ? 1 : -1); } }); }
 
 /* PDF lesen: zuerst vom Gerät (Offlinemodus), dann Zwischenspeicher, dann Server – wie die App Einsatzpläne */
 const PJ = '../vendor/pdfjs/';
@@ -961,10 +971,14 @@ $('#pvR').addEventListener('click', e => { if (!V.o) return;
 { let sx = 0, sy = 0, one = false;
   $('#pvB').addEventListener('touchstart', e => { one = e.touches.length === 1; if (one) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
   $('#pvB').addEventListener('touchend', e => { if (!one || e.touches.length || V.zoom > 1 || !V.doc) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) pvPdf(dx < 0 ? 1 : -1); }, { passive: true }); }   // links/rechts = anderes PDF (vergrössert: verschieben)
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) pvStep(dx < 0 ? 1 : -1); }, { passive: true }); }   // links/rechts = Seite, am Ende anderes PDF (vergrössert: verschieben)
 $('#dPv').addEventListener('keydown', e => { if (!V.doc || e.target.closest('input,textarea,select') || e.altKey || e.ctrlKey || e.metaKey) return;
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && V.zoom <= 1) { e.preventDefault(); pvPdf(e.key === 'ArrowRight' ? 1 : -1); }
   if ((e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'PageUp' || e.key === 'PageDown') && V.zoom <= 1) { e.preventDefault(); pvGo(V.page + (/Down/.test(e.key) ? 1 : -1), true); } });
+// Wischen im grossen Plan: Seite für Seite, nach der letzten Seite nächstes PDF (Seite 1), rückwärts voriges PDF (letzte Seite)
+function pvStep(dir) { if (!V.o || !V.doc) return; const n = V.page + dir;
+  if (n >= 1 && n <= V.doc.numPages) return pvGo(n, true);
+  const ord = favOrder(V.o), j = ord.indexOf(V.di), d = ord[j + dir]; if (j >= 0 && d != null) pvOpen(V.o.id, dir < 0 ? -1 : 1, d); }
 function pvPdf(dir) { if (!V.o) return; const ord = favOrder(V.o), j = ord.indexOf(V.di), d = ord[j + dir]; if (j >= 0 && d != null) pvOpen(V.o.id, 1, d); }
 function pvBuild(go) {
   const B = $('#pvB'), doc = V.doc; if (!doc) return;
@@ -1002,7 +1016,7 @@ function pvGo(n, smooth) {
 const pvSave = () => { if (V.o && V.doc && S.key) LP.set(pvKey(), JSON.stringify({ id: V.o.id, d: V.di || 0, page: V.page, t: Date.now() })); };
 // Seite gleich merken (auch wenn man über «In Einsatzpläne» weggeht)
 const pvNr = () => { const ord = favOrder(V.o), j = ord.indexOf(V.di); return ord.length < V.nd ? `★ ${j + 1} von ${ord.length}` : `PDF ${j + 1} von ${V.nd}`; };   // bei «Nur Favoriten»: Stelle unter den Favoriten
-/* Leiste: «‹ PDF 1 von 3 ›» (links/rechts = anderes PDF) und «˄ Seite 2 von 5 ˅» (hoch/runter = Seite) */
+/* Leiste: «‹ PDF 1 von 3 ›» (Knöpfe/Pfeiltasten links/rechts = anderes PDF) und «˄ Seite 2 von 5 ˅» (hoch/runter = Seite); Wischen siehe pvStep */
 const pvLabel = () => { const np = V.doc ? V.doc.numPages : 0, ord = V.o ? favOrder(V.o) : [], j = ord.indexOf(V.di), q = a => $(`#dPv [data-v="${a}"]`);
   $('#pvD').textContent = V.doc && V.nd > 1 ? pvNr() : ''; $('#pvNd').hidden = !V.doc || V.nd < 2;
   $('#pvP').textContent = V.doc ? `Seite ${V.page} von ${np}` : ''; $('#pvNp').hidden = !V.doc || np < 2;

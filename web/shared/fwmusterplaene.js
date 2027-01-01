@@ -1,7 +1,10 @@
 /* Muster-Einsatzpläne (26 Stück, frei erfunden, klar als MUSTER beschriftet) für Rheineck, Thal und Lutzenberg.
    - App «Einsatzpläne»: Knopf «Musterpläne» speichert sie in der Datenbank (nur Konten).
    - Demo-Modus: werden automatisch in die Demo-Daten geschrieben.
-   Das PDF pro Objekt wird hier mit jsPDF erzeugt (1 Seite A4 quer: Objektdaten, Merkmale, Skizze). Pläne mit «formate» bekommen dazu 16 einzelne Testblatt-PDF (A4/A3 hoch/quer). */
+   Die PDF werden hier mit jsPDF erzeugt, jedes mit 3 Seiten (Bastian 2027-01-01: zum Testen des Blätterns/Wischens):
+   - «Einsatzplan» (A4 quer): Objektdaten + Skizze, Löschwasser/Zufahrt, Kontakte/Hinweise
+   - «Detailpläne» (A4 quer, alle Pläne ohne «formate»): Erdgeschoss, Obergeschoss, Untergeschoss/Dach
+   - Pläne mit «formate»: statt Detailpläne 16 einzelne Testblatt-PDF (A4/A3 hoch/quer), je 3 Seiten. */
 (function () {
 'use strict';
 const base = new URL('./', document.currentScript ? document.currentScript.src : location.href).href;
@@ -123,6 +126,7 @@ async function blattB64(o, b) {
   const { jsPDF } = await loadJsPdf();
   const d = new jsPDF({ unit: 'pt', format: b.fmt, orientation: b.ori }), W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight();
   const T = (x, y, s, size, bold, col) => { d.setFont('helvetica', bold ? 'bold' : 'normal'); d.setFontSize(size); d.setTextColor(col || '#16181a'); d.text(clean(s), x, y, { baseline: 'top' }); };
+  for (let p = 1; p <= 3; p++) { if (p > 1) d.addPage(b.fmt, b.ori);
   d.setFillColor('#c8102e'); d.rect(0, 0, W, 56, 'F');
   T(28, 14, 'Einsatzplan · Testblatt', 13, 0, '#ffffff'); (f => T(28, 30, f[0], f[1], 1, '#ffffff'))(nameFit(d, o.name, W - 28 - 200));
   d.setFillColor('#f2b705'); d.rect(W - 190, 12, 162, 32, 'F'); T(W - 178, 20, 'MUSTER - frei erfunden', 12, 1);
@@ -131,12 +135,35 @@ async function blattB64(o, b) {
   for (let y = 76; y <= H - 46; y += 50) d.line(28, y, W - 28, y);
   d.setDrawColor('#16181a'); d.setLineWidth(2); d.rect(28, 76, W - 56, H - 122);
   const big = Math.round((W - 96) / 13); T(48, 96, b.lab + ' · Blatt ' + b.k + ' von 4', big, 1);
+  T(48, 140 + big, 'Seite ' + p + ' von 3', Math.round(big * .8), 1, '#c8102e');
   T(48, 110 + big, (b.fmt === 'a4' ? '210 × 297 mm' : '297 × 420 mm') + (b.ori === 'portrait' ? ', hoch' : ', quer') + ' · eigenes PDF', 16, 0, '#5b6166');
   const y0 = H - 46 - 4 * 22;                               // kleine Schrift: zoomen, bis sie lesbar ist
   [12, 9, 7, 5].forEach((sz, i) => T(48, y0 + i * 22, sz + ' pt: Hydrant H-301 vor Haupteingang, Schlüsseldepot links der Tür', sz));
-  T(28, H - 30, 'Feuerwehr Rheineck-Thal-Lutzenberg · Musterplan für Test und Demo - kein echtes Objekt', 9, 0, '#5b6166');
+  T(28, H - 30, 'Feuerwehr Rheineck-Thal-Lutzenberg · Musterplan für Test und Demo - kein echtes Objekt · Seite ' + p + ' von 3', 9, 0, '#5b6166'); }
   return d.output('datauristring').split(',')[1];
 }
+/* Folgeseiten (A4 quer) mit Titel, grosser Seitenzahl und einfacher Skizze – damit man beim Blättern sieht, wo man ist */
+function seite(d, o, pdfTitel, p, titel, zeilen, skizze) {
+  d.addPage('a4', 'landscape'); const W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight();
+  const T = (x, y, s, size, b, col) => { d.setFont('helvetica', b ? 'bold' : 'normal'); d.setFontSize(size); d.setTextColor(col || '#16181a'); d.text(clean(s), x, y, { baseline: 'top' }); };
+  d.setFillColor('#c8102e'); d.rect(0, 0, W, 56, 'F');
+  T(28, 14, pdfTitel, 13, 0, '#ffffff'); (f => T(28, 30, f[0], f[1], 1, '#ffffff'))(nameFit(d, o.name, W - 28 - 200));
+  d.setFillColor('#f2b705'); d.rect(W - 190, 12, 162, 32, 'F'); T(W - 178, 20, 'MUSTER - frei erfunden', 12, 1);
+  T(28, 76, titel, 22, 1); T(28, 106, 'Seite ' + p + ' von 3', 16, 1, '#c8102e');
+  let y = 140; zeilen.forEach(([k, v]) => { T(28, y, k, 10, 1, '#5b6166'); const l = d.splitTextToSize(clean(v || '-'), 300); d.setFont('helvetica', 'normal'); d.setFontSize(11); d.setTextColor('#16181a'); d.text(l, 130, y, { baseline: 'top' }); y += Math.max(18, l.length * 14 + 6); });
+  const X = 470, Y = 76, SW = W - X - 28, SH = H - Y - 60;
+  d.setDrawColor('#16181a'); d.setLineWidth(1); d.rect(X, Y, SW, SH); T(X + 8, Y + 6, titel + ' (Muster)', 10, 1, '#5b6166');
+  skizze(d, X, Y, SW, SH, T);
+  d.setFillColor('#c8102e'); d.triangle(X + SW - 30, Y + 20, X + SW - 38, Y + 40, X + SW - 22, Y + 40, 'F'); T(X + SW - 34, Y + 42, 'N', 10, 1);
+  T(28, H - 30, 'Feuerwehr Rheineck-Thal-Lutzenberg · Musterplan für Test und Demo - kein echtes Objekt · Seite ' + p + ' von 3', 9, 0, '#5b6166');
+}
+const raeume = (namen) => (d, X, Y, SW, SH, T) => {   // Grundriss: Räume als Rechtecke, Treppenhaus schraffiert
+  const x0 = X + 30, y0 = Y + 70, w = SW - 60, h = SH - 110, n = namen.length, rw = w / Math.ceil(n / 2);
+  d.setLineWidth(2); d.setDrawColor('#16181a'); d.setFillColor('#f4efe6'); d.rect(x0, y0, w, h, 'FD'); d.setLineWidth(1);
+  namen.forEach((nm, i) => { const cx = x0 + (i % Math.ceil(n / 2)) * rw, cy = y0 + (i < Math.ceil(n / 2) ? 0 : h / 2);
+    if (/Treppe/.test(nm)) { d.setFillColor('#d9d4cc'); d.rect(cx, cy, rw, h / 2, 'F'); }
+    d.rect(cx, cy, rw, h / 2); T(cx + 6, cy + 6, nm, 9, 1); });
+};
 async function pdfB64(o) {
   const { jsPDF } = await loadJsPdf();
   const d = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' }), W = d.internal.pageSize.getWidth(), H = d.internal.pageSize.getHeight();
@@ -161,7 +188,25 @@ async function pdfB64(o) {
   if (o.tags.includes('Schlüsseldepot')) { d.setFillColor('#f2b705'); d.rect(X + SW * .25 - 10, Y + 50 + SH * .45 - 20, 14, 14, 'F'); T(X + SW * .25 + 8, Y + 50 + SH * .45 - 18, 'SD', 9, 1); }
   if (o.tags.includes('BMA')) { d.setFillColor('#c8102e'); d.rect(X + SW * .75 - 18, Y + 50 + SH * .45 - 20, 14, 14, 'F'); T(X + SW * .75 - 46, Y + 50 + SH * .45 - 18, 'BMA', 9, 1); }
   d.setFillColor('#c8102e'); d.triangle(X + SW - 30, Y + 20, X + SW - 38, Y + 40, X + SW - 22, Y + 40, 'F'); T(X + SW - 34, Y + 42, 'N', 10, 1);
-  T(28, H - 30, 'Feuerwehr Rheineck-Thal-Lutzenberg · Musterplan für Test und Demo - kein echtes Objekt', 9, 0, '#5b6166');
+  T(28, H - 30, 'Feuerwehr Rheineck-Thal-Lutzenberg · Musterplan für Test und Demo - kein echtes Objekt · Seite 1 von 3', 9, 0, '#5b6166');
+  T(28, H - 64, 'Seite 1 von 3', 16, 1, '#c8102e');
+  const strecke = o.geo === 'linie';
+  seite(d, o, 'Einsatzplan', 2, 'Löschwasser und Zufahrt', [['Löschwasser', o.wasser], ['Zufahrt', o.zufahrt], ['Aufstellfläche', strecke ? 'Pannenstreifen, Fahrtrichtung beachten' : 'Vor dem Haupteingang (Muster)']],
+    (d, X, Y, SW, SH, T) => { d.setFillColor('#d9d4cc'); d.rect(X + 20, Y + SH - 70, SW - 40, 34, 'F'); T(X + 30, Y + SH - 60, String(o.zufahrt || '').split(',')[0], 9);
+      d.setFillColor('#e9e2d4'); d.setLineWidth(2); d.rect(X + SW * .3, Y + 60, SW * .4, SH * .4, 'FD'); d.setLineWidth(1);
+      [[.15, .3], [.85, .5], [.5, .85]].forEach(([fx, fy], i) => { d.setFillColor('#1557c0'); d.circle(X + SW * fx, Y + SH * fy, 7, 'F'); T(X + SW * fx + 10, Y + SH * fy - 6, 'H-' + (301 + i), 9, 1); }); });
+  seite(d, o, 'Einsatzplan', 3, 'Kontakte und Hinweise', [['Kontakt', o.kontakt], ['Hinweise', o.bem], ['Merkmale', o.tags.join(', ') || '-'], ['Stand', STAND + ' · Überprüfung ' + PRUEF]],
+    (d, X, Y, SW, SH, T) => { ['Sammelplatz', 'Schlüsseldepot', 'Hauptschalter Strom', 'Gashahn'].forEach((k, i) => { d.setFillColor(['#2e7d32', '#f2b705', '#c8102e', '#e07b00'][i]); d.rect(X + 30, Y + 50 + i * 40, 18, 18, 'F'); T(X + 58, Y + 52 + i * 40, k + ' (Muster)', 11); }); });
+  return d.output('datauristring').split(',')[1];
+}
+/* Zweites PDF «Detailpläne» (3 Seiten): Grundrisse, damit Objekte mit mehreren PDF zum Testen da sind */
+async function detailB64(o) {
+  const { jsPDF } = await loadJsPdf();
+  const d = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
+  seite(d, o, 'Detailpläne', 1, 'Erdgeschoss', [['Eingang', 'Haupteingang Strassenseite (Muster)'], ['Treppenhaus', 'Mitte, durchgehend bis Dach']], raeume(['Eingang', 'Treppenhaus', 'Technik', 'Raum 1', 'Raum 2', 'Raum 3']));
+  seite(d, o, 'Detailpläne', 2, 'Obergeschoss', [['Fluchtweg', 'Treppenhaus Mitte, 2. Fluchtweg über Fenster'], ['Personen', 'Nachts möglich (Muster)']], raeume(['Raum 11', 'Treppenhaus', 'Raum 12', 'Raum 13', 'Raum 14', 'Raum 15']));
+  seite(d, o, 'Detailpläne', 3, 'Untergeschoss und Dach', [['Untergeschoss', 'Keller, Hauptschalter Strom links (Muster)'], ['Dach', o.tags.includes('Photovoltaik') ? 'Photovoltaik: DC-Leitungen Ostseite' : 'Ziegeldach, Zugang über Dachluke']], raeume(['Keller', 'Treppenhaus', 'Heizung', 'Dachluke', 'Estrich', 'Lager']));
+  d.deletePage(1);   // jsPDF beginnt mit einer leeren Seite; «seite» fügt jede Seite selbst an
   return d.output('datauristring').split(',')[1];
 }
 /* Speichern über eine einfache Schreib-Funktion put(pfad, daten) → Promise */
@@ -171,6 +216,7 @@ async function saveAll(put, by, onProg) {
   for (const o of L) {
     n++; if (onProg) onProg(n, L.length);
     const pdfs = [], teile = [{ titel: 'Einsatzplan', name: file(o.name), b64: () => pdfB64(o) }]
+      .concat(o.formate ? [] : [{ titel: 'Detailpläne', name: file(o.name.replace(/^MUSTER\s+/, 'MUSTER_') + ' Detailplaene'), b64: () => detailB64(o) }])
       .concat(o.formate ? blaetter().map(b => ({ titel: b.titel, name: file(o.name.replace(/^MUSTER\s+/, 'MUSTER_') + ' ' + b.titel), b64: () => blattB64(o, b) })) : []);
     for (let i = 0; i < teile.length; i++) {
       const t = teile[i], v = now + i;   // v: eigene Kennung je PDF (Stücke unter chunks)
