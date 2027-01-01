@@ -36,13 +36,18 @@
   const str = (v, n = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
   /* Daten bereinigen (auch was von aussen kommt) */
+  /* Bastian 2027-01-01: Abschnittsoffizier und Bereichsleiter haben je 1–2 FU; die Verantwortungsbereiche gehören zu einem Abschnitt */
+  const arr4 = v => (Array.isArray(v) ? v : []).map(x => str(x)).slice(0, 4);
+  const vbs = v => (Array.isArray(v) ? v : []).slice(0, 20).map(v => ({ id: str(v && v.id, 30) || uid(), name: str(v && v.name, 60), n: str(v && v.n) })).filter(v => v.name || v.n);
+  const voll = l => l.filter(Boolean);
   function clean(f, ohneFassungen) {
     f = f && typeof f === 'object' ? f : {};
     const ab = (Array.isArray(f.ab) ? f.ab : []).slice(0, 30).map(a => ({
       id: str(a && a.id, 30) || uid(), name: str(a && a.name, 60), ao: str(a && a.ao),
-      stv: (Array.isArray(a && a.stv) ? a.stv : []).map(x => str(x)).filter(Boolean).slice(0, 10) }));
-    const vb = (Array.isArray(f.vb) ? f.vb : []).slice(0, 20).map(v => ({ id: str(v && v.id, 30) || uid(), name: str(v && v.name, 60), n: str(v && v.n) })).filter(v => v.name || v.n);
-    return { aktiv: !!f.aktiv, vb, stabOf: str(f.stabOf), seit: +f.seit || 0, gilt: +f.gilt || +f.seit || 0, gel: str(f.gel), gelOrg: str(f.gelOrg, 60), blPol: str(f.blPol), blSan: str(f.blSan), bl: str(f.bl), blStv: str(f.blStv), ab, upd: +f.upd || 0, by: str(f.by, 160),
+      stv: (Array.isArray(a && a.stv) ? a.stv : []).map(x => str(x)).filter(Boolean).slice(0, 10),
+      fu: arr4(a && a.fu), vb: vbs(a && a.vb) }));
+    const vb = vbs(f.vb);
+    return { aktiv: !!f.aktiv, vb, stabOf: str(f.stabOf), seit: +f.seit || 0, gilt: +f.gilt || +f.seit || 0, gel: str(f.gel), gelOrg: str(f.gelOrg, 60), blPol: str(f.blPol), blSan: str(f.blSan), bl: str(f.bl), blStv: str(f.blStv), blFu: arr4(f.blFu), ab, upd: +f.upd || 0, by: str(f.by, 160),
       ...(ohneFassungen ? { nr: +f.nr || 0, was: str(f.was, 2000) } : { fassungen: (Array.isArray(f.fassungen) ? f.fassungen : []).slice(-60).map(x => clean(x, true)) }) };
   }
   /* Jede gespeicherte Fassung bleibt als eigener Stand (Bastian 2026-12-23: «1 Stunde später kommt ein Abschnitt dazu»),
@@ -54,15 +59,15 @@
     return { ...n, fassungen: [...alt, { ...kopie, nr: alt.length + 1, was }] };
   }
   const fassungen = f => clean(f).fassungen;
-  const leer = f => { const c = clean(f); return !c.gel && !c.blPol && !c.blSan && !c.bl && !c.blStv && !c.ab.some(a => a.ao || a.name || a.stv.length); };
+  const leer = f => { const c = clean(f); return !c.gel && !c.blPol && !c.blSan && !c.bl && !c.blStv && !voll(c.blFu).length && !c.ab.some(a => a.ao || a.name || a.stv.length || voll(a.fu).length || a.vb.length); };
   const abName = (a, i) => a.name || 'Abschnitt ' + (i + 1);
   /* Eine Zeile, z. B. «Bereichsleiter Feuerwehr Hptm Muster (Stv Oblt Beispiel) · Nord: AO Lt Frei (Stv Wm Huber)» */
   function text(f) {
     const c = clean(f); if (!c.aktiv) return '';
     const p = c.gel ? [`Gesamteinsatzleiter ${c.gel}${c.gelOrg ? ' (' + c.gelOrg + ')' : ''}`] : [];
-    p.push('Bereichsleiter Feuerwehr ' + (c.bl || '–') + (c.blStv ? ` (Stv ${c.blStv})` : ''));
+    p.push('Bereichsleiter Feuerwehr ' + (c.bl || '–') + (c.blStv ? ` (Stv ${c.blStv})` : '') + (voll(c.blFu).length ? `, FU ${voll(c.blFu).join(', ')}` : ''));
     if (c.blPol) p.push('Bereichsleiter Polizei ' + c.blPol); if (c.blSan) p.push('Bereichsleiter Sanität ' + c.blSan);
-    c.ab.forEach((a, i) => p.push(`${abName(a, i)}: AO ${a.ao || '–'}${a.stv.length ? ` (Stv ${a.stv.join(', ')})` : ''}`));
+    c.ab.forEach((a, i) => p.push(`${abName(a, i)}: AO ${a.ao || '–'}${a.stv.length ? ` (Stv ${a.stv.join(', ')})` : ''}${voll(a.fu).length ? `, FU ${voll(a.fu).join(', ')}` : ''}${a.vb.map(v => `, ${v.name || 'VB'} ${v.n || '–'}`).join('')}`));
     return p.join(' · ');
   }
   /* Kurz für einen Kopf: «BL Muster · 3 Abschnitte» */
@@ -81,11 +86,15 @@
     a = clean(a); b = clean(b); const out = [], w = (t, x, y) => { if (x !== y) out.push(y ? `${t} ${y}${x ? ` (bisher ${x})` : ''}` : `${t} entfernt (bisher ${x})`); };
     w('Gesamteinsatzleiter', a.gel, b.gel); w('Organisation Gesamteinsatzleiter', a.gelOrg, b.gelOrg);
     w('Bereichsleiter Feuerwehr', a.bl, b.bl); w('Stellvertretung Bereichsleiter Feuerwehr', a.blStv, b.blStv);
+    w('FU Bereichsleiter', voll(a.blFu).join(', '), voll(b.blFu).join(', '));
     w('Bereichsleiter Polizei', a.blPol, b.blPol); w('Bereichsleiter Sanität', a.blSan, b.blSan);
     b.ab.forEach((x, i) => { const y = a.ab.find(z => z.id === x.id), n = abName(x, i);
       if (!y) return out.push(`neuer Abschnitt ${n}: AO ${x.ao || '–'}${x.stv.length ? ` (Stv ${x.stv.join(', ')})` : ''}`);
       if (y.name !== x.name) out.push(`Abschnitt ${abName(y, a.ab.indexOf(y))} heisst neu ${n}`);
-      w(`${n}: Abschnittsoffizier`, y.ao, x.ao); w(`${n}: Stellvertretung`, y.stv.join(', '), x.stv.join(', ')); });
+      w(`${n}: Abschnittsoffizier`, y.ao, x.ao); w(`${n}: Stellvertretung`, y.stv.join(', '), x.stv.join(', ')); w(`${n}: FU`, voll(y.fu).join(', '), voll(x.fu).join(', '));
+      x.vb.forEach(v => { const u = y.vb.find(z => z.id === v.id); if (!u) return out.push(`${n}: neuer Verantwortungsbereich ${v.name || ''} ${v.n || '–'}`.replace(/\s+/g, ' '));
+        if (u.name !== v.name) out.push(`${n}: ${u.name || 'Verantwortungsbereich'} heisst neu ${v.name || 'Verantwortungsbereich'}`); w(`${n}: ${v.name || 'Verantwortungsbereich'}`, u.n, v.n); });
+      y.vb.forEach(u => { if (!x.vb.some(z => z.id === u.id)) out.push(`${n}: Verantwortungsbereich ${u.name || u.n} aufgehoben`); }); });
     a.ab.forEach((y, i) => { if (!b.ab.some(z => z.id === y.id)) out.push(`Abschnitt ${abName(y, i)} aufgehoben`); });
     return out;
   }
@@ -171,6 +180,10 @@
 .fwfo-a .r.leer{margin-top:2px}
 .fwfo-k.neu,.fwfo-a.neu{display:flex;align-items:center;justify-content:center;min-height:74px}.fwfo-a.neu{min-height:120px}
 .fwfo-k.neu .fwfo-inl2,.fwfo-a.neu .fwfo-inl2{width:100%;display:flex;flex-direction:column;gap:6px}.fwfo-inl2>input{min-height:40px;font-size:16px;margin:0}
+.fwfo-a .fwfo-add small,.fwfo-k .fwfo-add small{display:block;font-size:12px;font-weight:600;color:var(--mute,#5b6166)}
+.fwfo-a .r.vbz{border:2px solid #1557c0;border-radius:10px;padding:6px 10px;margin-top:6px}.fwfo-a .r.vbz>small{color:#1557c0}
+.fwfo-vs{display:block;color:var(--fo);font-size:15px}
+.fwfo-ed .row.vb{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
 /* Helles Feld hinter dem Organigramm: lesbar auch auf dem Startseiten-Foto (Bastian 2027-01-01) */
 .fwfo-org{background:color-mix(in srgb,var(--card,#fff) 90%,transparent);border:1px solid var(--line,#d8d4ce);border-radius:14px;padding:16px 14px}
 .fwfo-stab .r{padding:2px 8px;border:1px solid transparent}
@@ -366,30 +379,57 @@
         <div class="fwfo-lv"><div class="fwfo-k gel${f.gel ? ' voll' : ' leer'}"><small>Gesamteinsatzleiter${f.gelOrg ? ' · ' + esc(f.gelOrg) : ''}</small>${wert(f.gel, 'k2:gel')}</div></div>
         <div class="fwfo-stem"></div>
         <div class="fwfo-lv bl">${neben('Bereichsleiter Polizei', f.blPol, 'l')}
-          <div class="fwfo-k fw"><small>Bereichsleiter Feuerwehr</small><div class="r1${f.bl ? ' voll' : ' leer'}">${wert(f.bl, 'k2:bl')}</div><div class="sv${f.blStv ? ' voll' : ' leer'}"><small>Stellvertretung</small>${wert(f.blStv, 'k2:blStv', 'Stellvertretung zuordnen')}</div></div>
+          <div class="fwfo-k fw"><small>Bereichsleiter Feuerwehr</small><div class="r1${f.bl ? ' voll' : ' leer'}">${wert(f.bl, 'k2:bl')}</div><div class="sv${f.blStv ? ' voll' : ' leer'}"><small>Stellvertretung</small>${wert(f.blStv, 'k2:blStv', 'Stellvertretung zuordnen')}</div>${fuZeilen(f.blFu, 'k2:blFu', 'sv')}</div>
           ${neben('Bereichsleiter Sanität', f.blSan, 'r')}</div>
         ${(() => { const aneu = neuKarte('k2:abneu', 'Abschnitt', 'Name des Abschnitts, z. B. Nord', 'Abschnittsoffizier', 'fwfo-a', 'fwfo-abn');
           return f.ab.length || aneu ? `<div class="fwfo-stem"></div>${f.ab.length + (aneu ? 1 : 0) > 1 ? '<div class="fwfo-bar2"></div>' : ''}<div class="fwfo-ab">${f.ab.map((a, i) => `<div class="fwfo-a"><h4>${esc(abName(a, i))}</h4>
           <div class="r${a.ao ? ' voll' : ' leer'}"><small>Abschnittsoffizier</small>${wert(a.ao, `k2:ab:${a.id}:ao`)}</div>
-          <div class="r sv${a.stv.length ? ' voll' : ' leer'}"><small>${a.stv.length > 1 ? 'Stellvertretungen' : 'Stellvertretung'}</small>${a.stv.length ? a.stv.map((s, j) => wert(s, `k2:ab:${a.id}:stv:${j}`)).join('') : wert('', `k2:ab:${a.id}:stv:0`, 'Stellvertretung zuordnen')}</div></div>`).join('')}${aneu}</div>`
+          <div class="r sv${a.stv.length ? ' voll' : ' leer'}"><small>${a.stv.length > 1 ? 'Stellvertretungen' : 'Stellvertretung'}</small>${a.stv.length ? a.stv.map((s, j) => wert(s, `k2:ab:${a.id}:stv:${j}`)).join('') : wert('', `k2:ab:${a.id}:stv:0`, 'Stellvertretung zuordnen')}</div>
+          ${fuZeilen(a.fu, `k2:ab:${a.id}:fu`, 'r sv')}${a.vb.map(v => `<div class="r vbz${v.n ? ' voll' : ' leer'}"><small>${esc(v.name || 'Verantwortungsbereich')}</small>${wert(v.n, `k2:ab:${a.id}:vb:${v.id}`)}</div>`).join('')}</div>`).join('')}${nachKarten(f)}${aneu}</div>`
           : '<p class="fwfo-hint" style="text-align:center;margin-top:12px">Noch keine Abschnitte erfasst.</p>'; })()}
       </div>${liste(f)}</div>`;
   }
 
+  /* FU beim Bereichsleiter / Abschnittsoffizier: zwei Plätze (leer gestrichelt, wenn bearbeitbar; sonst nur ausgefüllte) */
+  function fuZeilen(l, id, cls) {
+    const m = mayFor(id); return [0, 1].map(j => { const v = l[j] || ''; if (!v && !m && !(inl && inl.fid === id + ':' + j)) return '';
+      return `<div class="${cls} fu${v ? ' voll' : ' leer'}"><small>FU ${j + 1}</small>${wert(v, id + ':' + j, 'FU zuordnen')}</div>`; }).join('');
+  }
+  /* Aufgebotene Nachbarfeuerwehren (Alarmstufe / Nachaufgebot): Vorschlag für einen weiteren Abschnitt (Bastian 2027-01-01) */
+  const nachbarn = () => { try { const a = (O.nach && O.nach() || {}).auf || {}; return Object.values(a).filter(x => x && x.name && x.gruppe === 'Nachbarwehr' && x.st !== 'ab').map(x => str(x.name, 60)); } catch (e) { return []; } };
+  const abNamen = f => f.ab.map(a => a.name.toLowerCase());
+  function nachKarten(f) {
+    if (!mayFor('k2:')) return ''; const da = abNamen(f);
+    return nachbarn().filter(n => !da.includes(n.toLowerCase())).map(n => inl && inl.fid === 'k2:abneu' && inl.h === n ? '' :
+      `<div class="fwfo-a leer neu"><button type="button" class="fwfo-add" data-fo="nachab" data-n="${esc(n)}">＋ Abschnitt ${esc(n)}<small>aufgeboten · Vorschlag</small></button></div>`).join('');
+  }
+  /* Führungswechsel (Bastian 2027-01-01): Vorschlag aus «Führung mit Einsatzleiter». EL → Abschnittsoffizier des ersten Abschnitts
+     (Name = Kurzname der Feuerwehr), EL Stv. → Bereichsleiter Feuerwehr, FU 1+2 beim Abschnittsoffizier, FU 3+4 beim Bereichsleiter,
+     Verantwortungsbereiche und Atemschutz im ersten Abschnitt. Stellvertretungen neu. Aufgebotene Nachbarwehren = weitere Abschnitte. */
+  function vorschlag() {
+    const L = fkt(), T = teile(L), f = clean(O.get()), nm = x => (x && x.n) || '', fu = T.fu.filter(x => !istSo(x)).map(nm);
+    const el = nm(T.el) || O.el() || '', stv = T.stv.map(nm).find(Boolean) || '';
+    const atem = reihen(T.rest).flat().filter(x => x.n && atemStufe(x)).map(x => ({ id: uid(), name: atemStufe(x) === 900 ? 'Atemschutzoffizier' : 'Atemschutzüberwacher', n: x.n }));
+    const org = (O.org && O.org()) || '';
+    const ab = [{ id: uid(), name: org, ao: el, stv: [''], fu: [fu[0] || '', fu[1] || ''], vb: [...f.vb.map(v => ({ ...v })), ...atem] }];
+    nachbarn().forEach(n => { if (n.toLowerCase() !== org.toLowerCase()) ab.push({ id: uid(), name: n, ao: '', stv: [''], fu: ['', ''], vb: [] }); });
+    return { bl: stv, blStv: '', blFu: [fu[2] || '', fu[3] || ''], ab };
+  }
   function renderEd() {
     if (ed.m === 1) return renderEd1();
     const e = ed, P = 'fwfo-pers';
     listen();
     box.innerHTML = `<div class="fwfo fwfo-ed">
       <div class="fwfo-st"><div><small>${e.neu ? 'FÜHRUNGSWECHSEL ERFASSEN' : 'FÜHRUNGSSTRUKTUR ÄNDERN'}</small><b>Wer führt?</b>
-        <span>Namen eintippen oder aus den Personen der Einstellungen wählen. Leere Felder bleiben einfach leer. Beim Speichern kommt ein Eintrag ins Journal.</span></div>
+        <span>${e.vor ? '<b class="fwfo-vs">Vorschlag aus «Führung mit Einsatzleiter»</b> Einsatzleiter → Abschnittsoffizier, Stellvertreter → Bereichsleiter Feuerwehr. Alle Namen prüfen und bei Bedarf ändern. Gilt erst mit «Führungswechsel speichern».' : 'Namen eintippen oder aus den Personen der Einstellungen wählen. Leere Felder bleiben einfach leer. Beim Speichern kommt ein Eintrag ins Journal.'}</span></div>
         <label style="flex:0 0 150px;margin:0">${e.neu ? 'Gilt ab' : 'Änderung gilt ab'}<input type="time" data-k="giltAb" value="${esc(e.giltAb)}" aria-label="Gilt ab (Uhrzeit)"></label></div>
       <section><h3>GESAMTEINSATZLEITUNG</h3><div class="g"><div class="box">
         <label>Gesamteinsatzleiter${inp('gel', e.gel, 'Name', 'Gesamteinsatzleiter', P)}</label>
         <div class="fwfo-segl">Organisation</div><div class="fwfo-seg" role="radiogroup" aria-label="Organisation des Gesamteinsatzleiters">${[...new Set(['Polizei', 'Feuerwehr', e.gelOrg].filter(Boolean))].map(o => `<button type="button" role="radio" data-org="${esc(o)}" aria-checked="${o === e.gelOrg}"${o === e.gelOrg ? ' class="on"' : ''}>${esc(o)}</button>`).join('')}</div></div></div></section>
       <section><h3>BEREICHSLEITER</h3><div class="g">
         <div class="box fw"><label>Bereichsleiter Feuerwehr${inp('bl', e.bl, 'Name', 'Bereichsleiter Feuerwehr', P)}</label>
-          <label>Stellvertretung${inp('blStv', e.blStv, 'Name', 'Stellvertretung Bereichsleiter Feuerwehr', P)}</label></div>
+          <label>Stellvertretung${inp('blStv', e.blStv, 'Name', 'Stellvertretung Bereichsleiter Feuerwehr', P)}</label>
+          ${[0, 1].map(j => `<label>FU ${j + 1}${inp('blFu', e.blFu[j] || '', 'Name', 'FU ' + (j + 1) + ' Bereichsleiter', P, j)}</label>`).join('')}</div>
         <div class="box"><label>Bereichsleiter Polizei (freiwillig)${inp('blPol', e.blPol, 'Name', 'Bereichsleiter Polizei')}</label>
           <label>Bereichsleiter Sanität (freiwillig)${inp('blSan', e.blSan, 'Name', 'Bereichsleiter Sanität')}</label></div></div></section>
       <section><h3>ABSCHNITTE (unter dem Bereichsleiter Feuerwehr)</h3><div class="fwfo-ab" style="padding-top:0">${e.ab.map((a, i) => `<div class="fwfo-a" data-a="${esc(a.id)}">
@@ -398,9 +438,13 @@
         <div class="row"><label>Abschnittsoffizier${inp('ao', a.ao, 'Name', 'Abschnittsoffizier', P)}</label></div>
         ${a.stv.map((s, j) => `<div class="row"><label>Stellvertretung${a.stv.length > 1 ? ' ' + (j + 1) : ''}${inp('stv', s, 'Name', 'Stellvertretung', P, j)}</label>
           ${a.stv.length > 1 ? `<button type="button" class="x" data-fo="stvweg" data-j="${j}" title="Stellvertretung entfernen" aria-label="Stellvertretung entfernen">✕</button>` : ''}</div>`).join('')}
-        <button type="button" class="add" data-fo="stv">+ weitere Stellvertretung</button></div>`).join('')}
+        <button type="button" class="add" data-fo="stv">+ weitere Stellvertretung</button>
+        ${[0, 1].map(j => `<div class="row"><label>FU ${j + 1}${inp('fu', a.fu[j] || '', 'Name', 'FU ' + (j + 1), P, j)}</label></div>`).join('')}
+        ${a.vb.map((v, j) => `<div class="row vb"><label>Verantwortungsbereich${inp('vbn', v.name, 'z. B. Verkehr, Atemschutz', 'Verantwortungsbereich', 'fwfo-vbn', j)}</label><label>Verantwortlich${inp('vbv', v.n, 'Name', 'Verantwortlich', P, j)}</label>
+          <button type="button" class="x" data-fo="abvbweg" data-j="${j}" title="Verantwortungsbereich entfernen" aria-label="Verantwortungsbereich entfernen">✕</button></div>`).join('')}
+        <button type="button" class="add" data-fo="abvb">+ Verantwortungsbereich</button></div>`).join('')}
         <button type="button" class="neu" data-fo="ab">+ Abschnitt hinzufügen</button></div></section>
-      <div class="fwfo-bar"><button type="button" data-fo="abbr">Abbrechen</button><button type="button" class="pri" data-fo="save">Speichern</button></div></div>`;
+      <div class="fwfo-bar"><button type="button" data-fo="abbr">Abbrechen</button><button type="button" class="pri" data-fo="save">${e.neu ? 'Führungswechsel speichern' : 'Speichern'}</button></div></div>`;
   }
 
   /* Eingaben laufend in den Entwurf übernehmen */
@@ -413,9 +457,10 @@
       const x = ev.target.closest('input[data-id]'); if (x) ed.n[x.dataset.id] = x.value; return; }
     const i = ev.target.closest('input[data-k], select[data-k]'); if (!i || !ed) return;
     const k = i.dataset.k, card = i.closest('[data-a]');
-    if (!card) { ed[k] = i.value; return; }
+    if (!card) { if (k === 'blFu') ed.blFu[+i.dataset.j] = i.value; else ed[k] = i.value; return; }
     const a = ed.ab.find(x => x.id === card.dataset.a); if (!a) return;
-    if (k === 'stv') a.stv[+i.dataset.j] = i.value; else a[k] = i.value;
+    if (k === 'stv') a.stv[+i.dataset.j] = i.value; else if (k === 'fu') a.fu[+i.dataset.j] = i.value;
+    else if (k === 'vbn' || k === 'vbv') { const v = a.vb[+i.dataset.j]; if (v) v[k === 'vbn' ? 'name' : 'n'] = i.value; } else a[k] = i.value;
   }
   function onClick(ev) {
     { const g = ev.target.closest('[data-org]'); if (g && ed) { ed.gelOrg = g.dataset.org; g.parentNode.querySelectorAll('[data-org]').forEach(b => { const on = b === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); return; } }   // grosse Knöpfe statt Auswahlfeld (Bastian 2026-12-26)
@@ -437,9 +482,11 @@
     if (fid.startsWith('k2:')) {
       // Führen mit Bereichsleitung und Abschnitten: jede Änderung = neue Fassung, gilt ab jetzt, Journaleintrag (wie «Ändern»)
       const n = JSON.parse(JSON.stringify(f)), p = fid.split(':');
-      if (fid === 'k2:abneu') { if (!h && !v) { render(); return; } n.ab.push({ id: uid(), name: h, ao: v, stv: [] }); }
+      if (fid === 'k2:abneu') { if (!h && !v) { render(); return; } n.ab.push({ id: uid(), name: h, ao: v, stv: [], fu: [], vb: [] }); }
       else if (!v) { render(); return; }
-      else if (p[1] === 'ab') { const a = n.ab.find(x => x.id === p[2]); if (!a) { render(); return; } if (p[3] === 'ao') a.ao = v; else a.stv[+p[4] || 0] = v; }
+      else if (p[1] === 'ab') { const a = n.ab.find(x => x.id === p[2]); if (!a) { render(); return; }
+        if (p[3] === 'ao') a.ao = v; else if (p[3] === 'fu') a.fu[+p[4] || 0] = v; else if (p[3] === 'vb') { const x = a.vb.find(y => y.id === p[4]); if (x) x.n = v; } else a.stv[+p[4] || 0] = v; }
+      else if (p[1] === 'blFu') n.blFu[+p[2] || 0] = v;
       else n[p[1]] = v;
       const c = clean({ ...n, fassungen: f.fassungen }), d = diff(f, c);
       if (!d.length) { render(); return; }
@@ -464,6 +511,7 @@
     if (act === 'inl') { const fid = b.dataset.fid || ''; if (!mayFor(fid)) return; inl = { fid, v: b.dataset.val || '', h: '' }; listen(); render();
       const i = box.querySelector('input[data-inlh]') || box.querySelector('input[data-inl]'); if (i) { i.focus(); i.select(); } return; }
     if (act === 'inlx') { inl = null; render(); return; }
+    if (act === 'nachab') { if (!mayFor('k2:')) return; inl = { fid: 'k2:abneu', v: '', h: b.dataset.n || '' }; listen(); render(); const i = box.querySelector('input[data-inl]'); if (i) i.focus(); return; }
     if (act === 'inlok') { inlSpeichern(); return; }
     if (act === 'edit1') {
       if (!O.may() || O.closed() || !O.fkt) return; inl = null;
@@ -499,7 +547,10 @@
     }
     if (act === 'neu' || act === 'edit') {
       if (!O.may() || O.closed()) return;
-      ed = JSON.parse(JSON.stringify(f)); ed.neu = act === 'neu'; if (!ed.gelOrg) ed.gelOrg = 'Polizei'; { const d = new Date(); ed.giltAb = pad(d.getHours()) + ':' + pad(d.getMinutes()); }   // Bastian: Gesamteinsatzleitung = Polizei oder Feuerwehr, in der Regel Polizei
+      ed = JSON.parse(JSON.stringify(f)); ed.neu = act === 'neu';
+      if (ed.neu && leer(f) && O.fkt) { Object.assign(ed, vorschlag()); ed.vor = true; }   // nie eine schon erfasste Struktur überschreiben
+      else if (ed.neu) { const da = abNamen(f); nachbarn().filter(n => !da.includes(n.toLowerCase())).forEach(n => ed.ab.push({ id: uid(), name: n, ao: '', stv: [''], fu: ['', ''], vb: [] })); }
+      ed.blFu = [ed.blFu[0] || '', ed.blFu[1] || '']; ed.ab.forEach(x => { x.fu = [x.fu[0] || '', x.fu[1] || '']; }); if (!ed.gelOrg) ed.gelOrg = 'Polizei'; { const d = new Date(); ed.giltAb = pad(d.getHours()) + ':' + pad(d.getMinutes()); }   // Bastian: Gesamteinsatzleitung = Polizei oder Feuerwehr, in der Regel Polizei
       if (!ed.ab.length) ed.ab.push({ id: uid(), name: '', ao: '', stv: [''] });
       ed.ab.forEach(x => { if (!x.stv.length) x.stv.push(''); });
       render(); const first = box.querySelector('input'); if (first) first.focus(); return;
@@ -512,7 +563,9 @@
       O.msg('Führung mit Einsatzleiter'); return;
     }
     if (!ed) return;
-    if (act === 'ab') { ed.ab.push({ id: uid(), name: '', ao: '', stv: [''] }); render(); const l = box.querySelectorAll('.fwfo-a[data-a]'); const c = l[l.length - 1]; if (c) { const inp = c.querySelector('input'); if (inp) inp.focus(); } return; }
+    if (act === 'abvb' && a) { a.vb.push({ id: uid(), name: '', n: '' }); render(); const c = box.querySelector(`[data-a="${a.id}"]`); if (c) { const l = c.querySelectorAll('input[data-k="vbn"]'); if (l.length) l[l.length - 1].focus(); } return; }
+    if (act === 'abvbweg' && a) { a.vb.splice(+b.dataset.j, 1); render(); return; }
+    if (act === 'ab') { ed.ab.push({ id: uid(), name: '', ao: '', stv: [''], fu: ['', ''], vb: [] }); render(); const l = box.querySelectorAll('.fwfo-a[data-a]'); const c = l[l.length - 1]; if (c) { const inp = c.querySelector('input'); if (inp) inp.focus(); } return; }
     if (act === 'abweg' && a) { if ((a.ao || a.name || a.stv.some(Boolean)) && !confirm(`Abschnitt «${a.name || a.ao || 'ohne Name'}» entfernen?`)) return; ed.ab = ed.ab.filter(x => x !== a); render(); return; }
     if (act === 'stv' && a) { a.stv.push(''); render(); const c = box.querySelector(`[data-a="${a.id}"]`); if (c) { const l = c.querySelectorAll('input[data-k="stv"]'); if (l.length) l[l.length - 1].focus(); } return; }
     if (act === 'stvweg' && a) { a.stv.splice(+b.dataset.j, 1); if (!a.stv.length) a.stv.push(''); render(); return; }
@@ -520,7 +573,7 @@
     if (act === 'save') {
       const ab = zeit(ed.giltAb);
       const n = clean({ ...ed, fassungen: f.fassungen, aktiv: true, seit: f.aktiv && f.seit ? f.seit : ab, gilt: ab, upd: Date.now(), by: O.who() });
-      n.ab = n.ab.filter(x => x.ao || x.name || x.stv.length);
+      n.ab = n.ab.filter(x => x.ao || x.name || x.stv.length || voll(x.fu).length || x.vb.length);
       if (leer(n)) { O.msg('Bitte mindestens einen Namen eintragen.'); return; }
       const d = f.aktiv ? diff(f, n) : null;
       if (f.aktiv && !d.length) { ed = null; render(); O.msg('Nichts geändert'); return; }
@@ -596,7 +649,8 @@
     kasten((W - gw) / 2, y, gw, gz, BLUE, 0.6); y += gh;
     linie(W / 2, y, W / 2, y + 6); y += 6;
     // Bereichsleiter: Feuerwehr in der Mitte, Polizei / Sanität daneben (nur wenn eingetragen)
-    const bw = 86, fz = [...P('Bereichsleiter Feuerwehr', c.bl, RED), { t: 'STELLVERTRETUNG', size: 8.5, bold: true, col: GREY, gap: 1 }, { t: c.blStv || 'keine', size: 11.5, bold: !!c.blStv, col: c.blStv ? INK : GREY }];
+    const bw = 86, fz = [...P('Bereichsleiter Feuerwehr', c.bl, RED), { t: 'STELLVERTRETUNG', size: 8.5, bold: true, col: GREY, gap: 1 }, { t: c.blStv || 'keine', size: 11.5, bold: !!c.blStv, col: c.blStv ? INK : GREY },
+      ...voll(c.blFu).flatMap((x, j) => [{ t: 'FU ' + (j + 1), size: 8.5, bold: true, col: GREY, gap: 1 }, { t: x, size: 11.5, bold: true }])];
     const pz = c.blPol ? P('Bereichsleiter Polizei', c.blPol) : null, sz = c.blSan ? P('Bereichsleiter Sanität', c.blSan) : null;
     const bh = Math.max(kasten(0, 0, bw, fz, RED, 1, false), pz ? kasten(0, 0, bw, pz, GREY, 0.4, false) : 0, sz ? kasten(0, 0, bw, sz, GREY, 0.4, false) : 0);
     if (pz) kasten(W / 2 - bw * 1.5 - 6, y, bw, pz, GREY, 0.4);
@@ -606,7 +660,9 @@
     // Abschnitte: bis 5 pro Reihe
     const N = Math.min(5, c.ab.length), gap = 5, aw = (W - 2 * X - (N - 1) * gap) / N;
     const az = c.ab.map((a, i) => [{ t: abName(a, i), size: 13.5, bold: true, col: BLUE, gap: 1.6 }, ...P('Abschnittsoffizier', a.ao),
-      { t: a.stv.length > 1 ? 'STELLVERTRETUNGEN' : 'STELLVERTRETUNG', size: 8.5, bold: true, col: GREY, gap: 1 }, { t: a.stv.length ? a.stv.join(', ') : 'keine', size: 11.5, bold: !!a.stv.length, col: a.stv.length ? INK : GREY }]);
+      { t: a.stv.length > 1 ? 'STELLVERTRETUNGEN' : 'STELLVERTRETUNG', size: 8.5, bold: true, col: GREY, gap: 1 }, { t: a.stv.length ? a.stv.join(', ') : 'keine', size: 11.5, bold: !!a.stv.length, col: a.stv.length ? INK : GREY },
+      ...(voll(a.fu).length ? [{ t: 'FU', size: 8.5, bold: true, col: GREY, gap: 1 }, { t: voll(a.fu).join(', '), size: 11.5, bold: true }] : []),
+      ...a.vb.flatMap(v => [{ t: (v.name || 'Verantwortungsbereich').toUpperCase(), size: 8.5, bold: true, col: '#1557c0', gap: 1 }, { t: v.n || 'nicht bestimmt', size: 11.5, bold: !!v.n, col: v.n ? INK : GREY }])]);
     linie(W / 2, y, W / 2, y + 6); y += 6;
     let erste = true;
     for (let r = 0; r < c.ab.length; r += N) {
