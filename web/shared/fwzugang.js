@@ -49,10 +49,10 @@ function schritte(b) {
       + (b.art === 'gemeinschaft' ? ' Danach die eigene Funktion antippen (z. B. EL oder FU 1).' : '')]
   ];
   // Demo-Einsätze (Bastian 2027-01-01): Startseite «+ Einsatz auslösen» > «Demo». Im Demozugang immer nur auf diesem Gerät (fwdemo.js),
-  // sonst wählbar – darum klar auf «Nur dieses Gerät» hinweisen
+  // sonst wählbar, «Nur dieses Gerät» ist vorgewählt
   L.push(['Demo-Einsatz ausprobieren', b.demozugang
     ? 'Startseite oben «+ Einsatz auslösen» > «Demo» > «Demo starten». Alle Apps zeigen dann Beispielfälle, nur auf deinem Gerät. Beenden: oben «DEMO beenden».'
-    : 'Startseite oben «+ Einsatz auslösen» > «Demo» > «Nur dieses Gerät» > «Demo starten». Achtung: «Alle Geräte» startet die Demo auf allen angemeldeten Geräten. Beenden: oben «DEMO beenden».']);
+    : 'Startseite oben «+ Einsatz auslösen» > «Demo» > «Demo starten». Vorgewählt ist «Nur dieses Gerät». «Alle Geräte» würde die Demo auf allen angemeldeten Geräten starten. Beenden: oben «DEMO beenden».']);
   L.push(['Hilfe', 'Die Kachel «Anleitungen» erklärt jede App Schritt für Schritt. Passwort vergessen: beim Administrator melden, du bekommst eine E-Mail zum neuen Passwort.']);
   return L;
 }

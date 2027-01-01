@@ -545,7 +545,14 @@ async function startAll(opt, status) {
   return { grp, ort: a };
 }
 function askStart(after, o) {
-  const lokal = !!(o && o.lokal);
+  // Ohne Vorgabe (z. B. Einstellungen): beide Knöpfe, «Nur dieses Gerät» zuerst (Bastian 2027-01-01); Demozugang immer nur dieses Gerät
+  if (!(o && 'lokal' in o) && !DZ) {
+    dialog('Demo starten?', 'Wo soll die Demo laufen? <b>Nur dieses Gerät</b> oder <b>alle angemeldeten Geräte</b>, die keinen offenen Einsatz und keine Übung haben. Der Ort wird <b>zufällig</b> gewählt. Ein <b>echter Einsatz oder Alarm beendet die Demo sofort</b>.',
+      [{ t: 'Alle Geräte', run: async say => { await startAll({ lokal: false }, say); (after || (() => location.reload()))(); } },
+       { t: 'Nur dieses Gerät', pri: true, run: async say => { await startAll({ lokal: true }, say); (after || (() => location.reload()))(); } }]);
+    return;
+  }
+  const lokal = !!(DZ || (o && o.lokal));
   dialog('Demo starten?', (lokal ? 'Die Demo läuft nur auf <b>diesem Gerät</b>.' : 'Die Demo startet auf <b>allen angemeldeten Geräten</b>, die keinen offenen Einsatz und keine Übung haben.') + ' Der Ort wird <b>zufällig</b> gewählt: ein Musterplan oder einer eurer echten Einsatzpläne (der Plan bleibt unverändert). Die Fälle laufen mit der Zeit weiter.<br><br>Eingaben im Demo bleiben auf dem jeweiligen Gerät, deine echten Daten bleiben unverändert. Ein <b>echter Einsatz oder Alarm beendet die Demo sofort</b>. Nach 4 Std. endet sie von selbst. Alarmdisplay und Handy-Alarm machen nicht mit.',
     [{ t: 'Demo starten', pri: true, run: async say => { await startAll({ lokal }, say); (after || (() => location.reload()))(); } }]);
 }
