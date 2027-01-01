@@ -102,6 +102,20 @@ const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': 
 const fmtM = m => (m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(m < 10000 ? 2 : 1).replace('.', ',') + ' km');
 // Punkt im Abstand r (Meter) nordöstlich der Mitte: dort steht die Meter-Angabe (wie in der Lagekarte)
 const ringPoint = (c, r) => [c.latitude + (r * Math.SQRT1_2) / 111320, c.longitude + (r * Math.SQRT1_2) / (111320 * Math.cos((c.latitude * Math.PI) / 180))];
+/* Eigene Signaturen (Einstellungen › Lagekarte, Bastian 2027-01-01): ein kleines Bild (PNG/JPEG/WebP als data:-URL).
+   Jede gesetzte eigene Signatur trägt ihr Bild selbst mit (img, ew, eh, nm, fz), damit Einsatzleiter, FU, ELW, Archiv und PDF
+   sie auch dann richtig zeigen, wenn sie in den Einstellungen später umbenannt, ausgeblendet oder gelöscht wird.
+   eigen(def) nimmt den Eintrag aus den Einstellungen { id, name, img, w, h, fz } oder ein gesetztes Symbol { typeId, nm, img, ew, eh, fz }. */
+const IMG_OK = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const okImg = s => typeof s === 'string' && s.length < 60000 && IMG_OK.test(s);
+function eigen(def) {
+  if (!def || !okImg(def.img)) return null;
+  const id = String(def.id || def.typeId || ''); if (!/^eig_[a-z0-9]{3,30}$/.test(id)) return null;
+  const n = (v, d) => (typeof v === 'number' && isFinite(v) ? Math.max(8, Math.min(120, v)) : d);
+  const w = n(def.w != null ? def.w : def.ew, 40), h = n(def.h != null ? def.h : def.eh, 40);
+  return { id, name: String(def.name || def.nm || 'Eigene Signatur').slice(0, 40), sign: true, vehicle: !!def.fz, eigen: true, w, h, img: def.img,
+    svg: '<image href="' + def.img + '" x="0" y="0" width="' + w + '" height="' + h + '" preserveAspectRatio="xMidYMid meet"/>' };
+}
 function drawReadOnly(L, map, layer, d, opt) {
   if (!d) return;
   const z = map.getZoom(), lt = id => LINE_TYPES.find(t => t.id === id) || LINE_TYPES[0];
@@ -136,7 +150,7 @@ function drawReadOnly(L, map, layer, d, opt) {
       box = px * 2;
       html = `<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(${s.rotation || 0}deg);white-space:nowrap;font:800 ${px}px Arial,Helvetica,sans-serif;color:${col};text-shadow:-1px -1px 0 ${halo},1px -1px 0 ${halo},-1px 1px 0 ${halo},1px 1px 0 ${halo},0 0 3px ${halo}">${escH(s.text || '')}</div>`;
     } else {
-      const t = items.find(x => x.id === s.typeId); if (!t) return;
+      const t = items.find(x => x.id === s.typeId) || eigen(s); if (!t) return;
       const b = t.sign ? Math.max(t.w, t.h) : 46, k = Math.max(16 / b, Math.min(240 / b, f)); box = Math.round(b * k);
       html = t.sign
         ? `<div style="width:${box}px;height:${box}px;display:flex;align-items:center;justify-content:center;transform:rotate(${s.rotation || 0}deg)">${svgDoc(t, Math.round(t.w * k), Math.round(t.h * k))}</div>`
@@ -238,5 +252,5 @@ function addressAt(lat, lng) {
   adrCache[k] = p; p.then(v => { if (v == null) delete adrCache[k]; });   // nichts gefunden / kein Netz: später nochmals fragen
   return p;
 }
-window.LAGE_TYPEN = { drawReadOnly, fmtM, ringPoint, axisDecor, bounds, applyAP, addressAt, AP_IDS,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
+window.LAGE_TYPEN = { drawReadOnly, eigen, okImg, fmtM, ringPoint, axisDecor, bounds, applyAP, addressAt, AP_IDS,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
 })();

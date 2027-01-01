@@ -64,6 +64,8 @@ src = re.sub(r'<script src="shared/fwschnell\.js(\?v=[^"]*)?" data-app="lagekart
 # Plattform der Feuerwehr (Name, Logo, Startort aus den Einstellungen) gilt nicht für die Polizei Lagekarte
 _n = len(src); src = re.sub(r'<script src="shared/fwplattform\.js(\?v=[^"]*)?"></script>\n', '', src)
 if len(src) == _n: raise SystemExit('build-privat: fwplattform-Zeile nicht gefunden')
+# Einstellungen der Feuerwehr-Lagekarte (config/lagekarte, shared/fwlagecfg.js) gelten nicht für die Polizei Lagekarte
+src = re.sub(r'<script src="shared/fwlagecfg\.js(\?v=[^"]*)?"></script>\n', '', src)
 if 'leaflet-rotate' in src:
     raise SystemExit('build-privat: leaflet-rotate noch eingebunden')
 open('privat/index.html', 'w', encoding='utf-8').write(src)
