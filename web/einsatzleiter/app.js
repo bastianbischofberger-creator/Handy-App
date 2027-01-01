@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.76.0';
+const VERSION = '1.77.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -1465,6 +1465,8 @@ function apRowTap(e) {
 }
 $('#ap').addEventListener('click', apRowTap);
 $('#ap').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-ap]')) { e.preventDefault(); apRowTap(e); } });
+// Schnellansicht «Schadenplatzorganisation» (Bild aus dem Wiki, gleiche wie in der Lagekarte; Bastian 2027-01-01)
+if ($('#apHb')) $('#apHb').addEventListener('click', () => { if (window.FWHilfsbild) FWHilfsbild.oeffnen({ F, fs, angemeldet: !!(S.user && !S.user.isAnonymous), titel: FWHilfsbild.TITEL, wiki: '../wiki/' }); });
 $('#apSet').addEventListener('click', () => { const st = apStand(), f = st.find(r => !r.ll && !r.pts);
   if ($('#apSet').dataset.v) apOpen(st[0] && st[0].id, true); else apOpen(f ? f.id : st[0] && st[0].id); });
 
