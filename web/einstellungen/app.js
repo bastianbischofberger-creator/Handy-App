@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.57.1';
+const VERSION = '1.57.3';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -1624,7 +1624,7 @@ const need = () => { if (!fs || !S.user) { msg('Bitte zuerst anmelden.'); return
 // Gruppen für die Übersicht (Apps, die hier fehlen, erscheinen unter «Weitere Apps»)
 const GRUPPEN = [
   ['Im Einsatz', ['einsatzleiter', 'fu', 'fuehrung', 'rapport', 'lagekarte', 'journal', 'mittel', 'asue', 'mehrfach', 'checkliste', 'bilder', 'wasser', 'strasse', 'gefahrgut', 'route', 'maschinist']],
-  ['Alarm', ['aufgebot', 'alarmstufe', 'alarm', 'elw']],
+  ['Alarm', ['aufgebot', 'alarmeingang', 'alarmstufe', 'alarm', 'elw']],
   ['Planung & Wissen', ['plaene', 'funk', 'schicht', 'wiki', 'anleitungen', 'teilen', 'schaden']],
   ['Verwaltung', ['fahrtenbuch', 'material', 'archiv', 'meldungen', 'einstellungen']]
 ];

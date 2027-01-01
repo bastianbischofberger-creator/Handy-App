@@ -44,6 +44,7 @@ const APPS = [
   { id: 'gefahrgut', c: '#f07d00', out: 'gefahrgut' },
   { id: 'chemiewehr', c: '#f07d00', out: 'chemiewehr' },
   { id: 'alarm', c: '#b3261e', out: 'alarm' },
+  { id: 'alarmeingang', c: '#8e244d', out: 'alarmeingang' },
   { id: 'elw', c: '#2b4c7e', out: 'elw' },
   { id: 'aufgebot', c: '#d9480f', out: 'aufgebot' },
   { id: 'wiki', c: '#0f6e5c', out: 'wiki' },
