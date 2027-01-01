@@ -47,7 +47,7 @@
       stv: (Array.isArray(a && a.stv) ? a.stv : []).map(x => str(x)).filter(Boolean).slice(0, 10),
       fu: arr4(a && a.fu), vb: vbs(a && a.vb) }));
     const vb = vbs(f.vb);
-    return { aktiv: !!f.aktiv, vb, stabOf: str(f.stabOf), seit: +f.seit || 0, gilt: +f.gilt || +f.seit || 0, gel: str(f.gel), gelOrg: str(f.gelOrg, 60), blPol: str(f.blPol), blSan: str(f.blSan), bl: str(f.bl), blStv: str(f.blStv), blFu: arr4(f.blFu), ab, upd: +f.upd || 0, by: str(f.by, 160),
+    return { aktiv: !!f.aktiv, vb, stabOf: str(f.stabOf), asue2: str(f.asue2), seit: +f.seit || 0, gilt: +f.gilt || +f.seit || 0, gel: str(f.gel), gelOrg: str(f.gelOrg, 60), blPol: str(f.blPol), blSan: str(f.blSan), bl: str(f.bl), blStv: str(f.blStv), blFu: arr4(f.blFu), ab, upd: +f.upd || 0, by: str(f.by, 160),
       ...(ohneFassungen ? { nr: +f.nr || 0, was: str(f.was, 2000) } : { fassungen: (Array.isArray(f.fassungen) ? f.fassungen : []).slice(-60).map(x => clean(x, true)) }) };
   }
   /* Jede gespeicherte Fassung bleibt als eigener Stand (Bastian 2026-12-23: «1 Stunde später kommt ein Abschnitt dazu»),
@@ -321,8 +321,16 @@
     if ((T.so && T.so.off) || (inl && inl.fid === id)) return `<div class="r so leer${T.so && T.so.off ? ' off' : ''}"><small>Stabsoffizier</small>${wert('', id)}</div>`;
     return may1() ? `<div class="r so opt">${wert('', id, 'Stabsoffizier (freiwillig)')}</div>` : '';
   }
+  /* Zweiter Atemschutzüberwacher (Bastian 2027-01-01 «zweite Atemschutzüberwacher fehlt als Option»): freiwilliges Feld unter dem Offizier.
+     Gespeichert in fuehrung.asue2 (nicht in einer Login-Funktion ASÜ 1/2: die würde die feste Zeile «Atemschutzüberwacher» verdrängen). */
+  const ASUE2 = 'asue2:';
+  function mitAsue2(rest, f, m) {
+    const ue = rest.filter(x => atemStufe(x) === 901);
+    if (ue.length !== 1 || (!m && !f.asue2)) return rest;
+    return [...rest, { id: ASUE2, kurz: 'Atemschutzüberwacher 2', name: '', stufe: 901, n: f.asue2 || '' }];
+  }
   function org1(L, elN, f, fuss) {
-    const T = teile(L), R = reihen(T.rest), V = (f && f.vb) || [];
+    const T = teile(L), R = reihen(mitAsue2(T.rest, f, may1())), V = (f && f.vb) || [];
     const stv = T.stv.map(x => `<div class="sv${zu(x, x.n)}"><small>${esc(x.name || 'Stellvertretung')}</small>${wert(x.n, x.id)}</div>`).join('');
     const k = x => `<div class="fwfo-k${zu(x, x.n)}"><small>${titel(x)}</small>${wert(x.n, x.id)}</div>`;
     // Unter der Einsatzleitung zwei eigene Linien: Verantwortungsbereiche (links) und Atemschutz (Offizier → Überwacher)
@@ -409,7 +417,7 @@
   function vorschlag() {
     const L = fkt(), T = teile(L), f = clean(O.get()), nm = x => (x && x.n) || '', fu = T.fu.filter(x => !istSo(x)).map(nm);
     const el = nm(T.el) || O.el() || '', stv = T.stv.map(nm).find(Boolean) || '';
-    const atem = reihen(T.rest).flat().filter(x => x.n && atemStufe(x)).map(x => ({ id: uid(), name: atemStufe(x) === 900 ? 'Atemschutzoffizier' : 'Atemschutzüberwacher', n: x.n }));
+    const atem = reihen(mitAsue2(T.rest, f, false)).flat().filter(x => x.n && atemStufe(x)).map(x => ({ id: uid(), name: atemStufe(x) === 900 ? 'Atemschutzoffizier' : 'Atemschutzüberwacher', n: x.n }));
     const org = (O.org && O.org()) || '';
     const ab = [{ id: uid(), name: org, ao: el, stv: [''], fu: [fu[0] || '', fu[1] || ''], vb: [...f.vb.map(v => ({ ...v })), ...atem] }];
     nachbarn().forEach(n => { if (n.toLowerCase() !== org.toLowerCase()) ab.push({ id: uid(), name: n, ao: '', stv: [''], fu: ['', ''], vb: [] }); });
@@ -495,7 +503,9 @@
       render(); O.msg('Gespeichert'); return;
     }
     if (!v) { render(); return; }
-    if (fid === 'so:') {
+    if (fid === ASUE2) {
+      if (v !== f.asue2) { O.put({ ...f, asue2: v, upd: Date.now(), by }); if (O.entry) O.entry(`Führung mit Einsatzleiter: Atemschutzüberwacher 2 ${v}${f.asue2 ? ` (bisher ${f.asue2})` : ''}`); }
+    } else if (fid === 'so:') {
       if (v !== f.stabOf) { O.put({ ...f, stabOf: v, upd: Date.now(), by }); if (O.entry) O.entry(`Führung mit Einsatzleiter: Stabsoffizier ${v}${f.stabOf ? ` (bisher ${f.stabOf})` : ''}`); }
     } else if (fid.startsWith('vb:')) {
       const a = f.vb.find(x => x.id === fid.slice(3));
@@ -690,7 +700,7 @@
         const x = L.find(y => y.id === id); if (x) { if (!x.n) x.n = n; } else if (!L.some(y => y.n && atemStufe(y) === (id === 'x_aso' ? 900 : 901))) L.push({ id, kurz, name: '', stufe: 99, n }); }); }
     const f = clean((j && j.fuehrung) || {}), T = teile(L), voll = x => x && x.n;
     return { el: (T.el && T.el.n) || (j && j.el) || '', stv: T.stv.filter(voll), so: (T.so && T.so.n) || f.stabOf || '', fu: T.fu.filter(voll),
-      rest: reihen(T.rest.filter(voll)), vb: f.vb.filter(v => v.n || v.name) };
+      rest: reihen(mitAsue2(T.rest, f, false).filter(voll)), vb: f.vb.filter(v => v.n || v.name) };
   }
   const leer1 = d => !d || !(d.el || d.stv.length || d.so || d.fu.length || d.rest.length || d.vb.length);
   function k1Zeichnen(d, g) {
