@@ -154,13 +154,26 @@
 .fwfo-wahl button b{font:700 23px/1.1 "Barlow Condensed",sans-serif}
 .fwfo-wahl button span{font-size:15px;line-height:1.3;color:var(--mute,#5b6166);font-weight:500}
 .fwfo-wahl button small{font-size:12.5px;font-weight:800;letter-spacing:.04em;color:var(--mute,#5b6166)}
-.fwfo-wahl button.on{border-color:var(--fo);box-shadow:0 0 0 1px var(--fo) inset}
-.fwfo-wahl button.on small{color:#fff;background:var(--fo);border-radius:6px;padding:2px 7px}
+.fwfo-wahl button:not(.on){background:var(--bg2,#f4f3f1);opacity:.72}
+.fwfo-wahl button.on{background:var(--fo);border-color:var(--fo);color:#fff;opacity:1}
+.fwfo-wahl button.on b,.fwfo-wahl button.on span{color:#fff}
+.fwfo-wahl button.on small{color:var(--fo);background:#fff;border-radius:6px;padding:2px 8px}
 .fwfo-wahl button:disabled{opacity:1;cursor:default}
 .fwfo-wahl button:not(.on):not(:disabled){cursor:pointer}
 .fwfo-lv.fk .fwfo-k{border-color:var(--fo)}
+.fwfo-lv.fk .fwfo-k.voll{border-width:3px}
+.fwfo-k.voll>b,.fwfo-k .voll>b{font-weight:800}
+.fwfo-lv.fk .fwfo-k.leer{background:#efede9;border:2px dashed #a9a39a}.fwfo-k.leer>small{color:#7a7f84}
+.fwfo-k .sv.leer,.fwfo-k .r1.leer,.fwfo-stab .r.leer{background:#efede9;border:1px dashed #a9a39a;border-radius:8px;padding:4px 8px}
+.fwfo-stab .r{padding:2px 8px;border:1px solid transparent}
+.fwfo-add{all:unset;cursor:pointer;display:block;min-height:32px;line-height:32px;color:var(--fo);font-weight:700;font-size:16px}
+.fwfo-add:focus-visible{outline:2px solid var(--fo);outline-offset:2px;border-radius:4px}
+.fwfo .off{animation:fwfoBl 2.4s ease-in-out infinite;border-color:#d9a400 !important;border-style:solid !important}
+@keyframes fwfoBl{0%,100%{background:#efede9}50%{background:#ffe27a}}
+@media (prefers-reduced-motion:reduce){.fwfo .off{animation:none;background:#ffe9a0}}
 /* Verantwortungsbereich: gleiche Farbe wie VB-Atemschutz in der Atemschutzüberwachung (blau #1557c0, Bastian 2027-01-01) */
-.fwfo-lv.fk .fwfo-k.vb{background:#1557c0;border-color:#1557c0;color:#fff}.fwfo-k.vb>small,.fwfo-k.vb>b,.fwfo-k.vb .lee{color:#fff}.fwfo-k.vb .lee{opacity:.8}
+.fwfo-lv.fk .fwfo-k.vb{background:#1557c0;border:3px solid #1557c0;color:#fff}.fwfo-k.vb>small,.fwfo-k.vb>b{color:#fff}
+.fwfo-lv.fk .fwfo-k.vb.leer{background:#e6edf9;border:2px dashed #1557c0}.fwfo-k.vb.leer>small,.fwfo-k.vb.leer .fwfo-add,.fwfo-k.vb.leer .lee{color:#1557c0}
 .fwfo-ed .fwfo-a[data-v]{border-color:#1557c0}
 .fwfo-zwei{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 .fwfo-zwei>.fwfo-sp{position:relative;padding-top:18px}
@@ -214,7 +227,7 @@
   /* Die zwei Kacheln oben (Bastian 2027-01-01). Die geltende ist markiert; die andere antippen = wechseln (nur mit Recht) */
   function wahl(f, may) {
     const k = (n, on, t, sub, zu) => `<button type="button" data-fo="k${n}" aria-pressed="${on}"${on ? ' class="on"' : ''}${!may || on ? ' disabled' : ''}>
-      <small>${on ? 'GILT JETZT' + zu : n === 1 ? 'STANDARD' : 'BEI FÜHRUNGSWECHSEL'}</small><b>${t}</b><span>${sub}</span></button>`;
+      <small>${on ? '✓ GILT JETZT' + zu : n === 1 ? 'STANDARD' : 'BEI FÜHRUNGSWECHSEL'}</small><b>${t}</b><span>${sub}</span></button>`;
     return `<div class="fwfo-wahl" role="group" aria-label="Art der Führung">
       ${k(1, !f.aktiv, 'Führung mit Einsatzleiter', 'Standard bei jedem Einsatz: Einsatzleitung, Führungsunterstützung, Atemschutz, Verantwortungsbereiche', '')}
       ${k(2, f.aktiv, 'Führen mit Bereichsleitung und Abschnitten', 'Gesamteinsatzleiter, Bereichsleiter Feuerwehr, Abschnitte mit Abschnittsoffizieren', f.seit ? ' · AB ' + hm(f.seit) : '')}</div>`;
@@ -228,8 +241,9 @@
     const last = x => x && x.namen && x.namen.length ? x.namen[x.namen.length - 1].n : '';
     // Atemschutz-Funktionen der Logins nur, wenn im Einsatz benutzt – sonst stehen die festen Zeilen «Atemschutzüberwacher/-offizier» da (wie im Feld)
     const atem = d => /atemschutz/i.test(d.name || '') || /^as/i.test(String(d.kurz || '').replace(/\s/g, ''));
-    const out = D.filter(d => !atem(d) || L.some(y => y.id === d.id)).map(d => { const x = L.find(y => y.id === d.id); return { id: d.id, kurz: d.kurz || d.id, name: d.name || '', stufe: +d.stufe || 9, n: last(x) }; });
-    L.forEach(x => { if (!out.some(y => y.id === x.id)) out.push({ id: x.id, kurz: x.kurz, name: x.name || '', stufe: x.fest ? 99 : 50, n: last(x) }); });
+    const off = x => !!(x && window.FWFkt && FWFkt.offen(x));   // auf einem Gerät gewählt, Name fehlt
+    const out = D.filter(d => !atem(d) || L.some(y => y.id === d.id)).map(d => { const x = L.find(y => y.id === d.id); return { id: d.id, kurz: d.kurz || d.id, name: d.name || '', stufe: +d.stufe || 9, n: last(x), off: off(x) }; });
+    L.forEach(x => { if (!out.some(y => y.id === x.id)) out.push({ id: x.id, kurz: x.kurz, name: x.name || '', stufe: x.fest ? 99 : 50, n: last(x), off: off(x) }); });
     return out.sort((a, b) => a.stufe - b.stufe);
   }
   /* Atemschutz (Bastian 2027-01-01): Atemschutzoffizier untersteht dem Einsatzleiter, ihm untersteht der Atemschutzüberwacher → je eine eigene Reihe */
@@ -243,18 +257,23 @@
   const istFu = x => x && (nk(x).startsWith('fu') || /führungsunterstützung/i.test(x.name || ''));
   const teile = L => { const el = L.find(istEl), stv = L.filter(x => x !== el && istStv(x)), fu = L.filter(x => x !== el && !istStv(x) && istFu(x));
     return { el, stv, fu, rest: L.filter(x => x !== el && !stv.includes(x) && !fu.includes(x)) }; };
+  /* Ausgefüllt = kräftig; leer = grau gestrichelt mit «＋ Name zuordnen»; gelb blinkend nur, wenn die Funktion auf einem Gerät
+     gewählt ist, der Name aber fehlt (wie im Feld «Namen zu Funktionen»). Bastian 2027-01-01 */
+  const may1 = () => !!(O && O.fkt && O.may() && !O.closed());
+  const wert = (v, id) => v ? `<b>${esc(v)}</b>` : may1() ? `<button type="button" class="fwfo-add" data-fo="edit1" data-fid="${esc(id)}">＋ Name zuordnen</button>` : '<b class="lee">nicht bestimmt</b>';
+  const zu = (x, v) => v ? ' voll' : ' leer' + (x && x.off ? ' off' : '');
   function org1(L, elN, f) {
     const T = teile(L), R = reihen(T.rest), V = (f && f.vb) || [];
-    const stv = T.stv.length ? T.stv.map(x => `<div class="sv"><small>${esc(x.name || 'Stellvertretung')}</small>${x.n ? `<b>${esc(x.n)}</b>` : '<b class="lee">nicht bestimmt</b>'}</div>`).join('') : '';
-    const k = x => `<div class="fwfo-k"><small>${titel(x)}</small>${nm(x.n)}</div>`;
-    // Unter der Einsatzleitung zwei eigene Linien: Atemschutz (Offizier → Überwacher) und die Verantwortungsbereiche
+    const stv = T.stv.map(x => `<div class="sv${zu(x, x.n)}"><small>${esc(x.name || 'Stellvertretung')}</small>${wert(x.n, x.id)}</div>`).join('');
+    const k = x => `<div class="fwfo-k${zu(x, x.n)}"><small>${titel(x)}</small>${wert(x.n, x.id)}</div>`;
+    // Unter der Einsatzleitung zwei eigene Linien: Verantwortungsbereiche (links) und Atemschutz (Offizier → Überwacher)
     const atem = R.length ? `<div class="fwfo-sp">${R.map((r, i) => `${i ? '<div class="fwfo-stem"></div>' : ''}<div class="fwfo-lv fk">${r.map(k).join('')}</div>`).join('')}</div>` : '';
-    const vbs = V.length ? `<div class="fwfo-sp"><div class="fwfo-vbt">Verantwortungsbereiche</div><div class="fwfo-lv fk">${V.map(v => `<div class="fwfo-k vb"><small>${esc(v.name || 'Verantwortungsbereich')}</small>${nm(v.n)}</div>`).join('')}</div></div>` : '';
-    const zwei = atem && vbs;
+    const vbs = V.length ? `<div class="fwfo-sp"><div class="fwfo-vbt">Verantwortungsbereiche</div><div class="fwfo-lv fk">${V.map(v => `<div class="fwfo-k vb${v.n ? ' voll' : ' leer'}"><small>${esc(v.name || 'Verantwortungsbereich')}</small>${wert(v.n, 'vb:' + v.id)}</div>`).join('')}</div></div>` : '';
+    const zwei = atem && vbs, el = T.el;
     return `<div class="fwfo-org" role="tree" aria-label="Führung mit Einsatzleitung">
       <div class="fwfo-lv e1">
-        <div class="c"><div class="fwfo-k el"><small>Einsatzleitung</small><div class="r1"><small>Einsatzleiter</small>${nm(elN)}</div>${stv}</div>${atem || vbs ? '<div class="fwfo-stem"></div>' : ''}</div>
-        ${T.fu.length ? `<div class="fwfo-stab"><small>Stab · Führungsunterstützung</small>${T.fu.map(x => `<div class="r"><small>${esc(x.kurz)}</small>${x.n ? `<b>${esc(x.n)}</b>` : '<b class="lee">nicht bestimmt</b>'}</div>`).join('')}</div>` : ''}</div>
+        <div class="c"><div class="fwfo-k el"><small>Einsatzleitung</small><div class="r1${zu(el, elN)}"><small>Einsatzleiter</small>${wert(elN, el ? el.id : 'el')}</div>${stv}</div>${atem || vbs ? '<div class="fwfo-stem"></div>' : ''}</div>
+        ${T.fu.length ? `<div class="fwfo-stab"><small>Stab · Führungsunterstützung</small>${T.fu.map(x => `<div class="r${zu(x, x.n)}"><small>${esc(x.kurz)}</small>${wert(x.n, x.id)}</div>`).join('')}</div>` : ''}</div>
       ${zwei ? `<div class="fwfo-bar2" style="margin:0 25%"></div><div class="fwfo-zwei">${vbs}${atem}</div>` : atem || vbs}
       ${!O.fkt ? '<p class="fwfo-hint" style="text-align:center;margin-top:12px">Die Funktionen werden geladen …</p>' : ''}</div>`;
   }
@@ -365,7 +384,11 @@
       L.forEach(x => { ed.n[x.id] = ed.o[x.id] = x.n || ''; });
       if (!el) ed.n.el = ed.o.el = O.el() || '';
       else if (!ed.n[el.id]) ed.n[el.id] = ed.o[el.id] = O.el() || '';
-      render(); const first = box.querySelector('input'); if (first) first.focus(); return;
+      render();
+      // «＋ Name zuordnen» an einem Kasten: gleich in dieses Feld
+      const fid = b.dataset.fid || '', vi = fid.startsWith('vb:') ? ed.vb.findIndex(v => v.id === fid.slice(3)) : -1;
+      const ziel = vi >= 0 ? box.querySelector(`[data-v="${vi}"] input[data-vk="n"]`) : fid ? [...box.querySelectorAll('input[data-id]')].find(i => i.dataset.id === fid) : null;
+      const first = ziel || box.querySelector('input'); if (first) { first.focus(); if (ziel) first.scrollIntoView({ block: 'center' }); } return;
     }
     if (ed && ed.m === 1 && act === 'vb') { ed.vb.push({ id: uid(), name: '', n: '' }); render(); const l = box.querySelectorAll('[data-v] input[data-vk="name"]'); if (l.length) l[l.length - 1].focus(); return; }
     if (ed && ed.m === 1 && act === 'vbweg') { const c = b.closest('[data-v]'), v = c && ed.vb[+c.dataset.v]; if (!v) return;
