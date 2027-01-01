@@ -1,7 +1,7 @@
 /* Zugangsblatt (Bastian 2027-01-01: «Ein Blatt PDF zum Versenden, wenn ich einen Demozugang vergebe oder ein privates Login.
    Darauf die Logindaten und eine Anleitung. Am besten beim Profil direkt anklicken zum Erstellen und PDF senden oder das Outlook öffnet»).
    Eine Seite A4 hoch: Name, Art des Logins, Adresse der Startseite + QR-Code, E-Mail, Passwort, Anleitung in Schritten,
-   beim Demozugang ein Kasten mit den Regeln (türkis, wie der Rahmen in den Apps).
+   beim Demozugang ein Kasten mit den Regeln (türkis, wie der Knopf «DEMOZUGANG» in den Apps).
 
    Das Passwort ist nirgends gespeichert (Firebase gibt es nicht heraus): direkt nach dem Anlegen ist es vorbelegt,
    später trägt man es von Hand ein oder lässt das Feld leer – dann steht auf dem Blatt, dass eine E-Mail zum Passwort-Setzen kommt.
@@ -90,7 +90,7 @@ const KURZ = {
 const DEMO_TEXT = [
   'Du siehst alles echt und darfst alles ausprobieren, auch die Einstellungen.',
   'Im System wird nichts gespeichert: Deine Änderungen bleiben nur auf deinem Gerät. Die echten Daten der Feuerwehr bleiben unverändert.',
-  'Du erkennst den Demozugang am türkisen Rahmen und am Knopf «DEMOZUGANG» oben. Dort löscht «Meine Änderungen löschen» alles, was du ausprobiert hast.',
+  'Du erkennst den Demozugang am Knopf «DEMOZUGANG» oben. Dort löscht «Meine Änderungen löschen» alles, was du ausprobiert hast.',
   'Fehler gefunden oder eine Idee? Oben in jeder App auf «Meldung» tippen, die Stelle einzeichnen und kurz beschreiben. Die Meldung kommt direkt beim Administrator an.'
 ];
 
