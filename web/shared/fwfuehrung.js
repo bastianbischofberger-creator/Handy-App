@@ -533,9 +533,26 @@
 
   /* PDF des Organigramms, A4 quer (braucht window.jspdf). meta: { title, ort, org } → ArrayBuffer.
      Viele Abschnitte: 5 pro Reihe, weitere Reihen und Seiten nach Bedarf (Kopf mit Einsatz, Adresse und Stand auf jeder Seite). */
+  /* Format (Bastian 2027-01-01 «Druckfunktion mit Formatwahl»): A4, A3 oder A1 quer. Gezeichnet wird immer auf 297 × 210 mm,
+     grössere Formate sind dieselbe Seite vergrössert (A-Formate haben alle dasselbe Seitenverhältnis). */
+  const FORMATE = ['a4', 'a3', 'a1'];
+  function neuDoc(fmt) {
+    const f = FORMATE.includes(String(fmt || '').toLowerCase()) ? String(fmt).toLowerCase() : 'a4';
+    const doc = new window.jspdf.jsPDF({ unit: 'mm', format: f, orientation: 'landscape' }), k = doc.internal.pageSize.getWidth() / 297, n = v => typeof v === 'number' ? v * k : v;
+    if (k === 1) return doc;
+    return new Proxy(doc, { get(t, key) {
+      if (key === 'text') return (x, a, b, o) => t.text(x, a * k, b * k, o);
+      if (key === 'setFontSize') return z => t.setFontSize(z * k);
+      if (key === 'setLineWidth') return w => t.setLineWidth(w * k);
+      if (key === 'line' || key === 'rect' || key === 'roundedRect') return (...a) => t[key](...a.map(n));
+      if (key === 'addImage') return (img, ty, x, y, w, h) => t.addImage(img, ty, x * k, y * k, w * k, h * k);
+      if (key === 'splitTextToSize') return (x, w, o) => t.splitTextToSize(x, w * k, o);
+      if (key === 'setLineDashPattern') return (a, ph) => t.setLineDashPattern((a || []).map(n), ph * k);
+      const v = t[key]; return typeof v === 'function' ? v.bind(t) : v; } });
+  }
   function pdf(f, meta) {
-    const c = { ...clean(f), nr: +(f && f.nr) || 0 }, M = meta || {}, doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
-    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), X = 12;
+    const c = { ...clean(f), nr: +(f && f.nr) || 0 }, M = meta || {}, doc = neuDoc(M.format);
+    const W = 297, H = 210, X = 12;
     const cl = t => String(t ?? '').replace(/[–—]/g, '-').replace(/[«»]/g, '"').replace(/[^\x20-\x7E\xA0-\xFF\n]/g, '');
     const now = new Date(), stand = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} ${hm(now)}`;
     const RED = '#c8102e', BLUE = '#23407a', GREY = '#5b6166', INK = '#16181a';
@@ -549,12 +566,12 @@
       doc.setFillColor(RED); doc.rect(0, 0, W, 17, 'F');
       let tx = X; if (logo) { try { doc.addImage(logo, 'PNG', X, 1.5, 13.5, 14); tx = X + 17; } catch (e) {} }
       doc.setTextColor('#ffffff'); doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
-      doc.text(cl('Führungsstruktur' + (c.nr ? ' - Fassung ' + c.nr : '') + (fort ? ' (Fortsetzung)' : '')), tx, 11);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(cl((c.gilt || c.seit ? 'Gilt ab ' + dmyhm(c.gilt || c.seit) + '   -   ' : '') + 'Stand ' + stand), W - X, 11, { align: 'right' });
+      doc.text(cl((M.kopf || 'Führungsstruktur' + (c.nr ? ' - Fassung ' + c.nr : '')) + (fort ? ' (Fortsetzung)' : '')), tx, 11);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.text(cl((!M.k1 && (c.gilt || c.seit) ? 'Gilt ab ' + dmyhm(c.gilt || c.seit) + '   -   ' : '') + 'Stand ' + stand), W - X, 11, { align: 'right' });
       doc.setTextColor(INK); doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5);
       doc.text(doc.splitTextToSize(cl(M.title || 'Einsatz'), W - 2 * X)[0], X, 25);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(GREY);
-      const z = [M.ort, c.nr ? 'Fassung ' + c.nr : '', c.seit ? 'Führungswechsel gilt ab ' + dmyhm(c.seit) : '', c.gilt && c.gilt !== c.seit ? (c.nr ? 'diese Fassung gilt ab ' : 'letzte Änderung gilt ab ') + dmyhm(c.gilt) : '', M.org].filter(Boolean).join('  -  ');
+      const z = M.k1 ? [M.ort, 'Führung mit Einsatzleiter', M.org].filter(Boolean).join('  -  ') : [M.ort, c.nr ? 'Fassung ' + c.nr : '', c.seit ? 'Führungswechsel gilt ab ' + dmyhm(c.seit) : '', c.gilt && c.gilt !== c.seit ? (c.nr ? 'diese Fassung gilt ab ' : 'letzte Änderung gilt ab ') + dmyhm(c.gilt) : '', M.org].filter(Boolean).join('  -  ');
       if (z) doc.text(doc.splitTextToSize(cl(z), W - 2 * X)[0], X, 30.5);
       doc.setFontSize(8); doc.text(cl(`${M.org || 'Feuerwehr'} - Führungsstruktur - Stand ${stand} - Seite ${seite}`), W / 2, H - 6, { align: 'center' });
       return 37;
@@ -573,6 +590,7 @@
     const linie = (x1, y1, x2, y2) => { doc.setDrawColor(BLUE); doc.setLineWidth(0.7); doc.line(x1, y1, x2, y2); };
 
     let y = kopf(false);
+    if (M.k1) { k1Zeichnen(M.k1, { doc, W, H, X, kasten, P, linie, kopf, y, BLUE, RED, GREY }); return doc.output('arraybuffer'); }
     // Gesamteinsatzleiter
     const gw = 96, gz = P('Gesamteinsatzleiter' + (c.gelOrg ? ' - ' + c.gelOrg : ''), c.gel), gh = kasten(0, 0, gw, gz, BLUE, 0.6, false);
     kasten((W - gw) / 2, y, gw, gz, BLUE, 0.6); y += gh;
@@ -604,6 +622,63 @@
     return doc.output('arraybuffer');
   }
 
+  /* Kachel 1 «Führung mit Einsatzleiter» als PDF (Bastian 2027-01-01 «Organigramm in den Einsatzdokumenten»): nur ausgefüllte Felder.
+     j = Journal-Dokument (fktNamen, el, fuehrung.vb / stabOf); L = Liste der Funktionen aus der App (sonst aus FWFkt.liste(j)). */
+  function daten1(j, L, atem) {
+    const last = x => x && x.namen && x.namen.length ? x.namen[x.namen.length - 1].n : '';
+    if (!L) { let D = []; try { D = window.FWZugriff && FWZugriff.fktListe ? FWZugriff.fktListe() : []; } catch (e) {}
+      let X = []; try { X = window.FWFkt && FWFkt.liste ? FWFkt.liste(j || {}) : []; } catch (e) {}
+      L = X.map(x => { const d = D.find(y => y.id === x.id) || {}; return { id: x.id, kurz: x.kurz || x.id, name: x.name || d.name || '', stufe: +d.stufe || (x.fest ? 99 : 50), n: last(x) }; });
+      // Einsatzarchiv: Atemschutz-Namen auch aus der Atemschutz-App (einsaetze/{id}.aso/.asue), falls nicht gespiegelt
+      if (atem) [['x_aso', 'Atemschutzoffizier', atem.aso], ['x_asue', 'Atemschutzüberwacher', atem.asue]].forEach(([id, kurz, n]) => { n = String(n || '').trim(); if (!n) return;
+        const x = L.find(y => y.id === id); if (x) { if (!x.n) x.n = n; } else if (!L.some(y => y.n && atemStufe(y) === (id === 'x_aso' ? 900 : 901))) L.push({ id, kurz, name: '', stufe: 99, n }); }); }
+    const f = clean((j && j.fuehrung) || {}), T = teile(L), voll = x => x && x.n;
+    return { el: (T.el && T.el.n) || (j && j.el) || '', stv: T.stv.filter(voll), so: (T.so && T.so.n) || f.stabOf || '', fu: T.fu.filter(voll),
+      rest: reihen(T.rest.filter(voll)), vb: f.vb.filter(v => v.n || v.name) };
+  }
+  const leer1 = d => !d || !(d.el || d.stv.length || d.so || d.fu.length || d.rest.length || d.vb.length);
+  function k1Zeichnen(d, g) {
+    const { doc, W, H, X, kasten, P, linie, kopf, BLUE, RED, GREY } = g; let y = g.y;
+    const zl = (rolle, n) => [{ t: rolle.toUpperCase(), size: 8, bold: true, col: GREY, gap: 0.8 }, { t: n, size: 11.5, bold: true }];
+    // Einsatzleitung (rot) in der Mitte, Stab rechts daneben (Stablinie gestrichelt)
+    const ew = 92, ez = [{ t: 'EINSATZLEITUNG', size: 9, bold: true, col: RED, gap: 1.2 }, ...zl('Einsatzleiter', d.el || 'nicht bestimmt'), ...d.stv.flatMap(x => zl(x.name || 'Stellvertretung', x.n))];
+    const sz = [{ t: 'STAB - FÜHRUNGSUNTERSTÜTZUNG', size: 9, bold: true, col: BLUE, gap: 1.2 }, ...(d.so ? zl('Stabsoffizier', d.so) : []), ...d.fu.flatMap(x => zl(x.kurz, x.n))];
+    const stab = sz.length > 1, ex = (W - ew) / 2, sw = 78, sx = Math.min(W - X - sw, ex + ew + 14);
+    const eh = kasten(0, 0, ew, ez, RED, 1, false), sh = stab ? kasten(0, 0, sw, sz, BLUE, 0.6, false) : 0;
+    kasten(ex, y, ew, ez, RED, 1);
+    if (stab) { doc.setLineDashPattern([1.6, 1.2], 0); linie(ex + ew, y + 10, sx, y + 10); doc.setLineDashPattern([], 0); kasten(sx, y, sw, sz, BLUE, 0.6); }
+    const links = d.vb.map(v => [{ t: (v.name || 'Verantwortungsbereich').toUpperCase(), size: 8.5, bold: true, col: BLUE, gap: 1 }, { t: v.n || 'nicht bestimmt', size: 12, bold: !!v.n, col: v.n ? undefined : GREY }]);
+    const rechts = d.rest.map(r => r.map(x => [{ t: (x.name && x.name !== x.kurz ? x.name : x.kurz).toUpperCase(), size: 8.5, bold: true, col: GREY, gap: 1 }, { t: x.n, size: 12, bold: true }]));
+    let yb = y + Math.max(eh, stab ? Math.min(sh, eh + 8) : 0);
+    if (!links.length && !rechts.length) return;
+    const col2 = links.length && rechts.length, cw = col2 ? (W - 2 * X - 10) / 2 : W - 2 * X, cx = [X, col2 ? X + cw + 10 : X];
+    const mid = i => cx[i] + cw / 2;
+    linie(W / 2, y + eh, W / 2, yb + 6); yb += 6;
+    if (col2) { linie(mid(0), yb, mid(1), yb); linie(mid(0), yb, mid(0), yb + 5); linie(mid(1), yb, mid(1), yb + 5); }
+    else linie(W / 2, yb, W / 2, yb + 5);
+    yb += 5;
+    // Spalte: Kästen in Reihen (VB bis 3 nebeneinander; Atemschutz: je Stufe eine Reihe, Offizier über Überwacher)
+    const spalte = (i, reihen, rand, titel) => {
+      let yy = yb; const gap = 4;
+      if (titel) { doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(BLUE); doc.text(titel, mid(i), yy + 3, { align: 'center' }); yy += 6; }
+      reihen.forEach((r, ri) => {
+        const n = r.length, bw = Math.min(70, (cw - (n - 1) * gap) / n), off = cx[i] + (cw - (n * bw + (n - 1) * gap)) / 2;
+        const rh = Math.max(...r.map(z => kasten(0, 0, bw, z, rand, 0.6, false)));
+        if (yy + rh > H - 12) { yy = kopf(true); }
+        if (ri && !titel) { linie(mid(i), yy - gap, mid(i), yy); }
+        r.forEach((z, k) => kasten(off + k * (bw + gap), yy, bw, z, rand, 0.6));
+        yy += rh + gap;
+      });
+    };
+    const vbR = []; for (let k = 0; k < links.length; k += 3) vbR.push(links.slice(k, k + 3));
+    if (links.length) spalte(0, vbR, '#1557c0', 'VERANTWORTUNGSBEREICHE');
+    if (rechts.length) spalte(col2 ? 1 : 0, rechts, BLUE, '');
+  }
+  function pdf1(j, meta, L, atem) {
+    const d = daten1(j, L, atem);
+    return pdf({}, { ...(meta || {}), kopf: 'Führungsstruktur - Führung mit Einsatzleiter', k1: d });
+  }
+
   function mount(el, o) {
     addCss(); O = o;
     if (box !== el) { box = el; ed = null; el.addEventListener('input', onInput); el.addEventListener('click', onClick);
@@ -618,5 +693,5 @@
   const reset = () => { ed = null; inl = null; render(); };
   const editing = () => !!ed || !!inl;
 
-  window.FWFuehrung = { diff, fassungen, clean, leer, text, kurz, darf, mount, render, reset, editing, pdf };
+  window.FWFuehrung = { diff, fassungen, clean, leer, text, kurz, darf, mount, render, reset, editing, pdf, pdf1, daten1, leer1, FORMATE, liste1: () => fkt() };
 })();
