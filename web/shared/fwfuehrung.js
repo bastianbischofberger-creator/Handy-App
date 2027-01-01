@@ -3,7 +3,7 @@
    und die Rollen benutzen können (gleiche Daten, gleiche Anzeige).
 
    Daten: im Einsatzjournal-Dokument journale/{Journal-ID}.fuehrung (gleich wie die Mittel, gleiche ID «fw<Zeit>» wie Einsatzleiter):
-     { aktiv: true|false,          // true = Führungswechsel erfolgt (Bereichsleitung + Abschnitte), false = einfache Führung (Einsatzleiter)
+     { aktiv: true|false,          // true = Kachel 2 «Führen mit Bereichsleitung und Abschnitten» (Führungswechsel), false = Kachel 1 «Führung mit Einsatzleiter» (Standard)
        seit: Zeit,                 // ab wann der Führungswechsel gilt (Feld «Gilt ab», vorgeschlagen: jetzt)
        gilt: Zeit,                 // ab wann der aktuelle Stand gilt (letzte Änderung; beim Wechsel = seit)
        gel: 'Name', gelOrg: 'Polizei',   // Gesamteinsatzleiter und seine Organisation: nur «Polizei» (Standard) oder «Feuerwehr»; ältere andere Werte bleiben
@@ -17,6 +17,11 @@
    Journal (Bastian 2026-12-23): massgebend ist, ab wann die Struktur gilt. Beim Speichern ein Eintrag mit Funktionen, Namen und
    «gilt ab HH:MM» (Eintragszeit bleibt die echte); Änderungen gesammelt pro Speichern; auch «Zurück zur einfachen Führung».
    Das Erstellen des PDF wird nicht journalisiert. Optional o.entry(text) beim mount.
+
+   Zwei Kacheln oben (Bastian 2027-01-01): 1 «Führung mit Einsatzleiter» (Standard bei jedem Einsatz, aktiv = false) und
+   2 «Führen mit Bereichsleitung und Abschnitten» (Führungswechsel, aktiv = true). Kachel 1 zeigt das Organigramm der Funktionen
+   (EL, EL Stv., FU 1 …, Atemschutz) mit den Namen aus «Namen zu Funktionen» (journale/{id}.fktNamen) – genau gespiegelt, gespeichert
+   wird über den Baustein shared/fwfkt.js (o.fkt = { alle(), setze(id, name) }), also nichts doppelt.
 
    Einbinden:  FWFuehrung.mount(el, { get: () => fuehrung, put: neu => …speichern…, el: () => 'Einsatzleiter', who, may, closed, msg })
    Text:       FWFuehrung.text(f) → eine Zeile für Journal, PDF oder Kopf (später). */
@@ -141,6 +146,21 @@
 .fwfo-ed .add{align-self:flex-start;min-height:40px;font-size:15px}
 .fwfo-ed .fwfo-a{gap:0;padding:12px 14px}
 .fwfo-ed .neu{border:2px dashed var(--line,#d8d4ce);background:transparent;min-height:120px;font-size:17px}
+.fwfo-wahl{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.fwfo-wahl{grid-template-columns:1fr}}
+.fwfo-wahl button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;text-align:left;min-height:118px;padding:12px 14px;border:3px solid var(--line,#d8d4ce);border-radius:14px;background:var(--card,#fff);color:var(--ink,#16181a);font:inherit}
+.fwfo-wahl button b{font:700 23px/1.1 "Barlow Condensed",sans-serif}
+.fwfo-wahl button span{font-size:15px;line-height:1.3;color:var(--mute,#5b6166);font-weight:500}
+.fwfo-wahl button small{font-size:12.5px;font-weight:800;letter-spacing:.04em;color:var(--mute,#5b6166)}
+.fwfo-wahl button.on{border-color:var(--fo);box-shadow:0 0 0 1px var(--fo) inset}
+.fwfo-wahl button.on small{color:#fff;background:var(--fo);border-radius:6px;padding:2px 7px}
+.fwfo-wahl button:disabled{opacity:1;cursor:default}
+.fwfo-wahl button:not(.on):not(:disabled){cursor:pointer}
+.fwfo-lv.fk .fwfo-k{border-color:var(--fo)}
+.fwfo-k.el{border:3px solid var(--red,#c8102e);flex-basis:360px}.fwfo-k.el>small{color:var(--red,#c8102e)}
+.fwfo-k .qu{display:block;font-size:13px;color:var(--mute,#5b6166);font-weight:500;margin-top:2px}
+.fwfo-fk{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding-top:12px}
+.fwfo-fk .fwfo-k{min-width:0;border-color:var(--fo)}
 .fwfo-bar{position:sticky;bottom:0;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:10px 0 calc(6px + env(safe-area-inset-bottom));background:var(--bg,#efedea)}
 `;
   let css = false;
@@ -167,25 +187,69 @@
       ${x.aktiv && O.pdf ? `<button type="button" data-fo="pdf" data-nr="${x.nr}">PDF</button>` : ''}</li>`).join('')}</ul></section>`;
   }
 
+  /* Die zwei Kacheln oben (Bastian 2027-01-01). Die geltende ist markiert; die andere antippen = wechseln (nur mit Recht) */
+  function wahl(f, may) {
+    const k = (n, on, t, sub, zu) => `<button type="button" data-fo="k${n}" aria-pressed="${on}"${on ? ' class="on"' : ''}${!may || on ? ' disabled' : ''}>
+      <small>${on ? 'GILT JETZT' + zu : n === 1 ? 'STANDARD' : 'BEI FÜHRUNGSWECHSEL'}</small><b>${t}</b><span>${sub}</span></button>`;
+    return `<div class="fwfo-wahl" role="group" aria-label="Art der Führung">
+      ${k(1, !f.aktiv, 'Führung mit Einsatzleiter', 'Standard bei jedem Einsatz: Einsatzleiter, Stellvertretung, Führungsunterstützung, Atemschutz', '')}
+      ${k(2, f.aktiv, 'Führen mit Bereichsleitung und Abschnitten', 'Gesamteinsatzleiter, Bereichsleiter Feuerwehr, Abschnitte mit Abschnittsoffizieren', f.seit ? ' · AB ' + hm(f.seit) : '')}</div>`;
+  }
+  /* Kachel 1: alle Funktionen (Liste der Logins + was im Einsatz vorkommt, gleiche Reihenfolge wie «Namen zu Funktionen») */
+  const istEl = x => x && (window.FWFkt ? FWFkt.istEl(x) : x.id === 'el');
+  function fkt() {
+    if (!O || !O.fkt) return [];
+    let D = [], L = []; try { D = window.FWZugriff && FWZugriff.fktListe ? FWZugriff.fktListe() : []; } catch (e) {}
+    try { L = O.fkt.alle() || []; } catch (e) {}
+    const last = x => x && x.namen && x.namen.length ? x.namen[x.namen.length - 1].n : '';
+    // Atemschutz-Funktionen der Logins nur, wenn im Einsatz benutzt – sonst stehen die festen Zeilen «Atemschutzüberwacher/-offizier» da (wie im Feld)
+    const atem = d => /atemschutz/i.test(d.name || '') || /^as/i.test(String(d.kurz || '').replace(/\s/g, ''));
+    const out = D.filter(d => !atem(d) || L.some(y => y.id === d.id)).map(d => { const x = L.find(y => y.id === d.id); return { id: d.id, kurz: d.kurz || d.id, name: d.name || '', stufe: +d.stufe || 9, n: last(x) }; });
+    L.forEach(x => { if (!out.some(y => y.id === x.id)) out.push({ id: x.id, kurz: x.kurz, name: x.name || '', stufe: x.fest ? 99 : 50, n: last(x) }); });
+    return out.sort((a, b) => a.stufe - b.stufe);
+  }
+  const reihen = L => { const m = new Map(); L.forEach(x => { if (!m.has(x.stufe)) m.set(x.stufe, []); m.get(x.stufe).push(x); }); return [...m.values()]; };
+  const titel = x => x.name && x.name !== x.kurz ? `${esc(x.name)} · ${esc(x.kurz)}` : esc(x.kurz);
+  function org1(L, elN) {
+    const R = reihen(L.filter(x => !istEl(x)));
+    return `<div class="fwfo-org" role="tree" aria-label="Führung mit Einsatzleiter">
+      <div class="fwfo-lv"><div class="fwfo-k el"><small>Einsatzleiter</small>${nm(elN)}</div></div>
+      ${R.map(r => `<div class="fwfo-stem"></div><div class="fwfo-lv fk">${r.map(x => `<div class="fwfo-k"><small>${titel(x)}</small>${nm(x.n)}</div>`).join('')}</div>`).join('')}
+      ${!O.fkt ? '<p class="fwfo-hint" style="text-align:center;margin-top:12px">Die Funktionen werden geladen …</p>' : ''}</div>`;
+  }
+  function renderEd1() {
+    const L = fkt(), P = 'fwfo-pers'; listen();
+    const el = L.find(istEl) || { id: 'el', kurz: 'EL', name: 'Einsatzleiter', n: O.el() }, R = reihen(L.filter(x => x !== el));
+    const feld = x => `<label>${titel(x)}<input data-id="${esc(x.id)}" value="${esc(ed.n[x.id] ?? '')}" placeholder="Name" autocomplete="off" maxlength="60" list="${P}" aria-label="Name für ${esc(x.kurz)}"></label>`;
+    box.innerHTML = `<div class="fwfo fwfo-ed">
+      <div class="fwfo-st einfach"><div><small>NAMEN ZUORDNEN</small><b>Wer hat welche Funktion?</b>
+        <span>Namen eintippen oder aus den Personen der Einstellungen wählen. Gilt genau gleich im Feld «Namen zu Funktionen». Wechselt jemand, bleibt der frühere Name mit Uhrzeit erhalten.</span></div></div>
+      <section><h3>EINSATZLEITER</h3><div class="g"><div class="box fw">${feld(el)}</div></div></section>
+      ${R.map(r => `<section><div class="g">${r.map(x => `<div class="box">${feld(x)}</div>`).join('')}</div></section>`).join('')}
+      <div class="fwfo-bar"><button type="button" data-fo="abbr">Abbrechen</button><button type="button" class="pri" data-fo="save">Speichern</button></div></div>`;
+  }
+
   function render() {
     if (!box || !O) return;
     const f = clean(O.get()), may = O.may() && !O.closed();
     if (ed) return renderEd();
     if (!f.aktiv) {
-      box.innerHTML = `<div class="fwfo">
-        <div class="fwfo-st einfach"><div><small>EINFACHE FÜHRUNG</small><b>Einsatzleiter: ${esc(O.el() || '–')}</b>
-          <span>Bei einem Führungswechsel führt ein Gesamteinsatzleiter. Darunter führt der Bereichsleiter Feuerwehr die Abschnitte mit ihren Abschnittsoffizieren.</span></div>
-          ${may ? '<div class="fwfo-bt" style="flex:0 0 auto"><button type="button" class="pri" data-fo="neu">Führungswechsel erfassen</button></div>' : ''}</div>
+      const L = fkt(), el = L.find(istEl), elN = (el && el.n) || O.el();
+      box.innerHTML = `<div class="fwfo">${wahl(f, may)}
+        <div class="fwfo-st einfach"><div><small>FÜHRUNG MIT EINSATZLEITER</small><b>Einsatzleiter: ${esc(elN || '–')}</b>
+          <span>Die Namen sind genau die gleichen wie im Feld «Namen zu Funktionen» im Einsatzleiter und in der FU. Was du hier zuordnest, steht auch dort.</span></div>
+          ${may && O.fkt ? '<div class="fwfo-bt" style="flex:0 0 auto"><button type="button" class="pri" data-fo="edit1">Namen zuordnen</button></div>' : ''}</div>
         ${!may ? nurSehen() : ''}
+        ${org1(L, elN)}
         ${liste(f)}
-        ${!leer(f) ? '<p class="fwfo-hint">Eine frühere Führungsstruktur ist gespeichert. «Führungswechsel erfassen» übernimmt sie als Vorschlag.</p>' : ''}</div>`;
+        ${!leer(f) ? '<p class="fwfo-hint">Eine frühere Bereichsleitung mit Abschnitten ist gespeichert. Die Kachel «Führen mit Bereichsleitung und Abschnitten» übernimmt sie als Vorschlag.</p>' : ''}</div>`;
       return;
     }
     const neben = (t, v, lr) => v ? `<div class="fwfo-k ne ${lr}"><small>${t}</small>${nm(v)}</div>` : '';
-    box.innerHTML = `<div class="fwfo">
+    box.innerHTML = `<div class="fwfo">${wahl(f, may)}
       <div class="fwfo-st"><div><small>FÜHRUNGSWECHSEL${f.seit ? ' · GILT AB ' + hm(f.seit) : ''}${f.gilt && f.gilt !== f.seit ? ' · LETZTE ÄNDERUNG GILT AB ' + hm(f.gilt) : ''}</small><b>Führungsstruktur mit ${f.ab.length} ${f.ab.length === 1 ? 'Abschnitt' : 'Abschnitten'}</b>
         ${f.upd ? `<span>Zuletzt geändert ${hm(f.upd)}${f.by ? ' · ' + esc(f.by) : ''}</span>` : ''}</div>
-        ${may ? '<div class="fwfo-bt" style="flex:0 0 auto"><button type="button" class="pri" data-fo="edit">Ändern</button><button type="button" data-fo="einfach">Zurück zur einfachen Führung</button></div>' : ''}</div>
+        ${may ? '<div class="fwfo-bt" style="flex:0 0 auto"><button type="button" class="pri" data-fo="edit">Ändern</button><button type="button" data-fo="einfach">Zurück zur Führung mit Einsatzleiter</button></div>' : ''}</div>
       ${!may ? nurSehen() : ''}
       <div class="fwfo-org" role="tree" aria-label="Führungsstruktur">
         <div class="fwfo-lv"><div class="fwfo-k gel"><small>Gesamteinsatzleiter${f.gelOrg ? ' · ' + esc(f.gelOrg) : ''}</small>${nm(f.gel)}</div></div>
@@ -201,10 +265,11 @@
   }
 
   function renderEd() {
+    if (ed.m === 1) return renderEd1();
     const e = ed, P = 'fwfo-pers';
     listen();
     box.innerHTML = `<div class="fwfo fwfo-ed">
-      <div class="fwfo-st"><div><small>${e.neu ? 'FÜHRUNGSWECHSEL ERFASSEN' : 'FÜHRUNGSORGANISATION ÄNDERN'}</small><b>Wer führt?</b>
+      <div class="fwfo-st"><div><small>${e.neu ? 'FÜHRUNGSWECHSEL ERFASSEN' : 'FÜHRUNGSSTRUKTUR ÄNDERN'}</small><b>Wer führt?</b>
         <span>Namen eintippen oder aus den Personen der Einstellungen wählen. Leere Felder bleiben einfach leer. Beim Speichern kommt ein Eintrag ins Journal.</span></div>
         <label style="flex:0 0 150px;margin:0">${e.neu ? 'Gilt ab' : 'Änderung gilt ab'}<input type="time" data-k="giltAb" value="${esc(e.giltAb)}" aria-label="Gilt ab (Uhrzeit)"></label></div>
       <section><h3>GESAMTEINSATZLEITUNG</h3><div class="g"><div class="box">
@@ -228,6 +293,7 @@
 
   /* Eingaben laufend in den Entwurf übernehmen */
   function onInput(ev) {
+    if (ed && ed.m === 1) { const x = ev.target.closest('input[data-id]'); if (x) ed.n[x.dataset.id] = x.value; return; }
     const i = ev.target.closest('input[data-k], select[data-k]'); if (!i || !ed) return;
     const k = i.dataset.k, card = i.closest('[data-a]');
     if (!card) { ed[k] = i.value; return; }
@@ -239,7 +305,26 @@
     const b = ev.target.closest('[data-fo]'); if (!b || !O) return;
     const act = b.dataset.fo, f = clean(O.get());
     if (act === 'pdf') { const x = f.fassungen.find(y => y.nr === +b.dataset.nr); if (x && O.pdf) O.pdf(x); return; }
-    const card = b.closest('[data-a]'), a = card && ed ? ed.ab.find(x => x.id === card.dataset.a) : null;
+    const card = b.closest('[data-a]'), a = card && ed && ed.ab ? ed.ab.find(x => x.id === card.dataset.a) : null;
+    // Kachel antippen: 2 = Führungswechsel erfassen, 1 = zurück zur Führung mit Einsatzleiter
+    return onAct(act === 'k2' ? (f.aktiv ? '' : 'neu') : act === 'k1' ? (f.aktiv ? 'einfach' : '') : act, b, f, a);
+  }
+  function onAct(act, b, f, a) {
+    if (act === 'edit1') {
+      if (!O.may() || O.closed() || !O.fkt) return;
+      const L = fkt(), el = L.find(istEl); ed = { m: 1, n: {}, o: {} };
+      L.forEach(x => { ed.n[x.id] = ed.o[x.id] = x.n || ''; });
+      if (!el) ed.n.el = ed.o.el = O.el() || '';
+      else if (!ed.n[el.id]) ed.n[el.id] = ed.o[el.id] = O.el() || '';
+      render(); const first = box.querySelector('input'); if (first) first.focus(); return;
+    }
+    if (act === 'save' && ed && ed.m === 1) {
+      const neu = Object.keys(ed.n).map(id => [id, str(ed.n[id], 60)]).filter(([id, v]) => v && v !== str(ed.o[id], 60));
+      ed = null;
+      if (!neu.length) { render(); O.msg('Nichts geändert'); return; }
+      (async () => { for (const [id, v] of neu) { try { await O.fkt.setze(id, v); } catch (e) { console.warn('Name', e); } } render(); O.msg(neu.length === 1 ? 'Name gespeichert' : neu.length + ' Namen gespeichert'); })();
+      return;
+    }
     if (act === 'neu' || act === 'edit') {
       if (!O.may() || O.closed()) return;
       ed = JSON.parse(JSON.stringify(f)); ed.neu = act === 'neu'; if (!ed.gelOrg) ed.gelOrg = 'Polizei'; { const d = new Date(); ed.giltAb = pad(d.getHours()) + ':' + pad(d.getMinutes()); }   // Bastian: Gesamteinsatzleitung = Polizei oder Feuerwehr, in der Regel Polizei
@@ -248,11 +333,11 @@
       render(); const first = box.querySelector('input'); if (first) first.focus(); return;
     }
     if (act === 'einfach') {
-      if (!confirm('Zurück zur einfachen Führung mit Einsatzleiter?\nDie Bereichsleitung und die Abschnitte bleiben gespeichert und lassen sich später wieder übernehmen.')) return;
-      const was = `Zurück zur einfachen Führung, gilt ab ${hm(Date.now())}: Einsatzleiter ${O.el() || '–'}`;
+      if (!confirm('Zurück zur Führung mit Einsatzleiter?\nDie Bereichsleitung und die Abschnitte bleiben gespeichert und lassen sich später wieder übernehmen.')) return;
+      const was = `Zurück zur Führung mit Einsatzleiter, gilt ab ${hm(Date.now())}: Einsatzleiter ${O.el() || '–'}`;
       O.put(mitFassung(f, { ...f, aktiv: false, gilt: Date.now(), upd: Date.now(), by: O.who() }, was));
       if (O.entry) O.entry(was);
-      O.msg('Einfache Führung'); return;
+      O.msg('Führung mit Einsatzleiter'); return;
     }
     if (!ed) return;
     if (act === 'ab') { ed.ab.push({ id: uid(), name: '', ao: '', stv: [''] }); render(); const l = box.querySelectorAll('.fwfo-a[data-a]'); const c = l[l.length - 1]; if (c) { const inp = c.querySelector('input'); if (inp) inp.focus(); } return; }
