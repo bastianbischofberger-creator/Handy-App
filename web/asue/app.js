@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.30.0';
+const VERSION = '3.31.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -646,13 +646,12 @@ function openSettings() {
   $('#sAdmin').hidden = true; $('#bAdmin').hidden = false; $('#sErr').textContent = '';
   f.elements.ton.value = LP.get('mute') ? 'aus' : 'an'; f.elements.bau.value = LP.get('bau') === 'aus' ? 'aus' : 'an';
   segSync();
-  $('#bLogout').hidden = SY.mode !== 'cloud' || !SY.user;
+  // Kein «Abmelden» mehr hier: Abmelden auf der Startseite gilt für alle Apps (Meldung Tester 2026-12-30, Bastian 2027-01-01)
   $('#sInfo').textContent = `Version ${VERSION} · ${SY.mode === 'cloud' ? 'Synchronisation über Firebase' + (SY.user ? ' · angemeldet als ' + SY.user.email : '') : 'Nur lokal (keine Firebase-Konfiguration)'}`;
   $('#dS').showModal();
 }
 $('#fS').addEventListener('submit', e => {
   const f = e.target;
-  if (e.submitter && e.submitter.value === 'logout') { confirmBox('Abmelden?', 'Danach braucht dieses Gerät Internet, um sich wieder anzumelden.', () => BE.logout()); return; }
   if (e.submitter && e.submitter.value !== 'ok') return;
   if ($('#sAdmin').hidden || !may('einstellungen')) { render(); return; }
   const s = { ...S.settings }; delete s.adminPin;   // alte PIN-Funktion (ausgebaut 2026-12-30)
@@ -736,9 +735,9 @@ function renderBau() {
     if (i === egI) h += '<div class="ground"></div>';
   }
   if (egI < 0) h += '<div class="ground"></div>';
-  h += `<div class="zone aus${aussen.length ? ' on' : ''}"><span class="an">${AUSSEN}</span><div class="tm">${aussen.map(t => badge(t)).join('')}</div></div>`;
+  // «Anderer Ort» und «Aussenbereich» in einer Zone (Meldung Tester 2026-12-30, Bastian 2027-01-01); eigener Ort klein beim Trupp
+  h += `<div class="zone aus${aussen.length || other.length ? ' on' : ''}"><span class="an">Aussenbereich / anderer Ort</span><div class="tm">${aussen.map(t => badge(t)).join('')}${other.map(t => badge(t, t.stock)).join('')}</div></div>`;
   if (rready.length) h += `<div class="zone rz">${AXE} Rettungstrupp bereit<div class="tm">${rready.map(t => badge(t)).join('')}</div></div>`;
-  if (other.length) h += `<div class="zone">Anderer Ort<div class="tm">${other.map(t => badge(t, t.stock)).join('')}</div></div>`;
   if (none.length) h += `<div class="zone">Ohne Stockwerk<div class="tm">${none.map(t => badge(t)).join('')}</div></div>`;
   if (ready.length) h += `<div class="zone">Bereit<div class="tm">${ready.map(t => badge(t)).join('')}</div></div>`;
   if (!inside.length && !ready.length && !rready.length) h += '<div class="zone">Noch kein Trupp im Gebäude.</div>';

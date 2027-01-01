@@ -342,11 +342,12 @@
   const ANORD_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 13.5v8M13.5 17.5h8" stroke-linecap="round"/></svg>';
   const EDIT_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg>';
   const GRIP_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 9 9 20M20 15l-5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  /* Stift unten rechts überall am gleichen Platz; Tippfläche (28px) liegt ganz im Abstand unten (32px), überdeckt keine Knöpfe im Feld (Meldung Tester 2026-12-30) */
   /* Aussehen von Griff und Nadel (hier statt in jeder index.html, gilt für Einsatzleiter und Führungsunterstützung) */
   const css = document.createElement('style');
   css.textContent = `.wg>.card[data-h="5"]{grid-row:span 10}.wg>.card[data-h="6"]{grid-row:span 12}
-.wg>.card:not(.zu):has(> .wgz:not([hidden])){padding-bottom:24px}
-.wgz{position:absolute;right:2px;bottom:2px;width:40px;height:30px;padding:0;margin:0;border:0;background:transparent;display:grid;place-items:end;padding:0 6px 4px 0;color:var(--mute);touch-action:none;z-index:6;border-radius:10px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.wg>.card:not(.zu):has(> .wgz:not([hidden])){padding-bottom:32px}
+.wgz{position:absolute;right:2px;bottom:2px;width:40px;height:28px;padding:0;margin:0;border:0;background:transparent;display:grid;place-items:end;padding:0 6px 4px 0;color:var(--mute);touch-action:none;z-index:6;border-radius:10px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .wgz{cursor:pointer;opacity:.6}.wgz:hover{opacity:1;color:var(--ink)}
 .wg>.card.aend .wgz{opacity:1;color:var(--c);background:transparent;cursor:ns-resize}.wg>.card.aend .wgz svg{background:color-mix(in srgb,var(--c) 16%,var(--card,#fff));border-radius:6px;padding:2px}
 .wgAnord{flex:none;width:38px;height:38px;min-height:38px !important;padding:0 !important;display:grid;place-items:center;border-radius:50%;border:2px solid #1557c0 !important;background:#e3edfb !important;color:#1557c0 !important;-webkit-tap-highlight-color:transparent;box-shadow:0 1px 4px rgba(0,0,0,.25)}

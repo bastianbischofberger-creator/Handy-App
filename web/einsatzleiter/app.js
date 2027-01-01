@@ -2,7 +2,7 @@
    Checklisten (nach Stichwort / Alarmstufe, Haken ins Journal), Gebäude aus der Atemschutzüberwachung, Einsatzdokumente (Ort + Stichwort),
    Mittel (Mehrfachereignisse), Journal, Führungsrhythmus, Wind und Wetter.
    Firestore: «el_einsaetze/{fw<Zeit>}» (gleiche ID wie das Einsatzjournal), Einträge in «journale/{id}/eintraege». */
-const VERSION = '1.73.0';
+const VERSION = '1.74.0';
 /* Gleiches Programm für das Dashboard «Führungsunterstützung» (web/fu, <html data-modus="fu">, Bastian 2026-12-23):
    eigene Kachel und eigenes Recht, eigene Feld-Anordnung, eigene Notizen; «Einsatz beenden» können Einsatzleiter und FU. */
 const FU = document.documentElement.dataset.modus === 'fu';
@@ -547,9 +547,10 @@ function renderBau() {
   }
   h += '</div>';
   // Aussenbereich (Bastian 2026-12-30): eigene Zone zwischen Haus und «Bereit», sobald ein Trupp dort ist
-  const aus = inside.filter(t => t.stock === 'Aussenbereich').sort(nr), other = inside.filter(t => t.stock !== 'Aussenbereich' && !fl.includes(t.stock)).sort(nr), ready = vis.filter(t => t.status === 'bereit').sort(nr);
-  if (aus.length) h += `<div class="zone aus">Aussenbereich<div class="tm">${aus.map(tBadge).join('')}</div></div>`;
-  if (other.length) h += `<div class="zone">Anderer Ort / ohne Stockwerk<div class="tm">${other.map(tBadge).join('')}</div></div>`;
+  // Aussenbereich und anderer Ort in einer Zone (Bastian 2027-01-01)
+  const aus = inside.filter(t => t.stock && !fl.includes(t.stock)).sort(nr), none = inside.filter(t => !t.stock).sort(nr), ready = vis.filter(t => t.status === 'bereit').sort(nr);
+  if (aus.length) h += `<div class="zone aus">Aussenbereich / anderer Ort<div class="tm">${aus.map(tBadge).join('')}</div></div>`;
+  if (none.length) h += `<div class="zone">Ohne Stockwerk<div class="tm">${none.map(tBadge).join('')}</div></div>`;
   if (ready.length) h += `<div class="zone">Bereit<div class="tm">${ready.map(tBadge).join('')}</div></div>`;
   el.innerHTML = h;
 }
@@ -806,6 +807,7 @@ $('#plxL').addEventListener('click', e => {
   if (!drin.has(id)) { if ((S.E.plaus || {})[id]) plSet('plaus', id, false); else plSet('plx', id, true); }
   if (ok) (o.docs || []).forEach((_, k) => { if (PLX.sel.has(k) !== isFav(o, k)) favSet(o, k); });
   msg(drin.has(id) ? 'Sterne gesetzt' : 'Plan in den Einsatz geholt'); PLX.id = null; $('#dPlx').close(); });
+const PV_UP = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg>', PV_DN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>';
 function renderDocs() {
   if (!S.E) return; const hits = curPlans(), el = $('#docs');
   // Zuletzt angeschauter Plan dieses Einsatzes: Seite verkleinert im Feld (Bastian 2026-12-22)
@@ -816,7 +818,7 @@ function renderDocs() {
     const key = [po.id, pv.d || 0, pv.page, po.upd, fv, nf, nur].join('|');
     if (el.dataset.pv !== key) {
       el.dataset.pv = key;
-      el.innerHTML = `<div class="pvw"><div class="pvh"><b>${esc(po.name)}${(po.docs || []).length > 1 && po.docs[pv.d || 0] ? ' · ' + esc(po.docs[pv.d || 0].titel || po.docs[pv.d || 0].name) : ''}</b><small id="pvS">Seite ${pv.page}</small><button type="button" class="pvnb" data-pv="prev" aria-label="Zurück blättern">‹</button><button type="button" class="pvnb" data-pv="next" aria-label="Weiter blättern">›</button>${zu || fv ? `<button type="button" class="pvnb pvfs${fv ? ' on' : ''}" data-pv="fav" aria-pressed="${fv}" title="${fv ? 'Favorit für diesen Einsatz – antippen entfernt den Stern' : 'Als Favorit markieren (nur für diesen Einsatz)'}" aria-label="${fv ? 'Stern entfernen' : 'Als Favorit markieren'}">${STAR(fv)}</button>` : ''}${nf ? `<button type="button" class="pvfil${nur ? ' on' : ''}" data-pv="fil" aria-pressed="${!!nur}" title="${nur ? 'Alle PDF zeigen' : 'Nur die Favoriten durchblättern'}">${nur ? `Alle (${nd})` : `★ Favoriten (${nf})`}</button>` : ''}<button type="button" data-pv="x" title="Vorschau schliessen, zurück zur Liste der Pläne">✕ Liste</button></div>
+      el.innerHTML = `<div class="pvw"><div class="pvh"><b>${esc(po.name)}${(po.docs || []).length > 1 && po.docs[pv.d || 0] ? ' · ' + esc(po.docs[pv.d || 0].titel || po.docs[pv.d || 0].name) : ''}</b>${nd > 1 ? `<span class="pvg"><button type="button" class="pvnb" data-pv="dprev" aria-label="Voriges PDF">‹</button><small id="pvSd">PDF</small><button type="button" class="pvnb" data-pv="dnext" aria-label="Nächstes PDF">›</button></span>` : ''}<span class="pvg" id="pvGp" hidden><button type="button" class="pvnb" data-pv="prev" aria-label="Seite zurück">${PV_UP}</button><small id="pvS">Seite ${pv.page}</small><button type="button" class="pvnb" data-pv="next" aria-label="Seite vor">${PV_DN}</button></span>${zu || fv ? `<button type="button" class="pvnb pvfs${fv ? ' on' : ''}" data-pv="fav" aria-pressed="${fv}" title="${fv ? 'Favorit für diesen Einsatz – antippen entfernt den Stern' : 'Als Favorit markieren (nur für diesen Einsatz)'}" aria-label="${fv ? 'Stern entfernen' : 'Als Favorit markieren'}">${STAR(fv)}</button>` : ''}${nf ? `<button type="button" class="pvfil${nur ? ' on' : ''}" data-pv="fil" aria-pressed="${!!nur}" title="${nur ? 'Alle PDF zeigen' : 'Nur die Favoriten durchblättern'}">${nur ? `Alle (${nd})` : `★ Favoriten (${nf})`}</button>` : ''}<button type="button" data-pv="x" title="Vorschau schliessen, zurück zur Liste der Pläne">✕ Liste</button></div>
         <button type="button" class="pvc" data-pv="open" title="Plan gross öffnen"><canvas id="pvC" aria-label="Seite ${pv.page} von ${esc(po.name)}"></canvas><span class="pvl" id="pvL">Seite wird geladen …</span></button></div>`;
       el.classList.add('haspv'); pvDraw();
     }
@@ -843,22 +845,26 @@ $('#docs').addEventListener('click', e => {
     if (!ord.includes(pv.d || 0)) LP.set(pvKey(), JSON.stringify({ id: po.id, d: ord[0], page: 1, t: Date.now() }));   // aktuelles PDF ausgeblendet: erster Favorit
     if (V.o) { delete $('#pvR').dataset.o; pvStrip(V.o); } renderDocs(); }
   if (b.dataset.pv === 'open' && pv) pvOpen(pv.id, pv.page, pv.d || 0);
-  if (b.dataset.pv === 'prev' || b.dataset.pv === 'next') fieldGo(b.dataset.pv === 'next' ? 1 : -1);
+  if (b.dataset.pv === 'prev' || b.dataset.pv === 'next') fieldPage(b.dataset.pv === 'next' ? 1 : -1);
+  if (b.dataset.pv === 'dprev' || b.dataset.pv === 'dnext') fieldPdf(b.dataset.pv === 'dnext' ? 1 : -1);
 });
-/* Im Feld blättern (Bastian 2026-12-22): Seite für Seite, am Ende weiter zum nächsten PDF des Objekts; ‹ › oder wischen */
-async function fieldGo(dir) {
+/* Im Feld blättern (Meldung Tester 2026-12-31, Bastian 2027-01-01): hoch/runter = Seiten im PDF, links/rechts = anderes PDF des Objekts.
+   Wischen links/rechts auf der Vorschau wechselt das PDF (hoch/runter scrollt die Seite wie gewohnt). */
+async function fieldPage(dir) {
   const pv = docPrev(), o = pv && (S.plans || []).find(x => x.id === pv.id); if (!o) return;
-  const ord = favOrder(o); let d = pv.d || 0, page = pv.page || 1; const j = ord.indexOf(d), nx = ord[j + 1], pr = j > 0 ? ord[j - 1] : undefined;
-  try { const doc = await pdfDoc(o, d); page += dir;
-    if (page > doc.numPages) { if (nx == null) return; d = nx; page = 1; }
-    else if (page < 1) { if (pr == null) return; d = pr; page = (await pdfDoc(o, d)).numPages; }
-  } catch (e) { if (dir > 0 && nx != null) { d = nx; page = 1; } else if (dir < 0 && pr != null) { d = pr; page = 1; } else return; }
-  LP.set(pvKey(), JSON.stringify({ id: o.id, d, page, t: Date.now() })); renderDocs();
+  let page = (pv.page || 1) + dir;
+  try { const doc = await pdfDoc(o, pv.d || 0); if (page > doc.numPages || page < 1) return; } catch (e) { return; }
+  LP.set(pvKey(), JSON.stringify({ id: o.id, d: pv.d || 0, page, t: Date.now() })); renderDocs();
+}
+function fieldPdf(dir) {
+  const pv = docPrev(), o = pv && (S.plans || []).find(x => x.id === pv.id); if (!o) return;
+  const ord = favOrder(o), j = ord.indexOf(pv.d || 0), d = ord[j + dir]; if (d == null || j < 0) return;
+  LP.set(pvKey(), JSON.stringify({ id: o.id, d, page: 1, t: Date.now() })); renderDocs();
 }
 { let sx = 0, sy = 0, on = false;
   $('#docs').addEventListener('touchstart', e => { on = e.touches.length === 1 && !!e.target.closest('.pvc'); if (on) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
   $('#docs').addEventListener('touchend', e => { if (!on || e.touches.length) return; on = false; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) { e.preventDefault(); fieldGo(dx < 0 ? 1 : -1); } }); }
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) { e.preventDefault(); fieldPdf(dx < 0 ? 1 : -1); } }); }
 
 /* PDF lesen: zuerst vom Gerät (Offlinemodus), dann Zwischenspeicher, dann Server – wie die App Einsatzpläne */
 const PJ = '../vendor/pdfjs/';
@@ -903,7 +909,11 @@ async function pvDraw() {
   const box = cv.parentElement, w = box.clientWidth - 4, h = box.clientHeight - 4; if (w < 20 || h < 20) return;
   try { const doc = await pdfDoc(o, pv.d || 0), n = Math.min(Math.max(1, pv.page), doc.numPages);
     await pageTo(doc, n, cv, w, h); const l = $('#pvL'); if (l) l.remove();
-    const st = $('#pvS'), nd = (o.docs || []).length; if (st) st.textContent = (nd > 1 ? (() => { const ord = favOrder(o), j = ord.indexOf(pv.d || 0); return ord.length < nd ? `★ ${j + 1}/${ord.length}` : `PDF ${j + 1}/${nd}`; })() : '') + (nd > 1 && doc.numPages > 1 ? ' · ' : '') + (doc.numPages > 1 || nd < 2 ? `Seite ${n} von ${doc.numPages}` : '');
+    const st = $('#pvS'), sd = $('#pvSd'), gp = $('#pvGp'), nd = (o.docs || []).length, ord = favOrder(o), j = ord.indexOf(pv.d || 0);
+    if (sd) { sd.textContent = ord.length < nd ? `★ ${j + 1} von ${ord.length}` : `PDF ${j + 1} von ${nd}`;
+      const a = $('#docs [data-pv="dprev"]'), z = $('#docs [data-pv="dnext"]'); if (a) a.disabled = j < 1; if (z) z.disabled = j < 0 || j >= ord.length - 1; }
+    if (gp) gp.hidden = doc.numPages < 2; if (st) st.textContent = `Seite ${n} von ${doc.numPages}`;
+    const a = $('#docs [data-pv="prev"]'), z = $('#docs [data-pv="next"]'); if (a) a.disabled = n < 2; if (z) z.disabled = n >= doc.numPages;
   } catch (e) { const l = $('#pvL'); if (l) l.textContent = navigator.onLine ? 'Plan konnte nicht geladen werden – antippen' : 'Plan ist offline nicht auf diesem Gerät'; }
 }
 // Feld grösser / kleiner oder iPad gedreht: Seite neu einpassen
@@ -951,7 +961,11 @@ $('#pvR').addEventListener('click', e => { if (!V.o) return;
 { let sx = 0, sy = 0, one = false;
   $('#pvB').addEventListener('touchstart', e => { one = e.touches.length === 1; if (one) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
   $('#pvB').addEventListener('touchend', e => { if (!one || e.touches.length || V.zoom > 1 || !V.doc) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) pvGo(V.page + (dx < 0 ? 1 : -1), true); }, { passive: true }); }
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) pvPdf(dx < 0 ? 1 : -1); }, { passive: true }); }   // links/rechts = anderes PDF (vergrössert: verschieben)
+$('#dPv').addEventListener('keydown', e => { if (!V.doc || e.target.closest('input,textarea,select') || e.altKey || e.ctrlKey || e.metaKey) return;
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && V.zoom <= 1) { e.preventDefault(); pvPdf(e.key === 'ArrowRight' ? 1 : -1); }
+  if ((e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'PageUp' || e.key === 'PageDown') && V.zoom <= 1) { e.preventDefault(); pvGo(V.page + (/Down/.test(e.key) ? 1 : -1), true); } });
+function pvPdf(dir) { if (!V.o) return; const ord = favOrder(V.o), j = ord.indexOf(V.di), d = ord[j + dir]; if (j >= 0 && d != null) pvOpen(V.o.id, 1, d); }
 function pvBuild(go) {
   const B = $('#pvB'), doc = V.doc; if (!doc) return;
   if (V.io) V.io.disconnect();
@@ -982,16 +996,18 @@ const pvZoomBtn = f => { const B = $('#pvB'), mx = B.clientWidth / 2, my = B.cli
 if (window.FWPinch) FWPinch.attach($('#pvB'), { zoom: () => V.zoom, min: 1, max: 5, done: pvZoom });
 function pvGo(n, smooth) {
   if (!V.doc) return;
-  const ord = favOrder(V.o), j = ord.indexOf(V.di);                                  // Reihenfolge wie die Vorschauleiste (Favoriten zuerst)
-  if (n > V.doc.numPages && j >= 0 && j < ord.length - 1) return pvOpen(V.o.id, 1, ord[j + 1]);   // nächstes PDF
-  if (n < 1 && j > 0) return pvOpen(V.o.id, -1, ord[j - 1]);                                       // voriges PDF, letzte Seite
   n = Math.min(Math.max(1, n), V.doc.numPages); const d = $(`#pvB .pvpg[data-n="${n}"]`);
   if (d) d.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' }); V.page = n; pvLabel();
 }
 const pvSave = () => { if (V.o && V.doc && S.key) LP.set(pvKey(), JSON.stringify({ id: V.o.id, d: V.di || 0, page: V.page, t: Date.now() })); };
 // Seite gleich merken (auch wenn man über «In Einsatzpläne» weggeht)
-const pvNr = () => { const ord = favOrder(V.o), j = ord.indexOf(V.di); return ord.length < V.nd ? `★ ${j + 1}/${ord.length}` : `PDF ${j + 1}/${V.nd}`; };   // bei «Nur Favoriten»: Stelle unter den Favoriten
-const pvLabel = () => { $('#pvP').textContent = !V.doc ? '' : (V.nd > 1 ? pvNr() : '') + (V.nd > 1 && V.doc.numPages > 1 ? ' · ' : '') + (V.doc.numPages > 1 ? `Seite ${V.page}/${V.doc.numPages}` : ''); pvSave(); };
+const pvNr = () => { const ord = favOrder(V.o), j = ord.indexOf(V.di); return ord.length < V.nd ? `★ ${j + 1} von ${ord.length}` : `PDF ${j + 1} von ${V.nd}`; };   // bei «Nur Favoriten»: Stelle unter den Favoriten
+/* Leiste: «‹ PDF 1 von 3 ›» (links/rechts = anderes PDF) und «˄ Seite 2 von 5 ˅» (hoch/runter = Seite) */
+const pvLabel = () => { const np = V.doc ? V.doc.numPages : 0, ord = V.o ? favOrder(V.o) : [], j = ord.indexOf(V.di), q = a => $(`#dPv [data-v="${a}"]`);
+  $('#pvD').textContent = V.doc && V.nd > 1 ? pvNr() : ''; $('#pvNd').hidden = !V.doc || V.nd < 2;
+  $('#pvP').textContent = V.doc ? `Seite ${V.page} von ${np}` : ''; $('#pvNp').hidden = !V.doc || np < 2;
+  q('dprev').disabled = j < 1; q('dnext').disabled = j < 0 || j >= ord.length - 1; q('prev').disabled = V.page < 2; q('next').disabled = V.page >= np;
+  pvSave(); };
 // Aktuelle Seite = die Seite, die die Mitte des Fensters füllt
 $('#pvB').addEventListener('scroll', () => {
   const B = $('#pvB'), r = B.getBoundingClientRect(), y = r.top + r.height / 3; let n = V.page;
@@ -1001,6 +1017,7 @@ $('#pvB').addEventListener('scroll', () => {
 $('#dPv').addEventListener('click', e => {
   const b = e.target.closest('[data-v]'); if (!b) return; const a = b.dataset.v;
   if (a === 'prev') pvGo(V.page - 1, true); if (a === 'next') pvGo(V.page + 1, true);
+  if (a === 'dprev' || a === 'dnext') pvPdf(a === 'dnext' ? 1 : -1);
   if (a === 'zin' || a === 'zout') pvZoomBtn(a === 'zin' ? 1.5 : 1 / 1.5);
   if (a === 'klein') $('#dPv').close();
   if (a === 'fav' && V.o) favSet(V.o, V.di);
@@ -1270,6 +1287,7 @@ function renderNach() {
   const s = FWNach.sum(S.jn || {}), L = s.L.filter(x => x.st !== 'ab');
   el.innerHTML = `<button type="button" class="mib" id="naOpen" title="Antippen: Alarmstufe erhöhen oder einzeln nachalarmieren"><div class="sums"><div><span class="sr">Alarmstufe</span><b class="nast">${esc(s.alle || 'Keine Erhöhung')}</b></div><div><span>nachalarmiert</span><b>${s.n}</b></div></div>
     <div class="mtl">${L.map(x => `<span class="${x.st === 'vor' ? 'ein' : 'auf'}">${x.st === 'vor' ? '✓ ' : ''}${esc(x.name)} · ${x.st === 'vor' ? 'vor Ort' : 'aufgeboten ' + hm(x.t)}</span>`).join('') || '<span class="frei">Noch niemand nachalarmiert</span>'}</div><span class="naGo">${S.E.closed ? 'Ansehen' : 'Erhöhen / Nachalarmieren'} →</span></button>`;
+  const nn = $('#naN'); if (nn) { nn.hidden = false; nn.innerHTML = `<i class="${s.alle ? 'hoch' : ''}">${esc(s.alle || 'Keine Erhöhung')}</i>${s.n ? ` <i>· ${s.n} nachalarmiert</i>` : ''}`; }   // auch zugeklappt sichtbar (Meldung Tester 2026-12-31)
   if (window.FWFelder) FWFelder.mark('alarm', s.stufe + '|' + s.L.map(x => x.st).join(''));
   FWNach.render();
 }
