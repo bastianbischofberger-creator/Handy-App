@@ -200,7 +200,7 @@ window.ANLEITUNGEN = [
         foto: { url: 'plaene/', vor: [{ klick: '#list > li:first-child' }] } },
       { titel: 'Plan hinzufügen', text: '**+ Plan hinzufügen** antippen: Name, Adresse oder Punkt auf der Karte, Kategorie und PDF wählen. Optional eine eigene Distanz.\n\nÄndern oder entfernen: Plan wählen, dann **Bearbeiten** oder **Löschen**.',
         foto: { url: 'plaene/', mark: '#bAdd' } },
-      { titel: 'Im Einsatz', text: 'Liegt der Einsatzort in der Nähe eines Plans (Standard **50 m**, im Zahnrad einstellbar), erscheint auf der Startseite **Einsatzplan vorhanden**.\n\nIm Einsatzleiter stehen die Pläne im Feld **Einsatzdokumente**:\n\n- **Stern** = Favorit für diesen Einsatz\n- **＋** = Plan von Hand holen\n- **✕** = ausblenden\n\nIm Feld blättern: **˄ ˅** = Seite im PDF, **‹ ›** (oder seitlich wischen) = nächstes PDF. Im grossen Plan gleich, zusätzlich mit den Pfeiltasten.' },
+      { titel: 'Im Einsatz', text: 'Liegt der Einsatzort in der Nähe eines Plans (Standard **50 m**, im Zahnrad einstellbar), erscheint auf der Startseite **Einsatzplan vorhanden**.\n\nIm Einsatzleiter stehen die Pläne im Feld **Einsatzdokumente**:\n\n- **Stern** = Favorit für diesen Einsatz\n- **＋** = Plan von Hand holen\n- **✕** = ausblenden\n\nIm Feld blättern: **˄ ˅** = Seite im PDF, **‹ ›** = nächstes PDF.\n\n**Seitlich wischen** = Seite für Seite weiter, nach der letzten Seite kommt das nächste PDF. Nach rechts wischen geht zurück. Im grossen Plan gleich.' },
       { titel: 'Offline laden', text: '**Offline laden** speichert alle Pläne auf diesem Gerät. So gehen sie auch ohne Internet.',
         foto: { url: 'plaene/', mark: '#bOff' } }
     ]
