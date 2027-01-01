@@ -184,6 +184,9 @@
 .fwfo-a .r.vbz{border:2px solid #1557c0;border-radius:10px;padding:6px 10px;margin-top:6px}.fwfo-a .r.vbz>small{color:#1557c0}
 .fwfo-vs{display:block;color:var(--fo);font-size:15px}
 .fwfo-ed .row.vb{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+/* Fuss im Organigramm (Bastian 2027-01-01: eigenes Feld darüber überflüssig): Hinweis/Stand links, Knöpfe rechts */
+.fwfo-fuss{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid var(--line,#d8d4ce)}
+.fwfo-fuss>span{flex:1 1 260px;font-size:14px;color:var(--mute,#5b6166)}.fwfo-fuss>span b{color:var(--ink,#16181a)}
 /* Helles Feld hinter dem Organigramm: lesbar auch auf dem Startseiten-Foto (Bastian 2027-01-01) */
 .fwfo-org{background:color-mix(in srgb,var(--card,#fff) 90%,transparent);border:1px solid var(--line,#d8d4ce);border-radius:14px;padding:16px 14px}
 .fwfo-stab .r{padding:2px 8px;border:1px solid transparent}
@@ -318,7 +321,7 @@
     if ((T.so && T.so.off) || (inl && inl.fid === id)) return `<div class="r so leer${T.so && T.so.off ? ' off' : ''}"><small>Stabsoffizier</small>${wert('', id)}</div>`;
     return may1() ? `<div class="r so opt">${wert('', id, 'Stabsoffizier (freiwillig)')}</div>` : '';
   }
-  function org1(L, elN, f) {
+  function org1(L, elN, f, fuss) {
     const T = teile(L), R = reihen(T.rest), V = (f && f.vb) || [];
     const stv = T.stv.map(x => `<div class="sv${zu(x, x.n)}"><small>${esc(x.name || 'Stellvertretung')}</small>${wert(x.n, x.id)}</div>`).join('');
     const k = x => `<div class="fwfo-k${zu(x, x.n)}"><small>${titel(x)}</small>${wert(x.n, x.id)}</div>`;
@@ -332,7 +335,7 @@
         <div class="c"><div class="fwfo-k el"><small>Einsatzleitung</small><div class="r1${zu(el, elN)}"><small>Einsatzleiter</small>${wert(elN, el ? el.id : 'el')}</div>${stv}</div>${atem || vbs ? '<div class="fwfo-stem"></div>' : ''}</div>
         ${T.fu.length || T.so || f.stabOf ? `<div class="fwfo-stab"><small>Stab · Führungsunterstützung</small>${soZeile(T, f)}${T.fu.map(x => `<div class="r${zu(x, x.n)}"><small>${esc(x.kurz)}</small>${wert(x.n, x.id)}</div>`).join('')}</div>` : ''}</div>
       ${zwei ? `<div class="fwfo-bar2" style="margin:0 25%"></div><div class="fwfo-zwei">${vbs}${atem}</div>` : atem || vbs}
-      ${!O.fkt ? '<p class="fwfo-hint" style="text-align:center;margin-top:12px">Die Funktionen werden geladen …</p>' : ''}</div>`;
+      ${!O.fkt ? '<p class="fwfo-hint" style="text-align:center;margin-top:12px">Die Funktionen werden geladen …</p>' : ''}${fuss || ''}</div>`;
   }
   function renderEd1() {
     const L = fkt(), P = 'fwfo-pers'; listen();
@@ -360,20 +363,17 @@
     if (!f.aktiv) {
       const L = fkt(), el = L.find(istEl), elN = (el && el.n) || O.el();
       box.innerHTML = `<div class="fwfo">${wahl(f, may)}
-        <div class="fwfo-st einfach"><div><small>FÜHRUNG MIT EINSATZLEITER</small><b>Einsatzleiter: ${esc(elN || '–')}</b>
-          <span>${may && O.fkt ? 'Kasten antippen und den Namen direkt eintragen. ' : ''}Die Namen sind genau die gleichen wie im Feld «Namen zu Funktionen» im Einsatzleiter und in der FU.</span></div>
-          ${may && O.fkt ? '<div class="fwfo-bt" style="flex:0 0 auto"><button type="button" data-fo="edit1" title="Alle Namen auf einmal, Verantwortungsbereiche hinzufügen">Alle bearbeiten</button></div>' : ''}</div>
         ${!may ? nurSehen() : ''}
-        ${org1(L, elN, f)}
+        ${org1(L, elN, f, `<div class="fwfo-fuss"><span>${may && O.fkt ? 'Kasten antippen und den Namen direkt eintragen. ' : ''}Gleiche Namen wie im Feld «Namen zu Funktionen».</span>
+          ${may && O.fkt ? '<div class="fwfo-bt"><button type="button" data-fo="edit1" title="Alle Namen auf einmal, Verantwortungsbereiche hinzufügen">Alle bearbeiten</button></div>' : ''}</div>`)}
         ${liste(f)}
         ${!leer(f) ? '<p class="fwfo-hint">Eine frühere Bereichsleitung mit Abschnitten ist gespeichert. Die Kachel «Führen mit Bereichsleitung und Abschnitten» übernimmt sie als Vorschlag.</p>' : ''}</div>`;
       return;
     }
     const neben = (t, v, lr) => v ? `<div class="fwfo-k ne ${lr}"><small>${t}</small>${nm(v)}</div>` : '';
+    const fuss2 = `<div class="fwfo-fuss"><span><b>Führungswechsel${f.seit ? ' gilt ab ' + hm(f.seit) : ''}</b>${f.gilt && f.gilt !== f.seit ? ' · letzte Änderung gilt ab ' + hm(f.gilt) : ''}${f.upd ? ` · zuletzt geändert ${hm(f.upd)}${f.by ? ' · ' + esc(f.by) : ''}` : ''}</span>
+      ${may ? '<div class="fwfo-bt"><button type="button" class="pri" data-fo="edit">Ändern</button><button type="button" data-fo="einfach">Zurück zur Führung mit Einsatzleiter</button></div>' : ''}</div>`;
     box.innerHTML = `<div class="fwfo">${wahl(f, may)}
-      <div class="fwfo-st"><div><small>FÜHRUNGSWECHSEL${f.seit ? ' · GILT AB ' + hm(f.seit) : ''}${f.gilt && f.gilt !== f.seit ? ' · LETZTE ÄNDERUNG GILT AB ' + hm(f.gilt) : ''}</small><b>Führungsstruktur mit ${f.ab.length} ${f.ab.length === 1 ? 'Abschnitt' : 'Abschnitten'}</b>
-        ${f.upd ? `<span>Zuletzt geändert ${hm(f.upd)}${f.by ? ' · ' + esc(f.by) : ''}</span>` : ''}</div>
-        ${may ? '<div class="fwfo-bt" style="flex:0 0 auto"><button type="button" class="pri" data-fo="edit">Ändern</button><button type="button" data-fo="einfach">Zurück zur Führung mit Einsatzleiter</button></div>' : ''}</div>
       ${!may ? nurSehen() : ''}
       <div class="fwfo-org" role="tree" aria-label="Führungsstruktur">
         <div class="fwfo-lv"><div class="fwfo-k gel${f.gel ? ' voll' : ' leer'}"><small>Gesamteinsatzleiter${f.gelOrg ? ' · ' + esc(f.gelOrg) : ''}</small>${wert(f.gel, 'k2:gel')}</div></div>
@@ -387,7 +387,7 @@
           <div class="r sv${a.stv.length ? ' voll' : ' leer'}"><small>${a.stv.length > 1 ? 'Stellvertretungen' : 'Stellvertretung'}</small>${a.stv.length ? a.stv.map((s, j) => wert(s, `k2:ab:${a.id}:stv:${j}`)).join('') : wert('', `k2:ab:${a.id}:stv:0`, 'Stellvertretung zuordnen')}</div>
           ${fuZeilen(a.fu, `k2:ab:${a.id}:fu`, 'r sv')}${a.vb.map(v => `<div class="r vbz${v.n ? ' voll' : ' leer'}"><small>${esc(v.name || 'Verantwortungsbereich')}</small>${wert(v.n, `k2:ab:${a.id}:vb:${v.id}`)}</div>`).join('')}</div>`).join('')}${nachKarten(f)}${aneu}</div>`
           : '<p class="fwfo-hint" style="text-align:center;margin-top:12px">Noch keine Abschnitte erfasst.</p>'; })()}
-      </div>${liste(f)}</div>`;
+      ${fuss2}</div>${liste(f)}</div>`;
   }
 
   /* FU beim Bereichsleiter / Abschnittsoffizier: zwei Plätze (leer gestrichelt, wenn bearbeitbar; sonst nur ausgefüllte) */
