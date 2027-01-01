@@ -589,14 +589,13 @@ function dzModules() {
   return dzP;
 }
 const DZCSS = `
-#fwDzFrame{position:fixed;inset:0;z-index:2147483646;pointer-events:none;border:5px solid transparent;border-image:repeating-linear-gradient(-45deg,#0e7490 0 14px,#ffffff 14px 28px) 5}
 #fwDzBtn{position:fixed;z-index:2147483647;left:50%;transform:translateX(-50%);top:calc(1px + env(safe-area-inset-top));border:2px solid #fff;background:#0e7490;color:#fff;font:800 12px/1 Barlow,system-ui,sans-serif;letter-spacing:.04em;padding:4px 12px;min-height:0!important;height:auto;margin:0;border-radius:0 0 12px 12px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
 #fwDzBtn small{font-weight:600;letter-spacing:0;margin-left:5px}
-@media print{#fwDzFrame,#fwDzBtn{display:none}}`;
+@media print{#fwDzBtn{display:none}}`;
 function dzDecorate() {
-  if (document.getElementById('fwDzFrame')) return;
-  const st = document.createElement('style'); st.textContent = DZCSS; document.head.appendChild(st);
-  const f = document.createElement('div'); f.id = 'fwDzFrame'; document.body.appendChild(f);
+  if (document.getElementById('fwDzCss')) return;
+  // Bastian 2027-01-01: kein Rahmen mehr, nur der Knopf oben
+  const st = document.createElement('style'); st.id = 'fwDzCss'; st.textContent = DZCSS; document.head.appendChild(st);
   const b = document.createElement('button'); b.type = 'button'; b.id = 'fwDzBtn'; b.innerHTML = 'DEMOZUGANG<small>· nichts wird gespeichert</small>';
   b.title = 'Demozugang: echte Daten, deine Änderungen bleiben nur auf diesem Gerät'; b.onclick = dzAsk; document.body.appendChild(b);
   if (!/^DEMOZUGANG/.test(document.title)) document.title = 'DEMOZUGANG · ' + document.title;
