@@ -363,6 +363,7 @@
 
   <script src="vendor/leaflet/leaflet.js"></script>
 <script src="shared/fwkarte.js?v=1"></script>
+<script src="shared/fwhilfsbild.js?v=1"></script>
   <script src="shared/fwform.js?v=3"></script>
   <script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>
   <script src="vendor/qrcode-generator/qrcode.js"></script>
@@ -2384,6 +2385,8 @@
         ...(LIVE && LIVE.on() ? [{ label: LIVE.label(), primary: true, onClick: () => setTimeout(LIVE.menu) }] : []),
         ...(viewOnly || CFG.privat ? [] : [{ label: '🖨  Drucken (A1, A3, A4)', primary: true, onClick: startPrint }]),
         ...(viewOnly || CFG.privat ? [] : [{ label: '🏠  Dashboard (Skizzen)', primary: true, onClick: showDash }]),
+        // Hilfsbild aus dem Wiki als Schnellansicht über der Skizze (Bastian 2027-01-01), nur Feuerwehr mit Konto
+        ...(viewOnly || CFG.privat || !window.FWHilfsbild ? [] : [{ label: '🗺  Schadenplatzorganisation', primary: true, onClick: () => setTimeout(() => FWHilfsbild.oeffnen({ F: elSync.F, fs: elSync.fs, angemeldet: !!elSync.user, titel: FWHilfsbild.TITEL, wiki: 'wiki/' })) }]),
         { label: '⚙️  Einstellungen', primary: true, onClick: () => setTimeout(settingsMenu) },
         { label: 'ℹ️  Infos / Anleitung', primary: true, onClick: () => setTimeout(infoMenu) },
       ], true);

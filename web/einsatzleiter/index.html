@@ -473,7 +473,7 @@ dialog.bid[open]{display:flex}
         <section class="card" data-feld="trupps"><h2>Atemschutztrupps <span id="trN" class="mute trN" hidden></span></h2><div class="wgb" id="trupps"></div></section>
         <section class="card" data-feld="funk"><h2>Funkkanäle <a class="btn" href="../funk/" title="App Funkkanäle öffnen">Öffnen</a></h2><div class="wgb" id="funk"></div></section>
         <section class="card" data-feld="lage"><h2>Lage <a class="btn" href="../#einsatz">Lagekarte öffnen</a></h2><div id="map"></div></section>
-        <section class="card" data-feld="ap"><h2>Absprachepunkte <span id="apN" class="mute apN"></span><button type="button" class="btn" id="apSet">Auf Karte setzen</button></h2><div class="wgb apL" id="ap"></div></section>
+        <section class="card" data-feld="ap"><h2>Absprachepunkte <span id="apN" class="mute apN"></span><button type="button" class="btn" id="apHb" title="Schadenplatzorganisation (Bild aus dem Wiki)">🗺 Schadenplatz</button><button type="button" class="btn" id="apSet">Auf Karte setzen</button></h2><div class="wgb apL" id="ap"></div></section>
         <section class="card" data-feld="bilder"><h2>Bilder <span id="biN" class="mute" style="flex:1;font-size:16px"></span><a class="btn" href="../bilder/">Öffnen</a></h2><div class="bif" id="bi"></div></section>
         <section class="card" data-feld="docs"><h2>Einsatzdokumente <button type="button" class="btn docAdd" id="docAdd" title="Einsatzplan von Hand in diesen Einsatz holen" aria-label="Einsatzplan hinzufügen">＋</button> <a class="btn" href="../plaene/">Alle Pläne</a></h2><div class="wgb" id="docs"></div></section>
         <section class="card" data-feld="mittel"><h2>Mittel <span id="miN" class="miN" hidden></span><button type="button" class="btn" id="bMi" style="margin-left:auto">Bearbeiten</button><a class="btn" href="../mehrfach/" id="aMf" hidden>Mehrfachereignisse</a></h2><div class="wgb" id="mittel"></div></section>
@@ -584,6 +584,7 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwsync.js?v=8"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwpinch.js?v=1"></script>
+<script src="../shared/fwhilfsbild.js?v=1"></script>
 <script src="../shared/fwmatch.js?v=3"></script>
 <script src="../shared/fwcl.js?v=4"></script>
 <script src="../shared/fwstamm.js?v=10"></script>
@@ -607,7 +608,7 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwwache.js?v=2"></script>
 <script src="felder.js?v=42"></script>
 <script src="../shared/fwmaort.js?v=4"></script>
-<script type="module" src="app.js?v=1.76.0"></script>
+<script type="module" src="app.js?v=1.77.0"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
 </html>
