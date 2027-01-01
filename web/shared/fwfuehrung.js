@@ -174,8 +174,8 @@
 .fwfo .off{animation:fwfoBl 2.4s ease-in-out infinite;border-color:#d9a400 !important;border-style:solid !important}
 @keyframes fwfoBl{0%,100%{background:#efede9}50%{background:#ffe27a}}
 @media (prefers-reduced-motion:reduce){.fwfo .off{animation:none;background:#ffe9a0}}
-/* Verantwortungsbereich: gleiche Farbe wie VB-Atemschutz in der Atemschutzüberwachung (blau #1557c0, Bastian 2027-01-01) */
-.fwfo-lv.fk .fwfo-k.vb{background:#1557c0;border:3px solid #1557c0;color:#fff}.fwfo-k.vb>small,.fwfo-k.vb>b{color:#fff}
+/* Verantwortungsbereich: blauer Rahmen wie VB-Atemschutz (#1557c0), weiss, nicht gefüllt (Bastian 2027-01-01) */
+.fwfo-lv.fk .fwfo-k.vb{background:var(--card,#fff);border:3px solid #1557c0}.fwfo-k.vb>small{color:#1557c0}
 .fwfo-lv.fk .fwfo-k.vb.leer{background:#e6edf9;border:2px dashed #1557c0}.fwfo-k.vb.leer>small,.fwfo-k.vb.leer .fwfo-add,.fwfo-k.vb.leer .lee{color:#1557c0}
 .fwfo-ed .fwfo-a[data-v]{border-color:#1557c0}
 .fwfo-zwei{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
