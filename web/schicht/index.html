@@ -4,15 +4,16 @@
 <script src="../shared/fwdemo.js?v=13" data-dz></script>
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
-<script src="../shared/fwzugriff.js?v=53" data-app="schicht"></script>
+<script src="../shared/fwzugriff.js?v=54" data-app="schicht"></script>
 <script src="../shared/fwplattform.js?v=15"></script>
+<script src="../shared/fwschnell.js?v=21" data-app="schicht" defer></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/nozoom.js?v=1"></script>
-<title>Schichtplanung / Brandwache</title>
+<title>Zeit- und Schichtplanung</title>
 <meta name="theme-color" content="#c8102e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Schichtplan">
+<meta name="apple-mobile-web-app-title" content="Zeitplanung">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -134,6 +135,37 @@ dialog h2{margin-bottom:6px}
 #drBlatt th{background:#eee;height:auto}#drBlatt .t{white-space:nowrap;font-weight:bold;width:8em}#drBlatt tr.d td{background:#c8102e;color:#fff;font-weight:bold;height:auto}#drBlatt tr{break-inside:avoid}#drBlatt thead{display:table-header-group}
 #drBlatt .fuss{margin-top:.8em;color:#666;font-size:.85em;overflow-wrap:anywhere}#drBlatt .qr{text-align:center;font-size:.9em}#drBlatt .qr svg{width:7.5em;height:7.5em}
 #drBlatt .qrb{text-align:center;font-size:1.5em}#drBlatt .qrb img{width:6em}#drBlatt .qrb svg{width:18em;height:18em}
+/* Zeitachse (zeit.js) */
+.tabs{display:flex;gap:6px;margin:0 0 14px}.tabs button{flex:0 1 200px;font-size:17px}.tabs button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.zkarte{padding:14px 0 10px;border:2px solid #0f7b8a}.zkarte #zKopf{padding:0 16px}
+.zk{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-start;margin-bottom:10px}.zk>div:first-child{flex:1 1 260px}.zk h2{margin:0 0 2px}.zk .mute{font-size:14.5px}
+.zhin{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 10px;font-size:14.5px}
+.zs-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-top:1px solid var(--line)}
+.zax{display:inline-block;min-width:100%}
+.zz,.zg{display:flex;border-bottom:1px solid var(--line)}
+.zl{flex:0 0 170px;position:sticky;left:0;z-index:3;background:var(--card);padding:6px 10px;font-weight:600;font-size:14px;line-height:1.2;border-right:1px solid var(--line);display:flex;align-items:center}
+.zt{position:relative;flex:none;min-height:calc(8px + var(--n,1) * 32px);overflow:hidden}
+.zt>i{position:absolute;top:0;bottom:0;width:1px;background:var(--line);opacity:.6}
+.zg .zl{background:#0f7b8a;color:#fff;font:700 15px "Barlow Condensed",sans-serif;letter-spacing:.03em;text-transform:uppercase}.zg .zl small{font:600 12px Barlow,sans-serif;text-transform:none;letter-spacing:0;margin-left:6px;opacity:.9}.zg .zt{height:auto;min-height:26px;background:light-dark(#e3f0f2,#17292c)}
+.zkopf .zl{font:700 16px "Barlow Condensed",sans-serif}.zkopf .zt{min-height:40px}
+.zh{position:absolute;bottom:4px;transform:translateX(-50%);font:700 15px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;text-align:center;line-height:1}
+.zh:first-child{transform:none;padding-left:3px}.zh small{display:block;font:500 11px Barlow,sans-serif;color:var(--mute);white-space:nowrap}
+.zn{position:absolute;top:0;bottom:0;background:light-dark(rgba(30,40,80,.10),rgba(120,140,220,.12));pointer-events:none}
+.zj{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--red);z-index:2;pointer-events:none}
+.zp{position:absolute;min-height:28px;height:28px;padding:2px 9px 2px 4px;border-radius:14px;font:600 13.5px Barlow,sans-serif;white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis;display:inline-flex;gap:4px;justify-content:flex-start;margin-left:-10px;z-index:1;background:var(--card);border:1.5px solid #0f7b8a}
+.zp em{font-style:normal;color:#0f7b8a;width:14px;text-align:center}.zp time{font-variant-numeric:tabular-nums;font-weight:700}
+.zp.z-gelb{background:#fde9a6;border-color:var(--warn);color:#3a2d00}.zp.z-gelb em{color:#8a6500}
+.zp.z-rot{background:light-dark(#fbe0e3,#4a1c21);border-color:var(--red)}.zp.z-rot em{color:var(--red)}
+.zp.z-ok{background:light-dark(#e3f3ea,#173022);border-color:var(--ok);opacity:.8}.zp.z-ok em{color:var(--ok)}.zp.z-ok time::before{content:"✓ "}
+.zp.z-weg{opacity:.55;text-decoration:line-through;border-style:dashed}
+.zp.auto{border-style:dashed}
+.zs{position:absolute;top:4px;height:28px;min-height:28px;padding:0 6px;border-radius:5px;border:1px solid var(--or);background:light-dark(#fde8d3,#3d2a17);font:600 12px Barlow,sans-serif;white-space:nowrap;overflow:hidden;justify-content:flex-start}
+.zs.voll{border-color:var(--ok);background:light-dark(#e3f3ea,#173022)}
+.zr{position:absolute;top:6px;width:2px;height:12px;background:#0f7b8a;opacity:.7}.zrl{position:absolute;top:18px;font-size:11.5px;color:var(--mute);white-space:nowrap;padding-left:4px}
+.zsun{position:absolute;top:8px;transform:translateX(-50%);z-index:1;font:700 13.5px Barlow,sans-serif;white-space:nowrap;background:var(--card);border-radius:10px;padding:1px 6px;border:1px solid var(--line)}
+.zleg{font-size:13.5px;padding:8px 16px 0;margin:0}.zleg-n{display:inline-block;width:18px;height:10px;background:light-dark(rgba(30,40,80,.18),rgba(120,140,220,.25));vertical-align:0}
+a.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);display:inline-flex;align-items:center;text-decoration:none}
+@media(max-width:700px){.zl{flex-basis:118px;font-size:12.5px;padding:4px 6px}}
 @media print{
   html,body{background:#fff !important}html.druck body>*:not(#vDruck){display:none !important}
   #vDruck{position:static;display:block;background:#fff}#vDruck[hidden]{display:none !important}.drb{display:none}#drFl{overflow:visible !important;padding:0}
@@ -145,12 +177,17 @@ dialog h2{margin-bottom:6px}
 <body>
 <header class="top">
   <a class="logo" id="aHome" href="../start/" title="Zum Dashboard / zur Startseite"><img src="logo.png" data-fw-logo alt="FW RTL"></a>
-  <h1>Schichtplanung / Brandwache<small id="hSub"><span data-fw-kurz>FW RTL</span></small></h1>
+  <h1>Zeit- und Schichtplanung<small id="hSub"><span data-fw-kurz>FW RTL</span></small></h1>
   <div id="clock" class="bc">--:--</div>
   <span class="sync" id="sync" hidden></span>
 </header>
 
 <main>
+  <nav class="tabs" id="tabs" aria-label="Teil der App" hidden><button type="button" data-tab="zeit">Zeitachse</button><button type="button" data-tab="dash">Brandwachen</button></nav>
+  <!-- Zeitachse (zeit.js) -->
+  <section id="vZeit" hidden>
+    <div class="card zkarte"><div id="zKopf"></div><div id="zBody"></div></div>
+  </section>
   <!-- Dashboard -->
   <section id="vDash" hidden>
     <div class="dash" id="dash"></div>
@@ -224,6 +261,29 @@ dialog h2{margin-bottom:6px}
 </section>
 <div id="msg"></div>
 
+<!-- Zeitachse: Fixpunkt -->
+<dialog id="dZp"><form>
+  <h2>Neuer Fixpunkt</h2>
+  <label>Was<select name="kat"></select></label>
+  <label>Uhrzeit *<input name="t" type="datetime-local" step="300" required></label>
+  <label>Beschreibung (freiwillig)<input name="txt" maxlength="160" autocomplete="off"></label>
+  <p class="mute zp-info" style="margin:0 0 12px;font-size:14.5px"></p>
+  <p class="err"></p>
+  <div class="btns"><button class="pri" value="ok">Speichern</button><button value="x" formnovalidate>Abbrechen</button></div>
+</form></dialog>
+<!-- Zeitachse: Details -->
+<dialog id="dZa"><div class="za-x" style="margin-bottom:14px;line-height:1.5"></div><div class="btns za-b"></div></dialog>
+<!-- Zeitachse: Anlass ohne Einsatz -->
+<dialog id="dZn"><form>
+  <h2>Neuer Anlass</h2>
+  <p class="mute" style="margin:0 0 12px">Zeitachse ohne Einsatz, z. B. um einen Grossanlass vorzubereiten. Ohne Einsatz gibt es keine Journaleinträge.</p>
+  <label>Bezeichnung *<input name="bez" maxlength="120" placeholder="z. B. Seenachtfest Rheineck" autocomplete="off"></label>
+  <label>Ort<input name="ort" maxlength="160" placeholder="Adresse" autocomplete="off"></label>
+  <label>Startzeit *<input name="t" type="datetime-local" step="900"></label>
+  <p class="err"></p>
+  <div class="btns"><button class="pri" value="ok">Erstellen</button><button value="x" formnovalidate>Abbrechen</button></div>
+</form></dialog>
+
 <!-- AdF eintragen (von Hand) -->
 <dialog id="dAs"><form method="dialog" id="fAs">
   <h2>AdF eintragen</h2>
@@ -261,11 +321,12 @@ dialog h2{margin-bottom:6px}
 <script src="config.js?v=1.0.0"></script>
 <script src="plan.js?v=1.1.0"></script>
 <script src="../vendor/qrcode-generator/qrcode.js"></script>
-<script src="../shared/fwsync.js?v=8"></script>
+<script src="../shared/fwsync.js?v=9"></script>
 <script src="../shared/fwui.js?v=1"></script>
 <script src="../shared/fwstamm.js?v=10"></script>
 <script src="../shared/fwtel.js?v=1"></script>
-<script src="app.js?v=1.8.3"></script>
+<script src="zeit.js?v=1.0.0"></script>
+<script src="app.js?v=1.9.0"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
 </html>
