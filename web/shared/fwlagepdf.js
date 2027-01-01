@@ -7,7 +7,7 @@
 const W = 1180, H = 700, SC = 2, R0 = 156543.03392;   // Kartenfeld in Bildschirmpunkten, doppelt scharf
 const QUELLE = { nah: ['ch.swisstopo.swissimage', 20], weit: ['ch.swisstopo.pixelkarte-farbe', 18] };
 const T = () => window.LAGE_TYPEN;
-const istFz = s => { const t = T().SIGN_TYPES.find(x => x.id === s.typeId); return !!(t && t.vehicle); };
+const istFz = s => { const t = T().SIGN_TYPES.find(x => x.id === s.typeId); return !!(t ? t.vehicle : s.img && s.fz); };
 const proj = (la, lo) => { const s = Math.sin(la * Math.PI / 180); return { x: (lo + 180) / 360, y: .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI) }; };   // Welt = 0…1
 const LL = p => Array.isArray(p) ? p : [p.lat, p.lng];
 
@@ -72,7 +72,10 @@ async function marken(g, M) {
     if (svg) { const w = +svg.getAttribute('width'), h = +svg.getAttribute('height'), b = parseFloat(st.width);
       if (st.background && st.background !== 'transparent') { kasten(g, -b / 2, -b / 2, b, b, 6); g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 4 * SC; g.fill(); g.shadowColor = 'transparent'; }
       svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); svg.setAttribute('width', w * SC); svg.setAttribute('height', h * SC);
-      g.drawImage(await bild('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.outerHTML.replace(/xmlns="[^"]*"(?=[^>]*xmlns=)/, ''))), -w / 2, -h / 2, w, h);
+      // Eigene Signatur (Bild im SVG): das Bild direkt zeichnen, damit die Bildfläche auch in Safari exportierbar bleibt
+      const im = svg.querySelector('image'), src = im && im.getAttribute('href');
+      if (src && T().okImg && T().okImg(src)) { const b0 = await bild(src), f = Math.min(w / b0.width, h / b0.height); g.drawImage(b0, -b0.width * f / 2, -b0.height * f / 2, b0.width * f, b0.height * f); }
+      else g.drawImage(await bild('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.outerHTML.replace(/xmlns="[^"]*"(?=[^>]*xmlns=)/, ''))), -w / 2, -h / 2, w, h);
     } else { const fs = parseFloat(st.fontSize) || 12; g.font = `800 ${fs}px Arial,Helvetica,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
       const bg = st.backgroundColor || st.background; if (bg) { const w = abs ? g.measureText(txt).width + 14 : parseFloat(st.width), h = abs ? fs + 8 : parseFloat(st.height); kasten(g, -w / 2, -h / 2, w, h, Math.min(h / 2, parseFloat(st.borderRadius) || 0)); g.fillStyle = bg; g.fill();
         const rand = st.borderColor && parseFloat(st.borderWidth) ? st.borderColor : abs ? '' : st.color; if (rand) { g.strokeStyle = rand; g.lineWidth = abs ? 2 : 1.5; g.stroke(); } }

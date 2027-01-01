@@ -367,7 +367,8 @@
   <script src="shared/fwform.js?v=3"></script>
   <script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>
   <script src="vendor/qrcode-generator/qrcode.js"></script>
-  <script src="shared/lagetypen.js?v=4"></script>
+  <script src="shared/lagetypen.js?v=5"></script>
+  <script src="shared/fwlagecfg.js?v=1"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=4"></script>
 <script src="shared/fwwerk.js?v=6"></script>
@@ -507,6 +508,46 @@
       : m.kind === 'signatur' ? m.group : m.kind);
     // Signaturen und Fahrzeuge teilen sich die gleiche Technik (drehbar), aber getrennte Auswahl
     const groupOf = (t) => (t.text ? 'text' : t.vehicle ? 'fahrzeug' : 'signatur');
+    // ---------- Einstellungen der Feuerwehr (Einstellungen › Lagekarte, shared/fwlagecfg.js, Bastian 2027-01-01) ----------
+    // Rubriken umbenennen/ausblenden/ordnen, Signaturen und Fahrzeuge umbenennen/ausblenden/ordnen, eigene Signaturen (Bild),
+    // Kartenart beim Öffnen, Grösse neuer Signaturen, Hilfsbilder im Menü Optionen. Nur Feuerwehr, nie Polizei/Privat.
+    // Ausgeblendet heisst nur: nicht mehr in der Auswahl. Schon Gezeichnetes bleibt sichtbar (Typ bleibt bekannt, hidden).
+    const ALL_RUBRICS = RUBRICS.slice();
+    const RUB0 = {}; ALL_RUBRICS.forEach((r) => { RUB0[r.id] = r.name; });
+    const SIG0 = {}; SIGN_TYPES.forEach((t, i) => { SIG0[t.id] = { name: t.name, hidden: !!t.hidden, i }; });
+    const LKC_ON = !CFG.privat && !!window.FWLageCfg;
+    let LKC = LKC_ON ? FWLageCfg.read() : null;
+    // Eigene Signatur bekannt machen (aus den Einstellungen oder aus einer gesetzten Signatur, die ihr Bild mitträgt)
+    function regEigen(t, ausSkizze) {
+      if (!t) return null;
+      const alt = SIGN_TYPES.find((x) => x.id === t.id);
+      if (alt) { if (!ausSkizze) Object.assign(alt, t); return alt; }
+      if (ausSkizze) t.hidden = true;   // nur noch in Skizzen vorhanden: anzeigen ja, auswählen nein
+      SIGN_TYPES.push(t); ITEM_TYPES.splice(ITEM_TYPES.length - 1, 0, t);
+      return t;
+    }
+    const regAusSkizze = (d) => { (d && Array.isArray(d.symbols) ? d.symbols : []).forEach((x) => { if (x && x.img && !ITEM_TYPES.some((t) => t.id === x.typeId)) regEigen(LAGE_TYPEN.eigen(x), true); }); };
+    function lkAnwenden(c) {
+      if (!LKC_ON || !c) return;
+      LKC = c;
+      const eigIds = new Set();
+      c.eig.forEach((e) => { const t = LAGE_TYPEN.eigen(e); if (t) { eigIds.add(t.id); regEigen(t, false); } });
+      const sm = {}; c.sig.forEach((x, i) => { sm[x.id] = { ...x, i }; });
+      SIGN_TYPES.forEach((t) => {
+        const o = SIG0[t.id], x = sm[t.id];
+        if (o) { t.name = (x && x.name) || o.name; t.hidden = o.hidden || !!(x && x.aus); }
+        else if (t.eigen) { const e = c.eig.find((y) => y.id === t.id); t.hidden = !eigIds.has(t.id) || !!(x && x.aus); if (e) t.name = (x && x.name) || e.name; }
+      });
+      // Reihenfolge: wie in den Einstellungen, Unbekanntes dahinter in der bisherigen Reihenfolge
+      const pos = (t) => (sm[t.id] ? sm[t.id].i : 1000 + (SIG0[t.id] ? SIG0[t.id].i : 500));
+      SIGN_TYPES.sort((a, b) => pos(a) - pos(b));
+      const rm = {}; c.rub.forEach((x, i) => { rm[x.id] = { ...x, i }; });
+      ALL_RUBRICS.forEach((r) => { const x = rm[r.id]; r.name = (x && x.name) || RUB0[r.id]; r.aus = !!(x && x.aus); });
+      const rp = (r) => (rm[r.id] ? rm[r.id].i : 100 + ALL_RUBRICS.indexOf(r));
+      const sicht = ALL_RUBRICS.filter((r) => !r.aus).sort((a, b) => rp(a) - rp(b));
+      RUBRICS.splice(0, RUBRICS.length, ...(sicht.length ? sicht : ALL_RUBRICS));
+    }
+    lkAnwenden(LKC);
     const STORAGE_KEY = PFX + 'zeichnung.v1';
 
     const findSymbol = (id) => ITEM_TYPES.find((s) => s.id === id) || PLACEABLE[0];
@@ -542,7 +583,8 @@
       try {
         const d = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
         if (d && Array.isArray(d.symbols) && Array.isArray(d.lines)) {
-          // Symbole aus früheren Versionen, die es nicht mehr gibt, weglassen
+          // Symbole aus früheren Versionen, die es nicht mehr gibt, weglassen (eigene Signaturen tragen ihr Bild selbst mit)
+          regAusSkizze(d);
           d.symbols = d.symbols.filter((x) => ITEM_TYPES.some((t) => t.id === x.typeId));
           if (d.pin && !(typeof d.pin.latitude === 'number' && typeof d.pin.longitude === 'number')) delete d.pin;
           return d;
@@ -589,6 +631,7 @@
     }
     function normalize(d) {
       if (!d || !Array.isArray(d.symbols) || !Array.isArray(d.lines)) return { symbols: [], lines: [] };
+      regAusSkizze(d);
       d.symbols = d.symbols.filter((x) => ITEM_TYPES.some((t) => t.id === x.typeId));
       if (d.pin && !(typeof d.pin.latitude === 'number' && typeof d.pin.longitude === 'number')) delete d.pin;
       return d;
@@ -899,6 +942,8 @@
       return '<div class="signRot" style="transform:rotate(' + (rotation || 0) + 'deg)">' + svgDoc(t, Math.round(t.w * f), Math.round(t.h * f)) + '</div>';
     }
     const scaleOf = (x) => x.scale || 1;
+    // Grösse neuer Signaturen, Fahrzeuge und Texte (Einstellungen › Lagekarte), solange noch keine gesetzt ist
+    const lkGross = () => (LKC && LKC.gross ? LKC.gross / 100 : 1);
     // Grösse eines gesetzten Eintrags auf der Karte (Rahmen, in dem er gedreht wird)
     // Symbole wachsen und schrumpfen mit der Karte: Grösse gilt für die Zoomstufe beim Setzen (z)
     const REF_ZOOM = 17;
@@ -930,6 +975,10 @@
     // Bilder für Texte, nach Inhalt zwischengespeichert
     const textImg = {};
     function imgFor(t) {
+      if (t.eigen) {   // eigenes Bild direkt (nicht als SVG), damit das geteilte Bild auch in Safari exportierbar bleibt
+        if (!textImg[t.img]) { const img = new Image(); img.src = t.img; textImg[t.img] = img; }
+        return textImg[t.img];
+      }
       if (!t.text) return symbolImg[t.id];
       const src = svgDoc(t, t.w * 4, t.h * 4);
       if (!textImg[src]) {
@@ -1271,7 +1320,9 @@
       } else if (mode.kind === 'signatur' && mode.typeId) {
         // neue Signatur übernimmt die Grösse der zuletzt gesetzten
         const last = findItem(mode.selId);
-        const s = { id: newId(), typeId: mode.typeId, coordinate: { latitude: ll.lat, longitude: ll.lng }, rotation: 0, scale: last ? scaleOf(last) : 1, z: map.getZoom() };
+        const s = { id: newId(), typeId: mode.typeId, coordinate: { latitude: ll.lat, longitude: ll.lng }, rotation: 0, scale: last ? scaleOf(last) : lkGross(), z: map.getZoom() };
+        const et = findSymbol(mode.typeId);
+        if (et.eigen) Object.assign(s, { img: et.img, ew: et.w, eh: et.h, nm: et.name, fz: et.vehicle ? 1 : 0 });   // Bild reist mit (Einsatzleiter, ELW, Archiv)
         drawing.symbols.push(s);
         mode.selId = s.id;
         mode.typeId = null;
@@ -1282,7 +1333,7 @@
         const ll0 = ll;
         askText('', (text) => {
           const last = findItem(mode.selId);
-          const s = { id: newId(), typeId: 'text', text, color: textColor, coordinate: { latitude: ll0.lat, longitude: ll0.lng }, rotation: 0, scale: last ? scaleOf(last) : 1, z: map.getZoom() };
+          const s = { id: newId(), typeId: 'text', text, color: textColor, coordinate: { latitude: ll0.lat, longitude: ll0.lng }, rotation: 0, scale: last ? scaleOf(last) : lkGross(), z: map.getZoom() };
           drawing.symbols.push(s);
           // nur einmal setzen; für einen weiteren Text «Neuer Text» tippen
           mode.selId = s.id;
@@ -1628,9 +1679,11 @@
       if (mode.kind === 'symbol' || mode.kind === 'signatur' || mode.kind === 'linie' || mode.kind === 'text' || mode.kind === 'werkzeug' || isTool(mode)) {
         const sel = document.createElement('select');
         sel.className = 'rubric';
-        sel.innerHTML = RUBRICS.map((r) => '<option value="' + r.id + '">' + esc(r.name) + ' ▾</option>').join('');
+        // ausgeblendete Rubrik trotzdem zeigen, wenn man gerade darin ist (z. B. eine schon gezeichnete Zone antippen)
+        const rl = RUBRICS.some((r) => r.id === rubricOf(mode)) ? RUBRICS : RUBRICS.concat(ALL_RUBRICS.filter((r) => r.id === rubricOf(mode)));
+        sel.innerHTML = rl.map((r) => '<option value="' + r.id + '">' + esc(r.name) + ' ▾</option>').join('');
         sel.value = rubricOf(mode);
-        sel.onchange = () => setMode(RUBRICS.find((r) => r.id === sel.value).mode());
+        sel.onchange = () => setMode(ALL_RUBRICS.find((r) => r.id === sel.value).mode());
         panel.appendChild(sel);
       }
 
@@ -2389,7 +2442,8 @@
         ...(viewOnly || CFG.privat ? [] : [{ label: '🖨  Kartendruck', primary: true, onClick: () => setTimeout(druckAusSkizze) }]),
         ...(viewOnly || CFG.privat ? [] : [{ label: '🏠  Dashboard (Skizzen)', primary: true, onClick: showDash }]),
         // Hilfsbild aus dem Wiki als Schnellansicht über der Skizze (Bastian 2027-01-01), nur Feuerwehr mit Konto
-        ...(viewOnly || CFG.privat || !window.FWHilfsbild ? [] : [{ label: '🗺  Schadenplatzorganisation', primary: true, onClick: () => setTimeout(() => FWHilfsbild.oeffnen({ F: elSync.F, fs: elSync.fs, angemeldet: !!elSync.user, titel: FWHilfsbild.TITEL, wiki: 'wiki/' })) }]),
+        // Welche Hilfsbilder: Einstellungen › Lagekarte (Titel von Wiki-Artikeln), Standard «Schadenplatzorganisation»
+        ...(viewOnly || CFG.privat || !window.FWHilfsbild ? [] : ((LKC && LKC.hilf) || [FWHilfsbild.TITEL]).map((titel) => ({ label: '🗺  ' + titel, primary: true, onClick: () => setTimeout(() => FWHilfsbild.oeffnen({ F: elSync.F, fs: elSync.fs, angemeldet: !!elSync.user, titel, wiki: 'wiki/' })) }))),
         { label: '⚙️  Einstellungen', primary: true, onClick: () => setTimeout(settingsMenu) },
         { label: 'ℹ️  Infos / Anleitung', primary: true, onClick: () => setTimeout(infoMenu) },
       ], true);
@@ -4022,8 +4076,19 @@
         // Sync-Status + Kreispfeil im roten Kopf wie in allen Apps (Bastian 2026-12-27); nur Feuerwehr, nie Privat/Polizei
         // Grün, sobald angemeldet und verbunden – auch ohne Einsatz (Bastian 2026-12-29: grauer Punkt bei «Synchronisiert» verwirrt)
         if (window.FWSyncKopf) FWSyncKopf.verbinde({ F: Fm, fs: elSync.fs, Au, auth });
-        Au.onAuthStateChanged(auth, (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; werkStart(); druckSkLaden(); apWatch(); zWatch(); ortWatch(); abschWatch(); elSyncPush(); });
+        Au.onAuthStateChanged(auth, (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; lkWatch(); werkStart(); druckSkLaden(); apWatch(); zWatch(); ortWatch(); abschWatch(); elSyncPush(); });
       } catch (e) { elSync.ready = true; elSync.offline = true; elSyncPush(); if (window.FWSyncKopf) FWSyncKopf.kaputt(); }
+    }
+    // Einstellungen der Lagekarte (config/lagekarte) verfolgen; neue Werte gelten sofort für die Auswahl beim Einfügen
+    let lkUnsub = null;
+    function lkWatch() {
+      if (!LKC_ON || lkUnsub || !elSync.user || !elSync.fs) return;
+      lkUnsub = FWLageCfg.watch(elSync.F, elSync.fs, (c) => {
+        const vorher = LKC && LKC.karte;
+        lkAnwenden(c); renderDrawing(); renderUI();
+        // Kartenart nur beim ersten Laden nachziehen und nur, wenn man selbst noch nicht umgeschaltet hat
+        if (c.karte && c.karte !== vorher && baseKey === baseStart && BASE_MAPS[c.karte] && c.karte !== baseKey) setBase(c.karte);
+      });
     }
     // Werkleitungen: Anmeldung fürs Geoportal aus config/werkleitungen (Einstellungen), Ebenen-Wahl pro Gerät
     function werkStart() {
@@ -4259,7 +4324,9 @@
     }
 
     // ---------- Start ----------
-    setBase((() => { try { const k = localStorage.getItem(BASE_KEY); return BASE_MAPS[k] ? k : 'luftbild'; } catch (e) { return 'luftbild'; } })());
+    // Kartenart beim Öffnen: Vorgabe der Feuerwehr (Einstellungen › Lagekarte) oder wie zuletzt auf diesem Gerät
+    setBase(LKC && BASE_MAPS[LKC.karte] ? LKC.karte : (() => { try { const k = localStorage.getItem(BASE_KEY); return BASE_MAPS[k] ? k : 'luftbild'; } catch (e) { return 'luftbild'; } })());
+    const baseStart = baseKey;
     const hadLink = /^#lage=/.test(location.hash);
     openLageLink();
     if (location.hash === '#druck' && !CFG.privat) startPrintOnly();

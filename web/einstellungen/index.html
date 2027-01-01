@@ -135,6 +135,11 @@ dialog form{padding:18px}
 .lst .gr{flex:none;min-width:46px;font-weight:700;font-size:13px;color:var(--mute)}
 .lst .nr{flex:none;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
 .lst li button{min-height:40px;padding:4px 10px}
+.lkl li{min-height:52px;gap:8px;flex-wrap:wrap}.lkl .lkp{flex:none;width:54px;height:40px;display:grid;place-items:center;border-radius:8px;background:#e8ebe6;border:1px solid var(--line)}
+.lkl .lkp svg{max-width:48px;max-height:34px}.lkl input[type=text]{flex:1 1 180px;min-height:40px;margin:0}.lkl .lkc{min-height:40px;margin:0;flex:none;font-size:14.5px}
+.lkl .kp{display:flex;gap:4px;flex:none}.lkl .kp button{min-width:44px;font-size:16px}.lkl li.aus .lkp,.lkl li.aus input[type=text]{opacity:.45}
+.lkl .lkm{flex-basis:100%;font-size:13px;color:var(--mute);margin:-4px 0 0}
+.lkz{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end}.lkz label{margin:0;flex:1 1 220px;max-width:340px}
 .mu{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--old);border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:6px;vertical-align:2px}
 .info{font-size:14px;color:var(--mute);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px}
 .info b{color:var(--ink)}
@@ -263,6 +268,7 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
     <div class="grp"><span class="gl">4 · Apps</span><div class="gb">
       <!-- Gleiche Reihenfolge und gleiche Namen wie die Kacheln auf der Startseite -->
       <button type="button" data-t="el">Einsatzleiter</button>
+      <button type="button" data-t="lage">Lagekarte</button>
       <button type="button" data-t="asue">Atemschutzüberwachung</button>
       <button type="button" data-t="plaene">Einsatzpläne</button>
       <button type="button" data-t="maschinist">Maschinist</button>
@@ -435,6 +441,15 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
       <div class="dbtn" style="justify-content:flex-start"><button class="pri" id="bBild">Hintergrund speichern</button></div>
     </form>
     </details>
+  </section>
+  <section class="card" id="pLage" hidden>
+    <div class="apph"><span class="appico" style="--c:#1d7a46" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/lagekarte.svg" alt=""></span><h2>Lagekarte</h2><a class="btn" href="../">Zur App ›</a></div>
+    <p class="info">Gilt für die ganze Feuerwehr und alle angemeldeten Geräte. <b>Ausblenden</b> nimmt etwas nur aus der Auswahl beim Einfügen: Was schon gezeichnet ist, bleibt überall sichtbar (Lagekarte, Einsatzleiter, FU, ELW-Bildschirm, Archiv, PDF).</p>
+    <div id="lkBox"><p class="mute">Wird geladen …</p></div>
+    <p class="err" id="lkErr"></p>
+    <div class="dbtn" style="justify-content:flex-start;gap:8px"><button type="button" class="pri" id="bLkSave">Speichern</button><button type="button" class="btn" id="bLkUndo" hidden>Änderungen verwerfen</button><button type="button" class="btn" id="bLkStd">Standard wiederherstellen</button></div>
+    <input type="file" id="lkFile" accept="image/png,image/jpeg,image/webp" hidden>
+    <datalist id="lkWiki"></datalist>
   </section>
   <section class="card" id="pEL" hidden>
     <div class="apph"><span class="appico" style="--c:#16181a" aria-hidden="true"><img class="wm" src="logo.png" data-fw-logo alt=""><img class="sym" src="../shared/symbole/einsatzleiter.svg" alt=""></span><h2>Einsatzleiter</h2><a class="btn" href="../einsatzleiter/">Zur App ›</a></div>
@@ -781,10 +796,12 @@ label.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;colo
 <script src="../einsatzleiter/felder.js?v=42" data-def="1"></script>
 <script src="../shared/fwfbfragen.js?v=2"></script>
 <script src="../shared/fwwerk.js?v=6"></script>
+<script src="../shared/lagetypen.js?v=5"></script>
+<script src="../shared/fwlagecfg.js?v=1"></script>
 <script src="personenimport.js?v=4"></script>
 <script src="../shared/fwasue.js?v=1"></script>
 <script src="../shared/fwzugang.js?v=4"></script>
-<script type="module" src="app.js?v=1.58.3&amp;fs=1"></script>
+<script type="module" src="app.js?v=1.59.0&amp;fs=1"></script>
 <script src="../shared/fwtel.js?v=1"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
