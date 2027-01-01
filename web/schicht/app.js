@@ -31,12 +31,17 @@ const tick = () => { $('#clock').textContent = hm(Date.now()); };
 tick(); setInterval(() => { tick(); if (cur && !$('#vPlan').hidden) renderSlots(); }, 30000);
 
 /* ---------- Ansichten ---------- */
-function show(v) { for (const id of ['vDash', 'vForm', 'vPlan']) $('#' + id).hidden = id !== v; scrollTo(0, 0); }
+function show(v) { for (const id of ['vDash', 'vForm', 'vPlan', 'vZeit']) $('#' + id).hidden = id !== v; $('#tabs').hidden = v !== 'vDash' && v !== 'vZeit';
+  for (const b of document.querySelectorAll('#tabs [data-tab]')) b.classList.toggle('on', 'v' + (b.dataset.tab === 'zeit' ? 'Zeit' : 'Dash') === v); scrollTo(0, 0); }
+/* Zwei Teile (Bastian 2027-01-02): «Zeitachse» (zeit.js) und «Brandwachen» (Schichtpläne). Der zuletzt gewählte Teil bleibt auf dem Gerät gemerkt. */
+const TAB = 'schicht-tab';
 function go(v, id) {
   if (v === 'plan') { cur = id; location.hash = 'p=' + id; show('vPlan'); renderPlan(); namenNeu(); }
-  else { cur = null; history.replaceState(null, '', location.pathname); show('vDash'); renderDash(); }
+  else if (v === 'zeit') { cur = null; history.replaceState(null, '', location.pathname + '#zeit'); try { localStorage.setItem(TAB, 'zeit'); } catch (e) {} show('vZeit'); if (window.ZP) ZP.open(); }
+  else { cur = null; history.replaceState(null, '', location.pathname); if (v === 'dash') try { localStorage.setItem(TAB, 'dash'); } catch (e) {} show('vDash'); renderDash(); }
   renderSync();
 }
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
 
 /* ---------- Zählen ---------- */
 function stats(p) {
@@ -190,6 +195,8 @@ $('#bEinWeg').onclick = () => {
   $('#fName').focus();
 };
 $('#bFCancel').onclick = () => editId ? go('plan', editId) : go('dash');
+/* Von der Zeitachse aus: neue Brandwache zum Einsatz */
+addEventListener('sp-neu', () => openForm(null));
 $('#bFSave').onclick = () => {
   const f = readForm(); const err = !f.title ? 'Bezeichnung fehlt.' : check(f);
   $('#fErr').textContent = err; if (err) return;
@@ -470,7 +477,7 @@ const entDat = e => ({ slot: e.slot, pos: e.pos, name: e.name, src: e.src || 'ma
 /* ---------- Alle Pläne auf allen Geräten ---------- */
 const W = {};   // Plan-ID → Abos auf Einträge und Telefone
 let rT = 0;
-function rerender() { clearTimeout(rT); rT = setTimeout(() => { if (!$('#vDash').hidden) renderDash(); else if (cur && !$('#vPlan').hidden && P()) renderPlan(); else if (cur && !P() && !$('#vPlan').hidden) go('dash');
+function rerender() { clearTimeout(rT); rT = setTimeout(() => { if (!$('#vZeit').hidden && window.ZP) ZP.render(); if (!$('#vDash').hidden) renderDash(); else if (cur && !$('#vPlan').hidden && P()) renderPlan(); else if (cur && !P() && !$('#vPlan').hidden) go('dash');
   if (cur && P() && P().geloescht) { go('dash'); msg('Der Plan wurde auf einem anderen Gerät gelöscht.'); } renderSync(); }, 60); }
 function watchPlan(id) {
   if (W[id] || !cloud.user || hoch[id]) return; const { F } = cloud, w = W[id] = { ents: null, tels: {}, kont: {}, un: [] };
@@ -633,11 +640,18 @@ addEventListener('online', renderSync); addEventListener('offline', renderSync);
 initCloud().then(() => { syncAll(); renderSync(); }, () => { cloud.fail = true; renderSync(); });
 renderSync();
 
+/* ---------- Für die Zeitachse (zeit.js) ---------- */
+window.SPX = { cloud, initCloud, needLogin, who, einsatz, eidVon, plaene: () => DB.plaene, go, msg, confirmBox };
+if (window.ZP) ZP.init();
+
 /* ---------- Start ---------- */
 const m = location.hash.match(/p=([\w-]+)/);
-if (m && DB.plaene[m[1]] && !DB.plaene[m[1]].geloescht) go('plan', m[1]); else { wantP = m ? m[1] : null; go('dash'); }
-/* Logo: in einer Unterseite → Dashboard, im Dashboard → Startseite */
-$('#aHome').onclick = e => { if ($('#vDash').hidden) { e.preventDefault(); go('dash'); } };
+let tab0 = ''; try { tab0 = localStorage.getItem(TAB) || ''; } catch (e) {}
+if (m && DB.plaene[m[1]] && !DB.plaene[m[1]].geloescht) go('plan', m[1]);
+else if (!m && (/zeit/.test(location.hash) || (tab0 === 'zeit' && !/dash/.test(location.hash)))) go('zeit');
+else { wantP = m ? m[1] : null; go(m ? 'dash' : 'dash0'); }
+/* Logo: in einer Unterseite → Übersicht, in der Übersicht (Zeitachse oder Brandwachen) → Startseite */
+$('#aHome').onclick = e => { if ($('#vDash').hidden && $('#vZeit').hidden) { e.preventDefault(); go('dash'); } };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 
