@@ -139,7 +139,7 @@ function pdf(b, o) {
   lab('E-Mail (Benutzername)', y + 28); T(b.email || '', X + 6, y + 32, 12.5, 1);
   lab('Passwort', y + 42);
   if (b.pw) T(b.pw, X + 6, y + 46, 14, 'm');
-  else { const pl = wrap('Kommt mit einer separaten E-Mail «Passwort setzen». Den Link darin öffnen und ein eigenes Passwort wählen.', fw, 10, 0); font(10, 0, INK); doc.text(pl, X + 6, y + 46, { baseline: 'top' }); }
+  else { const pl = wrap('Kommt mit einer separaten E-Mail «Passwort setzen» (Absender noreply, evtl. im Spam nachschauen). Den Link darin öffnen und ein eigenes Passwort wählen.', fw, 10, 0); font(10, 0, INK); doc.text(pl, X + 6, y + 46, { baseline: 'top' }); }
   // QR-Code direkt als Quadrate (keine Grafik nötig)
   try { const q = window.qrcode(0, 'M'); q.addData(url); q.make(); const n = q.getModuleCount(), m = qs / n;
     doc.setFillColor('#ffffff'); doc.rect(qx - 2, y + 4, qs + 4, qs + 4, 'F'); doc.setFillColor(INK);
@@ -208,7 +208,7 @@ function mailText(b, o) {
     + (b.demozugang ? 'du hast einen Demozugang für die Apps der ' + org + ' bekommen. Du kannst alles echt ansehen und ausprobieren, im System wird nichts gespeichert.'
       : 'du hast ein Login für die Apps der ' + org + ' bekommen.')
     + '\n\nIm Anhang ist das Zugangsblatt mit deinen Logindaten und einer kurzen Anleitung.'
-    + (b.pw ? '' : '\nDein Passwort setzt du selbst: Dazu bekommst du eine separate E-Mail «Passwort setzen».')
+    + (b.pw ? '' : '\nDein Passwort setzt du selbst: Dazu bekommst du eine separate E-Mail «Passwort setzen» (Absender noreply). Falls sie nicht ankommt, bitte im Spam nachschauen.')
     + (b.demozugang ? '\n\nDeine Rückmeldung ist sehr erwünscht: Fehler, Unklares oder Ideen bitte direkt in der App über den Knopf «Meldung» oben melden. Die Meldung kommt direkt bei mir an.' : '')
     + '\n\nStartseite: ' + url + '\n\nBitte das Blatt vertraulich behandeln.\n\nFreundliche Grüsse';
 }
