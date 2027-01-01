@@ -450,7 +450,7 @@
         <div class="row"><label>Abschnittsoffizier${inp('ao', a.ao, 'Name', 'Abschnittsoffizier', P)}</label></div>
         ${a.stv.map((s, j) => `<div class="row"><label>Stellvertretung${a.stv.length > 1 ? ' ' + (j + 1) : ''}${inp('stv', s, 'Name', 'Stellvertretung', P, j)}</label>
           ${a.stv.length > 1 ? `<button type="button" class="x" data-fo="stvweg" data-j="${j}" title="Stellvertretung entfernen" aria-label="Stellvertretung entfernen">✕</button>` : ''}</div>`).join('')}
-        <button type="button" class="add" data-fo="stv">+ weitere Stellvertretung</button>
+        ${''/* eine Stellvertretung pro Abschnitt genügt (Bastian 2027-01-01); ältere mit mehreren bleiben sichtbar */}
         ${[0, 1].map(j => `<div class="row"><label>FU ${j + 1}${inp('fu', a.fu[j] || '', 'Name', 'FU ' + (j + 1), P, j)}</label></div>`).join('')}
         ${a.vb.map((v, j) => `<div class="row vb"><label>Verantwortungsbereich${inp('vbn', v.name, 'z. B. Verkehr, Atemschutz', 'Verantwortungsbereich', 'fwfo-vbn', j)}</label><label>Verantwortlich${inp('vbv', v.n, 'Name', 'Verantwortlich', P, j)}</label>
           <button type="button" class="x" data-fo="abvbweg" data-j="${j}" title="Verantwortungsbereich entfernen" aria-label="Verantwortungsbereich entfernen">✕</button></div>`).join('')}
