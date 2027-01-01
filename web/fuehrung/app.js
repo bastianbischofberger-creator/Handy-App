@@ -3,7 +3,7 @@
    Daten im Einsatzjournal-Dokument journale/{Journal-ID}.fuehrung (Baustein shared/fwfuehrung.js), damit Einsatzleiter,
    Journal und Rollen später daran anschliessen können. Journaleintrag beim Speichern mit «gilt ab» (Bastian 2026-12-23).
    Einsatz: der aktive Einsatz dieses Geräts (Startseite / Einsatzleiter, Journal «fw<Zeit>»), ohne aktiven Einsatz ein Hinweis (keine eigene Einsatzwahl, der Einsatzleiter gibt den Einsatz vor). */
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -105,6 +105,7 @@ function render() {
     put: p => F.setDoc(F.doc(fs, 'journale', S.jid), { fuehrung: p }, { merge: true }).catch(fail),
     entry: text => { const jid = S.jid, now = Date.now(), id = uid(); F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', id), { id, t: now, text, src: 'fuehrung', who: who(), dev: 'Führungsstruktur', created: now }).catch(fail); },
     pdf: x => pdfMachen(x), fkt: FK,
+    nach: () => (S.meta && S.meta.nach) || {}, org: () => (window.FWPlattform && FWPlattform.kurz && FWPlattform.kurz()) || '',
     el: () => (S.meta && S.meta.el) || '', who, may: () => FWFuehrung.darf(), closed: () => !!(S.meta && S.meta.closed), msg });
 }
 addEventListener('fw-zugriff', render);
