@@ -99,11 +99,10 @@ function render() {
     h += `<div class="fl${egI >= 0 && i < egI ? ' ug' : ''}${i === fl.length - 1 ? ' top1' : ''}"><div class="fn">${esc(fl[i])}</div><div class="tm">${ts.map(chip).join('')}</div></div>`;
     if (i === egI) h += '<div class="ground"></div>';
   }
-  const aus = inside.filter(t => t.stock === 'Aussenbereich').sort(byNr);
-  h += `<div class="zone aus${aus.length ? ' on' : ''}">Aussenbereich<div class="tm">${aus.map(chip).join('')}</div></div>`;
-  const other = inside.filter(t => t.stock && t.stock !== 'Aussenbereich' && !fl.includes(t.stock)).sort(byNr), none = inside.filter(t => !t.stock).sort(byNr), ready = teams.filter(t => t.status === 'bereit' && !t.rett).sort(byNr), rready = teams.filter(t => t.status === 'bereit' && t.rett).sort(byNr);
+  const aus = inside.filter(t => t.stock === 'Aussenbereich').sort(byNr), other = inside.filter(t => t.stock && t.stock !== 'Aussenbereich' && !fl.includes(t.stock)).sort(byNr);
+  h += `<div class="zone aus${aus.length || other.length ? ' on' : ''}">Aussenbereich / anderer Ort<div class="tm">${aus.map(chip).join('')}${other.map(t => chip(t) + ` <small>${esc(t.stock)}</small>`).join('')}</div></div>`;
+  const none = inside.filter(t => !t.stock).sort(byNr), ready = teams.filter(t => t.status === 'bereit' && !t.rett).sort(byNr), rready = teams.filter(t => t.status === 'bereit' && t.rett).sort(byNr);
   if (rready.length) h += `<div class="zone rz"><i class="axe" aria-hidden="true"></i> Rettungstrupp bereit<div class="tm">${rready.map(chip).join('')}</div></div>`;
-  if (other.length) h += `<div class="zone">Anderer Ort<div class="tm">${other.map(t => chip(t) + ` <small>${esc(t.stock)}</small>`).join('')}</div></div>`;
   if (none.length) h += `<div class="zone">Ohne Stockwerk<div class="tm">${none.map(chip).join('')}</div></div>`;
   if (ready.length) h += `<div class="zone">Bereit<div class="tm">${ready.map(chip).join('')}</div></div>`;
   if (!teams.length) h += '<div class="zone">Kein Trupp im Einsatz.</div>';

@@ -281,10 +281,10 @@
     }
     h += '</div>';
     // Aussenbereich (Bastian 2026-12-30): eigene Zone zwischen Haus und «Bereit», sobald ein Trupp dort ist
-    const aus = T.filter(t => t.stock === 'Aussenbereich');
-    if (aus.length) h += `<div class="fwbau aus"><div class="zo">Aussenbereich</div><div class="tm">${aus.map(t => chip(t)).join('')}</div></div>`;
-    const other = T.filter(t => t.stock !== 'Aussenbereich' && !fl.includes(t.stock)), ber = (A.bereitL || []).slice().sort(nr);
-    if (other.length) h += `<div class="fwbau"><div class="zo">Anderer Ort / ohne Stockwerk</div><div class="tm">${other.map(t => chip(t)).join('')}</div></div>`;
+    // Aussenbereich und anderer Ort in einer Zone (Bastian 2027-01-01)
+    const aus = T.filter(t => t.stock && !fl.includes(t.stock)), none = T.filter(t => !t.stock), ber = (A.bereitL || []).slice().sort(nr);
+    if (aus.length) h += `<div class="fwbau aus"><div class="zo">Aussenbereich / anderer Ort</div><div class="tm">${aus.map(t => chip(t)).join('')}</div></div>`;
+    if (none.length) h += `<div class="fwbau"><div class="zo">Ohne Stockwerk</div><div class="tm">${none.map(t => chip(t)).join('')}</div></div>`;
     if (ber.length) h += `<div class="fwbau"><div class="zo">Bereit</div><div class="tm">${ber.map(t => chip(t, true)).join('')}</div></div>`;
     return h;
   }

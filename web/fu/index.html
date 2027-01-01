@@ -204,7 +204,7 @@ span.tb.mau{flex-direction:column;align-items:flex-start;gap:0;max-width:100%;mi
 .wg>.card.zu>:not(h2):not(.wgo){display:none !important}
 .wg>.card.zu>h2{margin:0;flex-wrap:nowrap;white-space:nowrap;min-width:0}.wg>.card.zu>h2>a{flex:none}.wg>.card.zu>h2 .addcl,.wg>.card.zu>h2>select{display:none}
 /* Mittel zugeklappt: «12 AdF / 3 Fahrzeuge» (Bastian 2026-12-29); offen stehen die Zahlen im Feld */
-.wg>.card:not(.zu)>h2 .miN{display:none}.miN{font:700 13.5px/1.15 Barlow,sans-serif;color:var(--mute);white-space:normal;min-width:0;flex:0 1 auto}.miN i{font-style:normal;white-space:nowrap}
+.wg>.card:not(.zu)>h2 .miN{display:none}.miN{font:700 13.5px/1.15 Barlow,sans-serif;color:var(--mute);white-space:normal;min-width:0;flex:0 1 auto}.miN i{font-style:normal;white-space:nowrap}.miN i.hoch{color:#d35400}
 /* Notizen zugeklappt: «Keine Notizen» oder der Anfang der Notiz */
 .wg>.card:not(.zu)>h2 .ntK,.wg>.card.zu>h2 .ntS{display:none}.ntK{font:600 14px Barlow,sans-serif;color:var(--mute);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wg>.card.zu .zuI::before{transform:translateX(-2px) rotate(-45deg)}
@@ -283,6 +283,8 @@ dialog.apd[open]{display:flex}
 .pvw{flex:1;display:flex;flex-direction:column;min-height:0;gap:6px}
 .pvh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:none}.pvh b{flex:1 1 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pvh small{color:var(--mute);font-weight:600;white-space:nowrap}
 .pvh button{min-height:34px;padding:2px 10px;font-size:13.5px}
+.pvh .pvg{display:inline-flex;align-items:center;gap:4px;flex:none}.pvh .pvg[hidden]{display:none}.pvh button:disabled,.pvbar button:disabled{opacity:.4}
+.pvbar .pvnav[hidden]{display:none}
 .pvc{flex:1;min-height:0;display:grid;place-items:center;padding:2px;background:color-mix(in srgb,var(--mute) 18%,var(--field));border-radius:8px;position:relative;overflow:hidden}
 .pvc canvas{display:block;box-shadow:0 1px 4px rgba(0,0,0,.3);background:#fff}
 .pvl{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-weight:600;font-size:14px}
@@ -476,7 +478,7 @@ dialog.bid[open]{display:flex}
         <section class="card" data-feld="bilder"><h2>Bilder <span id="biN" class="mute" style="flex:1;font-size:16px"></span><a class="btn" href="../bilder/">Öffnen</a></h2><div class="bif" id="bi"></div></section>
         <section class="card" data-feld="docs"><h2>Einsatzdokumente <button type="button" class="btn docAdd" id="docAdd" title="Einsatzplan von Hand in diesen Einsatz holen" aria-label="Einsatzplan hinzufügen">＋</button> <a class="btn" href="../plaene/">Alle Pläne</a></h2><div class="wgb" id="docs"></div></section>
         <section class="card" data-feld="mittel"><h2>Mittel <span id="miN" class="miN" hidden></span><button type="button" class="btn" id="bMi" style="margin-left:auto">Bearbeiten</button><a class="btn" href="../mehrfach/" id="aMf" hidden>Mehrfachereignisse</a></h2><div class="wgb" id="mittel"></div></section>
-        <section class="card" data-feld="alarm"><h2>Alarmstufe <a class="btn" href="../alarmstufe/" title="App Alarmstufe öffnen">Öffnen</a></h2><div class="wgb" id="nach"></div></section>
+        <section class="card" data-feld="alarm"><h2>Alarmstufe <span id="naN" class="miN" hidden></span><a class="btn" href="../alarmstufe/" style="margin-left:auto" title="App Alarmstufe öffnen">Öffnen</a></h2><div class="wgb" id="nach"></div></section>
         <section class="card" data-feld="vermisst"><h2>Vermisste Personen <span id="vmN" hidden></span></h2><div id="vm" class="pzbox"></div></section>
         <section class="card" data-feld="rapporte"><h2>Rapporte <button type="button" class="btn" id="rpAdd">+ Rapport</button></h2><div class="wgb" id="rp"></div></section>
         <section class="card" data-feld="elwz"><h2>ELW-Bildschirm <a class="btn" href="../elw/" title="Link, Einsatz und Standardfelder (Kachel «Einsatzdisplay ELW»)">Einstellungen</a></h2><div class="wgb" id="elwz"></div></section>
@@ -493,7 +495,8 @@ dialog.bid[open]{display:flex}
 
 <dialog id="dPv" class="pvd" aria-label="Einsatzplan"><div class="pvbar">
   <button type="button" class="pri" data-v="klein" title="Die Seite bleibt klein im Feld «Einsatzdokumente»">Zurück zum Einsatzleiter</button>
-  <span class="pvnav pg"><button type="button" data-v="prev" aria-label="Seite zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="pvP"></span><button type="button" data-v="next" aria-label="Seite vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
+  <span class="pvnav pg" id="pvNd" hidden><button type="button" data-v="dprev" aria-label="Voriges PDF"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="pvD"></span><button type="button" data-v="dnext" aria-label="Nächstes PDF"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></span>
+  <span class="pvnav pg" id="pvNp" hidden><button type="button" data-v="prev" aria-label="Seite zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button><span id="pvP"></span><button type="button" data-v="next" aria-label="Seite vor"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button></span>
   <button type="button" class="pvfav" id="pvF" data-v="fav" aria-pressed="false" aria-label="Als Favorit markieren (nur für diesen Einsatz)"></button>
   <a class="btn" id="pvA" href="../plaene/">In Einsatzpläne</a>
   <b id="pvT">Plan</b>
@@ -594,7 +597,7 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwrueck.js?v=2"></script>
 <script src="../shared/fwmittel.js?v=8"></script>
 <script src="../shared/fwnach.js?v=4"></script>
-<script src="../shared/fwrapport.js?v=9"></script>
+<script src="../shared/fwrapport.js?v=10"></script>
 <script src="../shared/fwfkt.js?v=5"></script>
 <script src="../shared/fwmayday.js?v=3"></script>
 <script src="../shared/fwfunk.js?v=1"></script>
@@ -603,9 +606,9 @@ dialog.bid[open]{display:flex}
 <script src="../shared/fwarchiv.js?v=19"></script>
 <script src="../schicht/plan.js?v=1.1.0"></script>
 <script src="../shared/fwwache.js?v=2"></script>
-<script src="../einsatzleiter/felder.js?v=41"></script>
+<script src="../einsatzleiter/felder.js?v=42"></script>
 <script src="../shared/fwmaort.js?v=4"></script>
-<script type="module" src="../einsatzleiter/app.js?v=1.73.0"></script>
+<script type="module" src="../einsatzleiter/app.js?v=1.74.0"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>
 </html>
