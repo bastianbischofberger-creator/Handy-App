@@ -3,7 +3,7 @@
 <head>
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
-<script src="../shared/fwdemo.js?v=11"></script>
+<script src="../shared/fwdemo.js?v=12"></script>
 <script>
 /* Anmeldeseite: vor dem Anmelden nur Logo, E-Mail und Passwort. Wer auf diesem Gerät schon angemeldet war (oder das Demo läuft), sieht sofort alles – auch ohne Netz. */
 (function () { let z = null; try { z = JSON.parse(localStorage.getItem('fw-zugriff') || 'null'); } catch (e) {}
@@ -776,7 +776,9 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   const locKey = e => e.el_id || 'fw' + e.t;
   // Übung (Bastian 2026-12-27): Feuerwehr übt 1:1 auf allen Geräten; «ÜBUNG – » steht vor dem Namen, damit es jede App zeigt; nie ins Einsatzarchiv
   const UEB = /^ÜBUNG\b/i, UEBV = 'ÜBUNG – ', ohneUeb = b => String(b || '').replace(/^ÜBUNG\s*[–-]?\s*/i, '');
-  let art = 'einsatz', wo = 'alle';
+  // Geräte-Wahl pro Art: Übung Standard «Alle Geräte», Demo Standard «Nur dieses Gerät» (Bastian 2027-01-01); «wo» = Wahl der aktuellen Art
+  let art = 'einsatz'; const WO = { uebung: 'alle', demo: 'hier' }, woStd = () => { WO.uebung = 'alle'; WO.demo = 'hier'; };
+  const woJetzt = () => WO[art] || 'alle';
   const hm = t => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
   const dm = t => { const d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.'; };
   let remoteOk = false, abschOk = false;
@@ -803,7 +805,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
       $('eErr').textContent = ''; $('aArt').hidden = mode === 'edit';
       $('eFormT').textContent = mode === 'edit' ? 'Einsatz bearbeiten' : 'Einsatz auslösen';
       if (mode === 'edit' && e) { art = e.uebung || UEB.test(e.bez) ? 'uebung' : 'einsatz'; $('eBez').value = ohneUeb(e.bez); $('eAdr').value = e.adr; $('eAdrOk').textContent = e.lat != null ? '✓ Adresse gefunden' : ''; pos = e.lat != null ? { lat: e.lat, lng: e.lng } : null; }
-      if (mode === 'new') { art = 'einsatz'; wo = 'alle'; ['eBez', 'eAdr'].forEach(i => $(i).value = ''); $('eAdrOk').textContent = ''; pos = null; }
+      if (mode === 'new') { art = 'einsatz'; woStd(); ['eBez', 'eAdr'].forEach(i => $(i).value = ''); $('eAdrOk').textContent = ''; pos = null; }
       artZeigen(); if (!D.open) D.showModal(); formPos(true); return;
     }
     if (D.open) D.close();
@@ -856,15 +858,15 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     $('aFelder').hidden = art === 'demo'; $('aDemoTxt').hidden = art !== 'demo'; $('aUebTxt').hidden = art !== 'uebung'; $('eErr').textContent = '';
     // Übung und Demo: alle Geräte oder nur dieses (Bastian 2026-12-27); ein echter Einsatz gilt immer für alle
     $('aWo').hidden = art === 'einsatz' || mode === 'edit';
-    for (const b of $('aWo').querySelectorAll('[data-wo]')) { const on = b.dataset.wo === wo; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
-    const hier = wo === 'hier';
+    for (const b of $('aWo').querySelectorAll('[data-wo]')) { const on = b.dataset.wo === woJetzt(); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
+    const hier = woJetzt() === 'hier';
     $('aUebTxt').innerHTML = hier ? 'Die Übung läuft nur auf <b>diesem Gerät</b>. Die anderen Geräte sehen sie nicht in ihrer Liste. Überall in den Apps steht «ÜBUNG» davor.' : 'Die Übung läuft auf <b>allen Geräten</b> wie ein echter Einsatz. Überall steht «ÜBUNG» davor.';
     $('aUebTxt').innerHTML += ' Kommt ein echter Einsatz, wird die Übung geschlossen (wieder eröffnen im Einsatzarchiv). 24 Std. nach dem Schliessen wird sie gelöscht.';
     $('aDemoTxt').innerHTML = (hier ? 'Die Demo läuft nur auf <b>diesem Gerät</b>.' : 'Die Demo startet auf <b>allen angemeldeten Geräten</b> ohne offenen Einsatz.') + ' Der Ort wird zufällig gewählt: ein Musterplan oder einer eurer echten Einsatzpläne. Ein echter Einsatz oder Alarm beendet sie sofort.';
     $('aGo').textContent = mode === 'edit' ? 'Speichern' : art === 'demo' ? 'Demo starten' : art === 'uebung' ? 'Übung auslösen' : 'Einsatz auslösen';
     if (art !== 'demo' && fmap) setTimeout(() => fmap.invalidateSize(), 30);
   }
-  $('aWo').addEventListener('click', ev => { const b = ev.target.closest('[data-wo]'); if (!b) return; wo = b.dataset.wo; artZeigen(); });
+  $('aWo').addEventListener('click', ev => { const b = ev.target.closest('[data-wo]'); if (!b) return; if (art in WO) WO[art] = b.dataset.wo; artZeigen(); });
   $('aArt').addEventListener('click', ev => { const b = ev.target.closest('[data-art]'); if (!b) return; art = b.dataset.art; artZeigen(); if (art !== 'demo') formPos(true); });
   $('aDlg').addEventListener('close', () => { if (mode !== 'list') show(false); });
   // Einsatz eines anderen Geräts hier übernehmen (wie «Einsatz von der Startseite übernehmen» im Einsatzleiter, nur umgekehrt)
@@ -920,7 +922,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   window.addEventListener('fw-offline', offStatus);
   $('eForm').addEventListener('submit', ev => {
     ev.preventDefault();
-    if (art === 'demo' && mode === 'new') { show(false); if (window.FWDemo) FWDemo.askStart(null, { lokal: wo === 'hier' }); return; }
+    if (art === 'demo' && mode === 'new') { show(false); if (window.FWDemo) FWDemo.askStart(null, { lokal: WO.demo === 'hier' }); return; }
     if (!$('eSug').hidden && res.length && !pos) { pick(act >= 0 ? act : 0); return; }
     const old0 = get(), kz = (() => { try { const z = window.FWZugriff && FWZugriff.read(); return z && !z.fktLogin && !z.test && z.name && z.name !== 'Administrator' ? z.name : ''; } catch (x) { return ''; } })();
     const bez0 = ohneUeb($('eBez').value.trim()), bez = bez0 && art === 'uebung' ? UEBV + bez0 : bez0, adr = $('eAdr').value.trim(), el = (old0 && old0.el) || kz;
@@ -928,7 +930,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     $('eErr').textContent = miss.length ? 'Bitte ausfüllen: ' + miss.join(', ') : ''; if (miss.length) return;
     const old = get(), neu = mode === 'new' || !old, alt = neu ? null : old;
     if (neu && old && !confirm(`Auf diesem Gerät läuft «${old.bez}». ${art === 'uebung' ? 'Neue Übung' : 'Neuen Einsatz'} auslösen? «${old.bez}» bleibt auf den anderen Geräten offen.`)) return;
-    const E = { bez, adr, el: neu ? kz : el, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, t: alt ? alt.t : Date.now() }; if (art === 'uebung') E.uebung = true; if (art === 'uebung' && (neu ? wo === 'hier' : alt && alt.nurHier)) E.nurHier = true; if (alt && alt.el_id) { E.el_id = alt.el_id; E.quelle = alt.quelle; }
+    const E = { bez, adr, el: neu ? kz : el, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, t: alt ? alt.t : Date.now() }; if (art === 'uebung') E.uebung = true; if (art === 'uebung' && (neu ? WO.uebung === 'hier' : alt && alt.nurHier)) E.nurHier = true; if (alt && alt.el_id) { E.el_id = alt.el_id; E.quelle = alt.quelle; }
     put(E); sel = locKey(E); show(false); elSchreiben(E, false);
     try { dispatchEvent(new Event('fw-einsatz')); } catch (z) {}
     if (window.FWOffline) FWOffline.check();   // Offlinemodus: Umgebung des Einsatzorts jetzt laden

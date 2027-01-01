@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.58.2';
+const VERSION = '1.58.3';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -1553,14 +1553,14 @@ $('#bMuAll').onclick = () => {
   }, 'Alle löschen');
 };
 $('#bDemoStart').onclick = () => { if (!window.FWDemo) return; FWDemo.on ? FWDemo.askStop() : FWDemo.askStart(); };
-// Demo-Einsatz bei einem Musterplan (Alarm genau dort, auf allen angemeldeten Geräten); «Zufällig» = auch echte Einsatzpläne
+// Demo-Einsatz bei einem Musterplan (Alarm genau dort); Geräte: Standard «Nur dieses Gerät», «Alle» von Hand (Bastian 2027-01-01); «Zufällig» = auch echte Einsatzpläne
 if (window.FWMuster && FWMuster.alarm) $('#selDemoPlan').innerHTML = '<option value="">Zufällig (Muster- oder echter Einsatzplan)</option>' + FWMuster.list.map(o => { const a = FWMuster.alarm(o.id);
   return `<option value="${esc(o.id)}">${esc(o.name.replace(/^MUSTER\s+/, ''))} – ${esc(a.stw)}</option>`; }).join('');
 $('#bDemoPlan').onclick = () => {
   if (!window.FWDemo || !FWDemo.startAll || !window.FWMuster || !FWMuster.alarm) return msg('Demo nicht verfügbar.');
-  const id = $('#selDemoPlan').value, a = id ? FWMuster.alarm(id) : null;
-  confirmBox('Demo-Einsatz auslösen?', `${a ? `Alarm «${a.stw}» bei «${a.plan.replace(/^MUSTER\s+/, '')}» (${a.adr}).` : 'Der Ort wird zufällig gewählt: ein Musterplan oder einer eurer echten Einsatzpläne (der Plan bleibt unverändert).'} Die Demo startet auf allen angemeldeten Geräten ohne offenen Einsatz – kein echter Alarm, nichts geht an Handys, TV oder in eure Daten.${FWDemo.on ? ' Das laufende Demo wird dafür neu gestartet.' : ''}`,
-    () => { msg('Demo wird gestartet …'); FWDemo.startAll(id ? { plan: id } : {}).then(() => { location.href = '../start/'; }); }, 'Auslösen');
+  const id = $('#selDemoPlan').value, a = id ? FWMuster.alarm(id) : null, lok = $('#selDemoWo').value !== 'alle';
+  confirmBox('Demo-Einsatz auslösen?', `${a ? `Alarm «${a.stw}» bei «${a.plan.replace(/^MUSTER\s+/, '')}» (${a.adr}).` : 'Der Ort wird zufällig gewählt: ein Musterplan oder einer eurer echten Einsatzpläne (der Plan bleibt unverändert).'} ${lok ? 'Die Demo läuft nur auf diesem Gerät' : 'Die Demo startet auf allen angemeldeten Geräten ohne offenen Einsatz'} – kein echter Alarm, nichts geht an Handys, TV oder in eure Daten.${FWDemo.on ? ' Das laufende Demo wird dafür neu gestartet.' : ''}`,
+    () => { msg('Demo wird gestartet …'); FWDemo.startAll(id ? { plan: id, lokal: lok } : { lokal: lok }).then(() => { location.href = '../start/'; }); }, 'Auslösen');
 };
 $('#bLoginPv').onclick = () => {
   if (!window.FWZugriff || !FWZugriff.vorschau) return;
