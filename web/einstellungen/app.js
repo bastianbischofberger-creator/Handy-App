@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.69.0';
+const VERSION = '1.70.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -2139,7 +2139,7 @@ function lkStart() {
   const ord = (std, saved) => { const m = {}; saved.forEach((x, i) => { m[x.id] = { ...x, i }; });
     return std.map((x, i) => ({ id: x.id, name: (m[x.id] && m[x.id].name) || '', aus: !!(m[x.id] && m[x.id].aus), _i: m[x.id] ? m[x.id].i : 1000 + i })).sort((a, b) => a._i - b._i).map(({ _i, ...x }) => x); };
   const sigStd = (L ? L.SIGN_TYPES.filter(t => !t.fks) : []).map(t => ({ id: t.id })).concat(c.eig.map(e => ({ id: e.id })));
-  S.lkE = { fzm: JSON.parse(JSON.stringify(c.fzm)), karte: c.karte, gross: c.gross, wfarbe: c.wfarbe, rub: ord(FWLageCfg.RUB_STD, c.rub), sig: ord(sigStd, c.sig), ab: c.ab.slice(), fks: c.fks.slice(), eig: c.eig.map(e => ({ ...e })), hilf: c.hilf.slice() };
+  S.lkE = { fzm: JSON.parse(JSON.stringify(c.fzm)), karte: c.karte, gross: c.gross, wfarbe: c.wfarbe, rub: ord(FWLageCfg.RUB_STD, c.rub), sig: ord(sigStd, c.sig), ab: c.ab.slice(), fks: c.fks.slice(), dritt: JSON.parse(JSON.stringify(c.dritt)), eig: c.eig.map(e => ({ ...e })), hilf: c.hilf.slice() };
   S.lkDirty = false;
 }
 // Typ (für Vorschau, Standardname, Rubrik) einer Zeile der Signaturliste
@@ -2208,6 +2208,7 @@ function renderLk() {
     <div class="sec" style="margin-top:18px">${esc(lkRubName('signatur').toUpperCase())}</div>
     <ul class="lst lkl">${gruppe('signatur')}</ul>
     ${lkFksTeil()}
+    ${lkDrittTeil()}
     <div class="sec" style="margin-top:18px">${esc(lkRubName('fahrzeug').toUpperCase())}</div>
     ${fzTeil}
     <div class="sec" style="margin-top:18px">HILFSBILDER IM MENÜ OPTIONEN</div>
@@ -2216,8 +2217,24 @@ function renderLk() {
     <div class="bar" style="margin-top:8px"><button type="button" class="btn" data-lk="hneu"${E.hilf.length >= 12 ? ' disabled' : ''}>＋ Hilfsbild</button></div>`;
   for (const el of box.querySelectorAll('input,button,select')) if (!ok) el.disabled = true;
   $('#bLkSave').disabled = !ok; $('#bLkStd').disabled = !ok; $('#bLkUndo').hidden = !S.lkDirty;
+  const dd = box.querySelector('.drd'); if (dd) dd.ontoggle = () => { S.drOpen = dd.open; };
   const fd = box.querySelector('.fksd'); if (fd) { fd.ontoggle = () => { S.fksOpen = fd.open; }; lkFksSuche(); }
   lkWikiTitel();
+}
+// Drittfahrzeuge (Bastian 2027-01-02): Gruppen und Fahrzeuge selbst anlegen
+const DR_BILD = [['', 'Rahmen mit Abkürzung'], ['std_anh', 'Anhänger'], ['std_anht', 'Anhänger mit Text'], ['std_boot', 'Boot'], ['std_kran', 'Kranwagen'], ['std_bagger', 'Bagger'], ['std_drohne', 'Drohne']];
+const lkDrListe = g => { const D = S.lkE.dritt; return g === 'frei' || g === 'wehr' ? D[g] : (D.gr.find(x => x.id === g) || { fz: [] }).fz; };
+function lkDrittTeil() {
+  const D = S.lkE.dritt;
+  const zeilen = (g, l) => `<ul class="lst lkl">${l.map((v, i) => `<li data-l="dritt" data-g="${esc(g)}" data-i="${i}" class="drz"><input type="text" data-lk="dk" maxlength="8" value="${esc(v.k)}" placeholder="Abkürzung" aria-label="Abkürzung"><select data-lk="db" aria-label="Zeichen für ${esc(v.k)}">${DR_BILD.map(([b, n]) => `<option value="${b}"${v.b === b ? ' selected' : ''}>${n}</option>`).join('')}</select><button type="button" class="danger" data-lk="ddel" aria-label="${esc(v.k)} entfernen">✕</button></li>`).join('')}</ul>
+    <button type="button" class="btn" data-lk="dneu" data-g="${esc(g)}">＋ Fahrzeug</button>`;
+  return `<details class="fksd drd"${S.drOpen ? ' open' : ''}><summary>DRITTFAHRZEUGE</summary>
+    <p class="mute" style="margin:6px 0;font-size:14px">Auswahl in der Lageskizze unter «${esc(lkRubName('fahrzeug'))}» › «Drittfahrzeuge». Zum Schluss unten speichern.</p>
+    <div class="sec">DIREKT, OHNE GRUPPE</div>${zeilen('frei', D.frei)}
+    ${D.gr.map(g => `<div class="drg"><div class="drk"><label>Name der Gruppe<input type="text" data-lk="dn" data-g="${g.id}" maxlength="30" value="${esc(g.name)}"></label><label>Schriftzug im Symbol (freiwillig)<input type="text" data-lk="dw" data-g="${g.id}" maxlength="10" value="${esc(g.wk)}" placeholder="z. B. ZS"></label><button type="button" class="danger" data-lk="dgdel" data-g="${g.id}">Gruppe entfernen</button></div>${zeilen(g.id, g.fz)}</div>`).join('')}
+    <div class="bar" style="margin-top:12px"><button type="button" class="btn" data-lk="dgneu">＋ Neue Gruppe</button></div>
+    <div class="sec" style="margin-top:16px">FAHRZEUGE DER NACHBARWEHREN</div>
+    <p class="mute" style="margin:0 0 6px;font-size:14px">Gilt für alle Nachbarwehren. Die Wehren selbst stehen in <b>2 · Grunddaten › Partner &amp; Externe</b> (Gruppe «Nachbarwehr»).</p>${zeilen('wehr', D.wehr)}</details>`;
 }
 // Weitere FKS-Signaturen (Bastian 2027-01-02): hier freigeben, dann stehen sie in der Lagekarte unter «FKS Signaturen»
 function lkFksTeil() {
@@ -2241,6 +2258,8 @@ async function lkWikiTitel() {
 const lkGeaendert = () => { S.lkDirty = true; $('#bLkUndo').hidden = false; $('#lkErr').textContent = 'Noch nicht gespeichert.'; $('#lkErr').style.color = ''; };
 $('#lkBox').addEventListener('input', e => {
   const el = e.target, li = el.closest('li'), E = S.lkE; if (!E) return;
+  if (el.dataset.lk === 'dk' || el.dataset.lk === 'db') { const v = lkDrListe(li.dataset.g)[+li.dataset.i]; if (!v) return; v[el.dataset.lk === 'dk' ? 'k' : 'b'] = el.value; lkGeaendert(); return; }
+  if (el.dataset.lk === 'dn' || el.dataset.lk === 'dw') { const g = E.dritt.gr.find(x => x.id === el.dataset.g); if (!g) return; g[el.dataset.lk === 'dn' ? 'name' : 'wk'] = el.value; lkGeaendert(); return; }
   if (el.dataset.lk === 'fkssuche') { S.fksQ = el.value; lkFksSuche(); return; }
   if (li && el.dataset.lk === 'fks') {
     E.fks = E.fks.filter(y => y !== li.dataset.id); if (el.checked) E.fks.push(li.dataset.id); const n = $('#lkBox .fksn'); if (n) n.textContent = E.fks.length; lkGeaendert(); return;
@@ -2267,6 +2286,10 @@ $('#lkBox').addEventListener('input', e => {
 $('#lkBox').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const E = S.lkE, li = b.closest('li'), a = b.dataset.lk; if (!E) return;
   if (a === 'neu') { S.lkNeuFz = b.dataset.fz === '1'; $('#lkFile').value = ''; $('#lkFile').click(); return; }
+  if (a === 'dneu') { const l = lkDrListe(b.dataset.g); l.push({ k: '', b: '' }); lkGeaendert(); renderLk(); const inp = $('#lkBox').querySelector(`li[data-g="${b.dataset.g}"][data-i="${l.length - 1}"] input`); if (inp) inp.focus(); return; }
+  if (a === 'ddel') { lkDrListe(li.dataset.g).splice(+li.dataset.i, 1); lkGeaendert(); renderLk(); return; }
+  if (a === 'dgneu') { const id = 'g' + Date.now().toString(36); E.dritt.gr.push({ id, name: '', wk: '', fz: [] }); lkGeaendert(); renderLk(); const inp = $('#lkBox').querySelector(`input[data-lk="dn"][data-g="${id}"]`); if (inp) inp.focus(); return; }
+  if (a === 'dgdel') { E.dritt.gr = E.dritt.gr.filter(x => x.id !== b.dataset.g); lkGeaendert(); renderLk(); return; }
   if (a === 'hneu') { E.hilf.push(''); lkGeaendert(); renderLk(); const l = $('#lkBox').querySelectorAll('[data-lk="hname"]'); if (l.length) l[l.length - 1].focus(); return; }
   if (!li) return;
   if (a === 'hdel') { E.hilf.splice(+li.dataset.i, 1); }
@@ -2318,7 +2341,7 @@ async function lkSpeichern(neu, okText) {
   el.textContent = okText; el.style.color = 'var(--ok)'; msg('Gespeichert');
 }
 $('#bLkSave').addEventListener('click', () => { const E = S.lkE; if (!E) return;
-  lkSpeichern({ fzm: E.fzm, karte: E.karte, gross: E.gross, wfarbe: E.wfarbe, rub: E.rub, sig: E.sig, ab: E.ab, fks: E.fks, eig: E.eig, hilf: E.hilf.map(t => t.trim()).filter(Boolean) }, '✓ Gespeichert. Gilt beim nächsten Öffnen der Lagekarte, auf offenen Geräten sofort.'); });
+  lkSpeichern({ fzm: E.fzm, karte: E.karte, gross: E.gross, wfarbe: E.wfarbe, rub: E.rub, sig: E.sig, ab: E.ab, fks: E.fks, dritt: E.dritt, eig: E.eig, hilf: E.hilf.map(t => t.trim()).filter(Boolean) }, '✓ Gespeichert. Gilt beim nächsten Öffnen der Lagekarte, auf offenen Geräten sofort.'); });
 $('#bLkUndo').addEventListener('click', () => { S.lkE = null; S.lkDirty = false; $('#lkErr').textContent = ''; renderLk(); });
 // Zweimal tippen statt Rückfrage-Fenster: beim ersten Mal sagt der Knopf, was passiert
 $('#bLkStd').addEventListener('click', e => {

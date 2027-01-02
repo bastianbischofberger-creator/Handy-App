@@ -404,7 +404,7 @@
   <script src="shared/lagetypen.js?v=10"></script>
   <script src="shared/fwlksync.js?v=1"></script>
   <script src="shared/fwstamm.js?v=10"></script>
-  <script src="shared/fwlagecfg.js?v=9"></script>
+  <script src="shared/fwlagecfg.js?v=10"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=4"></script>
 <script src="shared/fwwerk.js?v=6"></script>
@@ -636,13 +636,11 @@
     }
     // Drittfahrzeuge (Bastian 2027-01-02): Nachbarfeuerwehr wählen, dann Fahrzeug; eine eigene Farbe, darunter klein das Kürzel der Wehr
     const DRITT_FARBE = '#7B3FA0';
-    const DRITT_FZ = ['Kran', 'Bagger', 'Drohne', 'TLF', 'HLF', 'ADL', 'RW', 'ELW', 'KTLF', 'MTF', 'MZF', 'PiF', 'SRF', 'HRB', 'AS', 'SVF', 'VKF', 'KDO', 'ÖL', 'CW', 'ANH', 'Boot'];
+    // Gruppen und Fahrzeuge kommen aus Einstellungen › Lagekarte (LKC.dritt), sonst der Standard
+    const drittCfg = () => (LKC && LKC.dritt) || FWLageCfg.drittStd();
     const nachbarn = () => (stamm && Array.isArray(stamm.partner) ? stamm.partner : []).filter((p) => p && p.id && p.name && p.typ === 'Nachbarwehr');
-    // Polizei und Rettung gehören auch zu den Drittfahrzeugen (Bastian 2027-01-02), ohne Schriftzug darunter
-    const BLAULICHT = [{ id: 'blpol', name: 'Polizei', kachel: 'POL', fz: ['POL'] }, { id: 'blrtw', name: 'Rettung', kachel: 'RTW', fz: ['RTW', 'NEF'] }];
-    const DRITT_BILD = { ANH: 'std_anh', Boot: 'std_boot', Kran: 'std_kran', Bagger: 'std_bagger', Drohne: 'std_drohne' };
     function drittTyp(wehr, kurz, art) {
-      const wk = wehr.fz ? '' : FWLageCfg.wehrKurz(wehr), bild = FWLageCfg.FZ_BILD[art || DRITT_BILD[kurz]], key = wehr.id + '|' + kurz + '|' + wk + '|' + (art || '');
+      const wk = wehr.fz ? wehr.wk || '' : FWLageCfg.wehrKurz(wehr), bild = FWLageCfg.FZ_BILD[art], key = wehr.id + '|' + kurz + '|' + wk + '|' + (art || '');
       let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
       if (!fzCache[key]) {
         const cv = document.createElement('canvas'); cv.width = 144; cv.height = 64;
@@ -678,23 +676,24 @@
       };
       const zu = (dritt) => setMode({ kind: 'signatur', group: 'fahrzeug', typeId: null, selId: mode.selId, dritt });
       const zeichen = (x) => '<b style="font-size:22px;line-height:34px;color:' + DRITT_FARBE + '">' + x + '</b>';
-      const wehr = nachbarn().concat(BLAULICHT).find((p) => p.id === mode.dritt.w);
+      const cfg = drittCfg(), gruppen = cfg.gr.map((g) => ({ id: g.id, name: g.name, wk: g.wk, fz: g.fz }));
+      const wehr = nachbarn().concat(gruppen).find((p) => p.id === mode.dritt.w);
+      const setze = (t, dr) => setMode({ kind: 'signatur', group: 'fahrzeug', typeId: mode.typeId === t.id ? null : t.id, selId: mode.selId, dritt: dr });
       if (!wehr) {
         kachel(zeichen('‹'), 'Eigene Fahrzeuge', false, () => zu(null));
-        BLAULICHT.forEach((p) => kachel('<b style="font-size:13px;line-height:34px;color:' + DRITT_FARBE + '">' + p.kachel + '</b>', p.name, false, () => zu({ w: p.id })));
-        // Boot und Drohne liegen direkt hier, ohne Organisation (Bastian 2027-01-02)
-        ['Boot', 'Drohne'].forEach((kurz) => {
-          const t = drittTyp({ id: 'frei', name: 'Drittfahrzeug', fz: [] }, kurz);
-          if (t) kachel(signHtml(t, 34), kurz, mode.typeId === t.id, () => setMode({ kind: 'signatur', group: 'fahrzeug', typeId: mode.typeId === t.id ? null : t.id, selId: mode.selId, dritt: {} }));
+        gruppen.forEach((p) => kachel('<b style="font-size:13px;line-height:34px;color:' + DRITT_FARBE + '">' + esc(p.wk || (p.fz[0] ? p.fz[0].k : p.name.slice(0, 4))) + '</b>', p.name, false, () => zu({ w: p.id })));
+        // Fahrzeuge ohne Gruppe liegen direkt hier (Bastian 2027-01-02: «ohne Kategorie»)
+        cfg.frei.forEach((v) => {
+          const t = drittTyp({ id: 'frei', name: 'Drittfahrzeug', fz: [] }, v.k, v.b);
+          if (t) kachel(signHtml(t, 34), v.k, mode.typeId === t.id, () => setze(t, {}));
         });
         nachbarn().forEach((p) => kachel('<b style="font-size:13px;line-height:34px;color:' + DRITT_FARBE + '">' + esc(FWLageCfg.wehrKurz(p)) + '</b>', p.name, false, () => zu({ w: p.id })));
         return;
       }
-      const waehle = (kurz) => { const t = drittTyp(wehr, kurz); if (t) setMode({ kind: 'signatur', group: 'fahrzeug', typeId: mode.typeId === t.id ? null : t.id, selId: mode.selId, dritt: mode.dritt }); };
       kachel(zeichen('‹'), 'Zurück', false, () => zu({}));
-      const liste = (wehr.fz || DRITT_FZ).slice();
-      if (mode.dritt.eigen && !liste.includes(mode.dritt.eigen)) liste.push(mode.dritt.eigen);
-      liste.forEach((kurz) => { const t = drittTyp(wehr, kurz); if (t) kachel(signHtml(t, 34), kurz, mode.typeId === t.id, () => waehle(kurz)); });
+      const liste = wehr.fz || cfg.wehr.slice();
+      (mode.dritt.eigen && !liste.some((v) => v.k === mode.dritt.eigen) ? liste.concat({ k: mode.dritt.eigen, b: '' }) : liste)
+        .forEach((v) => { const t = drittTyp(wehr, v.k, v.b); if (t) kachel(signHtml(t, 34), v.k, mode.typeId === t.id, () => setze(t, mode.dritt)); });
       const anh = !wehr.fz && mode.dritt.anh;
       if (anh) { const t = drittTyp(wehr, anh, 'std_anht'); if (t) kachel(signHtml(t, 34), 'Anhänger ' + anh, mode.typeId === t.id, () => setMode({ kind: 'signatur', group: 'fahrzeug', typeId: mode.typeId === t.id ? null : t.id, selId: mode.selId, dritt: mode.dritt })); }
       if (!wehr.fz) kachel(zeichen('＋'), 'Anhänger mit Text', false, () => askText('', (text) => {

@@ -85,6 +85,22 @@
   }
   // Signaturen mit «Ausbreitung / Stockwerk», solange nichts anderes gewählt ist
   const AB_STD = ['sig_f', 'sig_r'];
+  /* Drittfahrzeuge (Bastian 2027-01-02: Gruppen und Fahrzeuge selbst anlegen): frei = ohne Gruppe, wehr = Liste für alle
+     Nachbarwehren, gr = eigene Gruppen. Fahrzeug { k: Abkürzung, b: '' = Rahmen mit Abkürzung, sonst Zeichnung aus FZ_BILD } */
+  const dz = (k, b) => ({ k, b: b || '' });
+  const drittStd = () => ({
+    frei: [dz('Boot', 'std_boot'), dz('Drohne', 'std_drohne')],
+    wehr: [dz('Kran', 'std_kran'), dz('Bagger', 'std_bagger'), dz('Drohne', 'std_drohne')]
+      .concat(['TLF', 'HLF', 'ADL', 'RW', 'ELW', 'KTLF', 'MTF', 'MZF', 'PiF', 'SRF', 'HRB', 'AS', 'SVF', 'VKF', 'KDO', 'ÖL', 'CW'].map(k => dz(k)))
+      .concat([dz('ANH', 'std_anh'), dz('Boot', 'std_boot')]),
+    gr: [{ id: 'blpol', name: 'Polizei', wk: '', fz: [dz('POL')] }, { id: 'blrtw', name: 'Rettung', wk: '', fz: [dz('RTW'), dz('NEF')] }]
+  });
+  function dritt(v) {
+    const S = drittStd(); if (!v || typeof v !== 'object') return S;
+    const fz = (l, std) => Array.isArray(l) ? l.slice(0, 60).map(x => x && dz(str(x.k, 8).trim(), FZ_BILD[x.b] ? x.b : '')).filter(x => x && x.k) : std;
+    return { frei: fz(v.frei, S.frei), wehr: fz(v.wehr, S.wehr),
+      gr: Array.isArray(v.gr) ? v.gr.slice(0, 20).filter(g => g && /^[a-z0-9]{3,20}$/.test(g.id)).map(g => ({ id: g.id, name: str(g.name, 30).trim() || 'Gruppe', wk: str(g.wk, 10).trim(), fz: fz(g.fz, []) })) : S.gr };
+  }
   function norm(v) {
     v = v && typeof v === 'object' ? v : {};
     const LT = window.LAGE_TYPEN;
@@ -98,6 +114,7 @@
       rub: liste(v.rub, 20), sig: liste(v.sig, 120), eig, hilf, fzm: fzMap(v.fzm),
       ab: Array.isArray(v.ab) ? v.ab.filter(x => typeof x === 'string' && SIG_ID.test(x)).slice(0, 220) : AB_STD.slice(),
       // freigegebene weitere FKS-Signaturen (Unterkategorie «FKS Signaturen»)
+      dritt: dritt(v.dritt),
       fks: Array.isArray(v.fks) ? v.fks.filter(x => typeof x === 'string' && /^sig_fks_[a-z0-9_]{1,22}$/.test(x)).slice(0, 200) : [],
       upd: typeof v.upd === 'number' ? v.upd : 0, by: str(v.by, 120)
     };
@@ -113,5 +130,5 @@
       }, e => console.warn('config/lagekarte', e));
     } catch (e) { console.warn('config/lagekarte', e); return null; }
   }
-  window.FWLageCfg = { KEY, HILF_STD, RUB_STD, GROSS, WFARBEN, norm, read, write, watch, fahrzeuge, FZ_GRUND, FZ_BILD, wehrKurz, fzSvg };
+  window.FWLageCfg = { KEY, HILF_STD, RUB_STD, GROSS, WFARBEN, norm, read, write, watch, fahrzeuge, FZ_GRUND, FZ_BILD, wehrKurz, drittStd, fzSvg };
 })();
