@@ -199,7 +199,7 @@ window.ANLEITUNGEN = [
         foto: { url: 'chemiewehr/' } },
       { titel: 'GAMS-Checkliste', text: 'Die Checkliste nach **G**efahr erkennen, **A**bsperren, **M**enschenrettung, **S**pezialkräfte. Häkchen antippen = erledigt.\n\nDie Häkchen sind gleich wie beim Einsatzleiter und bei der FU. **Öffnen** zeigt die Liste gross.',
         foto: { url: 'chemiewehr/', mark: 'section[data-feld="gams"]' } },
-      { titel: 'Gefahrgut', text: 'In die **orange Tafel** die Zahlen eintippen: oben die **Gefahrnummer**, unten die **UN-Nummer**. Die App zeigt den Stoff, die Klasse und die Hauptgefahr (Liste ADR 2025).\n\nEin **X** vor der Gefahrnummer heisst: Kein Wasser verwenden. Passt die Gefahrnummer nicht zum Stoff, erscheint ein Hinweis. **Öffnen** zeigt alles ausführlich.',
+      { titel: 'Gefahrgut', text: 'In die **orange Tafel** die Zahlen eintippen: oben die **Gefahrnummer**, unten die **UN-Nummer**. Die App zeigt den Stoff, die Klasse und die Hauptgefahr (Liste ADR 2025).\n\nEin **X** vor der Gefahrnummer heisst: Kein Wasser verwenden. Passt die Gefahrnummer nicht zum Stoff, erscheint ein Hinweis. **Öffnen** zeigt alles ausführlich.\n\nZum laufenden Einsatz sind Tafel, Meldung und Karte der App Gefahrgut auf allen Geräten gleich.',
         foto: { url: 'chemiewehr/', mark: 'section[data-feld="gefahrgut"]' } },
       { titel: 'Absperrung', text: 'Im Feld **Absperrung**:\n\n- **Sperrzone zeichnen** und **Gefahrenzone zeichnen**\n- **Windrichtung** von Hand setzen (der Pfeil zeigt, wohin der Wind weht)\n- **Gefahrenradius**: Mitte antippen und Radien wählen\n\nAlles erscheint auch auf der Lagekarte und kommt ins Journal.',
         foto: { url: 'chemiewehr/', mark: 'section[data-feld="absperr"]' } },

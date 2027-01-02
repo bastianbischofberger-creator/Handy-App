@@ -532,7 +532,7 @@
     if (act === 'inlok') { inlSpeichern(); return; }
     if (act === 'edit1') {
       if (!O.may() || O.closed() || !O.fkt) return; inl = null;
-      const L = fkt(), el = L.find(istEl); ed = { m: 1, n: {}, o: {}, vb: f.vb.map(v => ({ ...v })), so: f.stabOf };
+      const L = fkt(), el = L.find(istEl); ed = { m: 1, n: {}, o: {}, vb: f.vb.map(v => ({ ...v })), so: f.stabOf, vb0: f.vb.map(v => ({ ...v })), so0: f.stabOf };
       L.forEach(x => { ed.n[x.id] = ed.o[x.id] = x.n || ''; });
       if (!el) ed.n.el = ed.o.el = O.el() || '';
       else if (!ed.n[el.id]) ed.n[el.id] = ed.o[el.id] = O.el() || '';
@@ -548,12 +548,14 @@
     if (act === 'save' && ed && ed.m === 1) {
       const neu = Object.keys(ed.n).map(id => [id, str(ed.n[id], 60)]).filter(([id, v]) => v && v !== str(ed.o[id], 60));
       // Verantwortungsbereiche: in der Führungsstruktur des Einsatzes, Änderungen als Journaleintrag
-      const vb = clean({ vb: ed.vb }).vb, d = [];
+      let vb = clean({ vb: ed.vb }).vb; const d = [];
+      // Was ein anderes Gerät inzwischen geändert hat, bleibt (Bastian 2027-01-02)
+      if (window.FWMerge) vb = FWMerge(ed.vb0, vb, f.vb);
       vb.forEach(v => { const a = f.vb.find(x => x.id === v.id), n = v.name || 'Verantwortungsbereich';
         if (!a) return d.push(`neuer Verantwortungsbereich${v.name ? ' ' + v.name : ''}: ${v.n || '–'}`);
         if (a.name !== v.name) d.push(`${a.name || 'Verantwortungsbereich'} heisst neu ${v.name || 'Verantwortungsbereich'}`);
         if (a.n !== v.n) d.push(v.n ? `${n}: ${v.n}${a.n ? ` (bisher ${a.n})` : ''}` : `${n}: Verantwortlich entfernt (bisher ${a.n})`); });
-      const so = str(ed.so);
+      const so = window.FWMerge ? FWMerge(ed.so0, str(ed.so), f.stabOf) : str(ed.so);
       if (so !== f.stabOf) d.push(so ? `Stabsoffizier ${so}${f.stabOf ? ` (bisher ${f.stabOf})` : ''}` : `Stabsoffizier entfernt (bisher ${f.stabOf})`);
       f.vb.forEach(a => { if (!vb.some(v => v.id === a.id)) d.push(`Verantwortungsbereich${a.name ? ' ' + a.name : ''} aufgehoben`); });
       ed = null;
@@ -564,12 +566,13 @@
     }
     if (act === 'neu' || act === 'edit') {
       if (!O.may() || O.closed()) return;
-      ed = JSON.parse(JSON.stringify(f)); ed.neu = act === 'neu';
+      ed = JSON.parse(JSON.stringify(f)); ed.neu = act === 'neu'; ed.warAktiv = !!f.aktiv; ed.basis = clean({ ...f, blFu: [(f.blFu || [])[0] || '', (f.blFu || [])[1] || ''] });
       if (ed.neu && leer(f) && O.fkt) { Object.assign(ed, vorschlag()); ed.vor = true; }   // nie eine schon erfasste Struktur überschreiben
       else if (ed.neu) { const da = abNamen(f); nachbarn().filter(n => !da.includes(n.toLowerCase())).forEach(n => ed.ab.push({ id: uid(), name: n, ao: '', stv: [''], fu: ['', ''], vb: [] })); }
       ed.blFu = [ed.blFu[0] || '', ed.blFu[1] || '']; ed.ab.forEach(x => { x.fu = [x.fu[0] || '', x.fu[1] || '']; }); if (!ed.gelOrg) ed.gelOrg = 'Polizei'; { const d = new Date(); ed.giltAb = pad(d.getHours()) + ':' + pad(d.getMinutes()); }   // Bastian: Gesamteinsatzleitung = Polizei oder Feuerwehr, in der Regel Polizei
       if (!ed.ab.length) ed.ab.push({ id: uid(), name: '', ao: '', stv: [''] });
       ed.ab.forEach(x => { if (!x.stv.length) x.stv.push(''); });
+      if (!ed.neu) ed.basis = clean(ed);   // Vergleich mit dem aufgefüllten Formular: Unberührtes gilt nicht als geändert
       render(); const first = box.querySelector('input'); if (first) first.focus(); return;
     }
     if (act === 'einfach') {
@@ -589,7 +592,9 @@
     if (act === 'abbr') { ed = null; render(); return; }
     if (act === 'save') {
       const ab = zeit(ed.giltAb);
-      const n = clean({ ...ed, fassungen: f.fassungen, aktiv: true, seit: f.aktiv && f.seit ? f.seit : ab, gilt: ab, upd: Date.now(), by: O.who() });
+      let n = clean({ ...ed, fassungen: f.fassungen, aktiv: true, seit: f.aktiv && f.seit ? f.seit : ab, gilt: ab, upd: Date.now(), by: O.who() });
+      // Hat inzwischen ein anderes Gerät gespeichert: zusammenführen, nicht überschreiben (Bastian 2027-01-02)
+      if (window.FWMerge && f.aktiv && (!ed.neu || !ed.warAktiv)) n = clean(FWMerge(ed.basis, n, f));
       n.ab = n.ab.filter(x => x.ao || x.name || x.stv.length || voll(x.fu).length || x.vb.length);
       if (leer(n)) { O.msg('Bitte mindestens einen Namen eintragen.'); return; }
       const d = f.aktiv ? diff(f, n) : null;

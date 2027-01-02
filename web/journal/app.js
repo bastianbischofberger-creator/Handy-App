@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.16.4';
+const VERSION = '1.17.0';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -291,7 +291,7 @@ $('#bOpen').onclick = () => {
   if (!fu) { $('#nFu').focus(); return msg('Bitte den Journalführer eintragen.'); }
   let id = uid(), fw;
   // läuft noch kein aktiver Einsatz, wird dieses Journal zum aktiven Einsatz für alle Apps
-  if (!fwRead()) { const t = Date.now(); try { localStorage.setItem('fw-einsatz', JSON.stringify({ bez: title, adr: $('#nOrt').value.trim(), el: $('#nEl').value.trim(), t, quelle: 'Journal' })); } catch (e) {} id = 'fw' + t; fw = 'fw-' + t; }
+  if (!fwRead()) { const t = Date.now(); if (window.FWForm) FWForm.publish({ bez: title, adr: $('#nOrt').value.trim(), el: $('#nEl').value.trim(), t, quelle: 'Journal' }); try { localStorage.setItem('fw-einsatz', JSON.stringify({ bez: title, adr: $('#nOrt').value.trim(), el: $('#nEl').value.trim(), t, quelle: 'Journal' })); } catch (e) {} id = 'fw' + t; fw = 'fw-' + t; }
   BE.create(id, { title, ort: $('#nOrt').value.trim(), el: $('#nEl').value.trim(), fu, start: Date.now(), end: null, closed: false, createdBy: myName(), ...(fw ? { fw } : {}) });
   ['#nTitle', '#nOrt', '#nEl'].forEach(s => $(s).value = '');
   S.view = null; openJ(id); setTimeout(() => $('#txt').focus(), 50);

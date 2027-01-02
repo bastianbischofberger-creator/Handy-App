@@ -2,7 +2,7 @@
    Offline-fähige Web-App mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '3.31.0';
+const VERSION = '3.32.0';
 const CFG = window.ASUE_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -107,7 +107,7 @@ async function CloudBackend(fbConfig) {
   SY.open = 0;
   const w = p => { SY.open++; return p.then(() => { SY.open--; SY.lastOk = Date.now(); if (SY.error) { SY.error = ''; renderSync(); } }, e => { SY.open--; fail(e); }); };
   const seen = md => { if (!md.fromCache && !md.hasPendingWrites) SY.lastOk = Date.now(); };
-  let subs = []; const lastT = {};
+  let subs = []; const lastT = {}, lastM = {};
   // iOS trennt die Verbindung im Hintergrund; Firestore wartet danach teils bis zu einer Minute.
   // Beim Zurückkehren in die App bzw. wenn das Netz wieder da ist: sofort neu verbinden.
   let rc = 0;
@@ -129,7 +129,7 @@ async function CloudBackend(fbConfig) {
       let meta = {}, teams = [], log = []; const p = { m: false, t: false, l: false };
       const emit = () => { SY.pending = p.m || p.t || p.l; if (SY.error && !SY.pending) SY.error = ''; cb({ meta, teams, log }); renderSync(); };
       const o = { includeMetadataChanges: true };
-      subs.push(F.onSnapshot(F.doc(E, eid), o, d => { meta = d.exists() ? d.data() : {}; p.m = d.metadata.hasPendingWrites; seen(d.metadata); emit(); }, fail));
+      subs.push(F.onSnapshot(F.doc(E, eid), o, d => { meta = d.exists() ? d.data() : {}; if (d.exists()) lastM[eid] = clone(meta); p.m = d.metadata.hasPendingWrites; seen(d.metadata); emit(); }, fail));
       subs.push(F.onSnapshot(F.collection(E, eid, 'teams'), o, q => { teams = q.docs.map(d => d.data()); q.docs.forEach(d => { lastT[d.id] = d.data(); }); p.t = q.metadata.hasPendingWrites; seen(q.metadata); emit(); }, fail));
       subs.push(F.onSnapshot(F.query(F.collection(E, eid, 'log'), F.orderBy('t')), o, q => { log = q.docs.map(d => d.data()); p.l = q.metadata.hasPendingWrites; seen(q.metadata); emit(); }, fail));
     },
@@ -140,7 +140,19 @@ async function CloudBackend(fbConfig) {
       SY.lastOk = Date.now();
     },
     create(meta) { const id = uid(); w(F.setDoc(F.doc(E, id), clone(meta))); return id; },
-    putMeta(eid, meta) { w(F.setDoc(F.doc(E, eid), clone(meta))); },
+    // nur die geänderten Felder: zwei Geräte überschreiben sich nicht
+    putMeta(eid, meta) { const prev = lastM[eid], cur = clone(meta); lastM[eid] = cur; w(window.FWMerge ? FWMerge.schreib(F, F.doc(E, eid), prev, cur) : F.setDoc(F.doc(E, eid), cur)); },
+    /* Was ohne Synchronisation nur auf diesem Gerät entstanden ist, nachträglich hochladen */
+    async uebernehmen(eid, e) {
+      if ((await F.getDoc(F.doc(E, eid))).exists()) return false;
+      // Gibt es für den gleichen Einsatz der Startseite schon eine Überwachung, kommen Trupps und Protokoll dort hinein (kein Doppel)
+      let ziel = eid, schon = false;
+      if (e.meta.fw) { const q = await F.getDocs(F.query(E, F.where('fw', '==', e.meta.fw))); if (q.docs[0]) { ziel = q.docs[0].id; schon = true; } }
+      for (const [k, t] of Object.entries(e.teams || {})) await F.setDoc(F.doc(E, ziel, 'teams', k), clone(t));
+      for (const [k, l] of Object.entries(e.log || {})) await F.setDoc(F.doc(E, ziel, 'log', k), clone(l));
+      if (!schon) await F.setDoc(F.doc(E, eid), clone(e.meta));   // zuletzt: erst dann gilt der Upload als vollständig
+      return true;
+    },
     // Nur die geänderten Felder schreiben: ändert Gerät A den Auftrag und Gerät B gleichzeitig den Druck, bleiben beide Änderungen erhalten
     putTeam(eid, T) {
       const ref = F.doc(E, eid, 'teams', T.id), prev = lastT[T.id], cur = clone(T);
@@ -1407,16 +1419,26 @@ $('#fLogin').addEventListener('submit', async e => {
   try { await BE.login(f.elements.email.value.trim(), f.elements.pw.value); }
   catch (err) { $('#lErr').textContent = !navigator.onLine ? 'Keine Internetverbindung – für die erste Anmeldung braucht es Internet.' : 'Anmeldung fehlgeschlagen (E-Mail oder Passwort falsch).'; }
 });
+// Einsätze, die ohne Synchronisation nur auf diesem Gerät entstanden sind (letzte 14 Tage), hochladen
+async function nachreichen() {
+  if (SY.mode !== 'cloud' || !BE.uebernehmen || (window.FWDemo && (FWDemo.on || FWDemo.mods))) return;
+  let db = null; try { db = JSON.parse(localStorage.getItem('asue-db-v1')); } catch (e) {}
+  if (!db || !db.einsaetze) return;
+  for (const [id, e] of Object.entries(db.einsaetze)) {
+    if (!e || !e.meta || Date.now() - (e.meta.created || 0) > 14 * 86400000) continue;
+    try { if (await BE.uebernehmen(id, e)) banner('Ein Einsatz, der nur auf diesem Gerät lag, wurde nachträglich abgeglichen.'); delete db.einsaetze[id]; localStorage.setItem('asue-db-v1', JSON.stringify(db)); } catch (x) {}
+  }
+}
 async function boot() {
   render(); setInterval(tick, 1000);
   const fb = CFG.firebase;
   if (fb && fb.apiKey) {
     try {
       BE = await CloudBackend(fb); SY.mode = 'cloud';
-      BE.onUser(u => { SY.user = u; $('#login').classList.toggle('show', !u); renderSync(); if (u) start(); else if (started) location.reload(); });
+      BE.onUser(u => { SY.user = u; $('#login').classList.toggle('show', !u); renderSync(); if (u) { start(); nachreichen(); } else if (started) location.reload(); });
       return;
     } catch (e) {
-      banner('Synchronisation nicht verfügbar (App wurde auf diesem Gerät noch nie mit Internet geöffnet). Es wird nur lokal gespeichert – diese Daten werden später NICHT abgeglichen.');
+      banner('Synchronisation nicht verfügbar (App wurde auf diesem Gerät noch nie mit Internet geöffnet). Vorerst nur auf diesem Gerät – bei Internet die App neu öffnen, dann wird alles nachgereicht.');
     }
   }
   BE = LocalBackend(); SY.mode = 'local'; start();

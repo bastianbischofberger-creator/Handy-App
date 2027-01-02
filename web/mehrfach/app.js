@@ -2,7 +2,7 @@
    Offline-fähige Web-App (Vorbild: Atemschutzüberwachung) mit optionaler Synchronisation über Firebase. */
 (function () {
 'use strict';
-const VERSION = '0.32.3';
+const VERSION = '0.33.0';
 const CFG = window.MF_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -120,6 +120,9 @@ async function CloudBackend(fbConfig) {
   const fail = e => { SY.error = (e && e.code === 'permission-denied') ? 'Kein Zugriff (Firestore-Regeln prüfen)' : 'Sync-Fehler: ' + (e && (e.code || e.message)); renderSync(); };
   const w = p => p.catch(fail);
   let subs = [];
+  // zuletzt gelesener Stand je Dokument: geschrieben werden nur die geänderten Felder (zwei Geräte überschreiben sich nicht)
+  const last = new Map(), kopie = o => JSON.parse(JSON.stringify(o));
+  const schreib = (ref, o) => { const prev = last.get(ref.path), cur = kopie(o); last.set(ref.path, cur); w(window.FWMerge ? FWMerge.schreib(F, ref, prev, cur) : F.setDoc(ref, cur)); };
   return {
     mode: 'cloud', fb,
     onUser: cb => Au.onAuthStateChanged(auth, cb),
@@ -187,17 +190,26 @@ async function CloudBackend(fbConfig) {
     },
     watchList(cb) { F.onSnapshot(F.query(E, F.orderBy('created', 'desc'), F.limit(60)), q => cb(q.docs.map(d => ({ id: d.id, ...d.data() }))), fail); },
     open(id, cb) {
-      subs.forEach(u => u()); subs = [];
+      subs.forEach(u => u()); subs = []; last.clear();
+      const merke = d => last.set(d.ref.path, kopie(d.data()));
       const st = { meta: {}, auftraege: [], res: [], log: [], checkin: [] }, p = {};
       const emit = () => { SY.pending = Object.values(p).some(Boolean); SY.error = ''; cb(st); renderSync(); };
       const o = { includeMetadataChanges: true };
-      subs.push(F.onSnapshot(F.doc(E, id), o, d => { st.meta = d.exists() ? d.data() : {}; st.missing = !d.exists() && !d.metadata.fromCache; p.m = d.metadata.hasPendingWrites; emit(); }, fail));
-      for (const c of COLLS) subs.push(F.onSnapshot(F.collection(E, id, c), o, q => { st[c] = q.docs.map(d => c === 'checkin' ? { ...d.data(), id: d.id } : d.data()); if (c === 'log') st.log.sort((a, b) => a.t - b.t); p[c] = q.metadata.hasPendingWrites; emit(); }, fail));
+      subs.push(F.onSnapshot(F.doc(E, id), o, d => { if (d.exists()) merke(d); st.meta = d.exists() ? d.data() : {}; st.missing = !d.exists() && !d.metadata.fromCache; p.m = d.metadata.hasPendingWrites; emit(); }, fail));
+      for (const c of COLLS) subs.push(F.onSnapshot(F.collection(E, id, c), o, q => { q.docs.forEach(merke); st[c] = q.docs.map(d => c === 'checkin' ? { ...d.data(), id: d.id } : d.data()); if (c === 'log') st.log.sort((a, b) => a.t - b.t); p[c] = q.metadata.hasPendingWrites; emit(); }, fail));
     },
     create(meta) { const id = uid(); w(F.setDoc(F.doc(E, id), clone(meta))); return id; },
-    putMeta(id, meta) { w(F.setDoc(F.doc(E, id), clone(meta))); },
-    put(id, coll, did, o) { w(F.setDoc(F.doc(E, id, coll, did), clone(o))); },
-    del(id, coll, did) { w(F.deleteDoc(F.doc(E, id, coll, did))); },
+    putMeta(id, meta) { schreib(F.doc(E, id), meta); },
+    put(id, coll, did, o) { schreib(F.doc(E, id, coll, did), o); },
+    del(id, coll, did) { last.delete(F.doc(E, id, coll, did).path); w(F.deleteDoc(F.doc(E, id, coll, did))); },
+    async hasFile(eid, fid) { return (await F.getDoc(F.doc(E, eid, 'files', fid))).exists(); },
+    /* Was ohne Synchronisation nur auf diesem Gerät entstanden ist, nachträglich hochladen */
+    async uebernehmen(id, e) {
+      const R = F.doc(E, id); if ((await F.getDoc(R)).exists()) return false;
+      for (const c of ['auftraege', 'res', 'log']) for (const [k, o] of Object.entries(e[c] || {})) await F.setDoc(F.doc(E, id, c, k), kopie(o));
+      await F.setDoc(R, kopie(e.meta));
+      return true;
+    },
     async delEreignis(id) { for (const c of COLLS) { const q = await F.getDocs(F.collection(E, id, c)); await Promise.all(q.docs.map(d => F.deleteDoc(d.ref))); } await F.deleteDoc(F.doc(E, id)); }
   };
 }
@@ -209,16 +221,39 @@ const FILES = (() => {
   const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('f', mode); const r = fn(t.objectStore('f')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
   return { put: (id, blob) => tx('readwrite', s => s.put(blob, id)), get: id => tx('readonly', s => s.get(id)), del: id => tx('readwrite', s => s.delete(id)) };
 })();
-/* Anhänge über die Datenbank (Stücke à ~500 KB) – max. 5 MB pro Datei */
-const FILE_MAX = 5 * 1048576, CHUNK = 700000;
+/* Anhänge über die Datenbank (Stücke à ~500 KB) – alles, was angenommen wird (max. 25 MB), geht auf den Server */
+const FILE_MAX = 25 * 1048576, CHUNK = 700000;
 const blobToB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(b); });
 function b64ToBlob(b64, type) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: type || 'application/octet-stream' }); }
 async function uploadFile(f, aid) {
-  try { const b = await FILES.get(f.id); if (!b) return; const s64 = await blobToB64(b), parts = [];
+  const eid = S.eid; geprueft.add(f.id);
+  try { const b = await FILES.get(f.id); if (!b) return false; const s64 = await blobToB64(b), parts = [];
     for (let i = 0; i < s64.length; i += CHUNK) parts.push(s64.slice(i, i + CHUNK));
-    await BE.putFile(S.eid, f.id, { name: f.name, type: f.type || b.type, size: f.size, aid }, parts); }
-  catch (e) { banner(`Anhang «${f.name}» konnte nicht hochgeladen werden – er bleibt nur auf diesem Gerät.`); }
+    await BE.putFile(eid, f.id, { name: f.name, type: f.type || b.type, size: f.size, aid }, parts); return true; }
+  catch (e) {
+    banner(`Anhang «${f.name}» noch nicht hochgeladen – er bleibt auf diesem Gerät, es wird wieder versucht.`);
+    const n = (fehler.get(f.id) || 0) + 1; fehler.set(f.id, n);
+    if (n < 3) setTimeout(() => { geprueft.delete(f.id); nachladen(); }, 60000);
+    return false;
+  }
 }
+/* Anhänge, die nur auf diesem Gerät liegen (Fehler beim Hochladen, früher zu gross), nachreichen */
+const geprueft = new Set(), fehler = new Map();
+async function nachladen() {
+  if (SY.mode !== 'cloud' || !S.eid || !BE.hasFile || !navigator.onLine || !may('erfassung:bearbeiten')) return;
+  const eid = S.eid;
+  for (const a of [...(S.A || [])]) for (const f of (a.anh || [])) {
+    if (geprueft.has(f.id)) continue; geprueft.add(f.id);
+    try {
+      const b = await FILES.get(f.id); if (!b || b.size > FILE_MAX || S.eid !== eid) continue;
+      if (!(await BE.hasFile(eid, f.id)) && !(await uploadFile(f, a.id))) continue;
+      // den Auftrag frisch holen: während des Hochladens kann er geändert oder gelöscht worden sein
+      const jetzt = S.eid === eid && A(a.id), g = jetzt && (jetzt.anh || []).find(x => x.id === f.id);
+      if (g && !g.cloud) { g.cloud = true; saveA(jetzt); }
+    } catch (e) { geprueft.delete(f.id); }
+  }
+}
+addEventListener('online', () => setTimeout(() => { geprueft.clear(); fehler.clear(); nachladen(); }, 3000));
 let viewUrl = null;
 async function openFile(f) {
   const d = $('#dFile'); $('#fvTitle').textContent = f.name; $('#fvBody').innerHTML = '<p class="hint">Lädt …</p>'; $('#fvLinks').innerHTML = ''; d.showModal();
@@ -244,6 +279,7 @@ function openE(id) {
     /* beim App-Start nicht in einem abgeschlossenen Ereignis landen → Startfrage */
     if (S.bootId === id && st.meta && st.meta.created) { S.bootId = null; if (st.meta.closed) { S.eid = null; LP.set('eid', null); S.meta = {}; S.A = []; S.res = {}; S.ci = {}; S.log = []; go('start'); return; } }
     S.meta = st.meta || {}; S.A = st.auftraege || [];
+    clearTimeout(nachladen.t); nachladen.t = setTimeout(nachladen, 2500);
     document.body.classList.toggle('eclosed', !!S.meta.closed); applyRechte(); S.res = {}; (st.res || []).forEach(r => S.res[r.id] = r);
     S.ci = {}; (st.checkin || []).forEach(c => S.ci[c.id] = c); S.log = st.log || [];
     if (S.meta.created && !S.meta.closed && !S.meta.code) { S.meta.code = newCode(); saveMeta(); }
@@ -1796,6 +1832,16 @@ function mergeSettings() {
   S.settings = { ...DEF, ...r, ...(st ? { org: st.org || r.org || DEF.org, personal: FWStamm.mfPersonal(st), mittel: FWStamm.mfMittel({ fahrzeuge: st.fahrzeuge }), geraete: FWStamm.mfMittel({ fahrzeuge: st.geraete }) } : {}) };
 }
 /* ================= Start ================= */
+// Ereignisse, die ohne Synchronisation nur auf diesem Gerät entstanden sind (letzte 14 Tage), hochladen
+async function nachreichen() {
+  if (SY.mode !== 'cloud' || !BE.uebernehmen || (window.FWDemo && (FWDemo.on || FWDemo.mods))) return;
+  let db = null; try { db = JSON.parse(localStorage.getItem('mf-db-v1')); } catch (e) {}
+  if (!db || !db.ereignisse) return;
+  for (const [id, e] of Object.entries(db.ereignisse)) {
+    if (!e || !e.meta || Date.now() - (e.meta.created || 0) > 14 * 86400000) continue;
+    try { if (await BE.uebernehmen(id, e)) banner('Ein Ereignis, das nur auf diesem Gerät lag, wurde nachträglich abgeglichen.'); delete db.ereignisse[id]; localStorage.setItem('mf-db-v1', JSON.stringify(db)); } catch (x) {}
+  }
+}
 let started = false;
 // Aus Einstellungen › Muster / Demo: ?muster=demo legt einmal ein Demo-Ereignis an
 const muDemo = new URLSearchParams(location.search).get('muster') === 'demo';
@@ -1803,6 +1849,7 @@ if (muDemo) try { history.replaceState(null, '', location.pathname + location.ha
 function start() {
   if (started) return; started = true;
   if (muDemo) setTimeout(() => demo(), 1500);
+  nachreichen();
   BE.watchSettings(s => { S.raw = s || {}; mergeSettings(); processCheckins(); render(); publish(); });
   BE.watchStamm(d => { S.stamm = d; mergeSettings(); processCheckins(); render(); publish(); });
   BE.watchList(l => { S.list = l; if (S.view === 'start') renderStart(); });   // kein automatisches Startfenster mehr (Bastian 2026-12-27)
@@ -1820,7 +1867,7 @@ async function boot() {
   if (fb && fb.apiKey) {
     try { BE = await CloudBackend(fb); SY.mode = 'cloud';
       BE.onUser(u => { SY.user = u; $('#login').hidden = !!u; renderSync(); if (u) start(); else if (started) location.reload(); }); return; }
-    catch (e) { banner('Synchronisation nicht verfügbar (App wurde auf diesem Gerät noch nie mit Internet geöffnet). Es wird nur lokal gespeichert.'); }
+    catch (e) { banner('Synchronisation nicht verfügbar (App wurde auf diesem Gerät noch nie mit Internet geöffnet). Vorerst nur auf diesem Gerät – bei Internet die App neu öffnen, dann wird alles nachgereicht.'); }
   }
   BE = LocalBackend(); SY.mode = 'local'; start();
 }
