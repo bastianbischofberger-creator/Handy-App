@@ -222,7 +222,7 @@ function render() {
     return `<div class="zz" style="--n:${n}"><div class="zl">${esc(Z.n)}</div><div class="zt" style="width:${W}px">${gitter}${nachtHtml}${inh}${jetzt}</div></div>`;
   };
   const gruppe = (g, t) => `<div class="zg"><div class="zl">${t}</div><div class="zt" style="width:${W}px">${jetzt}</div></div>` + ZEILEN.filter(z => z.g === g).map(zeile).join('');
-  const html = `<div class="zs-wrap" id="zWrap"><div class="zax"><div class="zz zkopf"><div class="zl">WAS</div><div class="zt" style="width:${W}px">${kopfH}${jetzt}</div></div>
+  const html = `<div class="zs-oben" id="zOben" aria-hidden="true"><div></div></div><div class="zs-wrap" id="zWrap"><div class="zax"><div class="zz zkopf"><div class="zl">WAS</div><div class="zt" style="width:${W}px">${kopfH}${jetzt}</div></div>
     ${gruppe('i', 'Intern <small>Stab</small>')}${gruppe('e', 'Extern <small>Formationen, Partner</small>')}</div></div>
     <p class="mute zleg">▲ Rapport · ◆ Pendenz mit Uhrzeit · ▼ Nachaufgebot · <span class="zleg-n"></span> Nacht (Sonne berechnet aus dem ${S.E && (S.E.lat != null || (S.el && S.el.lat != null)) ? 'Einsatzort' : 'Startort der Feuerwehr'}) · rote Linie = jetzt.
     Gelb = fällig, rot = überfällig, grün = erledigt. Antippen für Details.${S.E ? ' <a href="#" id="zBw">＋ Brandwache planen</a>' : ''}</p>`;
@@ -233,6 +233,13 @@ function render() {
   const w2 = $('#zWrap');
   if (sx != null) w2.scrollLeft = sx;
   else if (now > A && now < B) w2.scrollLeft = Math.max(0, (now - A) * pxMs - w2.clientWidth / 3);   // «jetzt» ins Bild
+  balkenOben(w2);
+}
+// Zweiter Scrollbalken oben (Bastian 2027-01-02: «sollte unten und oben möglich sein»), läuft mit dem unteren mit
+function balkenOben(w) {
+  const o = $('#zOben'); o.firstChild.style.width = w.scrollWidth + 'px'; o.hidden = w.scrollWidth <= w.clientWidth; o.scrollLeft = w.scrollLeft;
+  o.onscroll = () => { if (Math.abs(w.scrollLeft - o.scrollLeft) > 1) w.scrollLeft = o.scrollLeft; };
+  w.onscroll = () => { if (Math.abs(o.scrollLeft - w.scrollLeft) > 1) o.scrollLeft = w.scrollLeft; };
 }
 function listeHtml() {
   const L = Object.entries(S.anlList).filter(([, a]) => a && a.bez).sort((a, b) => b[1].t - a[1].t), c = X().cloud;
