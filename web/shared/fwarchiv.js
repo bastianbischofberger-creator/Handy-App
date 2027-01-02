@@ -89,17 +89,17 @@ function pdfDoc(title, sub, landscape) {
   P.y += 4; doc.setFillColor(RED); doc.rect(M, P.y, CW, 2, 'F'); P.y += 12;
   // Zeitleiste: Zeit | (Quelle) | Text | von
   P.rows = (rows, withSrc) => {
-    const wT = 58, wS = withSrc ? 92 : 0, wB = 110, wX = CW - wT - wS - wB; let day = '';
+    const wT = 58, wS = withSrc ? 92 : 0, wB = 128, wX = CW - wT - wS - wB; let day = '';
     if (!rows.length) { P.t(M, P.y, 'Keine Einträge.', 9, 0, MUTE); P.y += 14; return; }
     for (const r of rows) {
       const d = dmy(r.t); if (d !== day) { day = d; P.need(30); P.t(M, P.y + 2, d, 9, 1, MUTE); P.y += 15; }
-      const L = P.wrap(r.text, wX - 6, 9, !!r.prio), h = L.length * 11.5 + 5; P.need(h);
+      const L = P.wrap(r.text, wX - 6, 9, !!r.prio), V = r.by ? P.wrap(r.by, wB - 4, 7.5) : [], h = Math.max(L.length * 11.5, V.length * 9) + 5; P.need(h);
       P.t(M, P.y, hm(r.t) + ':' + pad(new Date(r.t).getSeconds()), 9, 1, MUTE);
       if (withSrc) P.t(M + wT, P.y, r.srcL || '', 8, 1, r.srcC || MUTE);
       const pc = (window.FWPlattform ? (FWPlattform.prioFor || FWPlattform.prio)(r) : { bg: '#ffe600', ink: '#16181a' });   // Prio-Meldung (vermisst/gefunden: eigene Farbe): in der Prio-Farbe (Einstellungen › Plattform) hinterlegt, fett (wie Journal-App)
       if (r.prio) { doc.setFillColor(pc.bg); doc.rect(M + wT + wS - 3, P.y - 2, wX, L.length * 11.5 + 3, 'F'); }
       L.forEach((ln, i) => P.t(M + wT + wS, P.y + i * 11.5, ln, 9, !!r.prio, r.prio ? pc.ink : INK));
-      P.wrap(r.by || '', wB - 4, 8)[0] && P.t(M + wT + wS + wX, P.y, P.wrap(r.by || '', wB - 4, 8)[0], 8, 0, MUTE);
+      V.forEach((ln, i) => P.t(M + wT + wS + wX, P.y + 1 + i * 9, ln, 7.5, 0, MUTE));
       P.y += h; doc.setFillColor(LINE); doc.rect(M, P.y - 2, CW, .5, 'F'); P.y += 2;
     }
   };
