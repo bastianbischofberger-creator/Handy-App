@@ -89,7 +89,7 @@ function pdfDoc(title, sub, landscape) {
   P.y += 4; doc.setFillColor(RED); doc.rect(M, P.y, CW, 2, 'F'); P.y += 12;
   // Zeitleiste: Zeit | (Quelle) | Text | von
   P.rows = (rows, withSrc) => {
-    const wT = 58, wS = withSrc ? 92 : 0, wB = 120, wX = CW - wT - wS - wB; let day = '';
+    const wT = 58, wS = withSrc ? 92 : 0, wB = 128, wX = CW - wT - wS - wB; let day = '';
     if (!rows.length) { P.t(M, P.y, 'Keine Einträge.', 9, 0, MUTE); P.y += 14; return; }
     for (const r of rows) {
       const d = dmy(r.t); if (d !== day) { day = d; P.need(30); P.t(M, P.y + 2, d, 9, 1, MUTE); P.y += 15; }
