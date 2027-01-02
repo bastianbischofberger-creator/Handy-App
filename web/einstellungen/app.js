@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.66.0';
+const VERSION = '1.67.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -1346,7 +1346,8 @@ function openEd(id) {
   if (x && !P) { f.elements.mname.value = x.name || ''; f.elements.typ.value = x.typ || ''; f.elements.info.value = x.info || ''; f.elements.mail.value = x.mail || ''; }
   // Weitere Mittel: «Typ» = Gruppe (Vorschläge), Name z. B. «Feuerwehr Rorschach»
   const X = S.tab === 'partner'; $('#edTypL').textContent = X ? 'Gruppe' : 'Typ / Gattung';
-  $('#edMailL').hidden = !X; $('#edHelp').textContent = X ? 'Mit Mailadresse ist sie beim «Einsatzdaten teilen» › «Per Mail» schon eingesetzt.' : '«Typ» fasst Gleiches zusammen, z. B. Wassersauger 1 und 2 → Wassersauger.';
+  $('#edMailL').hidden = !X; $('#edWkL').hidden = !X;
+  f.elements.wkurz.value = (x && X && x.kurz) || ''; f.elements.wkurz.placeholder = x && X && window.FWLageCfg ? 'automatisch: ' + FWLageCfg.wehrKurz({ name: x.name }) : 'z. B. FW St.M'; $('#edHelp').textContent = X ? 'Mit Mailadresse ist sie beim «Einsatzdaten teilen» › «Per Mail» schon eingesetzt.' : '«Typ» fasst Gleiches zusammen, z. B. Wassersauger 1 und 2 → Wassersauger.';
   f.elements.typ.placeholder = X ? 'z. B. Nachbarwehr' : 'z. B. Tanklöschfahrzeug'; f.elements.mname.placeholder = X ? 'z. B. Feuerwehr Rorschach' : 'z. B. TLF';
   if (X) { let dl = $('#dlGr'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'dlGr'; dl.innerHTML = FWStamm.GRUPPEN.map(g => `<option value="${esc(g)}">`).join(''); document.body.appendChild(dl); } f.elements.typ.setAttribute('list', 'dlGr'); if (!x) f.elements.typ.value = 'Nachbarwehr'; } else f.elements.typ.removeAttribute('list');
   const FZ = S.tab === 'fahrzeuge'; $('#edFz').hidden = !FZ;
@@ -1402,7 +1403,7 @@ $('#fEd').addEventListener('submit', e => {
       o.fz = r.z; o.sym = window.FWFzSym && FWFzSym.gibt(E.sym) ? E.sym : '';
       E.bpF = bpFertig(E); o.bp = bpSauber(E.bpF.bp);
     }
-    if (E.tab === 'partner') { o.mail = f.mail.value.trim(); if (o.mail && !(window.FWTeilen ? FWTeilen.mailOk(o.mail) : /@/.test(o.mail))) { e.preventDefault(); $('#edErr').textContent = 'Die Mailadresse stimmt nicht (z. B. name@feuerwehr.ch).'; return; } }
+    if (E.tab === 'partner') { o.kurz = f.wkurz.value.trim(); o.mail = f.mail.value.trim(); if (o.mail && !(window.FWTeilen ? FWTeilen.mailOk(o.mail) : /@/.test(o.mail))) { e.preventDefault(); $('#edErr').textContent = 'Die Mailadresse stimmt nicht (z. B. name@feuerwehr.ch).'; return; } }
   }
   if (!fs || !S.user) { e.preventDefault(); $('#edErr').textContent = 'Bitte zuerst anmelden.'; return; }
   if (!S.srv) { e.preventDefault(); $('#edErr').textContent = 'Bitte kurz warten, die Grunddaten werden noch vom Server geladen.'; return; }
@@ -2178,9 +2179,9 @@ function renderLk() {
   const fzL = lkFahrzeuge();
   const fzOpt = f => [['', '– Signatur wählen –']].concat((LT() ? LT().SIGN_TYPES.filter(t => t.vehicle) : []).map(t => [t.id, 'Signatur ' + t.name]),
     E.eig.filter(x => x.fz).map(x => [x.id, 'Bild ' + x.name]), [['name', f.k ? `Abkürzung «${f.k}»` : 'Fahrzeugsymbol mit dem Namen']])
-    .filter(([v]) => v || !f.s).concat(FWLageCfg.FZ_GRUND.map(g => [g.id, g.kurz + ' – ' + g.name])).map(([v, n]) => `<option value="${esc(v)}"${f.s === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    .filter(([v]) => v || !f.s).concat(FWLageCfg.FZ_GRUND.map(g => [g.id, g.kurz && g.kurz !== g.name ? g.kurz + ' – ' + g.name : g.name])).map(([v, n]) => `<option value="${esc(v)}"${f.s === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
   const fzText = f => { const g = FWLageCfg.FZ_GRUND.find(y => y.id === f.s); return g ? g.kurz : f.s === 'name' ? f.k || f.name : ''; };
-  const fzZeilen = fzL.map(f => { const x = fzText(f), z = LT() ? FWLageCfg.fzSvg(f.s, LT().SIGN_BLUE) : '';
+  const fzZeilen = fzL.map(f => { const x = fzText(f), z = LT() ? FWLageCfg.fzSvg(f.s, LT().SIGN_BLUE, f.k || f.name) : '';
     const t = z ? { sign: true, w: 72, h: 32, svg: z } : x && LT() ? LT().vehicle('x', x, esc(x)) : f.s ? lkTyp(f.s) : null;
     return `<li data-l="fz" data-id="${esc(f.id)}" class="${f.aus ? 'aus' : ''}${f.s || f.aus ? '' : ' fzneu'}"><span class="lkp">${t ? lkVorschau(t) : '<b aria-hidden="true">?</b>'}</span>${chk(f.aus, f.name)}<b class="fzn">${esc(f.name)}</b><select data-lk="fzs" aria-label="Signatur für ${esc(f.name)}">${fzOpt(f)}</select>`
       + (f.s ? '' : '<p class="lkm">Noch keine Signatur: beim Fahrzeug (Grunddaten) die Abkürzung eintragen oder hier wählen.</p>') + '</li>'; }).join('')
