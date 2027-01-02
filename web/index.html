@@ -397,7 +397,7 @@
   <script src="shared/lagetypen.js?v=7"></script>
   <script src="shared/fwlksync.js?v=1"></script>
   <script src="shared/fwstamm.js?v=10"></script>
-  <script src="shared/fwlagecfg.js?v=6"></script>
+  <script src="shared/fwlagecfg.js?v=7"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=4"></script>
 <script src="shared/fwwerk.js?v=6"></script>
@@ -587,16 +587,21 @@
     // Die Auswahl «Fahrzeuge» folgt Einstellungen › Fahrzeuge; welche Signatur gilt, steht in config/lagekarte.fzm.
     let stamm = LKC_ON && window.FWStamm ? FWStamm.read() : null;
     // Fahrzeugsymbol mit dem Namen als kleines Bild: reist wie eine eigene Signatur mit (Einsatzleiter, ELW, Archiv, PDF)
+    // Zeichnung aus FWLageCfg.FZ_BILD auf die Zeichenfläche (72 × 32)
+    function zeichne(c, b, farbe, text) {
+      c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = farbe;
+      const striche = (l) => (l || []).forEach(([d, w]) => { c.lineWidth = w; c.stroke(new Path2D(d)); });
+      striche(b.unter);
+      const form = new Path2D(b.form);
+      c.lineWidth = 3; c.fillStyle = '#fff'; c.fill(form); c.stroke(form);
+      c.fillStyle = farbe; c.fill(new Path2D(b.voll));
+      striche(b.strich);
+      if (b.text && text) { c.font = '800 13px Arial, Helvetica, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, b.text[0], b.text[1], b.text[2]); }
+    }
     function fzNamenBild(name, zeichnung) {
       const cv = document.createElement('canvas'); cv.width = 144; cv.height = 64;
       const c = cv.getContext('2d'); c.scale(2, 2);
-      if (zeichnung) {
-        const form = new Path2D(zeichnung.form);
-        c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = LAGE_TYPEN.SIGN_BLUE;
-        c.fillStyle = '#fff'; c.fill(form); c.stroke(form);
-        c.fillStyle = LAGE_TYPEN.SIGN_BLUE; c.fill(new Path2D(zeichnung.voll));
-        return cv.toDataURL('image/png');
-      }
+      if (zeichnung) { zeichne(c, zeichnung, LAGE_TYPEN.SIGN_BLUE, name); return cv.toDataURL('image/png'); }
       c.fillStyle = '#fff'; c.fillRect(1.5, 1.5, 69, 29);
       c.strokeStyle = LAGE_TYPEN.SIGN_BLUE; c.lineWidth = 3; c.strokeRect(1.5, 1.5, 69, 29);
       c.beginPath(); c.moveTo(54, 1.5); c.lineTo(54, 30.5); c.stroke();
@@ -613,14 +618,80 @@
         let t = f.s && f.s !== 'name' ? SIGN_TYPES.find((x) => x.id === f.s) : null;
         if (!t) {
           // Grundauswahl: Symbol mit dem Kürzel, sonst mit dem Namen des Fahrzeugs
-          const g = FWLageCfg.FZ_GRUND.find((y) => y.id === f.s), text = g ? g.kurz : (f.s === 'name' && f.k) || f.name;
+          const g = FWLageCfg.FZ_GRUND.find((y) => y.id === f.s), bild = FWLageCfg.FZ_BILD[f.s], text = bild && bild.text ? f.k || f.name : g ? g.kurz : (f.s === 'name' && f.k) || f.name;
           const id = 'eig_fz' + f.id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 26), key = id + '|' + f.name + '|' + f.s + '|' + text;
-          const neu = fzCache[key] || (fzCache[key] = LAGE_TYPEN.eigen({ id, name: f.name, img: fzNamenBild(text, FWLageCfg.FZ_BILD[f.s]), w: 72, h: 32, fz: true }));
+          const neu = fzCache[key] || (fzCache[key] = LAGE_TYPEN.eigen({ id, name: f.name, img: fzNamenBild(text, bild), w: 72, h: 32, fz: true }));
           t = regEigen(Object.assign({}, neu), false);
           if (t) t.hidden = true;   // nur über das Fahrzeug wählbar
         }
         return t && { id: f.id, name: f.name, t };
       }).filter(Boolean);
+    }
+    // Drittfahrzeuge (Bastian 2027-01-02): Nachbarfeuerwehr wählen, dann Fahrzeug; eine eigene Farbe, darunter klein das Kürzel der Wehr
+    const DRITT_FARBE = '#7B3FA0';
+    const DRITT_FZ = ['Kran', 'Bagger', 'Drohne', 'TLF', 'HLF', 'ADL', 'RW', 'ELW', 'KTLF', 'MTF', 'MZF', 'PiF', 'SRF', 'HRB', 'AS', 'SVF', 'VKF', 'KDO', 'ÖL', 'CW', 'ANH', 'Boot'];
+    const nachbarn = () => (stamm && Array.isArray(stamm.partner) ? stamm.partner : []).filter((p) => p && p.id && p.name && p.typ === 'Nachbarwehr');
+    // Polizei und Rettung gehören auch zu den Drittfahrzeugen (Bastian 2027-01-02), ohne Schriftzug darunter
+    const BLAULICHT = [{ id: 'blpol', name: 'Polizei', kachel: 'POL', fz: ['POL', 'Boot', 'Drohne'] }, { id: 'blrtw', name: 'Rettung', kachel: 'RTW', fz: ['RTW', 'NEF', 'Boot'] }];
+    const DRITT_BILD = { ANH: 'std_anh', Boot: 'std_boot', Kran: 'std_kran', Bagger: 'std_bagger', Drohne: 'std_drohne' };
+    function drittTyp(wehr, kurz, art) {
+      const wk = wehr.fz ? '' : FWLageCfg.wehrKurz(wehr), bild = FWLageCfg.FZ_BILD[art || DRITT_BILD[kurz]], key = wehr.id + '|' + kurz + '|' + wk + '|' + (art || '');
+      let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      if (!fzCache[key]) {
+        const cv = document.createElement('canvas'); cv.width = 144; cv.height = 64;
+        const c = cv.getContext('2d'); c.scale(2, 2);
+        if (bild) {   // gezeichnet: etwas kleiner, darunter das Kürzel der Wehr
+          c.save(); c.translate(9.4, 0); c.scale(0.74, 0.74); zeichne(c, bild, DRITT_FARBE, kurz); c.restore();
+          c.fillStyle = '#fff'; c.fillRect(17, 23.5, 38, 8.5);
+          c.fillStyle = DRITT_FARBE; c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.font = '800 8px Arial, Helvetica, sans-serif'; c.fillText(wk, 36, 28, 37);
+        } else {
+        c.fillStyle = '#fff'; c.fillRect(1.5, 1.5, 69, 29);
+        c.strokeStyle = c.fillStyle = DRITT_FARBE; c.lineWidth = 3; c.strokeRect(1.5, 1.5, 69, 29);
+        c.beginPath(); c.moveTo(54, 1.5); c.lineTo(54, 30.5); c.stroke();
+        c.beginPath(); c.moveTo(58, 8); c.lineTo(67, 16); c.lineTo(58, 24); c.fill();
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = '800 13px Arial, Helvetica, sans-serif'; c.fillText(kurz, 27.5, wk ? 12 : 16.5, 47);
+        c.font = '700 8px Arial, Helvetica, sans-serif'; c.fillText(wk, 27.5, 23.5, 47);
+        }
+        fzCache[key] = LAGE_TYPEN.eigen({ id: 'eig_dr' + h.toString(36).padStart(3, '0'), name: (kurz + ' · ' + wehr.name).slice(0, 40), img: cv.toDataURL('image/png'), w: 72, h: 32, fz: true });
+      }
+      const t = regEigen(Object.assign({}, fzCache[key]), false);
+      if (t) t.hidden = true;
+      return t;
+    }
+    function drittPalette(pal) {
+      const kachel = (bild, name, an, onclick) => {
+        const item = document.createElement('div');
+        item.className = 'palItem' + (an ? ' active' : '');
+        item.innerHTML = '<div class="palPic">' + bild + '</div><span>' + esc(name) + '</span>';
+        item.onclick = onclick;
+        pal.appendChild(item);
+      };
+      const zu = (dritt) => setMode({ kind: 'signatur', group: 'fahrzeug', typeId: null, selId: mode.selId, dritt });
+      const zeichen = (x) => '<b style="font-size:22px;line-height:34px;color:' + DRITT_FARBE + '">' + x + '</b>';
+      const wehr = nachbarn().concat(BLAULICHT).find((p) => p.id === mode.dritt.w);
+      if (!wehr) {
+        kachel(zeichen('‹'), 'Eigene Fahrzeuge', false, () => zu(null));
+        BLAULICHT.forEach((p) => kachel('<b style="font-size:13px;line-height:34px;color:' + DRITT_FARBE + '">' + p.kachel + '</b>', p.name, false, () => zu({ w: p.id })));
+        nachbarn().forEach((p) => kachel('<b style="font-size:13px;line-height:34px;color:' + DRITT_FARBE + '">' + esc(FWLageCfg.wehrKurz(p)) + '</b>', p.name, false, () => zu({ w: p.id })));
+        return;
+      }
+      const waehle = (kurz) => { const t = drittTyp(wehr, kurz); if (t) setMode({ kind: 'signatur', group: 'fahrzeug', typeId: mode.typeId === t.id ? null : t.id, selId: mode.selId, dritt: mode.dritt }); };
+      kachel(zeichen('‹'), 'Zurück', false, () => zu({}));
+      const liste = (wehr.fz || DRITT_FZ).slice();
+      if (mode.dritt.eigen && !liste.includes(mode.dritt.eigen)) liste.push(mode.dritt.eigen);
+      liste.forEach((kurz) => { const t = drittTyp(wehr, kurz); if (t) kachel(signHtml(t, 34), kurz, mode.typeId === t.id, () => waehle(kurz)); });
+      const anh = !wehr.fz && mode.dritt.anh;
+      if (anh) { const t = drittTyp(wehr, anh, 'std_anht'); if (t) kachel(signHtml(t, 34), 'Anhänger ' + anh, mode.typeId === t.id, () => setMode({ kind: 'signatur', group: 'fahrzeug', typeId: mode.typeId === t.id ? null : t.id, selId: mode.selId, dritt: mode.dritt })); }
+      if (!wehr.fz) kachel(zeichen('＋'), 'Anhänger mit Text', false, () => askText('', (text) => {
+        const kurz = text.slice(0, 8), t = drittTyp(wehr, kurz, 'std_anht');
+        if (t) setMode({ kind: 'signatur', group: 'fahrzeug', typeId: t.id, selId: mode.selId, dritt: Object.assign({}, mode.dritt, { anh: kurz }) });
+      }, { titel: 'Text im Anhänger', beispiel: 'z. B. Schlauch', max: 8 }));
+      kachel(zeichen('＋'), 'Andere Abkürzung', false, () => askText('', (text) => {
+        const kurz = text.slice(0, 8), t = drittTyp(wehr, kurz);
+        if (t) setMode({ kind: 'signatur', group: 'fahrzeug', typeId: t.id, selId: mode.selId, dritt: { w: wehr.id, eigen: kurz } });
+      }, { titel: 'Abkürzung auf dem Fahrzeug', beispiel: 'z. B. DODGE', max: 8 }));
     }
     // Einträge der Auswahl «Signaturen» bzw. «Fahrzeuge»
     function signaturWahl(group) {
@@ -1707,18 +1778,18 @@
     }
 
     // Fenster zum Eingeben (oder Ändern) eines Textes
-    function askText(old, done) {
+    function askText(old, done, opt) {
       const ok = () => {
         const text = input.value.replace(/\s+/g, ' ').trim().slice(0, 80);
         if (text) done(text);
       };
-      dialog('🔤 Text', '', [{ label: 'OK', primary: true, onClick: ok }], true);
+      dialog((opt && opt.titel) || '🔤 Text', '', [{ label: 'OK', primary: true, onClick: ok }], true);
       const extra = document.getElementById('dialogExtra');
       const input = document.createElement('input');
       input.className = 'searchInput';
       input.type = 'text';
-      input.maxLength = 80;
-      input.placeholder = 'z. B. Hydrant, Eingang Nord';
+      input.maxLength = (opt && opt.max) || 80;
+      input.placeholder = (opt && opt.beispiel) || 'z. B. Hydrant, Eingang Nord';
       input.setAttribute('enterkeyhint', 'done');
       input.autocomplete = 'off';
       input.value = old;
@@ -1818,7 +1889,7 @@
           if (isLine) drawing.lines = drawing.lines.filter((l) => l.id !== item.id);
           else drawing.symbols = drawing.symbols.filter((x) => x.id !== item.id);
           save();
-          setMode(mode.kind === 'signatur' ? { kind: 'signatur', group: mode.group, typeId: mode.typeId, selId: null }
+          setMode(mode.kind === 'signatur' ? { kind: 'signatur', group: mode.group, typeId: mode.typeId, selId: null, dritt: mode.dritt }
             : mode.kind === 'text' ? { kind: 'text', armed: false, selId: null } : { kind: 'ansehen' });
         } },
       ]);
@@ -1949,7 +2020,9 @@
       if (mode.kind === 'signatur') {
         const pal = mode.group === 'wasser' ? wasserPalette(false) : document.createElement('div');
         pal.className = 'palette';
-        (mode.group !== 'wasser' ? signaturWahl(mode.group) : []).forEach(({ id: fzId, name, t }) => {
+        const dritt = mode.group === 'fahrzeug' && mode.dritt;
+        if (dritt) drittPalette(pal);
+        (mode.group !== 'wasser' && !dritt ? signaturWahl(mode.group) : []).forEach(({ id: fzId, name, t }) => {
           const an = mode.typeId === t.id && (!fzId || mode.fzId === fzId);
           const item = document.createElement('div');
           item.className = 'palItem' + (an ? ' active' : '');
@@ -1957,6 +2030,13 @@
           item.onclick = () => setMode({ kind: 'signatur', group: mode.group, typeId: an ? null : t.id, fzId, selId: mode.selId });
           pal.appendChild(item);
         });
+        if (mode.group === 'fahrzeug' && !dritt && LKC_ON && window.FWStamm) {
+          const item = document.createElement('div');
+          item.className = 'palItem';
+          item.innerHTML = '<div class="palPic"><b style="font-size:22px;line-height:34px;color:' + DRITT_FARBE + '">＋</b></div><span>Drittfahrzeuge</span>';
+          item.onclick = () => setMode({ kind: 'signatur', group: 'fahrzeug', typeId: null, selId: mode.selId, dritt: {} });
+          pal.appendChild(item);
+        }
         panel.appendChild(pal);
         const sel = findItem(mode.selId);
         if (sel) adjustControls(sel, false).forEach((el) => panel.appendChild(el));

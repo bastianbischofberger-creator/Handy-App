@@ -34,15 +34,26 @@
   const FZ_GRUND = [['KTLF', 'Kleintanklöschfahrzeug'], ['MTF', 'Mannschaftstransporter'], ['MZF', 'Mehrzweckfahrzeug'], ['PiF', 'Pionierfahrzeug'],
     ['SRF', 'Strassenrettung'], ['HRB', 'Hubrettungsbühne'], ['AS', 'Atemschutzfahrzeug'], ['SVF', 'Schlauchverleger'], ['VKF', 'Verkehrsdienst'],
     ['KDO', 'Kommandofahrzeug'], ['ÖL', 'Ölwehr'], ['CW', 'Chemiewehr'], ['ANH', 'Anhänger'], ['Boot', 'Boot'], ['PW', 'Personenwagen'],
-    ['RTW', 'Rettungswagen'], ['POL', 'Polizei']].map(([kurz, name]) => ({ id: 'std_' + kurz.toLowerCase().replace('ö', 'oe'), kurz, name }));
+    ['RTW', 'Rettungswagen'], ['POL', 'Polizei'], ['Kran', 'Kranwagen'], ['Bagger', 'Bagger'], ['Drohne', 'Drohne']].map(([kurz, name]) => ({ id: 'std_' + kurz.toLowerCase().replace('ö', 'oe'), kurz, name }))
+    .concat({ id: 'std_anht', kurz: '', name: 'Anhänger mit eigenem Text' });
   /* Eigene Zeichnung statt Kürzel (Bastian 2027-01-02: «Anhänger … mit Deichsel, beim Boot auch»): Draufsicht, Spitze nach
-     rechts, Feld 72 × 32. form = weisse Fläche mit blauem Rand, voll = blau ausgefüllt. */
+     rechts, Feld 72 × 32. unter = Striche unter der Fläche, form = weisse Fläche mit blauem Rand, voll = blau ausgefüllt,
+     strich = Striche darüber [Pfad, Dicke], text = Platz für die frei eingetragene Abkürzung [x, y, Breite]. */
   const FZ_BILD = {
     std_anh: { form: 'M2 5H46V27H2Z M46 8L64 16L46 24', voll: 'M68 12.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7Z M17 0.5H31V5H17Z M17 27H31V31.5H17Z' },
-    std_boot: { form: 'M2 5H40C54 6 64 10 70 16C64 22 54 26 40 27H2Z', voll: 'M14 11H19V21H14Z M30 11H35V21H30Z' }
+    std_boot: { form: 'M2 5H40C54 6 64 10 70 16C64 22 54 26 40 27H2Z', voll: 'M14 11H19V21H14Z M30 11H35V21H30Z' },
+    std_kran: { form: 'M2 4H46V28H2Z M50 5H62L70 10V22L62 27H50Z', voll: 'M38 11a5 5 0 1 1 0 10a5 5 0 1 1 0-10Z', strich: [['M62 9V23', 2.5], ['M38 16L12 9', 4], ['M12 9V18', 2]] },
+    std_bagger: { form: 'M10 9H36V23H10Z M58 9H68V23H58Z', voll: 'M4 1H44V8H4Z M4 24H44V31H4Z', strich: [['M34 16H58', 5]] },
+    std_drohne: { unter: [['M20 5L52 27M52 5L20 27', 3]], form: 'M14.5 6a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0Z M46.5 6a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0Z M14.5 26a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0Z M46.5 26a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0Z', voll: 'M30 16a6 6 0 1 0 12 0a6 6 0 1 0-12 0Z' },
+    std_anht: { form: 'M2 5H46V27H2Z', voll: 'M68 12.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7Z M17 0.5H31V5H17Z M17 27H31V31.5H17Z', strich: [['M46 8L64 16L46 24', 3]], text: [24, 16.5, 40] }
   };
   // die Zeichnung als SVG-Inhalt (Farbe = Signaturblau)
-  const fzSvg = (id, farbe) => { const b = FZ_BILD[id]; return b ? '<path d="' + b.form + '" fill="#fff" stroke="' + farbe + '" stroke-width="3" stroke-linejoin="round"/><path d="' + b.voll + '" fill="' + farbe + '"/>' : ''; };
+  const fzSvg = (id, farbe, text) => {
+    const b = FZ_BILD[id]; if (!b) return '';
+    const striche = l => (l || []).map(([d, w]) => '<path d="' + d + '" fill="none" stroke="' + farbe + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/>').join('');
+    const t = b.text && text ? '<text x="' + b.text[0] + '" y="' + (b.text[1] + 4.5) + '" font-size="13" font-family="Arial, Helvetica, sans-serif" font-weight="800" text-anchor="middle"' + (String(text).length > 4 ? ' textLength="' + b.text[2] + '" lengthAdjust="spacingAndGlyphs"' : '') + ' fill="' + farbe + '">' + String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) + '</text>' : '';
+    return striche(b.unter) + '<path d="' + b.form + '" fill="#fff" stroke="' + farbe + '" stroke-width="3" stroke-linejoin="round"/><path d="' + b.voll + '" fill="' + farbe + '"/>' + striche(b.strich) + t;
+  };
   function fzMap(m) {
     const out = {};
     Object.entries(m && typeof m === 'object' ? m : {}).slice(0, 100).forEach(([k, x]) => {
@@ -65,6 +76,12 @@
       if (/^eig_/.test(s) && !(eig || []).some(e => e.id === s)) s = '';
       return { id: String(f.id), name, s, aus: !!x.aus, k };
     });
+  }
+  // Kürzel einer Nachbarwehr auf ihrem Fahrzeug, z. B. «Feuerwehr St. Margrethen» → «FW St.M» (in den Grunddaten überschreibbar)
+  function wehrKurz(p) {
+    if (p && str(p.kurz, 10).trim()) return str(p.kurz, 10).trim();
+    const n = String((p && p.name) || '').replace(/^(stützpunkt)?(feuerwehr|fw)\b\.?\s*/i, '').trim(), st = n.match(/^(St\.?|Sankt)\s*(\S)/i);
+    return ('FW ' + (st ? 'St.' + st[2] : n.slice(0, 6))).trim();
   }
   function norm(v) {
     v = v && typeof v === 'object' ? v : {};
@@ -91,5 +108,5 @@
       }, e => console.warn('config/lagekarte', e));
     } catch (e) { console.warn('config/lagekarte', e); return null; }
   }
-  window.FWLageCfg = { KEY, HILF_STD, RUB_STD, GROSS, WFARBEN, norm, read, write, watch, fahrzeuge, FZ_GRUND, FZ_BILD, fzSvg };
+  window.FWLageCfg = { KEY, HILF_STD, RUB_STD, GROSS, WFARBEN, norm, read, write, watch, fahrzeuge, FZ_GRUND, FZ_BILD, wehrKurz, fzSvg };
 })();
