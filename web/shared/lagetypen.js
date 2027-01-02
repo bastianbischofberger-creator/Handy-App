@@ -39,6 +39,9 @@ const SIGN_TYPES = [
       + '<path d="M13 22C16 19 20 24 23 21C26 18 30 23 33 20" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round"/>' },
   { id: 'sig_wind', name: 'Windrichtung', sign: true, w: 40, h: 40,
     svg: '<path d="M20 2L33 17H24.5V38H15.5V17H7Z" fill="#000" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>' },
+  // Hydrant (Bastian 2027-01-02): steht in der Rubrik «Wasserleitungen», Leitungen rasten dort ein
+  { id: 'sig_hydrant', name: 'Hydrant', sign: true, wasser: true, w: 32, h: 40,
+    svg: '<g fill="#1565C0" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M9 36V14C9 8 12 5 16 5S23 8 23 14V36Z"/><rect x="2" y="17" width="7" height="9" rx="1"/><rect x="23" y="17" width="7" height="9" rx="1"/><rect x="5" y="34" width="22" height="5" rx="1"/><rect x="13" y="1.5" width="6" height="5" rx="1"/></g><circle cx="16" cy="21.5" r="4" fill="#fff"/>' },
   vehicle('sig_tlf', 'TLF', 'TLF'),
   vehicle('sig_hlf', 'HLF', 'HLF'),
   vehicle('sig_mt', 'MT', 'MT'),
@@ -87,6 +90,31 @@ function verteilerSvg(color, size, angle) {
 }
 /* Richtung am letzten Punkt (Bildschirm), pts = [{x,y}, …] */
 const endWinkel = pts => { const a = pts[pts.length - 2], b = pts[pts.length - 1]; return Math.atan2(b.y - a.y, b.x - a.x); };
+/* Leitungen am 3er-Abgang (Bastian 2027-01-02): line.von / line.bis = { line: id, ab: 1|2|3 }. Gespeichert ist der Punkt in der
+   Mitte des Verteilers; gezeichnet wird ab der Spitze des gewählten Abgangs (in Bildschirmpunkten, darum bei jedem Zoom passend).
+   pt(point) liefert die Bildschirm-/Bildkoordinaten eines gespeicherten Punkts { latitude, longitude }. */
+const ABGAENGE = [[13, -12], [16, 0], [13, 12]];
+function abgangSpitzen(v, pt) {
+  const n = v.points.length, a = pt(v.points[n - 2]), b = pt(v.points[n - 1]), w = Math.atan2(b.y - a.y, b.x - a.x), f = 0.95 * (v.scale || 1);
+  return ABGAENGE.map(([x, y]) => ({ x: b.x + (Math.cos(w) * x - Math.sin(w) * y) * f, y: b.y + (Math.sin(w) * x + Math.cos(w) * y) * f }));
+}
+/* px = Bildschirmpunkte der Leitung; Anfang/Ende am Abgang wird ersetzt. Gibt true zurück, wenn etwas geändert wurde */
+function abgangPx(lines, line, px, pt) {
+  let ch = false;
+  [['von', 0], ['bis', px.length - 1]].forEach(([k, i]) => {
+    const r = line && line[k]; if (!r || !r.line || !(r.ab >= 1 && r.ab <= 3) || !px[i]) return;
+    const v = (lines || []).find(l => l.id === r.line); if (!v || v.typeId !== 'wl_trans3' || !v.points || v.points.length < 2) return;
+    px[i] = abgangSpitzen(v, pt)[r.ab - 1]; ch = true;
+  });
+  return ch;
+}
+/* Dasselbe für Leaflet: pts = [[lat, lng], …] */
+function abgangLL(map, lines, line, pts) {
+  if (!line || !((line.von && line.von.line) || (line.bis && line.bis.line))) return pts;
+  const px = pts.map(p => map.latLngToContainerPoint(p));
+  if (!abgangPx(lines, line, px, p => map.latLngToContainerPoint([p.latitude, p.longitude]))) return pts;
+  return px.map(q => { const ll = map.containerPointToLatLng([q.x, q.y]); return Array.isArray(ll) ? ll : [ll.lat, ll.lng]; });
+}
 function svgDoc(t, size, height) {
   if (t.sign) return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + (height || size) + '" viewBox="0 0 ' + t.w + ' ' + t.h + '">' + t.svg + '</svg>';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 40 40" fill="none" stroke="' + (t.stroke || FKS_BLUE) + '" stroke-width="4">' + t.svg + '</svg>';
@@ -143,7 +171,7 @@ function drawReadOnly(L, map, layer, d, opt) {
   const z = map.getZoom(), lt = id => LINE_TYPES.find(t => t.id === id) || LINE_TYPES[0];
   const items = PLACEABLE.concat(SIGN_TYPES);
   (d.lines || []).slice().sort((a, b) => lt(a.typeId).order - lt(b.typeId).order).forEach(line => {
-    const t = wasserTyp(lt(line.typeId), line), pts = (line.points || []).map(p => [p.latitude, p.longitude]), k = line.scale || 1;
+    const t = wasserTyp(lt(line.typeId), line), pts = abgangLL(map, d.lines, line, (line.points || []).map(p => [p.latitude, p.longitude])), k = line.scale || 1;
     if (pts.length < 2) return;
     const poly = (o) => (t.closed && pts.length >= 3 ? L.polygon(pts, o) : L.polyline(pts, o)).addTo(layer);
     const base = { interactive: false, lineJoin: 'round', lineCap: 'round' };
@@ -278,5 +306,5 @@ function addressAt(lat, lng) {
   adrCache[k] = p; p.then(v => { if (v == null) delete adrCache[k]; });   // nichts gefunden / kein Netz: später nochmals fragen
   return p;
 }
-window.LAGE_TYPEN = { drawReadOnly, eigen, okImg, WL_BLUE, okFarbe, wasserTyp, verteilerSvg, endWinkel, fmtM, ringPoint, axisDecor, bounds, applyAP, addressAt, AP_IDS,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
+window.LAGE_TYPEN = { drawReadOnly, eigen, okImg, WL_BLUE, okFarbe, wasserTyp, verteilerSvg, endWinkel, abgangSpitzen, abgangPx, abgangLL, fmtM, ringPoint, axisDecor, bounds, applyAP, addressAt, AP_IDS,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
 })();
