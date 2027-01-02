@@ -396,7 +396,8 @@
   <script src="vendor/qrcode-generator/qrcode.js"></script>
   <script src="shared/lagetypen.js?v=7"></script>
   <script src="shared/fwlksync.js?v=1"></script>
-  <script src="shared/fwlagecfg.js?v=2"></script>
+  <script src="shared/fwstamm.js?v=10"></script>
+  <script src="shared/fwlagecfg.js?v=3"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=4"></script>
 <script src="shared/fwwerk.js?v=6"></script>
@@ -582,6 +583,46 @@
       RUBRICS.splice(0, RUBRICS.length, ...(sicht.length ? sicht : ALL_RUBRICS));
     }
     lkAnwenden(LKC);
+    // ---------- Fahrzeuge der Grunddaten (Bastian 2027-01-02: «mit der Lageskizze gekoppelt») ----------
+    // Die Auswahl «Fahrzeuge» folgt Einstellungen › Fahrzeuge; welche Signatur gilt, steht in config/lagekarte.fzm.
+    let stamm = LKC_ON && window.FWStamm ? FWStamm.read() : null;
+    // Fahrzeugsymbol mit dem Namen als kleines Bild: reist wie eine eigene Signatur mit (Einsatzleiter, ELW, Archiv, PDF)
+    function fzNamenBild(name) {
+      const cv = document.createElement('canvas'); cv.width = 144; cv.height = 64;
+      const c = cv.getContext('2d'); c.scale(2, 2);
+      c.fillStyle = '#fff'; c.fillRect(1.5, 1.5, 69, 29);
+      c.strokeStyle = LAGE_TYPEN.SIGN_BLUE; c.lineWidth = 3; c.strokeRect(1.5, 1.5, 69, 29);
+      c.beginPath(); c.moveTo(54, 1.5); c.lineTo(54, 30.5); c.stroke();
+      c.fillStyle = LAGE_TYPEN.SIGN_BLUE; c.beginPath(); c.moveTo(58, 8); c.lineTo(67, 16); c.lineTo(58, 24); c.fill();
+      c.fillStyle = LAGE_TYPEN.SIGN_TEXT; c.font = '800 13px Arial, Helvetica, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(name, 27.5, 16.5, 47);
+      return cv.toDataURL('image/png');
+    }
+    const fzCache = {};
+    // [{ id, name, t (Signatur-Typ) }] der sichtbaren Fahrzeuge, oder null = keine in den Grunddaten (Standard-Signaturen)
+    function fzAuswahl() {
+      if (!LKC_ON || !stamm || !stamm.init || !Array.isArray(stamm.fahrzeuge) || !stamm.fahrzeuge.length) return null;
+      return FWLageCfg.fahrzeuge(stamm.fahrzeuge, LKC && LKC.fzm, LKC && LKC.eig).filter((f) => !f.aus).map((f) => {
+        let t = f.s && f.s !== 'name' ? SIGN_TYPES.find((x) => x.id === f.s) : null;
+        if (!t) {
+          const id = 'eig_fz' + f.id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 26), key = id + '|' + f.name;
+          const neu = fzCache[key] || (fzCache[key] = LAGE_TYPEN.eigen({ id, name: f.name, img: fzNamenBild(f.name), w: 72, h: 32, fz: true }));
+          t = regEigen(Object.assign({}, neu), false);
+          if (t) t.hidden = true;   // nur über das Fahrzeug wählbar
+        }
+        return t && { id: f.id, name: f.name, t };
+      }).filter(Boolean);
+    }
+    // Einträge der Auswahl «Signaturen» bzw. «Fahrzeuge»
+    function signaturWahl(group) {
+      const fz = group === 'fahrzeug' ? fzAuswahl() : null;
+      return fz || SIGN_TYPES.filter((t) => !t.hidden && groupOf(t) === group).map((t) => ({ id: '', name: t.name, t }));
+    }
+    let stammUnsub = null;
+    function stammWatch() {
+      if (!LKC_ON || !window.FWStamm || stammUnsub || !elSync.user || !elSync.fs) return;
+      stammUnsub = FWStamm.watch(elSync.F, elSync.fs, (d) => { if (d) { stamm = d; if (mode.kind === 'signatur' || mode.kind === 'ansehen') renderUI(); } });
+    }
     const STORAGE_KEY = PFX + 'zeichnung.v1';
 
     const findSymbol = (id) => ITEM_TYPES.find((s) => s.id === id) || PLACEABLE[0];
@@ -1382,6 +1423,8 @@
         const s = { id: newId(), typeId: mode.typeId, coordinate: { latitude: ll.lat, longitude: ll.lng }, rotation: 0, scale: last ? scaleOf(last) : lkGross(), z: map.getZoom() };
         const et = findSymbol(mode.typeId);
         if (et.eigen) Object.assign(s, { img: et.img, ew: et.w, eh: et.h, nm: et.name, fz: et.vehicle ? 1 : 0 });   // Bild reist mit (Einsatzleiter, ELW, Archiv)
+        const fzw = mode.fzId && (fzAuswahl() || []).find((f) => f.id === mode.fzId);
+        if (fzw) s.nm = fzw.name;
         drawing.symbols.push(s);
         mode.selId = s.id;
         // die Art bleibt gewählt: jeder weitere Tipp setzt wieder eine (Bastian 2027-01-02: «die Auswahl unten bleibt»)
@@ -1605,7 +1648,8 @@
             ? 'Unten drehen und Grösse anpassen. Für ein weiteres Symbol unten eines antippen.'
             : 'Wähle unten ' + what + ' aus.';
         }
-        return 'Tippe auf die Karte, um «' + findSymbol(mode.typeId).name + '» zu setzen. Aufhören: «Fertig».';
+        const fzh = mode.fzId && (fzAuswahl() || []).find((f) => f.id === mode.fzId);
+        return 'Tippe auf die Karte, um «' + (fzh ? fzh.name : findSymbol(mode.typeId).name) + '» zu setzen. Aufhören: «Fertig».';
       }
       if (mode.kind === 'linie') {
         if (!mode.typeId) return isWasser(mode) ? 'Wähle unten die Leitung.' : 'Wähle unten die Art der Zone.';
@@ -1896,11 +1940,12 @@
       if (mode.kind === 'signatur') {
         const pal = mode.group === 'wasser' ? wasserPalette(false) : document.createElement('div');
         pal.className = 'palette';
-        SIGN_TYPES.filter((t) => mode.group !== 'wasser' && !t.hidden && groupOf(t) === mode.group).forEach((t) => {
+        (mode.group !== 'wasser' ? signaturWahl(mode.group) : []).forEach(({ id: fzId, name, t }) => {
+          const an = mode.typeId === t.id && (!fzId || mode.fzId === fzId);
           const item = document.createElement('div');
-          item.className = 'palItem' + (mode.typeId === t.id ? ' active' : '');
-          item.innerHTML = '<div class="palPic">' + signHtml(t, 34) + '</div><span>' + esc(t.name) + '</span>';
-          item.onclick = () => setMode({ kind: 'signatur', group: mode.group, typeId: mode.typeId === t.id ? null : t.id, selId: mode.selId });
+          item.className = 'palItem' + (an ? ' active' : '');
+          item.innerHTML = '<div class="palPic">' + signHtml(t, 34) + '</div><span>' + esc(name) + '</span>';
+          item.onclick = () => setMode({ kind: 'signatur', group: mode.group, typeId: an ? null : t.id, fzId, selId: mode.selId });
           pal.appendChild(item);
         });
         panel.appendChild(pal);
@@ -2015,7 +2060,7 @@
         const t = isLine ? findLine(item.typeId) : findSymbol(item.typeId);
         const title = document.createElement('div');
         title.className = 'editTitle';
-        title.textContent = t.text ? '🔤 ' + item.text : t.name;
+        title.textContent = t.text ? '🔤 ' + item.text : (t.vehicle && item.nm) || t.name;
         panel.appendChild(title);
         if (t.text) textControls(item).forEach((el) => panel.appendChild(el));
         adjustControls(item, isLine).forEach((el) => panel.appendChild(el));
@@ -4337,7 +4382,7 @@
         // Sync-Status + Kreispfeil im roten Kopf wie in allen Apps (Bastian 2026-12-27); nur Feuerwehr, nie Privat/Polizei
         // Grün, sobald angemeldet und verbunden – auch ohne Einsatz (Bastian 2026-12-29: grauer Punkt bei «Synchronisiert» verwirrt)
         if (window.FWSyncKopf) FWSyncKopf.verbinde({ F: Fm, fs: elSync.fs, Au, auth });
-        Au.onAuthStateChanged(auth, (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; lkWatch(); favWatch(); werkStart(); druckSkLaden(); apWatch(); zWatch(); ortWatch(); abschWatch(); elSyncPush(); });
+        Au.onAuthStateChanged(auth, (u) => { elSync.user = u && !u.isAnonymous ? u : null; elSync.ready = true; lkWatch(); stammWatch(); favWatch(); werkStart(); druckSkLaden(); apWatch(); zWatch(); ortWatch(); abschWatch(); elSyncPush(); });
       } catch (e) { elSync.ready = true; elSync.offline = true; elSyncPush(); if (window.FWSyncKopf) FWSyncKopf.kaputt(); }
     }
     // Einstellungen der Lagekarte (config/lagekarte) verfolgen; neue Werte gelten sofort für die Auswahl beim Einfügen
