@@ -5,7 +5,7 @@
   <meta charset="utf-8" />
   <script src="shared/fwdemo.js?v=13"></script>
 <script src="shared/fwzugriff.js?v=55" data-app="lagekarte"></script>
-<script src="shared/fwschnell.js?v=21" data-app="lagekarte" defer></script>
+<script src="shared/fwschnell.js?v=22" data-app="lagekarte" defer></script>
 <script src="shared/fwplattform.js?v=15"></script>
 <script src="shared/fwoffline.js?v=11" defer></script>
 <script src="shared/fwsync.js?v=9"></script>
@@ -3554,6 +3554,7 @@
     }
     function startPrintOnly(skPin) {
       printOnly = true; if (WERK) { WERK.sync(); wkKnoepfe(); }
+      window.FW_DRUCK = true; window.dispatchEvent(new Event('fw-druck'));   // Schnellwahl markiert «Kartendruck»
       document.title = 'Kartendruck';
       history.replaceState(null, '', location.pathname + location.search);
       firstFix = false;

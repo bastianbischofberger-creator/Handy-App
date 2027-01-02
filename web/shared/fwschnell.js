@@ -3,7 +3,7 @@
    wechselt, behält die Leiste dort ebenfalls (Merker «fw-el» in sessionStorage, gilt nur in diesem Fenster).
    Auf der Startseite endet der Einsatz-Modus wieder (Merker wird gelöscht).
    Es erscheinen nur Apps, die die Rolle öffnen darf (FWZugriff.allows, wie die Kacheln der Startseite).
-   Einbinden (nach fwzugriff.js):  <script src="../shared/fwschnell.js?v=21" data-app="journal" defer></script>
+   Einbinden (nach fwzugriff.js):  <script src="../shared/fwschnell.js?v=22" data-app="journal" defer></script>
    Die Leiste kommt in den roten Kopf (header.top / .dTop), immer als eigene Zeile unter Logo und Titel
    (in jeder App gleich); hat sie nicht Platz, wischt man sie zur Seite.
    Lagekarte und Journal öffnen mit «#einsatz» direkt die Skizze bzw. das Journal des aktiven Einsatzes (fw-einsatz);
@@ -87,11 +87,15 @@ body.fwq-karte #top{top:calc(var(--fwq-h,54px) + 8px)}`;
   }
   const aktiv = () => { try { const e = JSON.parse(localStorage.getItem('fw-einsatz') || 'null'); return !!(e && e.bez); } catch (x) { return false; } };
   function html() {
-    return LISTE.map(x => x.alt && !darf(x.id) && darf(x.alt.recht) ? { ...x, ...x.alt, viaAlt: true } : x).filter(x => !OHNE.includes(x.id) && (!x.nurFu || FUM) && darf(x.recht || x.id)).map(x => {
-      const cur = x.id === APP;
+    const da = LISTE.map(x => x.alt && !darf(x.id) && darf(x.alt.recht) ? { ...x, ...x.alt, viaAlt: true } : x).filter(x => !OHNE.includes(x.id) && (!x.nurFu || FUM) && darf(x.recht || x.id));
+    // Kartendruck läuft in der Seite der Lagekarte (window.FW_DRUCK): dann ist «Kartendruck» markiert, falls in der Leiste,
+    // und «Lagekarte» führt zurück zur normalen Karte (Bastian 2027-01-02)
+    const druckt = APP === 'lagekarte' && !!window.FW_DRUCK, hier = druckt && da.some(x => x.id === 'druck') ? 'druck' : APP;
+    return da.map(x => {
+      const cur = x.id === hier, neu = x.id === 'druck' || (druckt && x.id === 'lagekarte');
       // Lagekarte und Journal: direkt den Einsatz öffnen (Skizze / Journal), statt der Übersicht
       const h = x.h || ((x.id === 'lagekarte' || x.id === 'journal') && aktiv() ? '#einsatz' : '');
-      return `<a href="${esc(ROOT + x.p + h)}"${cur ? ' class="cur" aria-current="page"' : ''}${x.viaAlt ? ' data-mittel="1"' : ''}${x.id === 'druck' ? ' data-neu="1"' : ''} title="${esc(x.t)}"><svg viewBox="0 0 24 24" aria-hidden="true">${x.i}</svg><span>${esc(x.t)}</span></a>`;
+      return `<a href="${esc(ROOT + x.p + h)}"${cur ? ' class="cur" aria-current="page"' : ''}${x.viaAlt ? ' data-mittel="1"' : ''}${neu ? ' data-neu="1"' : ''} title="${esc(x.t)}"><svg viewBox="0 0 24 24" aria-hidden="true">${x.i}</svg><span>${esc(x.t)}</span></a>`;
     }).join('');
   }
   const navs = [];
@@ -99,9 +103,9 @@ body.fwq-karte #top{top:calc(var(--fwq-h,54px) + 8px)}`;
     const n = document.createElement('nav'); n.className = 'fwq'; n.setAttribute('aria-label', 'Schnellwahl Einsatz'); navs.push(n);
     // «Mittel»: kann die App das Fenster selbst öffnen (Einsatzleiter, Journal), bleibt man in der App
     n.addEventListener('click', e => { const a = e.target.closest('a[data-mittel]'); if (!a) return; const ev = new CustomEvent('fw-mittel', { cancelable: true }); if (!window.dispatchEvent(ev)) e.preventDefault(); });
-    // «Kartendruck» aus der Lagekarte selbst: nur der Teil nach # ändert sich, darum Seite neu laden (sonst startet der Druck nicht)
+    // Zwischen Lagekarte und Kartendruck (gleiche Seite): ändert sich nur der Teil nach #, Seite neu laden (sonst passiert nichts)
     n.addEventListener('click', e => { const a = e.target.closest('a[data-neu]'); if (!a) return; const u = new URL(a.href);
-      if (u.pathname === location.pathname && u.search === location.search) { e.preventDefault(); location.hash = u.hash; location.reload(); } });
+      if (u.hash && u.pathname === location.pathname && u.search === location.search) { e.preventDefault(); location.hash = u.hash; location.reload(); } });
     return n;
   }
   function fill() { const h = html(); for (const n of navs) { n.innerHTML = h; n.hidden = !h; } fit(); }
@@ -159,6 +163,7 @@ body.fwq-karte #top{top:calc(var(--fwq-h,54px) + 8px)}`;
     fill();
     // Rolle wird nach dem Login nachgeladen (fwzugriff.js meldet das) – dann Knöpfe neu
     window.addEventListener('fw-zugriff', fill); window.addEventListener('fw-einsatz', fill);
+    window.addEventListener('fw-druck', fill); // Kartendruck aus der offenen Skizze gestartet
     window.addEventListener('storage', e => { if (e.key === 'fw-zugriff' || e.key === 'fw-rolle-wahl' || e.key === 'fw-einsatz') fill(); });
     window.addEventListener('resize', () => requestAnimationFrame(fit));
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
