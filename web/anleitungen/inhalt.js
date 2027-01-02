@@ -7,7 +7,7 @@
    Neue Anleitung: Block kopieren, eigene id (klein, ohne Leerzeichen), Fotos erzeugen.
    WICHTIG: Wird eine App geändert (Knopf, Name, Ablauf), hier die Anleitung gleich mit nachführen und die Fotos erneuern.
    Die Texte benutzen genau die Wörter der Apps (Knopf- und Feldnamen im Code nachschauen). */
-window.ANLEITUNGEN_BILDER = '2026-12-31';   // Stand der Fotos (nach neuen Fotos erhöhen, damit die Geräte sie neu laden)
+window.ANLEITUNGEN_BILDER = '2027-01-02';   // Stand der Fotos (nach neuen Fotos erhöhen, damit die Geräte sie neu laden)
 // Lagekarte: Hinweisfenster beim Start wegklicken
 // Startseite im Demo: Knöpfe wie im echten Einsatz zeigen (im Demo steht dort nur «Demo beenden»)
 const ST_ECHT = { js: 'document.getElementById("eArch").hidden=false' };
