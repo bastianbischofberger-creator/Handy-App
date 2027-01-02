@@ -66,10 +66,11 @@
     /* Favoriten (Bastian 2027-01-02): Stern in der Auswahl, runde Knöpfe am linken Rand wie rechts */
     #favs { position: absolute; z-index: 1000; left: 14px; display: flex; flex-direction: column-reverse; flex-wrap: wrap; align-content: flex-start;
       gap: 10px; pointer-events: none; }
-    #favs button { pointer-events: auto; flex: 0 0 50px; width: 50px; height: 50px; border-radius: 25px; border: 0; padding: 0; background: #fff;
+    #favs button { pointer-events: auto; flex: 0 0 56px; width: 56px; height: 56px; border-radius: 28px; flex-direction: column; border: 0; padding: 0; background: #fff;
       box-shadow: 0 1px 6px rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 24px; }
     #favs button.on { box-shadow: 0 0 0 4px #1565C0, 0 1px 6px rgba(0,0,0,.3); }
     #favs button > * { pointer-events: none; }
+    #favs small { font: 700 9px Arial, sans-serif; color: #222; max-width: 50px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .favStar { position: absolute; top: 0; right: 0; z-index: 2; width: 34px; height: 34px; border: 0; background: none; padding: 0; font-size: 20px; line-height: 34px; color: #9aa3ad; }
     .favStar.on { color: #F9A825; }
     .menuFav { position: relative; display: flex; flex-direction: column; }
@@ -2295,22 +2296,33 @@
       el.appendChild(b);
       return el;
     }
-    // Zeichen auf dem runden Knopf je Rubrik
-    function favBild(r) {
-      const zeichen = (id) => signHtml(SIGN_TYPES.find((t) => t.id === id) || SIGN_TYPES.find((t) => groupOf(t) === r), 36);
-      if (r === 'symbol') return '<b style="font-size:15px;color:#D32F2F">1–6</b>';
-      if (r === 'signatur') return signHtml(SIGN_TYPES.find((t) => !t.hidden && groupOf(t) === 'signatur') || SIGN_TYPES[0], 34);
-      if (r === 'fahrzeug') return signHtml(SIGN_TYPES.find((t) => !t.hidden && groupOf(t) === 'fahrzeug') || SIGN_TYPES[0], 36);
-      if (r === 'wasser') return zeichen('sig_hydrant');
-      if (r === 'zone') return '<div style="width:28px;height:18px;border:3px dashed #D32F2F;background:#D32F2F44"></div>';
-      if (r === 'fassade') return '<div style="width:18px;height:18px;border-style:solid;border-width:5px;border-color:' + [FACADE_COLORS[0] === '#ffffff' ? '#ddd' : FACADE_COLORS[0], FACADE_COLORS[1], FACADE_COLORS[2], FACADE_COLORS[3]].join(' ') + ';box-shadow:0 0 0 1px #999"></div>';
-      return '<span>' + (r === 'werkzeug' ? '🧰' : r === 'text' ? '🔤' : '✏️') + '</span>';
+    // Zeichen auf dem runden Knopf je Rubrik: Strich-Zeichen mit kurzem Wort (Bastian 2027-01-02: «Alles C»)
+    function favBild(r, name) {
+      const S = (d, w) => '<path d="' + d + '" fill="none" stroke="currentColor" stroke-width="' + (w || 2.6) + '" stroke-linecap="round" stroke-linejoin="round"/>';
+      const P = (x, y, rad) => '<circle cx="' + x + '" cy="' + y + '" r="' + rad + '" fill="currentColor"/>';
+      const Z = {
+        symbol: ['6 A.P', 'Absprachepunkte', '#D32F2F', S('M16 29C9 20 7 16 7 12a9 9 0 0 1 18 0c0 4-2 8-9 17Z') + P(16, 12, 3.5)],
+        signatur: ['Signatur', 'Signaturen', '#F9A825', S('M16 3L29 16L16 29L3 16Z') + S('M16 10V18', 3) + P(16, 22.5, 2)],
+        fahrzeug: ['Fahrzeug', 'Fahrzeuge', '#1565C0', S('M3 8H19V22H3ZM19 12H25L29 17V22H19') + P(9, 23, 3.2) + P(23, 23, 3.2)],
+        // Wasserleitung: Rohr mit Flanschen und Tropfen
+        wasser: ['Leitung', 'Wasserleitungen', '#0277BD', S('M7 8H25V18H7Z') + S('M4 5V21M28 5V21', 4) + '<path d="M16 21.5c-2.5 3.500-3.500 5-3.500 6.500a3.500 3.500 0 0 0 7 0c0-1.500-1-3-3.500-6.500Z" fill="currentColor"/>'],
+        zone: ['Zonen', 'Zonen', '#E65100', '<rect x="4" y="7" width="24" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2.8" stroke-dasharray="5 3.5"/>' + S('M10 22L21 10M17 23L24 15', 2)],
+        fassade: ['Fassaden', 'Fassaden', '#6D4C41', S('M4 14L16 5L28 14M7 13V27H25V13') + S('M13 27V19H19V27', 2.4)],
+        werkzeug: ['Werkzeug', 'Werkzeug', '#455A64', S('M21 4a7 7 0 0 0-7 9L5 22a3 3 0 0 0 4 5L18 18a7 7 0 0 0 10-8l-5 4l-5-2l-1-5Z', 2.4)],
+        text: ['Text', 'Text', '#37474F', S('M7 8V5H25V8M16 5V27M11 27H21', 3)],
+        stift: ['Zeichnen', 'Frei zeichnen', '#2E7D32', S('M5 27L7 20L21 6L26 11L12 25ZM18 9L23 14')],
+      }[r];
+      if (!Z) return '<span>★</span>';
+      // in den Einstellungen umbenannte Rubrik: ihr eigener Name
+      const wort = name.startsWith(Z[1]) ? Z[0] : name;
+      return '<svg width="28" height="28" viewBox="0 0 32 32" style="color:' + Z[2] + '">' + Z[3] + '</svg><small>' + esc(wort) + '</small>';
     }
     // Was ein Favorit zeigt und tut; null = (zurzeit) in den Einstellungen ausgeblendet
     function favInfo(id) {
       const r = RUBRICS.find((q) => 'rub:' + q.id === id);
       // Name ohne das Zeichen davor («🔤 Text»)
-      return r && { name: r.name.replace(/^[^A-Za-zÄÖÜ]+/, ''), html: favBild(r.id), on: mode.kind !== 'ansehen' && rubricOf(mode) === r.id, mode: r.mode };
+      const name = r && r.name.replace(/^[^A-Za-zÄÖÜ]+/, '');
+      return r && { name, html: favBild(r.id, name), on: mode.kind !== 'ansehen' && rubricOf(mode) === r.id, mode: r.mode };
     }
     function favRender() {
       const box = document.getElementById('favs');
