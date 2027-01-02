@@ -55,6 +55,135 @@ const SIGN_TYPES = [
   { id: 'sig_ms', name: 'Motorspritze', sign: true, w: 36, h: 36,
     svg: '<rect x="1.5" y="1.5" width="33" height="33" fill="#fff" stroke="' + SIGN_BLUE + '" stroke-width="3"/><text x="18" y="23.5" font-size="15" ' + FONT + ' fill="' + SIGN_TEXT + '">MS</text>' },
 ];
+/* Weitere FKS-Signaturen (Bastian 2027-01-02: «in den Einstellungen speichern … später zuordnen und freigeben»), selbst nachgezeichnet
+   nach «Reglement Einsatzführung, Beilage Signaturen». In der Auswahl erst, wenn in Einstellungen › Lagekarte freigegeben
+   (config/lagekarte.fks); darum hidden. Bekannt sind sie in jeder App, damit Gesetztes überall erscheint. */
+const FKS_GRUPPEN = ['Entwicklung', 'Gebäude', 'Gelände', 'Wasserversorgung', 'Einsatz', 'Gefahren', 'Schäden'];
+(() => {
+  const K = '#111111', B = SIGN_BLUE, O = '#F08C00', R = '#E30613';
+  const p = (d, c, w, fill) => '<path d="' + d + '" fill="' + (fill || 'none') + '" stroke="' + c + '" stroke-width="' + (w || 2) + '" stroke-linejoin="round" stroke-linecap="round"/>';
+  const f = (d, c) => '<path d="' + d + '" fill="' + c + '"/>';
+  const kr = (x, y, r, c, fill, w) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + (fill || 'none') + '" stroke="' + c + '" stroke-width="' + (w || 2) + '"/>';
+  const re = (x, y, w, h, c, fill) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + (fill || 'none') + '" stroke="' + c + '" stroke-width="2"/>';
+  const t = (x, y, s, c, g) => '<text x="' + x + '" y="' + y + '" font-size="' + (g || 13) + '" ' + FONT + ' fill="' + c + '">' + s + '</text>';
+  // heller Grund, damit dünne Striche auf dem Luftbild lesbar bleiben
+  const grund = (w, h) => '<rect width="' + w + '" height="' + h + '" rx="4" fill="#fff" fill-opacity=".88"/>';
+  const add = (gruppe, id, name, inhalt, w, h, ohneGrund) => SIGN_TYPES.push({ id: 'sig_fks_' + id, name, sign: true, fks: gruppe, hidden: true, w: w || 40, h: h || 40, svg: (ohneGrund ? '' : grund(w || 40, h || 40)) + inhalt });
+
+  const pfeil = (c, grenze) => p(grenze ? 'M3 16H30V10L46 20L30 30V24H3Z' : 'M3 16H40V10L57 20L40 30V24H3Z', K, 1.5, c) + (grenze ? p('M49 7H56V33H49Z', K, 1.5, c) : '');
+  [['feuer', 'Feuer', R], ['wasser', 'Wasser', '#0072B5'], ['stoff', 'Gefahrstoff', O]].forEach(([id, n, c]) => {
+    add('Entwicklung', 'entw_' + id, 'Entwicklung ' + n, pfeil(c), 60, 40, true);
+    add('Entwicklung', 'grenze_' + id, 'Entwicklungsgrenze ' + n, pfeil(c, true), 60, 40, true);
+  });
+
+  const G = 'Gebäude', wand = (n) => p('M3 20H57', K) + Array.from({ length: n }, (_, i) => p('M' + (30 - (n - 1) * 3 + i * 6) + ' 11V29', K)).join('');
+  add(G, 'umfassung', 'Umfassungswände', p('M5 7H36V17H55V33H5Z', K), 60, 40);
+  add(G, 'geschosse', 'Anzahl Geschosse', re(3, 7, 40, 17, K) + t(23, 20.5, '-1/+3', K, 12) + p('M43 7H57M3 24V36', K), 60, 40);
+  add(G, 'ei30', 'Brandwand EI 30', wand(1), 60, 40);
+  add(G, 'ei60', 'Brandwand EI 60', wand(2), 60, 40);
+  add(G, 'ei180', 'Brandwand EI 180', wand(3), 60, 40);
+  add(G, 'tuer', 'Brandschutztüre', p('M3 24H17M43 24H57M17 16V32M43 16V32', K) + t(30, 21, 'EI 30', K, 11), 60, 40);
+  add(G, 'eingang', 'Eingang mit Hausnummer', re(11, 5, 18, 18, K) + t(20, 19, '5', K, 14) + f('M20 27L27 37H13Z', K));
+  add(G, 'durchgang', 'Durchgang', p('M8 6V15M8 25V34M32 6V15M32 25V34M3 20H37M31 15L37 20L31 25', K));
+  add(G, 'treppe', 'Treppe', re(5, 10, 50, 20, K) + p('M13 10V30M21 10V30M29 10V30M37 10V30M45 10V30', K, 1.5), 60, 40);
+  add(G, 'schieber', 'Schieber (z. B. Gas)', f('M12 3H28L20 15ZM12 27H28L20 15Z', K) + t(20, 37, 'Gas', K, 10));
+  add(G, 'elektro', 'Elektrotableau', re(3, 9, 54, 22, K) + p('M10 27L28 15L26 24L48 14', K) + f('M52 12L42 13L47 20Z', K), 60, 40);
+  const halb = re(6, 6, 28, 28, K, '#fff') + f('M6 6L34 34H6Z', K);
+  add(G, 'kamin', 'Kamin', halb);
+  add(G, 'rwa', 'Rauch- und Wärmeabzug', re(11, 6, 28, 28, K, '#fff') + f('M11 6L39 34H11Z', K) + '<text transform="rotate(-90 6 20)" x="6" y="23" font-size="9" ' + FONT + ' fill="' + K + '">RWA</text>');
+  add(G, 'lift', 'Aufzug / Lift', re(6, 6, 28, 28, K) + p('M6 6L34 34M34 6L6 34', K));
+  add(G, 'sprinkler', 'Sprinklerzentrale', f('M7 10L20 20L7 30ZM33 10L20 20L33 30Z', K) + kr(5, 6, 2.5, K) + kr(35, 34, 2.5, K));
+  add(G, 'bmz', 'Brandmeldezentrale', re(3, 6, 54, 28, K) + p('M12 12V23', K, 4) + f('M12 26a3 3 0 1 0 .1 0Z', K), 60, 40);
+  add(G, 'fst', 'Fernsignaltableau', re(3, 6, 54, 28, K) + kr(17, 20, 9, K) + p('M11 14L23 26M23 14L11 26', K), 60, 40);
+  add(G, 'schluessel', 'Schlüsseldepot', re(5, 4, 30, 32, K) + kr(20, 13, 5, K) + p('M20 18V31M20 26H26M20 31H26', K));
+
+  const L = 'Gelände';
+  add(L, 'nord', 'Nordrichtung', p('M20 10V37', K, 2.5) + f('M20 2L25 13H15Z', K) + t(20, 29, 'N', K, 19));
+  add(L, 'strasse', 'Strasse', p('M3 13H57M3 27H57', K), 60, 40);
+  add(L, 'anmarsch', 'Anmarsch der Feuerwehr', p('M3 9H57M3 31H57M5 20H16M34 20H45', K) + t(25, 24, 'FEU', K, 11) + f('M56 20L43 15V25Z', K), 60, 40);
+  add(L, 'bruecke', 'Brücke', p('M3 6L13 14H47L57 6M3 34L13 26H47L57 34', K), 60, 40);
+  const gleis = (x1, x2) => p('M' + x1 + ' 20H' + x2, K) + Array.from({ length: Math.floor((x2 - x1) / 5) + 1 }, (_, i) => p('M' + (x1 + i * 5) + ' 14V26', K, 1.5)).join('');
+  add(L, 'bahn_niveau', 'Bahnlinie mit Niveauübergang', gleis(3, 57) + p('M26 5V35M34 5V35', K), 60, 40);
+  add(L, 'bahn_ueber', 'Bahnlinie mit Strassenüberführung', gleis(3, 18) + gleis(42, 57) + p('M17 5L24 11V29L17 35M43 5L36 11V29L43 35M24 16H36M24 24H36', K), 60, 40);
+  add(L, 'bahn_unter', 'Bahnlinie mit Strassenunterführung', gleis(3, 57) + p('M24 3V12M36 3V12M24 28V37M36 28V37', K), 60, 40);
+  add(L, 'strom', 'Leitung mit Spannungsangabe', p('M3 16H10M22 16H38M50 16H57', K) + kr(16, 16, 6, K) + kr(44, 16, 6, K) + t(30, 33, '16 kV', K, 12), 60, 40);
+
+  const W = 'Wasserversorgung', mond = (x, y, r) => kr(x, y, r, K, '#fff') + f('M' + x + ' ' + (y - r) + 'A' + r + ' ' + r + ' 0 0 0 ' + x + ' ' + (y + r) + 'Z', K);
+  add(W, 'reservoir', 'Reservoir', kr(20, 20, 12, K, K));
+  add(W, 'ofh', 'Überflurhydrant', kr(20, 20, 13, K, '#fff') + kr(20, 20, 5, K, K));
+  add(W, 'ufh', 'Unterflurhydrant', kr(20, 20, 13, K, '#fff'));
+  add(W, 'innenhydrant', 'Innenhydrant mit Storzanschluss', mond(17, 20, 11) + t(43, 24, '55/75', K, 10), 60, 40);
+  add(W, 'loeschposten', 'Wasserlöschposten', re(4, 9, 52, 22, K) + mond(30, 20, 9), 60, 40);
+  add(W, 'bach', 'Offener Wasserverlauf', p('M3 8C16 10 18 24 31 22S46 30 57 32M3 16C14 18 18 31 30 30S46 36 55 38', B) + f('M40 30L28 22L31 31Z', B), 60, 40);
+  add(W, 'see', 'Stehendes Gewässer', p('M6 12C16 3 30 12 44 9S57 20 54 28S36 34 22 33S2 24 6 12Z', B) + p('M9 15H50M8 21H53M12 27H48', B, 1.5), 60, 40);
+  add(W, 'bezug', 'Möglicher Wasserbezugsort', p('M4 10L15 30H45L56 10', K) + f('M11 23L15 30H45L49 23Z', K), 60, 40);
+  add(W, 'leitung150', 'Wasserleitung Ø 150', p('M4 18H46V27', K) + kr(9, 9, 4, K) + p('M9 13V18', K) + kr(46, 31, 6, K) + kr(46, 31, 2, K, K) + t(25, 32, '∅150', K, 10), 60, 40);
+  add(W, 'versorgung', 'Wasserversorgung (Druck, Menge)', kr(20, 20, 18, K, '#fff') + p('M2 20H38M20 20V38', K, 1.5) + t(20, 15, '7,5', K, 10) + t(11.5, 30, '900', K, 8) + t(29, 30, '6,0', K, 9));
+
+  const E = 'Einsatz', fz = (x, y) => p('M' + x + ' ' + y + 'V' + (y - 20) + 'H' + (x + 12) + 'M' + x + ' ' + (y - 12) + 'H' + (x + 10), B, 2.5);
+  const posten = (x) => kr(x, 30, 6, B, '#fff', 2.5) + fz(x, 24);
+  add(E, 'einsatzleiter', 'Einsatzleiter', posten(17) + p('M17 14H27', B, 2.5));
+  add(E, 'abschnittsof', 'Abschnittsoffizier', kr(12, 30, 6, B, '#fff', 2.5) + p('M12 24V5H24M12 13H21', B, 2.5) + t(40, 33, 'Abschnitt', B, 9), 60, 40);
+  add(E, 'offizier', 'Offizier', posten(17));
+  add(E, 'absperrung', 'Absperrung mit Überwachung', p('M3 16H57M3 24H57M22 6V34M22 6H29M22 34H29', B) + f('M24 3H34L29 10ZM24 30H34L29 37Z', B), 60, 40);
+  const leiter = (unten) => p('M15 4L' + (15 - unten) + ' 36M25 4L' + (25 + unten) + ' 36M15 10H25M14 16H26M14 22H26M13 28H27M13 34H27', B);
+  add(E, 'anstellleiter', 'Anstell- / Schiebeleiter', leiter(0));
+  add(E, 'strebenleiter', 'Strebenleiter mit Stützen', leiter(3) + p('M11 18L6 36M29 18L34 36', B));
+  add(E, 'anhaengeleiter', 'Anhängeleiter', leiter(0) + p('M8 24V36M32 24V36M8 30H15M25 30H32', B));
+  add(E, 'sprungretter', 'Sprungretter / Sprungpolster', re(5, 5, 30, 30, B) + p('M5 5L13 13M35 5L27 13M5 35L13 27M35 35L27 27M10 13H13V10M27 10V13H30M10 27H13V30M27 30V27H30', B));
+  add(E, 'hrf', 'Hubrettungsfahrzeug (HRF)', re(2, 3, 68, 26, B, '#fff') + p('M54 3V29M58 9L66 16L58 23M8 9L44 21H18', B), 72, 32, true);
+  add(E, 'sammelplatz', 'Sammelplatz', re(4, 8, 52, 24, B) + t(30, 26, 'S', B, 17), 60, 40);
+  const ring = (s, g) => kr(20, 20, 17, B, '#fff', 2.5) + t(20, 20 + (g || 14) * .36, s, B, g || 14);
+  add(E, 'material', 'Materialdepot', ring('M', 17));
+  add(E, 'teilstueck', 'Transportleitung mit Teilstück', p('M3 20H45M55 10H45V30H55M45 20H53', B, 2.5), 60, 40);
+  add(E, 'druck_hydrant', 'Druckleitung ab Hydrant', kr(10, 20, 6, K, '#fff') + kr(10, 20, 2, K, K) + p('M12 13V7H52M12 27V33H38', B) + f('M58 7L48 3V11ZM44 33L34 29V37Z', B), 60, 40);
+  const rohr = (oben, unten) => p('M3 20H46', B, 2.5) + f('M57 20L44 14V26Z', B) + (oben ? t(26, 15, oben, B, 11) : '') + (unten ? t(14, 34, unten, B, 11) : '');
+  add(E, 'rohr_sa', 'Rohr 1, Schnellangriff, 2. Stock', rohr('SA 1', '+2'), 60, 40);
+  add(E, 'rohr_2', 'Rohr 2, im 3. Stock', rohr('2', '+3'), 60, 40);
+  [['s', 'Schaumrohr', 'S'], ['w', 'Wasserwerfer', 'W'], ['h', 'Hydroschild', 'H'], ['p', 'Pulverpistole', 'P']].forEach(([id, n, b]) => add(E, 'rohr_' + id, n, rohr(b), 60, 40));
+  add(E, 'kleinloesch', 'Kleinlöschgerät', p('M20 4L29 36H11Z', B));
+  add(E, 'entrauchung', 'Entrauchung', p('M17 17V10H14L20 2L26 10H23V17', B, 2) + re(9, 19, 22, 19, K, '#fff') + f('M9 19L31 38H9Z', K));
+  const dreieck = p('M20 4L37 34H3Z', B, 2.5, '#fff');
+  add(E, 'beobachtung', 'Beobachtungsposten Feuerwehr', dreieck + t(20, 29, 'FW', B, 11));
+  add(E, 'funk', 'Funk (z. B. Kanal 1)', p('M4 36L17 23L11 22L30 10', B, 2.5) + f('M37 5L26 7L31 15Z', B) + t(29, 30, 'K1', B, 12));
+  add(E, 'abschnitt', 'Abschnitt', p('M4 14L18 6L50 12L57 24L44 33L12 30Z', B), 60, 40);
+  add(E, 'info', 'Informationszentrum', p('M20 3L37 20L20 37L3 20Z', B, 2, '#fff') + t(20, 26, 'i', B, 17));
+  add(E, 'medien', 'Medienkontaktstelle', re(8, 3, 24, 34, B, '#fff') + t(20, 26, 'i', B, 17));
+  const kasten = re(8, 3, 24, 34, B, '#fff');
+  add(E, 'kontrollstelle', 'Kontrollstelle', kasten + p('M8 20C14 12 26 12 32 20C26 28 14 28 8 20Z', B) + kr(20, 20, 1.5, B, B));
+  add(E, 'patienten', 'Patientensammelstelle', kasten + p('M8 20H32M20 3V37', B));
+  add(E, 'sanhist', 'Sanitätshilfsstelle', kasten + p('M8 16H32M8 24H32M20 3V37', B));
+  add(E, 'sammelstelle', 'Sammelstelle', kasten + p('M8 18H32M8 24H32', B));
+  add(E, 'tote', 'Totensammelstelle', kasten + p('M20 9V31M14 16H26', B));
+  add(E, 'heli', 'Helikopterlandeplatz', re(3, 7, 54, 26, B, '#fff') + p('M3 24H57M30 15C24 8 16 9 16 15S24 22 30 15S44 8 44 15S36 22 30 15', B), 60, 40);
+  add(E, 'polizei', 'Polizei', ring('P'), 40, 40, true);
+  add(E, 'sanitaet', 'Sanität', ring('SAN', 12), 40, 40, true);
+  add(E, 'feuerwehr', 'Feuerwehr', ring('FW'), 40, 40, true);
+  add(E, 'chemiewehr', 'Chemiewehr', ring('CW'), 40, 40, true);
+  add(E, 'armee', 'Armee', re(3, 8, 54, 24, B, '#fff') + t(30, 25, 'A', B, 14), 60, 40);
+  add(E, 'zivilschutz', 'Zivilschutz', ring('ZS'), 40, 40, true);
+  const kp = (s) => p('M13 16V37M8 31L18 40M18 31L8 40', B) + kr(24, 14, 12, B, '#fff') + t(24, 19, s, B, 14);
+  add(E, 'kp_front', 'KP Front (mobil)', kp('F'), 40, 42);
+  add(E, 'kp_rueck', 'KP Rückwärtiges (mobil)', kp('R'), 40, 42);
+
+  const warn = (inhalt) => p('M20 4L38 35H2Z', O, 2.5, '#fff') + inhalt;
+  const D = 'Gefahren', w = (id, n, inhalt) => add(D, id, n, warn(inhalt), 40, 40, true);
+  w('achtung', 'Achtung, besondere Gefahr', p('M20 14V25', O, 4) + kr(20, 31, 1.5, O, O));
+  w('explosion', 'Explosion', t(20, 31, 'Ex', O, 13));
+  w('gas', 'Gas', t(20, 31, 'G', O, 14));
+  w('chemie', 'Chemikalien', t(20, 31, 'C', O, 14));
+  w('radio', 'Radioaktive Stoffe', kr(20, 25, 2.5, O, O) + f('M18 21L14.500 15.500A11 11 0 0 1 25.500 15.500L22 21ZM24.500 25H31A11 11 0 0 1 25.500 34.500L22 29ZM18 29L14.500 34.500A11 11 0 0 1 9 25H15.500Z', O));
+  w('strom', 'Elektrizität', p('M22 13L15 25H21L18 32', O, 2.5) + f('M16 35L16 28L22 31Z', O));
+  w('wassergefahr', 'Gefahr durch Löschen mit Wasser', t(20, 30, 'W', O, 14) + p('M10 26H30', O, 2));
+
+  const S = 'Schäden', kreuz = (n) => Array.from({ length: n }, (_, i) => { const o = (i - (n - 1) / 2) * 8; return p('M' + (9 + o) + ' 9L' + (31 + o) + ' 31M' + (31 + o) + ' 9L' + (9 + o) + ' 31', R, 2.5); }).join('');
+  add(S, 'keine_leiter', 'Retten mit Leitern unmöglich', p('M5 5H30V14H55V27H5Z', K) + p('M5 33H40', O, 3) + t(22, 39, 'x', O, 12), 60, 40);
+  add(S, 'ueberschwemmung', 'Überschwemmung', '<ellipse cx="23" cy="20" rx="19" ry="11" fill="none" stroke="' + R + '" stroke-width="2.5"/>' + p('M42 20H52', R) + f('M58 20L50 16V24Z', R), 60, 40);
+  add(S, 'rutsch', 'Rutschgebiet', p('M4 12C14 40 46 40 56 12', R, 2.5) + p('M8 14L13 12M13 24L18 20M22 31L25 26M30 33V28M38 31L35 26M47 24L42 20M52 14L47 12', R, 1.5) + p('M30 3V16', R) + f('M30 22L26 14H34Z', R), 60, 40);
+  add(S, 'beschaedigung', 'Beschädigung', kreuz(1));
+  add(S, 'teilzerstoert', 'Teilzerstörung', kreuz(2));
+  add(S, 'totalzerstoert', 'Totalzerstörung', kreuz(3));
+})();
 // Zonen wie im FKS-Schema: Gefahrenzone rot, Sperrzone gelb (beide mit rot-weisser Absperrung),
 // Verkehrsumleitzone nur als Umriss. «order» bestimmt, was oben liegt.
 const WL_BLUE = '#1565C0';
@@ -341,5 +470,5 @@ function addressAt(lat, lng) {
   adrCache[k] = p; p.then(v => { if (v == null) delete adrCache[k]; });   // nichts gefunden / kein Netz: später nochmals fragen
   return p;
 }
-window.LAGE_TYPEN = { drawReadOnly, ausSvg, ausCanvas, eigen, okImg, WL_BLUE, okFarbe, wasserTyp, verteilerSvg, endWinkel, abgangSpitzen, abgangPx, abgangLL, fmtM, ringPoint, axisDecor, bounds, applyAP, addressAt, AP_IDS,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
+window.LAGE_TYPEN = { FKS_GRUPPEN, drawReadOnly, ausSvg, ausCanvas, eigen, okImg, WL_BLUE, okFarbe, wasserTyp, verteilerSvg, endWinkel, abgangSpitzen, abgangPx, abgangLL, fmtM, ringPoint, axisDecor, bounds, applyAP, addressAt, AP_IDS,  FKS_BLUE, RA_GREEN, FKS_RECT, SYMBOL_TYPES, PLACEABLE, SIGN_BLUE, SIGN_TEXT, FONT, circleSign, VEHICLE_FRAME, vehicle, SIGN_TYPES, LINE_TYPES, FACADE_COLORS, svgDoc };
 })();

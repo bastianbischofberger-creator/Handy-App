@@ -96,7 +96,9 @@
       gross: GROSS.includes(v.gross) ? v.gross : 100,
       wfarbe: typeof v.wfarbe === 'string' && /^#[0-9a-f]{6}$/i.test(v.wfarbe) ? v.wfarbe : WFARBEN[0][0],
       rub: liste(v.rub, 20), sig: liste(v.sig, 120), eig, hilf, fzm: fzMap(v.fzm),
-      ab: Array.isArray(v.ab) ? v.ab.filter(x => typeof x === 'string' && SIG_ID.test(x)).slice(0, 120) : AB_STD.slice(),
+      ab: Array.isArray(v.ab) ? v.ab.filter(x => typeof x === 'string' && SIG_ID.test(x)).slice(0, 220) : AB_STD.slice(),
+      // freigegebene weitere FKS-Signaturen (Unterkategorie «FKS Signaturen»)
+      fks: Array.isArray(v.fks) ? v.fks.filter(x => typeof x === 'string' && /^sig_fks_[a-z0-9_]{1,22}$/.test(x)).slice(0, 200) : [],
       upd: typeof v.upd === 'number' ? v.upd : 0, by: str(v.by, 120)
     };
   }

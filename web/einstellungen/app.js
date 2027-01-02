@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.68.0';
+const VERSION = '1.69.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -2138,8 +2138,8 @@ function lkStart() {
   const c = S.lk || FWLageCfg.norm(null), L = LT();
   const ord = (std, saved) => { const m = {}; saved.forEach((x, i) => { m[x.id] = { ...x, i }; });
     return std.map((x, i) => ({ id: x.id, name: (m[x.id] && m[x.id].name) || '', aus: !!(m[x.id] && m[x.id].aus), _i: m[x.id] ? m[x.id].i : 1000 + i })).sort((a, b) => a._i - b._i).map(({ _i, ...x }) => x); };
-  const sigStd = (L ? L.SIGN_TYPES : []).map(t => ({ id: t.id })).concat(c.eig.map(e => ({ id: e.id })));
-  S.lkE = { fzm: JSON.parse(JSON.stringify(c.fzm)), karte: c.karte, gross: c.gross, wfarbe: c.wfarbe, rub: ord(FWLageCfg.RUB_STD, c.rub), sig: ord(sigStd, c.sig), ab: c.ab.slice(), eig: c.eig.map(e => ({ ...e })), hilf: c.hilf.slice() };
+  const sigStd = (L ? L.SIGN_TYPES.filter(t => !t.fks) : []).map(t => ({ id: t.id })).concat(c.eig.map(e => ({ id: e.id })));
+  S.lkE = { fzm: JSON.parse(JSON.stringify(c.fzm)), karte: c.karte, gross: c.gross, wfarbe: c.wfarbe, rub: ord(FWLageCfg.RUB_STD, c.rub), sig: ord(sigStd, c.sig), ab: c.ab.slice(), fks: c.fks.slice(), eig: c.eig.map(e => ({ ...e })), hilf: c.hilf.slice() };
   S.lkDirty = false;
 }
 // Typ (für Vorschau, Standardname, Rubrik) einer Zeile der Signaturliste
@@ -2207,6 +2207,7 @@ function renderLk() {
     <ul class="lst lkl">${rub}</ul>
     <div class="sec" style="margin-top:18px">${esc(lkRubName('signatur').toUpperCase())}</div>
     <ul class="lst lkl">${gruppe('signatur')}</ul>
+    ${lkFksTeil()}
     <div class="sec" style="margin-top:18px">${esc(lkRubName('fahrzeug').toUpperCase())}</div>
     ${fzTeil}
     <div class="sec" style="margin-top:18px">HILFSBILDER IM MENÜ OPTIONEN</div>
@@ -2215,7 +2216,21 @@ function renderLk() {
     <div class="bar" style="margin-top:8px"><button type="button" class="btn" data-lk="hneu"${E.hilf.length >= 12 ? ' disabled' : ''}>＋ Hilfsbild</button></div>`;
   for (const el of box.querySelectorAll('input,button,select')) if (!ok) el.disabled = true;
   $('#bLkSave').disabled = !ok; $('#bLkStd').disabled = !ok; $('#bLkUndo').hidden = !S.lkDirty;
+  const fd = box.querySelector('.fksd'); if (fd) { fd.ontoggle = () => { S.fksOpen = fd.open; }; lkFksSuche(); }
   lkWikiTitel();
+}
+// Weitere FKS-Signaturen (Bastian 2027-01-02): hier freigeben, dann stehen sie in der Lagekarte unter «FKS Signaturen»
+function lkFksTeil() {
+  const L = LT(), E = S.lkE; if (!L || !L.FKS_GRUPPEN) return '';
+  const alle = L.SIGN_TYPES.filter(t => t.fks);
+  return `<details class="fksd"${S.fksOpen ? ' open' : ''}><summary>FKS SIGNATUREN · <span class="fksn">${E.fks.length}</span> von ${alle.length} freigegeben</summary>
+    <p class="mute" style="margin:6px 0;font-size:14px">Freigegebene erscheinen in der Lagekarte bei «${esc(lkRubName('signatur'))}» unter «FKS Signaturen».</p>
+    <input type="search" data-lk="fkssuche" placeholder="Suchen, z. B. Leiter" aria-label="FKS Signaturen suchen" value="${esc(S.fksQ || '')}">
+    ${L.FKS_GRUPPEN.map(g => `<div class="fksg"><div class="sec" style="margin-top:12px">${esc(g.toUpperCase())}</div><ul class="lst lkl">${alle.filter(t => t.fks === g).map(t => `<li data-l="fks" data-id="${t.id}" data-n="${esc((t.name + ' ' + g).toLowerCase())}"><span class="lkp">${lkVorschau(t)}</span><b class="fzn">${esc(t.name)}</b><label class="chk lkc"><input type="checkbox" data-lk="fks"${E.fks.includes(t.id) ? ' checked' : ''} aria-label="${esc(t.name)} freigeben"> freigeben</label><label class="chk lkc"><input type="checkbox" data-lk="ausb"${E.ab.includes(t.id) ? ' checked' : ''} aria-label="Ausbreitung und Stockwerk bei ${esc(t.name)}"> Ausbreitung / Stockwerk</label></li>`).join('')}</ul></div>`).join('')}</details>`;
+}
+function lkFksSuche() {
+  const q = String(S.fksQ || '').trim().toLowerCase();
+  for (const g of document.querySelectorAll('#lkBox .fksg')) { let n = 0; for (const li of g.querySelectorAll('li')) { li.hidden = !!q && !li.dataset.n.includes(q); if (!li.hidden) n++; } g.hidden = !n; }
 }
 // Titel der Wiki-Artikel als Vorschläge für die Hilfsbilder (einmal pro Öffnen)
 async function lkWikiTitel() {
@@ -2226,6 +2241,10 @@ async function lkWikiTitel() {
 const lkGeaendert = () => { S.lkDirty = true; $('#bLkUndo').hidden = false; $('#lkErr').textContent = 'Noch nicht gespeichert.'; $('#lkErr').style.color = ''; };
 $('#lkBox').addEventListener('input', e => {
   const el = e.target, li = el.closest('li'), E = S.lkE; if (!E) return;
+  if (el.dataset.lk === 'fkssuche') { S.fksQ = el.value; lkFksSuche(); return; }
+  if (li && el.dataset.lk === 'fks') {
+    E.fks = E.fks.filter(y => y !== li.dataset.id); if (el.checked) E.fks.push(li.dataset.id); const n = $('#lkBox .fksn'); if (n) n.textContent = E.fks.length; lkGeaendert(); return;
+  }
   if (el.dataset.lk === 'karte') E.karte = el.value;
   else if (el.dataset.lk === 'gross') E.gross = +el.value;
   else if (el.dataset.lk === 'wfarbe') { E.wfarbe = el.value; const v = $('#lkBox .lkw'); if (v) v.innerHTML = lkWasserVorschau(E.wfarbe); }
@@ -2299,7 +2318,7 @@ async function lkSpeichern(neu, okText) {
   el.textContent = okText; el.style.color = 'var(--ok)'; msg('Gespeichert');
 }
 $('#bLkSave').addEventListener('click', () => { const E = S.lkE; if (!E) return;
-  lkSpeichern({ fzm: E.fzm, karte: E.karte, gross: E.gross, wfarbe: E.wfarbe, rub: E.rub, sig: E.sig, ab: E.ab, eig: E.eig, hilf: E.hilf.map(t => t.trim()).filter(Boolean) }, '✓ Gespeichert. Gilt beim nächsten Öffnen der Lagekarte, auf offenen Geräten sofort.'); });
+  lkSpeichern({ fzm: E.fzm, karte: E.karte, gross: E.gross, wfarbe: E.wfarbe, rub: E.rub, sig: E.sig, ab: E.ab, fks: E.fks, eig: E.eig, hilf: E.hilf.map(t => t.trim()).filter(Boolean) }, '✓ Gespeichert. Gilt beim nächsten Öffnen der Lagekarte, auf offenen Geräten sofort.'); });
 $('#bLkUndo').addEventListener('click', () => { S.lkE = null; S.lkDirty = false; $('#lkErr').textContent = ''; renderLk(); });
 // Zweimal tippen statt Rückfrage-Fenster: beim ersten Mal sagt der Knopf, was passiert
 $('#bLkStd').addEventListener('click', e => {

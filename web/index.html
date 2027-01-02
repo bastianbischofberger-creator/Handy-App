@@ -150,6 +150,7 @@
     .palItem .nr { position: absolute; top: 4px; left: 6px; width: 18px; height: 18px; border-radius: 9px; background: #D32F2F;
       color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
     .item { display: flex; align-items: center; justify-content: center; position: relative; }
+    .fksSuche { margin: 0; height: 36px; }
     .ausB { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); line-height: 0; pointer-events: none; }
     .ausRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; grid-column: 1 / -1; }
     .ausF { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; }
@@ -400,10 +401,10 @@
   <script src="shared/fwform.js?v=5"></script>
   <script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>
   <script src="vendor/qrcode-generator/qrcode.js"></script>
-  <script src="shared/lagetypen.js?v=8"></script>
+  <script src="shared/lagetypen.js?v=9"></script>
   <script src="shared/fwlksync.js?v=1"></script>
   <script src="shared/fwstamm.js?v=10"></script>
-  <script src="shared/fwlagecfg.js?v=8"></script>
+  <script src="shared/fwlagecfg.js?v=9"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=4"></script>
 <script src="shared/fwwerk.js?v=6"></script>
@@ -698,6 +699,24 @@
         const kurz = text.slice(0, 8), t = drittTyp(wehr, kurz);
         if (t) setMode({ kind: 'signatur', group: 'fahrzeug', typeId: t.id, selId: mode.selId, dritt: { w: wehr.id, eigen: kurz } });
       }, { titel: 'Abkürzung auf dem Fahrzeug', beispiel: 'z. B. DODGE', max: 8 }));
+    }
+    // Unterkategorie «FKS Signaturen»: nur die freigegebenen, mit Suche (Bastian 2027-01-02)
+    function fksPalette(pal, frei) {
+      const kachel = (bild, name, an, onclick, such) => {
+        const item = document.createElement('div');
+        item.className = 'palItem' + (an ? ' active' : '');
+        if (such) item.dataset.n = such;
+        item.innerHTML = '<div class="palPic">' + bild + '</div><span>' + esc(name) + '</span>';
+        item.onclick = onclick;
+        pal.appendChild(item);
+      };
+      kachel('<b style="font-size:22px;line-height:34px;color:#1565C0">‹</b>', 'Zurück', false, () => setMode({ kind: 'signatur', group: 'signatur', typeId: null, selId: mode.selId }));
+      frei.forEach((t) => kachel(signHtml(t, 34), t.name, mode.typeId === t.id,
+        () => setMode({ kind: 'signatur', group: 'signatur', typeId: mode.typeId === t.id ? null : t.id, selId: mode.selId, fks: true, q: mode.q }), (t.name + ' ' + t.fks).toLowerCase()));
+    }
+    function fksFiltern(pal, q) {
+      const s = String(q || '').trim().toLowerCase();
+      pal.querySelectorAll('[data-n]').forEach((x) => { x.style.display = !s || x.dataset.n.includes(s) ? '' : 'none'; });
     }
     // Einträge der Auswahl «Signaturen» bzw. «Fahrzeuge»
     function signaturWahl(group) {
@@ -1920,7 +1939,7 @@
           if (isLine) drawing.lines = drawing.lines.filter((l) => l.id !== item.id);
           else drawing.symbols = drawing.symbols.filter((x) => x.id !== item.id);
           save();
-          setMode(mode.kind === 'signatur' ? { kind: 'signatur', group: mode.group, typeId: mode.typeId, selId: null, dritt: mode.dritt }
+          setMode(mode.kind === 'signatur' ? { kind: 'signatur', group: mode.group, typeId: mode.typeId, selId: null, dritt: mode.dritt, fks: mode.fks, q: mode.q }
             : mode.kind === 'text' ? { kind: 'text', armed: false, selId: null } : { kind: 'ansehen' });
         } },
       ]);
@@ -2053,7 +2072,10 @@
         pal.className = 'palette';
         const dritt = mode.group === 'fahrzeug' && mode.dritt;
         if (dritt) drittPalette(pal);
-        (mode.group !== 'wasser' && !dritt ? signaturWahl(mode.group) : []).forEach(({ id: fzId, name, t }) => {
+        const fks = mode.group === 'signatur' && mode.fks;
+        const fksFrei = LKC && mode.group === 'signatur' ? SIGN_TYPES.filter((t) => t.fks && LKC.fks.includes(t.id)) : [];
+        if (fks) fksPalette(pal, fksFrei);
+        (mode.group !== 'wasser' && !dritt && !fks ? signaturWahl(mode.group) : []).forEach(({ id: fzId, name, t }) => {
           const an = mode.typeId === t.id && (!fzId || mode.fzId === fzId);
           const item = document.createElement('div');
           item.className = 'palItem' + (an ? ' active' : '');
@@ -2067,6 +2089,21 @@
           item.innerHTML = '<div class="palPic"><b style="font-size:22px;line-height:34px;color:' + DRITT_FARBE + '">＋</b></div><span>Drittfahrzeuge</span>';
           item.onclick = () => setMode({ kind: 'signatur', group: 'fahrzeug', typeId: null, selId: mode.selId, dritt: {} });
           pal.appendChild(item);
+        }
+        if (fksFrei.length && !fks) {
+          const item = document.createElement('div');
+          item.className = 'palItem';
+          item.innerHTML = '<div class="palPic"><b style="font-size:16px;line-height:34px;color:#1565C0">FKS</b></div><span>FKS Signaturen</span>';
+          item.onclick = () => setMode({ kind: 'signatur', group: 'signatur', typeId: null, selId: mode.selId, fks: true });
+          pal.appendChild(item);
+        }
+        if (fks) {   // Suchfeld über der Unterkategorie
+          const such = document.createElement('input');
+          such.type = 'search'; such.className = 'searchInput fksSuche'; such.placeholder = 'FKS Signaturen suchen'; such.value = mode.q || '';
+          such.setAttribute('aria-label', 'FKS Signaturen suchen');
+          such.oninput = () => { mode.q = such.value; fksFiltern(pal, mode.q); };
+          panel.appendChild(such);
+          fksFiltern(pal, mode.q);
         }
         panel.appendChild(pal);
         const sel = findItem(mode.selId);
