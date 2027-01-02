@@ -8,7 +8,7 @@
      sig:  [{ id, name, aus }]              Signaturen und Fahrzeuge: Reihenfolge, eigener Name, ausgeblendet
      eig:  [{ id: 'eig_…', name, img, w, h, fz }]  eigene Signaturen (kleines Bild, fz = Rubrik Fahrzeuge)
      hilf: ['Schadenplatzorganisation', …]  Hilfsbilder im Menü Optionen = Titel von Wiki-Artikeln (shared/fwhilfsbild.js)
-     fzm:  { <Fahrzeug-ID>: { s: 'sig_tlf' | 'eig_…' | 'name' | '', aus } }  Signatur pro Fahrzeug der Grunddaten
+     fzm:  { <Fahrzeug-ID>: { s: 'sig_tlf' | 'std_mtf' | 'eig_…' | 'name' | '', aus } }  Signatur pro Fahrzeug der Grunddaten
      upd, by }
    Fahrzeuge (Bastian 2027-01-02): Die Auswahl «Fahrzeuge» folgt config/stammdaten.fahrzeuge. Heisst ein Fahrzeug wie eine
    vorhandene Signatur (TLF, HLF …), ist diese zugeordnet; sonst wählt man sie in den Einstellungen (bis dahin blinkt es dort,
@@ -28,7 +28,13 @@
   const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
   const liste = (a, n) => (Array.isArray(a) ? a : []).filter(x => x && typeof x.id === 'string' && /^[a-z0-9_]{1,40}$/.test(x.id)).slice(0, n)
     .map(x => ({ id: x.id, name: str(x.name, 40), aus: x.aus === true }));
-  const SIG_ID = /^(sig_[a-z0-9_]{1,30}|eig_[a-z0-9]{3,30}|name)$/;
+  const SIG_ID = /^(sig_[a-z0-9_]{1,30}|eig_[a-z0-9]{3,30}|std_[a-z0-9]{1,12}|name)$/;
+  /* Grundauswahl zum Zuordnen (Bastian 2027-01-02), zusätzlich zu TLF, HLF, MT, RW, ELW, ADL: Fahrzeugsymbol mit Kürzel.
+     Wird wie ein eigenes Bild mit der Signatur mitgegeben, darum braucht keine andere App etwas Neues. */
+  const FZ_GRUND = [['KTLF', 'Kleintanklöschfahrzeug'], ['MTF', 'Mannschaftstransporter'], ['MZF', 'Mehrzweckfahrzeug'], ['PiF', 'Pionierfahrzeug'],
+    ['SRF', 'Strassenrettung'], ['HRB', 'Hubrettungsbühne'], ['AS', 'Atemschutzfahrzeug'], ['SVF', 'Schlauchverleger'], ['VKF', 'Verkehrsdienst'],
+    ['KDO', 'Kommandofahrzeug'], ['ÖL', 'Ölwehr'], ['CW', 'Chemiewehr'], ['ANH', 'Anhänger'], ['Boot', 'Boot'], ['PW', 'Personenwagen'],
+    ['RTW', 'Rettungswagen'], ['POL', 'Polizei']].map(([kurz, name]) => ({ id: 'std_' + kurz.toLowerCase().replace('ö', 'oe'), kurz, name }));
   function fzMap(m) {
     const out = {};
     Object.entries(m && typeof m === 'object' ? m : {}).slice(0, 100).forEach(([k, x]) => {
@@ -43,7 +49,9 @@
   function fahrzeuge(liste0, fzm, eig) {
     return (Array.isArray(liste0) ? liste0 : []).filter(f => f && f.id && String(f.name || '').trim()).map(f => {
       const x = (fzm && fzm[f.id]) || {}, name = String(f.name).trim().slice(0, 40);
-      let s = x.s || FZ_STD[name.toLowerCase()] || '';
+      const g = FZ_GRUND.find(y => y.kurz.toLowerCase() === name.toLowerCase());
+      let s = x.s || FZ_STD[name.toLowerCase()] || (g && g.id) || '';
+      if (/^std_/.test(s) && !FZ_GRUND.some(y => y.id === s)) s = '';
       if (/^eig_/.test(s) && !(eig || []).some(e => e.id === s)) s = '';
       return { id: String(f.id), name, s, aus: !!x.aus };
     });
@@ -73,5 +81,5 @@
       }, e => console.warn('config/lagekarte', e));
     } catch (e) { console.warn('config/lagekarte', e); return null; }
   }
-  window.FWLageCfg = { KEY, HILF_STD, RUB_STD, GROSS, WFARBEN, norm, read, write, watch, fahrzeuge };
+  window.FWLageCfg = { KEY, HILF_STD, RUB_STD, GROSS, WFARBEN, norm, read, write, watch, fahrzeuge, FZ_GRUND };
 })();

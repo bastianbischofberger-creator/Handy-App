@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.63.0';
+const VERSION = '1.64.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -2169,8 +2169,9 @@ function renderLk() {
   const fzL = lkFahrzeuge();
   const fzOpt = f => [['', '– Signatur wählen –']].concat((LT() ? LT().SIGN_TYPES.filter(t => t.vehicle) : []).map(t => [t.id, 'Signatur ' + t.name]),
     E.eig.filter(x => x.fz).map(x => [x.id, 'Bild ' + x.name]), [['name', 'Fahrzeugsymbol mit dem Namen']])
-    .filter(([v]) => v || !f.s).map(([v, n]) => `<option value="${esc(v)}"${f.s === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
-  const fzZeilen = fzL.map(f => { const t = f.s && f.s !== 'name' ? lkTyp(f.s) : f.s === 'name' && LT() ? LT().vehicle('x', f.name, esc(f.name)) : null;
+    .filter(([v]) => v || !f.s).concat(FWLageCfg.FZ_GRUND.map(g => [g.id, g.kurz + ' – ' + g.name])).map(([v, n]) => `<option value="${esc(v)}"${f.s === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const fzText = f => { const g = FWLageCfg.FZ_GRUND.find(y => y.id === f.s); return g ? g.kurz : f.s === 'name' ? f.name : ''; };
+  const fzZeilen = fzL.map(f => { const x = fzText(f), t = x && LT() ? LT().vehicle('x', x, esc(x)) : f.s ? lkTyp(f.s) : null;
     return `<li data-l="fz" data-id="${esc(f.id)}" class="${f.aus ? 'aus' : ''}${f.s || f.aus ? '' : ' fzneu'}"><span class="lkp">${t ? lkVorschau(t) : '<b aria-hidden="true">?</b>'}</span>${chk(f.aus, f.name)}<b class="fzn">${esc(f.name)}</b><select data-lk="fzs" aria-label="Signatur für ${esc(f.name)}">${fzOpt(f)}</select>`
       + (f.s ? '' : '<p class="lkm">Noch keine Signatur zugeordnet.</p>') + '</li>'; }).join('')
     + E.eig.filter(x => x.fz).map(x => `<li data-l="sig" data-id="${esc(x.id)}"><span class="lkp">${lkVorschau(LT() && LT().eigen(x))}</span><input type="text" data-lk="name" maxlength="40" value="${esc(x.name)}" aria-label="Name des Bildes ${esc(x.name)}"><button type="button" class="danger" data-lk="del">Bild entfernen</button></li>`).join('')
