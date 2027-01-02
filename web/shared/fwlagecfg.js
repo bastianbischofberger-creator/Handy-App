@@ -8,7 +8,11 @@
      sig:  [{ id, name, aus }]              Signaturen und Fahrzeuge: Reihenfolge, eigener Name, ausgeblendet
      eig:  [{ id: 'eig_…', name, img, w, h, fz }]  eigene Signaturen (kleines Bild, fz = Rubrik Fahrzeuge)
      hilf: ['Schadenplatzorganisation', …]  Hilfsbilder im Menü Optionen = Titel von Wiki-Artikeln (shared/fwhilfsbild.js)
+     fzm:  { <Fahrzeug-ID>: { s: 'sig_tlf' | 'eig_…' | 'name' | '', aus } }  Signatur pro Fahrzeug der Grunddaten
      upd, by }
+   Fahrzeuge (Bastian 2027-01-02): Die Auswahl «Fahrzeuge» folgt config/stammdaten.fahrzeuge. Heisst ein Fahrzeug wie eine
+   vorhandene Signatur (TLF, HLF …), ist diese zugeordnet; sonst wählt man sie in den Einstellungen (bis dahin blinkt es dort,
+   auf der Lagekarte steht ein Fahrzeugsymbol mit seinem Namen). Ohne Fahrzeuge in den Grunddaten: die Standard-Signaturen.
    Ausblenden wirkt nur auf die Auswahl beim Einfügen: schon gezeichnete Einträge bleiben überall sichtbar (Einsatzleiter, FU,
    ELW, Archiv, PDF). Gerät-Zwischenspeicher localStorage «fw-lagekarte» (auch offline). Die Polizei-Lagekarte nutzt das nicht. */
 (function () {
@@ -24,6 +28,26 @@
   const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
   const liste = (a, n) => (Array.isArray(a) ? a : []).filter(x => x && typeof x.id === 'string' && /^[a-z0-9_]{1,40}$/.test(x.id)).slice(0, n)
     .map(x => ({ id: x.id, name: str(x.name, 40), aus: x.aus === true }));
+  const SIG_ID = /^(sig_[a-z0-9_]{1,30}|eig_[a-z0-9]{3,30}|name)$/;
+  function fzMap(m) {
+    const out = {};
+    Object.entries(m && typeof m === 'object' ? m : {}).slice(0, 100).forEach(([k, x]) => {
+      if (/^[A-Za-z0-9_-]{1,40}$/.test(k) && x && typeof x === 'object') out[k] = { s: SIG_ID.test(x.s) ? x.s : '', aus: x.aus === true };
+    });
+    return out;
+  }
+  // Fahrzeuge, die genau wie eine vorhandene Signatur heissen
+  const FZ_STD = { tlf: 'sig_tlf', hlf: 'sig_hlf', mt: 'sig_mt', rw: 'sig_rw', elw: 'sig_elw', adl: 'sig_adl', autodrehleiter: 'sig_adl' };
+  /* Fahrzeuge der Grunddaten mit ihrer Signatur: [{ id, name, s ('' = noch keine), aus }]
+     fzm: Zuordnung · eig: eigene Signaturen (eine gelöschte zählt nicht mehr) */
+  function fahrzeuge(liste0, fzm, eig) {
+    return (Array.isArray(liste0) ? liste0 : []).filter(f => f && f.id && String(f.name || '').trim()).map(f => {
+      const x = (fzm && fzm[f.id]) || {}, name = String(f.name).trim().slice(0, 40);
+      let s = x.s || FZ_STD[name.toLowerCase()] || '';
+      if (/^eig_/.test(s) && !(eig || []).some(e => e.id === s)) s = '';
+      return { id: String(f.id), name, s, aus: !!x.aus };
+    });
+  }
   function norm(v) {
     v = v && typeof v === 'object' ? v : {};
     const LT = window.LAGE_TYPEN;
@@ -34,7 +58,7 @@
       karte: v.karte === 'luftbild' || v.karte === 'vektor' ? v.karte : '',
       gross: GROSS.includes(v.gross) ? v.gross : 100,
       wfarbe: typeof v.wfarbe === 'string' && /^#[0-9a-f]{6}$/i.test(v.wfarbe) ? v.wfarbe : WFARBEN[0][0],
-      rub: liste(v.rub, 20), sig: liste(v.sig, 120), eig, hilf,
+      rub: liste(v.rub, 20), sig: liste(v.sig, 120), eig, hilf, fzm: fzMap(v.fzm),
       upd: typeof v.upd === 'number' ? v.upd : 0, by: str(v.by, 120)
     };
   }
@@ -49,5 +73,5 @@
       }, e => console.warn('config/lagekarte', e));
     } catch (e) { console.warn('config/lagekarte', e); return null; }
   }
-  window.FWLageCfg = { KEY, HILF_STD, RUB_STD, GROSS, WFARBEN, norm, read, write, watch };
+  window.FWLageCfg = { KEY, HILF_STD, RUB_STD, GROSS, WFARBEN, norm, read, write, watch, fahrzeuge };
 })();

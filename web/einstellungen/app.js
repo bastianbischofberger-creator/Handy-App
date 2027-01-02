@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.62.0';
+const VERSION = '1.63.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -89,7 +89,7 @@ function start() {
   if (window.FWLageCfg) F.onSnapshot(F.doc(fs, 'config', 'lagekarte'), { includeMetadataChanges: true }, d => {
     if (!d.exists() && d.metadata.fromCache) return;
     S.lk = FWLageCfg.norm(d.exists() ? d.data() : null); S.lkSrv = !d.metadata.fromCache; FWLageCfg.write(S.lk);
-    if (!S.lkDirty) S.lkE = null; if (S.tab === 'lage') renderLk();
+    if (!S.lkDirty) S.lkE = null; if (S.tab === 'lage') renderLk(); lkBlinken();
   }, e => { S.lkErr = 'Lädt nicht: ' + (e && e.code === 'permission-denied' ? 'kein Recht dazu.' : (e && (e.code || e.message))); if (S.tab === 'lage') renderLk(); });
   // Standard-Distanz der Einsatzpläne (gleicher Wert wie App Einsatzpläne › Einstellungen)
   F.onSnapshot(F.doc(fs, 'config', 'plaene'), d => {
@@ -223,6 +223,7 @@ function render() {
   $('#cP').textContent = d.personen.length; $('#cF').textContent = d.fahrzeuge.length; $('#cG').textContent = d.geraete.length; $('#cX').textContent = (d.partner || []).length;
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.t === S.tab);
   $('#cR').textContent = S.rollen.length || ''; $('#cB').textContent = S.benutzer.length || '';
+  lkBlinken();
   $('#pAllg').hidden = S.tab !== 'allg'; $('#pWerk').hidden = S.tab !== 'werk'; $('#pStart').hidden = S.tab !== 'start'; $('#pHg').hidden = S.tab !== 'hg'; $('#pRollen').hidden = S.tab !== 'rollen'; $('#pBenutzer').hidden = S.tab !== 'benutzer';
   $('#pWorte').hidden = S.tab !== 'worte'; if (window.FWDiktat) $('#cW').textContent = FWDiktat.parseList(FWDiktat.words()).length || '';
   $('#pPlaene').hidden = S.tab !== 'plaene'; $('#pFb').hidden = S.tab !== 'fahrtenbuch'; $('#pTeilen').hidden = S.tab !== 'teilen'; $('#pWiki').hidden = S.tab !== 'wiki'; $('#pSchaden').hidden = S.tab !== 'schaden'; $('#pSchicht').hidden = S.tab !== 'schicht'; $('#pEL').hidden = S.tab !== 'el'; $('#pLage').hidden = S.tab !== 'lage'; $('#pMa').hidden = S.tab !== 'maschinist'; $('#pRap').hidden = S.tab !== 'rapport'; $('#pAsue').hidden = S.tab !== 'asue';
@@ -2128,7 +2129,7 @@ function lkStart() {
   const ord = (std, saved) => { const m = {}; saved.forEach((x, i) => { m[x.id] = { ...x, i }; });
     return std.map((x, i) => ({ id: x.id, name: (m[x.id] && m[x.id].name) || '', aus: !!(m[x.id] && m[x.id].aus), _i: m[x.id] ? m[x.id].i : 1000 + i })).sort((a, b) => a._i - b._i).map(({ _i, ...x }) => x); };
   const sigStd = (L ? L.SIGN_TYPES : []).map(t => ({ id: t.id })).concat(c.eig.map(e => ({ id: e.id })));
-  S.lkE = { karte: c.karte, gross: c.gross, wfarbe: c.wfarbe, rub: ord(FWLageCfg.RUB_STD, c.rub), sig: ord(sigStd, c.sig), eig: c.eig.map(e => ({ ...e })), hilf: c.hilf.slice() };
+  S.lkE = { fzm: JSON.parse(JSON.stringify(c.fzm)), karte: c.karte, gross: c.gross, wfarbe: c.wfarbe, rub: ord(FWLageCfg.RUB_STD, c.rub), sig: ord(sigStd, c.sig), eig: c.eig.map(e => ({ ...e })), hilf: c.hilf.slice() };
   S.lkDirty = false;
 }
 // Typ (für Vorschau, Standardname, Rubrik) einer Zeile der Signaturliste
@@ -2139,6 +2140,13 @@ function lkWasserVorschau(c) {
   const L = LT(); if (!L) return '';
   return L.LINE_TYPES.filter(t => t.wasser).map(t0 => { const t = L.wasserTyp(t0, { color: c });
     return `<span style="display:inline-flex;align-items:center;gap:6px;margin:2px 12px 2px 0;font-size:13.5px"><svg width="46" height="20" viewBox="0 0 46 20"><path d="M3 10H${t.verteiler ? 32 : 43}" stroke="#ddd" stroke-width="${t.width + 5}" stroke-linecap="round"/><path d="M3 10H${t.verteiler ? 32 : 43}" stroke="${c}" stroke-width="${t.width}" stroke-linecap="round"${t.dash ? ` stroke-dasharray="${t.dash.join(' ')}"` : ''}/>${t.verteiler ? `<g transform="translate(28 0) scale(.5)">${L.verteilerSvg(c, 40, 0).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` : ''}</svg>${esc(t.name)}</span>`; }).join('');
+}
+// Fahrzeuge der Grunddaten mit der (noch ungespeicherten) Zuordnung
+function lkFahrzeuge() { const E = S.lkE || S.lk; return E && window.FWLageCfg ? FWLageCfg.fahrzeuge(S.d && S.d.fahrzeuge, E.fzm, E.eig) : []; }
+// Reiter «Lagekarte» blinkt, solange einem Fahrzeug die Signatur fehlt
+function lkBlinken() {
+  const b = document.querySelector('#tabs button[data-t="lage"]'); if (!b) return;
+  b.classList.toggle('fzneu', !!S.lk && lkFahrzeuge().some(f => !f.s && !f.aus));
 }
 const lkArt = t => (t.wasser ? 'wasser' : t.vehicle ? 'fahrzeug' : 'signatur');
 const lkRubName = id => { const r = S.lkE.rub.find(x => x.id === id), s0 = FWLageCfg.RUB_STD.find(x => x.id === id); return (r && r.name) || (s0 && s0.name) || id; };
@@ -2157,6 +2165,19 @@ function renderLk() {
       return `<li data-l="sig" data-id="${esc(x.id)}" class="${x.aus ? 'aus' : ''}"><span class="lkp">${lkVorschau(t)}</span>${chk(x.aus, d)}<input type="text" data-lk="name" maxlength="40" value="${esc(eig ? '' : x.name)}" placeholder="${esc(eig ? d : d)}" aria-label="Name von ${esc(d)}">${updown(i, l.length, d)}`
         + (eig ? `<button type="button" class="danger" data-lk="del">Entfernen</button><p class="lkm">Eigene Signatur. Schon gesetzte bleiben mit ihrem Bild auf den Skizzen, auch nach dem Entfernen.</p>` : '') + '</li>'; }).join('')
       + (art === 'wasser' ? '' : `<li><button type="button" class="btn" data-lk="neu" data-fz="${fz ? 1 : 0}">＋ Eigene ${fz ? 'Fahrzeug-Signatur' : 'Signatur'} (Bild)</button></li>`); };
+  // Fahrzeuge der Grunddaten: pro Fahrzeug eine Signatur; ohne Zuordnung blinkt die Zeile
+  const fzL = lkFahrzeuge();
+  const fzOpt = f => [['', '– Signatur wählen –']].concat((LT() ? LT().SIGN_TYPES.filter(t => t.vehicle) : []).map(t => [t.id, 'Signatur ' + t.name]),
+    E.eig.filter(x => x.fz).map(x => [x.id, 'Bild ' + x.name]), [['name', 'Fahrzeugsymbol mit dem Namen']])
+    .filter(([v]) => v || !f.s).map(([v, n]) => `<option value="${esc(v)}"${f.s === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const fzZeilen = fzL.map(f => { const t = f.s && f.s !== 'name' ? lkTyp(f.s) : f.s === 'name' && LT() ? LT().vehicle('x', f.name, esc(f.name)) : null;
+    return `<li data-l="fz" data-id="${esc(f.id)}" class="${f.aus ? 'aus' : ''}${f.s || f.aus ? '' : ' fzneu'}"><span class="lkp">${t ? lkVorschau(t) : '<b aria-hidden="true">?</b>'}</span>${chk(f.aus, f.name)}<b class="fzn">${esc(f.name)}</b><select data-lk="fzs" aria-label="Signatur für ${esc(f.name)}">${fzOpt(f)}</select>`
+      + (f.s ? '' : '<p class="lkm">Noch keine Signatur zugeordnet.</p>') + '</li>'; }).join('')
+    + E.eig.filter(x => x.fz).map(x => `<li data-l="sig" data-id="${esc(x.id)}"><span class="lkp">${lkVorschau(LT() && LT().eigen(x))}</span><input type="text" data-lk="name" maxlength="40" value="${esc(x.name)}" aria-label="Name des Bildes ${esc(x.name)}"><button type="button" class="danger" data-lk="del">Bild entfernen</button></li>`).join('')
+    + '<li><button type="button" class="btn" data-lk="neu" data-fz="1">＋ Eigene Fahrzeug-Signatur (Bild)</button></li>';
+  const fzTeil = fzL.length
+    ? `<p class="mute" style="margin:0 0 6px;font-size:14px">Die Fahrzeuge kommen aus <b>2 · Grunddaten › Fahrzeuge</b>: dort anlegen oder löschen. Hier jedem eine Signatur zuordnen. Ein blinkendes Fahrzeug hat noch keine; auf der Lagekarte steht so lange ein Fahrzeugsymbol mit seinem Namen.</p><ul class="lst lkl">${fzZeilen}</ul>`
+    : `<ul class="lst lkl">${gruppe('fahrzeug')}</ul>`;
   const hilf = E.hilf.map((t, i) => `<li data-l="hilf" data-i="${i}"><input type="text" data-lk="hname" list="lkWiki" maxlength="80" value="${esc(t)}" placeholder="Titel des Wiki-Artikels" aria-label="Hilfsbild ${i + 1}">${updown(i, E.hilf.length, t)}<button type="button" class="danger" data-lk="hdel">Entfernen</button></li>`).join('')
     || '<li class="mute">Kein Hilfsbild. Im Menü Optionen der Lagekarte erscheint dann keines.</li>';
   box.innerHTML = `<div class="sec">KARTE</div>
@@ -2174,7 +2195,7 @@ function renderLk() {
     <div class="sec" style="margin-top:18px">${esc(lkRubName('signatur').toUpperCase())}</div>
     <ul class="lst lkl">${gruppe('signatur')}</ul>
     <div class="sec" style="margin-top:18px">${esc(lkRubName('fahrzeug').toUpperCase())}</div>
-    <ul class="lst lkl">${gruppe('fahrzeug')}</ul>
+    ${fzTeil}
     <div class="sec" style="margin-top:18px">HILFSBILDER IM MENÜ OPTIONEN</div>
     <p class="mute" style="margin:0 0 6px;font-size:14px">Jedes Hilfsbild ist ein Artikel im <span data-fw-wiki>${esc(window.FWPlattform ? FWPlattform.wiki() : 'Wiki')}</span> mit genau diesem Titel; angezeigt wird das erste Bild (sonst PDF) des Artikels. So liegt das Bild nur einmal im System und ist nur mit Anmeldung sichtbar.</p>
     <ul class="lst lkl">${hilf}</ul>
@@ -2196,6 +2217,11 @@ $('#lkBox').addEventListener('input', e => {
   else if (el.dataset.lk === 'gross') E.gross = +el.value;
   else if (el.dataset.lk === 'wfarbe') { E.wfarbe = el.value; const v = $('#lkBox .lkw'); if (v) v.innerHTML = lkWasserVorschau(E.wfarbe); }
   else if (el.dataset.lk === 'hname' && li) E.hilf[+li.dataset.i] = el.value;
+  else if (li && li.dataset.l === 'fz') {
+    const x = E.fzm[li.dataset.id] || (E.fzm[li.dataset.id] = { s: '', aus: false });
+    if (el.dataset.lk === 'fzs') x.s = el.value; else if (el.dataset.lk === 'an') x.aus = !el.checked; else return;
+    lkGeaendert(); renderLk(); lkBlinken(); return;
+  }
   else if (li && (el.dataset.lk === 'name' || el.dataset.lk === 'an')) {
     const x = E[li.dataset.l].find(y => y.id === li.dataset.id); if (!x) return;
     if (el.dataset.lk === 'an') { x.aus = !el.checked; lkGeaendert(); renderLk(); return; }
@@ -2254,11 +2280,11 @@ async function lkSpeichern(neu, okText) {
   el.textContent = 'Speichert …';
   try { await F.setDoc(F.doc(fs, 'config', 'lagekarte'), doc); }
   catch (x) { el.textContent = 'Nicht gespeichert: ' + (x && x.code === 'permission-denied' ? 'kein Recht dazu.' : 'Fehler ' + (x && (x.code || x.message)) + '. Bitte Internet prüfen.'); return; }
-  S.lk = FWLageCfg.norm(doc); FWLageCfg.write(S.lk); S.lkE = null; S.lkDirty = false; renderLk();
+  S.lk = FWLageCfg.norm(doc); FWLageCfg.write(S.lk); S.lkE = null; S.lkDirty = false; renderLk(); lkBlinken();
   el.textContent = okText; el.style.color = 'var(--ok)'; msg('Gespeichert');
 }
 $('#bLkSave').addEventListener('click', () => { const E = S.lkE; if (!E) return;
-  lkSpeichern({ karte: E.karte, gross: E.gross, wfarbe: E.wfarbe, rub: E.rub, sig: E.sig, eig: E.eig, hilf: E.hilf.map(t => t.trim()).filter(Boolean) }, '✓ Gespeichert. Gilt beim nächsten Öffnen der Lagekarte, auf offenen Geräten sofort.'); });
+  lkSpeichern({ fzm: E.fzm, karte: E.karte, gross: E.gross, wfarbe: E.wfarbe, rub: E.rub, sig: E.sig, eig: E.eig, hilf: E.hilf.map(t => t.trim()).filter(Boolean) }, '✓ Gespeichert. Gilt beim nächsten Öffnen der Lagekarte, auf offenen Geräten sofort.'); });
 $('#bLkUndo').addEventListener('click', () => { S.lkE = null; S.lkDirty = false; $('#lkErr').textContent = ''; renderLk(); });
 // Zweimal tippen statt Rückfrage-Fenster: beim ersten Mal sagt der Knopf, was passiert
 $('#bLkStd').addEventListener('click', e => {
@@ -2267,5 +2293,5 @@ $('#bLkStd').addEventListener('click', e => {
     $('#lkErr').textContent = 'Eigene Namen, Ausblendungen und eigene Signaturen gehen verloren (schon gesetzte bleiben auf den Skizzen).'; $('#lkErr').style.color = '';
     clearTimeout(b._t); b._t = setTimeout(() => { delete b.dataset.sicher; b.textContent = 'Standard wiederherstellen'; b.classList.remove('danger'); }, 6000); return; }
   clearTimeout(b._t); delete b.dataset.sicher; b.textContent = 'Standard wiederherstellen'; b.classList.remove('danger');
-  lkSpeichern({ karte: '', gross: 100, wfarbe: FWLageCfg.WFARBEN[0][0], rub: [], sig: [], eig: [], hilf: FWLageCfg.HILF_STD.slice() }, '✓ Standard wiederhergestellt');
+  lkSpeichern({ fzm: {}, karte: '', gross: 100, wfarbe: FWLageCfg.WFARBEN[0][0], rub: [], sig: [], eig: [], hilf: FWLageCfg.HILF_STD.slice() }, '✓ Standard wiederhergestellt');
 });
