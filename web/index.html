@@ -149,7 +149,11 @@
     @media (min-width: 700px) { .adjBox { grid-template-columns: 1fr 1fr; } }
     .palItem .nr { position: absolute; top: 4px; left: 6px; width: 18px; height: 18px; border-radius: 9px; background: #D32F2F;
       color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
-    .item { display: flex; align-items: center; justify-content: center; }
+    .item { display: flex; align-items: center; justify-content: center; position: relative; }
+    .ausB { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); line-height: 0; pointer-events: none; }
+    .ausRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; grid-column: 1 / -1; }
+    .ausF { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; }
+    .ausF b { min-width: 30px; text-align: center; font-size: 15px; }
     /* ausgewähltes Symbol leuchtet gelb */
     .item.sel { filter: drop-shadow(0 0 3px #FFD600) drop-shadow(0 0 6px #FFD600) drop-shadow(0 0 10px #FFC400); }
     .signRot { display: flex; line-height: 0; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
@@ -396,10 +400,10 @@
   <script src="shared/fwform.js?v=5"></script>
   <script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>
   <script src="vendor/qrcode-generator/qrcode.js"></script>
-  <script src="shared/lagetypen.js?v=7"></script>
+  <script src="shared/lagetypen.js?v=8"></script>
   <script src="shared/fwlksync.js?v=1"></script>
   <script src="shared/fwstamm.js?v=10"></script>
-  <script src="shared/fwlagecfg.js?v=7"></script>
+  <script src="shared/fwlagecfg.js?v=8"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=4"></script>
 <script src="shared/fwwerk.js?v=6"></script>
@@ -1121,7 +1125,8 @@
       const inner = t.sign
         ? '<div class="signRot" style="transform:rotate(' + (s.rotation || 0) + 'deg)">' + svgDoc(t, Math.round(t.w * k), Math.round(t.h * k)) + '</div>'
         : symbolHtml(t, box);
-      return '<div class="item' + (selected ? ' sel' : '') + '" style="width:' + box + 'px;height:' + box + 'px">' + inner + '</div>';
+      const av = t.sign && s.aus ? LAGE_TYPEN.ausSvg(t, s, box) : '';
+      return '<div class="item' + (selected ? ' sel' : '') + '" style="width:' + box + 'px;height:' + box + 'px">' + inner + (av ? '<div class="ausB">' + av + '</div>' : '') + '</div>';
     }
     // Symbole auch als Bild bereithalten, für «Ausschnitt teilen»
     const symbolImg = {};
@@ -1836,6 +1841,30 @@
         item.scale = Math.max(0.2, Math.min(4, Math.round(viewK(typeOf(item), item) * 20) / 20));
         item.z = map.getZoom();
         save();
+      }
+      // Ausbreitung / Stockwerk für die in den Einstellungen gewählten Signaturen
+      if (!isLine && t.sign && LKC && LKC.ab.includes(item.typeId)) {
+        const box = document.createElement('div');
+        box.className = 'adjRow ausRow';
+        [['st', 'Stockwerk', -9], ['l', '← links', 0], ['r', 'rechts →', 0], ['o', '↑ hoch', 0], ['u', '↓ runter', 0]].forEach(([k, name, min]) => {
+          const f = document.createElement('span');
+          f.className = 'ausF';
+          f.innerHTML = '<span>' + name + '</span><button class="mini" aria-label="' + name + ' weniger">−</button><b></b><button class="mini" aria-label="' + name + ' mehr">+</button>';
+          const [minus, plus] = f.querySelectorAll('button'), val = f.querySelector('b');
+          const zeig = () => { const v = (item.aus && item.aus[k]) || 0; val.textContent = v > 0 ? '+' + v : v < 0 ? '−' + -v : '0'; };
+          const set = (d) => {
+            const a = Object.assign({}, item.aus);
+            a[k] = Math.max(min, Math.min(20, (a[k] || 0) + d));
+            if (!a[k]) delete a[k];
+            if (Object.keys(a).length) item.aus = a; else delete item.aus;
+            zeig(); redraw(); save();
+          };
+          minus.onclick = () => set(-1);
+          plus.onclick = () => set(1);
+          zeig();
+          box.appendChild(f);
+        });
+        out.push(box);
       }
       if (!isLine && t.sign) {
         // Regler startet in der Mitte (0°); von dort bis 360° nach links oder rechts
@@ -2574,6 +2603,10 @@
             const w = t.w * k, hh = t.h * k;
             if (img && img.complete) ctx.drawImage(img, -w / 2, -hh / 2, w, hh);
             ctx.restore();
+            if (s.aus) {   // Ausbreitung / Stockwerk, nicht mit der Signatur gedreht
+              ctx.save(); ctx.translate(p.x, p.y); ctx.rotate((bearing * Math.PI) / 180);
+              LAGE_TYPEN.ausCanvas(ctx, t, s, Math.max(w, hh) / 40); ctx.restore();
+            }
             return;
           }
           const size = 46 * k;
