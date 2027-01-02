@@ -3,7 +3,7 @@
    (gleiches Projekt und gleiche Konten wie Atemschutzüberwachung und Mehrfachereignisse). */
 (function () {
 'use strict';
-const VERSION = '1.17.0';
+const VERSION = '1.17.1';
 const CFG = window.JR_CONFIG || {};
 const FB_VERSION = '10.12.2';
 
@@ -486,7 +486,7 @@ async function exportPdf() {
   if (!window.jspdf) return msg('PDF-Modul nicht geladen. App einmal mit Internet öffnen.');
   if (!S.entries.length) return msg('Noch keine Einträge.');
   const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
-  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 40, TX = M + 78;
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 40, TX = M + 50;
   let y = M;
   try { doc.addImage(logoData(), 'PNG', W - M - 48, M - 6, 48, 50); } catch (e) {}
   doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor('#c8102e'); doc.text('Einsatzjournal', M, y, { baseline: 'top' });
@@ -498,25 +498,29 @@ async function exportPdf() {
   { const ft = fktText(j); if (ft) { const fl = doc.splitTextToSize(clean('Funktionen: ' + ft), W - 2 * M - 60); doc.text(fl, M, y, { baseline: 'top' }); y += fl.length * 14; } }
   y += 8; doc.setDrawColor('#c8102e'); doc.setLineWidth(1.5); doc.line(M, y, W - M, y); y += 10;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor('#5b6166');
-  doc.text('ZEIT / VON', M, y, { baseline: 'top' }); doc.text('EINTRAG', TX, y, { baseline: 'top' }); y += 16;
+  // Schlanke Liste (Bastian 2027-01-02: mehr Einträge pro Seite): Zeit | Eintrag | Von in einer Zeile
+  const VW = 122, VX = W - M - VW, TW = VX - TX - 8, LH = 11.5;
+  const kopf = () => { doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor('#5b6166');
+    doc.text('ZEIT', M, y, { baseline: 'top' }); doc.text('EINTRAG', TX, y, { baseline: 'top' }); doc.text('VON', VX, y, { baseline: 'top' }); y += 13; };
+  kopf();
   const es = [...S.entries].sort((a, b) => a.t - b.t);
   let lastDay = dmy(j.start);
   for (const e of es) {
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
-    const lines = doc.splitTextToSize(clean(e.text), W - M - TX);
-    doc.setFontSize(8); const wl = doc.splitTextToSize(clean(e.who || ''), TX - M - 6).slice(0, 2);
+    doc.setFont('helvetica', e.prio ? 'bold' : e.src === 'auto' ? 'italic' : 'normal'); doc.setFontSize(9.5);   // in der Schrift messen, in der gedruckt wird
+    const lines = doc.splitTextToSize(clean(e.text).trim(), TW);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); const wl = doc.splitTextToSize(clean(e.who || ''), VW);
     const day = dmy(e.t), dayRow = day !== lastDay;
-    const rowH = Math.max(lines.length * 13.5, 14 + wl.length * 10);
-    if (y + rowH + 10 + (dayRow ? 18 : 0) > H - M - 20) { doc.addPage(); y = M; }
-    if (dayRow) { doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor('#c8102e'); doc.text(day, M, y, { baseline: 'top' }); y += 18; lastDay = day; }
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor('#16181a'); doc.text(hms(e.t), M, y, { baseline: 'top' });
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor('#5b6166'); if (wl.length) doc.text(wl, M, y + 14, { baseline: 'top' });
-    doc.setFontSize(10.5); doc.setTextColor(e.src === 'auto' ? '#5b6166' : '#16181a');
+    const rowH = Math.max(lines.length * LH, wl.length * 9);
+    if (y + rowH + (dayRow ? 14 : 0) > H - M - 12) { doc.addPage(); y = M; kopf(); }
+    if (dayRow) { doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor('#c8102e'); doc.text(day, M, y, { baseline: 'top' }); y += 14; lastDay = day; }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor('#16181a'); doc.text(hms(e.t), M, y, { baseline: 'top' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor('#5b6166'); if (wl.length) doc.text(wl, VX, y + 1, { baseline: 'top' });
+    doc.setFontSize(9.5); doc.setTextColor(e.src === 'auto' ? '#5b6166' : '#16181a');
     // Prio-Meldung: in der Prio-Farbe (Einstellungen › Plattform) hinterlegt und fett, wie im Journal
-    if (e.prio) { const pc = (window.FWPlattform ? (FWPlattform.prioFor || FWPlattform.prio)(e) : { bg: '#ffe600', ink: '#16181a' }); doc.setTextColor(pc.ink); doc.setFillColor(pc.bg); doc.rect(TX - 3, y - 2, W - M - TX + 6, lines.length * 13.6 + 3, 'F'); }
-    doc.setFont('helvetica', e.prio ? 'bold' : e.src === 'auto' ? 'italic' : 'normal'); doc.text(lines, TX, y, { baseline: 'top', lineHeightFactor: 1.29 });
-    y += rowH + 4;
-    doc.setDrawColor('#d8d4ce'); doc.setLineWidth(.5); doc.line(M, y, W - M, y); y += 6;
+    if (e.prio) { const pc = (window.FWPlattform ? (FWPlattform.prioFor || FWPlattform.prio)(e) : { bg: '#ffe600', ink: '#16181a' }); doc.setTextColor(pc.ink); doc.setFillColor(pc.bg); doc.rect(TX - 3, y - 2, TW + 6, lines.length * LH + 1.5, 'F'); }
+    doc.setFont('helvetica', e.prio ? 'bold' : e.src === 'auto' ? 'italic' : 'normal'); doc.text(lines, TX, y, { baseline: 'top', lineHeightFactor: LH / 9.5 });
+    y += rowH + 2;
+    doc.setDrawColor('#d8d4ce'); doc.setLineWidth(.5); doc.line(M, y, W - M, y); y += 4;
   }
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor('#5b6166');
