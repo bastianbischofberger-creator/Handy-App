@@ -1,4 +1,4 @@
-/* Zeitachse – Teil der App «Zeit- und Schichtplanung» (Bastian 2027-01-02, Vorlage «2.3 Zeitplanung»: Zeitachse mit Zeilen «WAS»,
+/* Zeitachse – Teil der App «Wach-/Zeitplan» (Bastian 2027-01-02, Vorlage «2.3 Zeitplanung»: Zeitachse mit Zeilen «WAS»,
    getrennt nach Intern (Stab) und Extern (Formationen, Partner), mögliche Fixpunkte).
 
    Grundsatz: nichts doppelt erfassen. Auf der Zeitachse erscheint von selbst, was schon eine Uhrzeit hat:
@@ -21,7 +21,7 @@
    Der Einsatzleiter gibt den Einsatz vor (fw-einsatz): ist einer offen, zeigt die Zeitachse ihn.
 
    Zeitraum (Bastian): ab Einsatzstart 12 Stunden, «＋ 12 Std.» erweitert um jeweils 12 Stunden (für alle Geräte gleich).
-   Recht: App «Zeit- und Schichtplanung» › «Zeitachse bearbeiten» (eigenes Häkchen, Bastian 2027-01-02). Ansehen = App öffnen. */
+   Recht: App «Wach-/Zeitplan» › «Zeitachse bearbeiten» (eigenes Häkchen, Bastian 2027-01-02). Ansehen = App öffnen. */
 (function () {
 'use strict';
 const { esc, hm, dm, pad } = window.SP;
@@ -277,7 +277,7 @@ async function journal(id, text, t) {
   if (!S.E || zu() || !angemeldet()) return; const { F, fs } = X().cloud, jid = S.key, E = S.E;
   try {
     if (!S.jr) await F.setDoc(F.doc(fs, 'journale', jid), { title: E.bez, ort: E.adr || '', el: '', fu: '', start: E.t, end: null, closed: false, createdBy: X().who(), fw: 'fw-' + E.t }, { merge: true });
-    await F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', id), { id, t, text, src: 'pendenz', who: X().who(), dev: 'Zeit- und Schichtplanung', created: t });
+    await F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', id), { id, t, text, src: 'pendenz', who: X().who(), dev: 'Wach-/Zeitplan', created: t });
   } catch (e) { fail(e); }
 }
 const pzRef = id => { const { F, fs } = X().cloud; return F.doc(fs, 'journale', S.key, 'pendenzen', id); };

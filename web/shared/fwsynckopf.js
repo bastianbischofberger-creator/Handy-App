@@ -4,7 +4,7 @@
    verbindet (vorher nichts, damit z. B. die Lagekarte Privat keinen falschen Status zeigt), und zeigt:
    «Startet …» → «Synchronisiert» (grün) / «Offline» / «Nicht angemeldet» (gelb) / Fehler (rot). Antippen = Fenster «Synchronisation» (fwsync.js).
    «Keine Serverantwort» setzt shared/fwfs.js selbst.
-   Einbinden: <script src="../shared/fwsync.js?v=9"></script><script src="../shared/fwsynckopf.js?v=1"></script>
+   Einbinden: <script src="../shared/fwsync.js?v=10"></script><script src="../shared/fwsynckopf.js?v=1"></script>
    Danach im eigenen Firebase-Start: FWSyncKopf.verbinde({ F, fs, Au, auth })   (Fehler: FWSyncKopf.fehler(e))
    Optional lokal: () => 'Text' – angemeldet, aber gerade nichts zu synchronisieren (grauer Punkt mit diesem Text). */
 (function () {
