@@ -4,7 +4,7 @@
 <script src="../shared/fwdemo.js?v=13" data-dz></script>
 <script src="../shared/fwappcheck.js?v=1"></script>
 <meta charset="utf-8">
-<script src="../shared/fwzugriff.js?v=55" data-app="schicht"></script>
+<script src="../shared/fwzugriff.js?v=56" data-app="schicht"></script>
 <script src="../shared/fwplattform.js?v=15"></script>
 <script src="../shared/fwschnell.js?v=21" data-app="schicht" defer></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -184,7 +184,7 @@ a.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-ra
 </header>
 
 <main>
-  <nav class="tabs" id="tabs" aria-label="Teil der App" hidden><button type="button" data-tab="zeit">Zeitachse</button><button type="button" data-tab="dash">Brandwachen</button></nav>
+  <nav class="tabs" id="tabs" aria-label="Teil der App" hidden><button type="button" data-tab="zeit">Zeitplan</button><button type="button" data-tab="dash">Brandwachen</button></nav>
   <!-- Zeitachse (zeit.js) -->
   <section id="vZeit" hidden>
     <div class="card zkarte"><div id="zKopf"></div><div id="zBody"></div></div>
@@ -278,7 +278,7 @@ a.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-ra
 <!-- Zeitachse: Anlass ohne Einsatz -->
 <dialog id="dZn"><form>
   <h2>Neuer Anlass</h2>
-  <p class="mute" style="margin:0 0 12px">Zeitachse ohne Einsatz, z. B. um einen Grossanlass vorzubereiten. Ohne Einsatz gibt es keine Journaleinträge.</p>
+  <p class="mute" style="margin:0 0 12px">Zeitplan ohne Einsatz, z. B. um einen Grossanlass vorzubereiten. Ohne Einsatz gibt es keine Journaleinträge.</p>
   <label>Bezeichnung *<input name="bez" maxlength="120" placeholder="z. B. Seenachtfest Rheineck" autocomplete="off"></label>
   <label>Ort<input name="ort" maxlength="160" placeholder="Adresse" autocomplete="off"></label>
   <label>Startzeit *<input name="t" type="datetime-local" step="900"></label>
@@ -328,7 +328,7 @@ a.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-ra
 <script src="../shared/fwstamm.js?v=10"></script>
 <script src="../shared/fwtel.js?v=1"></script>
 <script src="../shared/fwpend.js?v=5"></script>
-<script src="zeit.js?v=1.2.0"></script>
+<script src="zeit.js?v=1.3.0"></script>
 <script src="app.js?v=1.10.0"></script>
 <script src="../shared/fwhintergrund.js?v=12"></script>
 </body>

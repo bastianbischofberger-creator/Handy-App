@@ -188,9 +188,9 @@ function render() {
   const A = startVon(), h = stunden(), B = A + h * H, now = Date.now();
   const bez = S.E ? S.E.bez : S.anl.bez, start = S.E ? S.E.t : S.anl.t;
   kopf.innerHTML = `<div class="zk"><div><h2>${esc(bez)}</h2><span class="mute">${S.E ? 'Einsatz' : 'Anlass ohne Einsatz'} · Start ${dm(start)} ${hm(start)} · sichtbar ${h} Std. bis ${dm(B)} ${hm(B)}${zu() ? ' · <b>Einsatz geschlossen (nur ansehen)</b>' : ''}</span></div>
-    <div class="btns">${mayEdit() ? '<button type="button" class="pri" id="zNeu">＋ Pendenz</button>' : ''}${mayEdit() || (!S.E && darf()) ? `<button type="button" id="zMehr" title="Zeitachse um 12 Stunden verlängern">＋ 12 Std.</button>` : ''}
+    <div class="btns">${mayEdit() ? '<button type="button" class="pri" id="zNeu">＋ Pendenz</button>' : ''}${mayEdit() || (!S.E && darf()) ? `<button type="button" id="zMehr" title="Zeitplan um 12 Stunden verlängern">＋ 12 Std.</button>` : ''}
     ${!S.E ? '<button type="button" id="zListe">← Alle Anlässe</button>' + (darf() && c.user ? '<button type="button" class="ghost" id="zAnlDel">Anlass löschen</button>' : '') : ''}</div></div>
-    ${!c.user ? '<p class="zhin">Für die Zeitachse bitte anmelden (gleiches Konto wie auf der Startseite). <button type="button" id="zLogin">Anmelden</button></p>' : !darf() ? '<p class="zhin">Nur ansehen: Pendenzen hier eintragen braucht das Recht «Zeitachse bearbeiten».</p>' : ''}`;
+    ${!c.user ? '<p class="zhin">Für den Zeitplan bitte anmelden (gleiches Konto wie auf der Startseite). <button type="button" id="zLogin">Anmelden</button></p>' : !darf() ? '<p class="zhin">Nur ansehen: Pendenzen hier eintragen braucht das Recht «Zeitplan bearbeiten».</p>' : ''}`;
   const P = punkte(A, B), SL = schichten(A, B), RH = S.E ? rhythmus(A, B) : null, [la, ln] = ort();
   // Nacht: dunkle Streifen zwischen Sonnenunter- und -aufgang
   const nacht = [], sonnen = [];
@@ -243,7 +243,7 @@ function balkenOben(w) {
 }
 function listeHtml() {
   const L = Object.entries(S.anlList).filter(([, a]) => a && a.bez).sort((a, b) => b[1].t - a[1].t), c = X().cloud;
-  return `<div style="padding:0 16px 6px"><h2>Zeitachse</h2><p class="mute" style="margin:0 0 12px">Im Moment ist kein Einsatz offen. Sobald der Einsatzleiter einen Einsatz eröffnet, zeigt die Zeitachse diesen von selbst.
+  return `<div style="padding:0 16px 6px"><h2>Zeitplan</h2><p class="mute" style="margin:0 0 12px">Im Moment ist kein Einsatz offen. Sobald der Einsatzleiter einen Einsatz eröffnet, zeigt der Zeitplan diesen von selbst.
     Ohne Einsatz kann man hier einen Anlass planen, zum Beispiel einen Grossanlass.</p>
     ${!c.user ? '<p class="zhin">Bitte zuerst anmelden. <button type="button" id="zLogin">Anmelden</button></p>' : ''}
     <div class="dash">${darf() && c.user ? '<button type="button" class="tile new" id="zAnlNeu"><b>＋ Neuer Anlass</b><span class="mute">Bezeichnung, Ort und Startzeit</span></button>' : ''}
@@ -269,7 +269,7 @@ function mehr() {
   const c = X().cloud; if (!c.user) return X().needLogin(mehr);
   const h = stunden() + 12; S.meta = { ...S.meta, h };
   c.F.setDoc(c.F.doc(c.fs, 'journale', S.key, 'zeitplan', 'meta'), { h, upd: Date.now() }, { merge: true }).catch(fail);
-  lastSig = ''; render(); X().msg(`Zeitachse zeigt jetzt ${h} Stunden.`);
+  lastSig = ''; render(); X().msg(`Zeitplan zeigt jetzt ${h} Stunden.`);
 }
 
 /* Journal des Einsatzes (nicht bei Anlässen, nicht bei geschlossenem Einsatz) */

@@ -103,7 +103,7 @@
     // Zeit- und Schichtplanung (bis 2027-01-02 «Schichtplanung / Brandwache»): Zeitachse + Brandwachen. Ansehen = App öffnen.
     // Eigenes Häkchen für die Zeitachse (Bastian 2027-01-02: «eigenes häkchen!»); Brandwachen planen bleibt wie bisher mit der App.
     { id: 'schicht', name: 'Zeit- und Schichtplanung', path: 'schicht', rechte: [
-      { id: 'zeit', name: 'Zeitachse bearbeiten: Pendenzen mit Uhrzeit eintragen, verschieben, abhaken und löschen, Anlässe ohne Einsatz', standard: true }
+      { id: 'zeit', name: 'Zeitplan bearbeiten: Pendenzen mit Uhrzeit eintragen, verschieben, abhaken und löschen, Anlässe ohne Einsatz', standard: true }
     ] },
     { id: 'schaden', name: 'Schadenmeldung', path: 'schaden' },
     { id: 'wasser', name: 'Wassertransport', path: 'wasser' },
