@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.61.0';
+const VERSION = '1.62.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -2140,6 +2140,7 @@ function lkWasserVorschau(c) {
   return L.LINE_TYPES.filter(t => t.wasser).map(t0 => { const t = L.wasserTyp(t0, { color: c });
     return `<span style="display:inline-flex;align-items:center;gap:6px;margin:2px 12px 2px 0;font-size:13.5px"><svg width="46" height="20" viewBox="0 0 46 20"><path d="M3 10H${t.verteiler ? 32 : 43}" stroke="#ddd" stroke-width="${t.width + 5}" stroke-linecap="round"/><path d="M3 10H${t.verteiler ? 32 : 43}" stroke="${c}" stroke-width="${t.width}" stroke-linecap="round"${t.dash ? ` stroke-dasharray="${t.dash.join(' ')}"` : ''}/>${t.verteiler ? `<g transform="translate(28 0) scale(.5)">${L.verteilerSvg(c, 40, 0).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>` : ''}</svg>${esc(t.name)}</span>`; }).join('');
 }
+const lkArt = t => (t.wasser ? 'wasser' : t.vehicle ? 'fahrzeug' : 'signatur');
 const lkRubName = id => { const r = S.lkE.rub.find(x => x.id === id), s0 = FWLageCfg.RUB_STD.find(x => x.id === id); return (r && r.name) || (s0 && s0.name) || id; };
 function renderLk() {
   const box = $('#lkBox'); if (!box || !window.FWLageCfg) return; const ok = !!S.user && !!F;
@@ -2151,11 +2152,11 @@ function renderLk() {
   const rub = E.rub.map((r, i) => { const d = (FWLageCfg.RUB_STD.find(x => x.id === r.id) || {}).name || r.id;
     return `<li data-l="rub" data-id="${esc(r.id)}" class="${r.aus ? 'aus' : ''}">${chk(r.aus, d)}<input type="text" data-lk="name" maxlength="40" value="${esc(r.name)}" placeholder="${esc(d)}" aria-label="Name der Rubrik ${esc(d)}">${updown(i, E.rub.length, d)}`
       + (r.id === 'symbol' && r.aus ? '<p class="lkm">Nur im Menü «＋ Einfügen» weg. Im Einsatzleiter und in der FU lassen sich die 6 Absprachepunkte weiter setzen und erscheinen auf der Lagekarte.</p>' : '') + '</li>'; }).join('');
-  const gruppe = fz => { const l = E.sig.filter(x => { const t = lkTyp(x.id); return t && !!t.vehicle === fz; });
+  const gruppe = art => { const fz = art === 'fahrzeug', l = E.sig.filter(x => { const t = lkTyp(x.id); return t && lkArt(t) === art; });
     return l.map((x, i) => { const t = lkTyp(x.id), d = t.name, eig = !!t.eigen;
       return `<li data-l="sig" data-id="${esc(x.id)}" class="${x.aus ? 'aus' : ''}"><span class="lkp">${lkVorschau(t)}</span>${chk(x.aus, d)}<input type="text" data-lk="name" maxlength="40" value="${esc(eig ? '' : x.name)}" placeholder="${esc(eig ? d : d)}" aria-label="Name von ${esc(d)}">${updown(i, l.length, d)}`
         + (eig ? `<button type="button" class="danger" data-lk="del">Entfernen</button><p class="lkm">Eigene Signatur. Schon gesetzte bleiben mit ihrem Bild auf den Skizzen, auch nach dem Entfernen.</p>` : '') + '</li>'; }).join('')
-      + `<li><button type="button" class="btn" data-lk="neu" data-fz="${fz ? 1 : 0}">＋ Eigene ${fz ? 'Fahrzeug-Signatur' : 'Signatur'} (Bild)</button></li>`; };
+      + (art === 'wasser' ? '' : `<li><button type="button" class="btn" data-lk="neu" data-fz="${fz ? 1 : 0}">＋ Eigene ${fz ? 'Fahrzeug-Signatur' : 'Signatur'} (Bild)</button></li>`); };
   const hilf = E.hilf.map((t, i) => `<li data-l="hilf" data-i="${i}"><input type="text" data-lk="hname" list="lkWiki" maxlength="80" value="${esc(t)}" placeholder="Titel des Wiki-Artikels" aria-label="Hilfsbild ${i + 1}">${updown(i, E.hilf.length, t)}<button type="button" class="danger" data-lk="hdel">Entfernen</button></li>`).join('')
     || '<li class="mute">Kein Hilfsbild. Im Menü Optionen der Lagekarte erscheint dann keines.</li>';
   box.innerHTML = `<div class="sec">KARTE</div>
@@ -2166,13 +2167,14 @@ function renderLk() {
     <div class="lkz"><label>Farbe der Leitungen<select data-lk="wfarbe">${FWLageCfg.WFARBEN.map(([v, n]) => `<option value="${v}"${E.wfarbe === v ? ' selected' : ''}>${esc(n)}${v === FWLageCfg.WFARBEN[0][0] ? ' (Standard)' : ''}</option>`).join('')}</select></label>
     <span class="lkw" aria-hidden="true">${lkWasserVorschau(E.wfarbe)}</span></div>
     <p class="mute" style="margin:6px 0 0;font-size:13.5px">Gilt für neu gezeichnete Leitungen. Schon gezeichnete behalten ihre Farbe.</p>
+    <ul class="lst lkl">${gruppe('wasser')}</ul>
     <div class="sec" style="margin-top:18px">RUBRIKEN IM MENÜ «＋ EINFÜGEN»</div>
     <p class="mute" style="margin:0 0 6px;font-size:14px">Name leer lassen = Standardname. Mit ▲ ▼ die Reihenfolge ändern.</p>
     <ul class="lst lkl">${rub}</ul>
     <div class="sec" style="margin-top:18px">${esc(lkRubName('signatur').toUpperCase())}</div>
-    <ul class="lst lkl">${gruppe(false)}</ul>
+    <ul class="lst lkl">${gruppe('signatur')}</ul>
     <div class="sec" style="margin-top:18px">${esc(lkRubName('fahrzeug').toUpperCase())}</div>
-    <ul class="lst lkl">${gruppe(true)}</ul>
+    <ul class="lst lkl">${gruppe('fahrzeug')}</ul>
     <div class="sec" style="margin-top:18px">HILFSBILDER IM MENÜ OPTIONEN</div>
     <p class="mute" style="margin:0 0 6px;font-size:14px">Jedes Hilfsbild ist ein Artikel im <span data-fw-wiki>${esc(window.FWPlattform ? FWPlattform.wiki() : 'Wiki')}</span> mit genau diesem Titel; angezeigt wird das erste Bild (sonst PDF) des Artikels. So liegt das Bild nur einmal im System und ist nur mit Anmeldung sichtbar.</p>
     <ul class="lst lkl">${hilf}</ul>
@@ -2212,7 +2214,7 @@ $('#lkBox').addEventListener('click', e => {
   else if (a === 'auf' || a === 'ab') {
     const l = E[li.dataset.l], i = l.findIndex(y => y.id === li.dataset.id); if (i < 0) return;
     // Signaturen: nur innerhalb der eigenen Gruppe (Signaturen bzw. Fahrzeuge) verschieben
-    const gleich = y => li.dataset.l !== 'sig' || (!!(lkTyp(y.id) || {}).vehicle === !!(lkTyp(l[i].id) || {}).vehicle);
+    const gleich = y => li.dataset.l !== 'sig' || lkArt(lkTyp(y.id) || {}) === lkArt(lkTyp(l[i].id) || {});
     let j = i; do { j += a === 'auf' ? -1 : 1; } while (j >= 0 && j < l.length && !gleich(l[j]));
     if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]];
   } else if (a === 'del') { E.sig = E.sig.filter(y => y.id !== li.dataset.id); E.eig = E.eig.filter(y => y.id !== li.dataset.id); }

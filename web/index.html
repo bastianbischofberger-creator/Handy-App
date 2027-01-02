@@ -367,7 +367,7 @@
   <script src="shared/fwform.js?v=3"></script>
   <script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>
   <script src="vendor/qrcode-generator/qrcode.js"></script>
-  <script src="shared/lagetypen.js?v=6"></script>
+  <script src="shared/lagetypen.js?v=7"></script>
   <script src="shared/fwlagecfg.js?v=2"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=4"></script>
@@ -406,7 +406,7 @@
     // Polizei Lagekarte: bei den Fahrzeugen nur ELW und Vadiana, ohne Rauch, Lüfter und Motorspritze.
     // Ausgeblendete Typen bleiben bekannt (hidden), damit schon gezeichnete oder per Link erhaltene Lagen richtig angezeigt werden.
     if (CFG.privat) {
-      const POL_HIDE = ['sig_rauch', 'sig_luefter', 'sig_ms'];
+      const POL_HIDE = ['sig_rauch', 'sig_luefter', 'sig_ms', 'sig_hydrant'];
       SIGN_TYPES.forEach((t) => { if ((t.vehicle && t.id !== 'sig_elw') || POL_HIDE.includes(t.id)) t.hidden = true; });
       SIGN_TYPES.splice(SIGN_TYPES.findIndex((t) => t.id === 'sig_elw') + 1, 0, vehicle('sig_vadiana', 'Vadiana', 'Vadiana'));
       // Polizei-Symbol: Absperrung (rot-weisse Schranke), drehbar wie die anderen Signaturen
@@ -513,7 +513,7 @@
       ? (m.typeId === 'fassade' ? 'fassade' : m.typeId === 'rettungsachse' ? 'symbol' : isWasser(m) ? 'wasser' : 'zone')
       : m.kind === 'signatur' ? m.group : m.kind);
     // Signaturen und Fahrzeuge teilen sich die gleiche Technik (drehbar), aber getrennte Auswahl
-    const groupOf = (t) => (t.text ? 'text' : t.vehicle ? 'fahrzeug' : 'signatur');
+    const groupOf = (t) => (t.text ? 'text' : t.wasser ? 'wasser' : t.vehicle ? 'fahrzeug' : 'signatur');
     // ---------- Einstellungen der Feuerwehr (Einstellungen › Lagekarte, shared/fwlagecfg.js, Bastian 2027-01-01) ----------
     // Rubriken umbenennen/ausblenden/ordnen, Signaturen und Fahrzeuge umbenennen/ausblenden/ordnen, eigene Signaturen (Bild),
     // Kartenart beim Öffnen, Grösse neuer Signaturen, Hilfsbilder im Menü Optionen. Nur Feuerwehr, nie Polizei/Privat.
@@ -602,6 +602,7 @@
     const LIVE = CFG.privat && window.LageLive ? window.LageLive : null;
     function save() {
       if (viewOnly || printOnly) return;
+      if (wlFolgen()) setTimeout(renderDrawing); // verbundene Wasserleitungen sind mitgewandert
       if (LIVE && LIVE.active) { LIVE.changed(); return; } // Live-Lage: an den Server statt in den Gerätespeicher
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(drawing)); } catch (e) {}
       saveSketch();
@@ -1134,8 +1135,8 @@
     function renderDrawing() {
       drawLayer.clearLayers();
       markers = {};
-      layeredLines().forEach(({ line, t, pts, holes }) => {
-        const k = scaleOf(line);
+      layeredLines().forEach(({ line, t, pts: pts0, holes }) => {
+        const k = scaleOf(line), pts = t.wasser ? LAGE_TYPEN.abgangLL(map, drawing.lines, line, pts0) : pts0;
         if (selectedId() === line.id) {
           // ausgewählte Zone gelb leuchtend hinterlegen
           const o = { color: '#FFD600', opacity: 0.55, weight: t.width * k + 14, fill: false, interactive: false, lineJoin: 'round' };
@@ -1260,7 +1261,16 @@
       line.points.forEach((p, i) => {
         const m = L.marker([p.latitude, p.longitude], opts(mode.vIdx === i ? ' sel' : ''));
         m.on('drag', () => { line.points[i] = toPt(m.getLatLng()); redraw(); });
-        m.on('dragend', () => done(i));
+        m.on('dragend', () => {
+          // Anfang oder Ende weggezogen: Verbindung lösen, an der neuen Stelle wieder einrasten
+          const key = t.wasser ? (i === 0 ? 'von' : i === line.points.length - 1 ? 'bis' : null) : null;
+          if (key) {
+            delete line[key];
+            const sn = wlSnap([line.points[i].latitude, line.points[i].longitude], line.id);
+            if (sn) { line.points[i] = { latitude: sn[0], longitude: sn[1] }; if (sn.ref) line[key] = sn.ref; }
+          }
+          done(i);
+        });
         m.on('click', () => { if (pointsFixed(t)) return; mode.vIdx = mode.vIdx === i ? null : i; renderDraft(); renderUI(); });
         m.addTo(draftLayer);
       });
@@ -1283,6 +1293,8 @@
         dialog('Punkt löschen', (t.axis ? 'Eine Rettungsachse braucht mindestens 2 Punkte.' : 'Eine Zone braucht mindestens 3 Punkte.') + ' Mit «Löschen» kannst du sie ganz entfernen.', [{ label: 'OK', primary: true }]);
         return;
       }
+      if (mode.vIdx === 0) delete line.von;
+      if (mode.vIdx === line.points.length - 1) delete line.bis;
       line.points.splice(mode.vIdx, 1);
       mode.vIdx = null;
       save();
@@ -1312,7 +1324,8 @@
       else {
         if (t.barrier) barrierUnderlay(t, mode.points).addTo(draftLayer);
         if (t.casing && mode.points.length > 1) L.polyline(mode.points, { color: '#fff', weight: t.width + 5, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(draftLayer);
-        shapeFor(t, mode.points, { interactive: false }).addTo(draftLayer);
+        const dp = t.wasser ? LAGE_TYPEN.abgangLL(map, drawing.lines, { von: mode.points[0].ref, bis: mode.points.length > 1 ? mode.points[mode.points.length - 1].ref : null }, mode.points) : mode.points;
+        shapeFor(t, dp, { interactive: false }).addTo(draftLayer);
       }
       if (t.axis) addAxisDecor(draftLayer, mode.points.map((p) => L.latLng(p[0], p[1])), t);
       if (t.verteiler) addVerteiler(draftLayer, mode.points, t, 1);
@@ -1437,15 +1450,53 @@
     // Symbolgrösse schon während des Zoomens mitführen
     map.on('zoom', () => drawing.symbols.forEach(refreshItem));
 
-    // Wasserleitungen rasten ein (Bastian 2027-01-01): an Fahrzeugen, am 3er-Abgang und an Anfang/Ende anderer Leitungen,
-    // wenn man höchstens 28 Bildschirmpunkte daneben tippt
-    function wlSnap(ll) {
-      const p = map.latLngToContainerPoint(ll), kand = [];
-      drawing.symbols.forEach((s) => { const t = findSymbol(s.typeId); if (t && t.vehicle && s.coordinate) kand.push([s.coordinate.latitude, s.coordinate.longitude]); });
-      drawing.lines.forEach((l) => { if (findLine(l.typeId).wasser && l.points.length) [l.points[0], l.points[l.points.length - 1]].forEach((q) => kand.push([q.latitude, q.longitude])); });
-      let best = null, bd = 28;
-      kand.forEach((c) => { const q = map.latLngToContainerPoint(c), d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; best = c; } });
-      return best;
+    // Wasserleitungen rasten ein (Bastian 2027-01-01): an Fahrzeugen, Hydranten, am 3er-Abgang und an Anfang/Ende anderer Leitungen,
+    // wenn man höchstens 28 Bildschirmpunkte daneben tippt. Ergebnis [lat, lng]; .ref = Verbindung (Bastian 2027-01-02):
+    // { sym: id } (Fahrzeug/Hydrant) oder { line: id, ab: 1|2|3 } (3er-Abgang, zuerst ein freier).
+    function wlSnap(ll, ohne) {
+      const p = map.latLngToContainerPoint(ll), dist = (q) => Math.hypot(q.x - p.x, q.y - p.y);
+      const pt = (q) => map.latLngToContainerPoint([q.latitude, q.longitude]);
+      const belegt = new Set();
+      drawing.lines.forEach((l) => { if (l.id !== ohne) [l.von, l.bis].forEach((r) => { if (r && r.line) belegt.add(r.line + ':' + r.ab); }); });
+      let best = null, bd = 28, ref = null;
+      const nimm = (d, c, r) => { if (d < bd) { bd = d; best = c; ref = r; } };
+      drawing.symbols.forEach((s) => { const t = findSymbol(s.typeId); if (t && (t.vehicle || t.wasser) && s.coordinate) nimm(dist(pt(s.coordinate)), s.coordinate, { sym: s.id }); });
+      drawing.lines.forEach((l) => {
+        if (l.id === ohne || !findLine(l.typeId).wasser || l.points.length < 2) return;
+        const ende = l.points[l.points.length - 1];
+        nimm(dist(pt(l.points[0])), l.points[0], null);
+        if (l.typeId !== 'wl_trans3') { nimm(dist(pt(ende)), ende, null); return; }
+        const sp = LAGE_TYPEN.abgangSpitzen(l, pt), d = Math.min(dist(pt(ende)), ...sp.map(dist));
+        const frei = [1, 2, 3].filter((n) => !belegt.has(l.id + ':' + n));
+        const ab = (frei.length ? frei : [1, 2, 3]).sort((x, y) => dist(sp[x - 1]) - dist(sp[y - 1]))[0];
+        nimm(d, ende, { line: l.id, ab });
+      });
+      if (!best) return null;
+      const c = [best.latitude, best.longitude];
+      if (ref) c.ref = ref;
+      return c;
+    }
+    // Verbundene Enden nachziehen (Fahrzeug/Hydrant verschoben, Transportleitung mit 3er-Abgang geändert).
+    // Ist das Gegenstück gelöscht, bleibt die Leitung liegen und die Verbindung wird gelöst. true = etwas gewandert
+    function wlFolgen() {
+      let bewegt = false;
+      for (let runde = 0; runde < 2; runde++) drawing.lines.forEach((l) => {
+        if (l.points.length < 2) return;
+        [['von', 0], ['bis', l.points.length - 1]].forEach(([k, i]) => {
+          const r = l[k]; if (!r) return;
+          let ziel = null;
+          if (r.sym) { const s = drawing.symbols.find((x) => x.id === r.sym); ziel = s && s.coordinate; }
+          else { const v = drawing.lines.find((x) => x.id === r.line); ziel = v && v !== l && v.typeId === 'wl_trans3' && v.points.length > 1 ? v.points[v.points.length - 1] : null; }
+          if (!ziel) { delete l[k]; return; }
+          if (l.points[i].latitude !== ziel.latitude || l.points[i].longitude !== ziel.longitude) { l.points[i] = { latitude: ziel.latitude, longitude: ziel.longitude }; bewegt = true; }
+        });
+      });
+      return bewegt;
+    }
+    // «Druckleitung ab 3er-Abgang 2», «Transportleitung von TLF zu HLF»
+    function wlText(l) {
+      const name = (r) => { if (r.line) return '3er-Abgang ' + r.ab; const s = drawing.symbols.find((x) => x.id === r.sym); return s ? findSymbol(s.typeId).name : ''; };
+      return findLine(l.typeId).name + (l.von ? (l.von.line ? ' ab ' : ' von ') + name(l.von) : '') + (l.bis ? (l.bis.line ? ' zum ' : ' zu ') + name(l.bis) : '');
     }
     function finishLine() {
       const t = findLine(mode.typeId);
@@ -1455,7 +1506,12 @@
         return;
       }
       const neu = { id: newId(), typeId: t.id, points: mode.points.map((p) => ({ latitude: p[0], longitude: p[1] })) };
-      if (t.wasser) neu.color = wlFarbe();   // Farbe reist mit (Einsatzleiter, ELW, Archiv, Druck)
+      if (t.wasser) {
+        neu.color = wlFarbe();   // Farbe reist mit (Einsatzleiter, ELW, Archiv, Druck)
+        const a = mode.points[0].ref, b = mode.points[mode.points.length - 1].ref;
+        if (a) neu.von = a;
+        if (b) neu.bis = b;
+      }
       drawing.lines.push(neu);
       save();
       // nach der Rettungsachse zurück zu den Absprachepunkten; Wasserleitungen: nächste Leitung wählen
@@ -1516,7 +1572,7 @@
       }
       if (mode.kind === 'signatur') {
         if (!mode.typeId) {
-          const what = mode.group === 'fahrzeug' ? (CFG.privat ? 'ein Fahrzeug oder eine Person' : 'ein Fahrzeug') : 'eine Signatur';
+          const what = mode.group === 'wasser' ? 'eine Leitung oder den Hydranten' : mode.group === 'fahrzeug' ? (CFG.privat ? 'ein Fahrzeug oder eine Person' : 'ein Fahrzeug') : 'eine Signatur';
           return mode.selId && findItem(mode.selId)
             ? 'Unten drehen und Grösse anpassen. Für ein weiteres Symbol unten wieder eines antippen.'
             : 'Wähle unten ' + what + ' aus.';
@@ -1533,13 +1589,14 @@
             : 'Ecke ' + (n + 1) + ' von 4 tippen' + (n >= 1 ? ' (Seite ' + n + ' wird ' + FACADE_NAMES[n - 1] + ').' : '.');
         }
         return mode.points.length === 0
-          ? 'Tippe Punkt für Punkt auf die Karte, um die ' + t.name + ' zu zeichnen.' + (t.axis ? ' Der Pfeil zeigt zum letzten Punkt.' : t.wasser ? ' Beginne beim Hydranten oder Fahrzeug; an Fahrzeugen und Leitungsenden rastet sie ein.' + (t.verteiler ? ' Der 3er-Abgang kommt an den letzten Punkt.' : '') : '')
+          ? 'Tippe Punkt für Punkt auf die Karte, um die ' + t.name + ' zu zeichnen.' + (t.axis ? ' Der Pfeil zeigt zum letzten Punkt.' : t.wasser ? ' Beginne beim Hydranten oder Fahrzeug; an Hydranten, Fahrzeugen und Leitungsenden rastet sie ein.' + (t.verteiler ? ' Der 3er-Abgang kommt an den letzten Punkt.' : '') : '')
           : mode.points.length + ' Punkt(e) gesetzt. Weiter tippen oder «' + (t.axis ? 'Achse' : t.wasser ? 'Leitung' : 'Zone') + ' fertig» drücken.';
       }
       if (mode.kind === 'edit' && mode.ref === 'line') {
         const z = findZone(mode.selId);
         if (z && vertexEditable(findLine(z.typeId))) {
           if (pointsFixed(findLine(z.typeId))) return 'Eckpunkte ziehen zum Verschieben.';
+          if (findLine(z.typeId).wasser && !z.points[mode.vIdx]) return wlText(z) + '. Enden ziehen: an Fahrzeug, Hydrant oder 3er-Abgang rasten sie ein.';
           return z.points[mode.vIdx]
             ? 'Punkt ausgewählt: ziehen zum Verschieben oder unten «Punkt löschen».'
             : 'Punkte ziehen zum Verschieben, antippen zum Löschen. Kleine Punkte dazwischen fügen einen Punkt ein.';
@@ -1805,9 +1862,9 @@
       }
 
       if (mode.kind === 'signatur') {
-        const pal = document.createElement('div');
+        const pal = mode.group === 'wasser' ? wasserPalette(false) : document.createElement('div');
         pal.className = 'palette';
-        SIGN_TYPES.filter((t) => !t.hidden && groupOf(t) === mode.group).forEach((t) => {
+        SIGN_TYPES.filter((t) => mode.group !== 'wasser' && !t.hidden && groupOf(t) === mode.group).forEach((t) => {
           const item = document.createElement('div');
           item.className = 'palItem' + (mode.typeId === t.id ? ' active' : '');
           item.innerHTML = '<div class="palPic">' + signHtml(t, 54) + '</div><span>' + esc(t.name) + '</span>';
@@ -1969,20 +2026,7 @@
         const isAxis = mode.typeId === 'rettungsachse', isWl = isWasser(mode);
         if (isAxis) panel.appendChild(row([choice(findLine('rettungsachse'))]));
         else if (isWl) {
-          // Wasserleitungen: kleine Vorschau mit Farbe, Dicke und Strich; 3er-Abgang als Zeichen am Ende
-          const wpal = document.createElement('div');
-          wpal.className = 'palette';
-          WASSER_TYPES.forEach((t0) => {
-            const t = LAGE_TYPEN.wasserTyp(t0, { color: wlFarbe() }), dash = dashFor(t, 1);
-            const it = document.createElement('div');
-            it.className = 'palItem' + (mode.typeId === t.id ? ' active' : '') + (locked && mode.typeId !== t.id ? ' disabled' : '');
-            it.innerHTML = '<div class="palPic"><svg width="64" height="40" viewBox="0 0 64 40"><path d="M4 20H' + (t.verteiler ? 44 : 60) + '" stroke="#fff" stroke-width="' + (t.width + 5) + '" stroke-linecap="round"/>'
-              + '<path d="M4 20H' + (t.verteiler ? 44 : 60) + '" stroke="' + t.color + '" stroke-width="' + t.width + '" stroke-linecap="round"' + (dash ? ' stroke-dasharray="' + dash.join(' ') + '"' : '') + '/></svg>'
-              + (t.verteiler ? '<span style="position:absolute;margin:5px 0 0 38px">' + LAGE_TYPEN.verteilerSvg(t.color, 30, 0) + '</span>' : '') + '</div><span>' + esc(t.name) + '</span>';
-            it.onclick = () => { if (!locked) setMode({ kind: 'linie', group: 'wasser', typeId: t.id, points: [] }); };
-            wpal.appendChild(it);
-          });
-          panel.appendChild(wpal);
+          panel.appendChild(wasserPalette(locked));
         }
         else if (mode.typeId !== 'fassade') for (let k = 0; k < ZONE_TYPES.length; k += 2) panel.appendChild(row(ZONE_TYPES.slice(k, k + 2).map(choice)));
         panel.appendChild(row(locked
@@ -1996,6 +2040,31 @@
       }
 
       finishPanel(panel);
+    }
+
+    // Auswahl der Rubrik «Wasserleitungen»: die Leitungen und der Hydrant (beim Zeichnen einer Leitung gesperrt)
+    function wasserPalette(locked) {
+      // Wasserleitungen: kleine Vorschau mit Farbe, Dicke und Strich; 3er-Abgang als Zeichen am Ende
+      const wpal = document.createElement('div');
+      wpal.className = 'palette';
+      WASSER_TYPES.forEach((t0) => {
+        const t = LAGE_TYPEN.wasserTyp(t0, { color: wlFarbe() }), dash = dashFor(t, 1);
+        const it = document.createElement('div');
+        it.className = 'palItem' + (mode.typeId === t.id ? ' active' : '') + (locked && mode.typeId !== t.id ? ' disabled' : '');
+        it.innerHTML = '<div class="palPic"><svg width="64" height="40" viewBox="0 0 64 40"><path d="M4 20H' + (t.verteiler ? 44 : 60) + '" stroke="#fff" stroke-width="' + (t.width + 5) + '" stroke-linecap="round"/>'
+          + '<path d="M4 20H' + (t.verteiler ? 44 : 60) + '" stroke="' + t.color + '" stroke-width="' + t.width + '" stroke-linecap="round"' + (dash ? ' stroke-dasharray="' + dash.join(' ') + '"' : '') + '/></svg>'
+          + (t.verteiler ? '<span style="position:absolute;margin:5px 0 0 38px">' + LAGE_TYPEN.verteilerSvg(t.color, 30, 0) + '</span>' : '') + '</div><span>' + esc(t.name) + '</span>';
+        it.onclick = () => { if (!locked) setMode({ kind: 'linie', group: 'wasser', typeId: t.id, points: [] }); };
+        wpal.appendChild(it);
+      });
+      SIGN_TYPES.filter((t) => t.wasser && !t.hidden).forEach((t) => {
+        const it = document.createElement('div');
+        it.className = 'palItem' + (mode.typeId === t.id ? ' active' : '') + (locked ? ' disabled' : '');
+        it.innerHTML = '<div class="palPic">' + signHtml(t, 40) + '</div><span>' + esc(t.name) + '</span>';
+        it.onclick = () => { if (!locked) setMode({ kind: 'signatur', group: 'wasser', typeId: t.id, selId: mode.selId }); };
+        wpal.appendChild(it);
+      });
+      return wpal;
     }
 
     // Standort-Knopf und Quellenangabe über dem Werkzeug-Bereich halten
@@ -2036,6 +2105,7 @@
         const k = scaleOf(line);
         const pts = ll.map((p) => pt(p[0], p[1]));
         if (pts.length < 2) return;
+        if (t.wasser) LAGE_TYPEN.abgangPx(drawing.lines, line, pts, (q) => pt(q.latitude, q.longitude));
         if (t.freehand) {
           const c = line.color || t.color;
           ctx.setLineDash([]);
