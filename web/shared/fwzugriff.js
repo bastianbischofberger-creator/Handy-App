@@ -100,9 +100,9 @@
       { id: 'qr', name: 'QR-Codes erstellen und drucken', standard: true },
       { id: 'geraete', name: 'Geräte hinzufügen, ändern und löschen', standard: true }
     ] },
-    // Zeit- und Schichtplanung (bis 2027-01-02 «Schichtplanung / Brandwache»): Zeitachse + Brandwachen. Ansehen = App öffnen.
+    // Wach-/Zeitplan (bis 2027-01-02 «Schichtplanung / Brandwache»): Zeitachse + Brandwachen. Ansehen = App öffnen.
     // Eigenes Häkchen für die Zeitachse (Bastian 2027-01-02: «eigenes häkchen!»); Brandwachen planen bleibt wie bisher mit der App.
-    { id: 'schicht', name: 'Zeit- und Schichtplanung', path: 'schicht', rechte: [
+    { id: 'schicht', name: 'Wach-/Zeitplan', path: 'schicht', rechte: [
       { id: 'zeit', name: 'Zeitplan bearbeiten: Pendenzen mit Uhrzeit eintragen, verschieben, abhaken und löschen, Anlässe ohne Einsatz', standard: true }
     ] },
     { id: 'schaden', name: 'Schadenmeldung', path: 'schaden' },

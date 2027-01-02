@@ -213,7 +213,7 @@ function save(d, ok) {
 
 /* ---------- Anzeige ---------- */
 const TAB = {
-  personen: { t: 'Personen', one: 'Person', info: 'Name, Grad und Funktion. Bitte keine Adressen. Die Telefonnummer braucht nur die App «Zeit- und Schichtplanung». Die Atemschutz-Nr. braucht die Atemschutzüberwachung für den QR-Code.' },
+  personen: { t: 'Personen', one: 'Person', info: 'Name, Grad und Funktion. Bitte keine Adressen. Die Telefonnummer braucht nur die App «Wach-/Zeitplan». Die Atemschutz-Nr. braucht die Atemschutzüberwachung für den QR-Code.' },
   fahrzeuge: { t: 'Fahrzeuge', one: 'Fahrzeug', info: 'Erscheinen bei den Mehrfachereignissen als Mittel, beim Einsatzleiter und als Vorschlag in der Schadenmeldung.' },
   geraete: { t: 'Geräte', one: 'Gerät', info: 'Z. B. Wassersauger, Tauchpumpe, Motorsäge, Notstromaggregat.' },
   partner: { t: 'Partner & Externe', one: 'Eintrag', info: 'Nachbarwehren (z. B. «Feuerwehr XY»), Blaulicht (Rettung, Polizei), Spezialisten, Behörden und Partner. Erscheinen in der Mittelübersicht (Einsatzjournal, Einsatzleiter) zum Abhaken. Gruppe: Nachbarwehr, Blaulicht, Spezialisten, Behörden oder Partner.' }
