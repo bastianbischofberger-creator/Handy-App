@@ -397,7 +397,7 @@
   <script src="shared/lagetypen.js?v=7"></script>
   <script src="shared/fwlksync.js?v=1"></script>
   <script src="shared/fwstamm.js?v=10"></script>
-  <script src="shared/fwlagecfg.js?v=5"></script>
+  <script src="shared/fwlagecfg.js?v=6"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=4"></script>
 <script src="shared/fwwerk.js?v=6"></script>
@@ -613,8 +613,8 @@
         let t = f.s && f.s !== 'name' ? SIGN_TYPES.find((x) => x.id === f.s) : null;
         if (!t) {
           // Grundauswahl: Symbol mit dem Kürzel, sonst mit dem Namen des Fahrzeugs
-          const g = FWLageCfg.FZ_GRUND.find((y) => y.id === f.s), text = g ? g.kurz : f.name;
-          const id = 'eig_fz' + f.id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 26), key = id + '|' + f.name + '|' + f.s;
+          const g = FWLageCfg.FZ_GRUND.find((y) => y.id === f.s), text = g ? g.kurz : (f.s === 'name' && f.k) || f.name;
+          const id = 'eig_fz' + f.id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 26), key = id + '|' + f.name + '|' + f.s + '|' + text;
           const neu = fzCache[key] || (fzCache[key] = LAGE_TYPEN.eigen({ id, name: f.name, img: fzNamenBild(text, FWLageCfg.FZ_BILD[f.s]), w: 72, h: 32, fz: true }));
           t = regEigen(Object.assign({}, neu), false);
           if (t) t.hidden = true;   // nur über das Fahrzeug wählbar

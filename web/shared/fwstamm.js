@@ -1,6 +1,6 @@
 /* Stammdaten (Kachel «Einstellungen») – gemeinsam für alle Apps.
    Firestore: config/stammdaten (nur angemeldete Konten, wie die übrigen config-Dokumente).
-   { init: true, org, personen: [{id, vorname, name, grad, fkt, nr}], fahrzeuge: [{id, name, typ, info, fz?, bild?}], geraete: [{id, name, typ, info}], upd, by }
+   { init: true, org, personen: [{id, vorname, name, grad, fkt, nr}], fahrzeuge: [{id, name, typ, info, kurz?, fz?, bild?}], geraete: [{id, name, typ, info}], upd, by }
    Solange das Dokument nicht existiert (bzw. init fehlt), nutzen die Apps weiterhin ihre eigenen Listen. */
 (function () {
   const KEY = 'fw-stammdaten';
@@ -44,7 +44,7 @@ Oliver|Dörig|Wm|Gruppenführer|132;Karin|Signer|Sdt|Atemschutz|133;Luca|Nef|Sdt
     musterPersonen,
     /* Muster-Fahrzeuge für Einstellungen › Fahrzeuge (Bastians Liste 2026-12-22). Der Demo-Modus nutzt weiter MM (musterDoc), weil das Demo-Szenario deren IDs kennt. */
     musterFahrzeuge: () => [['TLF', 'Tanklöschfahrzeug'], ['HLF', 'Hilfeleistungslöschfahrzeug'], ['RW', 'Rüstwagen'], ['ADL', 'Autodrehleiter'], ['MT', ''], ['VD-Bus', ''], ['AS-Bus', ''], ['Unimog', ''], ['Dodge', ''], ['ELF', '']]
-      .map(([name, info], i) => ({ id: 'mf' + i, name, typ: name, info, muster: true })),
+      .map(([name, info], i) => ({ id: 'mf' + i, name, typ: name, info, kurz: name.slice(0, 8), muster: true })),
     musterGeraete: () => musterMittel('g'),
     /* Weitere Mittel (Bastian 2026-12-22): Nachbarwehren, Blaulichtorganisationen, Spezialisten, Behörden, Partner.
        { id, name, typ = Gruppe, info }. Erscheinen im Fenster «Mittelübersicht» zum Abhaken. */
