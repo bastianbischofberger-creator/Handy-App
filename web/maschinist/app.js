@@ -11,9 +11,10 @@
                                 automatisch «am Einsatzort» per Ortung (shared/fwmaort.js); Einsatzleiter sieht den Stand in «Mittel», Eintrag mit Zeit ins Journal
    - fahrzeuge[].bp + ad_state/bp-<Fz>-<Fach>   Beladeplan (erfasst in Einstellungen › Fahrzeug bearbeiten)
    - wiki_artikel               Unterlagen = Artikel/PDF mit Kategorie «Maschinisten» (abgelegt nur im Wiki)
-   Häkchen der Checklisten bleiben auf dem Gerät (localStorage fw-ma-cl), bis man sie zurücksetzt.
+   - config/ma-haken            { «<Fz-ID>|<Liste>»: { d: [erledigte Zeilen], t } } Häkchen der Checklisten, auf allen Geräten gleich
+                                (Bastian 2027-01-02), bis man sie zurücksetzt; localStorage fw-ma-cl ist nur die Kopie fürs Gerät.
    Recht «checklisten» (Einstellungen › Rollen): Checklisten erstellen, ändern, löschen. Ortung immer an (kein Schalter, Bastian 2026-12-29). Recht «status»: Statusknöpfe. */
-const VERSION = '1.3.1';
+const VERSION = '1.4.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const ST = window.FWStamm;
@@ -88,6 +89,7 @@ let started = false;
 function start() {
   if (started) return; started = true;
   if (ST) ST.watch(F, fs, d => { S.stamm = d; S.srv = true; sync(); render(); });
+  hakWatch();
   F.onSnapshot(F.doc(fs, 'config', 'maschinist'), d => {
     const v = d.exists() ? d.data() : {}; S.cfg = { checklisten: Array.isArray(v.checklisten) ? v.checklisten : null }; if (d.exists() || !d.metadata.fromCache) FWMaOrt.setCfg(v.auto || null); S.srv = true; S.err = ''; sync(); render();
   }, fail);
@@ -271,6 +273,21 @@ function renderDocs() {
 const listen = () => S.cfg.checklisten || VORSCHLAG;
 const meine = () => listen().filter(c => !c.fz || !c.fz.length || c.fz.includes(S.fzId));
 const hakKey = c => S.fzId + '|' + c.id;
+// Häkchen speichern: auf dem Gerät und für alle anderen Geräte
+function hakSetzen(k, d) {
+  const hk = ls('fw-ma-cl') || {}; hk[k] = { d, t: Date.now() }; ls('fw-ma-cl', hk);
+  if (F && fs && S.user) F.setDoc(F.doc(fs, 'config', 'ma-haken'), { [k]: hk[k] }, { mergeFields: [new F.FieldPath(k)] }).catch(() => msg('Häkchen nicht geteilt – Verbindung prüfen'));
+}
+let hakErst = true;
+function hakWatch() {
+  F.onSnapshot(F.doc(fs, 'config', 'ma-haken'), { includeMetadataChanges: true }, d => {
+    if (d.metadata.fromCache && !d.exists()) return;
+    const server = d.exists() ? d.data() : {}, hier = ls('fw-ma-cl') || {};
+    ls('fw-ma-cl', { ...hier, ...server }); renderCl();
+    if (hakErst && !d.metadata.fromCache) { hakErst = false;   // Häkchen der letzten 2 Tage, die nur hier lagen, nachreichen
+      for (const [k, v] of Object.entries(hier)) if (!server[k] && v && Date.now() - v.t < 2 * 86400000) hakSetzen(k, v.d); }
+  }, () => {});
+}
 function renderCl() {
   const l = meine(), edit = darf('checklisten');
   $('#clNeu').hidden = !edit;
@@ -293,11 +310,11 @@ $('#clWahl').addEventListener('change', e => { S.clId = e.target.value; ls('fw-m
 $('#cl').addEventListener('change', e => {
   const i = +e.target.dataset.i, c = meine().find(x => x.id === S.clId); if (!c || isNaN(i)) return;
   const hk = ls('fw-ma-cl') || {}, k = hakKey(c), d = new Set((hk[k] && hk[k].d) || []);
-  e.target.checked ? d.add(i) : d.delete(i); hk[k] = { d: [...d], t: Date.now() }; ls('fw-ma-cl', hk); renderCl();
+  e.target.checked ? d.add(i) : d.delete(i); hakSetzen(k, [...d]); renderCl();
 });
 $('#clFuss').addEventListener('click', e => {
   const c = meine().find(x => x.id === S.clId); if (!c) return;
-  if (e.target.id === 'clReset') { const hk = ls('fw-ma-cl') || {}; delete hk[hakKey(c)]; ls('fw-ma-cl', hk); renderCl(); }
+  if (e.target.id === 'clReset') { hakSetzen(hakKey(c), []); renderCl(); }
   if (e.target.id === 'clEdit') dialog(c);
 });
 $('#clNeu').addEventListener('click', () => dialog(null));
@@ -337,7 +354,7 @@ $('#fCl').addEventListener('submit', async e => {
   try {
     await speichern(l => { const n = { id, titel, fz: fzl, punkte }; const i = l.findIndex(x => x.id === id); if (i >= 0) l[i] = n; else l.push(n); return l; });
     // Punkte geändert: Häkchen dieser Liste zurücksetzen, damit sie nicht auf falschen Zeilen stehen
-    if (S.edit && S.edit.punkte.join('\n') !== punkte.join('\n')) { const hk = ls('fw-ma-cl') || {}; for (const k of Object.keys(hk)) if (k.endsWith('|' + id)) delete hk[k]; ls('fw-ma-cl', hk); }
+    if (S.edit && S.edit.punkte.join('\n') !== punkte.join('\n')) { for (const k of Object.keys(ls('fw-ma-cl') || {})) if (k.endsWith('|' + id)) hakSetzen(k, []); }
     S.clId = id; ls('fw-ma-clwahl', id); $('#dlg').close(); msg('Checkliste gespeichert.');
   } catch (err) { $('#dErr').textContent = 'Speichern ging nicht: ' + (err.code || err.message); }
 });

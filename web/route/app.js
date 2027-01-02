@@ -2,7 +2,7 @@
    Route ab Depot(s) zum Einsatzort. Berücksichtigt zeitlich begrenzte Strassensperren (mit optionaler Umleitung)
    und die Vorgabe «Bahnübergänge meiden». Routing: Valhalla (valhalla1.openstreetmap.de, FOSSGIS),
    Bahnübergänge: OpenStreetMap über die Overpass-API. Gemeinsame Daten: Firestore config/routing. */
-const VERSION = '1.3.4';
+const VERSION = '1.4.0';
 // Navi zum Auftrag: route/?nav=lat,lng&n=Bezeichnung – nur die Navigation, ab eigenem Standort, ohne Anmeldung (Handy-Seite Mehrfachereignis)
 const NAVQ = (() => { const q = new URLSearchParams(location.search), m = (q.get('nav') || '').match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
   // von=ma: aus der App Maschinist (Einsatzort des aktuellen Einsatzes), sonst Handy-Seite des Mehrfachereignisses
@@ -120,13 +120,29 @@ function start() {
   F.onSnapshot(ref, d => { applyD(d); S.err = ''; sync(); renderAll(); }, fail);
 }
 function applyD(d) {
-  const v = d.exists() ? d.data() : {};
-  D = { depots: v.depots || [], sperren: (v.sperren || []).map(s => ({ ...s, pts: decL(s.pts), uml: decL(s.uml) })), bahn: { meiden: v.bahn ? v.bahn.meiden !== false : true, list: (v.bahn && v.bahn.list) || [] } };
+  D = entpacken(d.exists() ? d.data() : {});
+  BASIS = JSON.parse(JSON.stringify(D));
+}
+function entpacken(v) {
+  return { depots: v.depots || [], sperren: (v.sperren || []).map(s => ({ ...s, pts: decL(s.pts), uml: decL(s.uml) })), bahn: { meiden: v.bahn ? v.bahn.meiden !== false : true, list: (v.bahn && v.bahn.list) || [] } };
 }
 // Firestore kennt keine verschachtelten Listen → Punkte als {la, lo} speichern
 const encL = a => a ? a.map(p => ({ la: p[0], lo: p[1] })) : null;
 const decL = a => a ? a.map(p => Array.isArray(p) ? p : [p.la, p.lo]) : null;
-const save = () => { if (!ref) return msg('Nicht verbunden'); return F.setDoc(ref, { ...D, sperren: D.sperren.map(s => ({ ...s, pts: encL(s.pts), uml: encL(s.uml) })), upd: now(), by: S.user ? S.user.email : '' }).catch(e => { fail(e); msg('Speichern fehlgeschlagen: ' + (e.code || e.message)); }); };
+/* Zusammenführen statt überschreiben (Bastian 2027-01-02): ändern zwei Geräte gleichzeitig Sperren oder Depots, bleiben beide.
+   BASIS = Stand, auf dem die Änderung hier beruht. Online in einem Zug (Transaktion), ohne Netz wie bisher. */
+let BASIS = null, reihe = Promise.resolve();
+const kopie = o => JSON.parse(JSON.stringify(o));
+const packen = d => ({ ...d, sperren: d.sperren.map(s => ({ ...s, pts: encL(s.pts), uml: encL(s.uml) })), upd: now(), by: S.user ? S.user.email : '' });
+function schreiben() {
+  const basis = BASIS, mein = kopie(D); BASIS = kopie(mein);
+  if (!navigator.onLine || !F.runTransaction || !window.FWMerge || !basis) return F.setDoc(ref, packen(mein));
+  return (reihe = reihe.catch(() => {}).then(() => F.runTransaction(fs, async tx => {
+    const d = await tx.get(ref);
+    tx.set(ref, packen(d.exists() ? FWMerge(basis, mein, entpacken(d.data())) : mein));
+  })).catch(e => { if (e && (e.code === 'unavailable' || e.code === 'failed-precondition')) return F.setDoc(ref, packen(mein)); throw e; }));
+}
+const save = () => { if (!ref) return msg('Nicht verbunden'); return schreiben().catch(e => { fail(e); msg('Speichern fehlgeschlagen: ' + (e.code || e.message)); }); };
 
 /* ---------- Karte ---------- */
 L.Control.Attribution.prototype.options.prefix = false;

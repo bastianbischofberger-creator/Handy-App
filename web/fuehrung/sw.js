@@ -1,8 +1,8 @@
 /* Service Worker: macht die App offline verfügbar.
    Nach jedem Update der App-Dateien hier die Versionsnummer erhöhen. */
 importScripts('../shared/fwoffline-sw.js'); // Offlinemodus: Kartenkacheln aus dem Gerät
-const CACHE = 'fo-1.6.6';
-const SHELL = ['../shared/fwdemo.js', '../shared/fwsandbox.js', '../shared/fwdemo-szenario.js', '../shared/fwmusterplaene.js', './', './index.html', './app.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './config.js', '../shared/fwsync.js', '../shared/fwui.js', '../shared/fwstamm.js', '../shared/fwfuehrung.js', '../shared/fwfkt.js', '../journal/vendor/jspdf.umd.min.js'];
+const CACHE = 'fo-1.6.7';
+const SHELL = ['../shared/fwmerge.js', '../shared/fwdemo.js', '../shared/fwsandbox.js', '../shared/fwdemo-szenario.js', '../shared/fwmusterplaene.js', './', './index.html', './app.js', './logo.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './config.js', '../shared/fwsync.js', '../shared/fwui.js', '../shared/fwstamm.js', '../shared/fwfuehrung.js', '../shared/fwfkt.js', '../journal/vendor/jspdf.umd.min.js'];
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const EXTRA = [];
 const FBMODS = [FB + 'firebase-app.js', FB + 'firebase-auth.js', FB + 'firebase-firestore.js'];

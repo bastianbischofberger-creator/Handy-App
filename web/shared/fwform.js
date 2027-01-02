@@ -100,7 +100,7 @@ function build() {
     q('.err').textContent = miss.length ? 'Bitte ausfüllen: ' + miss.join(', ') : ''; if (miss.length) return;
     let fw = null, t = Date.now();
     if (taken && taken.bez === bez) { fw = 'fw-' + taken.t; t = taken.t; }
-    else if (!read() || I('act').checked) { write({ bez, adr, el, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, t, quelle: opts.app || '' }); fw = 'fw-' + t; }
+    else if (!read() || I('act').checked) { const E = { bez, adr, el, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, t, quelle: opts.app || '' }; write(E); publish(E); fw = 'fw-' + t; }
     done({ bez, adr, el, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, fw, t });
   });
 }
@@ -118,8 +118,20 @@ function showPos() {
 function kontoEl() { try { const z = window.FWZugriff && FWZugriff.read(); return z && !z.fktLogin && !z.test && z.name && z.name !== 'Administrator' ? String(z.name).slice(0, 60) : ''; } catch (e) { return ''; } }
 function done(r) { if (dlg.open) dlg.close(); const f = resolver; resolver = null; if (f) f(r); }
 
+/* Ein hier eröffneter Einsatz erscheint sofort auf allen Geräten unter «Offene Einsätze» (Bastian 2027-01-02),
+   gleicher Aufbau wie Startseite und Einsatzleiter. Die ID ist neu (fw<Zeit>), darum wird nichts überschrieben. */
+async function publish(e) {
+  if (!e || !e.t || (window.FWDemo && (FWDemo.on || FWDemo.mods))) return;
+  try {
+    const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    const [appM, Au, F] = await Promise.all([import(V + 'firebase-app.js'), import(V + 'firebase-auth.js'), import(V + 'firebase-firestore.js')]);
+    const app = appM.getApps().find(a => { const u = Au.getAuth(a).currentUser; return u && !u.isAnonymous; }); if (!app) return;
+    await F.setDoc(F.doc(F.getFirestore(app), 'el_einsaetze', 'fw' + e.t), { bez: e.bez, adr: e.adr || '', el: e.el || '', lat: e.lat ?? null, lng: e.lng ?? null, t: e.t, fw: 'fw-' + e.t, stufe: '', closed: false, ticks: {}, extra: [], hidden: [], created: Date.now(), by: e.quelle || 'App' }, { merge: true });
+  } catch (x) {}
+}
+
 window.FWForm = {
-  read, write,
+  read, write, publish,
   async open(o) {
     opts = o || {}; if (!dlg) build();
     const f = dlg.querySelector('form'), q = s => dlg.querySelector(s), A = read();

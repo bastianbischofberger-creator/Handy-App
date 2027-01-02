@@ -218,7 +218,8 @@ $('#bSave').onclick = () => {
   const name = prompt('Name der Strecke', cur ? (SAVED.find(s => s.id === cur) || {}).name : 'Wassertransport ' + dmy(Date.now()));
   if (name == null) return;
   const rec = { id: cur || Date.now().toString(36), name: name.trim() || 'Strecke', t: Date.now(), pts: PTS.map(p => [p.lat, p.lng]), inp: { ...I }, prof: PROF, z: map.getZoom(), c: map.getCenter() };
-  SAVED = [rec, ...SAVED.filter(s => s.id !== rec.id)].slice(0, 40); store('wasser-strecken', SAVED); cur = rec.id; renderRes(); msg('Strecke gespeichert.');
+  SAVED = [rec, ...SAVED.filter(s => s.id !== rec.id)].slice(0, 40); store('wasser-strecken', SAVED); cur = rec.id; renderRes(); sendStrecke(rec);
+  msg(NET ? 'Strecke gespeichert – auf allen Geräten.' : 'Strecke nur auf diesem Gerät gespeichert (nicht angemeldet).');
 };
 function renderSaved() {
   $('#saved').innerHTML = SAVED.length ? SAVED.map(s => `<li><div data-open="${s.id}"><b>${esc(s.name)}</b><small>${dmy(s.t)} · ${m0(s.inp.q)} l/min · ${s.inp.leitungen} Leitung${s.inp.leitungen > 1 ? 'en' : ''}</small></div><button class="ghost" data-del="${s.id}">Löschen</button></li>`).join('')
@@ -226,7 +227,7 @@ function renderSaved() {
 }
 $('#saved').addEventListener('click', e => {
   const o = e.target.closest('[data-open]'), d = e.target.closest('[data-del]');
-  if (d && confirm('Strecke löschen?')) { SAVED = SAVED.filter(s => s.id !== d.dataset.del); store('wasser-strecken', SAVED); renderSaved(); }
+  if (d && confirm('Strecke löschen?')) { SAVED = SAVED.filter(s => s.id !== d.dataset.del); store('wasser-strecken', SAVED); renderSaved(); wegStrecke(d.dataset.del); }
   if (o) { const s = SAVED.find(x => x.id === o.dataset.open); cur = s.id; I = { ...I, ...s.inp }; PTS = s.pts.map(([a, b]) => L.latLng(a, b)); go('map'); changed(); PROF = s.prof;
     map.setView(s.c, s.z); if (PROF) run(); }
 });
@@ -299,9 +300,53 @@ $('#bPSave').onclick = () => {
   P = { schlauch: { name: $('#sN').value.trim() || 'Schlauch', laenge: n('sLen'), refVerlust: n('sV'), refQ: n('sQ') }, pumpen: clone(EP),
     minDruck: n('sMin'), zielDruck: n('sZ'), maxDruck: n('sMax'), hoehe: n('sH'), reserve: n('sRes'),
     pendel: { tank: n('sPT'), fuellen: n('sPF'), entleeren: n('sPE'), tempo: n('sPV'), ruest: n('sPR') } };
-  store('wasser-param', P); I.zielDruck = null; msg('Parameter gespeichert.'); go('dash');
+  store('wasser-param', P); sendParam(); I.zielDruck = null; msg(NET ? 'Parameter gespeichert – gelten auf allen Geräten.' : 'Parameter gespeichert.'); go('dash');
 };
-$('#bPReset').onclick = () => { if (confirm('Alle Parameter auf die Standardwerte zurücksetzen?')) { P = clone(WT.DEFAULTS); store('wasser-param', P); fillParam(); msg('Standardwerte geladen.'); } };
+$('#bPReset').onclick = () => { if (confirm('Alle Parameter auf die Standardwerte zurücksetzen?')) { P = clone(WT.DEFAULTS); store('wasser-param', P); sendParam(); fillParam(); msg('Standardwerte geladen.'); } };
+
+/* ---------- Auf allen Geräten gleich (Bastian 2027-01-02) ----------
+   config/wasser { param: JSON, ids: { <Strecke>: Zeit | 0 = gelöscht } }, jede Strecke in config/wasser-s-<id> { d: JSON }.
+   Auf dem Gerät bleibt eine Kopie (für ohne Netz); «wasser-neu» merkt Strecken, die noch nie beim Server waren. */
+let NET = null;
+const fehl = () => msg('Nicht geteilt – Verbindung prüfen');
+const dRef = id => NET.F.doc(NET.fs, 'config', id);
+function sendStrecke(rec) {
+  if (!NET) { store('wasser-neu', [...new Set([...load('wasser-neu', []), rec.id])]); return; }
+  NET.F.setDoc(dRef('wasser-s-' + rec.id), { d: JSON.stringify(rec), t: rec.t }).catch(fehl);
+  NET.F.setDoc(dRef('wasser'), { ids: { [rec.id]: rec.t } }, { merge: true }).catch(fehl);
+}
+function wegStrecke(id) {
+  if (!NET) { store('wasser-weg', [...new Set([...load('wasser-weg', []), id])]); return; }
+  NET.F.deleteDoc(dRef('wasser-s-' + id)).catch(fehl);
+  NET.F.setDoc(dRef('wasser'), { ids: { [id]: 0 } }, { merge: true }).catch(fehl);
+}
+function sendParam() { if (NET) NET.F.setDoc(dRef('wasser'), { param: JSON.stringify(P) }, { merge: true }).catch(fehl); }
+let erstes = true;
+async function vomServer(v, server) {
+  if (v.param) { try { P = Object.assign(clone(WT.DEFAULTS), JSON.parse(v.param)); store('wasser-param', P); } catch (e) {} }
+  const ids = v.ids || {};
+  if (erstes && server) {   // einmalig: was bisher nur auf diesem Gerät lag, hochladen
+    erstes = false;
+    if (!v.param && localStorage.getItem('wasser-param')) sendParam();
+    for (const id of load('wasser-weg', [])) wegStrecke(id);
+    const neu = load('wasser-neu', []), alt = !localStorage.getItem('wasser-geteilt');
+    for (const s of SAVED) if (neu.includes(s.id) || (alt && !(s.id in ids))) { sendStrecke(s); ids[s.id] = s.t; }
+    for (const id of load('wasser-weg', [])) ids[id] = 0;
+    store('wasser-neu', []); store('wasser-weg', []); store('wasser-geteilt', 1);
+  }
+  SAVED = SAVED.filter(s => ids[s.id] !== 0);
+  for (const [id, t] of Object.entries(ids)) {
+    const hier = SAVED.find(s => s.id === id);
+    if (!t || (hier && hier.t >= t)) continue;
+    try { const d = await NET.F.getDoc(dRef('wasser-s-' + id)); if (!d.exists()) continue; const rec = JSON.parse(d.data().d); SAVED = [rec, ...SAVED.filter(s => s.id !== id)]; } catch (e) {}
+  }
+  SAVED = SAVED.sort((a, b) => b.t - a.t).slice(0, 40); store('wasser-strecken', SAVED);
+  if (view === 'dash') renderSaved();
+}
+FWGeteilt.start((window.FW_CONFIG || {}).firebase, (F, fs) => {
+  NET = { F, fs };
+  F.onSnapshot(F.doc(fs, 'config', 'wasser'), { includeMetadataChanges: true }, d => { if (d.metadata.fromCache && !d.exists()) return; vomServer(d.exists() ? d.data() : {}, !d.metadata.fromCache); }, () => {});
+});
 
 go('dash');
 /* Logo: in einer Unterseite → Dashboard, im Dashboard → Startseite */

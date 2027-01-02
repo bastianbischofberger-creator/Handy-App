@@ -1,7 +1,8 @@
 /* Feld «Gefahrgut» im Chemiewehr-Dashboard (Bastian 2026-12-26: «direkt eine UN-Nummer eingeben und den Stoff nachschlagen»;
    Absperrung, Meldung, Kontakte braucht er hier nicht). Orange Tafel wie in der App Gefahrgut: oben Gefahrnummer, unten UN-Nummer.
    Bedeutung der Gefahrnummer aus shared/fwadr.js, Stoff zur UN-Nummer aus shared/un-liste.js (fest gespeichert, auch offline;
-   Bastian 2026-12-26). Eingabe bleibt auf dem Gerät (localStorage cw-tafel). */
+   Bastian 2026-12-26). Seit 2027-01-02 ist die Tafel zum laufenden Einsatz auf allen Geräten gleich
+   (journale/{Einsatz}/lage/gefahrgut.tf, gleich wie in der App Gefahrgut); ohne Einsatz bleibt sie auf diesem Gerät. */
 (function () {
 'use strict';
 const $ = s => document.querySelector(s);
@@ -46,8 +47,30 @@ function zeig() {
   $('#cgStand').textContent = LI ? `Stoffliste ${LI.stand} · ${LI.n} UN-Nummern` : '';
   if (u.length === 4 && !LI) liste().then(l => { if (l) zeig(); });
 }
-gn.addEventListener('input', zeig); un.addEventListener('input', zeig);
-bx.addEventListener('click', () => { T.x = !T.x; zeig(); });
+let NET = null, EID = null, unG = null, warte = 0;
+function senden() {
+  clearTimeout(warte); warte = setTimeout(() => { if (NET && EID) NET.F.setDoc(NET.F.doc(NET.fs, 'journale', EID, 'lage', 'gefahrgut'), { tf: { gn: T.gn || '', un: T.un || '', x: !!T.x }, t: Date.now() }, { mergeFields: ['tf.gn', 'tf.un', 'tf.x', 't'] }).catch(() => {}); }, 500);
+}
+const merkEin = id => { try { localStorage.setItem('cw-tafel-ein', id || ''); } catch (e) {} };
+function einsatz(id) {
+  if (id === EID) return;
+  if (unG) { unG(); unG = null; }
+  let vorher = ''; try { vorher = localStorage.getItem('cw-tafel-ein') || ''; } catch (e) {}
+  EID = id; if (!id) return;
+  if (vorher && vorher !== id) { gn.value = ''; un.value = ''; T.x = false; zeig(); }   // neuer Einsatz: leere Tafel
+  merkEin(id);
+  let erstes = true;
+  unG = NET.F.onSnapshot(NET.F.doc(NET.fs, 'journale', id, 'lage', 'gefahrgut'), { includeMetadataChanges: true }, d => {
+    if (d.metadata.fromCache && !d.exists()) return;
+    const v = d.exists() ? d.data().tf : null;
+    if (v) { if (document.activeElement !== gn && document.activeElement !== un) { gn.value = v.gn || ''; un.value = v.un || ''; T.x = !!v.x; zeig(); } }
+    else if (erstes && !vorher && (T.gn || T.un)) senden();
+    if (!d.metadata.fromCache) erstes = false;
+  }, () => {});
+}
+gn.addEventListener('input', () => { zeig(); senden(); }); un.addEventListener('input', () => { zeig(); senden(); });
+bx.addEventListener('click', () => { T.x = !T.x; zeig(); senden(); });
+if (window.FWGeteilt) FWGeteilt.start((window.FW_CONFIG || {}).firebase, (F, fs) => { NET = { F, fs }; if (window.FWEinsatz) FWEinsatz.folge(F, fs, einsatz); });
 $('#cgSuch').addEventListener('click', () => { if (T.un.length === 4) window.open('https://www.google.com/search?q=' + encodeURIComponent('UN ' + T.un + ' Gefahrgut Stoff ERICard'), '_blank', 'noopener'); });
 zeig();
 })();
