@@ -1,6 +1,6 @@
 {
-  "name": "Zeit- und Schichtplanung FW RTL",
-  "short_name": "Zeitplanung",
+  "name": "Wach-/Zeitplan FW RTL",
+  "short_name": "Wach-/Zeitplan",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

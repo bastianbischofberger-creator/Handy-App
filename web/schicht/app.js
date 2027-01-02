@@ -540,7 +540,7 @@ function syncAll() {
    Nicht bei zentral geschlossenen/archivierten Einsätzen. */
 const who = () => { let z = null; try { z = window.FWZugriff && FWZugriff.read(); } catch (e) {}
   if (z) { const rolle = z.admin ? 'Administrator' : (z.rolle || ''), name = (z.name || '').trim(), r = (name && name !== rolle ? (rolle ? rolle + ' (' + name + ')' : name) : rolle); if (r) return r; }
-  return cloud.user && cloud.user.email ? cloud.user.email.split('@')[0] : 'Schichtplanung'; };
+  return cloud.user && cloud.user.email ? cloud.user.email.split('@')[0] : 'Wach-/Zeitplan'; };
 const jrAm = {};
 async function journalEintrag(id) {
   const p = DB.plaene[id], E = p && p.einsatz; if (!E || !E.t || p.jr || !cloud.user || jrAm[id]) return;
@@ -553,7 +553,7 @@ async function journalEintrag(id) {
     // Journal des Einsatzes anlegen, falls es noch keines gibt (wie Einsatzleiter/Alarmstufe)
     try { const d = await Promise.race([F.getDoc(ref), new Promise((_, r) => setTimeout(() => r(new Error('t')), 6000))]);
       if (!d.exists()) await F.setDoc(ref, { title: E.bez, ort: p.ort || '', el: '', fu: '', start: E.t, end: null, closed: false, createdBy: who(), fw: 'fw-' + E.t }, { merge: true }); } catch (e) {}
-    await F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Schichtplanung', created: t });
+    await F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Wach-/Zeitplan', created: t });
     p.jr = Date.now(); save(); cloudMeta(id);
   } catch (e) { fail(e); } finally { delete jrAm[id]; }
 }
@@ -561,7 +561,7 @@ async function journalEintrag(id) {
 async function jNotiz(id, p, art, text) {
   const jid = eidVon(p); if (!jid || !cloud.user) return; const { F, fs } = cloud, t = Date.now(), eid = `sp-${id}-${art}`;
   const J = await Promise.race([F.getDoc(F.doc(fs, 'journale', jid)).then(d => d.exists() ? d.data() : null), new Promise(r => setTimeout(() => r({}), 4000))]).catch(() => ({})); if (!J || J.closed) return;
-  F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Schichtplanung', created: t }).catch(fail);
+  F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', eid), { id: eid, t, text, src: 'schicht', who: who(), dev: 'Wach-/Zeitplan', created: t }).catch(fail);
 }
 /* Plan abschliessen (Bastian 2026-12-29: «sobald Plan abgeschlossen, Journaleintrag»): schliesst auch das Eintragen per QR, wieder öffnen ist möglich */
 function fertig(v) { needLogin(() => {

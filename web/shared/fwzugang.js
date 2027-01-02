@@ -73,7 +73,7 @@ const KURZ = {
   funk: 'Funkkanäle (Polycom, Florian-Funk) nachschauen und eintragen.',
   fahrtenbuch: 'Fahrten pro Fahrzeug erfassen (auch per QR im Fahrzeug), Auswertungen.',
   material: 'Schäden und Verluste an Material melden (per QR), QR-Etiketten drucken.',
-  schicht: 'Zeitachse für den Einsatz und Brandwachen planen.',
+  schicht: 'Zeitplan für den Einsatz und Brandwachen planen.',
   schaden: 'Schaden erfassen und melden.',
   wasser: 'Wassertransport planen und berechnen.',
   maschinist: 'Handy im Fahrzeug: Status melden, Beladeplan, Checklisten, Navi.',

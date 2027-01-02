@@ -1,4 +1,4 @@
-/* Zeitachse – Teil der App «Zeit- und Schichtplanung» (Bastian 2027-01-02, Vorlage «2.3 Zeitplanung»: Zeitachse mit Zeilen «WAS»,
+/* Zeitachse – Teil der App «Wach-/Zeitplan» (Bastian 2027-01-02, Vorlage «2.3 Zeitplanung»: Zeitachse mit Zeilen «WAS»,
    getrennt nach Intern (Stab) und Extern (Formationen, Partner), mögliche Fixpunkte).
 
    Grundsatz: nichts doppelt erfassen. Auf der Zeitachse erscheint von selbst, was schon eine Uhrzeit hat:
@@ -21,7 +21,7 @@
    Der Einsatzleiter gibt den Einsatz vor (fw-einsatz): ist einer offen, zeigt die Zeitachse ihn.
 
    Zeitraum (Bastian): ab Einsatzstart 12 Stunden, «＋ 12 Std.» erweitert um jeweils 12 Stunden (für alle Geräte gleich).
-   Recht: App «Zeit- und Schichtplanung» › «Zeitachse bearbeiten» (eigenes Häkchen, Bastian 2027-01-02). Ansehen = App öffnen. */
+   Recht: App «Wach-/Zeitplan» › «Zeitachse bearbeiten» (eigenes Häkchen, Bastian 2027-01-02). Ansehen = App öffnen. */
 (function () {
 'use strict';
 const { esc, hm, dm, pad } = window.SP;
@@ -188,9 +188,9 @@ function render() {
   const A = startVon(), h = stunden(), B = A + h * H, now = Date.now();
   const bez = S.E ? S.E.bez : S.anl.bez, start = S.E ? S.E.t : S.anl.t;
   kopf.innerHTML = `<div class="zk"><div><h2>${esc(bez)}</h2><span class="mute">${S.E ? 'Einsatz' : 'Anlass ohne Einsatz'} · Start ${dm(start)} ${hm(start)} · sichtbar ${h} Std. bis ${dm(B)} ${hm(B)}${zu() ? ' · <b>Einsatz geschlossen (nur ansehen)</b>' : ''}</span></div>
-    <div class="btns">${mayEdit() ? '<button type="button" class="pri" id="zNeu">＋ Pendenz</button>' : ''}${mayEdit() || (!S.E && darf()) ? `<button type="button" id="zMehr" title="Zeitachse um 12 Stunden verlängern">＋ 12 Std.</button>` : ''}
+    <div class="btns">${mayEdit() ? '<button type="button" class="pri" id="zNeu">＋ Pendenz</button>' : ''}${mayEdit() || (!S.E && darf()) ? `<button type="button" id="zMehr" title="Zeitplan um 12 Stunden verlängern">＋ 12 Std.</button>` : ''}
     ${!S.E ? '<button type="button" id="zListe">← Alle Anlässe</button>' + (darf() && c.user ? '<button type="button" class="ghost" id="zAnlDel">Anlass löschen</button>' : '') : ''}</div></div>
-    ${!c.user ? '<p class="zhin">Für die Zeitachse bitte anmelden (gleiches Konto wie auf der Startseite). <button type="button" id="zLogin">Anmelden</button></p>' : !darf() ? '<p class="zhin">Nur ansehen: Pendenzen hier eintragen braucht das Recht «Zeitachse bearbeiten».</p>' : ''}`;
+    ${!c.user ? '<p class="zhin">Für den Zeitplan bitte anmelden (gleiches Konto wie auf der Startseite). <button type="button" id="zLogin">Anmelden</button></p>' : !darf() ? '<p class="zhin">Nur ansehen: Pendenzen hier eintragen braucht das Recht «Zeitplan bearbeiten».</p>' : ''}`;
   const P = punkte(A, B), SL = schichten(A, B), RH = S.E ? rhythmus(A, B) : null, [la, ln] = ort();
   // Nacht: dunkle Streifen zwischen Sonnenunter- und -aufgang
   const nacht = [], sonnen = [];
@@ -243,7 +243,7 @@ function balkenOben(w) {
 }
 function listeHtml() {
   const L = Object.entries(S.anlList).filter(([, a]) => a && a.bez).sort((a, b) => b[1].t - a[1].t), c = X().cloud;
-  return `<div style="padding:0 16px 6px"><h2>Zeitachse</h2><p class="mute" style="margin:0 0 12px">Im Moment ist kein Einsatz offen. Sobald der Einsatzleiter einen Einsatz eröffnet, zeigt die Zeitachse diesen von selbst.
+  return `<div style="padding:0 16px 6px"><h2>Zeitplan</h2><p class="mute" style="margin:0 0 12px">Im Moment ist kein Einsatz offen. Sobald der Einsatzleiter einen Einsatz eröffnet, zeigt der Zeitplan diesen von selbst.
     Ohne Einsatz kann man hier einen Anlass planen, zum Beispiel einen Grossanlass.</p>
     ${!c.user ? '<p class="zhin">Bitte zuerst anmelden. <button type="button" id="zLogin">Anmelden</button></p>' : ''}
     <div class="dash">${darf() && c.user ? '<button type="button" class="tile new" id="zAnlNeu"><b>＋ Neuer Anlass</b><span class="mute">Bezeichnung, Ort und Startzeit</span></button>' : ''}
@@ -269,7 +269,7 @@ function mehr() {
   const c = X().cloud; if (!c.user) return X().needLogin(mehr);
   const h = stunden() + 12; S.meta = { ...S.meta, h };
   c.F.setDoc(c.F.doc(c.fs, 'journale', S.key, 'zeitplan', 'meta'), { h, upd: Date.now() }, { merge: true }).catch(fail);
-  lastSig = ''; render(); X().msg(`Zeitachse zeigt jetzt ${h} Stunden.`);
+  lastSig = ''; render(); X().msg(`Zeitplan zeigt jetzt ${h} Stunden.`);
 }
 
 /* Journal des Einsatzes (nicht bei Anlässen, nicht bei geschlossenem Einsatz) */
@@ -277,7 +277,7 @@ async function journal(id, text, t) {
   if (!S.E || zu() || !angemeldet()) return; const { F, fs } = X().cloud, jid = S.key, E = S.E;
   try {
     if (!S.jr) await F.setDoc(F.doc(fs, 'journale', jid), { title: E.bez, ort: E.adr || '', el: '', fu: '', start: E.t, end: null, closed: false, createdBy: X().who(), fw: 'fw-' + E.t }, { merge: true });
-    await F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', id), { id, t, text, src: 'pendenz', who: X().who(), dev: 'Zeit- und Schichtplanung', created: t });
+    await F.setDoc(F.doc(fs, 'journale', jid, 'eintraege', id), { id, t, text, src: 'pendenz', who: X().who(), dev: 'Wach-/Zeitplan', created: t });
   } catch (e) { fail(e); }
 }
 const pzRef = id => { const { F, fs } = X().cloud; return F.doc(fs, 'journale', S.key, 'pendenzen', id); };

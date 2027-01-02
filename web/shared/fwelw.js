@@ -22,7 +22,7 @@
     { id: 'journal', name: 'Journal', info: 'Die neusten Einträge, Prio-Meldungen gelb.', std: true },
     { id: 'jprio', name: 'Journal: nur Prio-Meldungen', info: 'Statt dem ganzen Journal nur die Prio-Meldungen («!»).', std: false },
     { id: 'qrbilder', name: 'QR-Code: Bilder hochladen', info: 'AdF scannen den Code mit dem Handy und laden Fotos in diesen Einsatz (App «Einsatzbilder»). Nur sichtbar, solange das Hochladen offen ist.', std: true },
-    { id: 'qrwache', name: 'QR-Code: Brandwache', info: 'AdF scannen den Code und tragen sich selbst in den Schichtplan ein (App «Zeit- und Schichtplanung»). Nur sichtbar, solange das Eintragen offen ist.', std: false },
+    { id: 'qrwache', name: 'QR-Code: Brandwache', info: 'AdF scannen den Code und tragen sich selbst in den Schichtplan ein (App «Wach-/Zeitplan»). Nur sichtbar, solange das Eintragen offen ist.', std: false },
     { id: 'wetter', name: 'Wind und Wetter', info: 'Wind (Richtung, Stärke, Böen), Temperatur, Niederschlag am Einsatzort.', std: true }
   ];
   /* Zentrale Steuerung (Bastian 2026-12-23): die FU zeigt Standardanzeige, einen Rapport oder EIN Feld gross.
