@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.64.0';
+const VERSION = '1.66.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -1342,6 +1342,7 @@ function openEd(id) {
   if (x && P) for (const k of ['vorname', 'name', 'grad', 'nr', 'fkt']) f.elements[k].value = x[k] || '';
   if (P) edGr();
   if (P) { f.elements.tel.value = x && S.tel && S.tel[x.id] ? FWTel.fmt(S.tel[x.id]) : ''; f.elements.tel.disabled = !S.tel; }
+  f.elements.kurz.value = (x && !P && x.kurz) || '';
   if (x && !P) { f.elements.mname.value = x.name || ''; f.elements.typ.value = x.typ || ''; f.elements.info.value = x.info || ''; f.elements.mail.value = x.mail || ''; }
   // Weitere Mittel: «Typ» = Gruppe (Vorschläge), Name z. B. «Feuerwehr Rorschach»
   const X = S.tab === 'partner'; $('#edTypL').textContent = X ? 'Gruppe' : 'Typ / Gattung';
@@ -1352,7 +1353,7 @@ function openEd(id) {
   if (FZ) {
     const z = (x && x.fz) || {}; for (const k of [...FZN, ...FZI, ...FZT]) f.elements['fz_' + k].value = z[k] !== undefined ? String(z[k]) : '';
     S.edit.bildAlt = ''; S.edit.bildLaedt = !!(x && x.bild); fzPrev();
-    bpOpen(x); S.edit.sym = (x && x.sym) || ''; symZeigen();
+    bpOpen(x); S.edit.sym = (x && x.sym) || ''; symZeigen(); kurzZeigen();
     if (x && x.bild) fzBildHolen(x.id, x.bild).then(d => { if (!S.edit || S.edit.id !== x.id) return; S.edit.bildAlt = d; S.edit.bildLaedt = false; fzPrev(); });
   }
   $('#dEd').showModal(); setTimeout(() => (P ? f.elements.vorname : f.elements.mname).focus(), 50);
@@ -1396,6 +1397,8 @@ $('#fEd').addEventListener('submit', e => {
     if (!o.name) { e.preventDefault(); $('#edErr').textContent = 'Bitte einen Namen eingeben.'; return; }
     if (E.tab === 'fahrzeuge') {
       const r = fzLesen(f); if (r.bad.length) { e.preventDefault(); const N = { l: 'Länge', b: 'Breite', h: 'Höhe', t: 'Gesamtgewicht', s: 'Sitzplätze', w: 'Wassertank', sm: 'Schaummittel', j: 'Jahrgang' }; $('#edErr').style.color = ''; $('#edErr').textContent = 'Bitte prüfen: ' + r.bad.map(k => N[k]).join(', ') + ' (nur Zahlen, z. B. 3.3).'; return; }
+      o.kurz = f.kurz.value.trim().slice(0, 8);
+      if (!o.kurz) { e.preventDefault(); $('#edErr').style.color = ''; $('#edErr').textContent = 'Bitte die Abkürzung eintragen (steht in der Lageskizze auf dem Fahrzeug).'; f.kurz.focus(); return; }
       o.fz = r.z; o.sym = window.FWFzSym && FWFzSym.gibt(E.sym) ? E.sym : '';
       E.bpF = bpFertig(E); o.bp = bpSauber(E.bpF.bp);
     }
@@ -1422,6 +1425,12 @@ function telSetzen(id, v) {
   const t = FWTel.norm(v) ? FWTel.fmt(v) : ''; if (!S.tel || (S.tel[id] || '') === t) return;
   S.tel = { ...S.tel, [id]: t }; F.setDoc(F.doc(fs, 'config', 'telefone'), { nr: { [id]: t }, upd: Date.now(), by: S.user.email }, { merge: true }).catch(fail);
 }
+// Vorschau: so steht das Fahrzeug mit seiner Abkürzung in der Lageskizze
+function kurzZeigen() {
+  const w = $('#kurzPrev'), k = $('#fEd').elements.kurz.value.trim(), L = window.LAGE_TYPEN; if (!w) return;
+  w.innerHTML = k && L ? lkVorschau(L.vehicle('x', k, esc(k))) : '';
+}
+$('#fEd').elements.kurz.addEventListener('input', kurzZeigen);
 /* Symbol auf der Karte der georteten Fahrzeuge (Bastian 2026-12-28, Variante B): leer = passend zu Name/Typ (FWFzSym.vorgabe) */
 function symZeigen() {
   const w = $('#symWahl'); if (!w || !window.FWFzSym || !S.edit) return;
@@ -2168,12 +2177,13 @@ function renderLk() {
   // Fahrzeuge der Grunddaten: pro Fahrzeug eine Signatur; ohne Zuordnung blinkt die Zeile
   const fzL = lkFahrzeuge();
   const fzOpt = f => [['', '– Signatur wählen –']].concat((LT() ? LT().SIGN_TYPES.filter(t => t.vehicle) : []).map(t => [t.id, 'Signatur ' + t.name]),
-    E.eig.filter(x => x.fz).map(x => [x.id, 'Bild ' + x.name]), [['name', 'Fahrzeugsymbol mit dem Namen']])
+    E.eig.filter(x => x.fz).map(x => [x.id, 'Bild ' + x.name]), [['name', f.k ? `Abkürzung «${f.k}»` : 'Fahrzeugsymbol mit dem Namen']])
     .filter(([v]) => v || !f.s).concat(FWLageCfg.FZ_GRUND.map(g => [g.id, g.kurz + ' – ' + g.name])).map(([v, n]) => `<option value="${esc(v)}"${f.s === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
-  const fzText = f => { const g = FWLageCfg.FZ_GRUND.find(y => y.id === f.s); return g ? g.kurz : f.s === 'name' ? f.name : ''; };
-  const fzZeilen = fzL.map(f => { const x = fzText(f), t = x && LT() ? LT().vehicle('x', x, esc(x)) : f.s ? lkTyp(f.s) : null;
+  const fzText = f => { const g = FWLageCfg.FZ_GRUND.find(y => y.id === f.s); return g ? g.kurz : f.s === 'name' ? f.k || f.name : ''; };
+  const fzZeilen = fzL.map(f => { const x = fzText(f), z = LT() ? FWLageCfg.fzSvg(f.s, LT().SIGN_BLUE) : '';
+    const t = z ? { sign: true, w: 72, h: 32, svg: z } : x && LT() ? LT().vehicle('x', x, esc(x)) : f.s ? lkTyp(f.s) : null;
     return `<li data-l="fz" data-id="${esc(f.id)}" class="${f.aus ? 'aus' : ''}${f.s || f.aus ? '' : ' fzneu'}"><span class="lkp">${t ? lkVorschau(t) : '<b aria-hidden="true">?</b>'}</span>${chk(f.aus, f.name)}<b class="fzn">${esc(f.name)}</b><select data-lk="fzs" aria-label="Signatur für ${esc(f.name)}">${fzOpt(f)}</select>`
-      + (f.s ? '' : '<p class="lkm">Noch keine Signatur zugeordnet.</p>') + '</li>'; }).join('')
+      + (f.s ? '' : '<p class="lkm">Noch keine Signatur: beim Fahrzeug (Grunddaten) die Abkürzung eintragen oder hier wählen.</p>') + '</li>'; }).join('')
     + E.eig.filter(x => x.fz).map(x => `<li data-l="sig" data-id="${esc(x.id)}"><span class="lkp">${lkVorschau(LT() && LT().eigen(x))}</span><input type="text" data-lk="name" maxlength="40" value="${esc(x.name)}" aria-label="Name des Bildes ${esc(x.name)}"><button type="button" class="danger" data-lk="del">Bild entfernen</button></li>`).join('')
     + '<li><button type="button" class="btn" data-lk="neu" data-fz="1">＋ Eigene Fahrzeug-Signatur (Bild)</button></li>';
   const fzTeil = fzL.length

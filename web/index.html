@@ -397,7 +397,7 @@
   <script src="shared/lagetypen.js?v=7"></script>
   <script src="shared/fwlksync.js?v=1"></script>
   <script src="shared/fwstamm.js?v=10"></script>
-  <script src="shared/fwlagecfg.js?v=4"></script>
+  <script src="shared/fwlagecfg.js?v=6"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=4"></script>
 <script src="shared/fwwerk.js?v=6"></script>
@@ -587,9 +587,16 @@
     // Die Auswahl «Fahrzeuge» folgt Einstellungen › Fahrzeuge; welche Signatur gilt, steht in config/lagekarte.fzm.
     let stamm = LKC_ON && window.FWStamm ? FWStamm.read() : null;
     // Fahrzeugsymbol mit dem Namen als kleines Bild: reist wie eine eigene Signatur mit (Einsatzleiter, ELW, Archiv, PDF)
-    function fzNamenBild(name) {
+    function fzNamenBild(name, zeichnung) {
       const cv = document.createElement('canvas'); cv.width = 144; cv.height = 64;
       const c = cv.getContext('2d'); c.scale(2, 2);
+      if (zeichnung) {
+        const form = new Path2D(zeichnung.form);
+        c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = LAGE_TYPEN.SIGN_BLUE;
+        c.fillStyle = '#fff'; c.fill(form); c.stroke(form);
+        c.fillStyle = LAGE_TYPEN.SIGN_BLUE; c.fill(new Path2D(zeichnung.voll));
+        return cv.toDataURL('image/png');
+      }
       c.fillStyle = '#fff'; c.fillRect(1.5, 1.5, 69, 29);
       c.strokeStyle = LAGE_TYPEN.SIGN_BLUE; c.lineWidth = 3; c.strokeRect(1.5, 1.5, 69, 29);
       c.beginPath(); c.moveTo(54, 1.5); c.lineTo(54, 30.5); c.stroke();
@@ -606,9 +613,9 @@
         let t = f.s && f.s !== 'name' ? SIGN_TYPES.find((x) => x.id === f.s) : null;
         if (!t) {
           // Grundauswahl: Symbol mit dem Kürzel, sonst mit dem Namen des Fahrzeugs
-          const g = FWLageCfg.FZ_GRUND.find((y) => y.id === f.s), text = g ? g.kurz : f.name;
-          const id = 'eig_fz' + f.id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 26), key = id + '|' + f.name + '|' + text;
-          const neu = fzCache[key] || (fzCache[key] = LAGE_TYPEN.eigen({ id, name: f.name, img: fzNamenBild(text), w: 72, h: 32, fz: true }));
+          const g = FWLageCfg.FZ_GRUND.find((y) => y.id === f.s), text = g ? g.kurz : (f.s === 'name' && f.k) || f.name;
+          const id = 'eig_fz' + f.id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 26), key = id + '|' + f.name + '|' + f.s + '|' + text;
+          const neu = fzCache[key] || (fzCache[key] = LAGE_TYPEN.eigen({ id, name: f.name, img: fzNamenBild(text, FWLageCfg.FZ_BILD[f.s]), w: 72, h: 32, fz: true }));
           t = regEigen(Object.assign({}, neu), false);
           if (t) t.hidden = true;   // nur über das Fahrzeug wählbar
         }
