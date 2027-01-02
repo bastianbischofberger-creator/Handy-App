@@ -73,7 +73,8 @@
     .favStar { position: absolute; top: 0; right: 0; z-index: 2; width: 34px; height: 34px; border: 0; background: none; padding: 0; font-size: 20px; line-height: 34px; color: #9aa3ad; }
     .favStar.on { color: #F9A825; }
     .menuFav { position: relative; display: flex; flex-direction: column; }
-    .menuFav .favStar { width: 56px; height: 100%; font-size: 24px; }
+    .menuFav .favStar { left: 0; right: auto; width: 56px; height: 100%; font-size: 24px; }
+    .menu .menuFav > .menuItem { padding-left: 56px; }
     /* Seite selbst nie zoomen (nur die Karte): sonst vergrössert ein Zwei-Finger-Griff unten die ganze Ansicht */
     body { touch-action: pan-x pan-y; }
     .colors { display: flex; gap: 8px; justify-content: space-between; }
