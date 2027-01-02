@@ -395,6 +395,7 @@
   <script src="vendor/leaflet-rotate/leaflet-rotate.js"></script>
   <script src="vendor/qrcode-generator/qrcode.js"></script>
   <script src="shared/lagetypen.js?v=7"></script>
+  <script src="shared/fwlksync.js?v=1"></script>
   <script src="shared/fwlagecfg.js?v=2"></script>
 <script src="shared/fwfzsym.js?v=1"></script>
 <script src="shared/fwortkarte.js?v=4"></script>
@@ -1860,7 +1861,7 @@
         plusBtn.setAttribute('aria-label', 'Einfügen');
         const clearBtn = button('', 'danger icon', () => {
           if (!countOf(drawing)) return;
-          dialog('Alles löschen?', 'Alle Absprachepunkte, Signaturen, ' + (CFG.privat ? 'Fahrzeuge, Personen' : 'Fahrzeuge') + ', Zonen, Fassaden, Texte, Zeichnungen' + (CFG.privat ? ', Radius-Kreise' : ', Gefahrenradien, Messungen') + ' und die Adress-Nadel werden entfernt.', [
+          dialog('Alles löschen?', 'Alle Absprachepunkte, Signaturen, ' + (CFG.privat ? 'Fahrzeuge, Personen' : 'Fahrzeuge') + ', Zonen, Fassaden, Texte, Zeichnungen' + (CFG.privat ? ', Radius-Kreise' : ', Gefahrenradien, Messungen') + ' und die Adress-Nadel werden entfernt.' + (lkSync && einsatzSkizze() && einsatzSkizze().sk.id === activeId ? ' Das gilt für die Einsatz-Skizze auf allen Geräten.' : ''), [
             { label: 'Abbrechen' },
             { label: 'Alles löschen', danger: true, onClick: () => { drawing = { symbols: [], lines: [] }; save(); renderDrawing(); } },
           ]);
@@ -4293,7 +4294,7 @@
         { label: 'Abbrechen' },
         { label: 'Löschen', danger: true, onClick: () => {
           sketches = sketches.filter((x) => x.id !== id);
-          try { localStorage.removeItem(SK(id)); } catch (e) {}
+          try { localStorage.removeItem(SK(id)); localStorage.removeItem(SK(id) + '.basis'); } catch (e) {}
           if (activeId === id) { activeId = null; drawing = { symbols: [], lines: [] }; try { localStorage.setItem(STORAGE_KEY, JSON.stringify(drawing)); } catch (e) {} renderDrawing(); }
           saveIndex(); renderDash();
         } },
@@ -4407,9 +4408,69 @@
       const d = sk.id === activeId && !viewOnly && !printOnly ? drawing : lsGet(SK(sk.id), null);
       return d ? { FW, sk, d } : null;
     }
+    // ---------- Gleiche Skizze auf allen Geräten (shared/fwlksync.js) ----------
+    // Im Demo bleibt alles auf dem Gerät: dort wird nur gesendet wie bisher.
+    let lkSync = null, zeigerUnten = 0;
+    document.addEventListener('pointerdown', () => { zeigerUnten = Date.now(); }, true);
+    ['pointerup', 'pointercancel'].forEach((n) => document.addEventListener(n, () => { zeigerUnten = 0; }, true));
+    const basisKey = (id) => SK(id) + '.basis';
+    const einsatzSkizze = () => { const FW = fwRead(); if (!FW || fwZu('fw-' + FW.t)) return null; const sk = sketches.filter((x) => x.fw === 'fw-' + FW.t).sort((a, b) => b.updated - a.updated)[0]; return sk ? { FW, sk } : null; };
+    const skNach = (key) => { const x = einsatzSkizze(); return x && 'fw' + x.FW.t === key ? x.sk : null; };
+    const bekannt = (liste, e) => (liste === 'symbols' ? ITEM_TYPES.some((t) => t.id === e.typeId) || !!LAGE_TYPEN.okImg(e.img) : liste !== 'lines' || !!findLine(e.typeId));
+    function lkSyncStart() {
+      if (lkSync || CFG.privat || (window.FWDemo && FWDemo.on) || !window.FWLkSync || !elSync.user || !elSync.fs || !elSync.F.runTransaction) return;
+      lkSync = FWLkSync.create({
+        F: elSync.F, fs: elSync.fs, known: bekannt,
+        get() {
+          if (viewOnly) return null;
+          const x = einsatzSkizze(); if (!x) return null;
+          let d = lsGet(SK(x.sk.id), null);
+          if (!d) { try { localStorage.removeItem(basisKey(x.sk.id)); } catch (e) {} d = { symbols: [], lines: [] }; }
+          return { key: 'fw' + x.FW.t, state: Object.assign({}, d, { apT: x.sk.apT || {}, zT: x.sk.zT || {} }), updated: x.sk.updated, name: x.sk.name || '', by: (elSync.user.email || '').split('@')[0] };
+        },
+        apply(key, st) {
+          const sk = skNach(key); if (!sk) return;
+          const aktiv = sk.id === activeId && !printOnly;
+          const d = aktiv ? drawing : lsGet(SK(sk.id), null) || { symbols: [], lines: [] };
+          regAusSkizze(st);
+          // vorhandene Einträge behalten (gleiches Objekt), damit Auswahl und Regler weiter passen
+          ['symbols', 'lines', 'circles', 'measures'].forEach((k) => {
+            const alt = new Map((d[k] || []).map((e) => [e.id, e]));
+            d[k] = st[k].filter((e) => bekannt(k, e)).map((e) => {
+              const o = alt.get(e.id); if (!o) return e;
+              Object.keys(o).forEach((n) => { if (!(n in e)) delete o[n]; });
+              return Object.assign(o, e);
+            });
+          });
+          if (st.pin) d.pin = st.pin; else delete d.pin;
+          sk.apT = st.apT; sk.zT = st.zT; sk.updated = Date.now(); sk.n = countOf(d);
+          lsSet(SK(sk.id), d); saveIndex();
+          if (aktiv) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); } catch (e) {}
+            if (mode.selId && ![].concat(d.symbols, d.lines, d.circles || [], d.measures || []).some((e) => e.id === mode.selId)) {
+              if (mode.kind === 'edit') setMode({ kind: 'ansehen' }); else mode.selId = null;
+            }
+            renderDrawing(); renderDraft(); if (mode.selId) renderUI();
+          }
+          if (dash.classList.contains('open')) renderDash();
+        },
+        baseGet(key) { const sk = skNach(key); return sk ? lsGet(basisKey(sk.id), null) : null; },
+        baseSet(key, st) { const sk = skNach(key); if (sk) lsSet(basisKey(sk.id), st); },
+        busy: () => (zeigerUnten && Date.now() - zeigerUnten < 10000) || !!stroke || document.getElementById('dialog').classList.contains('open'),
+        ok() { if (elSync.warned) { elSync.warned = ''; if (window.FWSyncKopf) FWSyncKopf.fehler(null); } },
+        fehler(e) {
+          const recht = e && /permission/i.test(e.code || e.message || '');
+          if (window.FWSyncKopf) FWSyncKopf.fehler(recht ? { code: 'permission-denied' } : e);
+          elWarn(recht ? 'recht' : 'fehler', 'Lageskizze nicht abgeglichen', recht ? 'Keine Berechtigung für dieses Konto' : 'Keine Verbindung – bleibt auf diesem Gerät, neuer Versuch folgt');
+        },
+      });
+      lkSync.watch();
+    }
     function elSyncPush() {
       clearTimeout(elSync.timer); elSync.timer = null;
       if (CFG.privat || viewOnly) return Promise.resolve();
+      lkSyncStart();
+      if (lkSync) { lkSync.watch(); return lkSync.push(); }
       const x = elSkizze(); if (!x) return Promise.resolve();
       const str = JSON.stringify({ symbols: x.d.symbols || [], lines: x.d.lines || [], circles: x.d.circles || [], measures: x.d.measures || [], pin: x.d.pin || null, apT: x.sk.apT || {}, zT: x.sk.zT || {} });
       if (str === elSync.last) return elSync.pending || Promise.resolve();
@@ -4563,12 +4624,15 @@
     setInterval(zWatch, 15000);
 
     // nach jeder fertigen Änderung: 3 Sekunden warten (weitere Änderungen sammeln), dann senden
-    function elSyncSoon() { if (CFG.privat || viewOnly) return; clearTimeout(elSync.timer); elSync.timer = setTimeout(elSyncPush, 3000); }
+    function elSyncSoon() { if (CFG.privat || viewOnly) return; clearTimeout(elSync.timer); elSync.timer = setTimeout(elSyncPush, 1000); }
     if (!CFG.privat) {
       setTimeout(elSyncStart, 300);
       setInterval(elSyncPush, 30000);
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') elSyncPush(); });
-      window.addEventListener('pagehide', () => { elSyncPush(); });
+      // Einsatz gewechselt: gleich dessen Skizze abgleichen
+      window.addEventListener('fw-einsatz', () => elSyncSoon());
+      const verlassen = () => { if (lkSync) lkSync.flush(); else elSyncPush(); };
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') verlassen(); else elSyncPush(); });
+      window.addEventListener('pagehide', verlassen);
       // Wechsel in eine andere App (Schnellwahl, Logo …): zuerst die letzte Änderung senden (höchstens 2 Sekunden warten)
       document.addEventListener('click', (e) => {
         const a = e.target.closest && e.target.closest('a[href]');
@@ -4577,7 +4641,7 @@
         if (u.origin !== location.origin || (u.pathname === location.pathname && u.hash)) return;
         const x = elSkizze(); if (!x || !elSync.user) return;
         const str = JSON.stringify({ symbols: x.d.symbols || [], lines: x.d.lines || [], circles: x.d.circles || [], measures: x.d.measures || [], pin: x.d.pin || null, apT: x.sk.apT || {}, zT: x.sk.zT || {} });
-        if (str === elSync.last && !elSync.pending) return;
+        if (lkSync ? !lkSync.dirty() && !lkSync.pending() : str === elSync.last && !elSync.pending) return;
         e.preventDefault();
         Promise.race([elSyncPush(), new Promise((r) => setTimeout(r, 2000))]).then(() => { location.href = a.href; });
       }, true);
