@@ -155,7 +155,7 @@
     },
     pend(f, rp) {
       const P = rp.pend || [], now = Date.now();
-      return (P.length ? P.slice(0, 12).map(p => { const rot = p.bis && p.bis < now; return `<div class="rpr${rot ? ' rotl' : ''}"><span class="rpx">${esc(p.txt)}${p.wer ? ` <span class="rpm">(${esc(p.wer)})</span>` : ''}</span>${p.bis ? `<span class="rpv2">${rot ? 'überfällig ' : 'bis '}${hm(p.bis)}</span>` : ''}</div>`; }).join('') + (P.length > 12 ? leer('… und ' + (P.length - 12) + ' weitere') : '')
+      return (P.length ? P.slice(0, 12).map(p => { const rot = p.bis && p.bis + 30 * 60000 < now, gelb = !rot && p.bis && p.bis <= now; return `<div class="rpr${rot ? ' rotl' : gelb ? ' gelbl' : ''}"><span class="rpx">${esc(p.txt)}${p.wer ? ` <span class="rpm">(${esc(p.wer)})</span>` : ''}</span>${p.bis ? `<span class="rpv2">${rot ? 'überfällig ' : gelb ? 'fällig ' : 'bis '}${hm(p.bis)}</span>` : ''}</div>`; }).join('') + (P.length > 12 ? leer('… und ' + (P.length - 12) + ' weitere') : '')
         : leer('Keine offenen Pendenzen.')) + punkte(f.text);
     },
     prio(f, rp) {
@@ -231,7 +231,7 @@
 .rpv .rpx{flex:1;min-width:0}.rpv .rpx small{display:block;color:#9aa7b4;font-size:.85em}
 .rpv .rpv2{flex:none;font-weight:700;font-variant-numeric:tabular-nums}
 .rpv .rpr.nf{background:#16181a;color:#ffe600;border-radius:.3em;padding-inline:.4em}.rpv .rpr.rz{background:#f2b705;color:#111;border-radius:.3em;padding-inline:.4em}
-.rpv .rpr.rotl{border-left:.3em solid #ff3b3b;padding-left:.4em}.rpv .rpr.rotl .rpv2{color:#ff6b6b}
+.rpv .rpr.rotl{box-shadow:inset 0 0 0 .12em #ff3b3b;padding-left:.4em}.rpv .rpr.rotl .rpv2{color:#ff6b6b}.rpv .rpr.gelbl{box-shadow:inset 0 0 0 .12em #f2b705;padding-left:.4em}.rpv .rpr.gelbl .rpv2{color:#f2b705}
 .rpv .rpi{flex:none;width:1.9em;height:1.9em;background:#fff;border-radius:.25em;display:grid;place-items:center}.rpv .rpi svg{width:1.6em;height:1.6em;display:block}
 .rpv .rpz{display:flex;flex-wrap:wrap;gap:.3em 1.2em;font-size:1.1em;color:#c5ced8;margin-bottom:.3em}.rpv .rpz b{font:700 1.7em/1 "Barlow Condensed",sans-serif;color:#fff;margin-right:.2em}.rpv .rpz .rot b{color:#ff5a5a}
 .rpv .rpmap{position:relative;height:14em;border-radius:.4em;overflow:hidden;background:#1b222b;margin:.3em 0;border:.08em solid #26313d}.rpv .rpmap.klein{height:9em}

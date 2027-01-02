@@ -3,7 +3,8 @@
    Speicher: journale/{Journal-ID}/pendenzen/{id} = { id, txt, wer, bis, t, by, done: { t, by } | null, upd }
    (Journal-ID = ID des Einsatzjournals; im Einsatzleiter gleich wie el_einsaetze/{id}). So funktioniert es auch
    bei einem Journal ohne Einsatzleiter. Eintragen, Erledigen, Ändern und Löschen schreiben ins Journal (opts.log).
-   Überfällige rot und zuoberst, erledigte eingeklappt.
+   Ist die Zeit «bis» erreicht, wird die Pendenz gelb («fällig»), 30 Min. danach rot («überfällig») und steht zuoberst;
+   erledigte eingeklappt (Bastian 2027-01-02). Die Zeitachse (schicht/zeit.js) zeigt und erfasst dieselben Pendenzen.
 
    const P = FWPend.mount(document.querySelector('#box'), {
      F, fs,                      // Firestore-Modul und Datenbank
@@ -22,7 +23,9 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const lab = p => p.txt + (p.wer ? ' (' + p.wer + ')' : '');
-  const rot = p => !p.done && p.bis && p.bis < Date.now();
+  const FAELLIG = 30 * 60000;   // so lange gelb, danach rot
+  const rot = p => !p.done && p.bis && p.bis + FAELLIG < Date.now();
+  const gelb = p => !p.done && p.bis && p.bis <= Date.now() && !rot(p);
   const bisT = n => n ? Date.now() + n * 60000 : null;
   // Eigene Uhrzeit «19:30»: heute; ist sie schon vorbei, dann morgen
   const uhr = v => { const m = /^(\d{1,2}):(\d{2})/.exec(v || ''); if (!m) return null; const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1); return d.getTime(); };
@@ -35,10 +38,12 @@
 .fwpz-l{display:flex;flex-direction:column}
 .fwpz-l .fwpz-e{padding:8px;text-align:center;color:var(--mute,#5b6166);margin:0;font-size:14px}
 .fwpz-r{display:flex;align-items:stretch;border-bottom:1px solid var(--line,#d8d4ce)}
-.fwpz-r.rot{background:color-mix(in srgb,var(--red,#c8102e) 9%,transparent);box-shadow:inset 3px 0 0 var(--red,#c8102e),inset -3px 0 0 var(--red,#c8102e)}
+.fwpz-r.rot{background:color-mix(in srgb,var(--red,#c8102e) 9%,transparent);box-shadow:inset 0 0 0 2px var(--red,#c8102e)}
 .fwpz-r .c{flex:none;width:40px;min-height:40px;padding:0;border:0;background:transparent;display:grid;place-items:center}
 .fwpz-r .c i{width:22px;height:22px;border:2px solid var(--mute,#5b6166);border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:14px;color:#fff}
 .fwpz-r.rot .c i{border-color:var(--red,#c8102e)}
+.fwpz-r.gelb{background:color-mix(in srgb,var(--warn,#f2b705) 18%,transparent);box-shadow:inset 0 0 0 2px var(--warn,#f2b705)}
+.fwpz-r.gelb .c i{border-color:var(--or,#d96c00)}.fwpz-r.gelb .x small b{color:var(--or,#d96c00)}
 .fwpz-r.ok .c i{background:var(--ok,#1d7a46);border-color:var(--ok,#1d7a46)}
 .fwpz-r .x{flex:1;display:flex;align-items:baseline;gap:8px;text-align:left;border:0;background:transparent;padding:6px 6px 6px 0;min-height:40px;font:600 15px/1.25 Barlow,sans-serif;color:inherit;min-width:0}
 .fwpz-r .x>span{flex:1;min-width:0}.fwpz-r .x em{font-style:normal;font-weight:500;font-size:13px;color:var(--mute,#5b6166)}
@@ -99,12 +104,12 @@
     const put = p => F.setDoc(ref(p.id), { ...p, upd: Date.now() }).catch(e => o.fail && o.fail(e));
     const offen = () => L.filter(p => !p.done).sort((a, b) => (a.bis || Infinity) - (b.bis || Infinity) || a.t - b.t);
     const wann = p => { if (!p.bis) return ''; const m = Math.round((p.bis - Date.now()) / 60000);
-      return m < 0 ? `<b>überfällig seit ${m <= -60 ? Math.floor(-m / 60) + ' Std. ' + (-m % 60) : -m} Min.</b> (bis ${hmB(p.bis)})` : `bis ${hmB(p.bis)} · noch ${m >= 60 ? Math.floor(m / 60) + ' Std. ' + (m % 60) : m} Min.`; };
-    const row = p => `<div class="fwpz-r${rot(p) ? ' rot' : ''}${p.done ? ' ok' : ''}" data-pz="${esc(p.id)}"><button type="button" class="c" data-a="tick" aria-label="${p.done ? 'wieder öffnen' : 'erledigt'}"><i>${p.done ? '✓' : ''}</i></button>
+      return m < 0 || p.bis <= Date.now() ? `<b>${rot(p) ? 'über' : ''}fällig seit ${m <= -60 ? Math.floor(-m / 60) + ' Std. ' + (-m % 60) : Math.max(0, -m)} Min.</b> (bis ${hmB(p.bis)})` : `bis ${hmB(p.bis)} · noch ${m >= 60 ? Math.floor(m / 60) + ' Std. ' + (m % 60) : m} Min.`; };
+    const row = p => `<div class="fwpz-r${rot(p) ? ' rot' : gelb(p) ? ' gelb' : ''}${p.done ? ' ok' : ''}" data-pz="${esc(p.id)}"><button type="button" class="c" data-a="tick" aria-label="${p.done ? 'wieder öffnen' : 'erledigt'}"><i>${p.done ? '✓' : ''}</i></button>
       <button type="button" class="x" data-a="edit" title="${esc(p.done ? `erledigt ${hm(p.done.t)}${p.done.by ? ' · ' + p.done.by : ''}` : [p.wer || '', wann(p).replace(/<[^>]+>/g, ''), 'eingetragen ' + hm(p.t)].filter(Boolean).join(' · '))}"><span>${esc(p.txt)}${p.wer ? ` <em>${esc(p.wer)}</em>` : ''}</span><small>${kz(p)}</small></button></div>`;
     // kurz rechts (Bastian 2026-12-23 «schlanker»): überfällig rot «seit 6 Std.», mit Frist «bis 10:55», sonst Eintragezeit
     function kz(p) { if (p.done) return '✓ ' + hm(p.done.t); if (!p.bis) return hm(p.t); const m = Math.round((p.bis - Date.now()) / 60000);
-      return m < 0 ? `<b>seit ${m <= -60 ? Math.floor(-m / 60) + ' Std.' : -m + ' Min.'}</b>` : 'bis ' + hmB(p.bis); }
+      return rot(p) ? `<b>seit ${m <= -60 ? Math.floor(-m / 60) + ' Std.' : -m + ' Min.'}</b>` : gelb(p) ? `<b>fällig ${hmB(p.bis)}</b>` : 'bis ' + hmB(p.bis); }
     function render() {
       const of = offen(), r = of.filter(rot), done = L.filter(p => p.done).sort((a, b) => b.done.t - a.done.t);
       if (o.countEl) { o.countEl.textContent = (r.length ? r.length + ' überfällig · ' : '') + of.length + ' offen'; o.countEl.hidden = !jid || !geladen; o.countEl.classList.toggle('ok', !of.length);   // immer eine Zahl, auch «0 offen» (Bastian 2026-12-29)
@@ -179,5 +184,5 @@
     render();
     return api;
   }
-  window.FWPend = { mount, label: lab };
+  window.FWPend = { mount, label: lab, FAELLIG };
 })();
