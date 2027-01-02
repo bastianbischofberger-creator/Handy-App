@@ -12,7 +12,7 @@
       const auth = Au.getAuth(app); await Au.setPersistence(auth, Au.indexedDBLocalPersistence).catch(() => {});
       let fs; try { fs = window.FWFs ? FWFs.init(F, app) : F.getFirestore(app); } catch (e) { fs = F.getFirestore(app); }
       return { F, fs, Au, auth };
-    })());
+    })().catch(e => { laden = null; throw e; }));
   }
   function start(cfg, cb) {
     if (!cfg) return;
@@ -20,7 +20,18 @@
       if (window.FWSyncKopf) FWSyncKopf.verbinde({ F, fs, Au, auth });
       let fertig = false;
       Au.onAuthStateChanged(auth, u => { if (fertig || !u || u.isAnonymous) return; fertig = true; cb(F, fs, u); });
-    }).catch(() => { if (window.FWSyncKopf) FWSyncKopf.kaputt(); });
+    }).catch(() => { if (window.FWSyncKopf) FWSyncKopf.kaputt(); addEventListener('online', () => start(cfg, cb), { once: true }); });
   }
-  window.FWGeteilt = { start };
+  /* Merkt, was OHNE Einsatz (oder vor der Anmeldung) eingegeben wurde. Nur das geht später in einen Einsatz mit,
+     und nur 3 Stunden lang – nie Altes aus einem früheren Einsatz. */
+  function entwurf(key) {
+    const alle = () => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } };
+    const speichern = o => { try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {} };
+    return {
+      merke(namen) { const o = alle(); for (const n of namen) o[n] = Date.now(); speichern(o); },
+      frisch() { const o = alle(); for (const [n, t] of Object.entries(o)) if (Date.now() - t > 3 * 3600e3) delete o[n]; return o; },
+      leeren() { speichern({}); }
+    };
+  }
+  window.FWGeteilt = { start, entwurf };
 })();

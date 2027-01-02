@@ -47,25 +47,36 @@ function zeig() {
   $('#cgStand').textContent = LI ? `Stoffliste ${LI.stand} · ${LI.n} UN-Nummern` : '';
   if (u.length === 4 && !LI) liste().then(l => { if (l) zeig(); });
 }
-let NET = null, EID = null, unG = null, warte = 0;
-function senden() {
-  clearTimeout(warte); warte = setTimeout(() => { if (NET && EID) NET.F.setDoc(NET.F.doc(NET.fs, 'journale', EID, 'lage', 'gefahrgut'), { tf: { gn: T.gn || '', un: T.un || '', x: !!T.x }, t: Date.now() }, { mergeFields: ['tf.gn', 'tf.un', 'tf.x', 't'] }).catch(() => {}); }, 500);
+let NET = null, EID = null, unG = null, warte = null, letzte = null;
+const FREI = window.FWGeteilt ? FWGeteilt.entwurf('cw-tafel-frei') : null;
+function jetzt() {
+  if (!warte) return; clearTimeout(warte); warte = null;
+  if (!NET || !EID) { if (FREI) FREI.merke(['tf']); return; }
+  NET.F.setDoc(NET.F.doc(NET.fs, 'journale', EID, 'lage', 'gefahrgut'), { tf: { gn: T.gn || '', un: T.un || '', x: !!T.x }, t: Date.now() }, { mergeFields: ['tf.gn', 'tf.un', 'tf.x', 't'] }).catch(() => {});
 }
-const merkEin = id => { try { localStorage.setItem('cw-tafel-ein', id || ''); } catch (e) {} };
+const senden = () => { clearTimeout(warte); warte = setTimeout(jetzt, 500); };
+addEventListener('pagehide', jetzt);
+function zeigen(v) {
+  if (!v || warte || document.activeElement === gn || document.activeElement === un) return;   // eigene Eingabe noch unterwegs
+  gn.value = v.gn || ''; un.value = v.un || ''; T.x = !!v.x; zeig();
+}
+for (const el of [gn, un]) el.addEventListener('blur', () => setTimeout(() => zeigen(letzte), 50));
 function einsatz(id) {
   if (id === EID) return;
-  if (unG) { unG(); unG = null; }
-  let vorher = ''; try { vorher = localStorage.getItem('cw-tafel-ein') || ''; } catch (e) {}
-  EID = id; if (!id) return;
-  if (vorher && vorher !== id) { gn.value = ''; un.value = ''; T.x = false; zeig(); }   // neuer Einsatz: leere Tafel
-  merkEin(id);
+  jetzt(); if (unG) { unG(); unG = null; }
+  EID = id; letzte = null; if (!id) return;
+  let vorher = ''; try { vorher = localStorage.getItem('cw-tafel-ein') || ''; localStorage.setItem('cw-tafel-ein', id); } catch (e) {}
+  const frei = FREI.frisch().tf;
+  if (vorher !== id && !frei) { gn.value = ''; un.value = ''; T.x = false; zeig(); }   // anderer Einsatz: leere Tafel
   let erstes = true;
   unG = NET.F.onSnapshot(NET.F.doc(NET.fs, 'journale', id, 'lage', 'gefahrgut'), { includeMetadataChanges: true }, d => {
     if (d.metadata.fromCache && !d.exists()) return;
-    const v = d.exists() ? d.data().tf : null;
-    if (v) { if (document.activeElement !== gn && document.activeElement !== un) { gn.value = v.gn || ''; un.value = v.un || ''; T.x = !!v.x; zeig(); } }
-    else if (erstes && !vorher && (T.gn || T.un)) senden();
-    if (!d.metadata.fromCache) erstes = false;
+    const x = d.exists() ? d.data() : {}; letzte = x.tf || null;
+    if (erstes && !d.metadata.fromCache) {
+      erstes = false; FREI.leeren();
+      if (frei && (T.gn || T.un) && (!x.tf || frei > (x.t || 0))) { senden(); return; }
+    }
+    zeigen(x.tf);
   }, () => {});
 }
 gn.addEventListener('input', () => { zeig(); senden(); }); un.addEventListener('input', () => { zeig(); senden(); });

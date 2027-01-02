@@ -137,10 +137,15 @@ const packen = d => ({ ...d, sperren: d.sperren.map(s => ({ ...s, pts: encL(s.pt
 function schreiben() {
   const basis = BASIS, mein = kopie(D); BASIS = kopie(mein);
   if (!navigator.onLine || !F.runTransaction || !window.FWMerge || !basis) return F.setDoc(ref, packen(mein));
-  return (reihe = reihe.catch(() => {}).then(() => F.runTransaction(fs, async tx => {
+  const lauf = versuch => F.runTransaction(fs, async tx => {
     const d = await tx.get(ref);
     tx.set(ref, packen(d.exists() ? FWMerge(basis, mein, entpacken(d.data())) : mein));
-  })).catch(e => { if (e && (e.code === 'unavailable' || e.code === 'failed-precondition')) return F.setDoc(ref, packen(mein)); throw e; }));
+  }).catch(e => {
+    if (e && (e.code === 'failed-precondition' || e.code === 'aborted') && versuch < 4) return lauf(versuch + 1);
+    if (e && e.code === 'unavailable') return F.setDoc(ref, packen(mein));   // ohne Netz: wie bisher
+    throw e;
+  });
+  return (reihe = reihe.catch(() => {}).then(() => lauf(0)));
 }
 const save = () => { if (!ref) return msg('Nicht verbunden'); return schreiben().catch(e => { fail(e); msg('Speichern fehlgeschlagen: ' + (e.code || e.message)); }); };
 

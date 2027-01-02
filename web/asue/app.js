@@ -144,10 +144,13 @@ async function CloudBackend(fbConfig) {
     putMeta(eid, meta) { const prev = lastM[eid], cur = clone(meta); lastM[eid] = cur; w(window.FWMerge ? FWMerge.schreib(F, F.doc(E, eid), prev, cur) : F.setDoc(F.doc(E, eid), cur)); },
     /* Was ohne Synchronisation nur auf diesem Gerät entstanden ist, nachträglich hochladen */
     async uebernehmen(eid, e) {
-      const R = F.doc(E, eid); if ((await F.getDoc(R)).exists()) return false;
-      await F.setDoc(R, clone(e.meta));
-      for (const [k, t] of Object.entries(e.teams || {})) await F.setDoc(F.doc(E, eid, 'teams', k), clone(t));
-      for (const [k, l] of Object.entries(e.log || {})) await F.setDoc(F.doc(E, eid, 'log', k), clone(l));
+      if ((await F.getDoc(F.doc(E, eid))).exists()) return false;
+      // Gibt es für den gleichen Einsatz der Startseite schon eine Überwachung, kommen Trupps und Protokoll dort hinein (kein Doppel)
+      let ziel = eid, schon = false;
+      if (e.meta.fw) { const q = await F.getDocs(F.query(E, F.where('fw', '==', e.meta.fw))); if (q.docs[0]) { ziel = q.docs[0].id; schon = true; } }
+      for (const [k, t] of Object.entries(e.teams || {})) await F.setDoc(F.doc(E, ziel, 'teams', k), clone(t));
+      for (const [k, l] of Object.entries(e.log || {})) await F.setDoc(F.doc(E, ziel, 'log', k), clone(l));
+      if (!schon) await F.setDoc(F.doc(E, eid), clone(e.meta));   // zuletzt: erst dann gilt der Upload als vollständig
       return true;
     },
     // Nur die geänderten Felder schreiben: ändert Gerät A den Auftrag und Gerät B gleichzeitig den Druck, bleiben beide Änderungen erhalten

@@ -108,41 +108,61 @@ document.querySelector('#t-karte').addEventListener('click', e => {
 /* ---------- Auf allen Geräten gleich (Bastian 2027-01-02) ----------
    Zum laufenden Einsatz: journale/{Einsatz}/lage/gefahrgut { m: Meldung, k: Karte, tf: Tafel }. Nummer der Chemiewehr: config/gefahrgut.
    Ohne offenen Einsatz bleiben Meldung und Karte ein Entwurf auf diesem Gerät. */
-let NET = null, EID = null, unG = null, tafelTimer = 0;
+let NET = null, EID = null, unG = null, tafelTimer = null, letzter = null;
+const FREI = FWGeteilt.entwurf('gg-frei');
 const fehl = () => msg('Nicht geteilt – Verbindung prüfen');
 function teil(patch) {
-  if (!NET || !EID) return;
   const felder = []; for (const [g, v] of Object.entries(patch)) for (const k of Object.keys(v)) felder.push(g + '.' + k);
+  if (!NET || !EID) return FREI.merke(felder);
   NET.F.setDoc(NET.F.doc(NET.fs, 'journale', EID, 'lage', 'gefahrgut'), { ...patch, t: Date.now() }, { mergeFields: [...felder, 't'] }).catch(fehl);
 }
-function mSave(keys) { save('gg-meldung', M); save('gg-ein', EID); const p = {}; for (const k of keys) p[k] = M[k] || ''; teil({ m: p }); }
-function wSave() { save('gg-karte', W); save('gg-ein', EID); teil({ k: { lat: W.lat, lng: W.lng, r: W.r, dir: W.dir || '', len: W.len } }); }
+function mSave(keys) { save('gg-meldung', M); const p = {}; for (const k of keys) p[k] = M[k] || ''; teil({ m: p }); }
+const kDaten = () => ({ lat: W.lat, lng: W.lng, r: W.r, dir: W.dir || '', len: W.len });
+function wSave() { save('gg-karte', W); teil({ k: kDaten() }); }
 function kSend() { if (NET) NET.F.setDoc(NET.F.doc(NET.fs, 'config', 'gefahrgut'), { cw: K.cw, tel: K.tel, upd: Date.now() }, { merge: true }).catch(fehl); }
-const tafelSend = () => { clearTimeout(tafelTimer); tafelTimer = setTimeout(() => teil({ tf: { gn: $('#iGn').value.replace(/\D/g, ''), un: $('#iUn').value.replace(/\D/g, ''), x: X } }), 500); };
+const tfDaten = () => ({ gn: $('#iGn').value.replace(/\D/g, ''), un: $('#iUn').value.replace(/\D/g, ''), x: X });
+function tafelJetzt() { if (!tafelTimer) return; clearTimeout(tafelTimer); tafelTimer = null; teil({ tf: tfDaten() }); }
+const tafelSend = () => { clearTimeout(tafelTimer); tafelTimer = setTimeout(tafelJetzt, 500); };
 $('#iGn').addEventListener('input', tafelSend); $('#iUn').addEventListener('input', tafelSend); $('#bX').addEventListener('click', tafelSend);
+addEventListener('pagehide', tafelJetzt);
 const tippt = el => document.activeElement === el;
+function tafelZeigen(v) {
+  if (!v || tafelTimer || tippt($('#iGn')) || tippt($('#iUn'))) return;   // eigene Eingabe noch unterwegs: nicht überschreiben
+  $('#iGn').value = v.gn || ''; $('#iUn').value = v.un || ''; X = !!v.x; $('#bX').classList.toggle('on', X); decode();
+}
+for (const id of ['#iGn', '#iUn']) $(id).addEventListener('blur', () => setTimeout(() => tafelZeigen(letzter && letzter.tf), 50));
 function vomServer(v, erstes) {
-  if (v.tf && !tippt($('#iGn')) && !tippt($('#iUn'))) { $('#iGn').value = v.tf.gn || ''; $('#iUn').value = v.tf.un || ''; X = !!v.tf.x; $('#bX').classList.toggle('on', X); decode(); }
+  letzter = v; tafelZeigen(v.tf);
   if (v.m) { Object.assign(M, v.m); save('gg-meldung', M); for (const k of MF) { const el = $('#' + k); if (k in v.m && !tippt(el)) el.value = v.m[k]; } if (!$('#t-meldung').hidden && !MF.some(k => tippt($('#' + k)))) renderM(); }
   if (v.k) { Object.assign(W, v.k); save('gg-karte', W); draw(); if (erstes && map && W.lat != null) map.setView([W.lat, W.lng], map.getZoom()); }
 }
+// Anderer Einsatz als der bisherige: alles leeren, ausser dem, was gerade eben ohne Einsatz eingegeben wurde
+function neuBeginnen(frei) {
+  const m = {}; for (const k of [...MF, 'aus']) if (frei['m.' + k]) m[k] = M[k] || '';
+  M = m; save('gg-meldung', M); for (const k of MF) $('#' + k).value = M[k] || '';
+  if (!Object.keys(frei).some(n => n.startsWith('k.'))) { W = { lat: null, lng: null, r: null, dir: '', len: null }; save('gg-karte', W); draw(); }
+  if (!Object.keys(frei).some(n => n.startsWith('tf.'))) { $('#iGn').value = ''; $('#iUn').value = ''; X = false; $('#bX').classList.remove('on'); decode(); }
+}
 function einsatz(id) {
   if (id === EID) return;
-  if (unG) { unG(); unG = null; }
-  const vorher = load('gg-ein', null); EID = id;
-  if (!id) return;
-  if (vorher && vorher !== id) { M = {}; W = { lat: null, lng: null, r: null, dir: '', len: null }; save('gg-meldung', M); save('gg-karte', W); for (const k of MF) $('#' + k).value = ''; draw(); }   // neuer Einsatz: leer beginnen
+  tafelJetzt(); if (unG) { unG(); unG = null; }
+  EID = id; letzter = null; if (!id) return;
+  if (load('gg-ein', null) !== id) neuBeginnen(FREI.frisch());
+  save('gg-ein', id);
   let erstes = true;
   unG = NET.F.onSnapshot(NET.F.doc(NET.fs, 'journale', id, 'lage', 'gefahrgut'), { includeMetadataChanges: true }, d => {
     if (d.metadata.fromCache && !d.exists()) return;
     const v = d.exists() ? d.data() : {};
-    // Was vor dem Einsatz schon hier eingegeben wurde, geht mit, wo der Einsatz noch nichts hat
-    if (erstes && !d.metadata.fromCache && !vorher) {
-      if (!v.m && Object.values(M).some(Boolean)) mSave(Object.keys(M));
-      if (!v.k && (W.r || W.dir)) wSave();
-      if (!v.tf && ($('#iGn').value || $('#iUn').value)) tafelSend();
+    if (erstes && !d.metadata.fromCache) {   // ohne Einsatz Eingegebenes nachreichen, wo es neuer ist
+      erstes = false;
+      const neu = Object.entries(FREI.frisch()).filter(([n, t]) => { const [g, k] = n.split('.'); return !v[g] || !v[g][k] || t > (v.t || 0); }).map(([n]) => n);
+      FREI.leeren();
+      const p = {};
+      for (const n of neu) { const [g, k] = n.split('.'); const q = g === 'm' ? M[k] || '' : g === 'k' ? kDaten()[k] : tfDaten()[k]; (p[g] = p[g] || {})[k] = q; }
+      if (neu.length) { teil(p); for (const [g, o] of Object.entries(p)) v[g] = { ...(v[g] || {}), ...o }; }
+      vomServer(v, true); return;
     }
-    save('gg-ein', id); vomServer(v, erstes); if (!d.metadata.fromCache) erstes = false;
+    vomServer(v, false);
   }, fehl);
 }
 FWGeteilt.start((window.FW_CONFIG || {}).firebase, (F, fs) => {

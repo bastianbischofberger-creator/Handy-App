@@ -320,10 +320,11 @@ function wegStrecke(id) {
   NET.F.deleteDoc(dRef('wasser-s-' + id)).catch(fehl);
   NET.F.setDoc(dRef('wasser'), { ids: { [id]: 0 } }, { merge: true }).catch(fehl);
 }
-function sendParam() { if (NET) NET.F.setDoc(dRef('wasser'), { param: JSON.stringify(P) }, { merge: true }).catch(fehl); }
+function sendParam() { if (!NET) return store('wasser-param-neu', 1); NET.F.setDoc(dRef('wasser'), { param: JSON.stringify(P) }, { merge: true }).catch(fehl); }
 let erstes = true;
 async function vomServer(v, server) {
-  if (v.param) { try { P = Object.assign(clone(WT.DEFAULTS), JSON.parse(v.param)); store('wasser-param', P); } catch (e) {} }
+  if (erstes && server && load('wasser-param-neu', 0)) { store('wasser-param-neu', 0); sendParam(); }   // hier ohne Verbindung geändert
+  else if (v.param && !load('wasser-param-neu', 0)) { try { P = Object.assign(clone(WT.DEFAULTS), JSON.parse(v.param)); store('wasser-param', P); } catch (e) {} }
   const ids = v.ids || {};
   if (erstes && server) {   // einmalig: was bisher nur auf diesem Gerät lag, hochladen
     erstes = false;

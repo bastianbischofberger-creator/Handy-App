@@ -11,7 +11,7 @@
                                 automatisch «am Einsatzort» per Ortung (shared/fwmaort.js); Einsatzleiter sieht den Stand in «Mittel», Eintrag mit Zeit ins Journal
    - fahrzeuge[].bp + ad_state/bp-<Fz>-<Fach>   Beladeplan (erfasst in Einstellungen › Fahrzeug bearbeiten)
    - wiki_artikel               Unterlagen = Artikel/PDF mit Kategorie «Maschinisten» (abgelegt nur im Wiki)
-   - config/ma-haken            { «<Fz-ID>|<Liste>»: { d: [erledigte Zeilen], t } } Häkchen der Checklisten, auf allen Geräten gleich
+   - config/ma-haken            { «<Fz-ID>|<Liste>»: { z: { Zeile: 1|0 }, t } } Häkchen der Checklisten, auf allen Geräten gleich
                                 (Bastian 2027-01-02), bis man sie zurücksetzt; localStorage fw-ma-cl ist nur die Kopie fürs Gerät.
    Recht «checklisten» (Einstellungen › Rollen): Checklisten erstellen, ändern, löschen. Ortung immer an (kein Schalter, Bastian 2026-12-29). Recht «status»: Statusknöpfe. */
 const VERSION = '1.4.0';
@@ -273,19 +273,21 @@ function renderDocs() {
 const listen = () => S.cfg.checklisten || VORSCHLAG;
 const meine = () => listen().filter(c => !c.fz || !c.fz.length || c.fz.includes(S.fzId));
 const hakKey = c => S.fzId + '|' + c.id;
-// Häkchen speichern: auf dem Gerät und für alle anderen Geräte
-function hakSetzen(k, d) {
-  const hk = ls('fw-ma-cl') || {}; hk[k] = { d, t: Date.now() }; ls('fw-ma-cl', hk);
-  if (F && fs && S.user) F.setDoc(F.doc(fs, 'config', 'ma-haken'), { [k]: hk[k] }, { mergeFields: [new F.FieldPath(k)] }).catch(() => msg('Häkchen nicht geteilt – Verbindung prüfen'));
+// Häkchen speichern: auf dem Gerät und für alle anderen Geräte, jede Zeile einzeln (so überschreiben sich Geräte nicht)
+const erledigt = e => Object.entries((e && e.z) || {}).filter(([, v]) => v).map(([i]) => +i);
+function hakSenden(k, i, v) { F.setDoc(F.doc(fs, 'config', 'ma-haken'), { [k]: { z: { [i]: v }, t: Date.now() } }, { mergeFields: [new F.FieldPath(k, 'z', String(i)), new F.FieldPath(k, 't')] }).catch(() => msg('Häkchen nicht geteilt – Verbindung prüfen')); }
+function hakSetzen(k, i, v) {
+  const hk = ls('fw-ma-cl') || {}; hk[k] = { z: { ...((hk[k] || {}).z || {}), [i]: v }, t: Date.now() }; ls('fw-ma-cl', hk);
+  if (F && fs && S.user) hakSenden(k, i, v);
+  else ls('fw-ma-offen', [...(ls('fw-ma-offen') || []), [k, i, v, Date.now()]]);   // noch nicht angemeldet: nachher senden
 }
-let hakErst = true;
+const hakLeeren = k => { for (const i of erledigt((ls('fw-ma-cl') || {})[k])) hakSetzen(k, i, 0); };
 function hakWatch() {
+  for (const [k, i, v, t] of ls('fw-ma-offen') || []) if (Date.now() - t < 2 * 86400000) hakSenden(k, i, v);
+  ls('fw-ma-offen', []);
   F.onSnapshot(F.doc(fs, 'config', 'ma-haken'), { includeMetadataChanges: true }, d => {
     if (d.metadata.fromCache && !d.exists()) return;
-    const server = d.exists() ? d.data() : {}, hier = ls('fw-ma-cl') || {};
-    ls('fw-ma-cl', { ...hier, ...server }); renderCl();
-    if (hakErst && !d.metadata.fromCache) { hakErst = false;   // Häkchen der letzten 2 Tage, die nur hier lagen, nachreichen
-      for (const [k, v] of Object.entries(hier)) if (!server[k] && v && Date.now() - v.t < 2 * 86400000) hakSetzen(k, v.d); }
+    ls('fw-ma-cl', { ...(ls('fw-ma-cl') || {}), ...(d.exists() ? d.data() : {}) }); renderCl();
   }, () => {});
 }
 function renderCl() {
@@ -296,9 +298,9 @@ function renderCl() {
     $('#clWahl').hidden = true; $('#cl').innerHTML = '<li class="empty">Für dieses Fahrzeug gibt es keine Checkliste.' + (edit ? ' Mit «＋ Checkliste» erstellen.' : '') + '</li>'; $('#clFuss').innerHTML = ''; return;
   }
   const c = l.find(x => x.id === S.clId) || l[0]; S.clId = c.id;
-  const hk = ls('fw-ma-cl') || {}, done = (hk[hakKey(c)] && hk[hakKey(c)].d) || [];
+  const hk = ls('fw-ma-cl') || {}, done = erledigt(hk[hakKey(c)]);
   $('#clWahl').hidden = false;
-  $('#clWahl').innerHTML = l.map(x => { const d = ((hk[hakKey(x)] && hk[hakKey(x)].d) || []).filter(i => i < x.punkte.length).length;
+  $('#clWahl').innerHTML = l.map(x => { const d = erledigt(hk[hakKey(x)]).filter(i => i < x.punkte.length).length;
     return `<option value="${esc(x.id)}"${x.id === c.id ? ' selected' : ''}>${esc(x.titel)} (${d}/${x.punkte.length})</option>`; }).join('');
   $('#cl').innerHTML = c.punkte.map((p, i) => { const ok = done.includes(i);
     return `<li${ok ? ' class="ok"' : ''}><label><input type="checkbox" data-i="${i}"${ok ? ' checked' : ''}><span>${esc(p)}</span></label></li>`; }).join('');
@@ -309,12 +311,11 @@ function renderCl() {
 $('#clWahl').addEventListener('change', e => { S.clId = e.target.value; ls('fw-ma-clwahl', S.clId); renderCl(); });
 $('#cl').addEventListener('change', e => {
   const i = +e.target.dataset.i, c = meine().find(x => x.id === S.clId); if (!c || isNaN(i)) return;
-  const hk = ls('fw-ma-cl') || {}, k = hakKey(c), d = new Set((hk[k] && hk[k].d) || []);
-  e.target.checked ? d.add(i) : d.delete(i); hakSetzen(k, [...d]); renderCl();
+  hakSetzen(hakKey(c), i, e.target.checked ? 1 : 0); renderCl();
 });
 $('#clFuss').addEventListener('click', e => {
   const c = meine().find(x => x.id === S.clId); if (!c) return;
-  if (e.target.id === 'clReset') { hakSetzen(hakKey(c), []); renderCl(); }
+  if (e.target.id === 'clReset') { hakLeeren(hakKey(c)); renderCl(); }
   if (e.target.id === 'clEdit') dialog(c);
 });
 $('#clNeu').addEventListener('click', () => dialog(null));
@@ -354,7 +355,7 @@ $('#fCl').addEventListener('submit', async e => {
   try {
     await speichern(l => { const n = { id, titel, fz: fzl, punkte }; const i = l.findIndex(x => x.id === id); if (i >= 0) l[i] = n; else l.push(n); return l; });
     // Punkte geändert: Häkchen dieser Liste zurücksetzen, damit sie nicht auf falschen Zeilen stehen
-    if (S.edit && S.edit.punkte.join('\n') !== punkte.join('\n')) { for (const k of Object.keys(ls('fw-ma-cl') || {})) if (k.endsWith('|' + id)) hakSetzen(k, []); }
+    if (S.edit && S.edit.punkte.join('\n') !== punkte.join('\n')) { for (const k of Object.keys(ls('fw-ma-cl') || {})) if (k.endsWith('|' + id)) hakLeeren(k); }
     S.clId = id; ls('fw-ma-clwahl', id); $('#dlg').close(); msg('Checkliste gespeichert.');
   } catch (err) { $('#dErr').textContent = 'Speichern ging nicht: ' + (err.code || err.message); }
 });

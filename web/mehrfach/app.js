@@ -206,8 +206,8 @@ async function CloudBackend(fbConfig) {
     /* Was ohne Synchronisation nur auf diesem Gerät entstanden ist, nachträglich hochladen */
     async uebernehmen(id, e) {
       const R = F.doc(E, id); if ((await F.getDoc(R)).exists()) return false;
-      await F.setDoc(R, kopie(e.meta));
       for (const c of ['auftraege', 'res', 'log']) for (const [k, o] of Object.entries(e[c] || {})) await F.setDoc(F.doc(E, id, c, k), kopie(o));
+      await F.setDoc(R, kopie(e.meta));
       return true;
     },
     async delEreignis(id) { for (const c of COLLS) { const q = await F.getDocs(F.collection(E, id, c)); await Promise.all(q.docs.map(d => F.deleteDoc(d.ref))); } await F.deleteDoc(F.doc(E, id)); }
@@ -226,27 +226,34 @@ const FILE_MAX = 25 * 1048576, CHUNK = 700000;
 const blobToB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(b); });
 function b64ToBlob(b64, type) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: type || 'application/octet-stream' }); }
 async function uploadFile(f, aid) {
-  try { const b = await FILES.get(f.id); if (!b) return; const s64 = await blobToB64(b), parts = [];
+  const eid = S.eid; geprueft.add(f.id);
+  try { const b = await FILES.get(f.id); if (!b) return false; const s64 = await blobToB64(b), parts = [];
     for (let i = 0; i < s64.length; i += CHUNK) parts.push(s64.slice(i, i + CHUNK));
-    await BE.putFile(S.eid, f.id, { name: f.name, type: f.type || b.type, size: f.size, aid }, parts); }
-  catch (e) { geprueft.delete(f.id); banner(`Anhang «${f.name}» noch nicht hochgeladen – es wird wieder versucht.`); }
+    await BE.putFile(eid, f.id, { name: f.name, type: f.type || b.type, size: f.size, aid }, parts); return true; }
+  catch (e) {
+    banner(`Anhang «${f.name}» noch nicht hochgeladen – er bleibt auf diesem Gerät, es wird wieder versucht.`);
+    const n = (fehler.get(f.id) || 0) + 1; fehler.set(f.id, n);
+    if (n < 3) setTimeout(() => { geprueft.delete(f.id); nachladen(); }, 60000);
+    return false;
+  }
 }
 /* Anhänge, die nur auf diesem Gerät liegen (Fehler beim Hochladen, früher zu gross), nachreichen */
-const geprueft = new Set();
+const geprueft = new Set(), fehler = new Map();
 async function nachladen() {
-  if (SY.mode !== 'cloud' || !S.eid || !BE.hasFile || !navigator.onLine) return;
+  if (SY.mode !== 'cloud' || !S.eid || !BE.hasFile || !navigator.onLine || !may('erfassung:bearbeiten')) return;
   const eid = S.eid;
-  for (const a of Object.values(S.A || [])) for (const f of (a.anh || [])) {
+  for (const a of [...(S.A || [])]) for (const f of (a.anh || [])) {
     if (geprueft.has(f.id)) continue; geprueft.add(f.id);
     try {
       const b = await FILES.get(f.id); if (!b || b.size > FILE_MAX || S.eid !== eid) continue;
-      if (await BE.hasFile(eid, f.id)) continue;
-      await uploadFile(f, a.id);
-      if (!f.cloud && S.eid === eid) { f.cloud = true; saveA(a); }
+      if (!(await BE.hasFile(eid, f.id)) && !(await uploadFile(f, a.id))) continue;
+      // den Auftrag frisch holen: während des Hochladens kann er geändert oder gelöscht worden sein
+      const jetzt = S.eid === eid && A(a.id), g = jetzt && (jetzt.anh || []).find(x => x.id === f.id);
+      if (g && !g.cloud) { g.cloud = true; saveA(jetzt); }
     } catch (e) { geprueft.delete(f.id); }
   }
 }
-addEventListener('online', () => setTimeout(nachladen, 3000));
+addEventListener('online', () => setTimeout(() => { geprueft.clear(); fehler.clear(); nachladen(); }, 3000));
 let viewUrl = null;
 async function openFile(f) {
   const d = $('#dFile'); $('#fvTitle').textContent = f.name; $('#fvBody').innerHTML = '<p class="hint">Lädt …</p>'; $('#fvLinks').innerHTML = ''; d.showModal();

@@ -566,12 +566,13 @@
     }
     if (act === 'neu' || act === 'edit') {
       if (!O.may() || O.closed()) return;
-      ed = JSON.parse(JSON.stringify(f)); ed.neu = act === 'neu'; ed.basis = clean(f);
+      ed = JSON.parse(JSON.stringify(f)); ed.neu = act === 'neu'; ed.warAktiv = !!f.aktiv; ed.basis = clean(f);
       if (ed.neu && leer(f) && O.fkt) { Object.assign(ed, vorschlag()); ed.vor = true; }   // nie eine schon erfasste Struktur überschreiben
       else if (ed.neu) { const da = abNamen(f); nachbarn().filter(n => !da.includes(n.toLowerCase())).forEach(n => ed.ab.push({ id: uid(), name: n, ao: '', stv: [''], fu: ['', ''], vb: [] })); }
       ed.blFu = [ed.blFu[0] || '', ed.blFu[1] || '']; ed.ab.forEach(x => { x.fu = [x.fu[0] || '', x.fu[1] || '']; }); if (!ed.gelOrg) ed.gelOrg = 'Polizei'; { const d = new Date(); ed.giltAb = pad(d.getHours()) + ':' + pad(d.getMinutes()); }   // Bastian: Gesamteinsatzleitung = Polizei oder Feuerwehr, in der Regel Polizei
       if (!ed.ab.length) ed.ab.push({ id: uid(), name: '', ao: '', stv: [''] });
       ed.ab.forEach(x => { if (!x.stv.length) x.stv.push(''); });
+      if (!ed.neu) ed.basis = clean(ed);   // Vergleich mit dem aufgefüllten Formular: Unberührtes gilt nicht als geändert
       render(); const first = box.querySelector('input'); if (first) first.focus(); return;
     }
     if (act === 'einfach') {
@@ -593,7 +594,7 @@
       const ab = zeit(ed.giltAb);
       let n = clean({ ...ed, fassungen: f.fassungen, aktiv: true, seit: f.aktiv && f.seit ? f.seit : ab, gilt: ab, upd: Date.now(), by: O.who() });
       // Hat inzwischen ein anderes Gerät gespeichert: zusammenführen, nicht überschreiben (Bastian 2027-01-02)
-      if (window.FWMerge && !ed.neu && f.aktiv) n = clean(FWMerge(ed.basis, n, f));
+      if (window.FWMerge && f.aktiv && (!ed.neu || !ed.warAktiv)) n = clean(FWMerge(ed.basis, n, f));
       n.ab = n.ab.filter(x => x.ao || x.name || x.stv.length || voll(x.fu).length || x.vb.length);
       if (leer(n)) { O.msg('Bitte mindestens einen Namen eintragen.'); return; }
       const d = f.aktiv ? diff(f, n) : null;

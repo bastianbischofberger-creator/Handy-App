@@ -121,7 +121,7 @@ function done(r) { if (dlg.open) dlg.close(); const f = resolver; resolver = nul
 /* Ein hier eröffneter Einsatz erscheint sofort auf allen Geräten unter «Offene Einsätze» (Bastian 2027-01-02),
    gleicher Aufbau wie Startseite und Einsatzleiter. Die ID ist neu (fw<Zeit>), darum wird nichts überschrieben. */
 async function publish(e) {
-  if (!e || !e.t || (window.FWDemo && (FWDemo.on || FWDemo.mods))) return;
+  if (!e || !e.t || (window.LAGE_CFG && LAGE_CFG.privat) || (window.FWDemo && (FWDemo.on || FWDemo.mods))) return;
   try {
     const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
     const [appM, Au, F] = await Promise.all([import(V + 'firebase-app.js'), import(V + 'firebase-auth.js'), import(V + 'firebase-firestore.js')]);
