@@ -74,7 +74,6 @@
     .favStar.on { color: #F9A825; }
     .menuFav { position: relative; display: flex; flex-direction: column; }
     .menuFav .favStar { width: 56px; height: 100%; font-size: 24px; }
-    .lineChoice { position: relative; }
     /* Seite selbst nie zoomen (nur die Karte): sonst vergrössert ein Zwei-Finger-Griff unten die ganze Ansicht */
     body { touch-action: pan-x pan-y; }
     .colors { display: flex; gap: 8px; justify-content: space-between; }
@@ -146,7 +145,6 @@
     #panel:has(.kopf) .mini { height: 34px; }
     .adjBox { display: grid; gap: 4px 18px; }
     @media (min-width: 700px) { .adjBox { grid-template-columns: 1fr 1fr; } }
-    .palItem .favStar { width: 28px; height: 28px; font-size: 17px; line-height: 28px; }
     .palItem .nr { position: absolute; top: 4px; left: 6px; width: 18px; height: 18px; border-radius: 9px; background: #D32F2F;
       color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
     .item { display: flex; align-items: center; justify-content: center; }
@@ -1813,7 +1811,7 @@
           item.className = 'palItem';
           item.innerHTML = '<div class="palPic" style="font-size:28px;line-height:34px">' + t.icon + '</div><span>' + esc(t.name) + '</span>';
           item.onclick = () => setMode(t.mode());
-          pal.appendChild(favStern(item, 'tool:' + t.id, t.name));
+          pal.appendChild(item);
         });
         panel.appendChild(pal);
         panel.appendChild(row([button('Fertig', 'primary', () => setMode({ kind: 'ansehen' }))]));
@@ -1844,13 +1842,11 @@
           menu.className = 'menu';
           RUBRICS.forEach((r) => {
             const b = button(r.name, 'menuItem', () => { menuOpen = false; setMode(r.mode()); });
-            // Stern direkt auf der Zeile, wo es keine Unterauswahl gibt
-            const fid = r.id === 'stift' ? 'tool:stift' : r.id === 'text' || r.id === 'fassade' ? 'rub:' + r.id : '';
-            if (!fid || !FAV_ON) { menu.appendChild(b); return; }
+            if (!FAV_ON) { menu.appendChild(b); return; }
             const w = document.createElement('div');
             w.className = 'menuFav';
             w.appendChild(b);
-            menu.appendChild(favStern(w, fid, r.name));
+            menu.appendChild(favStern(w, 'rub:' + r.id, r.name));
           });
           panel.appendChild(menu);
           panel.appendChild(row([button('Abbrechen', '', () => { menuOpen = false; renderUI(); })]));
@@ -1888,7 +1884,7 @@
           item.innerHTML = '<b class="nr">' + t.nr + '</b>' + symbolHtml(t, 34) + '<span>' + esc(t.name) + '</span>';
           // Nr. 3 ist keine Markierung, sondern eine Linie: direkt zum Zeichnen der Rettungsachse
           item.onclick = () => setMode(t.zone ? { kind: 'linie', typeId: t.zone, points: [] } : { kind: 'symbol', typeId: t.id });
-          pal.appendChild(favStern(item, 'sym:' + t.id, t.name));
+          pal.appendChild(item);
         });
         panel.appendChild(pal);
         panel.appendChild(row([button('Fertig', 'primary', () => setMode({ kind: 'ansehen' }))]));
@@ -1904,7 +1900,7 @@
           item.className = 'palItem' + (mode.typeId === t.id ? ' active' : '');
           item.innerHTML = '<div class="palPic">' + signHtml(t, 34) + '</div><span>' + esc(t.name) + '</span>';
           item.onclick = () => setMode({ kind: 'signatur', group: mode.group, typeId: mode.typeId === t.id ? null : t.id, selId: mode.selId });
-          pal.appendChild(favStern(item, 'sig:' + t.id, t.name));
+          pal.appendChild(item);
         });
         panel.appendChild(pal);
         const sel = findItem(mode.selId);
@@ -2050,7 +2046,7 @@
             : '<div style="width:38px;height:5px;border-radius:3px;background:' + t.color + '"></div>';
           c.innerHTML = '<div class="sample">' + sample + '</div><span>' + esc(t.name) + '</span>';
           c.onclick = () => { if (!locked) setMode({ kind: 'linie', typeId: mode.typeId === t.id && !t.axis ? null : t.id, points: [] }); };
-          return t.axis || locked ? c : favStern(c, 'zone:' + t.id, t.name);
+          return c;
         };
         if (mode.typeId === 'fassade') {
           const legend = document.createElement('div');
@@ -2111,25 +2107,25 @@
           + '<path d="M4 20H' + (t.verteiler ? 44 : 60) + '" stroke="' + t.color + '" stroke-width="' + t.width + '" stroke-linecap="round"' + (dash ? ' stroke-dasharray="' + dash.join(' ') + '"' : '') + '/></svg>'
           + (t.verteiler ? '<span style="position:absolute;margin:5px 0 0 38px">' + LAGE_TYPEN.verteilerSvg(t.color, 30, 0) + '</span>' : '') + '</div><span>' + esc(t.name) + '</span>';
         it.onclick = () => { if (!locked) setMode({ kind: 'linie', group: 'wasser', typeId: mode.typeId === t.id ? null : t.id, points: [] }); };
-        wpal.appendChild(locked ? it : favStern(it, 'wl:' + t.id, t.name));
+        wpal.appendChild(it);
       });
       SIGN_TYPES.filter((t) => t.wasser && !t.hidden).forEach((t) => {
         const it = document.createElement('div');
         it.className = 'palItem' + (mode.typeId === t.id ? ' active' : '') + (locked ? ' disabled' : '');
         it.innerHTML = '<div class="palPic">' + signHtml(t, 34) + '</div><span>' + esc(t.name) + '</span>';
         it.onclick = () => { if (!locked) setMode({ kind: 'signatur', group: 'wasser', typeId: mode.typeId === t.id ? null : t.id, selId: mode.selId }); };
-        wpal.appendChild(locked ? it : favStern(it, 'sig:' + t.id, t.name));
+        wpal.appendChild(it);
       });
       return wpal;
     }
 
     // ---------- Favoriten (Bastian 2027-01-02: «Sterne setzen, pro Nutzer, als runde Symbole links am Rand») ----------
     // Nur Feuerwehr. Pro Konto in config/lkfav {u:{<E-Mail>:[…]}}, dazu im Gerätespeicher (auch offline).
-    // Kennungen: sym: Absprachepunkt · sig: Signatur/Fahrzeug/Hydrant · wl: Wasserleitung · zone: Zone · rub:fassade|text · tool: Werkzeug
-    const FAV_ON = !CFG.privat, FAV_MAX = 12;
+    // Favoriten sind die Titel im Menü «＋» (Bastian: «die Favoriten bei den Titeln, als Schnellwahl auf der Seite»): rub:<Rubrik>
+    const FAV_ON = !CFG.privat;
     let favList = [], favUnsub = null, favWer = '';
     const favKey = () => 'fw-lagefav.' + favWer;
-    function favLaden() { try { const a = JSON.parse(localStorage.getItem(favKey()) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, FAV_MAX) : []; } catch (e) { return []; } }
+    function favLaden() { try { const a = JSON.parse(localStorage.getItem(favKey()) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x.startsWith('rub:')) : []; } catch (e) { return []; } }
     function favWatch() {
       if (!FAV_ON) return;
       // ohne Anmeldung (offline gestartet) bleibt das zuletzt angemeldete Konto gültig
@@ -2148,7 +2144,6 @@
     function favStand(b) { const on = favList.includes(b.dataset.fav); b.className = 'favStar' + (on ? ' on' : ''); b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', on); }
     function favToggle(id) {
       if (favList.includes(id)) favList = favList.filter((x) => x !== id);
-      else if (favList.length >= FAV_MAX) { dialog('Favoriten', 'Es sind höchstens ' + FAV_MAX + ' Favoriten möglich. Nimm zuerst bei einem den Stern weg.', [{ label: 'OK' }]); return; }
       else favList = favList.concat(id);
       try { localStorage.setItem(favKey(), JSON.stringify(favList)); } catch (e) {}
       if (favWer && elSync.user && elSync.fs && elSync.F.setDoc) elSync.F.setDoc(elSync.F.doc(elSync.fs, 'config', 'lkfav'), { u: { [favWer]: favList } }, { merge: true }).catch((e) => console.warn('config/lkfav', e));
@@ -2164,41 +2159,22 @@
       el.appendChild(b);
       return el;
     }
-    // Was ein Favorit zeigt und tut; null = (zurzeit) nicht vorhanden oder in den Einstellungen ausgeblendet
+    // Zeichen auf dem runden Knopf je Rubrik
+    function favBild(r) {
+      const zeichen = (id) => signHtml(SIGN_TYPES.find((t) => t.id === id) || SIGN_TYPES.find((t) => groupOf(t) === r), 36);
+      if (r === 'symbol') return '<b style="font-size:15px;color:#D32F2F">1–6</b>';
+      if (r === 'signatur') return signHtml(SIGN_TYPES.find((t) => !t.hidden && groupOf(t) === 'signatur') || SIGN_TYPES[0], 34);
+      if (r === 'fahrzeug') return signHtml(SIGN_TYPES.find((t) => !t.hidden && groupOf(t) === 'fahrzeug') || SIGN_TYPES[0], 36);
+      if (r === 'wasser') return zeichen('sig_hydrant');
+      if (r === 'zone') return '<div style="width:28px;height:18px;border:3px dashed #D32F2F;background:#D32F2F44"></div>';
+      if (r === 'fassade') return '<div style="width:18px;height:18px;border-style:solid;border-width:5px;border-color:' + [FACADE_COLORS[0] === '#ffffff' ? '#ddd' : FACADE_COLORS[0], FACADE_COLORS[1], FACADE_COLORS[2], FACADE_COLORS[3]].join(' ') + ';box-shadow:0 0 0 1px #999"></div>';
+      return '<span>' + (r === 'werkzeug' ? '🧰' : r === 'text' ? '🔤' : '✏️') + '</span>';
+    }
+    // Was ein Favorit zeigt und tut; null = (zurzeit) in den Einstellungen ausgeblendet
     function favInfo(id) {
-      const [art, x] = id.split(':');
-      const rubDa = (r) => RUBRICS.some((q) => q.id === r);
-      if (art === 'sym' && rubDa('symbol')) {
-        const t = SYMBOL_TYPES.find((q) => q.id === x);
-        return t && { name: t.name, html: symbolHtml(t, 36), on: t.zone ? mode.typeId === t.zone : mode.kind === 'symbol' && mode.typeId === t.id,
-          mode: () => (t.zone ? { kind: 'linie', typeId: t.zone, points: [] } : { kind: 'symbol', typeId: t.id }) };
-      }
-      if (art === 'sig') {
-        const t = SIGN_TYPES.find((q) => q.id === x);
-        if (!t || t.hidden || !rubDa(groupOf(t))) return null;
-        return { name: t.name, html: signHtml(t, 36), on: mode.kind === 'signatur' && mode.typeId === t.id, mode: () => ({ kind: 'signatur', group: groupOf(t), typeId: t.id, selId: null }) };
-      }
-      if (art === 'wl' && rubDa('wasser')) {
-        const t0 = WASSER_TYPES.find((q) => q.id === x);
-        if (!t0) return null;
-        const t = LAGE_TYPEN.wasserTyp(t0, { color: wlFarbe() }), dash = dashFor(t, 1), end = t.verteiler ? 24 : 36;
-        return { name: t.name, on: mode.kind === 'linie' && mode.typeId === t.id, mode: () => ({ kind: 'linie', group: 'wasser', typeId: t.id, points: [] }),
-          html: '<svg width="40" height="30" viewBox="0 0 40 30"><path d="M4 15H' + end + '" stroke="' + t.color + '" stroke-width="' + t.width + '" stroke-linecap="round"' + (dash ? ' stroke-dasharray="' + dash.join(' ') + '"' : '') + '/></svg>'
-            + (t.verteiler ? '<span style="position:absolute;margin-left:16px">' + LAGE_TYPEN.verteilerSvg(t.color, 24, 0) + '</span>' : '') };
-      }
-      if (art === 'zone' && rubDa('zone')) {
-        const t = ZONE_TYPES.find((q) => q.id === x);
-        return t && { name: t.name, on: mode.kind === 'linie' && mode.typeId === t.id, mode: () => ({ kind: 'linie', typeId: t.id, points: [] }),
-          html: '<div style="width:28px;height:18px;border:3px ' + (t.fill ? 'solid ' : 'dashed ') + t.color + ';' + (t.fill ? 'background:' + t.fill + Math.round(t.fillOpacity * 255).toString(16).padStart(2, '0') : '') + '"></div>' };
-      }
-      if (id === 'rub:fassade' && rubDa('fassade')) return { name: 'Fassaden', on: mode.typeId === 'fassade', mode: () => ({ kind: 'linie', typeId: 'fassade', points: [] }),
-        html: '<div style="width:18px;height:18px;border-style:solid;border-width:5px;border-color:' + [FACADE_COLORS[0] === '#ffffff' ? '#ddd' : FACADE_COLORS[0], FACADE_COLORS[1], FACADE_COLORS[2], FACADE_COLORS[3]].join(' ') + ';box-shadow:0 0 0 1px #999"></div>' };
-      if (id === 'rub:text' && rubDa('text')) return { name: 'Text', on: mode.kind === 'text', mode: () => ALL_RUBRICS.find((r) => r.id === 'text').mode(), html: '<span>🔤</span>' };
-      if (art === 'tool') {
-        const t = TOOLS.find((q) => q.id === x);
-        return t && { name: t.name, on: mode.kind === t.id, mode: t.mode, html: '<span>' + t.icon + '</span>' };
-      }
-      return null;
+      const r = RUBRICS.find((q) => 'rub:' + q.id === id);
+      // Name ohne das Zeichen davor («🔤 Text»)
+      return r && { name: r.name.replace(/^[^A-Za-zÄÖÜ]+/, ''), html: favBild(r.id), on: mode.kind !== 'ansehen' && rubricOf(mode) === r.id, mode: r.mode };
     }
     function favRender() {
       const box = document.getElementById('favs');
