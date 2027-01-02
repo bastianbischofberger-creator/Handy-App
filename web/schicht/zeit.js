@@ -135,7 +135,16 @@ try { S.gewaehlt = sessionStorage.getItem('zp-gew') || ''; } catch (e) {}
 
 /* ---------- Zeitraum ---------- */
 const startVon = () => { const t = S.E ? S.E.t : S.anl ? S.anl.t : Date.now(); return Math.floor(t / H) * H; };   // volle Stunde vor dem Start
-const stunden = () => Math.max(12, Math.min(14 * 24, Math.round(+S.meta.h || 12)));
+const stunden = () => Math.max(12, Math.min(60 * 24, Math.round(+S.meta.h || 12)));   // von Hand gewählt («＋ 12 Std.»)
+// Sichtbarer Bereich: ab Einsatzstart die gewählten Stunden, dazu von selbst bis «jetzt» (2 Std. voraus) und zu jeder offenen Pendenz,
+// in 12-Std.-Schritten (Bastian 2027-01-02: Übung vom 29.12., Pendenz von heute fehlte). Höchstens 14 Tage, dann rückt der Anfang nach.
+function zeitraum() {
+  const s = startVon(), now = Date.now(), offen = alle().filter(p => p.bis && !p.done).map(p => p.bis);
+  const ende = Math.max(s + stunden() * H, !zu() && now > s ? now + 2 * H : 0, ...offen.map(t => t + H));
+  const von = Math.floor(Math.min(s, ...offen) / H) * H;
+  const B = von + Math.ceil((ende - von) / (12 * H)) * 12 * H, A = Math.max(von, B - 14 * 24 * H);
+  return { A, B, h: Math.round((B - A) / H) };
+}
 const ort = () => { const d = window.FWPlattform ? FWPlattform.home([47.4702, 9.5935]) : [47.4702, 9.5935];
   const la = S.E && S.E.lat != null ? +S.E.lat : S.el && S.el.lat != null ? +S.el.lat : d[0], ln = S.E && S.E.lng != null ? +S.E.lng : S.el && S.el.lng != null ? +S.el.lng : d[1];
   return [isFinite(la) ? la : d[0], isFinite(ln) ? ln : d[1]]; };
@@ -174,7 +183,7 @@ function schichten(A, B) {
 // Lagebeurteilung im Führungsrhythmus: geplante Zeitpunkte ab der letzten Beurteilung
 function rhythmus(A, B) {
   const r = S.el && S.el.rh; if (!r || !r.int) return null;
-  const out = []; for (let t = (r.last || S.E.t) + r.int * 60000; t <= B && out.length < 400; t += r.int * 60000) if (t >= A) out.push(t);
+  const out = []; for (let t = (r.last || S.E.t) + r.int * 60000; t <= B && out.length < 1000; t += r.int * 60000) if (t >= A) out.push(t);
   return { int: r.int, last: r.last, ts: out };
 }
 
@@ -185,7 +194,7 @@ function render() {
   verbinden(); anlWatch();
   const kopf = $('#zKopf'), body = $('#zBody'), c = X().cloud;
   if (!S.key) { kopf.innerHTML = ''; body.innerHTML = listeHtml(); return; }
-  const A = startVon(), h = stunden(), B = A + h * H, now = Date.now();
+  const { A, B, h } = zeitraum(), now = Date.now();
   const bez = S.E ? S.E.bez : S.anl.bez, start = S.E ? S.E.t : S.anl.t;
   kopf.innerHTML = `<div class="zk"><div><h2>${esc(bez)}</h2><span class="mute">${S.E ? 'Einsatz' : 'Anlass ohne Einsatz'} · Start ${dm(start)} ${hm(start)} · sichtbar ${h} Std. bis ${dm(B)} ${hm(B)}${zu() ? ' · <b>Einsatz geschlossen (nur ansehen)</b>' : ''}</span></div>
     <div class="btns">${mayEdit() ? '<button type="button" class="pri" id="zNeu">＋ Pendenz</button>' : ''}${mayEdit() || (!S.E && darf()) ? `<button type="button" id="zMehr" title="Zeitplan um 12 Stunden verlängern">＋ 12 Std.</button>` : ''}
@@ -202,8 +211,7 @@ function render() {
   const W = Math.max(body.clientWidth - 170, h * 64);   // Breite der Zeitspur in px (iPad quer: 12 Std. ohne Scrollen)
   const pxMs = W / (B - A);
   // Stundenköpfe
-  const stepH = h <= 24 ? 1 : h <= 48 ? 2 : 4;
-  let kopfH = ''; for (let t = A; t <= B; t += H * stepH) { const d = new Date(t); kopfH += `<span class="zh" style="left:${pct(t)}">${d.getHours() === 0 || (t === A && d.getHours() < 22) ? `<small>${dm(t)}</small>` : ''}${pad(d.getHours())}</span>`; }
+  let kopfH = ''; for (let t = A; t <= B; t += H) { const d = new Date(t); kopfH += `<span class="zh" style="left:${pct(t)}">${d.getHours() === 0 || (t === A && d.getHours() < 22) ? `<small>${dm(t)}</small>` : ''}${pad(d.getHours())}</span>`; }
   const gitter = (() => { let g = ''; for (let t = A; t <= B; t += H) g += `<i style="left:${pct(t)}"></i>`; return g; })();
   const nachtHtml = nacht.map(([a, b]) => `<b class="zn" style="left:${pct(a)};width:${((b - a) / (B - A) * 100).toFixed(3)}%"></b>`).join('');
   const jetzt = now >= A && now <= B ? `<b class="zj" style="left:${pct(now)}"></b>` : '';
@@ -267,7 +275,7 @@ document.addEventListener('click', e => {
 });
 function mehr() {
   const c = X().cloud; if (!c.user) return X().needLogin(mehr);
-  const h = stunden() + 12; S.meta = { ...S.meta, h };
+  const h = Math.round((zeitraum().B - startVon()) / H) + 12; S.meta = { ...S.meta, h };
   c.F.setDoc(c.F.doc(c.fs, 'journale', S.key, 'zeitplan', 'meta'), { h, upd: Date.now() }, { merge: true }).catch(fail);
   lastSig = ''; render(); X().msg(`Zeitplan zeigt jetzt ${h} Stunden.`);
 }
