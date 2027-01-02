@@ -108,12 +108,14 @@ document.querySelector('#t-karte').addEventListener('click', e => {
 /* ---------- Auf allen Geräten gleich (Bastian 2027-01-02) ----------
    Zum laufenden Einsatz: journale/{Einsatz}/lage/gefahrgut { m: Meldung, k: Karte, tf: Tafel }. Nummer der Chemiewehr: config/gefahrgut.
    Ohne offenen Einsatz bleiben Meldung und Karte ein Entwurf auf diesem Gerät. */
-let NET = null, EID = null, unG = null, tafelTimer = null, letzter = null;
+let NET = null, EID = null, unG = null, tafelTimer = null, letzter = null, offen = {};   // offen: ohne Einsatz Eingegebenes, noch nicht nachgereicht
 const FREI = FWGeteilt.entwurf('gg-frei');
 const fehl = () => msg('Nicht geteilt – Verbindung prüfen');
 function teil(patch) {
-  const felder = []; for (const [g, v] of Object.entries(patch)) for (const k of Object.keys(v)) felder.push(g + '.' + k);
-  if (!NET || !EID) return FREI.merke(felder);
+  const werte = {}; for (const [g, v] of Object.entries(patch)) for (const [k, w] of Object.entries(v)) werte[g + '.' + k] = w;
+  const felder = Object.keys(werte);
+  if (!NET || !EID) return FREI.merke(werte);
+  for (const n of felder) delete offen[n]; FREI.vergiss(felder);
   NET.F.setDoc(NET.F.doc(NET.fs, 'journale', EID, 'lage', 'gefahrgut'), { ...patch, t: Date.now() }, { mergeFields: [...felder, 't'] }).catch(fehl);
 }
 function mSave(keys) { save('gg-meldung', M); const p = {}; for (const k of keys) p[k] = M[k] || ''; teil({ m: p }); }
@@ -138,7 +140,7 @@ function vomServer(v, erstes) {
 }
 // Anderer Einsatz als der bisherige: alles leeren, ausser dem, was gerade eben ohne Einsatz eingegeben wurde
 function neuBeginnen(frei) {
-  const m = {}; for (const k of [...MF, 'aus']) if (frei['m.' + k]) m[k] = M[k] || '';
+  const m = {}; for (const k of [...MF, 'aus']) if (frei['m.' + k]) m[k] = frei['m.' + k].v;
   M = m; save('gg-meldung', M); for (const k of MF) $('#' + k).value = M[k] || '';
   if (!Object.keys(frei).some(n => n.startsWith('k.'))) { W = { lat: null, lng: null, r: null, dir: '', len: null }; save('gg-karte', W); draw(); }
   if (!Object.keys(frei).some(n => n.startsWith('tf.'))) { $('#iGn').value = ''; $('#iUn').value = ''; X = false; $('#bX').classList.remove('on'); decode(); }
@@ -147,22 +149,20 @@ function einsatz(id) {
   if (id === EID) return;
   tafelJetzt(); if (unG) { unG(); unG = null; }
   EID = id; letzter = null; if (!id) return;
-  if (load('gg-ein', null) !== id) neuBeginnen(FREI.frisch());
+  offen = FREI.frisch();
+  if (load('gg-ein', null) !== id) neuBeginnen(offen);
   save('gg-ein', id);
   let erstes = true;
   unG = NET.F.onSnapshot(NET.F.doc(NET.fs, 'journale', id, 'lage', 'gefahrgut'), { includeMetadataChanges: true }, d => {
     if (d.metadata.fromCache && !d.exists()) return;
     const v = d.exists() ? d.data() : {};
-    if (erstes && !d.metadata.fromCache) {   // ohne Einsatz Eingegebenes nachreichen, wo es neuer ist
-      erstes = false;
-      const neu = Object.entries(FREI.frisch()).filter(([n, t]) => { const [g, k] = n.split('.'); return !v[g] || !v[g][k] || t > (v.t || 0); }).map(([n]) => n);
-      FREI.leeren();
-      const p = {};
-      for (const n of neu) { const [g, k] = n.split('.'); const q = g === 'm' ? M[k] || '' : g === 'k' ? kDaten()[k] : tfDaten()[k]; (p[g] = p[g] || {})[k] = q; }
-      if (neu.length) { teil(p); for (const [g, o] of Object.entries(p)) v[g] = { ...(v[g] || {}), ...o }; }
-      vomServer(v, true); return;
-    }
-    vomServer(v, false);
+    if (!erstes) return vomServer(v, false);
+    const p = {};   // ohne Einsatz Eingegebenes gilt, wo es neuer ist – auch gegenüber dem alten Stand aus dem Gerätespeicher
+    for (const [n, e] of Object.entries(offen)) { const [g, k] = n.split('.'); if (!v[g] || !v[g][k] || e.t > (v.t || 0)) { (p[g] = p[g] || {})[k] = e.v; v[g] = { ...(v[g] || {}), [k]: e.v }; } }
+    if (d.metadata.fromCache) return vomServer(v, false);
+    erstes = false; offen = {}; FREI.leeren();
+    if (Object.keys(p).length) teil(p);
+    vomServer(v, true);
   }, fehl);
 }
 FWGeteilt.start((window.FW_CONFIG || {}).firebase, (F, fs) => {

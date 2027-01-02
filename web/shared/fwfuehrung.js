@@ -566,7 +566,7 @@
     }
     if (act === 'neu' || act === 'edit') {
       if (!O.may() || O.closed()) return;
-      ed = JSON.parse(JSON.stringify(f)); ed.neu = act === 'neu'; ed.warAktiv = !!f.aktiv; ed.basis = clean(f);
+      ed = JSON.parse(JSON.stringify(f)); ed.neu = act === 'neu'; ed.warAktiv = !!f.aktiv; ed.basis = clean({ ...f, blFu: [(f.blFu || [])[0] || '', (f.blFu || [])[1] || ''] });
       if (ed.neu && leer(f) && O.fkt) { Object.assign(ed, vorschlag()); ed.vor = true; }   // nie eine schon erfasste Struktur überschreiben
       else if (ed.neu) { const da = abNamen(f); nachbarn().filter(n => !da.includes(n.toLowerCase())).forEach(n => ed.ab.push({ id: uid(), name: n, ao: '', stv: [''], fu: ['', ''], vb: [] })); }
       ed.blFu = [ed.blFu[0] || '', ed.blFu[1] || '']; ed.ab.forEach(x => { x.fu = [x.fu[0] || '', x.fu[1] || '']; }); if (!ed.gelOrg) ed.gelOrg = 'Polizei'; { const d = new Date(); ed.giltAb = pad(d.getHours()) + ':' + pad(d.getMinutes()); }   // Bastian: Gesamteinsatzleitung = Polizei oder Feuerwehr, in der Regel Polizei

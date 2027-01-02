@@ -47,11 +47,12 @@ function zeig() {
   $('#cgStand').textContent = LI ? `Stoffliste ${LI.stand} · ${LI.n} UN-Nummern` : '';
   if (u.length === 4 && !LI) liste().then(l => { if (l) zeig(); });
 }
-let NET = null, EID = null, unG = null, warte = null, letzte = null;
+let NET = null, EID = null, unG = null, warte = null, letzte = null, offen = null;   // offen: ohne Einsatz eingegebene Tafel
 const FREI = window.FWGeteilt ? FWGeteilt.entwurf('cw-tafel-frei') : null;
 function jetzt() {
   if (!warte) return; clearTimeout(warte); warte = null;
-  if (!NET || !EID) { if (FREI) FREI.merke(['tf']); return; }
+  if (!NET || !EID) { if (FREI) FREI.merke({ tf: { gn: T.gn || '', un: T.un || '', x: !!T.x } }); return; }
+  offen = null; if (FREI) FREI.leeren();
   NET.F.setDoc(NET.F.doc(NET.fs, 'journale', EID, 'lage', 'gefahrgut'), { tf: { gn: T.gn || '', un: T.un || '', x: !!T.x }, t: Date.now() }, { mergeFields: ['tf.gn', 'tf.un', 'tf.x', 't'] }).catch(() => {});
 }
 const senden = () => { clearTimeout(warte); warte = setTimeout(jetzt, 500); };
@@ -66,17 +67,21 @@ function einsatz(id) {
   jetzt(); if (unG) { unG(); unG = null; }
   EID = id; letzte = null; if (!id) return;
   let vorher = ''; try { vorher = localStorage.getItem('cw-tafel-ein') || ''; localStorage.setItem('cw-tafel-ein', id); } catch (e) {}
-  const frei = FREI.frisch().tf;
-  if (vorher !== id && !frei) { gn.value = ''; un.value = ''; T.x = false; zeig(); }   // anderer Einsatz: leere Tafel
+  offen = FREI.frisch().tf || null;
+  if (vorher !== id && !offen) { gn.value = ''; un.value = ''; T.x = false; zeig(); }   // anderer Einsatz: leere Tafel
   let erstes = true;
   unG = NET.F.onSnapshot(NET.F.doc(NET.fs, 'journale', id, 'lage', 'gefahrgut'), { includeMetadataChanges: true }, d => {
     if (d.metadata.fromCache && !d.exists()) return;
     const x = d.exists() ? d.data() : {}; letzte = x.tf || null;
-    if (erstes && !d.metadata.fromCache) {
-      erstes = false; FREI.leeren();
-      if (frei && (T.gn || T.un) && (!x.tf || frei > (x.t || 0))) { senden(); return; }
+    if (erstes) {
+      const neuer = offen && (!x.tf || offen.t > (x.t || 0)) ? offen.v : null;   // gilt auch gegenüber dem alten Stand aus dem Gerätespeicher
+      if (neuer) letzte = neuer;
+      if (!d.metadata.fromCache) {
+        erstes = false; offen = null; FREI.leeren();
+        if (neuer) NET.F.setDoc(NET.F.doc(NET.fs, 'journale', id, 'lage', 'gefahrgut'), { tf: neuer, t: Date.now() }, { mergeFields: ['tf.gn', 'tf.un', 'tf.x', 't'] }).catch(() => {});
+      }
     }
-    zeigen(x.tf);
+    zeigen(letzte);
   }, () => {});
 }
 gn.addEventListener('input', () => { zeig(); senden(); }); un.addEventListener('input', () => { zeig(); senden(); });

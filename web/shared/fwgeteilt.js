@@ -28,8 +28,9 @@
     const alle = () => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } };
     const speichern = o => { try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {} };
     return {
-      merke(namen) { const o = alle(); for (const n of namen) o[n] = Date.now(); speichern(o); },
-      frisch() { const o = alle(); for (const [n, t] of Object.entries(o)) if (Date.now() - t > 3 * 3600e3) delete o[n]; return o; },
+      merke(werte) { const o = alle(); for (const [n, v] of Object.entries(werte)) o[n] = { v, t: Date.now() }; speichern(o); },   // mit Wert: der Gerätespeicher darf ihn nicht verdrängen
+      vergiss(namen) { const o = alle(); for (const n of namen) delete o[n]; speichern(o); },
+      frisch() { const o = alle(); for (const [n, e] of Object.entries(o)) if (!e || !e.t || Date.now() - e.t > 3 * 3600e3) delete o[n]; return o; },
       leeren() { speichern({}); }
     };
   }
