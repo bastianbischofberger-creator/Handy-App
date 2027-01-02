@@ -35,6 +35,14 @@
     ['SRF', 'Strassenrettung'], ['HRB', 'Hubrettungsbühne'], ['AS', 'Atemschutzfahrzeug'], ['SVF', 'Schlauchverleger'], ['VKF', 'Verkehrsdienst'],
     ['KDO', 'Kommandofahrzeug'], ['ÖL', 'Ölwehr'], ['CW', 'Chemiewehr'], ['ANH', 'Anhänger'], ['Boot', 'Boot'], ['PW', 'Personenwagen'],
     ['RTW', 'Rettungswagen'], ['POL', 'Polizei']].map(([kurz, name]) => ({ id: 'std_' + kurz.toLowerCase().replace('ö', 'oe'), kurz, name }));
+  /* Eigene Zeichnung statt Kürzel (Bastian 2027-01-02: «Anhänger … mit Deichsel, beim Boot auch»): Draufsicht, Spitze nach
+     rechts, Feld 72 × 32. form = weisse Fläche mit blauem Rand, voll = blau ausgefüllt. */
+  const FZ_BILD = {
+    std_anh: { form: 'M2 5H46V27H2Z M46 8L64 16L46 24', voll: 'M68 12.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7Z M17 0.5H31V5H17Z M17 27H31V31.5H17Z' },
+    std_boot: { form: 'M2 5H40C54 6 64 10 70 16C64 22 54 26 40 27H2Z', voll: 'M14 11H19V21H14Z M30 11H35V21H30Z' }
+  };
+  // die Zeichnung als SVG-Inhalt (Farbe = Signaturblau)
+  const fzSvg = (id, farbe) => { const b = FZ_BILD[id]; return b ? '<path d="' + b.form + '" fill="#fff" stroke="' + farbe + '" stroke-width="3" stroke-linejoin="round"/><path d="' + b.voll + '" fill="' + farbe + '"/>' : ''; };
   function fzMap(m) {
     const out = {};
     Object.entries(m && typeof m === 'object' ? m : {}).slice(0, 100).forEach(([k, x]) => {
@@ -81,5 +89,5 @@
       }, e => console.warn('config/lagekarte', e));
     } catch (e) { console.warn('config/lagekarte', e); return null; }
   }
-  window.FWLageCfg = { KEY, HILF_STD, RUB_STD, GROSS, WFARBEN, norm, read, write, watch, fahrzeuge, FZ_GRUND };
+  window.FWLageCfg = { KEY, HILF_STD, RUB_STD, GROSS, WFARBEN, norm, read, write, watch, fahrzeuge, FZ_GRUND, FZ_BILD, fzSvg };
 })();
