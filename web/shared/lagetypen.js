@@ -297,35 +297,42 @@ function eigen(def) {
 }
 /* Ausbreitung / Stockwerk an einer Signatur (Bastian 2027-01-02: «+1 oder +3 oder -1 sowie links/rechts/hoch/runter»):
    symbol.aus = { st: Stockwerk (-9…20), l, r, o, u: Ausbreitung je Richtung (0…20) }, 0 = nichts.
-   Masse wie eine Signatur 40 × 40 mit der Mitte bei 0/0; die Richtungen bleiben, auch wenn die Signatur gedreht wird. */
+   Masse wie eine Signatur 40 × 40 mit der Mitte bei 0/0; die Pfeile drehen mit der Signatur. */
 function ausTeile(t, s) {
   const a = s && s.aus; if (!a) return null;
   const n = (v, min) => Math.max(min, Math.min(20, Math.round(+v) || 0)), st = n(a.st, -9), l = n(a.l, 0), r = n(a.r, 0), o = n(a.o, 0), u = n(a.u, 0);
   if (!(st || l || r || o || u)) return null;
   const m = /<circle[^>]*fill="(#[0-9a-f]{6})"/i.exec((t && t.svg) || ''), farbe = m ? m[1] : '#16181A', halo = farbe.toUpperCase() === '#FFD600' ? '#000' : '#fff';
-  const pfeile = [], texte = [];   // Pfeil: [Strich, Spitze] · Text: [Inhalt, x, y, Ausrichtung]
-  if (st) texte.push([(st > 0 ? '+' : '−') + Math.abs(st), 23, 0, 'start']);
-  if (r) { pfeile.push(['M24 27H48', 'M46 20L59 27L46 34Z']); texte.push(['+' + r, 37, 20, 'middle']); }
-  if (l) { pfeile.push(['M-24 27H-48', 'M-46 20L-59 27L-46 34Z']); texte.push(['+' + l, -37, 20, 'middle']); }
-  if (o) { pfeile.push(['M10 -23V-47', 'M3 -45L10 -58L17 -45Z']); texte.push(['+' + o, 2, -33, 'end']); }
-  if (u) { pfeile.push(['M10 23V47', 'M3 45L10 58L17 45Z']); texte.push(['+' + u, 2, 43, 'end']); }
-  return { farbe, halo, pfeile, texte };
+  // Pfeile drehen mit der Signatur (schräg stehende Häuser, Bastian 2027-01-02); die Zahlen wandern mit, bleiben aber aufrecht
+  const dreh = +s.rotation || 0, si = Math.sin(dreh * Math.PI / 180), co = Math.cos(dreh * Math.PI / 180);
+  const pfeile = [], texte = [];   // Pfeil: [Strich, Spitze] (ungedreht) · Text: [Inhalt, Mitte x, y] (schon gedreht)
+  // x, y = Platz ungedreht · qx, qy = Richtung vom Pfeil zur Zahl: liegt die nach dem Drehen quer, braucht die Zahl mehr Abstand
+  const zahl = (txt, x, y, qx, qy) => { const d = 6 * Math.abs(qx * co - qy * si); texte.push([txt, x * co - y * si + d * (qx * co - qy * si), x * si + y * co + d * (qx * si + qy * co)]); };
+  if (st) zahl((st > 0 ? '+' : '−') + Math.abs(st), 33, -11, 0, 0);
+  if (r) { pfeile.push(['M24 27H48', 'M46 20L59 27L46 34Z']); zahl('+' + r, 37, 14, 0, -1); }
+  if (l) { pfeile.push(['M-24 27H-48', 'M-46 20L-59 27L-46 34Z']); zahl('+' + l, -37, 14, 0, -1); }
+  if (o) { pfeile.push(['M10 -23V-47', 'M3 -45L10 -58L17 -45Z']); zahl('+' + o, -7, -38, -1, 0); }
+  if (u) { pfeile.push(['M10 23V47', 'M3 45L10 58L17 45Z']); zahl('+' + u, -7, 38, -1, 0); }
+  return { farbe, halo, dreh, pfeile, texte };
 }
 const AUS_FONT = 'Arial,Helvetica,sans-serif';
-// SVG um die Signatur herum; box = Kantenlänge der Signatur in Bildschirmpunkten, das Bild ist dreimal so gross
+// SVG um die Signatur herum; box = Kantenlänge der Signatur in Bildschirmpunkten, das Bild ist 3,5-mal so gross
 function ausSvg(t, s, box) {
   const A = ausTeile(t, s); if (!A) return '';
-  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + box * 3 + '" height="' + box * 3 + '" viewBox="-60 -60 120 120">'
-    + A.pfeile.map(([d, k]) => '<path d="' + d + k + '" fill="none" stroke="' + A.halo + '" stroke-width="6.5" stroke-linejoin="round"/><path d="' + d + '" fill="none" stroke="' + A.farbe + '" stroke-width="4.5"/><path d="' + k + '" fill="' + A.farbe + '"/>').join('')
-    + A.texte.map(([txt, x, y, an]) => '<text x="' + x + '" y="' + y + '" font-family="' + AUS_FONT + '" font-size="15" font-weight="800" text-anchor="' + an + '" fill="' + A.farbe + '" stroke="' + A.halo + '" stroke-width="3" stroke-linejoin="round" paint-order="stroke">' + txt + '</text>').join('') + '</svg>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + box * 3.5 + '" height="' + box * 3.5 + '" viewBox="-70 -70 140 140">'
+    + '<g transform="rotate(' + A.dreh + ')">' + A.pfeile.map(([d, k]) => '<path d="' + d + k + '" fill="none" stroke="' + A.halo + '" stroke-width="6.5" stroke-linejoin="round"/><path d="' + d + '" fill="none" stroke="' + A.farbe + '" stroke-width="4.5"/><path d="' + k + '" fill="' + A.farbe + '"/>').join('') + '</g>'
+    + A.texte.map(([txt, x, y]) => '<text x="' + x.toFixed(1) + '" y="' + (y + 5).toFixed(1) + '" font-family="' + AUS_FONT + '" font-size="15" font-weight="800" text-anchor="middle" fill="' + A.farbe + '" stroke="' + A.halo + '" stroke-width="3" stroke-linejoin="round" paint-order="stroke">' + txt + '</text>').join('') + '</svg>';
 }
 // dasselbe auf eine Bildfläche (Drucken): Mitte der Signatur bei 0/0, k = Punkte pro Einheit
 function ausCanvas(c, t, s, k) {
   const A = ausTeile(t, s); if (!A) return;
   c.save(); c.scale(k, k); c.lineJoin = 'round'; c.lineCap = 'butt';
+  c.save(); c.rotate(A.dreh * Math.PI / 180);
   A.pfeile.forEach(([d, sp]) => { c.strokeStyle = A.halo; c.lineWidth = 6.5; c.stroke(new Path2D(d + sp)); c.strokeStyle = c.fillStyle = A.farbe; c.lineWidth = 4.5; c.stroke(new Path2D(d)); c.fill(new Path2D(sp)); });
+  c.restore();
   c.font = '800 15px ' + AUS_FONT; c.textBaseline = 'alphabetic';
-  A.texte.forEach(([txt, x, y, an]) => { c.textAlign = an === 'middle' ? 'center' : an === 'end' ? 'right' : 'left'; c.strokeStyle = A.halo; c.lineWidth = 3; c.strokeText(txt, x, y); c.fillStyle = A.farbe; c.fillText(txt, x, y); });
+  c.textAlign = 'center';
+  A.texte.forEach(([txt, x, y]) => { c.strokeStyle = A.halo; c.lineWidth = 3; c.strokeText(txt, x, y + 5); c.fillStyle = A.farbe; c.fillText(txt, x, y + 5); });
   c.restore();
 }
 function drawReadOnly(L, map, layer, d, opt) {
@@ -374,7 +381,7 @@ function drawReadOnly(L, map, layer, d, opt) {
     }
     L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html, iconSize: [box, box], iconAnchor: [box / 2, box / 2] }) }).addTo(layer);
     const at = s.aus && (items.find(x => x.id === s.typeId) || eigen(s)), av = at ? ausSvg(at, s, box) : '';   // eigene Marke: wird nicht mitgedreht
-    if (av) L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: `<div style="width:${box * 3}px;height:${box * 3}px;line-height:0;pointer-events:none">${av}</div>`, iconSize: [box * 3, box * 3], iconAnchor: [box * 1.5, box * 1.5] }) }).addTo(layer);
+    if (av) L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: '', html: `<div style="width:${box * 3.5}px;height:${box * 3.5}px;line-height:0;pointer-events:none">${av}</div>`, iconSize: [box * 3.5, box * 3.5], iconAnchor: [box * 1.75, box * 1.75] }) }).addTo(layer);
   });
   // Messungen (Feuerwehr, Lagekarte › Werkzeug › Distanz messen): gestrichelte Linie, Meter pro Strecke, bei mehreren Strecken Total
   const tag = (ll, txt) => L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: '', iconSize: [0, 0], iconAnchor: [0, 0],
