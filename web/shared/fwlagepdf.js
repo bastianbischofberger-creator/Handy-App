@@ -22,7 +22,8 @@ function varianten(d) {
    Der Ausschnitt ist mit und ohne Fahrzeuge gleich, damit man die Blätter nebeneinander legen kann. */
 function sicht(d, weit) {
   const B = T().bounds, voll = B(d), eng = B({ ...d, circles: [], pin: null }) || voll;
-  const fit = (b, max) => { const a = proj(b[1][0], b[0][1]), c = proj(b[0][0], b[1][1]), z = Math.log2(Math.min((W - 180) / 256 / Math.max(c.x - a.x, 1e-9), (H - 180) / 256 / Math.max(c.y - a.y, 1e-9)));
+  const rand = (d.symbols || []).some(s => s.aus) ? 320 : 180;   // Platz für Ausbreitungs-Pfeile am Rand
+  const fit = (b, max) => { const a = proj(b[1][0], b[0][1]), c = proj(b[0][0], b[1][1]), z = Math.log2(Math.min((W - rand) / 256 / Math.max(c.x - a.x, 1e-9), (H - rand) / 256 / Math.max(c.y - a.y, 1e-9)));
     return { z: Math.max(8, Math.min(max, z)), x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 }; };
   const n = fit(eng, 18.5); if (!weit) return n;
   const w = fit(voll, 16); return { ...w, z: Math.min(w.z, n.z - 1.5) };

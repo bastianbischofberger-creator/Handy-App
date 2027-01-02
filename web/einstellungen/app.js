@@ -2,7 +2,7 @@
    → 3 Zugriffe (Rollen, Benutzer) → 4 Apps (was nur eine App betrifft, gleiche Reihenfolge und Namen wie die Kacheln der Startseite)
    → 5 Muster / Demo: alle Musterdaten, Demo, Login-Vorschau (nur hier, nicht mehr in den Apps) → 6 Dieses Gerät (Offlinemodus).
    Firestore: config/plattform (siehe shared/fwplattform.js), config/stammdaten (shared/fwstamm.js), rollen/, benutzer/ (shared/fwzugriff.js). */
-const VERSION = '1.67.0';
+const VERSION = '1.68.0';
 const CFG = window.FW_CONFIG || {};
 const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = s => document.querySelector(s);
@@ -2139,7 +2139,7 @@ function lkStart() {
   const ord = (std, saved) => { const m = {}; saved.forEach((x, i) => { m[x.id] = { ...x, i }; });
     return std.map((x, i) => ({ id: x.id, name: (m[x.id] && m[x.id].name) || '', aus: !!(m[x.id] && m[x.id].aus), _i: m[x.id] ? m[x.id].i : 1000 + i })).sort((a, b) => a._i - b._i).map(({ _i, ...x }) => x); };
   const sigStd = (L ? L.SIGN_TYPES : []).map(t => ({ id: t.id })).concat(c.eig.map(e => ({ id: e.id })));
-  S.lkE = { fzm: JSON.parse(JSON.stringify(c.fzm)), karte: c.karte, gross: c.gross, wfarbe: c.wfarbe, rub: ord(FWLageCfg.RUB_STD, c.rub), sig: ord(sigStd, c.sig), eig: c.eig.map(e => ({ ...e })), hilf: c.hilf.slice() };
+  S.lkE = { fzm: JSON.parse(JSON.stringify(c.fzm)), karte: c.karte, gross: c.gross, wfarbe: c.wfarbe, rub: ord(FWLageCfg.RUB_STD, c.rub), sig: ord(sigStd, c.sig), ab: c.ab.slice(), eig: c.eig.map(e => ({ ...e })), hilf: c.hilf.slice() };
   S.lkDirty = false;
 }
 // Typ (für Vorschau, Standardname, Rubrik) einer Zeile der Signaturliste
@@ -2173,6 +2173,7 @@ function renderLk() {
   const gruppe = art => { const fz = art === 'fahrzeug', l = E.sig.filter(x => { const t = lkTyp(x.id); return t && lkArt(t) === art; });
     return l.map((x, i) => { const t = lkTyp(x.id), d = t.name, eig = !!t.eigen;
       return `<li data-l="sig" data-id="${esc(x.id)}" class="${x.aus ? 'aus' : ''}"><span class="lkp">${lkVorschau(t)}</span>${chk(x.aus, d)}<input type="text" data-lk="name" maxlength="40" value="${esc(eig ? '' : x.name)}" placeholder="${esc(eig ? d : d)}" aria-label="Name von ${esc(d)}">${updown(i, l.length, d)}`
+        + (art === 'signatur' ? `<label class="chk lkc"><input type="checkbox" data-lk="ausb"${E.ab.includes(x.id) ? ' checked' : ''} aria-label="Ausbreitung und Stockwerk bei ${esc(d)}"> Ausbreitung / Stockwerk</label>` : '')
         + (eig ? `<button type="button" class="danger" data-lk="del">Entfernen</button><p class="lkm">Eigene Signatur. Schon gesetzte bleiben mit ihrem Bild auf den Skizzen, auch nach dem Entfernen.</p>` : '') + '</li>'; }).join('')
       + (art === 'wasser' ? '' : `<li><button type="button" class="btn" data-lk="neu" data-fz="${fz ? 1 : 0}">＋ Eigene ${fz ? 'Fahrzeug-Signatur' : 'Signatur'} (Bild)</button></li>`); };
   // Fahrzeuge der Grunddaten: pro Fahrzeug eine Signatur; ohne Zuordnung blinkt die Zeile
@@ -2234,7 +2235,9 @@ $('#lkBox').addEventListener('input', e => {
     if (el.dataset.lk === 'fzs') x.s = el.value; else if (el.dataset.lk === 'an') x.aus = !el.checked; else return;
     lkGeaendert(); renderLk(); lkBlinken(); return;
   }
-  else if (li && (el.dataset.lk === 'name' || el.dataset.lk === 'an')) {
+  else if (li && el.dataset.lk === 'ausb') {
+    E.ab = E.ab.filter(y => y !== li.dataset.id); if (el.checked) E.ab.push(li.dataset.id); lkGeaendert(); return;
+  } else if (li && (el.dataset.lk === 'name' || el.dataset.lk === 'an')) {
     const x = E[li.dataset.l].find(y => y.id === li.dataset.id); if (!x) return;
     if (el.dataset.lk === 'an') { x.aus = !el.checked; lkGeaendert(); renderLk(); return; }
     const t = li.dataset.l === 'sig' ? lkTyp(x.id) : null;
@@ -2296,7 +2299,7 @@ async function lkSpeichern(neu, okText) {
   el.textContent = okText; el.style.color = 'var(--ok)'; msg('Gespeichert');
 }
 $('#bLkSave').addEventListener('click', () => { const E = S.lkE; if (!E) return;
-  lkSpeichern({ fzm: E.fzm, karte: E.karte, gross: E.gross, wfarbe: E.wfarbe, rub: E.rub, sig: E.sig, eig: E.eig, hilf: E.hilf.map(t => t.trim()).filter(Boolean) }, '✓ Gespeichert. Gilt beim nächsten Öffnen der Lagekarte, auf offenen Geräten sofort.'); });
+  lkSpeichern({ fzm: E.fzm, karte: E.karte, gross: E.gross, wfarbe: E.wfarbe, rub: E.rub, sig: E.sig, ab: E.ab, eig: E.eig, hilf: E.hilf.map(t => t.trim()).filter(Boolean) }, '✓ Gespeichert. Gilt beim nächsten Öffnen der Lagekarte, auf offenen Geräten sofort.'); });
 $('#bLkUndo').addEventListener('click', () => { S.lkE = null; S.lkDirty = false; $('#lkErr').textContent = ''; renderLk(); });
 // Zweimal tippen statt Rückfrage-Fenster: beim ersten Mal sagt der Knopf, was passiert
 $('#bLkStd').addEventListener('click', e => {

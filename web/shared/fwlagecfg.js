@@ -83,6 +83,8 @@
     const n = String((p && p.name) || '').replace(/^(stützpunkt)?(feuerwehr|fw)\b\.?\s*/i, '').trim(), st = n.match(/^(St\.?|Sankt)\s*(\S)/i);
     return ('FW ' + (st ? 'St.' + st[2] : n.slice(0, 6))).trim();
   }
+  // Signaturen mit «Ausbreitung / Stockwerk», solange nichts anderes gewählt ist
+  const AB_STD = ['sig_f', 'sig_r'];
   function norm(v) {
     v = v && typeof v === 'object' ? v : {};
     const LT = window.LAGE_TYPEN;
@@ -94,6 +96,7 @@
       gross: GROSS.includes(v.gross) ? v.gross : 100,
       wfarbe: typeof v.wfarbe === 'string' && /^#[0-9a-f]{6}$/i.test(v.wfarbe) ? v.wfarbe : WFARBEN[0][0],
       rub: liste(v.rub, 20), sig: liste(v.sig, 120), eig, hilf, fzm: fzMap(v.fzm),
+      ab: Array.isArray(v.ab) ? v.ab.filter(x => typeof x === 'string' && SIG_ID.test(x)).slice(0, 120) : AB_STD.slice(),
       upd: typeof v.upd === 'number' ? v.upd : 0, by: str(v.by, 120)
     };
   }
