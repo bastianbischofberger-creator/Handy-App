@@ -31,8 +31,8 @@ const tick = () => { $('#clock').textContent = hm(Date.now()); };
 tick(); setInterval(() => { tick(); if (cur && !$('#vPlan').hidden) renderSlots(); }, 30000);
 
 /* ---------- Ansichten ---------- */
-function show(v) { for (const id of ['vDash', 'vForm', 'vPlan', 'vZeit']) $('#' + id).hidden = id !== v; $('#tabs').hidden = v !== 'vDash' && v !== 'vZeit';
-  for (const b of document.querySelectorAll('#tabs [data-tab]')) b.classList.toggle('on', 'v' + (b.dataset.tab === 'zeit' ? 'Zeit' : 'Dash') === v); scrollTo(0, 0); }
+function show(v) { for (const id of ['vDash', 'vForm', 'vPlan', 'vZeit']) $('#' + id).hidden = id !== v; $('#tabs').hidden = false;   // Reiter überall, auch in einer geöffneten Brandwache (Bastian 2027-01-02)
+  for (const b of document.querySelectorAll('#tabs [data-tab]')) b.classList.toggle('on', (b.dataset.tab === 'zeit') === (v === 'vZeit')); scrollTo(0, 0); }
 /* Zwei Teile (Bastian 2027-01-02): «Zeitachse» (zeit.js) und «Brandwachen» (Schichtpläne). Der zuletzt gewählte Teil bleibt auf dem Gerät gemerkt. */
 const TAB = 'schicht-tab';
 function go(v, id) {
